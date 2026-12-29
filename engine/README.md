@@ -18,7 +18,7 @@ Blood consumers depend on the single `chupa.engine` package in
 [`chupa/`](chupa/README.md). It re-exposes every engine namespace
 (`chupa.math`, `chupa.assets`, `chupa.entities`, `chupa.audio`, `chupa.input`,
 `chupa.script`, `chupa.physics`, `chupa.simulation`, `chupa.render`, ...).
-`source_blood/app` is the reference consumer.
+`source_blood` is the reference consumer.
 
 The standalone build is strict: `tools/engine_build.py` accepts inputs only
 from `engine/` (enforced by `tools/test_engine_package.py`), and Halo policy

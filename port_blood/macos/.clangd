@@ -3,7 +3,7 @@ CompileFlags:
   Add:
     - "-I."
     - "-Ithird_party"
-    - "-Isource_blood/app"
-    - "-Isource_blood/app/third_party"
+    - "-Iport_blood/macos"
+    - "-Iport_blood/macos/third_party"
     - "-x"
     - "objective-c"

@@ -1,6 +1,6 @@
 # Independent Halo runtime
 
-`source_blood/app` (`chupa_native`) is the application. Build it with Blood,
+`source_blood` (`chupa.halo`) is the application. Build it with Blood,
 not the legacy build graph. `source` C gameplay remains an independent
 reference. Compare inputs, state transitions and outputs in tests; never route
 production calls between implementations. No new migration shims, exported
@@ -9,9 +9,13 @@ formats at their boundaries only.
 
 ## Packages
 
-- `app/` owns argument parsing, host initialization, fixed-step scheduling,
-  window and device lifetimes, and shutdown. Its local C/Objective-C files
-  connect to the platform backends, not C gameplay.
+- `shell/shell_xbox.blood` owns the executable entry and launch options.
+  `shell/shell.blood` owns platform initialization and disposal. The same
+  `main/main.blood` loop drives menu and gameplay. On map changes only the
+  scene-bound renderer is replaced; the SDL window and audio device stay open.
+- `port_blood/macos/` links the platform backends, not C gameplay. The
+  transitional UI and HUD are still in `native/frontend.blood`; the shell
+  is not yet a complete implementation of the original C initialization path.
 - `runtime/` (`chupa.halo.runtime`) is a separate game library. Its
   `assets/`, `gameplay/`, `render/` and `sound/` directories are part of that
   package. Both entry paths use `open_world`, `advance` and `close_world`.
@@ -21,8 +25,8 @@ formats at their boundaries only.
   consumes `chupa.halo.objects` (`gameplay/objects/storage/`), `chupa.halo.classes`
   (`sound/classes/`), `chupa.halo.focus` (`camera/focus/`), `chupa.halo.cache`
   (`assets/cache/`) and `chupa.halo.tags` (`tags/`). The legacy ABI wrappers
-  for tag policies live separately in `adapters/tags.blood`. Neither standalone
-  package depends on `chupa.halo` or its adapters.
+  for tag policies live separately in `adapters/tags.blood`. The executable is the root
+  `chupa.halo` package, not a separate app package.
 
 ## Dependency and ownership contracts
 
@@ -89,13 +93,13 @@ formats at their boundaries only.
 | `gameplay/objects/storage` | Converted object type sizes/masks, header allocation blocks, object block references and tracked scenario names | Need tag-backed model registration, full object initialization, placement, object type update hooks and destruction passes to create real gameplay objects. |
 | `engine/audio`, `runtime/sound`, `runtime/assets/sound_map.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
 | `halo_blood/sound`, `assets/cache` | Class tables, permutation rules, fades, obstruction math, prioritization and playback state machines; cache reference rules | `SoundVoiceLive` depends on legacy services. Reuse the rules with bank IDs and native voice ownership, not a parallel DirectSound device, Xbox cache layout or `game_sound.c` adapter. |
-| `engine/render`, `app/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `halo_blood/native/host_*` models host policy, not a second platform implementation. |
+| `engine/render`, `port_blood/macos/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `halo_blood/native/host_*` models host policy, not a second platform implementation. |
 | `halo_blood/adapters`, `*_abi.h` | Reference and differential fixtures only | Do not link the entire compatibility package to access one helper. Extract reusable Blood logic into dependency-clean modules first. |
 
 ## Blood Gulch scenario startup
 
 ```sh
-blood build source_blood/app -o build/chupa-native
+blood build source_blood -o build/chupa-native
 build/chupa-native
 ```
 
@@ -103,24 +107,24 @@ From the repository root, plain launch opens the original Chupathingy main
 menu. The campaign path reads the retail Xbox map directly in Blood; no
 per-map catalog, GLB or CBSP build step is involved. `--campaign-map PATH`
 selects a local `a10.map`; the default is
-`build/all-maps-bc1-test/source/a10.map`. The menu art is cooked once from
-`ui.map` and `port/assets/menus` by `tools/blood_main_menu.py` and
-`tools/halo_campaign_ui.py` into `build/campaign/ui`. The map-select pictures
-are cooked from `ui.map`'s original `mp_map_grafix`, `mp_map_list` and
+`build/all-maps-bc1-test/source/a10.map`. The main and settings lists load their bounds from
+`port/assets/menus` XML at startup. The remaining campaign and multiplayer
+selectors still use `tools/halo_campaign_ui.py` output in `build/campaign/ui`.
+The multiplayer pictures are built from `ui.map`'s original `mp_map_grafix`, `mp_map_list` and
 `map_data` records. Choose **CAMPAIGN** with Enter/left click, pick a level and press Enter/A to
 start it. **MULTIPLAYER** opens the original 13-map selector; choose any local
 standard map and press Enter/A to start an offline local Slayer session.
 `--local-map PATH` starts a raw map directly in local mode. Arrow keys and
 mouse pick menu rows/cards; Escape goes back or pauses in play. WASD moves,
-Space jumps, E picks up and left mouse fires. Enter after death restarts the
-selected start, resetting pickups, ammunition and vitals. Local maps and
+Space jumps, E picks up and left mouse fires. The temporary death timer restarts
+the selected start; it does not restore an original campaign checkpoint. Local maps and
 campaign maps are read from `build/all-maps-bc1-test/source` by default.
 
 `--play` directly runs the Blood Gulch practice path; `--campaign-map PATH`
 runs the raw campaign map directly when combined with `--play` or `--smoke`.
 The original menu uses `build/bg-demo/standalone/frontend` for its backdrop
 and sounds, and `build/campaign/ui` for cooked original menu pictures.
-`app/frontend.blood` owns input edges, page transitions and HUD layout; the
+`native/frontend.blood` owns input edges, page transitions and HUD layout; the
 host composites the retained canvas in Metal before readback.
 
 This is a playable campaign start, not a complete campaign or Slayer match.
@@ -189,7 +193,7 @@ collision and encounter data still come from the converted world package.
 ## Acceptance gates
 
 ```sh
-blood build source_blood/app -o build/chupa-native
+blood build source_blood -o build/chupa-native
 build/chupa-native build/bg-demo/standalone --smoke
 build/chupa-native --smoke --sound-map build/bg-demo/input/bloodgulch.map
 build/chupa-native --smoke --scenario-map build/bg-demo/input/bloodgulch.map

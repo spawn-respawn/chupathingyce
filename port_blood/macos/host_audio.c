@@ -20,3 +20,10 @@ bool chupa_audio_append(uint64_t handle, const int16_t *pcm, size_t samples)
     }
     return SDL_PutAudioStreamData(stream->stream, pcm, (int)(samples * sizeof(*pcm)));
 }
+
+/* Signal end of input so SDL can resample the last partial audio block. */
+bool chupa_audio_flush(uint64_t handle)
+{
+    struct chupa_audio_stream *stream = (struct chupa_audio_stream *)(uintptr_t)handle;
+    return stream && SDL_FlushAudioStream(stream->stream);
+}

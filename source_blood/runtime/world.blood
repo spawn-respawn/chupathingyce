@@ -80,8 +80,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
             gear.rifles.clear()
         }
         out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
-        if campaign { out("campaign: ${starts.eligible} solo start on BSP 0\n")? }
-        else { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
+        if !campaign { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
     }
     let spawns = if scenario { starts.records[0..starts.records.len()] } else { world_data.spawns.view_of() }
     if spawns.len() % 28 != 0 || spawns.len() == 0 {
@@ -150,6 +149,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let choices = Vec.new<u32>()
     if campaign {
         choices.push(starts.selected)
+        out("campaign: ${choices.len()} solo start on BSP 0\n")?
     } else {
         let slot: u64 = 0
         while slot < starts.records.len() / 28 {
@@ -217,8 +217,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     }
     if scene[0].streams[8].count == 0 { gear.rifles.clear() }
     out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
-    if campaign { out("campaign: ${starts.eligible} solo start on BSP 0\n")? }
-    else { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
+    if !campaign { out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")? }
     let spawns = starts.records[0..starts.records.len()]
     if spawns.len() % 28 != 0 || spawns.len() == 0 { fail LoadError.Invalid }
     let walker_config = chupa.simulation.SimWalkerConfig {
@@ -276,7 +275,10 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         out("campaign progress: level ${progress.level} ${campaign_level_name(progress.level)}\n")?
     }
     let choices = Vec.new<u32>()
-    if campaign { choices.push(starts.selected) }
+    if campaign {
+        choices.push(starts.selected)
+        out("campaign: ${choices.len()} solo start on BSP 0\n")?
+    }
     else {
         let slot: u64 = 0
         while slot < starts.records.len() / 28 {

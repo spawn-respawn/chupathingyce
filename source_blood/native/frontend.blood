@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.halo
 
 // The platform rasterizes the retained canvas. Menu pages use the original
 // Chupathingy/CE menu artwork converted from ui.map and port/assets/menus;

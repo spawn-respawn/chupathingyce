@@ -1,12 +1,9 @@
 Package {
-    name: "chupa_native"
+    name: "chupa.macos"
     version: "0.1.0"
-    entry: "chupa.native.main"
+    entry: "chupa.macos"
     deps: [
-        Dep { name: "chupa.halo", source: .Path { path: ".." }, allow_ffi: true }
         Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
-        Dep { name: "chupa.halo.runtime", source: .Path { path: "../runtime" }, allow_ffi: true }
-        Dep { name: "chupa.app", source: .Path { path: "../../engine/app" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: [
@@ -40,6 +37,7 @@ Package {
             "chupa_app_audio_stream",
             "chupa_app_audio_play",
             "chupa_audio_queued_bytes",
+            "chupa_audio_flush",
             "chupa_audio_append",
             "chupa_app_audio_close",
             "chupa_app_audio_device_close",

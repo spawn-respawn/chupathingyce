@@ -19,6 +19,7 @@ Package {
         "chupa_app_audio_stream",
         "chupa_app_audio_play",
         "chupa_audio_queued_bytes",
+        "chupa_audio_flush",
         "chupa_audio_append",
         "chupa_app_audio_close",
         "chupa_app_audio_device_close",

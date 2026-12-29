@@ -41,6 +41,6 @@ listed in `engine/platform/HOST_SERVICES.md` and, for platform bridges,
 package `ffi` list; the C ABI archive (`--engine-only --with-blood`) exposes
 the `chupa_blood_*` export wrappers for C consumers.
 
-`source_blood/app` consumes `chupa.engine` alongside `chupa.app` and
+`source_blood` consumes `chupa.engine` alongside `chupa.app` and
 `chupa.halo.runtime`. Neither the reusable engine nor the executable depends
 on the `chupa.halo` compatibility archive.

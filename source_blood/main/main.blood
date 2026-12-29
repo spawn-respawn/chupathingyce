@@ -5,7 +5,7 @@ namespace chupa.halo
 // bounds, first-person/vehicle field-of-view and reticle policy, frame time
 // policy, render gating, startup connection plan, local-player controller
 // ordering and halt facts hooks are pure here. Game/tag/renderer/input/audio
-// calls, files, timers and the platform main loop remain host boundaries.
+// calls and platform services are connected in main_loop below.
 
 pub const MAIN_APP_NONE: i16 = -1
 pub const MAIN_APP_CONNECTION_LOCAL: i16 = 0
@@ -3800,3 +3800,244 @@ test "main vblank pregame present and trigger volume policy" {
 //   process exit; console terminal/script compiler/network/controller calls;
 // - Halo 2 test harness entity/script/aim/device/vehicle/object operations,
 //   environment parsing, command injection into scripts and timed shots.
+
+
+const LOCAL_MAPS_DIR: str = "build/all-maps-bc1-test/source"
+
+fn campaign_map_path(index: u32) -> str {
+    if index >= MAIN_APP_SOLO_LEVEL_COUNT { return "" }
+    let path = main_get_solo_level_name(index.to_i16())
+    let name = path[path.len() - 3..path.len()]
+    "${LOCAL_MAPS_DIR}/${name}.map"
+}
+
+// Order matches ui.map's mp_map_list.
+fn local_map_path(index: u32) -> str {
+    let names = ["beavercreek", "sidewinder", "damnation", "ratrace", "prisoner",
+        "hangemhigh", "chillout", "carousel", "boardingaction", "bloodgulch",
+        "wizard", "putput", "longest"]
+    if index >= 13 { return "" }
+    std.path.join(LOCAL_MAPS_DIR, "${names[index]}.map")
+}
+
+fn main_game_render(renderer: u64, cam: chupa.halo.runtime.GameCamera, poses: [chupa.render.SubDrawPose],
+                capture: str, capture_now: bool) -> bool needs { chupa.app.AppHost } {
+    if capture_now {
+        chupa.app.AppHost.renderer_capture(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses, std.bytes.of_str(capture))
+    } else {
+        chupa.app.AppHost.renderer_draw(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
+            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses)
+    }
+}
+
+extern service WindowFocus {
+    fn keyboard_window() -> u64 = "SDL_GetKeyboardFocus"
+}
+
+// Bound latency to about 35 ms. Don't enqueue silence between encounters.
+fn pump_audio(stream: u64, mut scene: chupa.halo.runtime.SoundScene, bank: chupa.halo.runtime.SoundBank) -> bool
+    needs { chupa.app.AppHost } {
+    if !chupa.halo.runtime.sound_pending(scene) { return true }
+    let queued = chupa.app.AppHost.audio_queued_bytes(stream)
+    if queued < 0 { return false }
+    let blocks = queued / 2048
+    let pcm: [i16; 1024] = [0; 1024]
+    while blocks < 3 {
+        let count = chupa.halo.runtime.sound_mix(mut scene, bank, mut pcm)
+        if count == 0 { break }
+        if !chupa.app.AppHost.audio_append(stream, pcm[0..count]) { return false }
+        blocks += 1
+    }
+    true
+}
+
+// Fade and drain before closing the opaque stream. Bound the wait even
+// when a device disconnects during teardown.
+fn drain_audio(stream: u64, mut scene: chupa.halo.runtime.SoundScene, bank: chupa.halo.runtime.SoundBank) -> bool
+    needs { chupa.app.AppHost } {
+    scene.paused = false
+    chupa.halo.runtime.sound_end(mut scene)
+    let start = chupa.app.AppHost.now_ns()
+    let flushed = false
+    while chupa.app.AppHost.now_ns() - start < 1000000000 {
+        if !pump_audio(stream, mut scene, bank) { return false }
+        if !flushed && !chupa.halo.runtime.sound_pending(scene) {
+            if !chupa.app.AppHost.audio_flush(stream) { return false }
+            flushed = true
+        }
+        let queued = chupa.app.AppHost.audio_queued_bytes(stream)
+        if queued < 0 { return false }
+        if flushed && queued == 0 { return true }
+        chupa.app.AppHost.yield_ms(2)
+    }
+    false
+}
+
+// One event pump for shell and gameplay. A selected scenario replaces the
+// current map, not the platform window, audio device or widget state.
+fn main_loop(mut shell: Shell, mut game: chupa.halo.runtime.World, hidden: bool,
+             frames: u64, capture_path: str, menu: bool, folder: str, art: str, raw_map: str) -> bool
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, WindowFocus, Overlay, chupa.app.AppHost,
+            chupa.platform.GlbHost, chupa.halo.runtime.MapCompression, chupa.halo_banks.ScnHost }
+    fails { std.sys.IoError } {
+    let host = shell.host
+    let audio_stream = shell.stream
+    let capture_enabled = capture_path.len() > 0
+    let view_state = chupa.halo.runtime.presentation(game)
+    if !chupa.halo.runtime.presentation_valid(view_state) { return false }
+    let controls = chupa.halo.runtime.controls()
+    let scenario = menu || !game.state.encounter.active
+    let ui = frontend(menu)
+    let layout_loaded = menu
+    let pointer: [u32; 4] = [0; 4]
+    let cache: [u64; 1] = [0xffffffffffffffff]
+    let dirty = true
+    let wait_release = false
+    let dead_frames: u32 = 0
+    let click = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "accept.xad")), 44100)
+    let cursor = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "cursor.xad")), 44100)
+    if menu {
+        if !Overlay.layout(mut ui.layout) { out("frontend: invalid menu XML files\n")?; return false }
+        if !Overlay.mouse_mode(host, false) { return false }
+        out("frontend: main menu\n")?
+    } else { chupa.halo.runtime.sound_begin(mut game.sound, game.bank) }
+    let input: [chupa.app.AppInput; 1] = [chupa.app.AppInput {
+        x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
+        jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
+    }; 1]
+    let mut_frame: u64 = 0
+    let app_clock = chupa.app.app_clock_new(chupa.app.AppHost.now_ns())
+    while frames == 0 || mut_frame < frames {
+        chupa.app.AppHost.poll_input(mut input)
+        let actions = chupa.halo.runtime.evaluate(controls.mapping, input[0])
+        if actions.digital[chupa.halo.runtime.ACT_QUIT.to_u64()] { break }
+        // Freeze both clocks while the user is in another application. No
+        // queued gameplay actions or catch-up burst on return to the window.
+        game.sound.paused = frames == 0 && !hidden && WindowFocus.keyboard_window() == 0
+        if game.sound.paused {
+            chupa.halo.runtime.clear_buttons(mut controls)
+            chupa.app.AppHost.yield_ms(10)
+            chupa.app.app_clock_reset(mut app_clock, chupa.app.AppHost.now_ns())
+            continue
+        }
+        Overlay.pointer(host, mut pointer)
+        if !scenario && pointer[3] != 0 { break }
+        let previous = ui
+        if scenario {
+            let buttons = menu_buttons(input[0], pointer)
+            let start = navigate(mut ui, buttons, pointer[0], pointer[1])
+            if ui.page == EXIT { break }
+            if ui.page == HOME && !layout_loaded {
+                if !Overlay.layout(mut ui.layout) { out("frontend: invalid menu XML files\n")?; return false }
+                layout_loaded = true
+            }
+            if start && (previous.page == CAMPAIGN || previous.page == MAPS) {
+                let solo = previous.page == CAMPAIGN
+                let path = if !solo { local_map_path(ui.level) }
+                    else if ui.level == 0 && raw_map.len() != 0 && main_get_solo_level_from_name(std.bytes.of_str(raw_map)) == 0 { raw_map.clone() }
+                    else { campaign_map_path(ui.level) }
+                let next = try { chupa.halo.runtime.open_raw_world(path, solo)? }
+                    catch { chupa.halo.runtime.LoadError.Invalid => {
+                        ui.unavailable = true
+                        dirty = true
+                        continue
+                    }, _ => ? }
+                chupa.app.AppHost.renderer_close(shell.renderer)
+                shell.renderer = 0
+                chupa.halo.runtime.close_world(mut game)
+                game = move next
+                shell.renderer = chupa.app.AppHost.renderer_open(host, game.scene, capture_enabled)
+                if shell.renderer == 0 { return false }
+                view_state = chupa.halo.runtime.presentation(game)
+                if !chupa.halo.runtime.presentation_valid(view_state) { return false }
+                controls = chupa.halo.runtime.controls()
+                ui.choice = 0
+                dead_frames = 0
+                go(mut ui, PLAY)
+                chupa.halo.runtime.sound_begin(mut game.sound, game.bank)
+                out("menu: selected ${path}\n")?
+            }
+            if ui.page == PLAY && game.gear.health <= 0.0 {
+                dead_frames += 1
+                let limit: u32 = if game.campaign { 45 } else { 150 }
+                if dead_frames >= limit {
+                    let choice = if game.campaign { 0u64 } else { ui.choice }
+                    if chupa.halo.runtime.restart_scenario(mut game, choice) {
+                        dead_frames = 0
+                        wait_release = true
+                        cache[0] = 0xffffffffffffffff
+                    }
+                }
+            } else {
+                dead_frames = 0
+            }
+            if (previous.page == PLAY) != (ui.page == PLAY) {
+                if !Overlay.mouse_mode(host, ui.page == PLAY) { return false }
+                chupa.halo.runtime.clear_buttons(mut controls)
+                wait_release = true
+                cache[0] = 0xffffffffffffffff
+            }
+            if ui.page != PLAY {
+                let changed = menu_changed(previous, ui)
+                if changed {
+                    let cue = if previous.page != ui.page { click[0..click.len()] } else { cursor[0..cursor.len()] }
+                    if cue.len() != 0 && !chupa.app.AppHost.audio_play(audio_stream, cue) { return false }
+                }
+                if dirty || changed {
+                    if !menu_canvas(shell.renderer, ui, folder, art, if ui.page == SETUP { game.spawn_choices[ui.choice] } else { 0 }) {
+                        out("native: menu drawing failed\n")?
+                        return false
+                    }
+                    dirty = false
+                }
+            }
+        }
+        if ui.page != PLAY || wait_release {
+            chupa.app.app_clock_reset(mut app_clock, chupa.app.AppHost.now_ns())
+            if ui.page == PLAY && (ui.buttons & 7) == 0 { wait_release = false }
+        } else {
+            if !scenario || game.gear.health > 0.0 {
+                chupa.halo.runtime.collect_input(mut controls, mut game, input[0], actions)
+            }
+            let now = chupa.app.AppHost.now_ns()
+            let frame_step = chupa.app.app_clock_begin(mut app_clock, now, chupa.app.MAX_CATCHUP_TICKS)
+            let mut_ticks = frame_step.ticks
+            while mut_ticks > 0 {
+                let input_tick = chupa.halo.runtime.tick_input(mut controls, actions)
+                if !chupa.halo.runtime.advance(mut game, input_tick)? { return false }
+                mut_ticks -= 1
+            }
+            if !pump_audio(audio_stream, mut game.sound, game.bank) {
+                out("native: audio submission failed\n")?
+                return false
+            }
+        }
+        if scenario && ui.page == PLAY && !hud(shell.renderer, game, mut cache) {
+            out("native: HUD drawing failed\n")?
+            return false
+        }
+        let cam = chupa.halo.runtime.prepare_frame(mut view_state, game)
+        let mut_capture_now = capture_enabled && mut_frame == 0
+        if frames > 0 { mut_capture_now = capture_enabled && mut_frame + 1 == frames }
+        if !main_game_render(shell.renderer, cam, view_state.poses, capture_path, mut_capture_now) {
+            out("native: Metal render failed\n")?
+            return false
+        }
+        mut_frame += 1
+        if frames > 0 && mut_frame >= frames { break }
+        chupa.app.AppHost.yield_ms(1)
+    }
+    if ui.page == PLAY && !drain_audio(audio_stream, mut game.sound, game.bank) {
+        out("native: audio drain failed\n")?
+        return false
+    }
+    true
+}
+
+
+test "native campaign map names follow the original solo table" {
+    assert campaign_map_path(0) == "build/all-maps-bc1-test/source/a10.map"
+    assert campaign_map_path(9) == "build/all-maps-bc1-test/source/d40.map"
+    assert campaign_map_path(10) == ""
+}

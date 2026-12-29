@@ -106,8 +106,8 @@ Callback-driven policies now delegate to Blood: `assets/asset_cache.blood`, `ass
 
 ## Native Blood executable checkpoint
 
-`source_blood/app` is now a workspace member with a native Blood entry point
-(`blood build source_blood/app -o build/chupa-native`). Its headless Blood
+`source_blood` is now a workspace member with a native Blood entry point
+(`blood build source_blood -o build/chupa-native`). Its headless Blood
 Gulch smoke loads and verifies catalog assets in Blood, parses the GLB and
 encounter, validates scene submission, runs the spawn/collision/simulation
 smoke path and frees its scene, without `configure.py` or Ninja. Compatibility
@@ -141,7 +141,7 @@ Remaining files are now explicit:
 
 The standalone Blood application now runs the real Blood Gulch game loop with
 Metal presentation, SDL input/audio, Blood simulation, pose overrides and ADPCM
-sound cues (`blood build source_blood/app -o build/chupa-native`). Host
+sound cues (`blood build source_blood -o build/chupa-native`). Host
 services are thin platform/FFI bridges and have hidden visibility, so the
 executable exports only `_main`, `__mh_execute_header` and the Metal submission
 callback `_chupa_host_render_policy`. Embedded KTX2 images are
@@ -173,7 +173,7 @@ Documented commands and current performance/size findings remain in [BLOOD.md](B
 
 The reusable engine is now consumable as the single `chupa.engine` Blood package
 (`engine/chupa`), which depends on every engine subpackage and exposes engine
-identity, a capability mask and the C ABI marker. `source_blood/app` uses
+identity, a capability mask and the C ABI marker. `source_blood` uses
 it alongside `chupa.app` and `chupa.halo.runtime`. The standalone build is strict:
 `tools/engine_build.py` accepts only `engine/` inputs for the engine archive;
 Halo game policy (`source/game`) moved to its own
@@ -210,7 +210,7 @@ job installs Blood 0.0.22, builds the archive and runs `blood test --release`.
 
 The reusable host kit (`engine/platform/host_kit.c`, `host_glb.c`, `host_kit.h`,
 `HOST_KIT.md`) supplies the 24 callback thunks, 4 GLB image callbacks and
-file-backed catalog sources; `glb.c` and `source_blood/app/glb_host.c` reuse
+file-backed catalog sources; `glb.c` and `port_blood/macos/glb_host.c` reuse
 `host_glb.c`. CI runs the boundary, backend, fallback and ABI checks.
 
 `source_blood/runtime` now consumes the game-layer modules: input mapping, single
@@ -241,7 +241,7 @@ the `AppHost` platform service (`chupa_app_*`, implemented by
 `engine/platform/app_host.h`/`.m` and added to the backend contracts), the
 fixed-step `AppClock` runtime, and the `GameModule` C ABI connector
 (`engine/app/connector.h`: `chupa_game_create`/`_tick`/`_shutdown`).
-`source_blood/app` now launches through `chupa.app.AppHost` and `AppClock`
+`source_blood` now launches through `chupa.app.AppHost` and `AppClock`
 instead of game-local host declarations. The engine C ABI connector header is
 generated from the Blood package (`tools/engine_header.py`, built as
 `build/engine/chupa_engine.h` with `ninja engine`), so Blood remains the launch

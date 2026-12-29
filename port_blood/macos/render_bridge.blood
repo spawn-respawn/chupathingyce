@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.macos
 
 // Shared C/Blood call descriptor for the single host bridge into the
 // Blood-owned render submission policy.

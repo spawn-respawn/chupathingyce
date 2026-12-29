@@ -1,4 +1,4 @@
-namespace chupa.native
+namespace chupa.halo
 
 fn out(text: str) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
     let bytes = std.bytes.of_str(text)
@@ -18,24 +18,8 @@ fn parse_frames(text: str) -> u64 {
     value
 }
 
-const LOCAL_MAPS_DIR: str = "build/all-maps-bc1-test/source"
-
-// Order matches the original ui.map mp_map_list / mp_select_N.png screens.
-fn campaign_map_path(index: u32) -> str {
-    let names = ["a10", "a30", "a50", "b30", "b40",
-        "c10", "c20", "c40", "d20", "d40"]
-    if index >= 10 { return "" }
-    std.path.join(LOCAL_MAPS_DIR, "${names[index]}.map")
-}
-
-fn local_map_path(index: u32) -> str {
-    let names = ["beavercreek", "sidewinder", "damnation", "ratrace", "prisoner",
-        "hangemhigh", "chillout", "carousel", "boardingaction", "bloodgulch",
-        "wizard", "putput", "longest"]
-    if index >= 13 { return "" }
-    std.path.join(LOCAL_MAPS_DIR, "${names[index]}.map")
-}
-
+// source/shell/shell_xbox.c: the native command line also supports headless
+// map probes. These deliberately skip all window, renderer and audio devices.
 fn start(root: str, world: str, audio_path: str, definitions_path: str,
          raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
          frames: u64, capture: str) -> bool
@@ -50,33 +34,22 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
         try { chupa.halo.runtime.open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
             catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
     }
-    if menu {
-        let choice = run_menu(game, hidden, frames, capture, std.path.join(root, "frontend"), "build/campaign/ui")?
-        if choice == 0 {
+    let ok = if smoke {
+        if scenario { chupa.halo.runtime.scenario_smoke(mut game)? }
+        else { chupa.halo.runtime.encounter_smoke(mut game)? }
+    } else {
+        let shell = shell_initialize(game, hidden, capture.len() > 0)
+        if shell.host == 0 {
             chupa.halo.runtime.close_world(mut game)
-            return true
-        }
-        let selected_campaign = choice <= 10
-        let selected_map = if selected_campaign {
-            let level = choice - 1
-            if level == 0 && raw_map.len() != 0 { raw_map.clone() }
-            else { campaign_map_path(level) }
-        } else { local_map_path(choice - 11) }
-        if selected_map.len() == 0 {
-            chupa.halo.runtime.close_world(mut game)
+            out("native: shell initialization failed\n")?
             return false
         }
-        chupa.halo.runtime.close_world(mut game)
-        game = try { chupa.halo.runtime.open_raw_world(selected_map, selected_campaign)? }
-            catch { chupa.halo.runtime.LoadError.Invalid => return false, _ => ? }
-        out("menu: selected ${selected_map}\n")?
-    }
-    let ok = if smoke && scenario {
-        chupa.halo.runtime.scenario_smoke(mut game)?
-    } else if smoke {
-        chupa.halo.runtime.encounter_smoke(mut game)?
-    } else {
-        run_game(mut game, hidden, frames, capture, false, std.path.join(root, "frontend"), "build/campaign/ui")?
+        let success = try {
+            main_loop(mut shell, mut game, hidden, frames, capture, menu,
+                std.path.join(root, "frontend"), "build/campaign/ui", raw_map)?
+        } catch { std.sys.IoError { .. } => false }
+        shell_dispose(shell)
+        success
     }
     chupa.halo.runtime.close_world(mut game)
     if ok && (audio_path.len() > 0 || raw_map.len() > 0) { out("audio: map playback drained\n")? }

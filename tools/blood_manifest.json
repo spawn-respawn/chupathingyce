@@ -1337,61 +1337,6 @@
         "port/linux/game/tag_validate_report.c": "e3745f1aa03cf98333f645f696aec3a093989fd0"
       }
     },
-    "source_blood/app/frame_loop.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "source/main/preview/main.c",
-        "source/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
-    "source_blood/app/frontend.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "source/main/preview/main.c"
-      ],
-      "reference": [],
-      "pins": {
-        "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222"
-      }
-    },
-    "source_blood/app/main.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "source/main/preview/main.c",
-        "source/main/preview/world.c"
-      ],
-      "reference": [],
-      "pins": {
-        "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
-        "source/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
-      }
-    },
-    "source_blood/app/package.blood": {
-      "kind": "package",
-      "status": "package",
-      "c_reference": [],
-      "reference": [],
-      "pins": {}
-    },
-    "source_blood/app/render_bridge.blood": {
-      "kind": "implementation",
-      "status": "not-extracted",
-      "c_reference": [
-        "source_blood/app/host_submission.c"
-      ],
-      "reference": [],
-      "pins": {
-        "source_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
-      }
-    },
     "source_blood/bitmaps/bitmap_compress.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -4233,6 +4178,13 @@
       "pins": {
         "source/main/main.c": "440d25ddd45fefcc231dbeea0ab33de006c92d06",
         "source/main/main.h": "c0ee059341d5b0941c9949831f5d6597d974e9a0"
+      },
+      "migration": {
+        "implementation": "partial",
+        "production_integration": "partial",
+        "scope": "Shared menu and gameplay loop and scenario selection. Simulation, UI and presentation still use transitional implementations.",
+        "policy_extraction": "partial",
+        "differential_verification": "none"
       }
     },
     "source_blood/main/preview/controls.blood": {
@@ -5048,44 +5000,44 @@
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "source_blood/app/glb_host.c"
+        "port_blood/macos/glb_host.c"
       ],
       "reference": [],
       "pins": {
-        "source_blood/app/glb_host.c": "177c100dba354a5c7348fd358b3dbc28a056e5c2"
+        "port_blood/macos/glb_host.c": "177c100dba354a5c7348fd358b3dbc28a056e5c2"
       }
     },
     "source_blood/native/host_audio.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "source_blood/app/host_audio.c"
+        "port_blood/macos/host_audio.c"
       ],
       "reference": [],
       "pins": {
-        "source_blood/app/host_audio.c": "458a8faded09d4d5d591f508a69cdcebe7e202fb"
+        "port_blood/macos/host_audio.c": "67a0d821e4041bae8aefc26d92568777b4517046"
       }
     },
     "source_blood/native/host_sdl.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "source_blood/app/host_sdl.c"
+        "port_blood/macos/host_sdl.c"
       ],
       "reference": [],
       "pins": {
-        "source_blood/app/host_sdl.c": "3f8a07335fdcee899c73e680608707fd21542900"
+        "port_blood/macos/host_sdl.c": "3f8a07335fdcee899c73e680608707fd21542900"
       }
     },
     "source_blood/native/host_submission.blood": {
       "kind": "implementation",
       "status": "not-extracted",
       "c_reference": [
-        "source_blood/app/host_submission.c"
+        "port_blood/macos/host_submission.c"
       ],
       "reference": [],
       "pins": {
-        "source_blood/app/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+        "port_blood/macos/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
       }
     },
     "source_blood/package.blood": {
@@ -11546,6 +11498,75 @@
       "c_reference": [],
       "reference": [],
       "pins": {}
+    },
+    "port_blood/macos/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "port_blood/macos/render_bridge.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port_blood/macos/host_submission.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port_blood/macos/host_submission.c": "7c8d94bd623d53091a8d0004bc3a4445a35f18ef"
+      }
+    },
+    "source_blood/native/frontend.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/main/preview/main.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222"
+      }
+    },
+    "source_blood/shell/shell.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/shell/shell.c",
+        "source/shell/shell.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/shell/shell.c": "feb0b44fab6d73d1245e8b7fce7f7c7d00fda618",
+        "source/shell/shell.h": "dd83733ec8ec10fd694a2041c4b16a1634fd9e1f"
+      },
+      "migration": {
+        "implementation": "partial",
+        "production_integration": "partial",
+        "scope": "SDL window, scene-bound renderer and sound lifecycle. Other C subsystems are not yet initialized here.",
+        "policy_extraction": "partial",
+        "differential_verification": "none"
+      }
+    },
+    "source_blood/shell/shell_xbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/shell/shell_xbox.c",
+        "source/shell/shell_xbox.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/shell/shell_xbox.c": "543a043c8bba7fcc73bc37545e41348d071f6cd5",
+        "source/shell/shell_xbox.h": "440bd01c1c18b1a14746d62401b55f6b72878195"
+      },
+      "migration": {
+        "implementation": "partial",
+        "production_integration": "partial",
+        "scope": "Native entry and shell lifecycle. Command-line map probes still use the standalone runtime.",
+        "policy_extraction": "partial",
+        "differential_verification": "none"
+      }
     }
   }
 }

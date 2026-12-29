@@ -1,20 +1,20 @@
 # Halo in Blood
 
 `source_blood/` is the home of the standalone Halo implementation.
-Build it with `blood build source_blood/app -o build/chupa-native`.
+Build it with `blood build source_blood -o build/chupa-native`.
 See [independent Blood runtime](RUNTIME.md) for ownership, assets and tests.
 
-- `app/` (`chupa_native`) starts the game and drives the platform host.
+- `shell/` owns startup and shutdown. `main/main.blood` drives the shared
+  menu and game loop. Platform files live in `port_blood/macos/`.
 - `runtime/` (`chupa.halo.runtime`) loads the world and runs gameplay, sound
   and presentation using the reusable Blood engine.
-- `gameplay/objects/storage/` (`chupa.halo.objects`) ports the object-type
+- `objects/storage/` (`chupa.halo.objects`) ports the object-type
   table and live object map/header/block storage and scenario-name policy.
   It has no gameplay-object constructors until their full reference path is
   migrated; preview render instances are not objects.
-- `sound/classes/` (`chupa.halo.classes`) holds the sound-class policy shared
-  with the reference fixtures. It has no FFI dependencies.
-- The root package (`chupa.halo`) contains historical ports, ABI exports and
-  differential fixtures. It is not a dependency of the standalone game.
+- `sound/` (`chupa.halo.classes`) owns the sound policies and their FFI declarations.
+- The root package (`chupa.halo`) builds the executable and contains the
+  mirrored policies, historical ABI exports and differential fixtures.
   `source/` remains the original C reference.
 
 ## Historical migration status
