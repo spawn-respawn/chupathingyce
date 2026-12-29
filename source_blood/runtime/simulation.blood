@@ -199,6 +199,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
         if !vehicle_weapons_tick(mut game.vehicles, mut game.gear, mut mut_driver, input, collision) { return false }
         game.state.player = mut_driver
         let _ = campaign_tick(mut game.campaign_state, mut game.gear, mut_driver.walker.center, false)
+        let _ = progress_tick(mut game.progress, game.campaign_state, mut_driver.walker.center)
         return true
     }
     let result = chupa.simulation.sim_tick(collision, game.config, game.state, input)
@@ -218,6 +219,8 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
         if !vehicle_weapons_tick(mut game.vehicles, mut game.gear,
             mut mut_campaign_player, input, collision) { return false }
         result.state.player = mut_campaign_player
+        let _ = progress_tick(mut game.progress, game.campaign_state,
+            result.state.player.walker.center)
     }
     game.state = result.state
     let rounds = if game.state.encounter.active { game.state.encounter.rounds } else { game.gear.rounds }

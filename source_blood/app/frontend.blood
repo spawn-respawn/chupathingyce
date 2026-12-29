@@ -293,8 +293,17 @@ fn hud(renderer: u64, game: chupa.halo.runtime.World, mut cache: [u64]) -> bool 
     let ammo = game.gear.rounds
     let armed = game.gear.equipped
     let prompt = chupa.halo.runtime.rifle_in_reach(game)
+    let vehicle_prompt = chupa.halo.runtime.vehicle_in_reach(game)
+    let weapon_prompt = chupa.halo.runtime.campaign_weapon_in_reach(game)
+    let driving = game.vehicles.in_vehicle >= 0
+    let progress_kills = game.progress.kills
+    let progress_done = game.progress.succeeded
     let key = health.to_u64() | (shield.to_u64() << 8) | (ammo.to_u64() << 16) |
-        (if armed { 1u64 << 48 } else { 0 }) | (if prompt { 1u64 << 49 } else { 0 })
+        (if armed { 1u64 << 48 } else { 0 }) | (if prompt { 1u64 << 49 } else { 0 }) |
+        (if vehicle_prompt || driving { 1u64 << 50 } else { 0 }) |
+        (if weapon_prompt { 1u64 << 51 } else { 0 }) |
+        (if progress_done { 1u64 << 52 } else { 0 }) |
+        (progress_kills.to_u64() << 24)
     if cache[0] == key { return true }
     if !Overlay.begin(renderer) { return false }
     if health == 0 {
@@ -328,6 +337,29 @@ fn hud(renderer: u64, game: chupa.halo.runtime.World, mut cache: [u64]) -> bool 
             if prompt {
                 Overlay.rect(501, 486, 278, 46, 0x041931c8)
                 label(521, 497, 19, 0xe1f5ffff, "E   Pick up assault rifle")
+            } else if weapon_prompt {
+                Overlay.rect(501, 486, 298, 46, 0x041931c8)
+                label(521, 497, 19, 0xe1f5ffff, "E   Pick up campaign weapon")
+            } else if vehicle_prompt {
+                Overlay.rect(501, 486, 298, 46, 0x041931c8)
+                label(521, 497, 19, 0xe1f5ffff, "E   Enter vehicle")
+            }
+        }
+        if driving {
+            Overlay.rect(54, 38, 250, 46, 0x041931ac)
+            label(70, 50, 16, 0xc0eeffff, "VEHICLE")
+            label(205, 48, 22, 0xffffffff, "${(game.vehicles.vehicles[game.vehicles.in_vehicle.to_u64()].speed * 100.0).to_i32()}")
+            Overlay.rect(501, 486, 260, 46, 0x041931c8)
+            label(521, 497, 19, 0xe1f5ffff, "E   Exit vehicle")
+        }
+        if game.campaign {
+            let lvl = chupa.halo.runtime.campaign_level_name(game.progress.level)
+            Overlay.rect(54, 650, 430, 54, 0x041931ac)
+            label(70, 660, 17, 0xffffffff, lvl)
+            if progress_done {
+                label(70, 682, 16, 0x8dffb0ff, "Objective complete - next level unlocked")
+            } else {
+                label(70, 682, 16, 0xc0eeffff, "Objective: clear hostiles (${progress_kills} killed)")
             }
         }
     }

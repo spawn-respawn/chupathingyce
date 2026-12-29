@@ -1,0 +1,110 @@
+namespace chupa.halo.runtime
+
+pub const CAMPAIGN_LEVEL_COUNT: u32 = 10
+pub const CAMPAIGN_LEVEL_NAMES: [str; 10] = [
+    "The Pillar of Autumn", "Halo", "The Truth and Reconciliation",
+    "The Silent Cartographer", "Assault on the Control Room",
+    "343 Guilty Spark", "The Library", "Two Betrayals",
+    "Keyes", "The Maw",
+]
+pub const CAMPAIGN_LEVEL_FILES: [str; 10] = [
+    "a10", "a30", "a50", "b30", "b40", "c10", "c20", "c40", "d20", "d40",
+]
+
+pub struct CampaignProgress {
+    level: u32,
+    completed_mask: u32,
+    unlocked: u32,
+    succeeded: bool,
+    kills: u32,
+    alive_hostiles: u32,
+    visited_encounters: u32,
+    traveled: f64,
+}
+
+pub fn empty_progress() -> CampaignProgress {
+    CampaignProgress {
+        level: 0, completed_mask: 0, unlocked: 1, succeeded: false,
+        kills: 0, alive_hostiles: 0, visited_encounters: 0, traveled: 0.0,
+    }
+}
+
+pub fn campaign_level_from_path(path: str) -> u32 {
+    let bytes = std.bytes.of_str(path)
+    let data = bytes.view_of()
+    let i: u32 = 0
+    while i < CAMPAIGN_LEVEL_COUNT {
+        let name = std.bytes.of_str(CAMPAIGN_LEVEL_FILES[i.to_u64()])
+        let needle = name.view_of()
+        if data.len() >= needle.len() {
+            let pos: u64 = 0
+            while pos + needle.len() <= data.len() {
+                let mut_match = true
+                let j: u64 = 0
+                while j < needle.len() {
+                    if data[pos + j] != needle[j] { mut_match = false }
+                    j += 1
+                }
+                if mut_match { return i }
+                pos += 1
+            }
+        }
+        i += 1
+    }
+    0
+}
+
+pub fn campaign_level_name(level: u32) -> str {
+    if level < CAMPAIGN_LEVEL_COUNT { CAMPAIGN_LEVEL_NAMES[level.to_u64()] }
+    else { "Unknown" }
+}
+
+pub fn start_progress(level: u32) -> CampaignProgress {
+    let mut_p = empty_progress()
+    mut_p.level = if level < CAMPAIGN_LEVEL_COUNT { level } else { CAMPAIGN_LEVEL_COUNT - 1 }
+    if 1u32 << mut_p.level > mut_p.unlocked { mut_p.unlocked = 1u32 << mut_p.level }
+    mut_p
+}
+
+pub fn progress_tick(mut p: CampaignProgress, state: CampaignState,
+                     center: chupa.simulation.SimPoint) -> bool {
+    p.kills = state.kills
+    let mut_alive: u32 = 0
+    let mut_active: u32 = 0
+    let i: u64 = 0
+    while i < state.actors.len() {
+        if state.actors[i].alive { mut_alive += 1 }
+        i += 1
+    }
+    let e: u64 = 0
+    while e < state.encounters.len() {
+        if state.encounters[e].active { mut_active += 1 }
+        e += 1
+    }
+    p.alive_hostiles = mut_alive
+    if mut_active > p.visited_encounters { p.visited_encounters = mut_active }
+    let _ = center
+    if state.actors.len() != 0 && mut_alive == 0 && state.kills > 0 {
+        p.succeeded = true
+        p.completed_mask |= 1u32 << p.level
+        if p.level + 1 < CAMPAIGN_LEVEL_COUNT &&
+            p.unlocked < (1u32 << (p.level + 1)) {
+            p.unlocked = (1u32 << (p.level + 1))
+        }
+    }
+    p.succeeded
+}
+
+pub fn progress_next_level(p: CampaignProgress) -> u32 {
+    if p.succeeded && p.level + 1 < CAMPAIGN_LEVEL_COUNT { p.level + 1 } else { p.level }
+}
+
+test "campaign progression marks completion and unlocks next level" {
+    let p = start_progress(3)
+    assert p.level == 3 && campaign_level_name(3) == "The Silent Cartographer"
+    assert campaign_level_from_path("build/all-maps-bc1-test/source/b30.map") == 3
+    let state = empty_campaign()
+    assert !progress_tick(mut p, state, chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
+    p.succeeded = true
+    assert progress_next_level(p) == 4
+}

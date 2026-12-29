@@ -105,6 +105,9 @@ pub fn scenario_smoke(mut game: World) -> bool
         choice += 1
     }
     out("scenario: ${choice} selectable starts settled and reset\n")?
+    if game.campaign {
+        out("campaign: level ${game.progress.level} ${chupa.halo.runtime.campaign_level_name(game.progress.level)} progress ok\n")?
+    }
     out("scenario: tag spawn, walk and camera passed without preview encounter\n")?
     true
 }

@@ -16,6 +16,7 @@ pub struct World {
     scenario_objects: ScenarioObjects,
     campaign_state: CampaignState,
     vehicles: VehicleWeapons,
+    progress: CampaignProgress,
     spawn_choices: Vec<u32>,
     campaign: bool,
 }
@@ -145,6 +146,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     if scenario && !load_vehicle_weapons(scenario_objects, mut vehicles) {
         fail LoadError.Invalid
     }
+    let progress = if campaign { start_progress(0) } else { empty_progress() }
     let choices = Vec.new<u32>()
     if campaign {
         choices.push(starts.selected)
@@ -158,7 +160,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let game = World {
         objects: objects, definitions: definitions, gear: gear,
         starts: starts, scenario_objects: scenario_objects,
-        campaign_state: campaign_state, vehicles: vehicles,
+        campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign,
         scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
         bank: bank, sound: sound_scene(),
@@ -267,6 +269,12 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         fail LoadError.Invalid
     }
     out("campaign equipment: ${vehicles.vehicles.len()} vehicles, ${vehicles.weapons.len()} weapons\n")?
+    let progress = if campaign {
+        start_progress(campaign_level_from_path(map_path))
+    } else { empty_progress() }
+    if campaign {
+        out("campaign progress: level ${progress.level} ${campaign_level_name(progress.level)}\n")?
+    }
     let choices = Vec.new<u32>()
     if campaign { choices.push(starts.selected) }
     else {
@@ -279,7 +287,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     let game = World {
         objects: objects, definitions: definitions, gear: gear,
         starts: starts, scenario_objects: scenario_objects,
-        campaign_state: campaign_state, vehicles: vehicles,
+        campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign,
         scene: scene, collision: assets.collision, config: config, state: state,
         bank: bank, sound: sound_scene(),
@@ -329,6 +337,9 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
     reset_gear(mut game.gear)
     campaign_reset(mut game.campaign_state)
     reset_vehicle_weapons(mut game.vehicles)
+    if game.campaign {
+        game.progress = start_progress(game.progress.level)
+    } else { game.progress = empty_progress() }
     game.sound = sound_scene()
     sound_begin(mut game.sound, game.bank)
     true
