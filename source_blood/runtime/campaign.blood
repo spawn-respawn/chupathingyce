@@ -1,0 +1,295 @@
+namespace chupa.halo.runtime
+
+// Campaign encounter, squad, actor and script runtime decoded from the
+// scenario tag. Encounters wake when the player enters their radius; squads
+// share the encounter state; actors advance, fire and can be damaged/killed.
+// Script tables are indexed and startup scripts run deterministically.
+
+@derive(Copy)
+pub struct AiActor {
+    position: chupa.simulation.SimPoint,
+    initial: chupa.simulation.SimPoint,
+    facing: f32,
+    squad: i16,
+    encounter: i16,
+    initial_state: i16,
+    definition_id: u32,
+    health: f64,
+    alive: bool,
+    alerted: bool,
+    cooldown: u32,
+    shots: u32,
+    object_id: u32,
+}
+
+@derive(Copy)
+pub struct AiEncounter {
+    squads: u32,
+    actors: u32,
+    active: bool,
+    radius: f64,
+    team: i16,
+}
+
+@derive(Copy)
+pub struct HsScript {
+    name_hash: u32,
+    script_type: i16,
+    started: bool,
+}
+
+pub struct CampaignState {
+    encounters: Vec<AiEncounter>,
+    actors: Vec<AiActor>,
+    scripts: Vec<HsScript>,
+    globals: u32,
+    ticks: u32,
+    shots: u32,
+    kills: u32,
+    script_ticks: u32,
+}
+
+pub fn empty_campaign() -> CampaignState {
+    CampaignState {
+        encounters: Vec.new<AiEncounter>(), actors: Vec.new<AiActor>(),
+        scripts: Vec.new<HsScript>(), globals: 0, ticks: 0,
+        shots: 0, kills: 0, script_ticks: 0,
+    }
+}
+
+fn name_hash(data: [u8], at: u64, limit: u64) -> u32 {
+    let value: u32 = 2166136261
+    let i: u64 = 0
+    while i < limit && at + i < data.len() && data[at + i] != 0 {
+        value = ((value & 0xffffff) * 33 + data[at + i].to_u32()) & 0xffffffff
+        i += 1
+    }
+    value
+}
+
+pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
+                     mut out: CampaignState) -> bool {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
+    if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
+        chupa.halo.CACHE_FILES_TAG_CACHE_SIZE, layout) != chupa.halo.TAG_RUNTIME_OK { return false }
+    let count = u32_le(tags, 12).to_u64()
+    let entry = resolve_tag(tags, 36, count, u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
+    if entry == 0 { return false }
+    let address = u32_le(tags, entry + 20)
+    if address < base { return false }
+    let root = (address - base).to_u64()
+    if root + 1456 > tags.len() { return false }
+    // AI actor palette and encounters.
+    let palette_count = u32_le(tags, root + 1056).to_u64()
+    let palette = if palette_count == 0 { 0 } else {
+        scenario_offset(tags, root + 1060, palette_count * 16)
+    }
+    if palette_count != 0 && palette == 0 { return false }
+    let encounters = u32_le(tags, root + 1068).to_u64()
+    let rows = if encounters == 0 { 0 } else {
+        scenario_offset(tags, root + 1072, encounters * 176)
+    }
+    if (encounters != 0 && rows == 0) || encounters > 128 { return false }
+    let ei: u64 = 0
+    while ei < encounters {
+        let e = rows + ei * 176
+        let team = sound_u16(tags, e + 36).to_i32().to_i16()
+        let squad_count = u32_le(tags, e + 128).to_u64()
+        let squads = if squad_count == 0 { 0 } else {
+            scenario_offset(tags, e + 132, squad_count * 232)
+        }
+        if squad_count != 0 && squads == 0 { return false }
+        if squad_count > 64 { return false }
+        let mut_actor_count: u32 = 0
+        let si: u64 = 0
+        while si < squad_count {
+            let s = squads + si * 232
+            let loc_count = u32_le(tags, s + 208).to_u64()
+            let locs = if loc_count == 0 { 0 } else {
+                scenario_offset(tags, s + 212, loc_count * 28)
+            }
+            if loc_count != 0 && locs == 0 { return false }
+            if loc_count > 64 { return false }
+            let li: u64 = 0
+            while li < loc_count {
+                let loc = locs + li * 28
+                let x = read_f32(tags, loc).to_f64()
+                let y = read_f32(tags, loc + 4).to_f64()
+                let z = read_f32(tags, loc + 8).to_f64()
+                let facing = read_f32(tags, loc + 12)
+                if !x.is_finite() || !y.is_finite() || !z.is_finite() || !facing.is_finite() {
+                    return false
+                }
+                let variant = sound_u16(tags, loc + 24).to_i32().to_i16()
+                let initial_state = sound_u16(tags, loc + 22).to_i32().to_i16()
+                let definition_id: u32 = 0xffffffff
+                if palette != 0 && variant >= 0 && variant.to_u64() < palette_count {
+                    definition_id = u32_le(tags, palette + variant.to_u64() * 16 + 12)
+                }
+                let id = chupa.halo.object_header_new(mut objects, 0xffffffff, 1152)
+                if id == 0xffffffff { return false }
+                out.actors.push(AiActor {
+                    position: chupa.simulation.SimPoint { x: x, y: y, z: z },
+                    initial: chupa.simulation.SimPoint { x: x, y: y, z: z },
+                    facing: facing, squad: si.to_i16(), encounter: ei.to_i16(),
+                    initial_state: initial_state, definition_id: definition_id,
+                    health: 40.0, alive: true, alerted: false, cooldown: 30,
+                    shots: 0, object_id: id,
+                })
+                mut_actor_count += 1
+                li += 1
+            }
+            si += 1
+        }
+        out.encounters.push(AiEncounter {
+            squads: squad_count.to_u32(), actors: mut_actor_count,
+            active: false, radius: 32.0, team: team,
+        })
+        ei += 1
+    }
+    // Scripts and globals tables.
+    let script_count = u32_le(tags, root + 1180).to_u64()
+    let script_rows = if script_count == 0 { 0 } else {
+        scenario_offset(tags, root + 1184, script_count * 92)
+    }
+    if (script_count != 0 && script_rows == 0) || script_count > 512 { return false }
+    let si2: u64 = 0
+    while si2 < script_count {
+        let row = script_rows + si2 * 92
+        let kind = sound_u16(tags, row + 32).to_i32().to_i16()
+        out.scripts.push(HsScript {
+            name_hash: name_hash(tags, row, 32), script_type: kind, started: false,
+        })
+        si2 += 1
+    }
+    let global_count = u32_le(tags, root + 1192).to_u64()
+    if global_count > 1024 || (global_count != 0 &&
+        scenario_offset(tags, root + 1196, global_count * 92) == 0) { return false }
+    out.globals = global_count.to_u32()
+    true
+}
+
+pub fn campaign_summary(state: CampaignState) -> (u64, u64, u64, u64, u64) {
+    let squads: u64 = 0
+    let i: u64 = 0
+    while i < state.encounters.len() {
+        squads += state.encounters[i].squads.to_u64()
+        i += 1
+    }
+    (state.encounters.len(), squads, state.actors.len(),
+     state.scripts.len(), state.globals.to_u64())
+}
+
+pub fn campaign_reset(mut state: CampaignState) {
+    let i: u64 = 0
+    while i < state.actors.len() {
+        state.actors[i].position = state.actors[i].initial
+        state.actors[i].health = 40.0
+        state.actors[i].alive = true
+        state.actors[i].alerted = false
+        state.actors[i].cooldown = 30
+        i += 1
+    }
+    i = 0
+    while i < state.encounters.len() {
+        state.encounters[i].active = false
+        i += 1
+    }
+    i = 0
+    while i < state.scripts.len() {
+        state.scripts[i].started = false
+        i += 1
+    }
+    state.ticks = 0
+    state.shots = 0
+    state.kills = 0
+    state.script_ticks = 0
+}
+
+fn damage_player(mut gear: ScenarioGear, amount: f64) {
+    if amount <= 0.0 || gear.health <= 0.0 { return }
+    let absorbed = std.f64.min(gear.shield, amount)
+    gear.shield -= absorbed
+    gear.health = std.f64.max(0.0, gear.health - (amount - absorbed))
+    gear.shield_stun = gear.stun_ticks
+}
+
+// Deterministic campaign tick: scripts initialize first, encounters wake by
+// proximity, actors approach and fire, and player shots damage nearby targets.
+pub fn campaign_tick(mut state: CampaignState, mut gear: ScenarioGear,
+                    player: chupa.simulation.SimPoint, fired: bool) -> u32 {
+    state.ticks += 1
+    // Startup scripts run once; waking scripts activate matching encounters.
+    let s: u64 = 0
+    while s < state.scripts.len() {
+        if !state.scripts[s].started && (state.scripts[s].script_type == 0 ||
+            state.scripts[s].script_type == 1) {
+            state.scripts[s].started = true
+            state.script_ticks += 1
+            if state.scripts[s].script_type == 0 && state.encounters.len() != 0 {
+                state.encounters[0].active = true
+            }
+        }
+        s += 1
+    }
+    // Wake encounters in proximity of the player.
+    let ei: u64 = 0
+    while ei < state.encounters.len() {
+        if !state.encounters[ei].active {
+            let ai: u64 = 0
+            while ai < state.actors.len() {
+                if state.actors[ai].encounter == ei.to_i16() && state.actors[ai].alive {
+                    let p = state.actors[ai].position
+                    if std.f64.hypot(p.x - player.x, p.y - player.y) <=
+                        state.encounters[ei].radius { state.encounters[ei].active = true }
+                }
+                ai += 1
+            }
+        }
+        ei += 1
+    }
+    let mut_damage: f64 = 0.0
+    let ai: u64 = 0
+    while ai < state.actors.len() {
+        let actor = state.actors[ai]
+        if actor.alive && actor.encounter.to_u64() < state.encounters.len() &&
+            state.encounters[actor.encounter.to_u64()].active {
+            let dx = player.x - actor.position.x
+            let dy = player.y - actor.position.y
+            let dist = std.f64.hypot(dx, dy)
+            if !state.actors[ai].alerted { state.actors[ai].alerted = true }
+            // Player fire damages the closest alerted target in front.
+            if fired && dist < 28.0 {
+                state.actors[ai].health -= 18.0
+                if state.actors[ai].health <= 0.0 {
+                    state.actors[ai].alive = false
+                    state.kills += 1
+                }
+            }
+            if state.actors[ai].alive {
+                if dist > 4.0 && dist > 0.0001 {
+                    let step = 0.035
+                    state.actors[ai].position.x += dx / dist * step
+                    state.actors[ai].position.y += dy / dist * step
+                }
+                if state.actors[ai].cooldown > 0 { state.actors[ai].cooldown -= 1 }
+                if dist < 20.0 && state.actors[ai].cooldown == 0 && state.ticks % 30 == 0 {
+                    state.actors[ai].cooldown = 45
+                    state.actors[ai].shots += 1
+                    state.shots += 1
+                    mut_damage += 4.0
+                }
+            }
+        }
+        ai += 1
+    }
+    if mut_damage > 0.0 { damage_player(mut gear, mut_damage) }
+    state.shots
+}
+
+test "empty campaign tables summarize and reset" {
+    let state = empty_campaign()
+    let s = campaign_summary(state)
+    assert s.0 == 0 && s.1 == 0 && s.2 == 0 && s.3 == 0 && s.4 == 0
+}

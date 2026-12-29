@@ -205,6 +205,8 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
         if game.gear.health > 0.0 && !rifle_tick(mut game.gear, result.state.player, collision,
             input, game.state.player.trigger_held, mut effects) { return false }
         if !projectile_tick(mut game.gear, collision, gravity) { return false }
+        let _ = campaign_tick(mut game.campaign_state, mut game.gear,
+            result.state.player.walker.center, effects.shot)
     }
     game.state = result.state
     let rounds = if game.state.encounter.active { game.state.encounter.rounds } else { game.gear.rounds }
