@@ -202,6 +202,18 @@ fn scene_snapshot_bytes(mut scene: PlasmaCollisionScene, offset: i32,
 // The object's bounding sphere gate: objects outside the point's extent box
 // (with a margin, and including invalid/negative radii and bounds) cannot
 // pass the engine's sphere gate. Uses fabsf semantics.
+// The object_iterator_new type mask: scenery and machines, plus vehicles
+// when stationary lights include them.
+pub fn plasma_collision_scene_object_mask(vehicles: bool) -> u32 {
+    let mask = PLASMA_COLLISION_SCENE_MASK_SCENERY |
+        PLASMA_COLLISION_SCENE_MASK_MACHINE
+    if vehicles {
+        mask | PLASMA_COLLISION_SCENE_MASK_VEHICLE
+    } else {
+        mask
+    }
+}
+
 pub fn plasma_collision_scene_object_passes(
     point: PlasmaCollisionScenePoint, extent: f32,
     center: PlasmaCollisionScenePoint, radius: f32) -> bool {
@@ -252,14 +264,7 @@ pub fn plasma_collision_scene_revision(
     mut_offset = result.offset
     mut_changed = result.changed
 
-    let mut_object_mask = PLASMA_COLLISION_SCENE_MASK_SCENERY |
-        PLASMA_COLLISION_SCENE_MASK_MACHINE
-    if input.vehicles {
-        mut_object_mask |= PLASMA_COLLISION_SCENE_MASK_VEHICLE
-    }
-
-    let object_index: u64 = 0
-    let mut_object_index = object_index
+    let mut_object_index: u64 = 0
     while mut_object_index < objects.len() && mut_offset >= 0 {
         let object = objects[mut_object_index]
         if plasma_collision_scene_object_passes(input.point,
@@ -291,8 +296,7 @@ pub fn plasma_collision_scene_revision(
             mut_offset = result.offset
             mut_changed = result.changed
 
-            let cluster_index: u32 = 0
-            let mut_cluster_index = cluster_index
+            let mut_cluster_index: u32 = 0
             while true {
                 let cluster: i16 =
                     if mut_cluster_index < object.cluster_count {
@@ -498,6 +502,8 @@ test "plasma collision scene object bounds gate includes margin and invalid boun
         scene_point(100.0, 0.0, 0.0), -1.0)
     assert plasma_collision_scene_object_passes(point, -20.0,
         scene_point(0.0, 100.0, 0.0), 5.0)
+    assert plasma_collision_scene_object_mask(false) == 0xC0
+    assert plasma_collision_scene_object_mask(true) == 0xC2
 }
 
 test "plasma collision scene revision changes only when snapshot changes" {
@@ -575,11 +581,9 @@ test "plasma collision scene revision snapshots model matrices and overflows" {
     assert plasma_collision_scene_revision(mut scene, input,
         objects_without_clusters, no_clusters, changed_matrices) == 3
 
-    let huge_object = object
-    let mut_huge = huge_object
-    mut_huge.has_model = true
-    mut_huge.model_node_count = 1300
-    let huge_objects = [mut_huge]
+    object.has_model = true
+    object.model_node_count = 1300
+    let huge_objects = [object]
     let huge_matrices = Vec.filled<u8>(70000, 0)
     let revision = plasma_collision_scene_revision(mut scene, input,
         huge_objects, no_clusters, huge_matrices.view_of())
