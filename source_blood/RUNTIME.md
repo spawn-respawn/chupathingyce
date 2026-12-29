@@ -50,13 +50,16 @@ formats at their boundaries only.
   `--object-catalog PATH` loads and validates it during `open_world`, and an
   invalid catalog rejects the world before any devices open. It has no effect
   on the preview encounter, which has no gameplay objects.
-  Initial placement data construction is also in that package; definition
-  references and owner relationships are supplied by the caller. Full
-  tag-backed object creation, scenario placement, activation, update and
-  deletion belong to the Halo gameplay migration; no placeholder object state
-  is published until they exist. Stop presentation, retire voices and
-  release device handles before dropping the bank and world. Reload must not
-  leave callbacks or handles pointing at the old map.
+  Initial placement data construction is also in that package. Scenario
+  placements now resolve retail Xbox object definition tags
+  (`objects/object_definition_xbox.blood`), create real object datums and
+  node blocks (`objects/storage/object_create.blood`), and keep scenario
+  names on the map. Vehicle and campaign actor movement, facing and vitality
+  update those object datums. Full tag-backed model registration, type-specific
+  object initialization, activation rules and deletion passes remain to port.
+  Stop presentation, retire voices and release device handles before dropping
+  the bank and world. Reload must not leave callbacks or handles pointing at
+  the old map.
 - **Simulation:** `SimState` is authoritative for the converted preview
   encounter. Expand the single encounter into Blood-owned generational entity
   storage using `engine/entities`; a scene node is not a gameplay entity.
@@ -94,7 +97,7 @@ formats at their boundaries only.
 | `engine/platform`, `main/raw_map.blood`, `scenario/scenario_xbox.blood`, `tag_files/` | Catalog validation, bounded world reads, GLB/KTX2, converted CBSP, raw-map assembly, scenario starts and placements; tag readers and layout validation | Converted Blood Gulch and raw maps still need full scenario instantiation and external resource resolution, including sound data. |
 | `engine/physics`, `simulation`, `entities` | BSP queries, walker, spawn, pickup, rifle fire, target shield/health and poses; scene handles and datum storage primitives | Single encounter, no general live entity registry. Move Halo-specific encounter rules out of reusable simulation as the world grows. |
 | `game/simulation.blood`, `game/campaign.blood`, `game/vehicles_weapons.blood`, `game/progression.blood` | Scenario rifle flight, BSP sweeps and retirement; fall damage and shield recovery; campaign actors and vehicle/weapon state | Need live damageable objects, unit hits, seats, driving and vehicle collision. The preview encounter is a converted test fixture, not gameplay-object spawning. |
-| `objects/storage` | Converted object type sizes/masks, header allocation blocks, object block references and tracked scenario names | Need tag-backed model registration, full object initialization, placement, object type update hooks and destruction passes to create real gameplay objects. |
+| `objects/storage`, `objects/object_definition_xbox.blood` | Converted object type sizes/masks, header allocation blocks, tag-backed scenario object creation and placement, node-block allocation, object datum fields, tracked scenario names | Need tag-backed model registration, type-specific initialization, activation rules, object type update hooks and destruction passes. |
 | `engine/audio`, `sound/sound_bank.blood`, `sound/sound_scene.blood`, `sound/sound_map.blood` | Xbox ADPCM block decoding, resampling, bounded priority mixer, persistent overlapping map cues and completion | Optional Xbox Blood Gulch bank (see below); not a general streaming cache or all-map sound system. |
 | `sound/sound_classes.blood`, `sound/sound_manager.blood`, `cache/` | Class tables, permutation rules, fades, obstruction math, prioritization and playback state machines; cache reference rules | `SoundVoiceLive` depends on legacy services. Reuse the rules with bank IDs and native voice ownership, not a parallel DirectSound device, Xbox cache layout or `game_sound.c` adapter. |
 | `engine/render`, `render/`, `port_blood/macos/render_bridge.blood` | Blood pose/submission validation and Metal presentation | Expand from encounter bindings to world snapshots. `native/host_*` models host policy, not a second platform implementation. |

@@ -31,6 +31,30 @@ pub fn objects_initialize() -> ObjectMap {
         slots: slots, bytes: bytes.into_vec(), names: [LIVE_NONE; 512] }
 }
 
+pub fn objects_initialize_empty() -> ObjectMap {
+    ObjectMap {
+        valid: false, live: live_objects_new(), rows: Vec.new<u8>(),
+        slots: Vec.new<chupa.memory.Block>(), bytes: Vec.new<u8>(),
+        names: [LIVE_NONE; 512],
+    }
+}
+
+// Smaller initialized object store for focused tests; production maps use
+// objects_initialize + objects_initialize_for_new_map.
+pub fn objects_initialize_sized(count: u16, capacity: u32) -> ObjectMap {
+    let rows = std.bytes.Bytes.zeroed(count.to_u64() * LIVE_ROW_BYTES)
+    let bytes = std.bytes.Bytes.zeroed(capacity.to_u64())
+    let slots = Vec.with_capacity<chupa.memory.Block>(count.to_u64())
+    while slots.len() < count.to_u64() { slots.push(live_empty_block()) }
+    let map = ObjectMap {
+        valid: false, live: live_objects_new(), rows: rows.into_vec(),
+        slots: slots, bytes: bytes.into_vec(), names: [LIVE_NONE; 512],
+    }
+    map.valid = live_init(mut map.live, mut map.rows, mut map.slots,
+        mut map.bytes, count, capacity, OBJECT_BLOCK_PREFIX, OBJECT_SEED)
+    map
+}
+
 pub fn objects_initialize_for_new_map(mut map: ObjectMap) -> bool {
     map.valid = live_init(mut map.live, mut map.rows, mut map.slots, mut map.bytes,
         OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_u16(), OBJECTS_MEMORY_POOL_SIZE,
@@ -43,8 +67,10 @@ pub fn objects_initialize_for_new_map(mut map: ObjectMap) -> bool {
 pub fn objects_dispose_from_old_map(mut map: ObjectMap) {
     if !map.valid { return }
     chupa.entities.datum_reset(mut map.rows, mut map.live.headers, 0)
+    let capacity = map.bytes.len().to_u32()
+    let count = map.slots.len().to_u16()
     let _ = chupa.memory.blocks_init(mut map.live.blocks, mut map.slots,
-        OBJECTS_MEMORY_POOL_SIZE, OBJECTS_MAXIMUM_OBJECTS_PER_MAP.to_u16())
+        capacity, count)
     map.valid = false
 }
 
@@ -121,8 +147,7 @@ pub fn object_name_list_delete(mut map: ObjectMap, id: u32, count: i32) {
 }
 
 test "object header blocks follow model shape and survive relocation" {
-    let map = objects_initialize()
-    assert objects_initialize_for_new_map(mut map)
+    let map = objects_initialize_sized(8, 8192)
     assert map.live.headers[0].next == OBJECT_SEED
     let a = object_header_new(mut map, LIVE_NONE, 1152)
     let b = object_header_new(mut map, LIVE_NONE, 552)
@@ -166,8 +191,7 @@ test "object header blocks follow model shape and survive relocation" {
 }
 
 test "scenario object names hold the first owner and clear before deletion" {
-    let map = objects_initialize()
-    assert objects_initialize_for_new_map(mut map)
+    let map = objects_initialize_sized(8, 8192)
     let a = object_header_new(mut map, LIVE_NONE, 420)
     let b = object_header_new(mut map, LIVE_NONE, 420)
     // Name index starts at NONE, set by object_new_internal in objects.c.
@@ -189,13 +213,12 @@ test "scenario object names hold the first owner and clear before deletion" {
 }
 
 test "disposing a map discards headers and blocks for reuse" {
-    let map = objects_initialize()
-    assert objects_initialize_for_new_map(mut map)
+    let map = objects_initialize_sized(8, 8192)
     assert object_header_new(mut map, LIVE_NONE, 1152) != LIVE_NONE
     objects_dispose_from_old_map(mut map)
     // The shell calls datum_reset with seed 0, which the engine stores as 0x8000.
     assert !map.valid && map.live.headers[0].live == 0 && map.live.headers[0].next == 0x8000
-    assert map.live.blocks[0].count == 8192 && map.live.blocks[0].end == 0
+    assert map.live.blocks[0].count == 8 && map.live.blocks[0].end == 0
     objects_dispose_from_old_map(mut map)
     assert !map.valid
 }

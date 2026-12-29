@@ -60,7 +60,8 @@ fn placement_valid(kind: i16) -> bool {
     placement_offset(kind) != 0
 }
 
-// Parse all scenario object blocks and allocate their live object headers.
+// Parse all scenario object blocks and instantiate live objects from their
+// tag-backed object definitions.
 pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                              mut out: ScenarioObjects) -> bool {
     let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
@@ -101,12 +102,33 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                 let bsp = chupa.halo.sound_u16(tags, row + 32).to_u16()
                 if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
                     !yaw.is_finite() || !pitch.is_finite() || !roll.is_finite() { return false }
-                let definition_id: u32 = 0xffffffff
-                if palette != 0 && palette_index >= 0 && palette_index.to_u64() < pal_n {
-                    definition_id = chupa.halo.u32_le(tags, palette + palette_index.to_u64() * 48 + 12)
+                if palette == 0 || palette_index < 0 ||
+                    palette_index.to_u64() >= pal_n {
+                    i += 1
+                    continue
                 }
-                let size = chupa.halo.object_types_info(mut_kind).game_datum_size
-                let id = chupa.halo.object_header_new(mut objects, 0xffffffff, size)
+                let reference = palette + palette_index.to_u64() * 48
+                let reference_group = chupa.halo.u32_le(tags, reference)
+                if reference_group != chupa.halo.object_types_info(mut_kind).group_tag {
+                    return false
+                }
+                let definition_id = chupa.halo.u32_le(tags, reference + 12)
+                if definition_id == 0xffffffff {
+                    i += 1
+                    continue
+                }
+                let definition: [chupa.halo.ObjectDefinitionData; 1] =
+                    [chupa.halo.object_definition_data_empty()]
+                if !chupa.halo.xbox_object_definition_read(tags, count,
+                    definition_id, mut_kind, mut definition) { return false }
+                let (forward, up) = cam_vectors3d_from_euler3(
+                    CameraEuler3 { yaw: yaw, pitch: pitch, roll: roll })
+                let placement = chupa.halo.object_placement_data_scenario(
+                    definition_id.to_i32(), variant, 0, x.to_f32(), y.to_f32(),
+                    z.to_f32(), forward.i, forward.j, forward.k,
+                    up.i, up.j, up.k)
+                let id = chupa.halo.object_create_from_placement(mut objects,
+                    placement, definition[0])
                 if id == 0xffffffff { return false }
                 if name_index >= 0 && name_index.to_i32() < name_count {
                     chupa.halo.object_claim_scenario_name(mut objects, id, name_index, name_count)
@@ -138,8 +160,24 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
     true
 }
 
+// Restore scenario object transforms to their authored placements.
+pub fn reset_scenario_objects(mut objects: chupa.halo.ObjectMap,
+    placements: ScenarioObjects) {
+    let i: u64 = 0
+    while i < placements.items.len() {
+        let item = placements.items[i]
+        chupa.halo.object_datum_set_position(mut objects, item.object_id,
+            item.position)
+        let (forward, up) = cam_vectors3d_from_euler3(
+            CameraEuler3 { yaw: item.yaw, pitch: item.pitch, roll: item.roll })
+        chupa.halo.object_datum_set_orientation(mut objects, item.object_id,
+            forward.i, forward.j, forward.k, up.i, up.j, up.k)
+        i += 1
+    }
+}
+
 test "scenario placements reject empty tag data" {
-    let objects = chupa.halo.objects_initialize()
+    let objects = chupa.halo.objects_initialize_empty()
     let placements = empty_scenario_objects()
     let result = load_scenario_objects([], mut objects, mut placements)
     assert !result

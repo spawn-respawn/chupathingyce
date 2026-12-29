@@ -11549,6 +11549,32 @@
         "policy_extraction": "partial",
         "differential_verification": "none"
       }
+    },
+    "source_blood/objects/object_definition_xbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/objects/object_definitions.h",
+        "source/ai/actor_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/objects/object_definitions.h": "eb1ff3bdd44618ba52d2d4a8e3213f7971c9251c",
+        "source/ai/actor_definitions.h": "ed807af6281cd6c68426d9ccb06069f78161938d"
+      }
+    },
+    "source_blood/objects/storage/object_create.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/objects/objects.c",
+        "source/objects/objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3",
+        "source/objects/objects.h": "ca55d36145b16f005dbfb22de44a0b068dc7e674"
+      }
     }
   }
 }

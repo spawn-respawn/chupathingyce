@@ -337,7 +337,8 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
     if !settle_player(mut candidate, game.collision.view_of(), game.config) { return false }
     game.state = candidate
     reset_gear(mut game.gear)
-    campaign_reset(mut game.campaign_state)
+    reset_scenario_objects(mut game.objects, game.scenario_objects)
+    campaign_reset(mut game.campaign_state, mut game.objects)
     reset_vehicle_weapons(mut game.vehicles)
     if game.campaign {
         game.progress = start_progress(game.progress.level)

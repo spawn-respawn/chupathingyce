@@ -61,9 +61,37 @@ pub fn object_placement_data_new(map: ObjectMap, definition_index: i32,
     result
 }
 
+// source/objects/objects.c: object_new_from_scenario's placement setup.
+pub fn object_placement_data_scenario(definition_index: i32,
+    variant_number: i16, flags: u32, position_x: f32, position_y: f32,
+    position_z: f32, forward_i: f32, forward_j: f32, forward_k: f32,
+    up_i: f32, up_j: f32, up_k: f32) -> ObjectPlacement {
+    ObjectPlacement {
+        definition_index: definition_index,
+        flags: flags,
+        owner_player_index: -1,
+        owner_object_index: -1,
+        owner_object_definition_index: 0,
+        owner_team_index: -1,
+        variant_number: variant_number,
+        position: ObjectVector3 {
+            i: position_x, j: position_y, k: position_z,
+        },
+        height: 0.0,
+        translational_velocity: ObjectVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        forward: ObjectVector3 {
+            i: forward_i, j: forward_j, k: forward_k,
+        },
+        up: ObjectVector3 { i: up_i, j: up_j, k: up_k },
+        angular_velocity: ObjectVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        change_colors: [
+            ObjectDefinitionRgbColor { red: 1.0, green: 1.0, blue: 1.0 }; 4
+        ],
+    }
+}
+
 test "placement data defaults reset and copy an existing object owner" {
-    let map = objects_initialize()
-    assert objects_initialize_for_new_map(mut map)
+    let map = objects_initialize_sized(4, 8192)
     let base = object_placement_data_new(map, 0x1001, -1)
     assert base.definition_index == 0x1001
     assert base.flags == 0 && base.owner_player_index == -1

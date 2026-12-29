@@ -368,6 +368,7 @@ pub const OBJECT_FLAG_GARBAGE: u32 = 1 << 16
 pub const OBJECT_FLAG_CANNOT_BE_GARBAGE: u32 = 1 << 17
 pub const OBJECT_FLAG_SHADOWLESS: u32 = 1 << 18
 pub const OBJECT_FLAG_DELETED_WHEN_DEACTIVATED: u32 = 1 << 19
+pub const OBJECT_FLAG_HAS_COLLISION_MODEL: u32 = 1 << 25
 pub const OBJECT_FLAG_OUTSIDE_OF_MAP: u32 = 1 << 21
 
 @repr(C) @derive(Copy)

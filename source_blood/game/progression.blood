@@ -67,13 +67,15 @@ pub fn start_progress(level: u32) -> CampaignProgress {
 }
 
 pub fn progress_tick(mut p: CampaignProgress, state: CampaignState,
+                     objects: chupa.halo.ObjectMap,
                      center: chupa.simulation.SimPoint) -> bool {
     p.kills = state.kills
     let mut_alive: u32 = 0
     let mut_active: u32 = 0
     let i: u64 = 0
     while i < state.actors.len() {
-        if state.actors[i].alive { mut_alive += 1 }
+        if chupa.halo.object_datum_body_vitality(objects,
+            state.actors[i].object_id) > 0.0 { mut_alive += 1 }
         i += 1
     }
     let e: u64 = 0
@@ -104,7 +106,9 @@ test "campaign progression marks completion and unlocks next level" {
     assert p.level == 3 && campaign_level_name(3) == "The Silent Cartographer"
     assert campaign_level_from_path("build/all-maps-bc1-test/source/b30.map") == 3
     let state = empty_campaign()
-    assert !progress_tick(mut p, state, chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
+    let objects = chupa.halo.objects_initialize_empty()
+    assert !progress_tick(mut p, state, objects,
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
     p.succeeded = true
     assert progress_next_level(p) == 4
 }

@@ -1,0 +1,133 @@
+namespace chupa.halo
+
+// Portable reading of retail Xbox object definition and actor variant tags.
+// The tag data uses 16-byte tag references and 12-byte tag blocks, not the
+// 64-bit host layout; offsets match the 0x17C-byte object definition data.
+
+const ODX_DEFINITION_BYTES: u64 = 0x17c
+const ODX_TYPE: u64 = 0x00
+const ODX_FLAGS: u64 = 0x02
+const ODX_BOUNDING_RADIUS: u64 = 0x04
+const ODX_MODEL_GROUP: u64 = 40
+const ODX_MODEL_INDEX: u64 = 52
+const ODX_ANIMATION_GRAPH_INDEX: u64 = 68
+const ODX_COLLISION_MODEL_INDEX: u64 = 124
+const ODX_FORCED_SHADER_PERMUTATION: u64 = 318
+const ODX_MODEL_GROUP_TAG: u32 = 0x6d6f6465
+const ODX_MODEL_DEFINITION_BYTES: u64 = 232
+const ODX_MODEL_NODES_COUNT: u64 = 184
+const ODX_ACTOR_VARIANT_GROUP_TAG: u32 = 0x61637476
+const ODX_ACTOR_VARIANT_BYTES: u64 = 52
+const ODX_ACTOR_VARIANT_UNIT_GROUP: u64 = 20
+const ODX_ACTOR_VARIANT_UNIT_INDEX: u64 = 32
+const ODX_NONE: u32 = 0xffffffff
+
+fn odx_resolve(tags: [u8], entry: u64, bytes: u64) -> u64 {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let address = chupa.halo.u32_le(tags, entry + 20)
+    if address < base { return 0xffffffffffffffff }
+    let offset = (address - base).to_u64()
+    if offset + bytes > tags.len() { return 0xffffffffffffffff }
+    offset
+}
+
+fn odx_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn odx_model_node_count(tags: [u8], tag_count: u64, model_index: u32,
+    model_group: u32) -> i32 {
+    if model_group != ODX_MODEL_GROUP_TAG { return -1 }
+    let entry = chupa.halo.resolve_tag(tags, 36, tag_count, model_index,
+        ODX_MODEL_GROUP_TAG)
+    if entry == 0 { return -1 }
+    let root = odx_resolve(tags, entry, ODX_MODEL_DEFINITION_BYTES)
+    if root == 0xffffffffffffffff { return -1 }
+    let count = chupa.halo.u32_le(tags, root + ODX_MODEL_NODES_COUNT)
+    if count == 0 { return 1 }
+    if count > 630 { return -1 }
+    count.to_i32()
+}
+
+// Read one object definition tag from the retail raw map tag slice.
+pub fn xbox_object_definition_read(tags: [u8], tag_count: u64,
+    definition_index: u32, expected_type: i16,
+    mut out: [chupa.halo.ObjectDefinitionData; 1]) -> bool {
+    if definition_index == ODX_NONE ||
+        !chupa.halo.object_type_valid(expected_type) { return false }
+    let info = chupa.halo.object_types_info(expected_type)
+    let entry = chupa.halo.resolve_tag(tags, 36, tag_count, definition_index,
+        info.group_tag)
+    if entry == 0 { return false }
+    let def = odx_resolve(tags, entry, ODX_DEFINITION_BYTES)
+    if def == 0xffffffffffffffff { return false }
+    if odx_u16(tags, def + ODX_TYPE).to_i32().to_i16() != expected_type {
+        return false
+    }
+    let definition_flags = odx_u16(tags, def + ODX_FLAGS)
+    let bounding_radius = chupa.halo.read_f32(tags, def + ODX_BOUNDING_RADIUS)
+    if !bounding_radius.is_finite() ||
+        bounding_radius < 0.0 { return false }
+    let model_group = chupa.halo.u32_le(tags, def + ODX_MODEL_GROUP)
+    let model_index = chupa.halo.u32_le(tags, def + ODX_MODEL_INDEX)
+    let animation_index = chupa.halo.u32_le(tags, def + ODX_ANIMATION_GRAPH_INDEX)
+    let collision_index = chupa.halo.u32_le(tags, def + ODX_COLLISION_MODEL_INDEX)
+    let forced = odx_u16(tags, def + ODX_FORCED_SHADER_PERMUTATION)
+        .to_i32().to_i16()
+    let node_count = if model_index == ODX_NONE {
+        1
+    } else {
+        let parsed = odx_model_node_count(tags, tag_count, model_index,
+            model_group)
+        if parsed < 0 { return false }
+        parsed
+    }
+    let mut_flags = object_new_default_flags(0)
+    if (definition_flags & 1) != 0 {
+        mut_flags = mut_flags | OBJECT_FLAG_SHADOWLESS
+    }
+    if collision_index != ODX_NONE {
+        mut_flags = mut_flags | OBJECT_FLAG_HAS_COLLISION_MODEL
+    }
+    if model_index == ODX_NONE {
+        mut_flags = mut_flags | OBJECT_FLAG_INVISIBLE
+    }
+    out[0] = chupa.halo.ObjectDefinitionData {
+        definition_index: definition_index.to_i32(),
+        object_type: expected_type,
+        object_flags: mut_flags,
+        bounding_radius: bounding_radius,
+        forced_shader_permutation_index: forced,
+        animation_graph_index: if animation_index == ODX_NONE {
+            -1
+        } else {
+            animation_index.to_i32()
+        },
+        model_node_count: node_count,
+        max_body_vitality: 0.0,
+        max_shield_vitality: 0.0,
+    }
+    true
+}
+
+// Resolve an actor variant tag to its unit object definition.
+pub fn xbox_actor_definition_read(tags: [u8], tag_count: u64,
+    variant_index: u32, mut out: [chupa.halo.ObjectDefinitionData; 1]) -> bool {
+    if variant_index == ODX_NONE { return false }
+    let entry = chupa.halo.resolve_tag(tags, 36, tag_count, variant_index,
+        ODX_ACTOR_VARIANT_GROUP_TAG)
+    if entry == 0 { return false }
+    let variant = odx_resolve(tags, entry, ODX_ACTOR_VARIANT_BYTES)
+    if variant == 0xffffffffffffffff { return false }
+    let unit_group = chupa.halo.u32_le(tags, variant +
+        ODX_ACTOR_VARIANT_UNIT_GROUP)
+    let unit_index = chupa.halo.u32_le(tags, variant +
+        ODX_ACTOR_VARIANT_UNIT_INDEX)
+    if unit_index == ODX_NONE { return false }
+    let object_type = chupa.halo.object_definition_index_to_object_type(unit_group)
+    if object_type < 0 { return false }
+    if !xbox_object_definition_read(tags, tag_count, unit_index, object_type,
+        mut out) { return false }
+    out[0].max_body_vitality = 40.0
+    true
+}

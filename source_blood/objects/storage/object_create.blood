@@ -1,0 +1,421 @@
+namespace chupa.halo
+
+// Scenario object creation and datum field access over the object map.
+// The layout follows struct object_datum (definition_index at offset 0) and
+// struct _object_datum; creation mirrors object_new_internal's allocation,
+// flags, transform and block setup so gameplay reads real object state.
+
+@derive(Copy)
+pub struct ObjectDefinitionData {
+    definition_index: i32,
+    object_type: i16,
+    object_flags: u32,
+    bounding_radius: f32,
+    forced_shader_permutation_index: i16,
+    animation_graph_index: i32,
+    model_node_count: i32,
+    max_body_vitality: f32,
+    max_shield_vitality: f32,
+}
+
+pub fn object_definition_data_empty() -> ObjectDefinitionData {
+    ObjectDefinitionData {
+        definition_index: -1, object_type: 0, object_flags: 0,
+        bounding_radius: 0.0, forced_shader_permutation_index: -1,
+        animation_graph_index: -1, model_node_count: 1,
+        max_body_vitality: 0.0, max_shield_vitality: 0.0,
+    }
+}
+
+const OD_DEFINITION_INDEX: u64 = 0x00
+const OD_FLAGS: u64 = 0x04
+const OD_MAGIC_NUMBER: u64 = 0x08
+const OD_POSITION: u64 = 0x0c
+const OD_TRANSLATIONAL_VELOCITY: u64 = 0x18
+const OD_FORWARD: u64 = 0x24
+const OD_UP: u64 = 0x30
+const OD_ANGULAR_VELOCITY: u64 = 0x3c
+const OD_LOCATION: u64 = 0x48
+const OD_BOUNDING_CENTER: u64 = 0x50
+const OD_BOUNDING_RADIUS: u64 = 0x5c
+const OD_SCALE: u64 = 0x60
+const OD_TYPE: u64 = 0x64
+const OD_RENDER_FLAGS: u64 = 0x66
+const OD_OWNER_TEAM: u64 = 0x68
+const OD_NAME_INDEX: u64 = 0x6a
+const OD_IDLE_TICKS: u64 = 0x6c
+const OD_VARIANT: u64 = 0x6e
+const OD_OWNER_PLAYER: u64 = 0x70
+const OD_OWNER_OBJECT: u64 = 0x74
+const OD_OWNER_DEFINITION: u64 = 0x78
+const OD_ANIMATION_GRAPH: u64 = 0x7c
+const OD_ANIMATION_STATE_INDEX: u64 = 0x80
+const OD_ANIMATION_STATE_FRAME: u64 = 0x82
+const OD_ANIMATION_INTERPOLATION_FRAME: u64 = 0x84
+const OD_ANIMATION_INTERPOLATION_COUNT: u64 = 0x86
+const OD_MAX_BODY: u64 = 0x88
+const OD_MAX_SHIELD: u64 = 0x8c
+const OD_BODY: u64 = 0x90
+const OD_SHIELD: u64 = 0x94
+const OD_CURRENT_SHIELD_DAMAGE: u64 = 0x98
+const OD_CURRENT_BODY_DAMAGE: u64 = 0x9c
+const OD_UMBRELLA_SHIELD: u64 = 0xa0
+const OD_RECENT_SHIELD_DAMAGE: u64 = 0xa4
+const OD_RECENT_BODY_DAMAGE: u64 = 0xa8
+const OD_SHIELD_DAMAGE_DECAY: u64 = 0xac
+const OD_BODY_DAMAGE_DECAY: u64 = 0xb0
+const OD_SHIELD_STUN: u64 = 0xb4
+const OD_DAMAGE_FLAGS: u64 = 0xb6
+const OD_SCENERY_INDEX: u64 = 0xb8
+const OD_FIRST_CLUSTER_REFERENCE: u64 = 0xbc
+const OD_NEXT_GARBAGE: u64 = 0xc0
+const OD_NEXT_OBJECT: u64 = 0xc4
+const OD_FIRST_CHILD: u64 = 0xc8
+const OD_PARENT: u64 = 0xcc
+const OD_PARENT_NODE: u64 = 0xd0
+const OD_FORCE_SHIELD_UPDATE: u64 = 0xd2
+const OD_FUNCTIONS_ACTIVE: u64 = 0xd3
+const OD_INCOMING_FUNCTIONS: u64 = 0xd4
+const OD_OUTGOING_FUNCTIONS: u64 = 0xe4
+const OD_ATTACHMENT_TYPES: u64 = 0xf4
+const OD_ATTACHMENT_INDICES: u64 = 0xfc
+const OD_FIRST_WIDGET: u64 = 0x11c
+const OD_CACHED_RENDER_STATE: u64 = 0x120
+const OD_REGIONS_DESTROYED: u64 = 0x124
+const OD_FORCED_SHADER_PERMUTATION: u64 = 0x126
+const OD_REGION_DAMAGE: u64 = 0x128
+const OD_REGION_PERMUTATIONS: u64 = 0x130
+const OD_BASE_CHANGE_COLORS: u64 = 0x138
+const OD_OUTGOING_CHANGE_COLORS: u64 = 0x164
+const OD_ORIGINAL_NODE_ORIENTATIONS: u64 = 0x198
+const OD_NODE_ORIENTATIONS: u64 = 0x19c
+const OD_NODE_MATRICES: u64 = 0x1a0
+const OD_NONE: u32 = 0xffffffff
+
+fn oc_put_u16(mut data: [u8], at: u64, value: u16) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = (value >> 8).to_u8()
+}
+
+fn oc_put_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn oc_put_f32(mut data: [u8], at: u64, value: f32) {
+    oc_put_u32(mut data, at, std.f32.to_bits(value))
+}
+
+fn oc_read_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn oc_read_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn oc_read_f32(data: [u8], at: u64) -> f32 {
+    std.f32.from_bits(oc_read_u32(data, at))
+}
+
+// source/objects/objects.c: object_new_internal's scenario placement path.
+// The placement is validated, allocated at the object type's datum size,
+// populated with object_datum fields and given its node blocks before the
+// object id is published.
+pub fn object_create_from_placement(mut map: ObjectMap, placement: ObjectPlacement,
+    definition: ObjectDefinitionData) -> u32 {
+    if !map.valid || definition.definition_index == -1 ||
+        !object_type_valid(definition.object_type) { return LIVE_NONE }
+    let node_count = if definition.model_node_count <= 0 {
+        1
+    } else {
+        definition.model_node_count
+    }
+    if node_count > 630 { return LIVE_NONE }
+    if node_count * 52 > 32767 { return LIVE_NONE }
+    let size = object_types_info(definition.object_type).game_datum_size
+    let id = object_header_new(mut map, LIVE_NONE, size)
+    if id == LIVE_NONE { return id }
+    let datum = object_datum_offset(map, id)
+    if datum == 0 {
+        let _ = object_header_delete(mut map, id)
+        return LIVE_NONE
+    }
+    oc_put_u32(mut map.bytes, datum + OD_DEFINITION_INDEX,
+        definition.definition_index.to_u32())
+    oc_put_u32(mut map.bytes, datum + OD_FLAGS, definition.object_flags)
+    oc_put_u32(mut map.bytes, datum + OD_MAGIC_NUMBER, 0)
+    let height_offset = placement.height
+    let px = placement.position.i + placement.up.i * height_offset
+    let py = placement.position.j + placement.up.j * height_offset
+    let pz = placement.position.k + placement.up.k * height_offset
+    oc_put_f32(mut map.bytes, datum + OD_POSITION, px)
+    oc_put_f32(mut map.bytes, datum + OD_POSITION + 4, py)
+    oc_put_f32(mut map.bytes, datum + OD_POSITION + 8, pz)
+    oc_put_f32(mut map.bytes, datum + OD_TRANSLATIONAL_VELOCITY,
+        placement.translational_velocity.i)
+    oc_put_f32(mut map.bytes, datum + OD_TRANSLATIONAL_VELOCITY + 4,
+        placement.translational_velocity.j)
+    oc_put_f32(mut map.bytes, datum + OD_TRANSLATIONAL_VELOCITY + 8,
+        placement.translational_velocity.k)
+    oc_put_f32(mut map.bytes, datum + OD_FORWARD, placement.forward.i)
+    oc_put_f32(mut map.bytes, datum + OD_FORWARD + 4, placement.forward.j)
+    oc_put_f32(mut map.bytes, datum + OD_FORWARD + 8, placement.forward.k)
+    oc_put_f32(mut map.bytes, datum + OD_UP, placement.up.i)
+    oc_put_f32(mut map.bytes, datum + OD_UP + 4, placement.up.j)
+    oc_put_f32(mut map.bytes, datum + OD_UP + 8, placement.up.k)
+    oc_put_f32(mut map.bytes, datum + OD_ANGULAR_VELOCITY,
+        placement.angular_velocity.i)
+    oc_put_f32(mut map.bytes, datum + OD_ANGULAR_VELOCITY + 4,
+        placement.angular_velocity.j)
+    oc_put_f32(mut map.bytes, datum + OD_ANGULAR_VELOCITY + 8,
+        placement.angular_velocity.k)
+    oc_put_u32(mut map.bytes, datum + OD_LOCATION, OD_NONE)
+    oc_put_u16(mut map.bytes, datum + OD_LOCATION + 4, 0xffff)
+    oc_put_u16(mut map.bytes, datum + OD_LOCATION + 6, 0)
+    oc_put_f32(mut map.bytes, datum + OD_BOUNDING_CENTER, px)
+    oc_put_f32(mut map.bytes, datum + OD_BOUNDING_CENTER + 4, py)
+    oc_put_f32(mut map.bytes, datum + OD_BOUNDING_CENTER + 8, pz)
+    oc_put_f32(mut map.bytes, datum + OD_BOUNDING_RADIUS,
+        definition.bounding_radius)
+    oc_put_f32(mut map.bytes, datum + OD_SCALE, 1.0)
+    oc_put_u16(mut map.bytes, datum + OD_TYPE,
+        definition.object_type.to_u16())
+    oc_put_u16(mut map.bytes, datum + OD_RENDER_FLAGS, 0)
+    oc_put_u16(mut map.bytes, datum + OD_OWNER_TEAM,
+        placement.owner_team_index.to_u16())
+    oc_put_u16(mut map.bytes, datum + OD_NAME_INDEX, 0xffff)
+    oc_put_u16(mut map.bytes, datum + OD_IDLE_TICKS, 0)
+    oc_put_u16(mut map.bytes, datum + OD_VARIANT,
+        placement.variant_number.to_u16())
+    oc_put_u32(mut map.bytes, datum + OD_OWNER_PLAYER,
+        placement.owner_player_index.to_u32())
+    oc_put_u32(mut map.bytes, datum + OD_OWNER_OBJECT,
+        placement.owner_object_index.to_u32())
+    oc_put_u32(mut map.bytes, datum + OD_OWNER_DEFINITION,
+        placement.owner_object_definition_index.to_u32())
+    oc_put_u32(mut map.bytes, datum + OD_ANIMATION_GRAPH,
+        definition.animation_graph_index.to_u32())
+    oc_put_u16(mut map.bytes, datum + OD_ANIMATION_STATE_INDEX, 0xffff)
+    oc_put_u16(mut map.bytes, datum + OD_ANIMATION_STATE_FRAME, 0)
+    oc_put_u16(mut map.bytes, datum + OD_ANIMATION_INTERPOLATION_FRAME, 0)
+    oc_put_u16(mut map.bytes, datum + OD_ANIMATION_INTERPOLATION_COUNT, 0)
+    oc_put_f32(mut map.bytes, datum + OD_MAX_BODY,
+        definition.max_body_vitality)
+    oc_put_f32(mut map.bytes, datum + OD_MAX_SHIELD,
+        definition.max_shield_vitality)
+    oc_put_f32(mut map.bytes, datum + OD_BODY, definition.max_body_vitality)
+    oc_put_f32(mut map.bytes, datum + OD_SHIELD,
+        definition.max_shield_vitality)
+    oc_put_f32(mut map.bytes, datum + OD_CURRENT_SHIELD_DAMAGE, 0.0)
+    oc_put_f32(mut map.bytes, datum + OD_CURRENT_BODY_DAMAGE, 0.0)
+    oc_put_u32(mut map.bytes, datum + OD_UMBRELLA_SHIELD, OD_NONE)
+    oc_put_f32(mut map.bytes, datum + OD_RECENT_SHIELD_DAMAGE, 0.0)
+    oc_put_f32(mut map.bytes, datum + OD_RECENT_BODY_DAMAGE, 0.0)
+    oc_put_u32(mut map.bytes, datum + OD_SHIELD_DAMAGE_DECAY, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_BODY_DAMAGE_DECAY, OD_NONE)
+    oc_put_u16(mut map.bytes, datum + OD_SHIELD_STUN, 0)
+    oc_put_u16(mut map.bytes, datum + OD_DAMAGE_FLAGS, 0)
+    oc_put_u32(mut map.bytes, datum + OD_SCENERY_INDEX, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_FIRST_CLUSTER_REFERENCE, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_NEXT_GARBAGE, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_NEXT_OBJECT, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_FIRST_CHILD, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_PARENT, OD_NONE)
+    map.bytes[datum + OD_PARENT_NODE] = 0xff
+    map.bytes[datum + OD_FORCE_SHIELD_UPDATE] = 0
+    map.bytes[datum + OD_FUNCTIONS_ACTIVE] = 0
+    let index: u64 = 0
+    while index < 4 {
+        oc_put_f32(mut map.bytes, datum + OD_INCOMING_FUNCTIONS + index * 4, 0.0)
+        oc_put_f32(mut map.bytes, datum + OD_OUTGOING_FUNCTIONS + index * 4, 0.0)
+        index += 1
+    }
+    let attach: u64 = 0
+    while attach < 8 {
+        map.bytes[datum + OD_ATTACHMENT_TYPES + attach] = 0
+        oc_put_u32(mut map.bytes, datum + OD_ATTACHMENT_INDICES + attach * 4,
+            OD_NONE)
+        attach += 1
+    }
+    oc_put_u32(mut map.bytes, datum + OD_FIRST_WIDGET, OD_NONE)
+    oc_put_u32(mut map.bytes, datum + OD_CACHED_RENDER_STATE, OD_NONE)
+    oc_put_u16(mut map.bytes, datum + OD_REGIONS_DESTROYED, 0)
+    oc_put_u16(mut map.bytes, datum + OD_FORCED_SHADER_PERMUTATION,
+        definition.forced_shader_permutation_index.to_u16())
+    let region_index: u64 = 0
+    while region_index < 8 {
+        map.bytes[datum + OD_REGION_DAMAGE + region_index] = 0
+        map.bytes[datum + OD_REGION_PERMUTATIONS + region_index] = 0
+        region_index += 1
+    }
+    let color: u64 = 0
+    while color < 4 {
+        let c = placement.change_colors[color]
+        oc_put_f32(mut map.bytes, datum + OD_BASE_CHANGE_COLORS + color * 12,
+            c.red)
+        oc_put_f32(mut map.bytes, datum + OD_BASE_CHANGE_COLORS + color * 12 + 4,
+            c.green)
+        oc_put_f32(mut map.bytes, datum + OD_BASE_CHANGE_COLORS + color * 12 + 8,
+            c.blue)
+        oc_put_f32(mut map.bytes, datum + OD_OUTGOING_CHANGE_COLORS + color * 12,
+            c.red)
+        oc_put_f32(mut map.bytes, datum + OD_OUTGOING_CHANGE_COLORS + color * 12 + 4,
+            c.green)
+        oc_put_f32(mut map.bytes, datum + OD_OUTGOING_CHANGE_COLORS + color * 12 + 8,
+            c.blue)
+        color += 1
+    }
+    if !object_header_block_allocate(mut map, id, OD_NODE_MATRICES.to_i16(),
+        (node_count * 52).to_i16()) {
+        let _ = object_header_delete(mut map, id)
+        return LIVE_NONE
+    }
+    if (object_type_mask(definition.object_type) &
+        OBJECT_TYPES_MASK_CANNOT_INTERPOLATE) == 0 {
+        if !object_header_block_allocate(mut map, id,
+                OD_NODE_ORIENTATIONS.to_i16(), (node_count * 32).to_i16()) ||
+            !object_header_block_allocate(mut map, id,
+                OD_ORIGINAL_NODE_ORIENTATIONS.to_i16(),
+                (node_count * 32).to_i16()) {
+            let _ = object_header_delete(mut map, id)
+            return LIVE_NONE
+        }
+    }
+    id
+}
+
+fn object_datum_at(map: ObjectMap, id: u32) -> u64 {
+    object_datum_offset(map, id)
+}
+
+pub fn object_datum_definition_index(map: ObjectMap, id: u32) -> i32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else { oc_read_u32(map.bytes, at).to_i32() }
+}
+
+pub fn object_datum_object_type(map: ObjectMap, id: u32) -> i16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else {
+        oc_read_u16(map.bytes, at + OD_TYPE).to_i32().to_i16()
+    }
+}
+
+pub fn object_datum_flags(map: ObjectMap, id: u32) -> u32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0 } else { oc_read_u32(map.bytes, at + OD_FLAGS) }
+}
+
+pub fn object_datum_position(map: ObjectMap, id: u32) -> chupa.simulation.SimPoint {
+    let at = object_datum_at(map, id)
+    if at == 0 { return chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 } }
+    chupa.simulation.SimPoint {
+        x: oc_read_f32(map.bytes, at + OD_POSITION).to_f64(),
+        y: oc_read_f32(map.bytes, at + OD_POSITION + 4).to_f64(),
+        z: oc_read_f32(map.bytes, at + OD_POSITION + 8).to_f64(),
+    }
+}
+
+pub fn object_datum_set_position(mut map: ObjectMap, id: u32,
+    position: chupa.simulation.SimPoint) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_POSITION, position.x.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_POSITION + 4, position.y.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_POSITION + 8, position.z.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_BOUNDING_CENTER, position.x.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_BOUNDING_CENTER + 4, position.y.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_BOUNDING_CENTER + 8, position.z.to_f32())
+}
+
+pub fn object_datum_facing(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { return 0.0 }
+    let x = oc_read_f32(map.bytes, at + OD_FORWARD).to_f64()
+    let y = oc_read_f32(map.bytes, at + OD_FORWARD + 4).to_f64()
+    std.f64.atan2(y, x).to_f32()
+}
+
+pub fn object_datum_set_orientation(mut map: ObjectMap, id: u32,
+    forward_i: f32, forward_j: f32, forward_k: f32,
+    up_i: f32, up_j: f32, up_k: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_FORWARD, forward_i)
+    oc_put_f32(mut map.bytes, at + OD_FORWARD + 4, forward_j)
+    oc_put_f32(mut map.bytes, at + OD_FORWARD + 8, forward_k)
+    oc_put_f32(mut map.bytes, at + OD_UP, up_i)
+    oc_put_f32(mut map.bytes, at + OD_UP + 4, up_j)
+    oc_put_f32(mut map.bytes, at + OD_UP + 8, up_k)
+}
+
+pub fn object_datum_set_facing(mut map: ObjectMap, id: u32, facing: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    let angle = facing.to_f64()
+    oc_put_f32(mut map.bytes, at + OD_FORWARD, std.f64.cos(angle).to_f32())
+    oc_put_f32(mut map.bytes, at + OD_FORWARD + 4, std.f64.sin(angle).to_f32())
+    oc_put_f32(mut map.bytes, at + OD_FORWARD + 8, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_UP, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_UP + 4, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_UP + 8, 1.0)
+}
+
+pub fn object_datum_body_vitality(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_BODY) }
+}
+
+pub fn object_datum_set_body_vitality(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_BODY, value)
+}
+
+pub fn object_datum_shield_vitality(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_SHIELD) }
+}
+
+pub fn object_datum_set_shield_vitality(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_SHIELD, value)
+}
+
+test "object creation fills datum fields and node blocks from placement" {
+    let map = objects_initialize_sized(4, 8192)
+    let def = ObjectDefinitionData {
+        definition_index: 42, object_type: 1, object_flags: 0x1234,
+        bounding_radius: 2.5, forced_shader_permutation_index: 3,
+        animation_graph_index: 7, model_node_count: 2,
+        max_body_vitality: 100.0, max_shield_vitality: 25.0,
+    }
+    let placement = object_placement_data_scenario(42, 9, 0,
+        10.0, 20.0, 30.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let id = object_create_from_placement(mut map, placement, def)
+    assert id != LIVE_NONE
+    assert object_datum_definition_index(map, id) == 42
+    assert object_datum_object_type(map, id) == 1
+    assert object_datum_flags(map, id) == 0x1234
+    let p = object_datum_position(map, id)
+    assert p.x == 10.0 && p.y == 20.0 && p.z == 30.0
+    assert object_datum_facing(map, id) == 0.0
+    assert object_datum_body_vitality(map, id) == 100.0
+    assert object_datum_shield_vitality(map, id) == 25.0
+    let row = live_row(map.rows, id & 0xffff)
+    assert row.data_size == 1148 + 2 * 52 + 2 * 32 + 2 * 32
+    object_datum_set_position(mut map, id, chupa.simulation.SimPoint {
+        x: -1.0, y: 4.5, z: 6.0 })
+    object_datum_set_facing(mut map, id, 1.5707963)
+    object_datum_set_body_vitality(mut map, id, 12.0)
+    assert object_datum_position(map, id).x == -1.0
+    assert std.f32.abs(object_datum_facing(map, id) - 1.5707963) < 0.0001
+    assert object_datum_body_vitality(map, id) == 12.0
+    // A rejected definition or invalid type leaves no allocated header.
+    assert object_create_from_placement(mut map, placement, object_definition_data_empty()) == LIVE_NONE
+    assert object_header_delete(mut map, id)
+}
