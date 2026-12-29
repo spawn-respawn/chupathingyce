@@ -1,6 +1,6 @@
 /* Include the untouched implementation to exercise its private channel API. */
-#include "../../../games/halo/sound/sound_manager.c"
-#include "../../../games/halo_blood/sound/sound_manager_abi.h"
+#include "../../../source/sound/sound_manager.c"
+#include "../../../source_blood/sound/sound_manager_abi.h"
 #include <stdlib.h>
 #undef memcpy
 #undef fprintf /* The port redirects stdio to the game logger. */

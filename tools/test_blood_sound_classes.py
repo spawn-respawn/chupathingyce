@@ -42,10 +42,10 @@ class BloodSoundClassesTest(unittest.TestCase):
             '-I', 'source/saved games', '-I', 'source/memory',
             '-I', 'source/structures', '-I', 'source/tags',
             '-I', 'source/tag_files', '-I', 'source/objects',
-            '-I', 'games/halo', '-I', 'games/halo_blood',
-            '-I', 'games/halo/sound', '-I', 'games/halo/tags',
-            '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay',
-            '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario',
+            '-I', 'source', '-I', 'source_blood',
+            '-I', 'source/sound', '-I', 'source/tag_files',
+            '-I', 'source/objects', '-I', 'source',
+            '-I', 'source/physics', '-I', 'source/scenario',
             '-I', 'engine',
         ]
         ref_obj = self.root / 'sound_classes_ref.o'
@@ -67,12 +67,12 @@ class BloodSoundClassesTest(unittest.TestCase):
         ]
         subprocess.run([
             self.cc, *common, *ref_defs, '-c',
-            'games/halo/sound/sound_classes.c', '-o', str(ref_obj),
+            'source/sound/sound_classes.c', '-o', str(ref_obj),
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'sound_classes_adapter.o'
         subprocess.run([
             self.cc, *common, '-c',
-            'games/halo_blood/adapters/sound/sound_classes.c', '-o', str(adapter_obj),
+            'source_blood/adapters/sound/sound_classes.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'sound-classes-differential'
         subprocess.run([

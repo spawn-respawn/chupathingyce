@@ -26,7 +26,7 @@
 #include "scenario/scenario_definitions.h"
 #include "render/render.h"
 #include "objects/objects.h"
-#include "../../../games/halo_blood/camera/editor_flying_camera_abi.h"
+#include "../../../source_blood/camera/editor_flying_camera_abi.h"
 #undef vsnprintf /* Use libc, not the port's formatting shim. */
 #undef fprintf
 

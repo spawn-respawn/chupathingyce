@@ -35,7 +35,7 @@ class BloodStateClockTest(unittest.TestCase):
         subprocess.run([
             self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
             'tools/tests/blood/state_clock_differential.c',
-            'games/halo/state/simulation_clock.c',
+            'source/game/state/simulation_clock.c',
             'engine/memory/arena.c',
             'engine/serialization/crc32.c',
             str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),

@@ -1,0 +1,214 @@
+namespace chupa.halo
+
+// Delta Profile screen sections, privacy rows, map display names and
+// navigation policy (port of port/linux/game/profile_screen.c). Delta
+// requests, device storage, config reads/writes, dialogs, rendering and
+// input stay host adapter boundaries.
+
+pub const PROFILE_SECTION_OVERVIEW: i16 = 0
+pub const PROFILE_SECTION_COPIES: i16 = 1
+pub const PROFILE_SECTION_ROLES: i16 = 2
+pub const PROFILE_SECTION_CLAN: i16 = 3
+pub const PROFILE_SECTION_PRIVACY: i16 = 4
+pub const PROFILE_SECTION_LINK: i16 = 5
+pub const PROFILE_SECTION_WEB: i16 = 6
+pub const NUMBER_OF_PROFILE_SECTIONS: i16 = 7
+
+pub const PROFILE_SECTION_NAMES: [str; 7] = [
+    "OVERVIEW", "DEVICES", "ROLES", "CLAN", "PRIVACY", "LINK PROFILE",
+    "OPEN ON THE WEB",
+]
+
+pub const PROFILE_PRIVACY_GAME: i16 = 0
+pub const PROFILE_PRIVACY_SITE: i16 = 1
+
+pub const PROFILE_PRIVACY_ROWS: i16 = 10
+pub const PROFILE_PRIVACY_LABELS: [str; 10] = [
+    "SHARE MY PROFILE", "HIDE MY RECORD", "HIDE MY HEATMAPS",
+    "SHOW CLAN TAG", "APPEAR OFFLINE", "FRIEND REQUESTS FROM",
+    "WHO CAN JOIN ME", "SHOW MY STATUS TO", "MY GAME ON MY PAGE",
+    "SHOW PROFILE NAMES",
+]
+pub const PROFILE_PRIVACY_KINDS: [i16; 10] = [
+    PROFILE_PRIVACY_GAME, PROFILE_PRIVACY_SITE, PROFILE_PRIVACY_SITE,
+    PROFILE_PRIVACY_SITE, PROFILE_PRIVACY_SITE, PROFILE_PRIVACY_SITE,
+    PROFILE_PRIVACY_SITE, PROFILE_PRIVACY_SITE, PROFILE_PRIVACY_SITE,
+    PROFILE_PRIVACY_GAME,
+]
+pub const PROFILE_PRIVACY_NAMES: [str; 10] = [
+    "network.share_profile", "hide_stats", "hide_heatmaps",
+    "show_clan_tag", "appear_offline", "friend_requests", "who_can_join",
+    "clan_presence", "page_presence", "display.profile_names",
+]
+pub const PROFILE_PRIVACY_DEFAULTS: [str; 10] = [
+    "false", "false", "false", "true", "false", "everyone", "friends",
+    "friends", "friends", "true",
+]
+pub const PROFILE_PRIVACY_VALUE_COUNTS: [i16; 10] = [
+    2, 2, 2, 2, 2, 3, 3, 2, 2, 2,
+]
+// Values arrays (up to 4 strings each, NUL-empty past count).
+pub const PROFILE_PRIVACY_VALUES: [[str; 4]; 10] = [
+    ["false", "true", "", ""],
+    ["false", "true", "", ""],
+    ["false", "true", "", ""],
+    ["true", "false", "", ""],
+    ["false", "true", "", ""],
+    ["everyone", "friends_of_friends", "nobody", ""],
+    ["friends", "anyone", "invite", ""],
+    ["friends", "friends_and_clan", "", ""],
+    ["friends", "everyone", "", ""],
+    ["true", "false", "", ""],
+]
+
+pub const PROFILE_MAP_KEYS: [str; 13] = [
+    "beavercreek", "bloodgulch", "boardingaction", "carousel", "chillout",
+    "damnation", "hangemhigh", "longest", "prisoner", "putput",
+    "ratrace", "sidewinder", "wizard",
+]
+pub const PROFILE_MAP_NAMES: [str; 13] = [
+    "Battle Creek", "Blood Gulch", "Boarding Action", "Derelict",
+    "Chill Out", "Damnation", "Hang 'Em High", "Longest", "Prisoner",
+    "Chiron TL34", "Rat Race", "Sidewinder", "Wizard",
+]
+
+pub fn profile_screen_section_name(section: i16, linked: bool,
+                                   has_this_device: bool) -> str {
+    if section == PROFILE_SECTION_LINK && linked {
+        if has_this_device { "SIGN OUT" } else { "UNLINK THIS DEVICE" }
+    } else if section >= 0 && section < NUMBER_OF_PROFILE_SECTIONS {
+        PROFILE_SECTION_NAMES[section.to_u64()]
+    } else { "" }
+}
+
+// section_open: DEVICES, ROLES and CLAN need a device that owns Delta; all
+// other sections are always open.
+pub fn profile_screen_section_open(section: i16,
+                                   has_this_device: bool) -> bool {
+    if section == PROFILE_SECTION_COPIES ||
+        section == PROFILE_SECTION_ROLES ||
+        section == PROFILE_SECTION_CLAN {
+        has_this_device
+    } else { true }
+}
+
+// next_section: step from section in `step` direction, skipping closed
+// sections; returns the original section if none is open.
+pub fn profile_screen_next_section(section: i16, step: i16,
+                                   open_sections: [bool]) -> i16 {
+    let count = open_sections.len().to_i32()
+    if count == 0 { return section }
+    let mut_offset: i32 = 0
+    while mut_offset < count {
+        let candidate = ((section.to_i32() + (step.to_i32() *
+            (mut_offset + 1)) + count * 2) % count)
+        if open_sections[candidate.to_u64()] {
+            return candidate.to_i16()
+        }
+        mut_offset += 1
+    }
+    section
+}
+
+pub fn profile_screen_privacy_value_count(row: i32) -> i16 {
+    if row < 0 || row >= PROFILE_PRIVACY_ROWS.to_i32() { 0 }
+    else { PROFILE_PRIVACY_VALUE_COUNTS[row.to_u64()] }
+}
+
+pub fn profile_screen_privacy_value_name(row: i32, value: i32) -> str {
+    if row < 0 || row >= PROFILE_PRIVACY_ROWS.to_i32() || value < 0 ||
+        value >= PROFILE_PRIVACY_VALUE_COUNTS[row.to_u64()].to_i32() {
+        ""
+    } else { PROFILE_PRIVACY_VALUES[row.to_u64()][value.to_u64()] }
+}
+
+pub fn profile_screen_privacy_default(row: i32) -> str {
+    if row < 0 || row >= PROFILE_PRIVACY_ROWS.to_i32() { "" }
+    else { PROFILE_PRIVACY_DEFAULTS[row.to_u64()] }
+}
+
+pub fn profile_screen_privacy_name(row: i32) -> str {
+    if row < 0 || row >= PROFILE_PRIVACY_ROWS.to_i32() { "" }
+    else { PROFILE_PRIVACY_NAMES[row.to_u64()] }
+}
+
+pub fn profile_screen_privacy_cycle(row: i32, current: i32, step: i16)
+    -> i16 {
+    let count = profile_screen_privacy_value_count(row).to_i32()
+    if count <= 0 { return 0 }
+    ((current + step.to_i32() + count) % count).to_i16()
+}
+
+// A clan leader's own leaving is held while other members remain.
+pub fn profile_screen_clan_leader_held(rank_is_leader: bool,
+                                       member_count: i32) -> bool {
+    rank_is_leader && member_count > 1
+}
+
+pub fn profile_screen_map_name(move map: str) -> str {
+    let index: u64 = 0
+    while index < PROFILE_MAP_KEYS.len() {
+        let key = PROFILE_MAP_KEYS[index]
+        if key.len() == map.len() {
+            let mut_same = true
+            let mut_at: u64 = 0
+            while mut_at < map.len() && mut_same {
+                if key.byte(mut_at) != map.byte(mut_at) {
+                    mut_same = false
+                }
+                mut_at += 1
+            }
+            if mut_same { return PROFILE_MAP_NAMES[index] }
+        }
+        index += 1
+    }
+    map
+}
+
+test "profile screen sections and names" {
+    assert NUMBER_OF_PROFILE_SECTIONS == 7
+    assert profile_screen_section_name(PROFILE_SECTION_OVERVIEW, false,
+        false) == "OVERVIEW"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, false,
+        false) == "LINK PROFILE"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, true,
+        true) == "SIGN OUT"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, true,
+        false) == "UNLINK THIS DEVICE"
+    assert profile_screen_section_name(99, true, true) == ""
+    assert profile_screen_section_open(PROFILE_SECTION_COPIES, false) ==
+        false
+    assert profile_screen_section_open(PROFILE_SECTION_COPIES, true)
+    assert profile_screen_section_open(PROFILE_SECTION_PRIVACY, false)
+    let open_sections: [bool; 7] = [true, false, false, false, true, true,
+        true]
+    assert profile_screen_next_section(PROFILE_SECTION_OVERVIEW, 1,
+        open_sections) == PROFILE_SECTION_PRIVACY
+    assert profile_screen_next_section(PROFILE_SECTION_OVERVIEW, -1,
+        open_sections) == PROFILE_SECTION_WEB
+    let closed: [bool; 7] = [false; 7]
+    assert profile_screen_next_section(PROFILE_SECTION_OVERVIEW, 1,
+        closed) == PROFILE_SECTION_OVERVIEW
+}
+
+test "profile screen privacy and map names" {
+    assert PROFILE_PRIVACY_ROWS == 10
+    assert profile_screen_privacy_value_count(0) == 2
+    assert profile_screen_privacy_value_count(5) == 3
+    assert profile_screen_privacy_value_count(9) == 2
+    assert profile_screen_privacy_value_count(-1) == 0
+    assert profile_screen_privacy_value_name(5, 2) == "nobody"
+    assert profile_screen_privacy_value_name(5, 3) == ""
+    assert profile_screen_privacy_default(3) == "true"
+    assert profile_screen_privacy_name(0) == "network.share_profile"
+    assert profile_screen_privacy_name(9) == "display.profile_names"
+    assert profile_screen_privacy_cycle(5, 2, 1) == 0
+    assert profile_screen_privacy_cycle(5, 0, -1) == 2
+    assert profile_screen_privacy_cycle(0, 1, 1) == 0
+    assert profile_screen_clan_leader_held(true, 2)
+    assert !profile_screen_clan_leader_held(true, 1)
+    assert !profile_screen_clan_leader_held(false, 5)
+    assert profile_screen_map_name("bloodgulch") == "Blood Gulch"
+    assert profile_screen_map_name("wizard") == "Wizard"
+    assert profile_screen_map_name("custom_map") == "custom_map"
+}

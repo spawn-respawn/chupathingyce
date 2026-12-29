@@ -1,0 +1,222 @@
+namespace chupa.halo
+
+// Interface tag references, color tables and bitmap text draw mode policy
+// (port of source/interface/interface.c and interface.h). Tag lookup, color
+// table storage, rasterizer draw calls and profile graphs stay host adapter
+// boundaries.
+
+pub const INTERFACE_FONT_SYSTEM: i16 = 0
+pub const INTERFACE_FONT_TERMINAL: i16 = 1
+pub const INTERFACE_COLOR_TABLE_SCREEN: i16 = 2
+pub const INTERFACE_COLOR_TABLE_HUD: i16 = 3
+pub const INTERFACE_COLOR_TABLE_EDITOR: i16 = 4
+pub const INTERFACE_COLOR_TABLE_DIALOG: i16 = 5
+pub const INTERFACE_HUD_GLOBALS: i16 = 6
+pub const INTERFACE_BITMAP_MOTION_SWEEP: i16 = 7
+pub const INTERFACE_BITMAP_MOTION_SWEEP_MASK: i16 = 8
+pub const INTERFACE_BITMAP_MULTIPLAYER_HUD: i16 = 9
+pub const INTERFACE_STRING_LIST_LOCALIZATION: i16 = 10
+pub const INTERFACE_HUD_DIGITS: i16 = 11
+pub const INTERFACE_BITMAP_MOTION_BLIP: i16 = 12
+pub const INTERFACE_BITMAP_IFACE_MAP1: i16 = 13
+pub const INTERFACE_BITMAP_IFACE_MAP2: i16 = 14
+pub const INTERFACE_BITMAP_IFACE_MAP3: i16 = 15
+pub const NUMBER_OF_INTERFACE_TAGS: i16 = 16
+
+pub const INTERFACE_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct InterfaceArgbColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@derive(Copy)
+pub struct InterfaceTagReferences {
+    indices: [i32; 16],
+}
+
+@derive(Copy)
+pub struct InterfaceDrawMode {
+    font_tag_index: i32,
+    style: i16,
+    justification: i16,
+    flags: u32,
+    color: InterfaceArgbColor,
+}
+
+@derive(Copy)
+pub struct InterfaceBitmapQuadPoint {
+    x: f32,
+    y: f32,
+    u: f32,
+    v: f32,
+}
+
+pub fn interface_argb_white() -> InterfaceArgbColor {
+    InterfaceArgbColor { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 }
+}
+
+pub fn interface_tag_references_new() -> InterfaceTagReferences {
+    InterfaceTagReferences { indices: [-1; 16] }
+}
+
+pub fn interface_tag_index_valid(interface_tag_index: i16) -> bool {
+    interface_tag_index >= 0 &&
+        interface_tag_index < NUMBER_OF_INTERFACE_TAGS
+}
+
+// interface_get_tag_index: the scenario's reference index for a valid slot,
+// NONE when out of range.
+pub fn interface_get_tag_index(refs: InterfaceTagReferences,
+                               interface_tag_index: i16) -> i32 {
+    if !interface_tag_index_valid(interface_tag_index) {
+        INTERFACE_NONE
+    } else {
+        refs.indices[interface_tag_index.to_u64()]
+    }
+}
+
+// interface_get_real_argb_color: modulo the table's count; no table or no
+// entries returns opaque white.
+pub fn interface_color_index_mod(count: i32, color_index: i16) -> i32 {
+    if count <= 0 { 0 }
+    else {
+        let mut_index = color_index.to_i32() % count
+        if mut_index < 0 { mut_index += count }
+        mut_index
+    }
+}
+
+pub fn interface_get_real_argb_color(colors: [InterfaceArgbColor],
+                                     color_index: i16)
+    -> InterfaceArgbColor {
+    if colors.len() == 0 { return interface_argb_white() }
+    let index = interface_color_index_mod(colors.len().to_i32(),
+        color_index)
+    colors[index.to_u64()]
+}
+
+// interface_get_rgb_color: real channels to 16-bit words.
+pub fn interface_get_rgb_color(color: InterfaceArgbColor) -> [u16; 4] {
+    let mut_alpha = color.alpha
+    if mut_alpha < 0.0 { mut_alpha = 0.0 }
+    if mut_alpha > 1.0 { mut_alpha = 1.0 }
+    let mut_red = color.red
+    if mut_red < 0.0 { mut_red = 0.0 }
+    if mut_red > 1.0 { mut_red = 1.0 }
+    let mut_green = color.green
+    if mut_green < 0.0 { mut_green = 0.0 }
+    if mut_green > 1.0 { mut_green = 1.0 }
+    let mut_blue = color.blue
+    if mut_blue < 0.0 { mut_blue = 0.0 }
+    if mut_blue > 1.0 { mut_blue = 1.0 }
+    [
+        (mut_alpha * 65535.0).to_i32().to_u16(),
+        (mut_red * 65535.0).to_i32().to_u16(),
+        (mut_green * 65535.0).to_i32().to_u16(),
+        (mut_blue * 65535.0).to_i32().to_u16(),
+    ]
+}
+
+// interface_set_bitmap_text_draw_mode's resolved draw mode.
+pub fn interface_set_bitmap_text_draw_mode(
+    refs: InterfaceTagReferences, interface_font_index: i16, style: i16,
+    justification: i16, flags: u32, colors: [InterfaceArgbColor],
+    color_index: i16) -> InterfaceDrawMode {
+    InterfaceDrawMode {
+        font_tag_index: interface_get_tag_index(refs, interface_font_index),
+        style: style, justification: justification, flags: flags,
+        color: interface_get_real_argb_color(colors, color_index),
+    }
+}
+
+// interface_draw_bitmap's vertex setup: corner index 0..3 (u low/high,
+// v low/high by bit 2/1), rotated about the point, with the registration
+// point subtracted from the scaled bitmap dimensions.
+pub fn interface_bitmap_quad_point(
+    bitmap_width: i32, bitmap_height: i32, registration_x: i32,
+    registration_y: i32, clip_x0: f32, clip_y0: f32, clip_x1: f32,
+    clip_y1: f32, vertex_index: i32, point_x: f32, point_y: f32,
+    scale: f32, theta: f32) -> InterfaceBitmapQuadPoint {
+    let u = if ((vertex_index + 1) & 2) != 0 { clip_x1 } else { clip_x0 }
+    let v = if vertex_index > 1 { clip_y1 } else { clip_y0 }
+    let local_x = (bitmap_width.to_f32() * u - registration_x.to_f32()) *
+        scale
+    let local_y = (bitmap_height.to_f32() * v - registration_y.to_f32()) *
+        scale
+    let sine = std.f32.sin(theta)
+    let cosine = std.f32.cos(theta)
+    InterfaceBitmapQuadPoint {
+        x: point_x + local_x * cosine - local_y * sine,
+        y: point_y + local_x * sine + local_y * cosine,
+        u: u, v: v,
+    }
+}
+
+// interface_draw_bitmap's fade color: alpha in the top byte, white RGB.
+pub fn interface_bitmap_color(fade: f32) -> u32 {
+    let mut_fade = fade
+    if mut_fade < 0.0 { mut_fade = 0.0 }
+    if mut_fade > 1.0 { mut_fade = 1.0 }
+    ((mut_fade * 255.0).to_i32().to_u32() << 24) | 0x00FFFFFFu32
+}
+
+test "interface tag refs and colors" {
+    assert interface_tag_index_valid(0)
+    assert interface_tag_index_valid(15)
+    assert !interface_tag_index_valid(16)
+    assert !interface_tag_index_valid(-1)
+    let refs = interface_tag_references_new()
+    assert interface_get_tag_index(refs, INTERFACE_FONT_SYSTEM) == -1
+    refs.indices[0] = 42
+    assert interface_get_tag_index(refs, INTERFACE_FONT_SYSTEM) == 42
+    assert interface_get_tag_index(refs, 99) == -1
+    assert interface_color_index_mod(3, 4) == 1
+    assert interface_color_index_mod(3, -1) == 2
+    assert interface_color_index_mod(0, 5) == 0
+    let white = interface_argb_white()
+    assert white.alpha == 1.0 && white.red == 1.0
+    let none: [InterfaceArgbColor; 0] = []
+    assert interface_get_real_argb_color(none, 0).alpha == 1.0
+    let colors: [InterfaceArgbColor; 2] = [
+        InterfaceArgbColor { alpha: 1.0, red: 0.5, green: 0.25, blue: 0.0 },
+        InterfaceArgbColor { alpha: 0.5, red: 1.0, green: 0.0, blue: 1.0 },
+    ]
+    let picked = interface_get_real_argb_color(colors, 3)
+    assert picked.red == 1.0 && picked.alpha == 0.5
+    let words = interface_get_rgb_color(colors[1])
+    assert words[0] == 32767 || words[0] == 32768
+    assert words[1] == 65535 && words[3] == 65535
+    assert words[2] == 0
+}
+
+test "interface text mode and bitmap quad vertices" {
+    let refs = interface_tag_references_new()
+    refs.indices[1] = 7
+    let colors: [InterfaceArgbColor; 1] = [
+        InterfaceArgbColor { alpha: 0.5, red: 1.0, green: 1.0, blue: 1.0 },
+    ]
+    let mode = interface_set_bitmap_text_draw_mode(refs, 1, 2, 3, 4, colors,
+        0)
+    assert mode.font_tag_index == 7 && mode.style == 2 &&
+        mode.justification == 3 && mode.flags == 4 &&
+        mode.color.alpha == 0.5
+    let q0 = interface_bitmap_quad_point(100, 50, 10, 5, 0.0, 0.0, 1.0,
+        1.0, 0, 20.0, 30.0, 2.0, 0.0)
+    assert q0.u == 0.0 && q0.v == 0.0
+    assert q0.x == 20.0 - 20.0 && q0.y == 30.0 - 10.0
+    let q1 = interface_bitmap_quad_point(100, 50, 10, 5, 0.0, 0.0, 1.0,
+        1.0, 1, 20.0, 30.0, 2.0, 0.0)
+    assert q1.u == 1.0 && q1.v == 0.0 && q1.x == 20.0 + 180.0
+    let q3 = interface_bitmap_quad_point(100, 50, 10, 5, 0.0, 0.0, 1.0,
+        1.0, 3, 0.0, 0.0, 1.0, 1.5707963)
+    assert std.f32.abs(q3.x + 45.0) < 0.01
+    assert std.f32.abs(q3.y + 10.0) < 0.01
+    assert q3.v == 1.0
+    assert interface_bitmap_color(0.5) == 0x7FFFFFFF
+    assert interface_bitmap_color(2.0) == 0xFFFFFFFF
+    assert interface_bitmap_color(-1.0) == 0x00FFFFFF
+}

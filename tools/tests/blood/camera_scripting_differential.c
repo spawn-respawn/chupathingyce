@@ -36,7 +36,7 @@
 #include "spv3_mode.h"
 #include "opensauce.h"
 #include "opensauce_survey.h"
-#include "../../../games/halo_blood/camera/camera_scripting_abi.h"
+#include "../../../source_blood/camera/camera_scripting_abi.h"
 
 #undef memset
 #undef memcpy

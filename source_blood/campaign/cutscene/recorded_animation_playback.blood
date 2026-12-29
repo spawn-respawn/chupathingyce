@@ -1,0 +1,458 @@
+namespace chupa.halo
+
+// Recorded animation event playback, version 4 (port of
+// source/cutscene/recorded_animation_playback.c/.h). The
+// event stream is a caller-owned byte slice; a cursor tracks its position
+// and accumulated tick count. Playback applies control and three Euler
+// direction controllers, returning false when finished or damaged.
+
+pub const REC_PLAY_EVENT_TYPE_COUNT: u32 = 23
+pub const REC_PLAY_DATA_SIZE_COUNT: u64 = 23
+pub const REC_PLAY_ANIMATION_STATE_BYTES: u64 = 12
+
+// Event types.
+pub const REC_PLAY_END: u32 = 1
+pub const REC_PLAY_ANIMATION_STATE_SET: u32 = 2
+pub const REC_PLAY_AIMING_SPEED_SET: u32 = 3
+pub const REC_PLAY_CONTROL_FLAGS_SET: u32 = 4
+pub const REC_PLAY_WEAPON_INDEX_SET: u32 = 5
+pub const REC_PLAY_THROTTLE_SET: u32 = 6
+pub const REC_PLAY_VECTOR_CHAR_DIFFERENCE_SET: u32 = 7
+pub const REC_PLAY_VECTOR_SHORT_DIFFERENCE_SET: u32 = 15
+
+// Time delta kinds (low two header bits).
+pub const REC_PLAY_TIME_DELTA_ZERO: u8 = 0
+pub const REC_PLAY_TIME_DELTA_ONE: u8 = 1
+pub const REC_PLAY_TIME_DELTA_BYTE: u8 = 2
+pub const REC_PLAY_TIME_DELTA_WORD: u8 = 3
+
+// Control vector bits (event_type - base).
+pub const REC_PLAY_CONTROL_VECTOR_FACING_BIT: u32 = 0
+pub const REC_PLAY_CONTROL_VECTOR_AIMING_BIT: u32 = 1
+pub const REC_PLAY_CONTROL_VECTOR_LOOKING_BIT: u32 = 2
+pub const REC_PLAY_CONTROL_VECTOR_COUNT: u32 = 3
+
+@repr(C) @derive(Copy)
+pub struct RecordedDirectionPlaybackController {
+    yaw: i16,
+    pitch: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationPlaybackController {
+    facing_control: RecordedDirectionPlaybackController,
+    aiming_control: RecordedDirectionPlaybackController,
+    looking_control: RecordedDirectionPlaybackController,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationPlaybackCursor {
+    offset: u64,
+    ticks: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RecordedAnimationPlaybackInit {
+    ok: bool,
+    offset: u64,
+    controller: RecordedAnimationPlaybackController,
+    control: RecordedUnitControl,
+}
+
+// Event data bytes after the header (same order as the C apply_funcs table).
+const REC_PLAY_EVENT_DATA_SIZES: [u8; 23] = [
+    0, 0, 1, 1, 2, 2, 8,
+    2, 2, 2, 2, 2, 2, 2, 2,
+    4, 4, 4, 4, 4, 4, 4, 4,
+]
+
+pub fn rec_play_empty_direction_controller()
+    -> RecordedDirectionPlaybackController {
+    RecordedDirectionPlaybackController { yaw: 0, pitch: 0 }
+}
+
+pub fn rec_play_empty_controller() -> RecordedAnimationPlaybackController {
+    RecordedAnimationPlaybackController {
+        facing_control: rec_play_empty_direction_controller(),
+        aiming_control: rec_play_empty_direction_controller(),
+        looking_control: rec_play_empty_direction_controller(),
+    }
+}
+
+pub fn rec_play_cursor(offset: u64, ticks: i32)
+    -> RecordedAnimationPlaybackCursor {
+    RecordedAnimationPlaybackCursor { offset: offset, ticks: ticks }
+}
+
+fn rec_play_read_u16(stream: [u8], at: u64) -> u16 {
+    stream[at].to_u16() | (stream[at + 1].to_u16() << 8)
+}
+
+fn rec_play_read_u32(stream: [u8], at: u64) -> u32 {
+    stream[at].to_u32() | (stream[at + 1].to_u32() << 8) |
+        (stream[at + 2].to_u32() << 16) | (stream[at + 3].to_u32() << 24)
+}
+
+fn rec_play_read_i16(stream: [u8], at: u64) -> i16 {
+    rec_play_read_u16(stream, at).to_i32().to_i16()
+}
+
+fn rec_play_read_f32(stream: [u8], at: u64) -> f32 {
+    std.f32.from_bits(rec_play_read_u32(stream, at))
+}
+
+fn rec_play_read_i8(stream: [u8], at: u64) -> i16 {
+    stream[at].to_i8().to_i32().to_i16()
+}
+
+fn rec_play_read_dir(stream: [u8], at: u64)
+    -> RecordedDirectionPlaybackController {
+    RecordedDirectionPlaybackController {
+        yaw: rec_play_read_i16(stream, at),
+        pitch: rec_play_read_i16(stream, at + 2),
+    }
+}
+
+// recorded_animation_initialize_event_stream: reads the unit control and
+// the 12-byte playback controller state; consumes nothing when short.
+pub fn recorded_animation_initialize_event_stream(stream: [u8], offset: u64,
+                                                  unit_control_data_version: u8)
+    -> RecordedAnimationPlaybackInit {
+    let failed = RecordedAnimationPlaybackInit {
+        ok: false,
+        offset: offset,
+        controller: rec_play_empty_controller(),
+        control: rec_init_zero_unit_control(),
+    }
+    let unit_control_size = rec_init_unit_control_size(unit_control_data_version)
+    if unit_control_size < 0 { return failed }
+    let needed = unit_control_size.to_u64() + REC_PLAY_ANIMATION_STATE_BYTES
+    if offset > stream.len() || stream.len() - offset < needed {
+        return failed
+    }
+    let read = rec_init_initialize_unit_control(stream, offset,
+        unit_control_data_version)
+    if !read.ok { return failed }
+    let state_at = read.offset
+    let controller = RecordedAnimationPlaybackController {
+        facing_control: rec_play_read_dir(stream, state_at),
+        aiming_control: rec_play_read_dir(stream, state_at + 4),
+        looking_control: rec_play_read_dir(stream, state_at + 8),
+    }
+    RecordedAnimationPlaybackInit {
+        ok: true,
+        offset: state_at + REC_PLAY_ANIMATION_STATE_BYTES,
+        controller: controller,
+        control: read.control,
+    }
+}
+
+fn rec_play_update_controller(mut controller: RecordedDirectionPlaybackController,
+                              delta_yaw: i16, delta_pitch: i16) {
+    let yaw = controller.yaw.to_i32() + delta_yaw.to_i32()
+    if yaw > 1000 { yaw -= 1000 }
+    else if yaw < -1000 { yaw += 1000 }
+    controller.yaw = yaw.to_i16()
+    controller.pitch = (controller.pitch.to_i32() + delta_pitch.to_i32())
+        .to_i16()
+}
+
+fn rec_play_uncompress_vector(yaw: i16, pitch: i16) -> CameraVector3 {
+    let angles = CameraEuler2 {
+        yaw: yaw.to_f32() * 0.0031415927,
+        pitch: pitch.to_f32() * 0.0031415927,
+    }
+    cam_vector3d_from_euler2(angles)
+}
+
+fn rec_play_apply_vector_event(
+    mut controller: RecordedAnimationPlaybackController,
+    mut control: RecordedUnitControl, bits: u32, delta_yaw: i16,
+    delta_pitch: i16) {
+    let facing_bit = (1u32 << REC_PLAY_CONTROL_VECTOR_FACING_BIT)
+    let aiming_bit = (1u32 << REC_PLAY_CONTROL_VECTOR_AIMING_BIT)
+    let looking_bit = (1u32 << REC_PLAY_CONTROL_VECTOR_LOOKING_BIT)
+    if (bits & facing_bit) != 0 {
+        let facing = controller.facing_control
+        rec_play_update_controller(mut facing, delta_yaw, delta_pitch)
+        controller.facing_control = facing
+        control.facing_vector = rec_play_uncompress_vector(
+            facing.yaw, facing.pitch)
+    }
+    if (bits & aiming_bit) != 0 {
+        if (bits & facing_bit) != 0 {
+            controller.aiming_control = controller.facing_control
+            control.aiming_vector = control.facing_vector
+        } else {
+            let aiming = controller.aiming_control
+            rec_play_update_controller(mut aiming, delta_yaw, delta_pitch)
+            controller.aiming_control = aiming
+            control.aiming_vector = rec_play_uncompress_vector(
+                aiming.yaw, aiming.pitch)
+        }
+    }
+    if (bits & looking_bit) != 0 {
+        if (bits & facing_bit) != 0 {
+            controller.looking_control = controller.facing_control
+            control.looking_vector = control.facing_vector
+        } else if (bits & aiming_bit) != 0 {
+            controller.looking_control = controller.aiming_control
+            control.looking_vector = control.aiming_vector
+        } else {
+            let looking = controller.looking_control
+            rec_play_update_controller(mut looking, delta_yaw, delta_pitch)
+            controller.looking_control = looking
+            control.looking_vector = rec_play_uncompress_vector(
+                looking.yaw, looking.pitch)
+        }
+    }
+}
+
+// Public controller update wrappers matching the C char/short delta rules.
+pub fn rec_play_update_direction_controller(
+    controller: RecordedDirectionPlaybackController, delta_yaw: i16,
+    delta_pitch: i16) -> RecordedDirectionPlaybackController {
+    let result = controller
+    rec_play_update_controller(mut result, delta_yaw, delta_pitch)
+    result
+}
+
+pub fn rec_play_direction_vector(yaw: i16, pitch: i16) -> CameraVector3 {
+    rec_play_uncompress_vector(yaw, pitch)
+}
+
+// recorded_animation_apply_event_stream: returns true while playing; false
+// when the end event is due or the stream is damaged (no read past end).
+pub fn recorded_animation_apply_event_stream(
+    mut controller: RecordedAnimationPlaybackController,
+    mut control: RecordedUnitControl,
+    mut cursor: RecordedAnimationPlaybackCursor,
+    stream: [u8]) -> bool {
+    let event_type: u32 = 0
+    let time_delta: i32 = 0
+    loop {
+        if cursor.offset >= stream.len() { return false }
+        let header = stream[cursor.offset]
+        event_type = (header >> 2).to_u32()
+        let delta_kind = header & 3
+        let header_size: u64 = 1
+        if delta_kind == REC_PLAY_TIME_DELTA_ZERO {
+            time_delta = 0
+        } else if delta_kind == REC_PLAY_TIME_DELTA_ONE {
+            time_delta = 1
+        } else if delta_kind == REC_PLAY_TIME_DELTA_BYTE {
+            if cursor.offset + 2 > stream.len() { return false }
+            time_delta = stream[cursor.offset + 1].to_i32()
+            header_size = 2
+        } else {
+            if cursor.offset + 3 > stream.len() { return false }
+            time_delta = rec_play_read_u16(stream, cursor.offset + 1).to_i32()
+            header_size = 3
+        }
+        if cursor.ticks < time_delta || event_type == REC_PLAY_END {
+            break
+        }
+        cursor.offset += header_size
+        if event_type >= REC_PLAY_EVENT_TYPE_COUNT { return false }
+        let data_size = REC_PLAY_EVENT_DATA_SIZES[event_type.to_u64()].to_u64()
+        if cursor.offset > stream.len() ||
+            stream.len() - cursor.offset < data_size {
+            return false
+        }
+        if event_type == REC_PLAY_ANIMATION_STATE_SET {
+            control.animation_state = stream[cursor.offset]
+            cursor.offset += 1
+        } else if event_type == REC_PLAY_AIMING_SPEED_SET {
+            control.aiming_speed = stream[cursor.offset]
+            cursor.offset += 1
+        } else if event_type == REC_PLAY_CONTROL_FLAGS_SET {
+            control.control_flags = rec_play_read_u16(stream, cursor.offset)
+            cursor.offset += 2
+        } else if event_type == REC_PLAY_WEAPON_INDEX_SET {
+            control.weapon_index = rec_play_read_i16(stream, cursor.offset)
+            cursor.offset += 2
+        } else if event_type == REC_PLAY_THROTTLE_SET {
+            control.throttle.i = rec_play_read_f32(stream, cursor.offset)
+            control.throttle.j = rec_play_read_f32(stream, cursor.offset + 4)
+            control.throttle.k = 0.0
+            cursor.offset += 8
+        } else if event_type >= REC_PLAY_VECTOR_CHAR_DIFFERENCE_SET &&
+            event_type < REC_PLAY_VECTOR_SHORT_DIFFERENCE_SET {
+            let bits = event_type - REC_PLAY_VECTOR_CHAR_DIFFERENCE_SET
+            rec_play_apply_vector_event(mut controller, mut control, bits,
+                rec_play_read_i8(stream, cursor.offset),
+                rec_play_read_i8(stream, cursor.offset + 1))
+            cursor.offset += 2
+        } else if event_type >= REC_PLAY_VECTOR_SHORT_DIFFERENCE_SET {
+            let bits = event_type - REC_PLAY_VECTOR_SHORT_DIFFERENCE_SET
+            rec_play_apply_vector_event(mut controller, mut control, bits,
+                rec_play_read_i16(stream, cursor.offset),
+                rec_play_read_i16(stream, cursor.offset + 2))
+            cursor.offset += 4
+        }
+        cursor.ticks -= time_delta
+    }
+    if event_type == REC_PLAY_END && cursor.ticks == time_delta {
+        return false
+    }
+    true
+}
+
+fn rec_play_test_header(event_type: u32, delta_kind: u8) -> u8 {
+    ((event_type << 2) | delta_kind.to_u32()).to_u8()
+}
+
+fn rec_play_test_write_i16(mut stream: [u8], at: u64, value: i16) {
+    let bits = value.to_u16()
+    stream[at] = (bits & 255).to_u8()
+    stream[at + 1] = ((bits >> 8) & 255).to_u8()
+}
+
+fn rec_play_test_write_u16(mut stream: [u8], at: u64, value: u16) {
+    stream[at] = (value & 255).to_u8()
+    stream[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn rec_play_test_write_f32(mut stream: [u8], at: u64, value: f32) {
+    let bits = std.f32.to_bits(value)
+    stream[at] = (bits & 255).to_u8()
+    stream[at + 1] = ((bits >> 8) & 255).to_u8()
+    stream[at + 2] = ((bits >> 16) & 255).to_u8()
+    stream[at + 3] = ((bits >> 24) & 255).to_u8()
+}
+
+test "recorded playback controller wrappers" {
+    let base = rec_play_empty_direction_controller()
+    let updated = rec_play_update_direction_controller(base, 10, -5)
+    assert updated.yaw == 10 && updated.pitch == -5
+    let wrapped = rec_play_update_direction_controller(
+        RecordedDirectionPlaybackController { yaw: 995, pitch: 0 }, 10, 0)
+    assert wrapped.yaw == 5
+    let wrapped_neg = rec_play_update_direction_controller(
+        RecordedDirectionPlaybackController { yaw: -995, pitch: 0 }, -10, 0)
+    assert wrapped_neg.yaw == -5
+    let vector = rec_play_direction_vector(0, 0)
+    assert std.f32.abs(vector.i) < 0.001 || std.f32.abs(vector.j) > 0.9 ||
+        std.f32.abs(vector.k) < 0.001
+}
+
+test "recorded playback event stream decodes controls and deltas" {
+    assert std.mem.size_of<RecordedAnimationPlaybackController>() == 12
+    let stream: [u8; 128] = [0; 128]
+    // Version 1 unit control (52 bytes) plus controller state (12 bytes).
+    rec_play_test_write_i16(mut stream, 0, 0)
+    // Facing yaw 10, pitch -5; aiming yaw 20, pitch 0; looking 0, 0.
+    rec_play_test_write_i16(mut stream, 52, 10)
+    rec_play_test_write_i16(mut stream, 54, -5)
+    rec_play_test_write_i16(mut stream, 56, 20)
+    rec_play_test_write_i16(mut stream, 58, 0)
+    rec_play_test_write_i16(mut stream, 60, 0)
+    rec_play_test_write_i16(mut stream, 62, 0)
+    let init = recorded_animation_initialize_event_stream(stream, 0, 1)
+    assert init.ok && init.offset == 64
+    assert init.controller.facing_control.yaw == 10
+    assert init.controller.facing_control.pitch == -5
+    assert init.controller.aiming_control.yaw == 20
+    let controller = init.controller
+    let control = init.control
+    let cursor = rec_play_cursor(64, 1)
+    // Events at 64: animation state, aiming speed, flags+1 tick, throttle,
+    // vector char facing-only delta, vector short aiming+looking delta,
+    // then end (zero delta).
+    let base: u64 = 64
+    stream[base] = rec_play_test_header(REC_PLAY_ANIMATION_STATE_SET, 0)
+    stream[base + 1] = 7
+    stream[base + 2] = rec_play_test_header(REC_PLAY_AIMING_SPEED_SET, 0)
+    stream[base + 3] = 9
+    stream[base + 4] = rec_play_test_header(REC_PLAY_CONTROL_FLAGS_SET, 1)
+    rec_play_test_write_u16(mut stream, base + 5, 0x0102)
+    stream[base + 7] = rec_play_test_header(REC_PLAY_THROTTLE_SET, 0)
+    rec_play_test_write_f32(mut stream, base + 8, 0.5)
+    rec_play_test_write_f32(mut stream, base + 12, -0.25)
+    stream[base + 16] = rec_play_test_header(8, 0)
+    stream[base + 17] = 5
+    stream[base + 18] = 255
+    stream[base + 19] = rec_play_test_header(21, 0)
+    rec_play_test_write_i16(mut stream, base + 20, 3)
+    rec_play_test_write_i16(mut stream, base + 22, -2)
+    stream[base + 24] = rec_play_test_header(REC_PLAY_END, 0)
+    // First call processes events until the zero-delta end finishes.
+    assert !recorded_animation_apply_event_stream(
+        mut controller, mut control, mut cursor, stream)
+    assert control.animation_state == 7
+    assert control.aiming_speed == 9
+    assert control.control_flags == 0x0102
+    assert control.throttle.i == 0.5 && control.throttle.j == -0.25
+    assert control.throttle.k == 0.0
+    // Event type 8 = facing-only char difference; yaw 10+5 wraps to 15,
+    // pitch -5-1 = -6, and only the facing vector is rebuilt.
+    assert controller.facing_control.yaw == 15
+    assert controller.facing_control.pitch == -6
+    let facing = rec_play_uncompress_vector(15, -6)
+    assert control.facing_vector.i == facing.i
+    assert control.facing_vector.j == facing.j
+    // Event type 21 = short difference base 15 + bits 6 (aiming and
+    // looking): aiming gets yaw 23, pitch -2; looking copies aiming;
+    // facing stays from the earlier event.
+    assert controller.aiming_control.yaw == 23
+    assert controller.aiming_control.pitch == -2
+    assert controller.looking_control.yaw == 23
+    assert controller.looking_control.pitch == -2
+    let aiming = rec_play_uncompress_vector(23, -2)
+    assert control.aiming_vector.i == aiming.i
+    assert control.looking_vector.i == control.aiming_vector.i
+    assert control.facing_vector.j == facing.j
+    assert cursor.offset == base + 24
+    assert cursor.ticks == 0
+}
+
+test "recorded playback end delta and damaged streams" {
+    let stream: [u8; 80] = [0; 80]
+    let init = recorded_animation_initialize_event_stream(stream, 0, 1)
+    assert init.ok && init.offset == 64
+    let controller = init.controller
+    let control = init.control
+    // End event at 64 with a one-tick delta.
+    stream[64] = rec_play_test_header(REC_PLAY_END, 1)
+    let cursor = rec_play_cursor(64, 0)
+    assert recorded_animation_apply_event_stream(
+        mut controller, mut control, mut cursor, stream)
+    assert cursor.offset == 64 && cursor.ticks == 0
+    cursor.ticks = 1
+    assert !recorded_animation_apply_event_stream(
+        mut controller, mut control, mut cursor, stream)
+    // Short stream: step-byte header with no byte, and short event data.
+    let short: [u8; 65] = [0; 65]
+    let init_short = recorded_animation_initialize_event_stream(short, 0, 1)
+    assert init_short.ok
+    short[64] = rec_play_test_header(2, REC_PLAY_TIME_DELTA_BYTE)
+    let c2 = rec_play_cursor(64, 0)
+    assert !recorded_animation_apply_event_stream(
+        mut init_short.controller, mut init_short.control, mut c2, short)
+    let stream2: [u8; 80] = [0; 80]
+    let init2 = recorded_animation_initialize_event_stream(stream2, 0, 1)
+    stream2[64] = rec_play_test_header(2, 0)
+    stream2[65] = 5
+    stream2[66] = rec_play_test_header(REC_PLAY_END, 1)
+    let c3 = rec_play_cursor(64, 0)
+    // State event data is one byte, then the end event waits one tick.
+    assert recorded_animation_apply_event_stream(
+        mut init2.controller, mut init2.control, mut c3, stream2)
+    assert init2.control.animation_state == 5
+    assert c3.offset == 66 && c3.ticks == 0
+    c3.ticks = 1
+    assert !recorded_animation_apply_event_stream(
+        mut init2.controller, mut init2.control, mut c3, stream2)
+    // Unknown event type 23 is damaged and consumes its header first.
+    let stream3: [u8; 80] = [0; 80]
+    let init3 = recorded_animation_initialize_event_stream(stream3, 0, 1)
+    stream3[64] = rec_play_test_header(23, 0)
+    let c4 = rec_play_cursor(64, 0)
+    assert !recorded_animation_apply_event_stream(
+        mut init3.controller, mut init3.control, mut c4, stream3)
+    assert c4.offset == 65
+    // Short initialize leaves the stream untouched.
+    let tiny: [u8; 10] = [0; 10]
+    let bad = recorded_animation_initialize_event_stream(tiny, 0, 4)
+    assert !bad.ok && bad.offset == 0
+}

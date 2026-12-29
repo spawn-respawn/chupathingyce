@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DISTRIBUTED = (ROOT / "games/halo/multiplayer/native/network_distributed.c").read_text(encoding="utf-8")
-OBJECTS = (ROOT / "games/halo/multiplayer/native/network_objects.c").read_text(encoding="utf-8")
+DISTRIBUTED = (ROOT / "port/linux/game/network_distributed.c").read_text(encoding="utf-8")
+OBJECTS = (ROOT / "port/linux/game/network_objects.c").read_text(encoding="utf-8")
 
 RULES = r"""
 #include <stdio.h>
@@ -70,7 +70,7 @@ def test_the_rule(tmp_path):
     source.write_text(RULES)
     binary = tmp_path / "ready"
     subprocess.run([compiler, "-std=c11", "-Wall", "-Werror", "-I", str(ROOT), str(source),
-                    str(ROOT / "games/halo/multiplayer/native/network_rules.c"), "-o", str(binary)], check=True)
+                    str(ROOT / "port/linux/game/network_rules.c"), "-o", str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
 

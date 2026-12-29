@@ -1,0 +1,101 @@
+namespace chupa.halo
+
+// Light fixture placement and lifecycle policy (port of
+// source/devices/device_light_fixtures.c/.h). Object/device datum
+// storage, definition lookup and scenario device group creation remain
+// adapter boundaries; this module owns the copied placement fields.
+
+pub const LIGHT_FIXTURE_DEFINITION_TAG: u32 = 0x6c696669
+
+@repr(C) @derive(Copy)
+pub struct LightFixtureRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioLightFixtureDatum {
+    device: ScenarioDeviceDatum,
+    color: LightFixtureRgbColor,
+    intensity: f32,
+    falloff_angle: f32,
+    cutoff_angle: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightFixtureDatum {
+    color: LightFixtureRgbColor,
+    intensity: f32,
+    falloff_angle: f32,
+    cutoff_angle: f32,
+}
+
+pub fn light_fixture_rgb_color_empty() -> LightFixtureRgbColor {
+    LightFixtureRgbColor { red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn light_fixture_datum_empty() -> LightFixtureDatum {
+    LightFixtureDatum {
+        color: light_fixture_rgb_color_empty(), intensity: 0.0,
+        falloff_angle: 0.0, cutoff_angle: 0.0,
+    }
+}
+
+pub fn light_fixtures_initialize() {}
+pub fn light_fixtures_dispose() {}
+pub fn light_fixtures_initialize_for_new_map() {}
+pub fn light_fixtures_dispose_from_old_map() {}
+
+pub fn light_fixture_new(object_index: i32) -> bool {
+    let _ = object_index
+    true
+}
+
+pub fn light_fixture_delete(object_index: i32) {
+    let _ = object_index
+}
+
+pub fn light_fixture_update(object_index: i32) -> bool {
+    let _ = object_index
+    true
+}
+
+// light_fixture_place: copies the scenario placement's color, intensity,
+// falloff angle and cutoff angle onto the fixture datum; the device placement
+// fields go to device_add_scenario_information in the C path.
+pub fn light_fixture_place(scenario_light_fixture:
+                           ScenarioLightFixtureDatum)
+    -> LightFixtureDatum {
+    LightFixtureDatum {
+        color: scenario_light_fixture.color,
+        intensity: scenario_light_fixture.intensity,
+        falloff_angle: scenario_light_fixture.falloff_angle,
+        cutoff_angle: scenario_light_fixture.cutoff_angle,
+    }
+}
+
+test "light fixture placement copies scenario fields" {
+    assert LIGHT_FIXTURE_DEFINITION_TAG == 0x6c696669
+    let scenario = ScenarioLightFixtureDatum {
+        device: ScenarioDeviceDatum {
+            power_group_index: 0, position_group_index: 1, flags: 0,
+        },
+        color: LightFixtureRgbColor {
+            red: 1.0, green: 0.5, blue: 0.25,
+        },
+        intensity: 2.0, falloff_angle: 60.0, cutoff_angle: 30.0,
+    }
+    let fixture = light_fixture_place(scenario)
+    assert fixture.color.red == 1.0 && fixture.color.green == 0.5
+    assert fixture.color.blue == 0.25
+    assert fixture.intensity == 2.0
+    assert fixture.falloff_angle == 60.0 && fixture.cutoff_angle == 30.0
+    assert light_fixture_new(3) && light_fixture_update(3)
+    light_fixtures_initialize()
+    light_fixtures_initialize_for_new_map()
+    light_fixtures_dispose_from_old_map()
+    light_fixture_delete(3)
+    light_fixtures_dispose()
+    assert light_fixture_datum_empty().intensity == 0.0
+}

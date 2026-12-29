@@ -1,0 +1,60 @@
+Package {
+    name: "chupa_native"
+    version: "0.1.0"
+    entry: "chupa.native.main"
+    deps: [
+        Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa.halo.runtime", source: .Path { path: "../runtime" }, allow_ffi: true }
+        Dep { name: "chupa.app", source: .Path { path: "../../engine/app" }, allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "SDL_GetKeyboardFocus",
+            "blood_ui_begin",
+            "blood_ui_rect",
+            "blood_ui_text",
+            "blood_ui_image",
+            "blood_ui_end",
+            "blood_ui_pointer",
+            "blood_ui_mouse_mode",
+            "chupa_host_glb_stb_measure",
+            "chupa_host_glb_stb_decode_into",
+            "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_pack_cube", "chupa_host_glb_decode_level", "chupa_host_scene_trace",
+        "chupa_host_glb_copy_into",
+            "chupa_host_glb_ktx2_release",
+            "chupa_app_open_window",
+            "chupa_app_close_window",
+            "chupa_app_renderer_open",
+            "chupa_app_renderer_draw",
+            "chupa_app_renderer_capture",
+            "chupa_app_renderer_close",
+            "chupa_app_now_ns",
+            "chupa_app_yield_ms",
+            "chupa_app_poll_input",
+            "chupa_app_audio_open",
+            "chupa_app_audio_stream",
+            "chupa_app_audio_play",
+            "chupa_audio_queued_bytes",
+            "chupa_audio_append",
+            "chupa_app_audio_close",
+            "chupa_app_audio_device_close",
+            "chupa_host_render_policy",
+        ]
+        common: Link {
+            c_sources: [
+                "glb_host.c",
+                "platform_host.m",
+                "host_sdl.c",
+                "host_audio.c",
+                "host_renderer.m",
+                "host_submission.c",
+            ]
+            include_dirs: ["third_party", "."]
+            c_flags: ["-D_DARWIN_C_SOURCE=1", "-DCHUPA_METAL=1", "-fobjc-arc"]
+            libs: ["SDL3"]
+            frameworks: ["Foundation", "Metal", "QuartzCore", "CoreGraphics", "CoreText", "ImageIO"]
+            ld_flags: ["-L."]
+        }
+    }
+}

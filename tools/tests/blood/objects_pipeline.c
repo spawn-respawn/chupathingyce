@@ -1,5 +1,5 @@
 /* Produce a Blood-native full offline object catalog and node-local CBSPs. */
-#include "../../../games/halo/assets/media/v5/blood_objects.h"
+#include "../../../port/linux/game/v5/blood_objects.h"
 #include "../../../engine/serialization/content_sha256.h"
 #include <stdint.h>
 #include <stdio.h>

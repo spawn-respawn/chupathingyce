@@ -1,0 +1,257 @@
+namespace chupa.platform
+
+// Loader for the CSC1 direct scene blob emitted by chupa.halo_banks. It builds
+// the same scene arena contract as the GLB reader without JSON, buffers,
+// accessors or KTX2 round-trips.
+
+fn cscn_u32(source: [u8], at: u64) -> u32 {
+    source[at].to_u32() | (source[at + 1].to_u32() << 8) |
+        (source[at + 2].to_u32() << 16) | (source[at + 3].to_u32() << 24)
+}
+
+fn cscn_u64(source: [u8], at: u64) -> u64 {
+    cscn_u32(source, at).to_u64() | (cscn_u32(source, at + 4).to_u64() << 32)
+}
+
+fn cscn_f32(source: [u8], at: u64) -> f32 {
+    std.f32.from_bits(cscn_u32(source, at))
+}
+
+fn cscn_copy(source: [u8], from: u64, dst: u64, bytes: u64) -> bool needs { GlbHost } {
+    if dst == 0 || from + bytes > source.len() { return false }
+    GlbHost.copy_into(dst, source, from, bytes)
+}
+
+fn cscn_material(source: [u8], at: u64) -> GlbMaterial needs { std.Unsafe } {
+    let mut_m = default_material()
+    mut_m.texture = cscn_u32(source, at + 32).to_u64()
+    mut_m.lightmap = cscn_u32(source, at + 36).to_u64()
+    mut_m.emission = cscn_u32(source, at + 40).to_u64()
+    mut_m.glow_mask = cscn_u32(source, at + 44).to_u64()
+    mut_m.reflection = cscn_u32(source, at + 48).to_u64()
+    mut_m.specular = cscn_u32(source, at + 52).to_u64()
+    mut_m.layers[0] = cscn_u32(source, at + 56).to_u64()
+    mut_m.layers[1] = cscn_u32(source, at + 60).to_u64()
+    mut_m.normal = cscn_u32(source, at + 64).to_u64()
+    mut_m.blend = cscn_u32(source, at + 68)
+    let b: u64 = 0
+    while b < 3 {
+        mut_m.base_color[b] = cscn_f32(source, at + 72 + b * 4)
+        mut_m.emissive[b] = cscn_f32(source, at + 84 + b * 4)
+        b += 1
+    }
+    mut_m.opacity = cscn_f32(source, at + 96)
+    mut_m.cutoff = cscn_f32(source, at + 100)
+    mut_m.bump_scale[0] = cscn_f32(source, at + 104)
+    mut_m.bump_scale[1] = cscn_f32(source, at + 108)
+    mut_m.program = cscn_f32(source, at + 112)
+    let surf = at + 116
+    let i: u64 = 0
+    while i < 6 {
+        mut_m.surface.fog[i] = cscn_f32(source, surf + i * 4)
+        i += 1
+    }
+    i = 0
+    while i < 3 {
+        mut_m.surface.motion[i] = cscn_f32(source, surf + 24 + i * 4)
+        i += 1
+    }
+    i = 0
+    while i < 7 {
+        mut_m.surface.reflection[i] = cscn_f32(source, surf + 36 + i * 4)
+        i += 1
+    }
+    i = 0
+    while i < 12 {
+        mut_m.surface.layers[i / 6][i % 6] = cscn_f32(source, surf + 64 + i * 4)
+        i += 1
+    }
+    mut_m.surface.sky = cscn_f32(source, surf + 112)
+    i = 0
+    while i < 3 {
+        mut_m.surface.baked_highlight[i] = cscn_f32(source, surf + 116 + i * 4)
+        mut_m.surface.reflection_curve[i] = cscn_f32(source, surf + 188 + i * 4)
+        i += 1
+    }
+    i = 0
+    while i < 15 {
+        mut_m.surface.glow[i] = cscn_f32(source, surf + 128 + i * 4)
+        i += 1
+    }
+    mut_m
+}
+
+pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion]) -> u32 needs { std.Unsafe, GlbHost } {
+    if out.len() == 0 { return GLB_ERROR_SOURCE }
+    out[0] = empty_scene()
+    if motion.len() != 0 { motion[0] = empty_motion() }
+    if source.len() < 80 || cscn_u32(source, 0) != 0x31435343 || cscn_u32(source, 4) != 1 {
+        return GLB_ERROR_LAYOUT
+    }
+    let prim_count = cscn_u32(source, 8).to_u64()
+    let vert_count = cscn_u32(source, 12).to_u64()
+    let index_count = cscn_u32(source, 16).to_u64()
+    let image_count = cscn_u32(source, 20).to_u64()
+    let program_count = cscn_u32(source, 24).to_u64()
+    let prim_at = cscn_u64(source, 32)
+    let vert_at = cscn_u64(source, 40)
+    let index_at = cscn_u64(source, 48)
+    let image_at = cscn_u64(source, 56)
+    let program_at = cscn_u64(source, 64)
+    let pixel_at = cscn_u64(source, 72)
+    if prim_count == 0 || prim_count > 65535 || vert_count == 0 || vert_count > 8000000 ||
+        index_count == 0 || index_count > 24000000 || image_count > 256 ||
+        program_count > 1024 ||
+        prim_at + prim_count * 316 > source.len() ||
+        vert_at + vert_count * 48 > source.len() ||
+        index_at + index_count * 4 > source.len() ||
+        image_at + image_count * 32 > source.len() ||
+        program_at + program_count * 1808 > source.len() ||
+        pixel_at > source.len() {
+        return GLB_ERROR_LAYOUT
+    }
+    let scratch = empty_scratch()
+    scratch.scene_arena = arena_new()
+    if scratch.scene_arena == 0 { return GLB_ERROR_ALLOC }
+    let vertices = scene_alloc(scratch, vert_count * 48, ARENA_ALIGN)
+    let indices = scene_alloc(scratch, index_count * 4, ARENA_ALIGN)
+    let primitives = scene_alloc(scratch, prim_count * std.mem.size_of<GlbPrimitive>(), ARENA_ALIGN)
+    if vertices == 0 || indices == 0 || primitives == 0 {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_ALLOC
+    }
+    if !cscn_copy(source, vert_at, vertices, vert_count * 48) ||
+        !cscn_copy(source, index_at, indices, index_count * 4) {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_LAYOUT
+    }
+    let texture_bytes = (image_count + 1) * std.mem.size_of<GlbTexture>()
+    let texture_base = scene_alloc(scratch, ARENA_HEADER_BYTES + texture_bytes, ARENA_ALIGN)
+    if texture_base == 0 {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_ALLOC
+    }
+    put_arena_header(texture_base, scratch.scene_arena)
+    let textures = texture_base + ARENA_HEADER_BYTES
+    let white = scene_alloc(scratch, 4, ARENA_ALIGN)
+    if white == 0 {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_ALLOC
+    }
+    put_u8(white, 0, 255); put_u8(white, 1, 255); put_u8(white, 2, 255); put_u8(white, 3, 255)
+    put_texture(textures, 0, GlbTexture { rgba: white, width: 1, height: 1, levels: 1 })
+    let texture_count: u64 = 1
+    let check_pixels: u64 = 0
+    let i: u64 = 0
+    while i < image_count {
+        let rec = image_at + i * 32
+        let w = cscn_u32(source, rec)
+        let h = cscn_u32(source, rec + 4)
+        let levels = cscn_u32(source, rec + 8)
+        let ptr = cscn_u64(source, rec + 16)
+        let bytes = cscn_u64(source, rec + 24)
+        if w == 0 || h == 0 || w > 16384 || h > 16384 || levels == 0 || levels > 15 ||
+            bytes == 0 || bytes % 4 != 0 || ptr < pixel_at || ptr + bytes > source.len() ||
+            check_pixels > 0x40000000 - bytes {
+            arena_free(scratch.scene_arena)
+            return GLB_ERROR_IMAGE
+        }
+        let pixels = scene_alloc(scratch, bytes, ARENA_ALIGN)
+        if pixels == 0 || !cscn_copy(source, ptr, pixels, bytes) {
+            arena_free(scratch.scene_arena)
+            return GLB_ERROR_ALLOC
+        }
+        put_texture(textures, texture_count, GlbTexture {
+            rgba: pixels, width: w, height: h, levels: levels,
+        })
+        texture_count += 1
+        check_pixels += bytes
+        i += 1
+    }
+    let p: u64 = 0
+    while p < prim_count {
+        let at = prim_at + p * 316
+        let first = cscn_u32(source, at).to_u64()
+        let count = cscn_u32(source, at + 4).to_u64()
+        if count == 0 || count % 3 != 0 || first + count > index_count {
+            arena_free(scratch.scene_arena)
+            return GLB_ERROR_MESH
+        }
+        let idx = std.ffi.Ptr.from_raw<u32>(indices)
+        let k: u64 = 0
+        while k < count {
+            if idx.read_at(first + k).to_u64() >= vert_count {
+                arena_free(scratch.scene_arena)
+                return GLB_ERROR_MESH
+            }
+            k += 1
+        }
+        let material = cscn_material(source, at)
+        if material.texture >= texture_count || material.lightmap >= texture_count ||
+            material.emission >= texture_count || material.glow_mask >= texture_count ||
+            material.reflection >= texture_count || material.specular >= texture_count ||
+            material.layers[0] >= texture_count || material.layers[1] >= texture_count ||
+            material.normal >= texture_count || material.program < 0.0 ||
+            material.program.to_f64() > program_count.to_f64() ||
+            std.f32.floor(material.program) != material.program {
+            arena_free(scratch.scene_arena)
+            return GLB_ERROR_MESH
+        }
+        put_primitive(primitives, p, GlbPrimitive {
+            first: first, count: count,
+            bounds: GlbBounds {
+                min: [cscn_f32(source, at + 8), cscn_f32(source, at + 12), cscn_f32(source, at + 16)],
+                max: [cscn_f32(source, at + 20), cscn_f32(source, at + 24), cscn_f32(source, at + 28)],
+            },
+            material: material,
+        })
+        p += 1
+    }
+    let instances = scene_alloc(scratch, prim_count * std.mem.size_of<GlbInstance>(), ARENA_ALIGN)
+    if instances == 0 {
+        arena_free(scratch.scene_arena)
+        return GLB_ERROR_ALLOC
+    }
+    let q: u64 = 0
+    while q < prim_count {
+        put_instance(instances, q, GlbInstance { primitive: q, world: BASIS.m })
+        q += 1
+    }
+    if program_count != 0 {
+        let count = program_count * STREAM_WIDTH[5]
+        let bytes = count * 4
+        let floats = scene_alloc(scratch, bytes, ARENA_ALIGN)
+        if floats == 0 || !cscn_copy(source, program_at, floats, bytes) {
+            arena_free(scratch.scene_arena)
+            return GLB_ERROR_ALLOC
+        }
+        let f: u64 = 0
+        let view = std.ffi.Ptr.from_raw<f32>(floats)
+        while f < count {
+            let value = view.read_at(f)
+            if !value.is_finite() || std.f32.abs(value) > 1000000.0 {
+                arena_free(scratch.scene_arena)
+                return GLB_ERROR_LAYOUT
+            }
+            f += 1
+        }
+        out[0].streams[5] = GlbStream { data: floats, count: program_count }
+    }
+    out[0].mesh.vertices = vertices
+    out[0].mesh.count = vert_count
+    out[0].mesh.capacity = vert_count
+    out[0].indices = indices
+    out[0].index_count = index_count
+    out[0].primitives = primitives
+    out[0].primitive_count = prim_count
+    out[0].instances = instances
+    out[0].instance_count = prim_count
+    out[0].textures = textures
+    out[0].texture_count = texture_count
+    0
+}
+
+@export("chupa_blood_glb_memory_cscene")
+pub fn ffi_glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion]) -> u32 {
+    provide { std.Unsafe, GlbHost } { glb_memory_cscene(source, mut out, mut motion) }
+}

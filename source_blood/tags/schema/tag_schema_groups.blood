@@ -1,0 +1,89 @@
+namespace chupa.halo
+
+// Tag schema layout metadata and mode field-maximum policies (port of
+// port/linux/game/tag_schema_groups.c). The generated Xbox/PC tables
+// carry the actual field/definition/group data; group list order is exported
+// from the generated tables.
+
+pub const TAG_SCHEMA_GROUP_LIST_OBJECTS: u32 = 0
+pub const TAG_SCHEMA_GROUP_LIST_MODELS: u32 = 1
+pub const TAG_SCHEMA_GROUP_LIST_COLLISION: u32 = 2
+pub const TAG_SCHEMA_GROUP_LIST_RENDER: u32 = 3
+pub const TAG_SCHEMA_GROUP_LIST_EFFECTS: u32 = 4
+pub const TAG_SCHEMA_GROUP_LIST_SCENARIO: u32 = 5
+pub const TAG_SCHEMA_GROUP_LIST_COUNT: u32 = 6
+pub const TAG_SCHEMA_LAYOUT_CACHE_SIZE: u32 = 0x01600000
+pub const TAG_SCHEMA_LAYOUT_PC_CACHE_SIZE: u32 = 0x01700000
+pub const TAG_SCHEMA_LAYOUT_OPENSAUCE_CACHE_SIZE: u32 = 0x08000000
+
+pub const STUBBS_MAXIMUM_SHADERS_PER_MODEL: i32 = 64
+pub const SHADOWRUN_NUMBER_OF_GRENADE_TYPES: i32 = 4
+pub const NUMBER_OF_HALO_MATERIAL_TYPES: i32 = 28
+pub const NUMBER_OF_MATERIAL_TYPES: i32 = 32
+pub const NUMBER_OF_SOLO_CAMPAIGN_TEAMS: i32 = 2
+pub const NUMBER_OF_STUBBS_CAMPAIGN_TEAMS: i32 = 4
+pub const NUMBER_OF_SHADOWRUN_ACTOR_TYPES: i32 = 24
+pub const SHORT_MAX_VALUE: i32 = 32767
+
+fn tag_schema_name_equals(name: [u8], text: [u8]) -> bool {
+    if name.len() < text.len() { return false }
+    let index: u64 = 0
+    while index < text.len() {
+        if name[index] != text[index] { return false }
+        index += 1
+    }
+    index == name.len() || name[index] == 0
+}
+
+pub fn tag_schema_stubbs_field_maximum(field_kind: u32, field_name: [u8],
+                                       element_name: [u8], maximum: i32) -> i32 {
+    if field_kind == SCHEMA_FIELD_BLOCK &&
+        tag_schema_name_equals(field_name, b"shaders") &&
+        tag_schema_name_equals(element_name, b"model_shader_reference") {
+        return STUBBS_MAXIMUM_SHADERS_PER_MODEL
+    }
+    if maximum == NUMBER_OF_HALO_MATERIAL_TYPES &&
+        (field_kind == SCHEMA_FIELD_BLOCK &&
+            (tag_schema_name_equals(field_name, b"materials") ||
+             tag_schema_name_equals(field_name, b"material_responses")) ||
+         field_kind == SCHEMA_FIELD_ENUM &&
+            (tag_schema_name_equals(field_name, b"material_type") ||
+             tag_schema_name_equals(field_name, b"shield_material_type") ||
+             tag_schema_name_equals(field_name, b"runtime_physics_material_type") ||
+             tag_schema_name_equals(field_name, b"runtime_material_type"))) {
+        return NUMBER_OF_MATERIAL_TYPES
+    }
+    if maximum == NUMBER_OF_SOLO_CAMPAIGN_TEAMS &&
+        field_kind == SCHEMA_FIELD_ENUM &&
+        (tag_schema_name_equals(field_name, b"default_team") ||
+         tag_schema_name_equals(field_name, b"team_index")) {
+        return NUMBER_OF_STUBBS_CAMPAIGN_TEAMS
+    }
+    maximum
+}
+
+pub fn tag_schema_shadowrun_field_maximum(field_kind: u32, field_name: [u8],
+                                           is_actor_type_field: bool,
+                                           maximum: i32) -> i32 {
+    if maximum == 2 &&
+        ((field_kind == SCHEMA_FIELD_ENUM &&
+          tag_schema_name_equals(field_name, b"grenade_type")) ||
+         (field_kind == SCHEMA_FIELD_BLOCK &&
+          tag_schema_name_equals(field_name, b"grenades"))) {
+        return SHADOWRUN_NUMBER_OF_GRENADE_TYPES
+    }
+    if is_actor_type_field { return NUMBER_OF_SHADOWRUN_ACTOR_TYPES }
+    maximum
+}
+
+test "tag schema mode maximum policies" {
+    assert tag_schema_stubbs_field_maximum(SCHEMA_FIELD_BLOCK, b"shaders",
+        b"model_shader_reference", 32) == 64
+    assert tag_schema_stubbs_field_maximum(SCHEMA_FIELD_BLOCK, b"materials",
+        b"", 28) == 32
+    assert tag_schema_shadowrun_field_maximum(SCHEMA_FIELD_ENUM,
+        b"grenade_type", false, 2) == 4
+    assert tag_schema_shadowrun_field_maximum(SCHEMA_FIELD_ENUM, b"other",
+        true, 2) == 24
+    assert !tag_schema_name_equals(b"short", b"longer")
+}

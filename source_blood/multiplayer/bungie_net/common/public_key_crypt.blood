@@ -1,0 +1,163 @@
+namespace chupa.halo
+
+// Diffie-Hellman public/private key arithmetic for bungie_net (port of
+// source/bungie_net/common/public_key_crypt.c and .h).
+// Modular exponentiation is pure; random parameter generation takes the
+// host rand() values as inputs, and error logging stays a host boundary.
+
+pub const BNET_PUBLIC_KEY_PRIME_MINIMUM: u32 = 0xffffff
+pub const BNET_PUBLIC_KEY_RANGE_MINIMUM: u32 = 0xff
+
+@repr(C) @derive(Copy)
+pub struct PublicKey {
+    dwords: [u32; 2],
+}
+
+pub fn public_key_new(high: u32, low: u32) -> PublicKey {
+    PublicKey { dwords: [high, low] }
+}
+
+pub fn public_key_zero() -> PublicKey {
+    PublicKey { dwords: [0, 0] }
+}
+
+pub fn public_key_swap4(value: u32) -> u32 {
+    ((value & 0x000000ff) << 24) |
+        ((value & 0x0000ff00) << 8) |
+        ((value & 0x00ff0000) >> 8) |
+        ((value & 0xff000000) >> 24)
+}
+
+// x_exp_y_mod_n: base^exponent mod modulus. C uses 64-bit qword multiply and
+// divide; with modulus <= 0xffffffff the intermediate product fits u64.
+pub fn x_exp_y_mod_n(base: u32, exponent: u32, modulus: u32) -> u32 {
+    if modulus == 0 { return 0 }
+    let mut_result: u64 = 1
+    let mut_base: u64 = base.to_u64() % modulus.to_u64()
+    let mut_exponent = exponent
+    let modulus64 = modulus.to_u64()
+    while mut_exponent != 0 {
+        if (mut_exponent & 1) != 0 {
+            mut_result = (mut_result * mut_base) % modulus64
+        }
+        mut_exponent >>= 1
+        mut_base = (mut_base * mut_base) % modulus64
+    }
+    mut_result.to_u32()
+}
+
+pub fn generate_diffie_hellman_public_key(p: u32, x: u32, g: u32) -> u32 {
+    if p <= 2 || x >= p - 1 || g >= p { return 0 }
+    x_exp_y_mod_n(g, x, p)
+}
+
+pub fn generate_diffie_hellman_private_key(public_key: u32, p: u32,
+                                           x: u32) -> u32 {
+    if p <= 2 || x >= p - 1 { return 0 }
+    public_key_swap4(x_exp_y_mod_n(public_key, x, p))
+}
+
+// generate_public_key: two independent DH public values over the two
+// 32-bit limbs of each key.
+pub fn generate_public_key(p: PublicKey, x: PublicKey,
+                           g: PublicKey) -> PublicKey {
+    let result: [u32; 2] = [0, 0]
+    let mut_index: u64 = 0
+    while mut_index < 2 {
+        result[mut_index] = generate_diffie_hellman_public_key(
+            p.dwords[mut_index], x.dwords[mut_index], g.dwords[mut_index])
+        mut_index += 1
+    }
+    PublicKey { dwords: result }
+}
+
+// generate_private_key: shared secret then network byte swap on each limb.
+pub fn generate_private_key(remote: PublicKey, p: PublicKey,
+                            x: PublicKey) -> PublicKey {
+    let result: [u32; 2] = [0, 0]
+    let mut_index: u64 = 0
+    while mut_index < 2 {
+        result[mut_index] = generate_diffie_hellman_private_key(
+            remote.dwords[mut_index], p.dwords[mut_index],
+            x.dwords[mut_index])
+        mut_index += 1
+    }
+    PublicKey { dwords: result }
+}
+
+@repr(C) @derive(Copy)
+pub struct PublicKeyParameters {
+    valid: bool,
+    p: PublicKey,
+    x: PublicKey,
+    g: PublicKey,
+}
+
+// generate_key_parameters from caller-supplied prime factors and rand
+// values. C retries randomprime until p >= 0xffffff; the host loops with a
+// fresh prime pair when valid is false.
+pub fn generate_key_parameters_from(prime0: u32, prime1: u32,
+                                    x_rand: u32, g_rand: u32)
+    -> PublicKeyParameters {
+    let p = prime0.wrapping_mul(prime1).wrapping_add(2)
+    if p < BNET_PUBLIC_KEY_PRIME_MINIMUM {
+        return PublicKeyParameters {
+            valid: false, p: public_key_zero(),
+            x: public_key_zero(), g: public_key_zero(),
+        }
+    }
+    let x = randomrange_with_rand(BNET_PUBLIC_KEY_RANGE_MINIMUM.to_i32(),
+        (p - 2).to_i32(), x_rand)
+    let g = randomrange_with_rand(BNET_PUBLIC_KEY_RANGE_MINIMUM.to_i32(),
+        (p - 1).to_i32(), g_rand)
+    let valid = x.to_u32() < p - 2 && g.to_u32() < p - 1 && p > 2
+    PublicKeyParameters {
+        valid: valid,
+        p: PublicKey { dwords: [p, p] },
+        x: PublicKey { dwords: [x.to_u32(), x.to_u32()] },
+        g: PublicKey { dwords: [g.to_u32(), g.to_u32()] },
+    }
+}
+
+test "modular exponentiation matches DH exchange" {
+    assert x_exp_y_mod_n(2, 10, 1000) == 24
+    assert x_exp_y_mod_n(5, 0, 7) == 1
+    assert x_exp_y_mod_n(3, 2, 5) == 4
+    assert x_exp_y_mod_n(2, 3, 0) == 0
+    let a_private = 6u32
+    let b_private = 15u32
+    let prime = 23u32
+    let generator = 5u32
+    let a_public = generate_diffie_hellman_public_key(prime, a_private,
+        generator)
+    let b_public = generate_diffie_hellman_public_key(prime, b_private,
+        generator)
+    assert a_public == 8 && b_public == 19
+    let a_secret = generate_diffie_hellman_private_key(b_public, prime,
+        a_private)
+    let b_secret = generate_diffie_hellman_private_key(a_public, prime,
+        b_private)
+    // swap4 applied to the raw result (2) gives 0x02000000.
+    assert a_secret == 0x02000000 && b_secret == 0x02000000
+    assert generate_diffie_hellman_public_key(1, 0, 2) == 0
+    assert generate_diffie_hellman_public_key(5, 4, 2) == 0
+}
+
+test "key parameters and public key limbs" {
+    let p = public_key_new(23, 23)
+    let x = public_key_new(6, 15)
+    let g = public_key_new(5, 5)
+    let public = generate_public_key(p, x, g)
+    assert public.dwords[0] == 8 && public.dwords[1] == 19
+    let shared = generate_private_key(public, p, x)
+    assert shared.dwords[0] == 0x0d000000
+    assert shared.dwords[1] == 0x14000000
+    assert public_key_swap4(0x12345678) == 0x78563412
+    let params = generate_key_parameters_from(0xffff, 0xffff, 0, 0)
+    assert params.valid
+    assert params.p.dwords[0] >= BNET_PUBLIC_KEY_PRIME_MINIMUM
+    assert params.x.dwords[0] < params.p.dwords[0] - 2
+    assert params.g.dwords[0] < params.p.dwords[0] - 1
+    let invalid = generate_key_parameters_from(3, 3, 0, 0)
+    assert !invalid.valid
+}

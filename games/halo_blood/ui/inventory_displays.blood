@@ -1,7 +1,0 @@
-namespace chupa.halo
-
-// Inventory display definition ownership (port of
-// games/halo/ui/inventory_displays.c/.h). The C file declares no symbols;
-// inventory HUD drawing policy lives in hud_weapon.blood and hud_unit.blood.
-
-pub const INVENTORY_DISPLAYS_FILE: str = "inventory_displays"

@@ -1,0 +1,723 @@
+namespace chupa.halo
+
+// Contrails render state policy (port of
+// source/render/render_contrails.c core visibility/point bounds).
+
+pub const RENDER_CONTRAIL_MAXIMUM_POINTS: u32 = 1024
+
+pub fn render_contrail_point_visible(age: f32, lifetime: f32) -> bool {
+    std.f32.is_finite(age) && std.f32.is_finite(lifetime) &&
+        age >= 0.0 && lifetime > 0.0 && age < lifetime
+}
+
+pub fn render_contrail_alpha(age: f32, lifetime: f32) -> f32 {
+    if !render_contrail_point_visible(age, lifetime) { return 0.0 }
+    1.0 - age / lifetime
+}
+
+pub fn render_contrail_clamp_point_count(count: i32) -> i32 {
+    if count < 0 { 0 }
+    else if count > RENDER_CONTRAIL_MAXIMUM_POINTS.to_i32() {
+        RENDER_CONTRAIL_MAXIMUM_POINTS.to_i32()
+    } else { count }
+}
+
+test "contrail fade and point clamping" {
+    assert render_contrail_point_visible(1.0, 2.0)
+    assert !render_contrail_point_visible(2.0, 2.0)
+    assert render_contrail_alpha(1.0, 2.0) == 0.5
+    assert render_contrail_clamp_point_count(2000) == 1024
+}
+
+// ---------------------------------------------------------------------------
+// Full render_contrails.c policy/geometry port. Vertex-buffer allocation,
+// texture-cache format checks and rasterizer submission stay host boundaries;
+// everything about render-type selection, point state blending, change colors,
+// texture scrolling, ribbon geometry, fade, end-cap alpha and triangle indices
+// is computed here.
+
+pub const RENDER_CONTRAIL_RENDER_TYPE_VERTICAL: i16 = 0
+pub const RENDER_CONTRAIL_RENDER_TYPE_HORIZONTAL: i16 = 1
+pub const RENDER_CONTRAIL_RENDER_TYPE_MEDIA: i16 = 2
+pub const RENDER_CONTRAIL_RENDER_TYPE_GROUND: i16 = 3
+pub const RENDER_CONTRAIL_RENDER_TYPE_VIEWER: i16 = 4
+pub const RENDER_CONTRAIL_RENDER_TYPE_COUNT: i16 = 5
+
+pub const RENDER_CONTRAIL_FLAG_FIRST_POINT_UNFADED_BIT: i16 = 0
+pub const RENDER_CONTRAIL_FLAG_LAST_POINT_UNFADED_BIT: i16 = 1
+pub const RENDER_CONTRAIL_FLAG_FADES_SLOWLY_BIT: i16 = 6
+pub const RENDER_CONTRAIL_STATE_WIDTH_BIT: i16 = 4
+pub const RENDER_CONTRAIL_STATE_COLOR_BIT: i16 = 5
+pub const RENDER_CONTRAIL_TEXTURE_REPEATS_U_BIT: i16 = 6
+pub const RENDER_CONTRAIL_TEXTURE_REPEATS_V_BIT: i16 = 7
+
+pub const RENDER_CONTRAIL_RENDER_MODE_MEDIA_MAPPED: u32 = 1 << 2
+pub const RENDER_CONTRAIL_RENDER_MODE_GROUND_MAPPED: u32 = 1 << 3
+pub const RENDER_CONTRAIL_RENDER_MODE_NORMAL: u32 =
+    4294967295 - ((1 << 2) | (1 << 3))
+
+@repr(C) @derive(Copy)
+pub struct RenderContrailPointState {
+    width: f32,
+    color_lower: RenderArgbaColor,
+    color_upper: RenderArgbaColor,
+    scale_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderContrailDefinition {
+    flags: u16,
+    scale_flags: u16,
+    render_type: i16,
+    framebuffer_fade_mode: i16,
+    texture_repeats_u: f32,
+    texture_repeats_v: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderContrailVertex {
+    point: CameraPoint3,
+    texture: RenderPoint2D,
+    color: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderContrailTextureState {
+    texture_u: f32,
+    texture_u_step: f32,
+    texture_offset_v: f32,
+    texture_v_far: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderContrailBuildResult {
+    valid: u8,
+    pad: [u8; 3],
+    vertex_count: i32,
+    triangle_count: i32,
+    average_position: CameraPoint3,
+}
+
+pub fn render_contrail_point_state_empty() -> RenderContrailPointState {
+    RenderContrailPointState {
+        width: 0.0,
+        color_lower: RENDER_COLOR_BLACK,
+        color_upper: RENDER_COLOR_BLACK,
+        scale_flags: 0,
+    }
+}
+
+pub fn render_contrail_definition_empty() -> RenderContrailDefinition {
+    RenderContrailDefinition {
+        flags: 0,
+        scale_flags: 0,
+        render_type: RENDER_CONTRAIL_RENDER_TYPE_VERTICAL,
+        framebuffer_fade_mode: 0,
+        texture_repeats_u: 0.0,
+        texture_repeats_v: 0.0,
+    }
+}
+
+pub fn render_contrail_vertex_empty() -> RenderContrailVertex {
+    RenderContrailVertex {
+        point: cam_zero_point(),
+        texture: RenderPoint2D { x: 0.0, y: 0.0 },
+        color: 0,
+    }
+}
+
+pub fn render_contrail_build_result_empty() -> RenderContrailBuildResult {
+    RenderContrailBuildResult {
+        valid: 0,
+        pad: [0, 0, 0],
+        vertex_count: 0,
+        triangle_count: 0,
+        average_position: cam_zero_point(),
+    }
+}
+
+fn render_contrail_flag_set(flags: u32, bit: i16) -> bool {
+    if bit < 0 || bit >= 32 { return false }
+    (flags & (1u32 << bit.to_u32())) != 0
+}
+
+// contrail_fade: fade by the angle between the ribbon normal and the vector
+// from the point to the camera. A point at the camera has no direction and is
+// returned unfaded (the C port of the 0/0 NaN crash).
+pub fn contrail_fade(definition_flags: u16,
+                     fade_mode: i16,
+                     world_point: CameraPoint3,
+                     world_normal: CameraVector3,
+                     camera_position: CameraPoint3) -> f32 {
+    let mut_result: f32 = 1.0
+    if fade_mode != 0 {
+        let to_camera = cam_vector_from_points3d(world_point, camera_position)
+        let distance = cam_vec_magnitude(to_camera)
+        if distance > CAM_EPSILON {
+            mut_result = std.f32.abs(cam_vec_dot(world_normal, to_camera) / distance)
+            if render_contrail_flag_set(definition_flags.to_u32(),
+                RENDER_CONTRAIL_FLAG_FADES_SLOWLY_BIT) {
+                mut_result = player_effect_transition_evaluate(2, mut_result)
+            }
+        }
+        if fade_mode == 2 {
+            mut_result = 1.0 - mut_result
+        }
+    }
+    mut_result
+}
+
+pub fn render_contrail_render_type_supported(render_type: i16) -> bool {
+    render_type == RENDER_CONTRAIL_RENDER_TYPE_VERTICAL ||
+        render_type == RENDER_CONTRAIL_RENDER_TYPE_HORIZONTAL ||
+        render_type == RENDER_CONTRAIL_RENDER_TYPE_MEDIA ||
+        render_type == RENDER_CONTRAIL_RENDER_TYPE_VIEWER
+}
+
+// A contrail instance is drawn when its render type's bit is selected by the
+// mode flags and it has at least two points.
+pub fn render_contrail_instance_selected(render_type: i16,
+                                         point_count: i16,
+                                         render_mode_flags: u32) -> bool {
+    if point_count < 2 || render_type < 0 || render_type >= 16 { return false }
+    let bit = 1u32 << render_type.to_u32()
+    (bit & render_mode_flags) != 0
+}
+
+pub fn render_contrail_mode_flags(mode: i16) -> u32 {
+    if mode == 1 { RENDER_CONTRAIL_RENDER_MODE_MEDIA_MAPPED }
+    else if mode == 2 { RENDER_CONTRAIL_RENDER_MODE_GROUND_MAPPED }
+    else { RENDER_CONTRAIL_RENDER_MODE_NORMAL }
+}
+
+pub fn render_contrail_texture_state(contrail: ContrailDatum,
+                                     definition: RenderContrailDefinition)
+    -> RenderContrailTextureState {
+    let mut_u_step = definition.texture_repeats_u
+    if render_contrail_flag_set(definition.scale_flags.to_u32(),
+        RENDER_CONTRAIL_TEXTURE_REPEATS_U_BIT) {
+        mut_u_step *= contrail.density
+    }
+    mut_u_step = -mut_u_step
+    let texture_offset_v = contrail.texture_offset_v
+    let mut_v_far = definition.texture_repeats_v
+    if render_contrail_flag_set(definition.scale_flags.to_u32(),
+        RENDER_CONTRAIL_TEXTURE_REPEATS_V_BIT) {
+        mut_v_far *= contrail.density
+    }
+    mut_v_far += texture_offset_v
+    RenderContrailTextureState {
+        texture_u: contrail.texture_offset_u,
+        texture_u_step: mut_u_step,
+        texture_offset_v: texture_offset_v,
+        texture_v_far: mut_v_far,
+    }
+}
+
+fn render_contrail_state_color(state: RenderContrailPointState,
+                               density: f32) -> (f32, RenderArgbaColor) {
+    let color_scale = if render_contrail_flag_set(state.scale_flags,
+        RENDER_CONTRAIL_STATE_COLOR_BIT) { density } else { 1.0 }
+    let mut_width = state.width
+    if render_contrail_flag_set(state.scale_flags,
+        RENDER_CONTRAIL_STATE_WIDTH_BIT) {
+        mut_width *= density
+    }
+    let lower = state.color_lower
+    let upper = state.color_upper
+    let color = RenderArgbaColor {
+        alpha: (upper.alpha - lower.alpha) * color_scale + lower.alpha,
+        red: (upper.red - lower.red) * color_scale + lower.red,
+        green: (upper.green - lower.green) * color_scale + lower.green,
+        blue: (upper.blue - lower.blue) * color_scale + lower.blue,
+    }
+    (mut_width, color)
+}
+
+// render_contrail_state_blend: point width and color for its state, blended
+// toward the following state while transitioning.
+pub fn render_contrail_state_blend(states: [RenderContrailPointState],
+                                   state_index: i32,
+                                   transitioning: bool,
+                                   transition: f32,
+                                   density: f32) -> (f32, RenderArgbaColor) {
+    if state_index < 0 || state_index.to_u64() >= states.len() {
+        return (0.0, RENDER_COLOR_BLACK)
+    }
+    let current = states[state_index.to_u64()]
+    let (width, mut_color) = render_contrail_state_color(current, density)
+    if transitioning {
+        let next_index = state_index + 1
+        if next_index >= 0 && next_index.to_u64() < states.len() {
+            let next = states[next_index.to_u64()]
+            let (next_width, next_color) = render_contrail_state_color(next, density)
+            let half_width = (next_width - width) * transition + width
+            mut_color.alpha = (next_color.alpha - mut_color.alpha) *
+                transition + mut_color.alpha
+            mut_color.red = (next_color.red - mut_color.red) *
+                transition + mut_color.red
+            mut_color.green = (next_color.green - mut_color.green) *
+                transition + mut_color.green
+            mut_color.blue = (next_color.blue - mut_color.blue) *
+                transition + mut_color.blue
+            return (half_width, mut_color)
+        }
+    }
+    (width, mut_color)
+}
+
+fn render_contrail_rint_byte(value: f32) -> u32 {
+    let scaled = value * 255.0
+    if !std.f32.is_finite(scaled) { return 0 }
+    let floored = std.f32.floor(scaled)
+    let floor_i = floored.to_i32()
+    let fraction = scaled - floored
+    let rounded = if fraction > 0.5 { floor_i + 1 }
+        else if fraction < 0.5 { floor_i }
+        else if (floor_i & 1) == 0 { floor_i }
+        else { floor_i + 1 }
+    rounded.to_u32() & 0xff
+}
+
+pub fn render_contrail_color_to_pixel32(color: RenderArgbaColor) -> u32 {
+    render_contrail_rint_byte(color.blue) |
+        (render_contrail_rint_byte(color.green) << 8) |
+        (render_contrail_rint_byte(color.red) << 16) |
+        (render_contrail_rint_byte(color.alpha) << 24)
+}
+
+fn render_contrail_normalize2d(i: f32, j: f32) -> (f32, f32) {
+    let magnitude = cam_sqrt(i * i + j * j)
+    if !(CAM_EPSILON > std.f32.abs(magnitude - 0.0)) {
+        (i / magnitude, j / magnitude)
+    } else {
+        (i, j)
+    }
+}
+
+// render_contrail_point_vertices: the two ribbon vertices for one point and
+// the orientation vector used to fade it, for the definition's render type.
+pub fn render_contrail_point_vertices(
+    render_type: i16,
+    position: CameraPoint3,
+    previous_position: CameraPoint3,
+    has_previous: bool,
+    next_position: CameraPoint3,
+    has_next: bool,
+    half_width: f32,
+    camera_position: CameraPoint3,
+    apply_orientation: bool,
+    world_up: CameraVector3)
+    -> (bool, CameraPoint3, CameraPoint3, CameraVector3) {
+    let mut_orientation = cam_zero_vector()
+    if render_type == RENDER_CONTRAIL_RENDER_TYPE_VERTICAL {
+        let p0 = cam_point3(position.x, position.y, position.z - half_width)
+        let p1 = cam_point3(position.x, position.y, position.z + half_width)
+        if apply_orientation {
+            let mut_i: f32 = 0.0
+            let mut_j: f32 = 0.0
+            if has_previous {
+                mut_i = previous_position.y - position.y
+                mut_j = position.x - previous_position.x
+            } else if has_next {
+                mut_i = position.y - next_position.y
+                mut_j = next_position.x - position.x
+            }
+            mut_orientation = cam_vec_normalize(
+                cam_vector3(mut_i, mut_j, 0.0)).0
+        }
+        return (true, p0, p1, mut_orientation)
+    }
+    if render_type == RENDER_CONTRAIL_RENDER_TYPE_HORIZONTAL ||
+        render_type == RENDER_CONTRAIL_RENDER_TYPE_MEDIA {
+        let mut_i: f32 = 0.0
+        let mut_j: f32 = 0.0
+        if has_previous {
+            mut_i = previous_position.y - position.y
+            mut_j = position.x - previous_position.x
+        } else if has_next {
+            mut_i = position.y - next_position.y
+            mut_j = next_position.x - position.x
+        }
+        let (perp_i, perp_j) = render_contrail_normalize2d(mut_i, mut_j)
+        let p0 = cam_point3(position.x - perp_i * half_width,
+            position.y - perp_j * half_width, position.z)
+        let p1 = cam_point3(position.x + perp_i * half_width,
+            position.y + perp_j * half_width, position.z)
+        if apply_orientation {
+            mut_orientation = world_up
+        }
+        return (true, p0, p1, mut_orientation)
+    }
+    if render_type == RENDER_CONTRAIL_RENDER_TYPE_VIEWER {
+        let mut_eye = cam_zero_vector()
+        let mut_tangent = cam_zero_vector()
+        if has_previous {
+            mut_eye = cam_vector_from_points3d(previous_position, camera_position)
+            mut_tangent = cam_vector_from_points3d(previous_position, position)
+        } else if has_next {
+            mut_eye = cam_vector_from_points3d(position, camera_position)
+            mut_tangent = cam_vector_from_points3d(position, next_position)
+        }
+        let facing_normal = cam_vec_normalize(CameraVector3 {
+            i: mut_tangent.k * mut_eye.j - mut_tangent.j * mut_eye.k,
+            j: mut_tangent.i * mut_eye.k - mut_tangent.k * mut_eye.i,
+            k: mut_tangent.j * mut_eye.i - mut_tangent.i * mut_eye.j,
+        }).0
+        let p0 = cam_point3(position.x - facing_normal.i * half_width,
+            position.y - facing_normal.j * half_width,
+            position.z - facing_normal.k * half_width)
+        let p1 = cam_point3(position.x + facing_normal.i * half_width,
+            position.y + facing_normal.j * half_width,
+            position.z + facing_normal.k * half_width)
+        if apply_orientation {
+            mut_orientation = cam_vec_normalize(CameraVector3 {
+                i: facing_normal.k * mut_tangent.j -
+                    facing_normal.j * mut_tangent.k,
+                j: facing_normal.i * mut_tangent.k -
+                    facing_normal.k * mut_tangent.i,
+                k: facing_normal.j * mut_tangent.i -
+                    facing_normal.i * mut_tangent.j,
+            }).0
+        }
+        return (true, p0, p1, mut_orientation)
+    }
+    (false, cam_zero_point(), cam_zero_point(), mut_orientation)
+}
+
+// render_contrail_build: builds the ribbon's vertices and triangle indices
+// for one contrail instance. The caller supplies the definition's states,
+// the point pool slice (indexed by next_contrail_point_index), an optional
+// change color from the owning object's attachment, camera position and world
+// up. Rasterizer buffer allocation, texture format checks, object attachment
+// lookup and the GPU draw are the host boundary.
+pub fn render_contrail_build(
+    contrail: ContrailDatum,
+    instance_index: i32,
+    definition: RenderContrailDefinition,
+    states: [RenderContrailPointState],
+    points: [ContrailPointDatum],
+    start_index: i32,
+    camera_position: CameraPoint3,
+    world_up: CameraVector3,
+    change_color: RenderRgbColor,
+    use_change_color: bool,
+    mut vertices: [RenderContrailVertex],
+    mut triangles: [i16]) -> RenderContrailBuildResult {
+    let mut_result = render_contrail_build_result_empty()
+    if !render_contrail_render_type_supported(definition.render_type) {
+        return mut_result
+    }
+    if instance_index < 0 || instance_index >= 4 { return mut_result }
+    let point_count = contrail.contrail_point_counts[instance_index.to_u64()].to_i32()
+    let segment_count = point_count - 1
+    let triangle_count = segment_count + segment_count
+    let vertex_count = triangle_count + 2
+    if vertex_count < 2 || segment_count < 0 ||
+        vertices.len() < vertex_count.to_u64() ||
+        triangles.len() < (triangle_count * 3).to_u64() {
+        return mut_result
+    }
+    let texture = render_contrail_texture_state(contrail, definition)
+    let mut_texture_u = texture.texture_u
+    let apply_orientation = definition.framebuffer_fade_mode != 0
+    let mut_average = cam_zero_point()
+    let mut_previous_index: i32 = -1
+    let mut_point_index = start_index
+    let mut_vertex_index: i32 = 0
+    let mut_guard: i32 = 0
+    let guard_limit = points.len().to_i32() + 1
+    while mut_point_index != -1 && mut_guard < guard_limit {
+        mut_guard += 1
+        if mut_point_index < 0 ||
+            mut_point_index.to_u64() >= points.len() {
+            mut_result.valid = 0
+            return mut_result
+        }
+        let point = points[mut_point_index.to_u64()]
+        let mut_state_index = point.state_index.to_i32()
+        let mut_transitioning =
+            (point.flags & 1) != 0
+        if mut_state_index == -1 {
+            mut_state_index = 0
+            mut_transitioning = false
+        }
+        let blended = render_contrail_state_blend(states, mut_state_index,
+            mut_transitioning, point.time, point.density)
+        let mut_half_width = blended.0
+        let mut_color = blended.1
+        if use_change_color {
+            mut_color.red *= change_color.red
+            mut_color.green *= change_color.green
+            mut_color.blue *= change_color.blue
+        }
+        mut_half_width *= 0.5
+        let mut_previous_position = cam_zero_point()
+        let has_previous = mut_previous_index >= 0
+        if has_previous {
+            mut_previous_position =
+                points[mut_previous_index.to_u64()].position
+        }
+        let next_index = point.next_contrail_point_index
+        let has_next = next_index >= 0 &&
+            next_index.to_u64() < points.len()
+        let mut_next_position = cam_zero_point()
+        if has_next {
+            mut_next_position = points[next_index.to_u64()].position
+        }
+        let placed = render_contrail_point_vertices(definition.render_type,
+            point.position, mut_previous_position, has_previous,
+            mut_next_position, has_next, mut_half_width, camera_position,
+            apply_orientation, world_up)
+        if !placed.0 {
+            mut_result.valid = 0
+            return mut_result
+        }
+        mut_average.x += point.position.x
+        mut_average.y += point.position.y
+        mut_average.z += point.position.z
+        mut_color.alpha *= contrail_fade(definition.flags,
+            definition.framebuffer_fade_mode, point.position, placed.3,
+            camera_position)
+        mut_color.alpha = cam_pin(mut_color.alpha, 0.0, 1.0)
+        let pixel = render_contrail_color_to_pixel32(mut_color)
+        vertices[mut_vertex_index.to_u64()] = RenderContrailVertex {
+            point: placed.1,
+            texture: RenderPoint2D {
+                x: mut_texture_u, y: texture.texture_v_far,
+            },
+            color: pixel,
+        }
+        vertices[(mut_vertex_index + 1).to_u64()] = RenderContrailVertex {
+            point: placed.2,
+            texture: RenderPoint2D {
+                x: mut_texture_u, y: texture.texture_offset_v,
+            },
+            color: pixel,
+        }
+        mut_texture_u += texture.texture_u_step
+        mut_previous_index = mut_point_index
+        mut_vertex_index += 2
+        if next_index == mut_point_index { break }
+        mut_point_index = next_index
+    }
+    if mut_vertex_index < 2 {
+        mut_result.valid = 0
+        return mut_result
+    }
+    if !render_contrail_flag_set(definition.flags.to_u32(),
+        RENDER_CONTRAIL_FLAG_FIRST_POINT_UNFADED_BIT) {
+        vertices[0].color &= 0x00FFFFFF
+        vertices[1].color &= 0x00FFFFFF
+    }
+    if !render_contrail_flag_set(definition.flags.to_u32(),
+        RENDER_CONTRAIL_FLAG_LAST_POINT_UNFADED_BIT) {
+        vertices[(mut_vertex_index - 1).to_u64()].color &= 0x00FFFFFF
+        vertices[(mut_vertex_index - 2).to_u64()].color &= 0x00FFFFFF
+    }
+    let mut_segment_index: i32 = 0
+    let mut_triangle_index: i32 = 0
+    while mut_segment_index < segment_count {
+        triangles[mut_triangle_index.to_u64()] =
+            (2 * mut_segment_index).to_i16()
+        triangles[(mut_triangle_index + 1).to_u64()] =
+            (2 * mut_segment_index + 1).to_i16()
+        triangles[(mut_triangle_index + 2).to_u64()] =
+            (2 * mut_segment_index + 2).to_i16()
+        triangles[(mut_triangle_index + 3).to_u64()] =
+            (2 * mut_segment_index + 2).to_i16()
+        triangles[(mut_triangle_index + 4).to_u64()] =
+            (2 * mut_segment_index + 1).to_i16()
+        triangles[(mut_triangle_index + 5).to_u64()] =
+            (2 * mut_segment_index + 3).to_i16()
+        mut_triangle_index += 6
+        mut_segment_index += 1
+    }
+    let divisor = if point_count > 0 { point_count.to_f32() } else { 1.0 }
+    mut_result.valid = 1
+    mut_result.vertex_count = mut_vertex_index
+    mut_result.triangle_count = triangle_count
+    mut_result.average_position = cam_point3(mut_average.x / divisor,
+        mut_average.y / divisor, mut_average.z / divisor)
+    mut_result
+}
+
+test "contrail fade follows C reference behavior" {
+    let camera = cam_point3(1.0, 2.0, 3.0)
+    let normal = cam_vector3(0.0, 0.0, 1.0)
+    let sideways = cam_vector3(1.0, 0.0, 0.0)
+    // At the camera: whole, or none in inverted mode, never NaN.
+    assert contrail_fade(0, 1, camera, normal, camera) == 1.0
+    assert contrail_fade(64, 1, camera, normal, camera) == 1.0
+    assert contrail_fade(0, 2, camera, normal, camera) == 0.0
+    assert contrail_fade(0, 0, camera, normal, camera) == 1.0
+    // Away from the camera, facing normal fades with the angle.
+    let away = cam_point3(1.0, 2.0, 13.0)
+    assert std.f32.abs(contrail_fade(0, 1, away, normal, camera) - 1.0) < 0.0001
+    assert std.f32.abs(contrail_fade(0, 1, away, sideways, camera)) < 0.0001
+    assert std.f32.abs(contrail_fade(0, 2, away, sideways, camera) - 1.0) < 0.0001
+}
+
+test "contrail render type modes and instance selection" {
+    assert render_contrail_mode_flags(0) == RENDER_CONTRAIL_RENDER_MODE_NORMAL
+    assert render_contrail_mode_flags(1) == RENDER_CONTRAIL_RENDER_MODE_MEDIA_MAPPED
+    assert render_contrail_mode_flags(2) == RENDER_CONTRAIL_RENDER_MODE_GROUND_MAPPED
+    assert render_contrail_render_type_supported(
+        RENDER_CONTRAIL_RENDER_TYPE_VERTICAL)
+    assert render_contrail_render_type_supported(
+        RENDER_CONTRAIL_RENDER_TYPE_VIEWER)
+    assert !render_contrail_render_type_supported(
+        RENDER_CONTRAIL_RENDER_TYPE_GROUND)
+    assert render_contrail_instance_selected(
+        RENDER_CONTRAIL_RENDER_TYPE_VERTICAL, 2,
+        RENDER_CONTRAIL_RENDER_MODE_NORMAL)
+    assert !render_contrail_instance_selected(
+        RENDER_CONTRAIL_RENDER_TYPE_MEDIA, 2,
+        RENDER_CONTRAIL_RENDER_MODE_NORMAL)
+    assert render_contrail_instance_selected(
+        RENDER_CONTRAIL_RENDER_TYPE_MEDIA, 2,
+        RENDER_CONTRAIL_RENDER_MODE_MEDIA_MAPPED)
+    assert !render_contrail_instance_selected(
+        RENDER_CONTRAIL_RENDER_TYPE_VERTICAL, 1,
+        RENDER_CONTRAIL_RENDER_MODE_NORMAL)
+}
+
+test "contrail state blending and texture scrolling" {
+    let mut_contrail = contrail_datum_new()
+    mut_contrail.density = 2.0
+    mut_contrail.texture_offset_u = 0.25
+    mut_contrail.texture_offset_v = 0.5
+    let mut_definition = render_contrail_definition_empty()
+    mut_definition.render_type = RENDER_CONTRAIL_RENDER_TYPE_HORIZONTAL
+    mut_definition.texture_repeats_u = 2.0
+    mut_definition.texture_repeats_v = 4.0
+    mut_definition.scale_flags =
+        (1u16 << 6) | (1u16 << 7)
+    let texture = render_contrail_texture_state(mut_contrail, mut_definition)
+    assert texture.texture_u == 0.25
+    assert texture.texture_u_step == -4.0
+    assert texture.texture_offset_v == 0.5
+    assert texture.texture_v_far == 8.5
+    let mut_state_a = render_contrail_point_state_empty()
+    mut_state_a.width = 2.0
+    mut_state_a.color_lower = RenderArgbaColor {
+        alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0,
+    }
+    mut_state_a.color_upper = RenderArgbaColor {
+        alpha: 0.0, red: 1.0, green: 0.0, blue: 0.0,
+    }
+    mut_state_a.scale_flags = (1u32 << 5)
+    let mut_state_b = render_contrail_point_state_empty()
+    mut_state_b.width = 4.0
+    mut_state_b.color_lower = RenderArgbaColor {
+        alpha: 1.0, red: 0.0, green: 1.0, blue: 0.0,
+    }
+    mut_state_b.color_upper = RenderArgbaColor {
+        alpha: 1.0, red: 0.0, green: 1.0, blue: 0.0,
+    }
+    let states: [RenderContrailPointState; 2] = [mut_state_a, mut_state_b]
+    let blended = render_contrail_state_blend(states, 0, true, 0.25, 2.0)
+    assert blended.0 == 2.5
+    assert blended.1.alpha == 0.25
+    assert blended.1.red == 1.5
+    assert blended.1.green == 0.25
+}
+
+test "contrail geometry builds ribbon vertices, triangles and end caps" {
+    let mut_contrail = contrail_datum_new()
+    mut_contrail.contrail_point_counts[0] = 3
+    mut_contrail.first_contrail_point_indices[0] = 0
+    mut_contrail.texture_offset_u = 0.0
+    mut_contrail.texture_offset_v = 0.0
+    let mut_definition = render_contrail_definition_empty()
+    mut_definition.render_type = RENDER_CONTRAIL_RENDER_TYPE_HORIZONTAL
+    mut_definition.texture_repeats_u = 1.0
+    mut_definition.texture_repeats_v = 1.0
+    let mut_state = render_contrail_point_state_empty()
+    mut_state.width = 2.0
+    mut_state.color_lower = RENDER_COLOR_WHITE
+    mut_state.color_upper = RENDER_COLOR_WHITE
+    let states: [RenderContrailPointState; 1] = [mut_state]
+    let mut_points: [ContrailPointDatum; 3] = [
+        contrail_point_datum_new(), contrail_point_datum_new(),
+        contrail_point_datum_new(),
+    ]
+    mut_points[0].position = cam_point3(0.0, 0.0, 0.0)
+    mut_points[0].state_index = 0
+    mut_points[0].next_contrail_point_index = 1
+    mut_points[1].position = cam_point3(2.0, 0.0, 0.0)
+    mut_points[1].state_index = 0
+    mut_points[1].next_contrail_point_index = 2
+    mut_points[2].position = cam_point3(4.0, 0.0, 0.0)
+    mut_points[2].state_index = 0
+    mut_points[2].next_contrail_point_index = -1
+    let vertices: [RenderContrailVertex; 6] = [
+        render_contrail_vertex_empty(); 6
+    ]
+    let triangles: [i16; 12] = [0; 12]
+    let result = render_contrail_build(mut_contrail, 0, mut_definition,
+        states, mut_points, 0, cam_point3(0.0, -10.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0),
+        RenderRgbColor { red: 1.0, green: 1.0, blue: 1.0 }, false,
+        mut vertices, mut triangles)
+    assert result.valid == 1
+    assert result.vertex_count == 6
+    assert result.triangle_count == 4
+    // Segment 0-1 runs along +X, so its horizontal perpendicular is +/-Y.
+    assert std.f32.abs(vertices[0].point.y + 1.0) < 0.0001
+    assert std.f32.abs(vertices[1].point.y - 1.0) < 0.0001
+    assert result.average_position.x == 2.0
+    // Default definition fades both end caps (alpha byte cleared).
+    assert (vertices[0].color >> 24) == 0
+    assert (vertices[5].color >> 24) == 0
+    assert (vertices[2].color >> 24) == 255
+    assert triangles[0] == 0 && triangles[1] == 1 && triangles[2] == 2
+    assert triangles[3] == 2 && triangles[4] == 1 && triangles[5] == 3
+    assert triangles[6] == 2 && triangles[7] == 3 && triangles[8] == 4
+    assert triangles[9] == 4 && triangles[10] == 3 && triangles[11] == 5
+}
+
+test "contrail state missing index uses first state and vertical orientation" {
+    let mut_contrail = contrail_datum_new()
+    mut_contrail.contrail_point_counts[0] = 2
+    let mut_definition = render_contrail_definition_empty()
+    mut_definition.render_type = RENDER_CONTRAIL_RENDER_TYPE_VERTICAL
+    mut_definition.framebuffer_fade_mode = 0
+    mut_definition.flags = 3 // both ends unfaded
+    let mut_state = render_contrail_point_state_empty()
+    mut_state.width = 2.0
+    mut_state.color_lower = RENDER_COLOR_WHITE
+    mut_state.color_upper = RENDER_COLOR_WHITE
+    let states: [RenderContrailPointState; 1] = [mut_state]
+    let mut_points: [ContrailPointDatum; 2] = [
+        contrail_point_datum_new(), contrail_point_datum_new(),
+    ]
+    mut_points[0].position = cam_point3(0.0, 0.0, 0.0)
+    mut_points[0].state_index = -1 // no state yet: drawn in first state
+    mut_points[0].next_contrail_point_index = 1
+    mut_points[1].position = cam_point3(1.0, 0.0, 0.0)
+    mut_points[1].state_index = 0
+    mut_points[1].next_contrail_point_index = -1
+    let vertices: [RenderContrailVertex; 4] = [
+        render_contrail_vertex_empty(); 4
+    ]
+    let triangles: [i16; 6] = [0; 6]
+    let result = render_contrail_build(mut_contrail, 0, mut_definition,
+        states, mut_points, 0, cam_point3(0.0, 10.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0),
+        RenderRgbColor { red: 1.0, green: 1.0, blue: 1.0 }, false,
+        mut vertices, mut triangles)
+    assert result.valid == 1
+    // Vertical ribbon splits along Z.
+    assert vertices[0].point.z == -1.0 && vertices[1].point.z == 1.0
+    // Both ends were left unfaded.
+    assert (vertices[0].color >> 24) == 255
+    assert (vertices[3].color >> 24) == 255
+    // Unsupported ground render type builds nothing.
+    mut_definition.render_type = RENDER_CONTRAIL_RENDER_TYPE_GROUND
+    let failed = render_contrail_build(mut_contrail, 0, mut_definition,
+        states, mut_points, 0, cam_zero_point(), cam_vector3(0.0, 0.0, 1.0),
+        RenderRgbColor { red: 1.0, green: 1.0, blue: 1.0 }, false,
+        mut vertices, mut triangles)
+    assert failed.valid == 0
+}

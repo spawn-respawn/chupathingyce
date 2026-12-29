@@ -1,0 +1,728 @@
+namespace chupa.halo
+
+// Halo script thread frame row translation (port of source/game/state/
+// script_frames.c). Pointer fields are row/globals offsets on the wire; save
+// encodes them relative to the source bases and stage rebases them to the
+// destination pool. HST1 thread-pool save/stage cover halo_threads_save and
+// halo_threads_stage; the caller owns the row slices and passes the numeric
+// live row/global bases that native pointers are relative to (address-space
+// host boundary).
+
+pub const HS_TOP: u64 = 16
+pub const HS_RESULT: u64 = 24
+pub const HS_STACK: u64 = 28
+pub const HS_STACK_BYTES: u64 = 2048
+pub const HS_ROW: u64 = 2080
+pub const HS_PREVIOUS: u64 = 0
+pub const HS_EXPRESSION: u64 = 8
+pub const HS_DEST: u64 = 16
+pub const HS_SIZE: u64 = 24
+pub const HS_DATA: u64 = 26
+pub const HS_FRAME: u64 = 32
+
+const STACK_V1: u64 = 0x4853310000000000
+const GLOBAL_TAG: u64 = 0x10000
+
+@repr(C) @derive(Copy)
+pub struct ScriptFrameBases {
+    row: u64,
+    globals: u64,
+    legacy_row: u64,
+    legacy_globals: u64,
+    global_count: u32,
+}
+
+fn get_u64(data: [u8], at: u64) -> u64 {
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < 8 {
+        value = value | (data[at + i].to_u64() << (8 * i))
+        i += 1
+    }
+    value
+}
+
+fn put_u64(mut data: [u8], at: u64, value: u64) {
+    let i: u64 = 0
+    while i < 8 {
+        data[at + i] = ((value >> (8 * i)) & 255).to_u8()
+        i += 1
+    }
+}
+
+fn get_u16(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8)
+}
+
+fn script_put_u16(mut data: [u8], at: u64, value: u16) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn script_get_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn script_put_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn sub_or_huge(a: u64, b: u64) -> u64 {
+    if a < b { 0xffffffffffffffff } else { a - b }
+}
+
+pub fn halo_script_frames(mut dst: [u8], src: [u8],
+                          bases: ScriptFrameBases, save: bool) -> bool {
+    if dst.len() < HS_ROW || src.len() < HS_ROW || src[2] >= 3 ||
+        (src[3] & 0xf8) != 0 || bases.global_count.to_u64() > 1024 {
+        return false
+    }
+    let top = get_u64(src, HS_TOP)
+    let encoded = !save && (top >> 32) == (STACK_V1 >> 32)
+    let base = if save { bases.row } else { bases.legacy_row }
+    let globals = if save { bases.globals } else { bases.legacy_globals }
+    if !encoded && base == 0 { return false }
+    let cursor_base = if encoded { sub_or_huge(top, STACK_V1) }
+        else { sub_or_huge(top, base) }
+    if cursor_base < HS_STACK ||
+        cursor_base > HS_STACK + HS_STACK_BYTES - HS_FRAME {
+        return false
+    }
+    let i: u64 = 0
+    while i < HS_ROW {
+        dst[i] = 0
+        i += 1
+    }
+    i = 0
+    while i < HS_TOP {
+        dst[i] = src[i]
+        i += 1
+    }
+    i = 0
+    while i < 4 {
+        dst[HS_RESULT + i] = src[HS_RESULT + i]
+        i += 1
+    }
+    put_u64(mut dst, HS_TOP, if save { STACK_V1 } else { bases.row } + cursor_base)
+    let mut_cursor = cursor_base
+    let mut_child: u64 = 0
+    while true {
+        let size = get_u16(src, mut_cursor + HS_SIZE).to_u64()
+        if size > HS_STACK + HS_STACK_BYTES - mut_cursor - HS_DATA ||
+            (mut_child != 0 && mut_cursor + HS_FRAME + size != mut_child) {
+            return false
+        }
+        let j: u64 = 0
+        while j < 4 {
+            dst[mut_cursor + HS_EXPRESSION + j] = src[mut_cursor + HS_EXPRESSION + j]
+            j += 1
+        }
+        j = 0
+        while j < 2 + size {
+            dst[mut_cursor + HS_SIZE + j] = src[mut_cursor + HS_SIZE + j]
+            j += 1
+        }
+        if mut_child != 0 {
+            let dest = get_u64(src, mut_cursor + HS_DEST)
+            let local = if encoded { dest } else { sub_or_huge(dest, base) }
+            let global = if encoded { sub_or_huge(dest, GLOBAL_TAG) }
+                else if dest < globals + 4 { 0xffffffffffffffff } else { (dest - globals - 4) / 8 }
+            if local == HS_RESULT ||
+                (size >= 4 && local >= mut_cursor + HS_DATA &&
+                 local <= mut_cursor + HS_DATA + size - 4) {
+                put_u64(mut dst, mut_cursor + HS_DEST,
+                    (if save { 0 } else { bases.row }) + local)
+            } else if global < bases.global_count.to_u64() &&
+                (encoded || (globals != 0 && dest == globals + global * 8 + 4)) {
+                put_u64(mut dst, mut_cursor + HS_DEST,
+                    if save { GLOBAL_TAG + global } else { bases.globals + global * 8 + 4 })
+            } else {
+                return false
+            }
+        }
+        let previous = get_u64(src, mut_cursor + HS_PREVIOUS)
+        if mut_cursor == HS_STACK { return previous == 0 }
+        let rebased = if encoded { previous } else { sub_or_huge(previous, base) }
+        if rebased < HS_STACK || rebased > mut_cursor - HS_FRAME ||
+            mut_cursor < HS_STACK + HS_FRAME {
+            return false
+        }
+        put_u64(mut dst, mut_cursor + HS_PREVIOUS,
+            (if save { 0 } else { bases.row }) + rebased)
+        mut_child = mut_cursor
+        mut_cursor = rebased
+    }
+    false
+}
+
+@export("chupa_blood_halo_script_frames_convert")
+pub fn ffi_script_frames_convert(mut dst: [u8], src: [u8],
+                                 bases: [ScriptFrameBases], save: bool) -> bool {
+    if bases.len() == 0 { return false }
+    halo_script_frames(mut dst, src, bases[0], save)
+}
+
+// HST1 is carried by CST1 (which supplies length, version and checksum).
+// A row stores its full handle, type/flags, script and sleep scalars, result,
+// then root-to-leaf frames. A zero result destination terminates the chain.
+// Frames are implicit neighbours: no frame pointers or unused bytes on wire.
+// Save/stage read native row pointers through caller-supplied bases, matching
+// the C address-space contract; host adapters supply the final live bases.
+pub const HALO_THREADS_REGION: u32 = 0x31545348
+pub const THREAD_HEADER: u64 = 10
+pub const THREAD_FIELDS: u64 = 22
+pub const FRAME_FIELDS: u64 = 10
+
+fn destination_valid(destination: u32,
+                     globals_records: [u8],
+                     globals_state: [chupa.entities.DatumState]) -> bool {
+    if destination < GLOBAL_TAG.to_u32() {
+        return true // local span is checked by halo_script_frames
+    }
+    if globals_state.len() == 0 { return false }
+    let globals = globals_state[0]
+    let slot = destination - GLOBAL_TAG.to_u32()
+    if slot >= globals.end.to_u32() { return false }
+    let at = slot.to_u64() * globals.stride.to_u64()
+    if at + 2 > globals_records.len() { return false }
+    globals_records[at] != 0 || globals_records[at + 1] != 0
+}
+
+fn thread_shape(
+    threads_records: [u8], threads_state: [chupa.entities.DatumState],
+    globals_records: [u8], globals_state: [chupa.entities.DatumState]
+) -> bool {
+    if threads_state.len() == 0 || globals_state.len() == 0 { return false }
+    let threads = threads_state[0]
+    let globals = globals_state[0]
+    threads.stride == HS_ROW.to_u32() &&
+        threads.capacity.to_u32() != 0 && threads.capacity.to_u32() <= 256 &&
+        threads_records.len() >= threads.capacity.to_u64() * HS_ROW &&
+        globals.stride == 8 && globals.end <= globals.capacity &&
+        globals.capacity.to_u32() <= 1024 &&
+        globals_records.len() >= globals.capacity.to_u64() * 8
+}
+
+// Save every live thread row as an HST1 payload. Rows are scanned in slot
+// order; holes are allowed only from the cursor span onward, matching the C
+// row-generation invariant. Returns the wire length or 0 on failure.
+pub fn halo_threads_save(
+    threads_records: [u8], threads_state: [chupa.entities.DatumState],
+    globals_records: [u8], globals_state: [chupa.entities.DatumState],
+    threads_base: u64, globals_base: u64, mut out: [u8]
+) -> u64 {
+    if out.len() < THREAD_HEADER ||
+        !thread_shape(threads_records, threads_state, globals_records, globals_state) {
+        return 0
+    }
+    let threads = threads_state[0]
+    if threads.next == 0 || threads.cursor > threads.live ||
+        threads.live > threads.end || threads.end > threads.capacity {
+        return 0
+    }
+    let capacity = out.len()
+    script_put_u16(mut out, 0, threads.capacity)
+    script_put_u16(mut out, 2, threads.cursor)
+    script_put_u16(mut out, 4, threads.end)
+    script_put_u16(mut out, 6, threads.live)
+    script_put_u16(mut out, 8, threads.next)
+    let mut_at: u64 = THREAD_HEADER
+    let mut_live: u32 = 0
+    let mut_end: u32 = 0
+    let mut_i: u32 = 0
+    while mut_i < threads.end.to_u32() {
+        let row_at = mut_i.to_u64() * HS_ROW
+        let generation = get_u16(threads_records, row_at).to_u16()
+        if generation == 0 {
+            if mut_i < threads.cursor.to_u32() { return 0 }
+            mut_i += 1
+            continue
+        }
+        let encoded: [u8; 2080] = [0; 2080]
+        let bases = ScriptFrameBases {
+            row: threads_base + row_at, globals: globals_base,
+            legacy_row: 0, legacy_globals: 0,
+            global_count: globals_state[0].end.to_u32(),
+        }
+        if capacity - mut_at < THREAD_FIELDS ||
+            !halo_script_frames(mut encoded,
+                threads_records[row_at..row_at + HS_ROW], bases, true) {
+            return 0
+        }
+        let id = (generation.to_u32() << 16) | mut_i
+        script_put_u32(mut out, mut_at, id)
+        let mut_j: u64 = 0
+        while mut_j < 14 {
+            out[mut_at + 4 + mut_j] = encoded[2 + mut_j]
+            mut_j += 1
+        }
+        mut_j = 0
+        while mut_j < 4 {
+            out[mut_at + 18 + mut_j] = encoded[HS_RESULT + mut_j]
+            mut_j += 1
+        }
+        mut_at += THREAD_FIELDS
+        let mut_cursor: u64 = HS_STACK
+        while true {
+            let size = get_u16(encoded, mut_cursor + HS_SIZE).to_u64()
+            let dest = script_get_u32(encoded, mut_cursor + HS_DEST)
+            if capacity - mut_at < FRAME_FIELDS + size ||
+                !destination_valid(dest, globals_records, globals_state) {
+                return 0
+            }
+            mut_j = 0
+            while mut_j < 4 {
+                out[mut_at + mut_j] = encoded[mut_cursor + HS_EXPRESSION + mut_j]
+                mut_j += 1
+            }
+            script_put_u32(mut out, mut_at + 4, dest)
+            mut_j = 0
+            while mut_j < 2 + size {
+                out[mut_at + 8 + mut_j] = encoded[mut_cursor + HS_SIZE + mut_j]
+                mut_j += 1
+            }
+            mut_at += FRAME_FIELDS + size
+            if dest == 0 { break }
+            mut_cursor += HS_FRAME + size
+        }
+        mut_live += 1
+        mut_end = mut_i + 1
+        mut_i += 1
+    }
+    if mut_live == threads.live.to_u32() && mut_end == threads.end.to_u32() {
+        mut_at
+    } else {
+        0
+    }
+}
+
+// Stage an HST1 payload into the isolated candidate thread pool. The
+// candidate must have disjoint storage (host boundary) and the same shape as
+// live; pointers are rebased to the live threads/global bases supplied here.
+pub fn halo_threads_stage(
+    threads_records: [u8], threads_state: [chupa.entities.DatumState],
+    globals_records: [u8], globals_state: [chupa.entities.DatumState],
+    threads_base: u64, globals_base: u64,
+    mut candidate_records: [u8], mut candidate_state: [chupa.entities.DatumState],
+    input: [u8]
+) -> bool {
+    if input.len() < THREAD_HEADER ||
+        !thread_shape(threads_records, threads_state, globals_records, globals_state) ||
+        candidate_state.len() == 0 || candidate_records.len() == 0 ||
+        candidate_state[0].stride != HS_ROW.to_u32() ||
+        candidate_state[0].capacity != threads_state[0].capacity ||
+        candidate_records.len() <
+            candidate_state[0].capacity.to_u64() * HS_ROW {
+        return false
+    }
+    let threads = threads_state[0]
+    let globals = globals_state[0]
+    let capacity = get_u16(input, 0)
+    let cursor = get_u16(input, 2)
+    let end = get_u16(input, 4)
+    let live = get_u16(input, 6)
+    let next = get_u16(input, 8)
+    if capacity != threads.capacity.to_u32() || cursor > live || live > end ||
+        end > capacity || next == 0 {
+        return false
+    }
+    chupa.entities.datum_reset(mut candidate_records, mut candidate_state,
+        next.to_u16())
+    let mut_at: u64 = THREAD_HEADER
+    let mut_i: u32 = 0
+    while mut_i < live {
+        if input.len() - mut_at < THREAD_FIELDS { return false }
+        let id = script_get_u32(input, mut_at)
+        let slot = id & 0xffff
+        if slot < candidate_state[0].end.to_u32() || slot >= end ||
+            (mut_i < cursor && slot != mut_i) {
+            return false
+        }
+        if chupa.entities.datum_new_at(mut candidate_records, mut candidate_state,
+            id) == 0xffffffff {
+            return false
+        }
+        let encoded: [u8; 2080] = [0; 2080]
+        script_put_u16(mut encoded, 0, (id >> 16).to_u16())
+        let mut_j: u64 = 0
+        while mut_j < 14 {
+            encoded[2 + mut_j] = input[mut_at + 4 + mut_j]
+            mut_j += 1
+        }
+        mut_j = 0
+        while mut_j < 4 {
+            encoded[HS_RESULT + mut_j] = input[mut_at + 18 + mut_j]
+            mut_j += 1
+        }
+        mut_at += THREAD_FIELDS
+        let mut_frame: u64 = HS_STACK
+        let mut_previous: u64 = 0
+        while true {
+            if mut_frame > HS_STACK + HS_STACK_BYTES - HS_FRAME ||
+                input.len() - mut_at < FRAME_FIELDS {
+                return false
+            }
+            let dest = script_get_u32(input, mut_at + 4)
+            let size = get_u16(input, mut_at + 8).to_u64()
+            if size > input.len() - mut_at - FRAME_FIELDS ||
+                size > HS_STACK + HS_STACK_BYTES - mut_frame - HS_DATA ||
+                !destination_valid(dest, globals_records, globals_state) {
+                return false
+            }
+            put_u64(mut encoded, mut_frame + HS_PREVIOUS, mut_previous)
+            mut_j = 0
+            while mut_j < 4 {
+                encoded[mut_frame + HS_EXPRESSION + mut_j] =
+                    input[mut_at + mut_j]
+                mut_j += 1
+            }
+            put_u64(mut encoded, mut_frame + HS_DEST, dest.to_u64())
+            mut_j = 0
+            while mut_j < 2 + size {
+                encoded[mut_frame + HS_SIZE + mut_j] =
+                    input[mut_at + 8 + mut_j]
+                mut_j += 1
+            }
+            mut_at += FRAME_FIELDS + size
+            if dest == 0 { break }
+            mut_previous = mut_frame
+            mut_frame += HS_FRAME + size
+        }
+        put_u64(mut encoded, HS_TOP, STACK_V1 + mut_frame)
+        let bases = ScriptFrameBases {
+            row: threads_base + slot.to_u64() * HS_ROW,
+            globals: globals_base,
+            legacy_row: 0, legacy_globals: 0,
+            global_count: globals.end.to_u32(),
+        }
+        let dst_at = slot.to_u64() * HS_ROW
+        if !halo_script_frames(
+            mut candidate_records[dst_at..dst_at + HS_ROW], encoded, bases, false) {
+            return false
+        }
+        mut_i += 1
+    }
+    candidate_state[0].cursor = cursor.to_u16()
+    candidate_state[0].next = next.to_u16()
+    mut_at == input.len() && candidate_state[0].end.to_u32() == end
+}
+
+fn script_empty_datum_state() -> chupa.entities.DatumState {
+    chupa.entities.DatumState {
+        stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
+    }
+}
+
+test "script frames save and stage rebase pointer fields" {
+    let live: [u8; 2080] = [0; 2080]
+    live[0] = 1
+    let image: [u8; 2080] = [0; 2080]
+    let moved: [u8; 2080] = [0; 2080]
+    let again: [u8; 2080] = [0; 2080]
+    let globals: [u8; 16] = [0; 16]
+    let relocated: [u8; 16] = [0; 16]
+    let a = ScriptFrameBases {
+        row: 0x100000, globals: 0x200000, legacy_row: 0, legacy_globals: 0, global_count: 2,
+    }
+    let b = ScriptFrameBases {
+        row: 0x300000, globals: 0x400000, legacy_row: a.row, legacy_globals: a.globals,
+        global_count: 2,
+    }
+    let parent: u64 = HS_STACK + HS_FRAME + 4
+    let leaf: u64 = parent + HS_FRAME + 7
+    live[HS_STACK + HS_SIZE] = 4
+    live[parent + HS_SIZE] = 7
+    put_u64(mut live, HS_TOP, a.row + leaf)
+    put_u64(mut live, leaf, a.row + parent)
+    put_u64(mut live, parent, a.row + HS_STACK)
+    put_u64(mut live, HS_STACK + HS_DEST, a.globals + 12)
+    put_u64(mut live, parent + HS_DEST, a.row + parent + HS_DATA + 3)
+    put_u64(mut live, leaf + HS_DEST, 0xffffffffffffffff)
+    assert halo_script_frames(mut image, live, a, true)
+    assert halo_script_frames(mut moved, live, b, false)
+    let i: u64 = 0
+    while i < 2080 {
+        live[i] = 0xdd
+        i += 1
+    }
+    assert halo_script_frames(mut moved, image, b, false)
+    assert get_u64(moved, HS_TOP) == b.row + leaf
+    assert get_u64(moved, leaf) == b.row + parent
+    assert get_u64(moved, parent + HS_DEST) == b.row + parent + HS_DATA + 3
+    assert get_u64(moved, HS_STACK + HS_DEST) == b.globals + 12
+    assert get_u64(moved, leaf + HS_DEST) == 0
+    assert halo_script_frames(mut again, moved, b, true)
+    let diff: u64 = 0
+    i = 0
+    while i < 2080 {
+        if again[i] != image[i] { diff += 1 }
+        i += 1
+    }
+    assert diff == 0
+    // Invalid destinations and stack sizes are rejected.
+    put_u64(mut again, leaf, leaf)
+    assert !halo_script_frames(mut moved, again, b, false)
+}
+
+test "script frames reject malformed headers and globals" {
+    let image: [u8; 2080] = [0; 2080]
+    let out: [u8; 2080] = [0; 2080]
+    image[2] = 3
+    let bases = ScriptFrameBases {
+        row: 0x100000, globals: 0x200000, legacy_row: 0x100000, legacy_globals: 0x200000,
+        global_count: 1,
+    }
+    assert !halo_script_frames(mut out, image, bases, true)
+    image[2] = 0
+    image[3] = 8
+    assert !halo_script_frames(mut out, image, bases, true)
+    image[3] = 0
+    put_u64(mut image, HS_TOP, 0xffffffffffffffff)
+    assert !halo_script_frames(mut out, image, bases, false)
+    let small: [u8; 16] = [0; 16]
+    assert !halo_script_frames(mut out, small, bases, true)
+}
+
+test "script threads save and stage paint hst1 rows and reject malformed pools" {
+    let threads: [u8; 6240] = [0; 6240]
+    let threads_state: [chupa.entities.DatumState; 1] = [script_empty_datum_state()]
+    assert chupa.entities.datum_init(mut threads, mut threads_state, 3, 2080, 0x4000) != 0
+    let globals: [u8; 32] = [0; 32]
+    let globals_state: [chupa.entities.DatumState; 1] = [script_empty_datum_state()]
+    assert chupa.entities.datum_init(mut globals, mut globals_state, 4, 8, 0x2000) != 0
+    assert chupa.entities.datum_new(mut globals, mut globals_state) == 0x20000000
+    assert chupa.entities.datum_new(mut globals, mut globals_state) == 0x20010001
+    let h0 = chupa.entities.datum_new(mut threads, mut threads_state)
+    let h1 = chupa.entities.datum_new(mut threads, mut threads_state)
+    let h2 = chupa.entities.datum_new(mut threads, mut threads_state)
+    assert h0 == 0x40000000 && h1 == 0x40010001 && h2 == 0x40020002
+    assert chupa.entities.datum_delete(mut threads, mut threads_state, h1) != 0
+    assert threads_state[0].cursor == 1 && threads_state[0].end == 3 &&
+        threads_state[0].live == 2 && threads_state[0].next == 0x4003
+
+    let threads_base: u64 = 0x100000
+    let globals_base: u64 = 0x200000
+    let root: u64 = HS_STACK
+    let parent: u64 = root + HS_FRAME + 4
+    let leaf: u64 = parent + HS_FRAME + 7
+    let slots: [u64; 2] = [0, 2]
+    let mut_s: u64 = 0
+    while mut_s < 2 {
+        let slot = slots[mut_s]
+        let row_at = slot * 2080
+        let row_base = threads_base + row_at
+        threads[row_at + 2] = 1
+        threads[row_at + 3] = 2
+        let mut_k: u64 = 4
+        while mut_k < 16 {
+            threads[row_at + mut_k] =
+                (0xa0 + mut_k.to_u32() + slot.to_u32()).to_u8()
+            mut_k += 1
+        }
+        threads[row_at + HS_RESULT] = 0x44
+        threads[row_at + HS_RESULT + 1] = 0x33
+        threads[row_at + HS_RESULT + 2] = 0x22
+        threads[row_at + HS_RESULT + 3] = 0x11
+        put_u64(mut threads, row_at + HS_TOP, row_base + leaf)
+        threads[row_at + root + HS_EXPRESSION] = 1
+        threads[row_at + root + HS_EXPRESSION + 1] = 2
+        threads[row_at + root + HS_EXPRESSION + 2] = 3
+        threads[row_at + root + HS_EXPRESSION + 3] = 4
+        put_u64(mut threads, row_at + root + HS_DEST,
+            globals_base + mut_s * 8 + 4)
+        script_put_u16(mut threads, row_at + root + HS_SIZE, 4)
+        threads[row_at + root + HS_DATA] = 0xde
+        threads[row_at + root + HS_DATA + 1] = 0xad
+        threads[row_at + root + HS_DATA + 2] = 0xbe
+        threads[row_at + root + HS_DATA + 3] = 0xef
+        put_u64(mut threads, row_at + parent + HS_PREVIOUS, row_base + root)
+        threads[row_at + parent + HS_EXPRESSION] = 9
+        threads[row_at + parent + HS_EXPRESSION + 1] = 10
+        threads[row_at + parent + HS_EXPRESSION + 2] = 11
+        threads[row_at + parent + HS_EXPRESSION + 3] = 12
+        put_u64(mut threads, row_at + parent + HS_DEST,
+            row_base + parent + HS_DATA + 3)
+        script_put_u16(mut threads, row_at + parent + HS_SIZE, 7)
+        mut_k = 0
+        while mut_k < 7 {
+            threads[row_at + parent + HS_DATA + mut_k] =
+                (0x30 + mut_k.to_u32()).to_u8()
+            mut_k += 1
+        }
+        put_u64(mut threads, row_at + leaf + HS_PREVIOUS, row_base + parent)
+        threads[row_at + leaf + HS_EXPRESSION] = 5
+        threads[row_at + leaf + HS_EXPRESSION + 1] = 6
+        threads[row_at + leaf + HS_EXPRESSION + 2] = 7
+        threads[row_at + leaf + HS_EXPRESSION + 3] = 8
+        put_u64(mut threads, row_at + leaf + HS_DEST, 0)
+        script_put_u16(mut threads, row_at + leaf + HS_SIZE, 0)
+        mut_s += 1
+    }
+
+    let wire: [u8; 136] = [0; 136]
+    let written = halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut wire)
+    assert written == 136
+    assert get_u16(wire, 0) == 3 && get_u16(wire, 2) == 1 &&
+        get_u16(wire, 4) == 3 && get_u16(wire, 6) == 2 &&
+        get_u16(wire, 8) == 0x4003
+    assert script_get_u32(wire, 10) == 0x40000000 &&
+        script_get_u32(wire, 73) == 0x40020002
+    assert script_get_u32(wire, 36) == 0x10000 &&
+        script_get_u32(wire, 50) == 93 && script_get_u32(wire, 67) == 0
+    assert script_get_u32(wire, 99) == 0x10001 &&
+        script_get_u32(wire, 113) == 93 && script_get_u32(wire, 130) == 0
+    assert wire[14] == 1 && wire[15] == 2 && wire[28] == 0x44
+    assert get_u16(wire, 40) == 4 && get_u16(wire, 54) == 7 &&
+        get_u16(wire, 71) == 0
+
+    let candidate: [u8; 6240] = [0; 6240]
+    let candidate_state: [chupa.entities.DatumState; 1] = [script_empty_datum_state()]
+    assert chupa.entities.datum_init(mut candidate, mut candidate_state, 3, 2080, 1) != 0
+    assert halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+    assert candidate_state[0].cursor == 1 && candidate_state[0].end == 3 &&
+        candidate_state[0].live == 2 && candidate_state[0].next == 0x4003
+    mut_s = 0
+    while mut_s < 2 {
+        let slot = slots[mut_s]
+        let mut_k: u64 = 0
+        while mut_k < 2080 {
+            assert candidate[slot * 2080 + mut_k] == threads[slot * 2080 + mut_k]
+            mut_k += 1
+        }
+        mut_s += 1
+    }
+
+    // Rebased output uses the supplied live bases for every pointer field.
+    let moved_threads_base = threads_base + 0x100000
+    let moved_globals_base = globals_base + 0x200000
+    assert halo_threads_stage(threads, threads_state, globals, globals_state,
+        moved_threads_base, moved_globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+    assert get_u64(candidate, HS_TOP) == moved_threads_base + leaf
+    assert get_u64(candidate, leaf + HS_PREVIOUS) == moved_threads_base + parent
+    assert get_u64(candidate, parent + HS_PREVIOUS) == moved_threads_base + root
+    assert get_u64(candidate, parent + HS_DEST) ==
+        moved_threads_base + parent + HS_DATA + 3
+    assert get_u64(candidate, root + HS_DEST) == moved_globals_base + 4
+    assert get_u64(candidate, 4160 + HS_TOP) ==
+        moved_threads_base + 4160 + leaf
+    assert get_u64(candidate, 4160 + root + HS_DEST) == moved_globals_base + 12
+    assert get_u64(candidate, 4160 + leaf + HS_DEST) == 0
+
+    // Save rejects bad shapes, counts and holes inside the cursor span.
+    let scratch: [u8; 136] = [0; 136]
+    let short_out: [u8; 9] = [0; 9]
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut short_out) == 0
+    let tiny_out: [u8; 64] = [0; 64]
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut tiny_out) == 0
+    threads_state[0].next = 0
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].next = 0x4003
+    threads_state[0].cursor = 2
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].cursor = 1
+    threads_state[0].cursor = 3
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].cursor = 1
+    threads_state[0].stride = 2048
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].stride = 2080
+    threads_state[0].capacity = 0
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].capacity = 3
+    threads_state[0].capacity = 4
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    threads_state[0].capacity = 3
+    globals_state[0].stride = 4
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    globals_state[0].stride = 8
+    globals_state[0].capacity = 1025
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    globals_state[0].capacity = 4
+    globals_state[0].end = 5
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    globals_state[0].end = 2
+    globals_state[0].capacity = 8
+    assert halo_threads_save(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut scratch) == 0
+    globals_state[0].capacity = 4
+
+    // Stage rejects bad candidate shape, short buffers and malformed wire.
+    let short_input: [u8; 9] = [0; 9]
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state, short_input)
+    candidate_state[0].stride = 2048
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+    candidate_state[0].stride = 2080
+    candidate_state[0].capacity = 2
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+    candidate_state[0].capacity = 3
+    let short_candidate: [u8; 32] = [0; 32]
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut short_candidate, mut candidate_state,
+        wire[0..written])
+    let bad_capacity: [u8; 136] = wire
+    script_put_u16(mut bad_capacity, 0, 2)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_capacity[0..written])
+    let bad_next: [u8; 136] = wire
+    script_put_u16(mut bad_next, 8, 0)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_next[0..written])
+    let bad_cursor: [u8; 136] = wire
+    script_put_u16(mut bad_cursor, 2, 3)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_cursor[0..written])
+    let bad_end: [u8; 136] = wire
+    script_put_u16(mut bad_end, 4, 4)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_end[0..written])
+    let bad_global: [u8; 136] = wire
+    script_put_u32(mut bad_global, 36, 0x10002)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_global[0..written])
+    let bad_local: [u8; 136] = wire
+    script_put_u32(mut bad_local, 36, 1)
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        bad_local[0..written])
+    let g0 = globals[0]
+    let g1 = globals[1]
+    globals[0] = 0
+    globals[1] = 0
+    assert !halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+    globals[0] = g0
+    globals[1] = g1
+    assert halo_threads_stage(threads, threads_state, globals, globals_state,
+        threads_base, globals_base, mut candidate, mut candidate_state,
+        wire[0..written])
+}

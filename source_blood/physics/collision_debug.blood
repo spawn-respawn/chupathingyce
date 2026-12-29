@@ -1,0 +1,221 @@
+namespace chupa.halo
+
+// Collision debug state and flag policy (port of
+// source/physics/collision_debug.c). The state, cube, flag assembly and
+// spray hit bits are pure policy; renderer submission and world queries
+// (render_debug_*, collision_test_*, collision_move_*) remain host adapters.
+
+pub const COLLISION_DEBUG_SPRAY_COLUMNS: u32 = 40
+pub const COLLISION_DEBUG_SPRAY_ROWS: u32 = 30
+pub const COLLISION_DEBUG_SPRAY_COUNT: u32 =
+    COLLISION_DEBUG_SPRAY_COLUMNS * COLLISION_DEBUG_SPRAY_ROWS
+pub const COLLISION_DEBUG_MAXIMUM_RESULTS: u32 = 14
+pub const COLLISION_DEBUG_MAXIMUM_PATH_POINTS: u32 = 16
+
+@repr(C) @derive(Copy)
+pub struct CollisionDebugState {
+    debug: u8,
+    debug_features: u8,
+    debug_spray: u8,
+    phantom_bsp: u8,
+    phantom_bsp_found: u8,
+    repeat: u8,
+    flag_front_facing_surfaces: u8,
+    flag_back_facing_surfaces: u8,
+    flag_ignore_two_sided_surfaces: u8,
+    flag_ignore_invisible_surfaces: u8,
+    flag_ignore_breakable_surfaces: u8,
+    flag_structure: u8,
+    flag_media: u8,
+    flag_objects: u8,
+    flag_objects_bipeds: u8,
+    flag_objects_vehicles: u8,
+    flag_objects_weapons: u8,
+    flag_objects_equipment: u8,
+    flag_objects_projectiles: u8,
+    flag_objects_scenery: u8,
+    flag_objects_machines: u8,
+    flag_objects_controls: u8,
+    flag_objects_light_fixtures: u8,
+    flag_objects_placeholders: u8,
+    flag_try_to_keep_location_valid: u8,
+    flag_skip_passthrough_bipeds: u8,
+    flag_use_vehicle_physics: u8,
+    pad: u8,
+    flags: u32,
+    length: f32,
+    width: f32,
+    height: f32,
+    ignore_object_index: i32,
+    point: CameraPoint3,
+    vector: CameraVector3,
+}
+
+pub fn collision_debug_state_default() -> CollisionDebugState {
+    CollisionDebugState {
+        debug: 0, debug_features: 0, debug_spray: 0, phantom_bsp: 0,
+        phantom_bsp_found: 0, repeat: 0,
+        flag_front_facing_surfaces: 1, flag_back_facing_surfaces: 0,
+        flag_ignore_two_sided_surfaces: 0,
+        flag_ignore_invisible_surfaces: 1,
+        flag_ignore_breakable_surfaces: 0, flag_structure: 1,
+        flag_media: 1, flag_objects: 1, flag_objects_bipeds: 0,
+        flag_objects_vehicles: 0, flag_objects_weapons: 0,
+        flag_objects_equipment: 0, flag_objects_projectiles: 0,
+        flag_objects_scenery: 0, flag_objects_machines: 0,
+        flag_objects_controls: 0, flag_objects_light_fixtures: 0,
+        flag_objects_placeholders: 0,
+        flag_try_to_keep_location_valid: 0,
+        flag_skip_passthrough_bipeds: 0, flag_use_vehicle_physics: 0,
+        pad: 0, flags: 0, length: 100.0, width: 0.0, height: 0.0,
+        ignore_object_index: -1, point: cam_zero_point(),
+        vector: cam_zero_vector(),
+    }
+}
+
+pub fn collision_debug_cube_vertices() -> [CameraPoint3; 8] {
+    [
+        cam_point3(-1.0, -1.0, -1.0), cam_point3(-1.0, -1.0, 1.0),
+        cam_point3(-1.0, 1.0, -1.0), cam_point3(-1.0, 1.0, 1.0),
+        cam_point3(1.0, -1.0, -1.0), cam_point3(1.0, -1.0, 1.0),
+        cam_point3(1.0, 1.0, -1.0), cam_point3(1.0, 1.0, 1.0),
+    ]
+}
+
+pub fn collision_debug_build_flags(state: CollisionDebugState) -> u32 {
+    let flags: u32 = 0
+    if state.flag_front_facing_surfaces != 0 {
+        flags |= COLLISION_TEST_FRONT_FACING_SURFACES
+    }
+    if state.flag_back_facing_surfaces != 0 {
+        flags |= COLLISION_TEST_BACK_FACING_SURFACES
+    }
+    if state.flag_ignore_two_sided_surfaces != 0 {
+        flags |= COLLISION_TEST_IGNORE_TWO_SIDED
+    }
+    if state.flag_ignore_invisible_surfaces != 0 {
+        flags |= COLLISION_TEST_IGNORE_INVISIBLE
+    }
+    if state.flag_ignore_breakable_surfaces != 0 {
+        flags |= COLLISION_TEST_IGNORE_BREAKABLE
+    }
+    if state.flag_structure != 0 { flags |= COLLISION_TEST_STRUCTURE }
+    if state.flag_media != 0 { flags |= COLLISION_TEST_MEDIA }
+    if state.flag_objects != 0 { flags |= COLLISION_TEST_OBJECTS }
+    if state.flag_objects_bipeds != 0 {
+        flags |= COLLISION_TEST_OBJECTS_BIPEDS
+    }
+    if state.flag_objects_vehicles != 0 {
+        flags |= COLLISION_TEST_OBJECTS_VEHICLES
+    }
+    if state.flag_objects_weapons != 0 {
+        flags |= COLLISION_TEST_OBJECTS_WEAPONS
+    }
+    if state.flag_objects_equipment != 0 {
+        flags |= COLLISION_TEST_OBJECTS_EQUIPMENT
+    }
+    if state.flag_objects_projectiles != 0 {
+        flags |= COLLISION_TEST_OBJECTS_PROJECTILES
+    }
+    if state.flag_objects_scenery != 0 {
+        flags |= COLLISION_TEST_OBJECTS_SCENERY
+    }
+    if state.flag_objects_machines != 0 {
+        flags |= COLLISION_TEST_OBJECTS_MACHINES
+    }
+    if state.flag_objects_controls != 0 {
+        flags |= COLLISION_TEST_OBJECTS_CONTROLS
+    }
+    if state.flag_objects_light_fixtures != 0 {
+        flags |= COLLISION_TEST_OBJECTS_LIGHT_FIXTURES
+    }
+    if state.flag_objects_placeholders != 0 {
+        flags |= COLLISION_TEST_OBJECTS_PLACEHOLDERS
+    }
+    if state.flag_try_to_keep_location_valid != 0 {
+        flags |= COLLISION_TEST_TRY_TO_KEEP_LOCATION_VALID
+    }
+    if state.flag_skip_passthrough_bipeds != 0 {
+        flags |= COLLISION_TEST_SKIP_PASSTHROUGH_BIPEDS
+    }
+    if state.flag_use_vehicle_physics != 0 {
+        flags |= COLLISION_TEST_USE_VEHICLE_PHYSICS
+    }
+    if state.flags != 0 { flags = state.flags }
+    flags
+}
+
+pub fn collision_debug_hit_test(hit_flags: [u32], index: u32) -> bool {
+    if index >= COLLISION_DEBUG_SPRAY_COUNT || hit_flags.len() == 0 {
+        return false
+    }
+    let word = index >> 5
+    if word.to_u64() >= hit_flags.len() { return false }
+    (hit_flags[word.to_u64()] & (1u32 << (index & 31))) != 0
+}
+
+pub fn collision_debug_set_hit(mut hit_flags: [u32], index: u32) {
+    if index >= COLLISION_DEBUG_SPRAY_COUNT || hit_flags.len() == 0 { return }
+    let word = index >> 5
+    if word.to_u64() < hit_flags.len() {
+        hit_flags[word.to_u64()] |= 1u32 << (index & 31)
+    }
+}
+
+pub fn collision_debug_clear(mut hit_flags: [u32], index: u32) {
+    if index >= COLLISION_DEBUG_SPRAY_COUNT || hit_flags.len() == 0 { return }
+    let word = index >> 5
+    if word.to_u64() < hit_flags.len() {
+        hit_flags[word.to_u64()] &= ~(1u32 << (index & 31))
+    }
+}
+
+pub fn collision_debug_clear_all(mut hit_flags: [u32]) {
+    let index: u64 = 0
+    while index < hit_flags.len() {
+        hit_flags[index] = 0
+        index += 1
+    }
+}
+
+@export("chupa_blood_halo_collision_debug_hit_test")
+pub fn ffi_collision_debug_hit_test(hit_flags: [u32], index: u32) -> bool {
+    collision_debug_hit_test(hit_flags, index)
+}
+
+test "collision debug spray flags address bits" {
+    let flags: [u32; 4] = [0, 0, 0, 0]
+    collision_debug_clear(mut flags, 65)
+    assert !collision_debug_hit_test(flags, 65)
+    collision_debug_set_hit(mut flags, 35)
+    assert collision_debug_hit_test(flags, 35)
+    assert !collision_debug_hit_test(flags, 3)
+    assert !collision_debug_hit_test(flags, 67)
+    collision_debug_clear(mut flags, 35)
+    assert !collision_debug_hit_test(flags, 35)
+    collision_debug_set_hit(mut flags, 97)
+    assert collision_debug_hit_test(flags, 97)
+    collision_debug_clear_all(mut flags)
+    assert !collision_debug_hit_test(flags, 97)
+}
+
+test "collision debug flag assembly mirrors the renderer options" {
+    let state = collision_debug_state_default()
+    let flags = collision_debug_build_flags(state)
+    assert (flags & COLLISION_TEST_FRONT_FACING_SURFACES) != 0
+    assert (flags & COLLISION_TEST_IGNORE_INVISIBLE) != 0
+    assert (flags & COLLISION_TEST_STRUCTURE) != 0
+    assert (flags & COLLISION_TEST_MEDIA) != 0
+    assert (flags & COLLISION_TEST_OBJECTS) != 0
+    assert (flags & COLLISION_TEST_BACK_FACING_SURFACES) == 0
+    let cube = collision_debug_cube_vertices()
+    assert cube[0].x == -1.0 && cube[7].z == 1.0
+    let overridden = collision_debug_state_default()
+    overridden.flags = COLLISION_TEST_STRUCTURE
+    assert collision_debug_build_flags(overridden) == COLLISION_TEST_STRUCTURE
+    state.flag_objects_bipeds = 1
+    state.flag_use_vehicle_physics = 1
+    let biped_flags = collision_debug_build_flags(state)
+    assert (biped_flags & COLLISION_TEST_OBJECTS_BIPEDS) != 0
+    assert (biped_flags & COLLISION_TEST_USE_VEHICLE_PHYSICS) != 0
+}

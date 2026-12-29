@@ -1,0 +1,355 @@
+namespace chupa.halo
+
+// Physical memory map policy (port of source/cache/
+// physical_memory_map.c and .h): the Xbox/console region bases and sizes,
+// the tag cache region/map-offset translation, the game-state capacity
+// presets, the compile-time layout assertions and the page-protection
+// verification loop.
+//
+// Boundaries kept outside this module:
+// - XPhysicalAlloc/XPhysicalFree/XPhysicalProtect/XQueryMemoryProtect and the
+//   console memory-class queries stay host services; this module only
+//   returns the requested bases, sizes, protection words and page counts;
+// - the actual texture/sound cache page management belongs to
+//   xbox_texture_cache.blood and xbox_sound_cache.blood;
+// - Halo 2/Stubbs/Shadowrun mode-specific base and region overrides are
+//   passed in by their adapters (the base Xbox constants are here).
+
+// Allocation page size and protection words (xdk memory protect values).
+pub const PHYSICAL_MEMORY_MAP_PAGE_SIZE: u32 = 0x1000
+pub const PHYSICAL_MEMORY_MAP_PAGE_READWRITE: u32 = 0x4
+pub const PHYSICAL_MEMORY_MAP_PAGE_WRITECOMBINE: u32 = 0x400
+pub const PHYSICAL_MEMORY_MAP_TEXTURE_CACHE_PROTECTION: u32 = 0x404
+
+// The Xbox's game state (both parts) and the native desktop's, from
+// halo_port_capacity.h: the base, the CPU part that physical_memory_verify
+// checks, and the GPU part.
+pub const PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_BASE: u32 = 0x80061000
+pub const PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_CPU_SIZE: u32 = 0x305000
+pub const PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_GPU_SIZE: u32 = 0x40000
+pub const PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_BASE: u32 = 0x81a00000
+pub const PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_CPU_SIZE: u32 = 0x13c0000
+pub const PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_GPU_SIZE: u32 = 0x40000
+
+// The Xbox's 4 MB sound cache (512 sounds); a console above the 64 MB
+// baseline takes up to 8 MB, and the 64-bit desktop builds 32 MB.
+pub const PHYSICAL_MEMORY_MAP_XBOX_SOUND_CACHE_SIZE: u32 = 0x400000
+pub const PHYSICAL_MEMORY_MAP_CONSOLE_SOUND_CACHE_MAXIMUM_SIZE: u32 = 0x800000
+pub const PHYSICAL_MEMORY_MAP_XBOX_SOUND_CACHE_SOUNDS: u32 = 512
+pub const PHYSICAL_MEMORY_MAP_DESKTOP_SOUND_CACHE_SIZE: u32 = 0x2000000
+
+// The Xbox's 22 MB texture cache; the 64-bit desktop build's 448 MB.
+pub const PHYSICAL_MEMORY_MAP_XBOX_TEXTURE_CACHE_SIZE: u32 = 0x1600000
+pub const PHYSICAL_MEMORY_MAP_DESKTOP_TEXTURE_CACHE_SIZE: u32 = 0x1c000000
+
+// Plan results. Zero is a satisfiable layout; each code names the first
+// failed layout assertion.
+pub const PHYSICAL_MEMORY_MAP_OK: u32 = 0
+pub const PHYSICAL_MEMORY_MAP_ERR_GAME_STATE_OVERFLOW: u32 = 1
+pub const PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVERFLOW: u32 = 2
+pub const PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVER_GAME_STATE: u32 = 3
+pub const PHYSICAL_MEMORY_MAP_ERR_ASIA_OVER_GAME_STATE: u32 = 4
+pub const PHYSICAL_MEMORY_MAP_ERR_PAGE_ALIGNMENT: u32 = 5
+
+@repr(C) @derive(Copy)
+pub struct PhysicalMemoryMapPlatform {
+    game_state_base: u32,
+    game_state_cpu_size: u32,
+    game_state_gpu_size: u32,
+    tag_cache_base: u32,
+    tag_cache_region_size: u32,
+    tag_cache_map_offset: u32,
+    texture_cache_size: u32,
+    sound_cache_size: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PhysicalMemoryMapPlan {
+    code: u32,
+    game_state_base: u32,
+    game_state_size: u64,
+    game_state_verify_size: u32,
+    tag_cache_base: u32,
+    tag_cache_region_size: u32,
+    tag_cache_map_base: u32,
+    texture_cache_size: u32,
+    sound_cache_size: u32,
+    tag_cache_verify_pages: u32,
+    game_state_verify_pages: u32,
+}
+
+// physical_memory_allocate passes the Xbox address with bit 31 clear as
+// XPhysicalAlloc's address hint.
+pub fn physical_memory_map_allocation_hint(address: u32) -> u32 {
+    address & 0x7fffffff
+}
+
+// physical_memory_map.c's physical_memory_tag_cache_below_game_state:
+// the game state is below the tag cache, or the largest tag cache ends at or
+// below the game state.
+fn physical_memory_map_tag_cache_over_game_state(tag_cache_base: u32,
+                                                 game_state_base: u32) -> bool {
+    if game_state_base < tag_cache_base { return false }
+    tag_cache_base.to_u64() +
+        CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE.to_u64() > game_state_base.to_u64()
+}
+
+pub fn physical_memory_map_tag_cache_below_game_state(
+    game_state_base: u32) -> bool {
+    !physical_memory_map_tag_cache_over_game_state(
+        CACHE_FILES_TAG_CACHE_BASE_XBOX, game_state_base)
+}
+
+// physical_memory_asia_tag_cache_below_game_state: the Asia release's larger
+// tag cache ends below the game state shifted up by its own extra 0x40000.
+fn physical_memory_map_asia_tag_cache_over_game_state(tag_cache_base: u32,
+                                                      game_state_base: u32) -> bool {
+    if game_state_base < tag_cache_base { return false }
+    tag_cache_base.to_u64() + CACHE_FILES_TAG_CACHE_ASIA_SIZE.to_u64() >
+        game_state_base.to_u64() +
+            CACHE_FILES_TAG_CACHE_ASIA_GAME_STATE_SHIFT.to_u64()
+}
+
+pub fn physical_memory_map_asia_tag_cache_below_game_state(
+    game_state_base: u32) -> bool {
+    !physical_memory_map_asia_tag_cache_over_game_state(
+        CACHE_FILES_TAG_CACHE_BASE_XBOX, game_state_base)
+}
+
+// physical_memory_verify walks every 0x1000-byte page from the region's base
+// while the address is below base + size.
+pub fn physical_memory_map_page_count(size: u32) -> u32 {
+    if size == 0 { return 0 }
+    ((size.to_u64() + PHYSICAL_MEMORY_MAP_PAGE_SIZE.to_u64() - 1) /
+        PHYSICAL_MEMORY_MAP_PAGE_SIZE.to_u64()).to_u32()
+}
+
+pub fn physical_memory_map_page_aligned(address: u32) -> bool {
+    (address & (PHYSICAL_MEMORY_MAP_PAGE_SIZE - 1)) == 0
+}
+
+// physical_memory_verify expects PAGE_READWRITE for each tag cache and game
+// state page it touches.
+pub fn physical_memory_map_protection_is_readwrite(status: u32) -> bool {
+    status == PHYSICAL_MEMORY_MAP_PAGE_READWRITE
+}
+
+// The texture cache is created PAGE_READWRITE | PAGE_WRITECOMBINE.
+pub fn physical_memory_map_protection_is_texture_cache(status: u32) -> bool {
+    status == PHYSICAL_MEMORY_MAP_TEXTURE_CACHE_PROTECTION
+}
+
+// physical_memory_get_tag_cache_base_address: NULL (0) when no tag cache was
+// allocated, otherwise the region base moved by the loaded map's offset.
+pub fn physical_memory_map_tag_cache_map_address(tag_cache_base: u32,
+                                                 map_offset: u32) -> u32 {
+    if tag_cache_base == 0 { return 0 }
+    tag_cache_base.wrapping_add(map_offset)
+}
+
+// The layout physical_memory_allocate sets up, checked against the assertions
+// physical_memory_map.c compiles in: the game state is one base plus its CPU
+// and GPU parts, the tag cache is one region at the Xbox base moved by the
+// map offset, and both fit the 32-bit address space. Tag and game state
+// bases are page aligned because physical_memory_verify steps whole pages.
+pub fn physical_memory_map_plan(
+    platform: PhysicalMemoryMapPlatform) -> PhysicalMemoryMapPlan {
+    let game_state_size = platform.game_state_cpu_size.to_u64() +
+        platform.game_state_gpu_size.to_u64()
+    let tag_cache_map_base = physical_memory_map_tag_cache_map_address(
+        platform.tag_cache_base, platform.tag_cache_map_offset)
+    let tag_end = platform.tag_cache_base.to_u64() +
+        platform.tag_cache_region_size.to_u64()
+    let game_end = platform.game_state_base.to_u64() + game_state_size
+    let code = PHYSICAL_MEMORY_MAP_OK
+    if game_state_size > 0xffffffff || game_end > 0xffffffff + 1 {
+        code = PHYSICAL_MEMORY_MAP_ERR_GAME_STATE_OVERFLOW
+    } else if tag_end > 0xffffffff + 1 ||
+        tag_cache_map_base < platform.tag_cache_base
+    {
+        code = PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVERFLOW
+    } else if !physical_memory_map_page_aligned(
+        platform.game_state_base) ||
+        !physical_memory_map_page_aligned(platform.tag_cache_base)
+    {
+        code = PHYSICAL_MEMORY_MAP_ERR_PAGE_ALIGNMENT
+    } else if physical_memory_map_asia_tag_cache_over_game_state(
+        platform.tag_cache_base, platform.game_state_base)
+    {
+        code = PHYSICAL_MEMORY_MAP_ERR_ASIA_OVER_GAME_STATE
+    } else if physical_memory_map_tag_cache_over_game_state(
+        platform.tag_cache_base, platform.game_state_base)
+    {
+        code = PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVER_GAME_STATE
+    }
+    PhysicalMemoryMapPlan {
+        code: code,
+        game_state_base: platform.game_state_base,
+        game_state_size: game_state_size,
+        game_state_verify_size: platform.game_state_cpu_size,
+        tag_cache_base: platform.tag_cache_base,
+        tag_cache_region_size: platform.tag_cache_region_size,
+        tag_cache_map_base: tag_cache_map_base,
+        texture_cache_size: platform.texture_cache_size,
+        sound_cache_size: platform.sound_cache_size,
+        tag_cache_verify_pages:
+            physical_memory_map_page_count(platform.tag_cache_region_size),
+        game_state_verify_pages:
+            physical_memory_map_page_count(platform.game_state_cpu_size),
+    }
+}
+
+// A platform preset matching physical_memory_map.c's default (non-Stubbs,
+// non-Halo2) globals: the Xbox tag cache base and maximum region, the Xbox's
+// sound cache and texture cache sizes.
+pub fn physical_memory_map_xbox_platform() -> PhysicalMemoryMapPlatform {
+    PhysicalMemoryMapPlatform {
+        game_state_base: PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_BASE,
+        game_state_cpu_size: PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_CPU_SIZE,
+        game_state_gpu_size: PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_GPU_SIZE,
+        tag_cache_base: CACHE_FILES_TAG_CACHE_BASE_XBOX,
+        tag_cache_region_size: CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE,
+        tag_cache_map_offset: 0,
+        texture_cache_size: PHYSICAL_MEMORY_MAP_XBOX_TEXTURE_CACHE_SIZE,
+        sound_cache_size: PHYSICAL_MEMORY_MAP_XBOX_SOUND_CACHE_SIZE,
+    }
+}
+
+pub fn physical_memory_map_desktop_platform() -> PhysicalMemoryMapPlatform {
+    PhysicalMemoryMapPlatform {
+        game_state_base: PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_BASE,
+        game_state_cpu_size: PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_CPU_SIZE,
+        game_state_gpu_size: PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_GPU_SIZE,
+        tag_cache_base: CACHE_FILES_TAG_CACHE_BASE_XBOX,
+        tag_cache_region_size: CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE,
+        tag_cache_map_offset: 0,
+        texture_cache_size: PHYSICAL_MEMORY_MAP_DESKTOP_TEXTURE_CACHE_SIZE,
+        sound_cache_size: PHYSICAL_MEMORY_MAP_DESKTOP_SOUND_CACHE_SIZE,
+    }
+}
+
+// ---- tests ----
+
+test "physical memory map allocation hint and page helpers" {
+    assert physical_memory_map_allocation_hint(0x80061000) == 0x00061000
+    assert physical_memory_map_allocation_hint(0x803a6000) == 0x003a6000
+    assert physical_memory_map_allocation_hint(0x00001000) == 0x00001000
+    assert physical_memory_map_page_count(0) == 0
+    assert physical_memory_map_page_count(1) == 1
+    assert physical_memory_map_page_count(0x1000) == 1
+    assert physical_memory_map_page_count(0x1001) == 2
+    assert physical_memory_map_page_count(CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE) ==
+        0x1648
+    assert physical_memory_map_page_count(
+        PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_CPU_SIZE) == 0x305
+    assert physical_memory_map_page_aligned(0x803a6000)
+    assert !physical_memory_map_page_aligned(0x803a6001)
+    assert physical_memory_map_protection_is_readwrite(
+        PHYSICAL_MEMORY_MAP_PAGE_READWRITE)
+    assert !physical_memory_map_protection_is_readwrite(
+        PHYSICAL_MEMORY_MAP_TEXTURE_CACHE_PROTECTION)
+    assert physical_memory_map_protection_is_texture_cache(0x404)
+    assert physical_memory_map_tag_cache_map_address(0, 0x2000) == 0
+    assert physical_memory_map_tag_cache_map_address(0x803a6000, 0) == 0x803a6000
+    assert physical_memory_map_tag_cache_map_address(0x803a6000, 0x2000) ==
+        0x803a8000
+}
+
+test "physical memory tag cache sits below the game state" {
+    // The Xbox's game state (0x80061000) lies below the tag cache.
+    assert physical_memory_map_tag_cache_below_game_state(
+        PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_BASE)
+    assert physical_memory_map_asia_tag_cache_below_game_state(
+        PHYSICAL_MEMORY_MAP_XBOX_GAME_STATE_BASE)
+    // The desktop game state (0x81A00000) is above both the largest tag cache
+    // (ends 0x819EE000) and the Asia one (ends 0x81A23000 with the shift).
+    assert physical_memory_map_tag_cache_below_game_state(
+        PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_BASE)
+    assert physical_memory_map_asia_tag_cache_below_game_state(
+        PHYSICAL_MEMORY_MAP_DESKTOP_GAME_STATE_BASE)
+    // One byte too low: neither fits.
+    assert !physical_memory_map_tag_cache_below_game_state(
+        0x803a6000 + CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE - 1)
+    assert !physical_memory_map_asia_tag_cache_below_game_state(
+        0x803a6000 + CACHE_FILES_TAG_CACHE_ASIA_SIZE -
+            CACHE_FILES_TAG_CACHE_ASIA_GAME_STATE_SHIFT - 1)
+    // Exactly at the boundary of each: both fit.
+    assert physical_memory_map_tag_cache_below_game_state(
+        0x803a6000 + CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE)
+    assert physical_memory_map_asia_tag_cache_below_game_state(
+        0x803a6000 + CACHE_FILES_TAG_CACHE_ASIA_SIZE -
+            CACHE_FILES_TAG_CACHE_ASIA_GAME_STATE_SHIFT)
+}
+
+test "physical memory map plans for xbox and desktop presets" {
+    let xbox = physical_memory_map_plan(physical_memory_map_xbox_platform())
+    assert xbox.code == PHYSICAL_MEMORY_MAP_OK
+    assert xbox.game_state_base == 0x80061000
+    assert xbox.game_state_size == 0x345000u64
+    assert xbox.game_state_verify_size == 0x305000
+    assert xbox.tag_cache_base == 0x803a6000
+    assert xbox.tag_cache_region_size == CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE
+    assert xbox.tag_cache_map_base == 0x803a6000
+    assert xbox.tag_cache_verify_pages == 0x1648
+    assert xbox.game_state_verify_pages == 0x305
+    assert xbox.texture_cache_size == 0x1600000
+    assert xbox.sound_cache_size == 0x400000
+    let desktop = physical_memory_map_plan(
+        physical_memory_map_desktop_platform())
+    assert desktop.code == PHYSICAL_MEMORY_MAP_OK
+    assert desktop.game_state_base == 0x81a00000
+    assert desktop.game_state_size == 0x1400000u64
+    assert desktop.tag_cache_map_base == 0x803a6000
+    // A tag cache base with a map offset (Shadowrun's +0xA000, Stubbs' -0x1B000
+    // as a wrapping offset) moves the map address within the region.
+    let shadowrun = physical_memory_map_xbox_platform()
+    shadowrun.tag_cache_base = CACHE_FILES_TAG_CACHE_BASE_SHADOWRUN
+    shadowrun.tag_cache_map_offset = 0xa000
+    let shadowrun_plan = physical_memory_map_plan(shadowrun)
+    assert shadowrun_plan.code == PHYSICAL_MEMORY_MAP_OK
+    assert shadowrun_plan.tag_cache_map_base ==
+        CACHE_FILES_TAG_CACHE_BASE_SHADOWRUN + 0xa000
+}
+
+test "physical memory map plan rejects broken layouts" {
+    // The Asia release's check is the weaker one: its tag cache ends at
+    // 0x81A23000 with the 0x40000 shift, so a game state base of 0x819E2000
+    // fails it, 0x819E3000 passes it, and the largest tag cache needs
+    // 0x819EE000. All three are page aligned.
+    let asia_fail = physical_memory_map_desktop_platform()
+    asia_fail.game_state_base = 0x819e2000
+    assert physical_memory_map_plan(asia_fail).code ==
+        PHYSICAL_MEMORY_MAP_ERR_ASIA_OVER_GAME_STATE
+    let asia_boundary = physical_memory_map_desktop_platform()
+    asia_boundary.game_state_base = 0x819e3000
+    assert physical_memory_map_plan(asia_boundary).code ==
+        PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVER_GAME_STATE
+    let tight = physical_memory_map_desktop_platform()
+    tight.game_state_base = 0x819e8000
+    assert physical_memory_map_plan(tight).code ==
+        PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVER_GAME_STATE
+    // 0x819EE000 is exactly where the largest tag cache ends: it fits.
+    let fits = physical_memory_map_desktop_platform()
+    fits.game_state_base = 0x819ee000
+    assert physical_memory_map_plan(fits).code == PHYSICAL_MEMORY_MAP_OK
+    // Overflow of the 32-bit address space.
+    let overflow = physical_memory_map_xbox_platform()
+    overflow.tag_cache_base = 0xfffff000
+    overflow.tag_cache_region_size = 0x2000
+    assert physical_memory_map_plan(overflow).code ==
+        PHYSICAL_MEMORY_MAP_ERR_TAG_CACHE_OVERFLOW
+    let state_overflow = physical_memory_map_xbox_platform()
+    state_overflow.game_state_cpu_size = 0xfffff000
+    state_overflow.game_state_gpu_size = 0x2000
+    assert physical_memory_map_plan(state_overflow).code ==
+        PHYSICAL_MEMORY_MAP_ERR_GAME_STATE_OVERFLOW
+    // The verify loop steps whole 0x1000-byte pages from an aligned base.
+    let unaligned = physical_memory_map_xbox_platform()
+    unaligned.tag_cache_base = CACHE_FILES_TAG_CACHE_BASE_XBOX + 0x800
+    assert physical_memory_map_plan(unaligned).code ==
+        PHYSICAL_MEMORY_MAP_ERR_PAGE_ALIGNMENT
+    let unaligned_state = physical_memory_map_xbox_platform()
+    unaligned_state.game_state_base = 0x80061100
+    assert physical_memory_map_plan(unaligned_state).code ==
+        PHYSICAL_MEMORY_MAP_ERR_PAGE_ALIGNMENT
+}

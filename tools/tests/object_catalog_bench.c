@@ -1,6 +1,6 @@
 /* Build with object_catalog.c as a separate TU, -O2 and no LTO. */
-#include "../../games/halo_chupa/object_catalog.h"
-#include "../../games/halo/assets/media/v5/v5_tags.h"
+#include "../../port/linux/game/chupa/object_catalog.h"
+#include "../../port/linux/game/v5/v5_tags.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>

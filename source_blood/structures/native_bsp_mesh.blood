@@ -1,0 +1,251 @@
+namespace chupa.halo
+
+// Native BSP mesh index gathering policy (port of
+// source/structures/native_bsp_mesh.c). Vertex recompilation needs the
+// caller's packed vertex records and is kept behind the same span contract.
+
+pub fn halo_bsp_mesh_gather_indices(
+    mesh_indices: [u16], first_surface: u32, material_surface_count: u32,
+    visible_surfaces: [i32], mut indices: [u16]) -> bool {
+    if material_surface_count.to_u64() * 3 > mesh_indices.len() ||
+        indices.len() < material_surface_count.to_u64() * 3 {
+        return false
+    }
+    let write_index: u64 = 0
+    let visible_index: u64 = 0
+    while visible_index < visible_surfaces.len() {
+        let surface = visible_surfaces[visible_index]
+        if surface >= first_surface.to_i32() &&
+            surface < first_surface.to_i32() +
+                material_surface_count.to_i32() {
+            let source = ((surface - first_surface.to_i32()).to_u64()) * 3
+            indices[write_index] = mesh_indices[source]
+            indices[write_index + 1] = mesh_indices[source + 1]
+            indices[write_index + 2] = mesh_indices[source + 2]
+            write_index += 3
+        }
+        visible_index += 1
+    }
+    true
+}
+
+pub fn halo_bsp_mesh_compile_indices_only(
+    surface_triples: [u16], first_surface: u32,
+    material_surface_count: u32, mut indices: [u16]) -> bool {
+    if material_surface_count.to_u64() * 3 > surface_triples.len() ||
+        indices.len() < material_surface_count.to_u64() * 3 { return false }
+    let offset = first_surface.to_u64() * 3
+    if offset + material_surface_count.to_u64() * 3 > surface_triples.len() {
+        return false
+    }
+    let i: u64 = 0
+    while i < material_surface_count.to_u64() * 3 {
+        indices[i] = surface_triples[offset + i]
+        i += 1
+    }
+    true
+}
+
+test "native bsp mesh gathers visible surface triples" {
+    let mesh: [u16; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    let visible: [i32; 2] = [1, 3]
+    let out: [u16; 12] = [0; 12]
+    assert halo_bsp_mesh_gather_indices(mesh, 0, 4, visible, mut out)
+    assert out[0] == 3 && out[2] == 5 && out[3] == 9 && out[5] == 11
+}
+
+// ---------------------------------------------------------------------------
+// Full native_bsp_mesh.c policy (/`halo_bsp_mesh_compile`). Host boundary: the
+// tag loader supplies the LE environment/lightmap vertex bytes and host-order
+// surface triples; the caller owns the output spans (no aliasing). All layout,
+// bounds, float-exponent, lightmap-UV and index validation is pure here.
+
+pub const HALO_BSP_MESH_ENVIRONMENT_VERTEX_BYTES: u64 = 32
+pub const HALO_BSP_MESH_LIGHTMAP_VERTEX_BYTES: u64 = 8
+pub const HALO_BSP_MESH_SURFACE_INDICES: u64 = 3
+pub const HALO_BSP_MESH_SURFACE_BYTES: u64 = 6
+pub const HALO_BSP_MESH_MAXIMUM_VERTICES: u32 = 65536
+
+@repr(C) @derive(Copy)
+pub struct HaloBspMeshVertex {
+    position: [f32; 3],
+    uv: [f32; 2],
+    lightmap_uv: [f32; 2],
+    normal: u32,
+    binormal: u32,
+    tangent: u32,
+    incident_radiosity: u32,
+    lightmap_uv_packed: [u16; 2],
+}
+
+pub fn halo_bsp_mesh_vertex_empty() -> HaloBspMeshVertex {
+    HaloBspMeshVertex {
+        position: [0.0, 0.0, 0.0],
+        uv: [0.0, 0.0],
+        lightmap_uv: [0.0, 0.0],
+        normal: 0,
+        binormal: 0,
+        tangent: 0,
+        incident_radiosity: 0,
+        lightmap_uv_packed: [0, 0],
+    }
+}
+
+fn halo_bsp_mesh_u16le(bytes: [u8], at: u64) -> u16 {
+    bytes[at].to_u16() | (bytes[at + 1].to_u16() << 8)
+}
+
+fn halo_bsp_mesh_u32le(bytes: [u8], at: u64) -> u32 {
+    bytes[at].to_u32() | (bytes[at + 1].to_u32() << 8) |
+        (bytes[at + 2].to_u32() << 16) | (bytes[at + 3].to_u32() << 24)
+}
+
+// bsp_float_read: a NaN/Inf exponent is rejected before bitcasting.
+fn halo_bsp_mesh_float_read(bytes: [u8], at: u64) -> (bool, f32) {
+    let bits = halo_bsp_mesh_u32le(bytes, at)
+    if (bits & 0x7f800000) == 0x7f800000 {
+        return (false, 0.0)
+    }
+    (true, std.f32.from_bits(bits))
+}
+
+// bsp_lightmap_uv: signed 16-bit value mapped by (2v + 1) / 65535.
+pub fn halo_bsp_mesh_lightmap_uv(raw: u16) -> f32 {
+    let value = if raw >= 32768 { raw.to_i32() - 65536 } else { raw.to_i32() }
+    (2.0 * value.to_f32() + 1.0) * (1.0 / 65535.0)
+}
+
+pub fn halo_bsp_mesh_compile(
+    vertex_data: [u8], vertex_count: u32, lightmap_vertex_count: u32,
+    surfaces: [u8], surface_count: u32, first_surface: u32,
+    material_surface_count: u32, mut vertices: [HaloBspMeshVertex],
+    mut indices: [u16]) -> bool {
+    if vertex_data.len() == 0 || surfaces.len() == 0 { return false }
+    if vertex_count == 0 || vertex_count > HALO_BSP_MESH_MAXIMUM_VERTICES ||
+        vertex_count.to_u64() > vertices.len() { return false }
+    if lightmap_vertex_count != 0 && lightmap_vertex_count != vertex_count {
+        return false
+    }
+    if material_surface_count == 0 || first_surface > surface_count ||
+        material_surface_count > surface_count - first_surface ||
+        surface_count.to_u64() > surfaces.len() / HALO_BSP_MESH_SURFACE_BYTES ||
+        material_surface_count.to_u64() > indices.len() / HALO_BSP_MESH_SURFACE_INDICES {
+        return false
+    }
+    let environment_bytes = vertex_count.to_u64() *
+        HALO_BSP_MESH_ENVIRONMENT_VERTEX_BYTES
+    let lightmap_bytes = lightmap_vertex_count.to_u64() *
+        HALO_BSP_MESH_LIGHTMAP_VERTEX_BYTES
+    if vertex_data.len() < environment_bytes + lightmap_bytes { return false }
+
+    let surface_base = first_surface.to_u64() * HALO_BSP_MESH_SURFACE_BYTES
+    let index_count = material_surface_count.to_u64() *
+        HALO_BSP_MESH_SURFACE_INDICES
+    let surface_index: u64 = 0
+    while surface_index < index_count {
+        let index = halo_bsp_mesh_u16le(surfaces,
+            surface_base + surface_index * 2)
+        if index.to_u32() >= vertex_count { return false }
+        indices[surface_index] = index
+        surface_index += 1
+    }
+
+    let vertex_index: u64 = 0
+    while vertex_index < vertex_count.to_u64() {
+        let record = vertex_index * HALO_BSP_MESH_ENVIRONMENT_VERTEX_BYTES
+        let vertex = halo_bsp_mesh_vertex_empty()
+        let (x_ok, x) = halo_bsp_mesh_float_read(vertex_data, record)
+        let (y_ok, y) = halo_bsp_mesh_float_read(vertex_data, record + 4)
+        let (z_ok, z) = halo_bsp_mesh_float_read(vertex_data, record + 8)
+        let (u_ok, u) = halo_bsp_mesh_float_read(vertex_data, record + 24)
+        let (v_ok, v) = halo_bsp_mesh_float_read(vertex_data, record + 28)
+        if !x_ok || !y_ok || !z_ok || !u_ok || !v_ok { return false }
+        vertex.position = [x, y, z]
+        vertex.uv = [u, v]
+        vertex.normal = halo_bsp_mesh_u32le(vertex_data, record + 12)
+        vertex.binormal = halo_bsp_mesh_u32le(vertex_data, record + 16)
+        vertex.tangent = halo_bsp_mesh_u32le(vertex_data, record + 20)
+        if lightmap_vertex_count != 0 {
+            let lightmap = environment_bytes +
+                vertex_index * HALO_BSP_MESH_LIGHTMAP_VERTEX_BYTES
+            vertex.incident_radiosity = halo_bsp_mesh_u32le(vertex_data,
+                lightmap)
+            let packed_u = halo_bsp_mesh_u16le(vertex_data, lightmap + 4)
+            let packed_v = halo_bsp_mesh_u16le(vertex_data, lightmap + 6)
+            vertex.lightmap_uv_packed = [packed_u, packed_v]
+            vertex.lightmap_uv = [
+                halo_bsp_mesh_lightmap_uv(packed_u),
+                halo_bsp_mesh_lightmap_uv(packed_v),
+            ]
+        }
+        vertices[vertex_index] = vertex
+        vertex_index += 1
+    }
+    true
+}
+
+test "native bsp mesh compiles LE vertices and lightmap coordinates" {
+    let data: [u8; 80] = [0; 80]
+    // vertex 0: position (1,2,3), normal 0x11223344, uv (4,5)
+    let values: [u32; 8] = [0x3f800000, 0x40000000, 0x40400000,
+        0x11223344, 0x55667788, 0x99aabbcc, 0x40800000, 0x40a00000]
+    let value_index: u64 = 0
+    while value_index < 8 {
+        let bits = values[value_index]
+        let at = value_index * 4
+        data[at] = (bits & 255).to_u8()
+        data[at + 1] = ((bits >> 8) & 255).to_u8()
+        data[at + 2] = ((bits >> 16) & 255).to_u8()
+        data[at + 3] = ((bits >> 24) & 255).to_u8()
+        value_index += 1
+    }
+    // vertex 0 lightmap: radiosity 7, packed u = 0x8000 (-32768 -> ~0),
+    // packed v = 0xffff (-1 -> ~ -1/65535)
+    data[32] = 7
+    data[36] = 0x00
+    data[37] = 0x80
+    data[38] = 0xff
+    data[39] = 0xff
+    let surfaces: [u8; 6] = [0, 0, 0, 0, 0, 0]
+    let vertices: [HaloBspMeshVertex; 1] = [halo_bsp_mesh_vertex_empty(); 1]
+    let indices: [u16; 3] = [0; 3]
+    assert halo_bsp_mesh_compile(data, 1, 1, surfaces, 1, 0, 1,
+        mut vertices, mut indices)
+    assert vertices[0].position[0] == 1.0 && vertices[0].position[2] == 3.0
+    assert vertices[0].uv[1] == 5.0
+    assert vertices[0].normal == 0x11223344 && vertices[0].tangent == 0x99aabbcc
+    assert vertices[0].incident_radiosity == 7
+    assert vertices[0].lightmap_uv_packed[0] == 0x8000
+    assert vertices[0].lightmap_uv[0] == -1.0
+    assert std.f32.abs(vertices[0].lightmap_uv[1] + 0.000015) < 0.000001
+    assert indices[0] == 0 && indices[2] == 0
+
+    // Infinity exponent is rejected and a surface index past the vertex count fails.
+    let invalid: [u8; 80] = [0; 80]
+    let bad: [u8; 4] = [0, 0, 0x80, 0x7f]
+    let invalid_data = invalid
+    // write infinity into x coefficient of vertex 0
+    let mut_bad: [u8; 80] = [0; 80]
+    let bi: u64 = 0
+    while bi < 4 { mut_bad[bi] = bad[bi]; bi += 1 }
+    assert !halo_bsp_mesh_compile(mut_bad, 1, 0, surfaces, 1, 0, 1,
+        mut vertices, mut indices)
+    let bad_surfaces: [u8; 6] = [1, 0, 0, 0, 0, 0]
+    let ok = halo_bsp_mesh_compile(invalid_data, 1, 0, bad_surfaces,
+        1, 0, 1, mut vertices, mut indices)
+    assert !ok
+}
+
+test "native bsp mesh complete compile validates spans" {
+    let vertices: [HaloBspMeshVertex; 2] = [halo_bsp_mesh_vertex_empty(); 2]
+    let indices: [u16; 6] = [0; 6]
+    let surfaces: [u8; 12] = [0; 12]
+    let data: [u8; 64] = [0; 64]
+    // no lightmap data is valid with lightmap_vertex_count == 0
+    assert !halo_bsp_mesh_compile(data, 2, 1, surfaces, 2, 0, 2,
+        mut vertices, mut indices)
+    assert halo_bsp_mesh_compile(data, 2, 0, surfaces, 2, 0, 2,
+        mut vertices, mut indices)
+    assert !halo_bsp_mesh_compile(data, 2, 0, surfaces, 2, 2, 1,
+        mut vertices, mut indices)
+}

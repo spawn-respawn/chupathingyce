@@ -37,7 +37,7 @@ def test_engine_package_depends_on_all_engine_subpackages():
 
 
 def test_native_consumer_keeps_legacy_halo_out_of_runtime():
-    halo = ROOT / "games/halo_blood"
+    halo = ROOT / "source_blood"
 
     def dependencies(folder):
         package = (halo / folder / "package.blood").read_text(encoding="utf-8")
@@ -77,7 +77,7 @@ def test_engine_sources_are_strict_and_include_game_layer_modules():
     ):
         assert expected in sources
     with pytest.raises(ValueError, match="outside engine/"):
-        strict_engine_inputs([Path("engine/core/sort.c"), Path("games/halo/multiplayer/game_engine.blood")])
+        strict_engine_inputs([Path("engine/core/sort.c"), Path("source_blood/game_engine.blood")])
     assert strict_engine_inputs([Path("engine/core/sort.c")]) == [Path("engine/core/sort.c")]
 
 

@@ -15,7 +15,7 @@
 #include "cseries.h"
 #include "tag_files/tag_groups.h"
 #include "effects/contrail_definitions.h"
-#include "../../../games/halo_blood/effects/contrail_definitions_abi.h"
+#include "../../../source_blood/effects/contrail_definitions_abi.h"
 
 #undef memset
 #undef memcpy

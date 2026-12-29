@@ -1,0 +1,27 @@
+namespace chupa.halo
+
+// Random player-name selection policy (port of
+// source/networking/network_game_ui.c). Tag/string-list
+// loading and RNG stay host boundaries; the count/range selection is pure.
+
+pub const NETWORK_GAME_UI_NO_NAME: i32 = -1
+
+// network_game_get_random_player_name: returns the chosen string index, or
+// -1 when the list is absent/empty.
+pub fn network_game_get_random_player_name_index(string_count: i32,
+                                                 random_value: u32)
+    -> i32 {
+    if string_count <= 0 { return NETWORK_GAME_UI_NO_NAME }
+    if string_count == 1 { return 0 }
+    let maximum = string_count - 1
+    let chosen = (random_value % string_count.to_u32()).to_i32()
+    if chosen < maximum { chosen } else { maximum }
+}
+
+test "random player name index respects count" {
+    assert network_game_get_random_player_name_index(0, 123) == -1
+    assert network_game_get_random_player_name_index(1, 123) == 0
+    assert network_game_get_random_player_name_index(4, 0) == 0
+    assert network_game_get_random_player_name_index(4, 3) == 3
+    assert network_game_get_random_player_name_index(4, 5) == 1
+}

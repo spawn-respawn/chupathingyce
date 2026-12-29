@@ -116,13 +116,13 @@ class BloodHaloCatalogTest(unittest.TestCase):
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=30)
 
     def test_bsp_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_BSP', 'games/halo_chupa/bsp_catalog.c',
+        self.compile_and_run('CHUPA_BLOOD_BSP', 'port/linux/game/chupa/bsp_catalog.c',
                              'tools/tests/bsp_catalog_test.c', ['engine/physics/bsp_query.c'])
 
     def test_model_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_MODELS', 'games/halo_chupa/model_catalog.c',
+        self.compile_and_run('CHUPA_BLOOD_MODELS', 'port/linux/game/chupa/model_catalog.c',
                              'tools/tests/model_catalog_test.c')
 
     def test_object_catalog(self):
-        self.compile_and_run('CHUPA_BLOOD_OBJECTS', 'games/halo_chupa/object_catalog.c',
+        self.compile_and_run('CHUPA_BLOOD_OBJECTS', 'port/linux/game/chupa/object_catalog.c',
                              'tools/tests/object_catalog_test.c')

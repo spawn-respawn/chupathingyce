@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../../games/halo_blood/camera/first_person_camera_abi.h"
+#include "../../../source_blood/camera/first_person_camera_abi.h"
 #undef vsnprintf /* Use libc, not the port's formatting shim. */
 #undef fprintf
 

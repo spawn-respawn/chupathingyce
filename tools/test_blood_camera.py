@@ -36,14 +36,14 @@ class BloodCameraTest(unittest.TestCase):
             '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'games/halo',
+            '-I', 'source',
         ]
 
     def test_static_camera_matches_c_reference(self):
         reference = self.root / 'static_camera.o'
         subprocess.run([
             self.cc, *self.flags,
-            '-c', 'games/halo/camera/static_camera.c', '-o', str(reference),
+            '-c', 'source/camera/static_camera.c', '-o', str(reference),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'static-camera-differential'
         subprocess.run([

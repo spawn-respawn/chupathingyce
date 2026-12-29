@@ -27,7 +27,7 @@
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
-#include "../../../games/halo_blood/camera/following_camera_abi.h"
+#include "../../../source_blood/camera/following_camera_abi.h"
 
 #undef memset
 #undef memcpy
@@ -40,7 +40,7 @@
 #include <string.h>
 #include <stdio.h>
 
-/* Private layouts from games/halo/camera/following_camera.c. */
+/* Private layouts from source/camera/following_camera.c. */
 struct following_camera_control
 {
 	short local_player_index;

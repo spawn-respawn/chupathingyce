@@ -1,4 +1,4 @@
-#include "../../games/halo/structures/native_bsp_mesh.h"
+#include "../../source/structures/native_bsp_mesh.h"
 
 #include <assert.h>
 #include <string.h>

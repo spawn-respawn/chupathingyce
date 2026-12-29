@@ -1,0 +1,52 @@
+namespace chupa.halo
+
+// Game-engine dispatch table policy (port of
+// source/game/game_engine_list.c and .h). C stores pointers to
+// engine descriptors; this table gives each slot's engine type so the host
+// can bind its concrete engine dispatch.
+
+pub const GAME_ENGINE_LIST_SIZE: i32 = 9
+
+// index 0 and 7 are unused slots; 6 is Bomb in browser builds or Stub in the
+// Xbox table; 8 is the Shadowrun prototype engine.
+pub fn game_engine_list_entry(index: i32, halo_game_browser: bool) -> i32 {
+    if index == 1 { GAME_ENGINE_CTF }
+    else if index == 2 { GAME_ENGINE_SLAYER }
+    else if index == 3 { GAME_ENGINE_ODDBALL }
+    else if index == 4 { GAME_ENGINE_KING }
+    else if index == 5 { GAME_ENGINE_RACE }
+    else if index == 6 {
+        if halo_game_browser { GAME_ENGINE_BOMB } else { GAME_ENGINE_STUB }
+    } else if index == 8 { GAME_ENGINE_SHADOWRUN }
+    else { GAME_ENGINE_NONE }
+}
+
+pub fn game_engine_list_filled(halo_game_browser: bool) -> [i32; 9] {
+    [
+        GAME_ENGINE_NONE,
+        GAME_ENGINE_CTF,
+        GAME_ENGINE_SLAYER,
+        GAME_ENGINE_ODDBALL,
+        GAME_ENGINE_KING,
+        GAME_ENGINE_RACE,
+        if halo_game_browser { GAME_ENGINE_BOMB } else { GAME_ENGINE_STUB },
+        GAME_ENGINE_NONE,
+        GAME_ENGINE_SHADOWRUN,
+    ]
+}
+
+test "game engine list slot mapping" {
+    let browser = game_engine_list_filled(true)
+    assert browser.len() == 9
+    assert browser[0] == GAME_ENGINE_NONE
+    assert browser[1] == GAME_ENGINE_CTF
+    assert browser[2] == GAME_ENGINE_SLAYER
+    assert browser[3] == GAME_ENGINE_ODDBALL
+    assert browser[4] == GAME_ENGINE_KING
+    assert browser[5] == GAME_ENGINE_RACE
+    assert browser[6] == GAME_ENGINE_BOMB
+    assert browser[7] == GAME_ENGINE_NONE
+    assert browser[8] == GAME_ENGINE_SHADOWRUN
+    assert game_engine_list_entry(6, false) == GAME_ENGINE_STUB
+    assert game_engine_list_entry(9, true) == GAME_ENGINE_NONE
+}

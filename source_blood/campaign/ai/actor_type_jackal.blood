@@ -1,0 +1,73 @@
+namespace chupa.halo
+
+// Halo campaign jackal actor-type decision policy (port of
+// source/ai/actor_type_jackal.c). The type's tag definition row
+// and its decide_action pre-transition plan are pure here; action handlers
+// live in actions.blood and actors.blood.
+
+pub const AI_TYPE_JACKAL_DEFINITION: AiActorTypeDefinitionRecord = AI_ACTOR_TYPE_JACKAL_DEFINITION
+
+pub fn ai_type_jackal_decision_plan() -> AiTypeDecisionPlan {
+    AiTypeDecisionPlan {
+        surprise_level: 1,
+        surprise_enabled: true,
+        panic: false,
+        berserk: true,
+        combat: true,
+        vehicle_entry: false,
+        vehicle_exit: false,
+        grenade: false,
+        danger_avoidance: true,
+        active_cover_seeking: true,
+        evasion: true,
+    }
+}
+
+pub const AI_TYPE_JACKAL_SURPRISE_LEVEL: i32 = 1
+pub const AI_TYPE_JACKAL_PANIC_TRANSITION: i32 = 4
+pub const AI_TYPE_JACKAL_GUARD_COWER_TICKS: i32 = 30
+
+// Same shield-driven cower transition as elite (see actor_type_elite.c).
+pub fn ai_type_jackal_cower_from_shield(cower: bool, cower_panicked: bool,
+                                        cower_from_retreat: bool,
+                                        combat_status: i32, shield_vitality: f32,
+                                        shield_fraction_emerge_attack: f32,
+                                        shield_fraction_emerge_pursue: f32)
+    -> (bool, i32) {
+    let mut_cower = cower
+    let mut_ticks = 0
+    if cower && !cower_panicked && !cower_from_retreat {
+        let fraction = if combat_status >= 4 {
+            shield_fraction_emerge_attack
+        } else {
+            shield_fraction_emerge_pursue
+        }
+        if shield_vitality < fraction {
+            mut_cower = true
+            mut_ticks = AI_TYPE_JACKAL_GUARD_COWER_TICKS
+        } else {
+            mut_cower = false
+            mut_ticks = 0
+        }
+    }
+    (mut_cower, mut_ticks)
+}
+
+test "actor type jackal decision plan" {
+    assert ai_actor_type_definition_name(AI_TYPE_JACKAL_DEFINITION) == "jackal"
+    let plan = ai_type_jackal_decision_plan()
+    assert plan.combat
+    assert plan.surprise_enabled == true
+    if plan.surprise_enabled { assert plan.surprise_level > 0 }
+    assert plan.panic == false
+    assert plan.berserk == true
+    assert plan.vehicle_entry == false
+    assert plan.grenade == false
+    assert plan.danger_avoidance == true
+    assert plan.active_cover_seeking == true
+    let low = ai_type_jackal_cower_from_shield(true, false, false, 4, 0.1, 0.4, 0.25)
+    assert low.0 && low.1 == 30
+    let retreat = ai_type_jackal_cower_from_shield(true, false, true, 4, 0.0, 0.4, 0.25)
+    assert retreat.0 && retreat.1 == 0
+    assert !ai_type_jackal_cower_from_shield(true, false, false, 1, 0.5, 0.4, 0.25).0
+}

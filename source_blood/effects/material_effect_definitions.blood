@@ -1,0 +1,129 @@
+namespace chupa.halo
+
+// Material effect and material definition constants/structures (port of
+// source/effects/material_effect_definitions.h and
+// material_effect_definitions.c). Tag reference contents remain host-owned,
+// so tag references are represented by their resolved tag indices.
+
+pub const MATERIAL_EFFECT_DEF_TAG: u32 = 0x666f6f74
+
+pub const MATERIAL_EFFECT_DEF_MATERIAL_SIZE: u32 = 0x30
+pub const MATERIAL_EFFECT_DEF_MATERIAL_EFFECT_OFFSET: u32 = 0x00
+pub const MATERIAL_EFFECT_DEF_MATERIAL_SOUND_OFFSET: u32 = 0x10
+pub const MATERIAL_EFFECT_DEF_MATERIAL_EFFECT_SIZE: u32 = 0x1C
+pub const MATERIAL_EFFECT_DEF_MATERIAL_EFFECT_MATERIALS_OFFSET: u32 = 0x00
+pub const MATERIAL_EFFECT_DEF_DEFINITION_EFFECTS_OFFSET: u32 = 0x00
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectMaterial {
+    effect_index: i32,
+    sound_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffect {
+    material_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectsDefinition {
+    effect_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BreakableSurfaceDefinition {
+    maximum_vitality: f32,
+    flags: u32,
+    effect_index: i32,
+    sound_index: i32,
+    particle_effect_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialDefinition {
+    flags: u32,
+    biped_flags: u32,
+    biped_maximum_acceleration: f32,
+    biped_slip_angle: f32,
+    biped_slow_angle: f32,
+    physics_ground_friction_scale: f32,
+    physics_ground_friction_normal_k1_scale: f32,
+    physics_ground_friction_normal_k0_scale: f32,
+    physics_ground_depth_scale: f32,
+    physics_ground_damp_fraction_scale: f32,
+    breakable_surface: BreakableSurfaceDefinition,
+    melee_hit_sound_index: i32,
+}
+
+pub fn material_effect_material_new() -> MaterialEffectMaterial {
+    MaterialEffectMaterial { effect_index: -1, sound_index: -1 }
+}
+
+pub fn material_effect_new() -> MaterialEffect {
+    MaterialEffect { material_count: 0 }
+}
+
+pub fn material_effects_definition_new() -> MaterialEffectsDefinition {
+    MaterialEffectsDefinition { effect_count: 0 }
+}
+
+pub fn breakable_surface_definition_new() -> BreakableSurfaceDefinition {
+    BreakableSurfaceDefinition {
+        maximum_vitality: 0.0, flags: 0, effect_index: -1,
+        sound_index: -1, particle_effect_count: 0,
+    }
+}
+
+pub fn material_definition_new() -> MaterialDefinition {
+    MaterialDefinition {
+        flags: 0, biped_flags: 0, biped_maximum_acceleration: 0.0,
+        biped_slip_angle: 0.0, biped_slow_angle: 0.0,
+        physics_ground_friction_scale: 1.0,
+        physics_ground_friction_normal_k1_scale: 1.0,
+        physics_ground_friction_normal_k0_scale: 1.0,
+        physics_ground_depth_scale: 1.0,
+        physics_ground_damp_fraction_scale: 1.0,
+        breakable_surface: breakable_surface_definition_new(),
+        melee_hit_sound_index: -1,
+    }
+}
+
+pub fn material_effect_tag_reference_present(index: i32) -> bool {
+    index != -1
+}
+
+pub fn material_effect_definition_effect_valid(effect_index: i32,
+                                               effect_count: i32) -> bool {
+    effect_index >= 0 && effect_index < effect_count
+}
+
+pub fn material_effect_material_index_valid(material_index: i32,
+                                            material_count: i32) -> bool {
+    material_index >= 0 && material_index < material_count
+}
+
+pub fn material_definition_breakable_surface_present(
+    definition: MaterialDefinition) -> bool {
+    definition.breakable_surface.maximum_vitality > 0.0 ||
+        material_effect_tag_reference_present(
+            definition.breakable_surface.effect_index) ||
+        material_effect_tag_reference_present(
+            definition.breakable_surface.sound_index)
+}
+
+test "material effect definitions defaults and reference checks" {
+    assert MATERIAL_EFFECT_DEF_TAG == 0x666f6f74
+    assert MATERIAL_EFFECT_DEF_MATERIAL_SIZE == 0x30
+    assert MATERIAL_EFFECT_DEF_MATERIAL_EFFECT_SIZE == 0x1C
+    let material = material_effect_material_new()
+    assert material.effect_index == -1 && material.sound_index == -1
+    assert !material_effect_tag_reference_present(material.effect_index)
+    assert material_effect_definition_effect_valid(0, 1)
+    assert !material_effect_definition_effect_valid(1, 1)
+    assert material_effect_material_index_valid(3, 4)
+    assert !material_effect_material_index_valid(-1, 4)
+    let definition = material_definition_new()
+    assert !material_definition_breakable_surface_present(definition)
+    definition.breakable_surface.maximum_vitality = 50.0
+    assert material_definition_breakable_surface_present(definition)
+}

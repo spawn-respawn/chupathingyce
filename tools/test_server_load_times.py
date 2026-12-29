@@ -2,7 +2,7 @@
 map, from the start sent to the machines, then the whole wait and which
 machine the others waited for (the server itself when it took longest), and
 a machine left out of the game for still loading
-(games/halo/multiplayer/networking/network_server_manager.c, network_game_server_load_times_*).
+(source/networking/network_server_manager.c, network_game_server_load_times_*).
 Only a dedicated server times them, and nothing is sent between machines.
 
 The functions are taken from the game's source and compiled with stand-ins

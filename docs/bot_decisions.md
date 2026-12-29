@@ -1,7 +1,7 @@
 # Bot decisions: Halo Infinite's design in Halo CE
 
 This documents the design of the offline multiplayer bots in
-`games/halo/features/bots/`, built with `configure.py --bots`. It follows Brie
+`source/features/bots/`, built with `configure.py --bots`. It follows Brie
 Chin-Deyerle's GDC 2022 talk *Thinking Like Players: How Halo Infinite's Bots
 Make Decisions* (slides in `Thinking_Like_Players_Markdown_and_Images/`), mapped
 onto this code base. Halo Infinite keeps its game-mode rules and its utility

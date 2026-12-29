@@ -21,11 +21,11 @@ class ResourceCatalogs(unittest.TestCase):
     def check_catalog(self, kind):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp)/'catalog'
-            directory = 'games/halo/assets/media/v5' if kind in ('bitmap', 'sample') else 'games/halo_chupa'
+            directory = 'source_blood/assets/media/v5' if kind in ('bitmap', 'sample') else 'source_blood/halo_chupa'
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                             f'tools/tests/{kind}_catalog_test.c', f'{directory}/{kind}_catalog.c',
                             'engine/assets/asset_source.c',
-                            *(['games/halo/assets/media/media_catalog.c'] if kind in ('bitmap', 'sample') else []),
+                            *(['port/linux/game/media_catalog.c'] if kind in ('bitmap', 'sample') else []),
                             *(['engine/physics/bsp_query.c', '-lm'] if kind == 'bsp' else []),
                             '-o', binary], cwd=ROOT, check=True, timeout=30)
             subprocess.run([binary], check=True, timeout=10)

@@ -392,7 +392,7 @@ def test_opence_wire_rules(tmp_path):
     source.write_text(PROGRAM)
     binary = tmp_path / "opence_wire_test"
     subprocess.run([compiler(), "-std=c11", "-Wall", "-Werror", "-I", str(ROOT), "-I", str(ROOT / "port/linux/game"),
-                    str(source), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
+                    str(source), str(ROOT / "port/linux/game/network_rules.c"),
                     str(ROOT / "source/networking/opence_wire.c"), "-o", str(binary)], check=True)
     result = subprocess.run([str(binary)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
@@ -424,7 +424,7 @@ def test_every_host_reads_feature_bits():
                            game, re.S).group(1)
     assert "opence_wire_host_needs_now(global_network_game_server_get()) != 0" in advertised
     assert "opence_wire_host_reads_features" not in advertised
-    handler = read("games/halo/multiplayer/networking/network_server_message_handler.c")
+    handler = read("source/networking/network_server_message_handler.c")
     assert re.search(r"HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG\s*\|\s*\(byte\)opence_wire_advertised_flags\("
                      r"opence_wire_host_reads_features\(\),\s*opence_wire_host_lobby_status\(\)\s*\|\|\s*"
                      r"opence_wire_host_answers_previews\(\)\)", handler)
@@ -433,7 +433,7 @@ def test_every_host_reads_feature_bits():
 def test_hosts_answer_roster_previews():
     """a host answers OpenCE's roster preview (126) of its game under way,
     and says 0x10 then; a client takes the host's page (127) from datagrams"""
-    handler = read("games/halo/multiplayer/networking/network_server_message_handler.c")
+    handler = read("source/networking/network_server_message_handler.c")
     assert re.search(r"case OPENCE_WIRE_PREVIEW_REQUEST:\s*opence_wire_preview_answer\(server, source_address, message,",
                      handler)
     game = read("source/networking/opence_wire_game.c")
@@ -443,7 +443,7 @@ def test_hosts_answer_roster_previews():
     for check in ("network_game_server_accepts_late_joins(server)", "source->port != NETWORK_GAME_CLIENT_PORT",
                   "transport_is_nonce(request.nonce", "opence_wire_preview_allowed("):
         assert check in answer, check
-    client = read("games/halo/multiplayer/networking/network_client_message_handler.c")
+    client = read("source/networking/network_client_message_handler.c")
     assert re.search(r"== OPENCE_WIRE_PREVIEW_REPLY\)\s*\{\s*opence_wire_preview_receive\(", client)
 
 
@@ -456,13 +456,13 @@ def test_only_operators_turn_hosting_on():
         for path in (ROOT / folder).rglob("*.c"):
             if re.search(r"opence_wire_host_configure\(\s*(?!int)\S", path.read_text(encoding="latin-1")):
                 callers.append(str(path.relative_to(ROOT)))
-    assert sorted(callers) == ["games/halo/multiplayer/native/network_test.c", "port/linux/host/dedicated.c",
+    assert sorted(callers) == ["port/linux/game/network_test.c", "port/linux/host/dedicated.c",
                                "port/linux/host/server_admin.c"], callers
     game = read("source/networking/opence_wire_game.c")
     rule = re.search(r"int opence_wire_host_round_rule\(.*?\n\}", game, re.S).group(0)
     assert "if (!opence_wire_host.hosts_rules)\n\t\treturn 0;" in rule
     # the round bit is written at round start alone, before the settings go out
-    manager = read("games/halo/multiplayer/networking/network_server_manager.c")
+    manager = read("source/networking/network_server_manager.c")
     sets = [m.start() for m in re.finditer(r"SET_FLAG\([^;]*_network_game_cooperative_enemy_vehicle_entry_bit", manager)]
     assert len(sets) == 1
     start = manager.index("boolean network_game_server_start_network_game(")
@@ -473,7 +473,7 @@ def test_only_operators_turn_hosting_on():
 def test_seat_rule_is_wired():
     """units.c's seat check asks the compatibility wire, only for the enemy
     refusal"""
-    units = read("games/halo/gameplay/units/units.c")
+    units = read("source/units/units.c")
     check = units[units.index("boolean unit_can_enter_seat("):]
     check = check[:check.index("\n}\n")]
     assert "game_team_is_enemy(" in check
@@ -490,7 +490,7 @@ def test_seat_rule_is_wired():
 
 def test_client_word_goes_through_the_wire():
     """the client's join request takes its word from the compatibility wire"""
-    client = read("games/halo/multiplayer/networking/network_client_manager.c")
+    client = read("source/networking/network_client_manager.c")
     assert re.search(r"opence_wire_join_word\(version, network_game_client_joined_flags_known,", client)
     assert "network_rules_join_request_tail_word(version, word, tail," in client
 
@@ -499,7 +499,7 @@ def test_king_reader_takes_the_hills_block():
     """the King state reader (and its byte swap) take an OpenCE host's state
     with the block of hills past it, reading the plain part as before; our
     host writes the plain state alone"""
-    king = read("games/halo/multiplayer/game_engine_king.c")
+    king = read("source/game/game_engine_king.c")
     reader = king[king.index("boolean game_engine_king_read_network_state("):]
     reader = reader[:reader.index("\n}\n")]
     assert "king_network_state_plain_size(buffer, size)" in reader
@@ -515,7 +515,7 @@ def test_king_reader_takes_the_hills_block():
 def test_shield_look_reaches_its_reader():
     """a host's 113 goes to the reader before the unknown-kind path, and
     each new game starts from 'not allowed'"""
-    source = read("games/halo/multiplayer/native/network_distributed.c")
+    source = read("port/linux/game/network_distributed.c")
     look = source.index("if (header.type == NETWORK_RULES_SHIELD_LOOK_KIND)")
     unknown = source.index("if (!distributed_kind_known(header.type))")
     assert look < unknown

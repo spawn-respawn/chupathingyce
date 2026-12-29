@@ -1,0 +1,394 @@
+namespace chupa.halo
+
+// Converted-world viewer sound policy (port of
+// source/main/preview/sound.c and sound.h). Cue names, XAD1 header and
+// block-layout validation, gain calculation, loop top-up threshold and
+// music-consumption checks are pure. SDL audio device/stream ownership and
+// ADPCM block expansion through the engine decoder stay host adapters.
+
+pub const PREVIEW_SOUND_MENU_CURSOR: u32 = 0
+pub const PREVIEW_SOUND_MENU_ACCEPT: u32 = 1
+pub const PREVIEW_SOUND_MENU_BACK: u32 = 2
+pub const PREVIEW_SOUND_MENU_ERROR: u32 = 3
+pub const PREVIEW_SOUND_TITLE_INTRO: u32 = 4
+pub const PREVIEW_SOUND_TITLE_MUSIC: u32 = 5
+pub const PREVIEW_SOUND_GAME_PICKUP: u32 = 6
+pub const PREVIEW_SOUND_GAME_SHOT: u32 = 7
+pub const PREVIEW_SOUND_GAME_HIT: u32 = 8
+pub const PREVIEW_SOUND_GAME_EMPTY: u32 = 9
+pub const PREVIEW_SOUND_CUE_COUNT: u32 = 10
+
+pub const PREVIEW_SOUND_CUE_FILES: [str; 10] = [
+    "cursor", "accept", "back", "error", "intro", "music",
+    "pickup", "shot", "hit", "empty",
+]
+
+pub const PREVIEW_SOUND_XAD_MAGIC: [u8; 4] = [88, 65, 68, 49] // XAD1
+pub const PREVIEW_SOUND_XAD_HEADER_BYTES: u32 = 12
+pub const PREVIEW_SOUND_MAX_DATA_BYTES: u32 = 16 * 1024 * 1024
+pub const PREVIEW_SOUND_XBOX_BYTES_PER_CHANNEL: u32 = 36
+pub const PREVIEW_SOUND_XBOX_FRAMES_PER_BLOCK: u32 = 64
+pub const PREVIEW_SOUND_RATE_22050: u32 = 22050
+pub const PREVIEW_SOUND_RATE_44100: u32 = 44100
+pub const PREVIEW_SOUND_LOOP_QUEUE_FRAMES: i32 = 44100
+pub const PREVIEW_SOUND_PCM_BYTES_PER_SAMPLE: u32 = 2
+
+pub const PREVIEW_SOUND_ERROR_NONE: u32 = 0
+pub const PREVIEW_SOUND_ERROR_SIZE: u32 = 1
+pub const PREVIEW_SOUND_ERROR_MAGIC: u32 = 2
+pub const PREVIEW_SOUND_ERROR_CHANNELS: u32 = 3
+pub const PREVIEW_SOUND_ERROR_RATE: u32 = 4
+pub const PREVIEW_SOUND_ERROR_ALIGNMENT: u32 = 5
+pub const PREVIEW_SOUND_ERROR_EMPTY: u32 = 6
+
+@derive(Copy)
+pub struct PreviewSoundDecode {
+    ok: bool,
+    error: u32,
+    rate: u32,
+    channels: u32,
+    stride: u32,
+    block_count: u32,
+    samples_per_block: u32,
+    pcm_bytes: u32,
+}
+
+fn preview_sound_read_u32le(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn preview_sound_bytes_eq(data: [u8], at: u64, expected: [u8]) -> bool {
+    if at + expected.len() > data.len() { return false }
+    let index: u64 = 0
+    while index < expected.len() {
+        if data[at + index] != expected[index] { return false }
+        index += 1
+    }
+    true
+}
+
+fn preview_sound_decode_empty(error: u32) -> PreviewSoundDecode {
+    PreviewSoundDecode {
+        ok: false, error: error, rate: 0, channels: 0, stride: 0,
+        block_count: 0, samples_per_block: 0, pcm_bytes: 0,
+    }
+}
+
+pub fn preview_sound_cue_file(cue: u32) -> str {
+    if cue < PREVIEW_SOUND_CUE_COUNT {
+        PREVIEW_SOUND_CUE_FILES[cue.to_u64()]
+    } else {
+        ""
+    }
+}
+
+pub fn preview_sound_cue_is_music(cue: u32) -> bool {
+    cue == PREVIEW_SOUND_TITLE_INTRO || cue == PREVIEW_SOUND_TITLE_MUSIC
+}
+
+// sound.c's decode() validation: XAD1 header, 22050/44100 Hz, 1 or 2
+// channels, whole 36-byte-per-channel Xbox IMA ADPCM blocks, at least one.
+pub fn preview_sound_decode_header(data: [u8]) -> PreviewSoundDecode {
+    if data.len() < PREVIEW_SOUND_XAD_HEADER_BYTES.to_u64() ||
+        data.len() > PREVIEW_SOUND_MAX_DATA_BYTES.to_u64() {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_SIZE)
+    }
+    if !preview_sound_bytes_eq(data, 0, PREVIEW_SOUND_XAD_MAGIC) {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_MAGIC)
+    }
+    let rate = preview_sound_read_u32le(data, 4)
+    let channels = preview_sound_read_u32le(data, 8)
+    if channels != 1 && channels != 2 {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_CHANNELS)
+    }
+    if rate != PREVIEW_SOUND_RATE_22050 && rate != PREVIEW_SOUND_RATE_44100 {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_RATE)
+    }
+    let stride = channels * PREVIEW_SOUND_XBOX_BYTES_PER_CHANNEL
+    let samples = channels * PREVIEW_SOUND_XBOX_FRAMES_PER_BLOCK
+    let payload = data.len() - PREVIEW_SOUND_XAD_HEADER_BYTES.to_u64()
+    let block_count = payload / stride.to_u64()
+    if block_count == 0 {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_EMPTY)
+    }
+    if payload % stride.to_u64() != 0 {
+        return preview_sound_decode_empty(PREVIEW_SOUND_ERROR_ALIGNMENT)
+    }
+    let pcm_bytes = block_count * samples.to_u64() *
+        PREVIEW_SOUND_PCM_BYTES_PER_SAMPLE.to_u64()
+    PreviewSoundDecode {
+        ok: true,
+        error: PREVIEW_SOUND_ERROR_NONE,
+        rate: rate,
+        channels: channels,
+        stride: stride,
+        block_count: block_count.to_u32(),
+        samples_per_block: samples,
+        pcm_bytes: pcm_bytes.to_u32(),
+    }
+}
+
+pub fn preview_sound_block_source_offset(block_index: u32, stride: u32) -> u32 {
+    PREVIEW_SOUND_XAD_HEADER_BYTES + block_index * stride
+}
+
+pub fn preview_sound_block_pcm_offset(block_index: u32,
+                                      samples_per_block: u32) -> u32 {
+    block_index * samples_per_block
+}
+
+// sound.c's open loop range: menu cues load [MENU_CURSOR, GAME_PICKUP),
+// game cues load [GAME_PICKUP, CUE_COUNT).
+pub fn preview_sound_open_range(menu: bool) -> (u32, u32) {
+    if menu {
+        (PREVIEW_SOUND_MENU_CURSOR, PREVIEW_SOUND_GAME_PICKUP)
+    } else {
+        (PREVIEW_SOUND_GAME_PICKUP, PREVIEW_SOUND_CUE_COUNT)
+    }
+}
+
+// Cue stream gain: master * music for title cues, master * effects else.
+pub fn preview_sound_cue_gain(cue: u32, master: f32, music: f32,
+                              effects: f32) -> f32 {
+    let channel = if preview_sound_cue_is_music(cue) { music } else { effects }
+    master * channel
+}
+
+pub fn preview_sound_menu_open_gain(master: f32, music: f32) -> f32 {
+    master * music
+}
+
+pub fn preview_sound_should_loop_topup(queued_frames: i32) -> bool {
+    queued_frames < PREVIEW_SOUND_LOOP_QUEUE_FRAMES
+}
+
+// PCM peak across decoded 16-bit samples; -32768 peaks at 32768.
+pub fn preview_sound_pcm_peak(samples: [i16]) -> i32 {
+    let peak: i32 = 0
+    let index: u64 = 0
+    while index < samples.len() {
+        let level = samples[index].to_i32()
+        let magnitude = if level < 0 { -level } else { level }
+        if magnitude > peak { peak = magnitude }
+        index += 1
+    }
+    peak
+}
+
+pub fn preview_sound_music_consumed(peak: i32, queued_before: i32,
+                                    queued_after: i32) -> bool {
+    peak > 0 && queued_after >= 0 && queued_after < queued_before
+}
+
+pub fn preview_sound_consumed_frames(queued_before: i32,
+                                     queued_after: i32) -> i32 {
+    (queued_before - queued_after) / 4
+}
+
+fn preview_sound_append(mut out: [u8], at: u64, bytes: [u8],
+                        length: u64) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < length && mut_at + 1 < out.len() {
+        out[mut_at] = bytes[index]
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn preview_sound_append_str(mut out: [u8], at: u64, text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        out[mut_at] = text.byte(index)
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+// sound_open's path format: "%s/frontend/%s.xad".
+pub fn preview_sound_cue_path(directory: [u8], cue: u32,
+                              mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    if cue >= PREVIEW_SOUND_CUE_COUNT { return 0 }
+    let length = directory.len()
+    let mut_at = preview_sound_append(mut out, 0, directory, length)
+    mut_at = preview_sound_append_str(mut out, mut_at, "/frontend/")
+    mut_at = preview_sound_append_str(mut out, mut_at,
+        PREVIEW_SOUND_CUE_FILES[cue.to_u64()])
+    mut_at = preview_sound_append_str(mut out, mut_at, ".xad")
+    if out.len() > 0 && mut_at < out.len() { out[mut_at] = 0 }
+    mut_at.to_u32()
+}
+
+test "preview sound accepts xad1 mono and stereo blocks" {
+    let mono: [u8; 48] = [88, 65, 68, 49, 34, 86, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let decoded = preview_sound_decode_header(mono)
+    assert decoded.ok && decoded.error == PREVIEW_SOUND_ERROR_NONE
+    assert decoded.rate == 22050 && decoded.channels == 1
+    assert decoded.stride == 36 && decoded.block_count == 1
+    assert decoded.samples_per_block == 64 && decoded.pcm_bytes == 128
+
+    let stereo: [u8; 84] = [88, 65, 68, 49, 68, 172, 0, 0, 2, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0]
+    let stereo_decoded = preview_sound_decode_header(stereo)
+    assert stereo_decoded.ok && stereo_decoded.rate == 44100
+    assert stereo_decoded.channels == 2 && stereo_decoded.stride == 72
+    assert stereo_decoded.block_count == 1
+    assert stereo_decoded.samples_per_block == 128
+    assert stereo_decoded.pcm_bytes == 256
+    assert preview_sound_block_source_offset(1, 36) == 48
+    assert preview_sound_block_pcm_offset(2, 64) == 128
+}
+
+test "preview sound rejects malformed xad1 headers" {
+    let short: [u8; 11] = [0; 11]
+    assert preview_sound_decode_header(short).error == PREVIEW_SOUND_ERROR_SIZE
+    let bad_magic: [u8; 48] = [88, 65, 68, 50, 0, 0, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert preview_sound_decode_header(bad_magic).error == PREVIEW_SOUND_ERROR_MAGIC
+    let bad_channels: [u8; 48] = [88, 65, 68, 49, 34, 86, 0, 0, 3, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert preview_sound_decode_header(bad_channels).error == PREVIEW_SOUND_ERROR_CHANNELS
+    let bad_rate: [u8; 48] = [88, 65, 68, 49, 128, 187, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert preview_sound_decode_header(bad_rate).error == PREVIEW_SOUND_ERROR_RATE
+    let empty: [u8; 12] = [88, 65, 68, 49, 34, 86, 0, 0, 1, 0, 0, 0]
+    assert preview_sound_decode_header(empty).error == PREVIEW_SOUND_ERROR_EMPTY
+    let partial: [u8; 49] = [88, 65, 68, 49, 34, 86, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert preview_sound_decode_header(partial).error == PREVIEW_SOUND_ERROR_ALIGNMENT
+}
+
+test "preview sound cues gains ranges and paths" {
+    assert preview_sound_cue_file(PREVIEW_SOUND_TITLE_INTRO) == "intro"
+    assert preview_sound_cue_file(PREVIEW_SOUND_GAME_EMPTY) == "empty"
+    assert preview_sound_cue_file(PREVIEW_SOUND_CUE_COUNT) == ""
+    assert preview_sound_cue_is_music(PREVIEW_SOUND_TITLE_MUSIC)
+    assert preview_sound_cue_is_music(PREVIEW_SOUND_TITLE_INTRO)
+    assert !preview_sound_cue_is_music(PREVIEW_SOUND_GAME_SHOT)
+    assert preview_sound_cue_gain(PREVIEW_SOUND_TITLE_MUSIC, 0.5, 0.8, 0.4) == 0.4
+    assert preview_sound_cue_gain(PREVIEW_SOUND_GAME_SHOT, 0.5, 0.8, 0.4) == 0.2
+    assert preview_sound_menu_open_gain(0.5, 0.8) == 0.4
+    let menu_range = preview_sound_open_range(true)
+    assert menu_range.0 == 0 && menu_range.1 == 6
+    let game_range = preview_sound_open_range(false)
+    assert game_range.0 == 6 && game_range.1 == 10
+    assert preview_sound_should_loop_topup(44099)
+    assert !preview_sound_should_loop_topup(44100)
+    let path: [u8; 64] = [0; 64]
+    let root = b"assets"
+    assert preview_sound_cue_path(root, PREVIEW_SOUND_GAME_SHOT, mut path) == 24
+    assert path[6] == 47 && path[7] == 102 && path[16] == 115 &&
+        path[20] == 46 && path[23] == 100
+}
+
+test "preview sound pcm peak and consumption" {
+    let quiet: [i16; 4] = [0, 10, -20, 5]
+    assert preview_sound_pcm_peak(quiet) == 20
+    let loud: [i16; 2] = [-32768, 100]
+    assert preview_sound_pcm_peak(loud) == 32768
+    let empty: [i16; 0] = []
+    assert preview_sound_pcm_peak(empty) == 0
+    assert preview_sound_music_consumed(1, 100, 60)
+    assert !preview_sound_music_consumed(0, 100, 60)
+    assert !preview_sound_music_consumed(1, 100, 100)
+    assert !preview_sound_music_consumed(1, 100, -1)
+    assert preview_sound_consumed_frames(100, 60) == 10
+}
+
+// ---------- remaining sound.c playback and open policy ----------
+
+pub fn preview_sound_play_attempt(stream_present: bool) -> bool {
+    stream_present
+}
+
+// sound_update's loop top-up gate: intro stream present and fewer than
+// 44100 queued frames (the host queues the loop clip).
+pub fn preview_sound_loop_topup_needed(intro_present: bool,
+                                       queued_frames: i32) -> bool {
+    intro_present && queued_frames < PREVIEW_SOUND_LOOP_QUEUE_FRAMES
+}
+
+pub fn preview_sound_update_requires_device(device_present: bool) -> bool {
+    device_present
+}
+
+// sound_check_music's 100 polls 10 ms apart; requires non-silent PCM and a
+// smaller queued count than before.
+pub fn preview_sound_music_check_attempts() -> u32 {
+    100
+}
+
+pub fn preview_sound_music_check_interval_ms() -> u32 {
+    10
+}
+
+pub fn preview_sound_music_check_device_ok(intro_present: bool,
+                                           queued_before: i32) -> bool {
+    intro_present && queued_before >= 0
+}
+
+pub fn preview_sound_music_check_frames(before: i32, after: i32) -> i32 {
+    (before - after) / 4
+}
+
+// sound_open's path snprintf guard: n > 0 && (size_t)n < sizeof(path).
+pub fn preview_sound_path_fits(path_length: u32, buffer_size: u32) -> bool {
+    path_length > 0 && path_length < buffer_size
+}
+
+// sound_open's final result: every cue in range decodes; menu mode also
+// requires a positive queued count after playing the intro cue.
+pub fn preview_sound_open_plan_ok(device_open: bool, cues_decoded: bool,
+                                  menu: bool, queued_after_play: i32)
+                                  -> bool {
+    if !device_open || !cues_decoded { return false }
+    if menu && queued_after_play <= 0 { return false }
+    true
+}
+
+pub fn preview_sound_menu_open_queued_ok(queued_after_play: i32) -> bool {
+    queued_after_play > 0
+}
+
+test "preview sound playback loop and open gating" {
+    assert preview_sound_play_attempt(true)
+    assert !preview_sound_play_attempt(false)
+    assert preview_sound_loop_topup_needed(true, 0)
+    assert preview_sound_loop_topup_needed(true, 44099)
+    assert !preview_sound_loop_topup_needed(true, 44100)
+    assert !preview_sound_loop_topup_needed(false, 0)
+    assert preview_sound_update_requires_device(true)
+    assert !preview_sound_update_requires_device(false)
+    assert preview_sound_music_check_attempts() == 100
+    assert preview_sound_music_check_interval_ms() == 10
+    assert preview_sound_music_check_device_ok(true, 100)
+    assert !preview_sound_music_check_device_ok(false, 100)
+    assert !preview_sound_music_check_device_ok(true, -1)
+    assert preview_sound_music_check_frames(100, 60) == 10
+    assert preview_sound_path_fits(20, 4096)
+    assert !preview_sound_path_fits(0, 4096)
+    assert !preview_sound_path_fits(4096, 4096)
+    assert preview_sound_open_plan_ok(true, true, true, 1000)
+    assert !preview_sound_open_plan_ok(true, true, true, 0)
+    assert preview_sound_open_plan_ok(true, true, false, 0)
+    assert !preview_sound_open_plan_ok(false, true, false, 0)
+    assert !preview_sound_open_plan_ok(true, false, false, 0)
+    assert preview_sound_menu_open_queued_ok(1)
+    assert !preview_sound_menu_open_queued_ok(0)
+}

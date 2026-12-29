@@ -1,0 +1,799 @@
+namespace chupa.halo
+
+// Halo campaign script scenario-definition policy (port of
+// source/hs/hs_scenario_definitions.c and .h). Script type
+// values, raw script/global/reference/source/syntax-node layouts, HS_SLOT
+// sub-slot value access, tag field/block/data definitions and the tag-data
+// byte-swap definitions and walker are pure here. Tag-cache lookup, big-endian
+// host selection and block/data storage resizing stay with the host adapter.
+
+// hs_scenario_definitions.h script type enumeration.
+pub const HS_SCENARIO_SCRIPT_STARTUP: i32 = 0
+pub const HS_SCENARIO_SCRIPT_DORMANT: i32 = 1
+pub const HS_SCENARIO_SCRIPT_CONTINUOUS: i32 = 2
+pub const HS_SCENARIO_SCRIPT_STATIC: i32 = 3
+pub const HS_SCENARIO_SCRIPT_STUB: i32 = 4
+pub const HS_SCENARIO_SCRIPT_TYPE_COUNT: i32 = 5
+
+pub const HS_SCENARIO_SCRIPT_TYPE_NAMES: [str; 5] = [
+    "startup", "dormant", "continuous", "static", "stub",
+]
+
+// hs.h enum hs_type count and hs_scenario_definitions.c enum table counts.
+pub const HS_SCENARIO_TYPE_ENUM_COUNT: i32 = 49
+pub const HS_SCENARIO_SCRIPT_TYPE_ENUM_COUNT: i32 = 5
+
+// hs_scenario_definitions.c tag schema constants (tag_field_type values used
+// by the tables below).
+pub const HS_SCENARIO_TAG_FIELD_STRING: i16 = 0
+pub const HS_SCENARIO_TAG_FIELD_LONG_INTEGER: i16 = 3
+pub const HS_SCENARIO_TAG_FIELD_ENUM: i16 = 6
+pub const HS_SCENARIO_TAG_FIELD_TAG_REFERENCE: i16 = 33
+pub const HS_SCENARIO_TAG_FIELD_DATA: i16 = 37
+pub const HS_SCENARIO_TAG_FIELD_PAD: i16 = 40
+pub const HS_SCENARIO_TAG_FIELD_TERMINATOR: i16 = 44
+
+// Which enum definition a tag_field enum descriptor points at.
+pub const HS_SCENARIO_FIELD_ENUM_NONE: i16 = 0
+pub const HS_SCENARIO_FIELD_ENUM_SCRIPT_TYPES: i16 = 1
+pub const HS_SCENARIO_FIELD_ENUM_TYPES: i16 = 2
+
+// hs_reference_group_tags = { 0, NONE, 0 }.
+pub const HS_SCENARIO_REFERENCE_GROUP_TAGS: [u32; 3] = [
+    0, 0xffffffff, 0,
+]
+
+// hs_scenarios block/data limits.
+pub const HS_SCENARIO_SCRIPT_NAME_BYTES: i32 = 32
+pub const HS_SCENARIO_SCRIPT_BYTES: i32 = 92
+pub const HS_SCENARIO_GLOBAL_BYTES: i32 = 92
+pub const HS_SCENARIO_REFERENCE_BYTES: i32 = 40
+pub const HS_SCENARIO_SOURCE_FILE_BYTES: i32 = 52
+pub const HS_SCENARIO_TAG_DATA_BYTES: i32 = 20
+pub const HS_SCENARIO_TAG_REFERENCE_BYTES: i32 = 16
+pub const HS_SCENARIO_DATA_ARRAY_BYTES: i32 = 56
+pub const HS_SCENARIO_SYNTAX_NODE_BYTES: i32 = 20
+
+pub const HS_SCENARIO_SCRIPTS_BLOCK_MAXIMUM_ELEMENTS: i32 = 512
+pub const HS_SCENARIO_GLOBALS_BLOCK_MAXIMUM_ELEMENTS: i32 = 128
+pub const HS_SCENARIO_REFERENCES_BLOCK_MAXIMUM_ELEMENTS: i32 = 256
+pub const HS_SCENARIO_SOURCE_FILES_BLOCK_MAXIMUM_ELEMENTS: i32 = 8
+pub const HS_SCENARIO_SOURCE_DATA_MAXIMUM_SIZE: i32 = 0x40000
+pub const HS_SCENARIO_SYNTAX_DATA_MAXIMUM_SIZE: i32 = 380076
+pub const HS_SCENARIO_STRING_DATA_MAXIMUM_SIZE: i32 = 0x40000
+
+// 'd@t@' as stored on the Xbox (little-endian) data_array signature.
+pub const HS_SCENARIO_DATA_ARRAY_SIGNATURE: u32 = 0x40744064
+
+// byte_swapping.h enum values used by the two hs definitions.
+pub const HS_SCENARIO_BS_2BYTE: i32 = -2
+pub const HS_SCENARIO_BS_4BYTE: i32 = -4
+pub const HS_SCENARIO_BS_8BYTE: i32 = -8
+pub const HS_SCENARIO_BS_BEGIN_ARRAY: i32 = -100
+pub const HS_SCENARIO_BS_END_ARRAY: i32 = -101
+pub const HS_SCENARIO_BS_EXTERN_DEFINITION: i32 = -102
+// 'bysw' little-endian.
+pub const HS_SCENARIO_BYTE_SWAP_SIGNATURE: u32 = 0x77737962
+
+pub const HS_SCENARIO_DATA_ARRAY_SWAP_CODES: [i32; 14] = [
+    -100, 1, 32, -2, -2, 1, 3, -4, -2, -2, -2, -2, -4, -101,
+]
+pub const HS_SCENARIO_SYNTAX_NODE_SWAP_CODES: [i32; 10] = [
+    -100, 1, -2, -2, -2, -2, -4, -4, -4, -101,
+]
+
+// The 12-byte prefix hs_syntax_data_byte_swap matches before swapping a whole
+// fixed 0x4000-node syntax array (the literal in hs_scenario_definitions.c).
+pub const HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX: [u8; 12] = [
+    99, 115, 105, 114, 116, 112, 110, 32, 0, 101, 100, 111,
+]
+pub const HS_SCENARIO_SWAPPED_SYNTAX_NODE_COUNT: i32 = 0x4000
+
+@repr(C) @derive(Copy)
+pub struct HsTagReference {
+    group_tag: u32,
+    name: u32,
+    name_length: i32,
+    index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsTagData {
+    size: i32,
+    pad: u32,
+    file_offset: i32,
+    address: u32,
+    definition: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsScript {
+    name: [u8; 32],
+    script_type: i16,
+    return_type: i16,
+    root_expression_index: i32,
+    unused: [u8; 52],
+}
+
+@repr(C) @derive(Copy)
+pub struct HsGlobal {
+    name: [u8; 32],
+    type_id: i16,
+    unused0: i16,
+    unused1: i32,
+    initialization_expression_index: i32,
+    unused2: [u8; 48],
+}
+
+@repr(C) @derive(Copy)
+pub struct HsReference {
+    unused: [u8; 24],
+    reference: HsTagReference,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsSourceFile {
+    name: [u8; 32],
+    source: HsTagData,
+}
+
+// struct data_array (source/memory/data.h): 32-byte name, counts, signature
+// and the Xbox pointer to the elements stored in the tag data.
+@repr(C) @derive(Copy)
+pub struct HsDataArray {
+    name: [u8; 32],
+    maximum_count: i16,
+    size: i16,
+    valid: bool,
+    identifier_zero_invalid: bool,
+    pad: [u8; 2],
+    signature: u32,
+    first_free_absolute_index: i16,
+    count: i16,
+    actual_count: i16,
+    next_identifier: i16,
+    data: u32,
+}
+
+// struct hs_syntax_node: the union fields are all reached through the single
+// 32-bit `data` slot (HS_SLOT, below) and `index`/`string_offset` aliases.
+@repr(C) @derive(Copy)
+pub struct HsSyntaxNode {
+    datum_header: i16,
+    index: i16,
+    type_id: i16,
+    flags: i16,
+    next_node_index: i32,
+    string_offset: i32,
+    data: i32,
+}
+
+pub struct HsTagFieldDescriptor {
+    field_type: i16,
+    enum_kind: i16,
+    pad_bytes: i32,
+    name: str,
+}
+
+pub struct HsTagBlockDescriptor {
+    name: str,
+    flags: u32,
+    maximum_element_count: i32,
+    element_size: i32,
+}
+
+pub struct HsTagDataDescriptor {
+    name: str,
+    flags: u32,
+    maximum_size: i32,
+    has_byte_swap: bool,
+}
+
+pub const HS_SCENARIO_DATA_ARRAY_SWAP_NAME: str = "data_array_header"
+pub const HS_SCENARIO_SYNTAX_NODE_SWAP_NAME: str = "syntax_node"
+
+pub const HS_SCENARIO_SCRIPT_FIELDS: [HsTagFieldDescriptor; 6] = [
+    HsTagFieldDescriptor { field_type: 0, enum_kind: 0, pad_bytes: 0, name: "name*" },
+    HsTagFieldDescriptor {
+        field_type: 6, enum_kind: 1, pad_bytes: 0, name: "script type*",
+    },
+    HsTagFieldDescriptor {
+        field_type: 6, enum_kind: 2, pad_bytes: 0, name: "return type*",
+    },
+    HsTagFieldDescriptor {
+        field_type: 3, enum_kind: 0, pad_bytes: 0, name: "root expression index*",
+    },
+    HsTagFieldDescriptor { field_type: 40, enum_kind: 0, pad_bytes: 52, name: "" },
+    HsTagFieldDescriptor { field_type: 44, enum_kind: 0, pad_bytes: 0, name: "" },
+]
+
+pub const HS_SCENARIO_GLOBAL_FIELDS: [HsTagFieldDescriptor; 7] = [
+    HsTagFieldDescriptor { field_type: 0, enum_kind: 0, pad_bytes: 0, name: "name*" },
+    HsTagFieldDescriptor { field_type: 6, enum_kind: 2, pad_bytes: 0, name: "type*" },
+    HsTagFieldDescriptor { field_type: 40, enum_kind: 0, pad_bytes: 2, name: "" },
+    HsTagFieldDescriptor { field_type: 40, enum_kind: 0, pad_bytes: 4, name: "" },
+    HsTagFieldDescriptor {
+        field_type: 3, enum_kind: 0, pad_bytes: 0,
+        name: "initialization expression index*",
+    },
+    HsTagFieldDescriptor { field_type: 40, enum_kind: 0, pad_bytes: 48, name: "" },
+    HsTagFieldDescriptor { field_type: 44, enum_kind: 0, pad_bytes: 0, name: "" },
+]
+
+pub const HS_SCENARIO_REFERENCE_FIELDS: [HsTagFieldDescriptor; 3] = [
+    HsTagFieldDescriptor { field_type: 40, enum_kind: 0, pad_bytes: 24, name: "" },
+    HsTagFieldDescriptor {
+        field_type: 33, enum_kind: 0, pad_bytes: 0, name: "reference*^",
+    },
+    HsTagFieldDescriptor { field_type: 44, enum_kind: 0, pad_bytes: 0, name: "" },
+]
+
+pub const HS_SCENARIO_SOURCE_FIELDS: [HsTagFieldDescriptor; 3] = [
+    HsTagFieldDescriptor { field_type: 0, enum_kind: 0, pad_bytes: 0, name: "name*" },
+    HsTagFieldDescriptor { field_type: 37, enum_kind: 0, pad_bytes: 0, name: "source" },
+    HsTagFieldDescriptor { field_type: 44, enum_kind: 0, pad_bytes: 0, name: "" },
+]
+
+pub const HS_SCENARIO_SCRIPTS_BLOCK: HsTagBlockDescriptor = HsTagBlockDescriptor {
+    name: "hs_scripts_block", flags: 0,
+    maximum_element_count: 512, element_size: 92,
+}
+
+pub const HS_SCENARIO_GLOBALS_BLOCK: HsTagBlockDescriptor = HsTagBlockDescriptor {
+    name: "hs_globals_block", flags: 0,
+    maximum_element_count: 128, element_size: 92,
+}
+
+pub const HS_SCENARIO_REFERENCES_BLOCK: HsTagBlockDescriptor = HsTagBlockDescriptor {
+    name: "hs_references_block", flags: 0,
+    maximum_element_count: 256, element_size: 40,
+}
+
+pub const HS_SCENARIO_SOURCE_FILES_BLOCK: HsTagBlockDescriptor = HsTagBlockDescriptor {
+    name: "hs_source_files_block", flags: 0,
+    maximum_element_count: 8, element_size: 52,
+}
+
+pub const HS_SCENARIO_SOURCE_DATA_DEFINITION: HsTagDataDescriptor = HsTagDataDescriptor {
+    name: "hs_source_data_definition", flags: 0,
+    maximum_size: 0x40000, has_byte_swap: false,
+}
+
+pub const HS_SCENARIO_SYNTAX_DATA_DEFINITION: HsTagDataDescriptor = HsTagDataDescriptor {
+    name: "hs_syntax_data_definition", flags: 0,
+    maximum_size: 380076, has_byte_swap: true,
+}
+
+pub const HS_SCENARIO_STRING_DATA_DEFINITION: HsTagDataDescriptor = HsTagDataDescriptor {
+    name: "hs_string_data_definition", flags: 0,
+    maximum_size: 0x40000, has_byte_swap: false,
+}
+
+// ---- fixed 32-byte C names ----
+
+pub fn hs_scenario_name_empty() -> [u8; 32] {
+    [0; 32]
+}
+
+// Copies a C string into a zero-filled 32-byte name slot.
+pub fn hs_scenario_name_from_bytes(name: [u8]) -> [u8; 32] {
+    let result = hs_scenario_name_empty()
+    let i: u64 = 0
+    while i < 32 && i < name.len() {
+        if name[i] == 0 { break }
+        result[i] = name[i]
+        i += 1
+    }
+    result
+}
+
+pub fn hs_scenario_name_cstring_length(name: [u8; 32]) -> u64 {
+    let i: u64 = 0
+    while i < 32 {
+        if name[i] == 0 { return i }
+        i += 1
+    }
+    32
+}
+
+fn hs_scenario_byte_lower(value: u8) -> u8 {
+    if value >= 65 && value <= 90 { value + 32 } else { value }
+}
+
+// Case-sensitive csstrcmp against a NUL-terminated 32-byte name.
+pub fn hs_scenario_name_equals(name: [u8; 32], query: str) -> bool {
+    let limit = hs_scenario_name_cstring_length(name)
+    if limit != query.len() { return false }
+    let i: u64 = 0
+    while i < limit {
+        if name[i] != query.byte(i) { return false }
+        i += 1
+    }
+    true
+}
+
+// _stricmp against a NUL-terminated 32-byte name.
+pub fn hs_scenario_name_equals_ci(name: [u8; 32], query: str) -> bool {
+    let limit = hs_scenario_name_cstring_length(name)
+    if limit != query.len() { return false }
+    let i: u64 = 0
+    while i < limit {
+        if hs_scenario_byte_lower(name[i]) !=
+            hs_scenario_byte_lower(query.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// _stricmp between two NUL-terminated 32-byte names.
+pub fn hs_scenario_name_eq_ci(a: [u8; 32], b: [u8; 32]) -> bool {
+    let limit = hs_scenario_name_cstring_length(a)
+    let other = hs_scenario_name_cstring_length(b)
+    if limit != other { return false }
+    let i: u64 = 0
+    while i < limit {
+        if hs_scenario_byte_lower(a[i]) != hs_scenario_byte_lower(b[i]) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// csstrcpy into a 32-byte C name slot.
+pub fn hs_scenario_name_copy(mut dest: [u8; 32], source: [u8; 32]) {
+    let i: u64 = 0
+    while i < 32 { dest[i] = 0; i += 1 }
+    let limit = hs_scenario_name_cstring_length(source)
+    i = 0
+    while i < limit && i < 32 {
+        dest[i] = source[i]
+        i += 1
+    }
+}
+
+// ---- HS_SLOT sub-slot access (little-endian Xbox layout) ----
+
+fn hs_scenario_low_bits_u32(slot: i32) -> u32 {
+    slot.to_u32() & 0xffff
+}
+
+pub fn hs_scenario_slot_short(slot: i32) -> i16 {
+    let low = hs_scenario_low_bits_u32(slot)
+    if low >= 0x8000 {
+        (low.to_i32() - 0x10000).to_i16()
+    } else {
+        low.to_i32().to_i16()
+    }
+}
+
+pub fn hs_scenario_slot_unsigned_short(slot: i32) -> u16 {
+    hs_scenario_low_bits_u32(slot).to_u16()
+}
+
+pub fn hs_scenario_slot_boolean(slot: i32) -> bool {
+    (slot.to_u32() & 0xff) != 0
+}
+
+pub fn hs_scenario_slot_real(slot: i32) -> f32 {
+    std.f32.from_bits(slot.to_u32())
+}
+
+pub fn hs_scenario_slot_from_short(value: i16) -> i32 {
+    value.to_i32()
+}
+
+pub fn hs_scenario_slot_from_unsigned_short(value: u16) -> i32 {
+    value.to_u32().to_i32()
+}
+
+pub fn hs_scenario_slot_from_boolean(value: bool) -> i32 {
+    if value { 1 } else { 0 }
+}
+
+pub fn hs_scenario_slot_from_real(value: f32) -> i32 {
+    std.f32.to_bits(value).to_i32()
+}
+
+pub fn hs_scenario_syntax_node_short(node: HsSyntaxNode) -> i16 {
+    hs_scenario_slot_short(node.data)
+}
+
+pub fn hs_scenario_syntax_node_real(node: HsSyntaxNode) -> f32 {
+    hs_scenario_slot_real(node.data)
+}
+
+pub fn hs_scenario_syntax_node_boolean(node: HsSyntaxNode) -> bool {
+    hs_scenario_slot_boolean(node.data)
+}
+
+// ---- byte_swap definitions walker ----
+
+// Walks one _begin_bs_array.._end_bs_array block. Positive codes skip bytes,
+// negative -2/-4/-8 codes byte-swap one field, nested arrays recurse. Returns
+// (size_bytes, next_code_index); size_bytes is -1 on an invalid code stream
+// or a buffer too small for a swapped field.
+fn hs_scenario_byte_swap_walk(
+    codes: [i32], start: u64, base: u64, mut data: [u8], swap: bool
+) -> (i64, i64) {
+    if start >= codes.len() || codes[start] != HS_SCENARIO_BS_BEGIN_ARRAY ||
+        start + 1 >= codes.len() {
+        return (-1, 0)
+    }
+    let array_count = codes[start + 1]
+    if array_count < 0 { return (-1, 0) }
+    let mut_offset: i64 = 0
+    let mut_next: u64 = start
+    let mut_repeat: i32 = 0
+    while mut_repeat < array_count {
+        let mut_index = start + 2
+        while true {
+            if mut_index >= codes.len() { return (-1, 0) }
+            let code = codes[mut_index]
+            if code == HS_SCENARIO_BS_END_ARRAY {
+                mut_next = mut_index + 1
+                break
+            } else if code == HS_SCENARIO_BS_BEGIN_ARRAY {
+                let nested = hs_scenario_byte_swap_walk(
+                    codes, mut_index, base + mut_offset.to_u64(), mut data, swap)
+                if nested.0 < 0 { return (-1, 0) }
+                mut_offset += nested.0
+                mut_index = nested.1.to_u64()
+            } else if code == HS_SCENARIO_BS_2BYTE ||
+                code == HS_SCENARIO_BS_4BYTE || code == HS_SCENARIO_BS_8BYTE {
+                let width = (-code).to_u64()
+                if mut_offset < 0 { return (-1, 0) }
+                let at = base + mut_offset.to_u64()
+                if swap {
+                    if at + width > data.len() { return (-1, 0) }
+                    let half = width / 2
+                    let j: u64 = 0
+                    while j < half {
+                        let left = data[at + j]
+                        data[at + j] = data[at + width - 1 - j]
+                        data[at + width - 1 - j] = left
+                        j += 1
+                    }
+                }
+                mut_offset += width.to_i64()
+                mut_index += 1
+            } else if code == HS_SCENARIO_BS_EXTERN_DEFINITION {
+                return (-1, 0)
+            } else if code > 0 {
+                mut_offset += code.to_i64()
+                mut_index += 1
+            } else {
+                return (-1, 0)
+            }
+        }
+        mut_repeat += 1
+    }
+    (mut_offset, mut_next.to_i64())
+}
+
+pub fn hs_scenario_byte_swap_codes_size(codes: [i32]) -> i64 {
+    let empty: [u8; 4] = [0; 4]
+    hs_scenario_byte_swap_walk(codes, 0, 0, mut empty, false).0
+}
+
+// byte_swap_data for one definition over data_count consecutive records.
+// Returns the calculated per-record size, or -1 when the code table doesn't
+// match `size` or `data` is too small.
+pub fn hs_scenario_byte_swap_data(
+    codes: [i32], size: i32, mut data: [u8], data_count: i32
+) -> i32 {
+    if size < 0 || data_count < 0 { return -1 }
+    let calculated = hs_scenario_byte_swap_codes_size(codes)
+    if calculated != size.to_i64() { return -1 }
+    let needed = size.to_u64() * data_count.to_u64()
+    if data.len() < needed { return -1 }
+    let mut_index: i32 = 0
+    while mut_index < data_count {
+        let base = size.to_u64() * mut_index.to_u64()
+        let walked = hs_scenario_byte_swap_walk(
+            codes, 0, base, mut data, true)
+        if walked.0 < 0 { return -1 }
+        mut_index += 1
+    }
+    size
+}
+
+// hs_syntax_data_byte_swap: byte-swaps a scenario syntax data_array header and
+// its syntax nodes in place. Returns false for a malformed size or buffer.
+pub fn hs_scenario_syntax_data_byte_swap(mut data: [u8], size: i32) -> bool {
+    if size == 0 { return true }
+    if size < HS_SCENARIO_DATA_ARRAY_BYTES ||
+        data.len() < size.to_u64() {
+        return false
+    }
+    let i: u64 = 0
+    let mut_prefix = true
+    while i < 12 {
+        if i >= data.len() ||
+            data[i] != HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[i] {
+            mut_prefix = false
+            break
+        }
+        i += 1
+    }
+    if mut_prefix {
+        let required = HS_SCENARIO_DATA_ARRAY_BYTES.to_u64() +
+            HS_SCENARIO_SWAPPED_SYNTAX_NODE_COUNT.to_u64() *
+            HS_SCENARIO_SYNTAX_NODE_BYTES.to_u64()
+        if data.len() < required { return false }
+        let header_size = hs_scenario_byte_swap_data(
+            HS_SCENARIO_DATA_ARRAY_SWAP_CODES,
+            HS_SCENARIO_DATA_ARRAY_BYTES, mut data, 1)
+        if header_size != HS_SCENARIO_DATA_ARRAY_BYTES { return false }
+        let nodes_at = HS_SCENARIO_DATA_ARRAY_BYTES.to_u64()
+        let nodes_size = hs_scenario_byte_swap_data(
+            HS_SCENARIO_SYNTAX_NODE_SWAP_CODES,
+            HS_SCENARIO_SYNTAX_NODE_BYTES,
+            mut data[nodes_at..nodes_at + required - nodes_at],
+            HS_SCENARIO_SWAPPED_SYNTAX_NODE_COUNT)
+        return nodes_size == HS_SCENARIO_SYNTAX_NODE_BYTES
+    }
+    let data_size = size - HS_SCENARIO_DATA_ARRAY_BYTES
+    if data_size < 0 || (data_size % HS_SCENARIO_SYNTAX_NODE_BYTES) != 0 {
+        return false
+    }
+    let node_count = data_size / HS_SCENARIO_SYNTAX_NODE_BYTES
+    if hs_scenario_byte_swap_data(
+        HS_SCENARIO_DATA_ARRAY_SWAP_CODES,
+        HS_SCENARIO_DATA_ARRAY_BYTES, mut data, 1
+    ) != HS_SCENARIO_DATA_ARRAY_BYTES {
+        return false
+    }
+    let nodes_at = HS_SCENARIO_DATA_ARRAY_BYTES.to_u64()
+    hs_scenario_byte_swap_data(
+        HS_SCENARIO_SYNTAX_NODE_SWAP_CODES,
+        HS_SCENARIO_SYNTAX_NODE_BYTES,
+        mut data[nodes_at..size.to_u64()], node_count
+    ) == HS_SCENARIO_SYNTAX_NODE_BYTES
+}
+
+// hs_scenario layout/count validation helpers used by the allocator.
+pub fn hs_scenario_data_array_signature_valid(signature: u32) -> bool {
+    signature == HS_SCENARIO_DATA_ARRAY_SIGNATURE
+}
+pub fn hs_scenario_block_count_valid(count: i32, maximum: i32) -> bool {
+    count >= 0 && count <= maximum
+}
+pub fn hs_scenario_script_type_valid(script_type: i32) -> bool {
+    script_type >= 0 && script_type < HS_SCENARIO_SCRIPT_TYPE_COUNT
+}
+pub fn hs_scenario_script_type_by_name(name: str) -> i32 {
+    let mut_i = 0
+    while mut_i < HS_SCENARIO_SCRIPT_TYPE_COUNT {
+        if name == HS_SCENARIO_SCRIPT_TYPE_NAMES[mut_i.to_u64()] {
+            return mut_i
+        }
+        mut_i += 1
+    }
+    -1
+}
+pub fn hs_scenario_syntax_data_size_valid(size: i32) -> bool {
+    size >= 0 && size <= HS_SCENARIO_SYNTAX_DATA_MAXIMUM_SIZE &&
+        (size == 0 || size >= HS_SCENARIO_DATA_ARRAY_BYTES)
+}
+
+// hs_scenario_syntax_data_valid structural rule: a non-empty array must contain
+// a whole number of syntax nodes after its header.
+pub fn hs_scenario_syntax_data_layout_valid(size: i32) -> bool {
+    if size == 0 { return true }
+    if size < HS_SCENARIO_DATA_ARRAY_BYTES ||
+        size > HS_SCENARIO_SYNTAX_DATA_MAXIMUM_SIZE {
+        return false
+    }
+    ((size - HS_SCENARIO_DATA_ARRAY_BYTES) % HS_SCENARIO_SYNTAX_NODE_BYTES) == 0
+}
+
+test "hs scenario layouts and script types" {
+    assert std.mem.size_of<HsTagReference>() == 16
+    assert std.mem.size_of<HsTagData>() == 20
+    assert std.mem.size_of<HsScript>() == 92
+    assert std.mem.size_of<HsGlobal>() == 92
+    assert std.mem.size_of<HsReference>() == 40
+    assert std.mem.size_of<HsSourceFile>() == 52
+    assert std.mem.size_of<HsDataArray>() == 56
+    assert std.mem.size_of<HsSyntaxNode>() == 20
+    assert HS_SCENARIO_SCRIPT_STARTUP == 0
+    assert HS_SCENARIO_SCRIPT_STUB == 4
+    assert HS_SCENARIO_SCRIPT_TYPE_COUNT == 5
+    assert HS_SCENARIO_SCRIPT_TYPE_NAMES[2] == "continuous"
+    assert HS_SCENARIO_SCRIPT_FIELDS.len() == 6
+    assert HS_SCENARIO_SCRIPT_FIELDS[1].enum_kind ==
+        HS_SCENARIO_FIELD_ENUM_SCRIPT_TYPES
+    assert HS_SCENARIO_SCRIPT_FIELDS[4].pad_bytes == 52
+    assert HS_SCENARIO_GLOBAL_FIELDS[4].name ==
+        "initialization expression index*"
+    assert HS_SCENARIO_REFERENCE_FIELDS[1].name == "reference*^"
+    assert HS_SCENARIO_SOURCE_FIELDS[1].field_type ==
+        HS_SCENARIO_TAG_FIELD_DATA
+    assert HS_SCENARIO_SCRIPTS_BLOCK.maximum_element_count == 512
+    assert HS_SCENARIO_SOURCE_FILES_BLOCK.element_size == 52
+    assert HS_SCENARIO_SYNTAX_DATA_DEFINITION.maximum_size == 380076
+    assert HS_SCENARIO_SOURCE_DATA_DEFINITION.maximum_size == 0x40000
+    assert HS_SCENARIO_REFERENCE_GROUP_TAGS[1] == 0xffffffff
+}
+
+test "hs scenario fixed names and slot conversion" {
+    let empty = hs_scenario_name_empty()
+    assert hs_scenario_name_cstring_length(empty) == 0
+    let name = hs_scenario_name_from_bytes(b"main")
+    assert hs_scenario_name_cstring_length(name) == 4
+    assert name[4] == 0 && name[31] == 0
+    assert hs_scenario_name_equals(name, "main")
+    assert !hs_scenario_name_equals(name, "Main")
+    assert hs_scenario_name_equals_ci(name, "MAIN")
+    assert !hs_scenario_name_equals_ci(name, "mains")
+    let upper = hs_scenario_name_from_bytes(b"MAIN")
+    assert hs_scenario_name_eq_ci(name, upper)
+    let copied = hs_scenario_name_empty()
+    hs_scenario_name_copy(mut copied, upper)
+    assert hs_scenario_name_equals(copied, "MAIN")
+    assert hs_scenario_name_cstring_length(copied) == 4
+    assert hs_scenario_slot_short(0xffff) == -1
+    assert hs_scenario_slot_short(0x12345678) == 0x5678
+    assert hs_scenario_slot_unsigned_short(0x1234ffff) == 0xffff
+    assert hs_scenario_slot_boolean(1)
+    assert !hs_scenario_slot_boolean(0x100)
+    assert hs_scenario_slot_from_short(-2) == -2
+    assert hs_scenario_slot_from_boolean(true) == 1
+    assert hs_scenario_slot_from_real(1.5) == 0x3fc00000
+    assert hs_scenario_slot_real(0x3fc00000) == 1.5
+    let node = HsSyntaxNode {
+        datum_header: 1, index: 2, type_id: 8, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x3fc00000,
+    }
+    assert hs_scenario_syntax_node_real(node) == 1.5
+}
+
+test "hs scenario byte swap definitions round trip" {
+    let data_codes = HS_SCENARIO_DATA_ARRAY_SWAP_CODES
+    let node_codes = HS_SCENARIO_SYNTAX_NODE_SWAP_CODES
+    assert hs_scenario_byte_swap_codes_size(data_codes) == 56
+    assert hs_scenario_byte_swap_codes_size(node_codes) == 20
+    assert HS_SCENARIO_DATA_ARRAY_SWAP_NAME == "data_array_header" &&
+        HS_SCENARIO_SYNTAX_NODE_SWAP_NAME == "syntax_node" &&
+        HS_SCENARIO_BYTE_SWAP_SIGNATURE == 0x77737962
+    assert HS_SCENARIO_DATA_ARRAY_SWAP_CODES.len() == 14 &&
+        HS_SCENARIO_SYNTAX_NODE_SWAP_CODES.len() == 10
+    let header: [u8; 56] = [0; 56]
+    header[32] = 0x6b
+    header[33] = 0x4a // maximum_count 19051
+    header[34] = 20
+    header[35] = 0
+    header[40] = 0x64
+    header[41] = 0x40
+    header[42] = 0x74
+    header[43] = 0x40
+    header[52] = 0x78
+    header[53] = 0x56
+    header[54] = 0x34
+    header[55] = 0x12
+    let buffer: [u8; 76] = [0; 76]
+    let i: u64 = 0
+    while i < 56 { buffer[i] = header[i]; i += 1 }
+    buffer[56] = 0x01
+    buffer[57] = 0x80 // datum_header 0x8001
+    buffer[76 - 4] = 0x12
+    buffer[76 - 3] = 0x34
+    buffer[76 - 2] = 0x56
+    buffer[76 - 1] = 0x78
+    let original: [u8; 76] = [0; 76]
+    i = 0
+    while i < 76 { original[i] = buffer[i]; i += 1 }
+    assert hs_scenario_byte_swap_data(data_codes, 56, mut buffer[0..56], 1) == 56
+    assert buffer[32] == 0x4a && buffer[33] == 0x6b
+    assert buffer[40] == 0x40 && buffer[43] == 0x64
+    assert buffer[52] == 0x12 && buffer[55] == 0x78
+    assert hs_scenario_byte_swap_data(node_codes, 20, mut buffer[56..76], 1) == 20
+    assert buffer[56] == 0x80 && buffer[57] == 0x01
+    assert buffer[72] == 0x78 && buffer[75] == 0x12
+    // Swap back restores the original bytes.
+    assert hs_scenario_byte_swap_data(data_codes, 56, mut buffer[0..56], 1) == 56
+    assert hs_scenario_byte_swap_data(node_codes, 20, mut buffer[56..76], 1) == 20
+    let diff: u32 = 0
+    i = 0
+    while i < 76 {
+        if buffer[i] != original[i] { diff += 1 }
+        i += 1
+    }
+    assert diff == 0
+    assert hs_scenario_byte_swap_data(
+        data_codes, 55, mut buffer[0..56], 1) == -1
+    assert hs_scenario_byte_swap_data(
+        data_codes, 56, mut buffer[0..55], 1) == -1
+    let empty_codes: [i32; 0] = []
+    assert hs_scenario_byte_swap_codes_size(empty_codes) == -1
+    // Nested array: skip 2 bytes, nested array (skip 2 + swap 2), swap 4.
+    let nested_codes: [i32; 10] = [
+        HS_SCENARIO_BS_BEGIN_ARRAY, 1,
+        2, HS_SCENARIO_BS_BEGIN_ARRAY, 1, 2, HS_SCENARIO_BS_2BYTE,
+        HS_SCENARIO_BS_END_ARRAY,
+        HS_SCENARIO_BS_4BYTE, HS_SCENARIO_BS_END_ARRAY,
+    ]
+    assert hs_scenario_byte_swap_codes_size(nested_codes) == 10
+    let nested_buffer: [u8; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    assert hs_scenario_byte_swap_data(
+        nested_codes, 10, mut nested_buffer, 1) == 10
+    assert nested_buffer[0] == 1 && nested_buffer[1] == 2
+    assert nested_buffer[2] == 3 && nested_buffer[3] == 4
+    assert nested_buffer[4] == 6 && nested_buffer[5] == 5
+    assert nested_buffer[6] == 10 && nested_buffer[7] == 9 &&
+        nested_buffer[8] == 8 && nested_buffer[9] == 7
+    let invalid_codes: [i32; 2] = [HS_SCENARIO_BS_BEGIN_ARRAY, -5]
+    assert hs_scenario_byte_swap_codes_size(invalid_codes) == -1
+}
+
+test "hs scenario syntax data byte swap state machine" {
+    let buffer: [u8; 96] = [0; 96]
+    let small: [u8; 76] = [0; 76]
+    // data_array header (56) + one syntax node (20).
+    small[0] = 100 // 'd'
+    small[1] = 64 // '@'
+    small[2] = 116 // 't'
+    small[3] = 64 // '@'
+    small[32] = 0x6b
+    small[33] = 0x4a
+    small[34] = 20
+    small[40] = 0x64
+    small[41] = 0x40
+    small[42] = 0x74
+    small[43] = 0x40
+    small[56] = 0x01
+    small[57] = 0x80
+    assert hs_scenario_syntax_data_byte_swap(mut small, 76)
+    assert small[32] == 0x4a && small[33] == 0x6b
+    assert small[56] == 0x80 && small[57] == 0x01
+    assert hs_scenario_syntax_data_byte_swap(mut small, 76)
+    assert small[32] == 0x6b && small[33] == 0x4a
+    assert small[56] == 0x01 && small[57] == 0x80
+    assert !hs_scenario_syntax_data_byte_swap(mut small, 77)
+    assert !hs_scenario_syntax_data_byte_swap(mut small, 40)
+    assert hs_scenario_syntax_data_byte_swap(mut buffer, 0)
+    // The fast path expects the 12-byte swapped header prefix and a full
+    // 0x4000-node body.
+    let large: [u8; 327736] = [0; 327736]
+    large[0] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[0]
+    large[1] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[1]
+    large[2] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[2]
+    large[3] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[3]
+    large[4] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[4]
+    large[5] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[5]
+    large[6] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[6]
+    large[7] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[7]
+    large[8] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[8]
+    large[9] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[9]
+    large[10] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[10]
+    large[11] = HS_SCENARIO_SWAPPED_DATA_ARRAY_PREFIX[11]
+    let large_size = large.len().to_i32()
+    assert hs_scenario_syntax_data_byte_swap(mut large, large_size)
+}
+
+test "hs scenario layout script names and syntax sizes" {
+    assert hs_scenario_data_array_signature_valid(0x40744064)
+    assert !hs_scenario_data_array_signature_valid(0)
+    assert hs_scenario_block_count_valid(0, 512)
+    assert hs_scenario_block_count_valid(512, 512)
+    assert !hs_scenario_block_count_valid(513, 512)
+    assert !hs_scenario_block_count_valid(-1, 512)
+    assert hs_scenario_script_type_valid(0)
+    assert hs_scenario_script_type_valid(4)
+    assert !hs_scenario_script_type_valid(5)
+    assert hs_scenario_script_type_by_name("startup") == 0
+    assert hs_scenario_script_type_by_name("stub") == 4
+    assert hs_scenario_script_type_by_name("other") == -1
+    assert hs_scenario_syntax_data_size_valid(0)
+    assert hs_scenario_syntax_data_size_valid(56)
+    assert !hs_scenario_syntax_data_size_valid(40)
+    assert !hs_scenario_syntax_data_size_valid(-1)
+    assert hs_scenario_syntax_data_layout_valid(0)
+    assert hs_scenario_syntax_data_layout_valid(56)
+    assert hs_scenario_syntax_data_layout_valid(76)
+    assert !hs_scenario_syntax_data_layout_valid(57)
+    assert !hs_scenario_syntax_data_layout_valid(40)
+}

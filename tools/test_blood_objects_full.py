@@ -45,7 +45,7 @@ class BloodFullObjectsTest(unittest.TestCase):
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_NATIVE_ONLY', '-I.', '-Iengine', '-Iport/linux/game',
                         '-Iengine/serialization', '-DCHUPA_BLOOD_OBJECTS', str(PROBE),
-                        'games/halo/assets/media/v5/blood_objects.c', str(ARCHIVE_HOST),
+                        'port/linux/game/v5/blood_objects.c', str(ARCHIVE_HOST),
                         str(stub), str(ARCHIVE), '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
 

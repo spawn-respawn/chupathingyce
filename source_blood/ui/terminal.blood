@@ -1,0 +1,496 @@
+namespace chupa.halo
+
+// Dropdown console text policy: error wording, type names, usage words,
+// error/warning scanning, filters, wrapping, completion cycling and history
+// search (port of source/interface/terminal.c and terminal.h). The tag/font
+// drawing, keyboard edit buffer, scrollback storage, clipboard, console
+// command table and config reads stay host adapter boundaries.
+
+pub const TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH: i32 = 255
+pub const TERMINAL_GETS_MAXIMUM_KEYS: i32 = 32
+pub const TERMINAL_GETS_MAXIMUM_LINE_LENGTH: i32 = 255
+pub const TERMINAL_GETS_MAXIMUM_PROMPT_LENGTH: i32 = 31
+pub const TERMINAL_TAB_STOP_COUNT: i32 = 3
+pub const TERMINAL_TAB_STOPS: [i16; 3] = [160, 320, 470]
+pub const TERMINAL_SCROLLBACK_LINES: i32 = 2048
+pub const TERMINAL_FILTER_LENGTH: i32 = 63
+pub const TERMINAL_DROPDOWN_SLIDE_TIME: i32 = 160
+pub const TERMINAL_COMPLETION_MAXIMUM: i32 = 256
+pub const TERMINAL_COMPLETION_ROWS: i32 = 8
+pub const TERMINAL_COMPLETION_NAME_LENGTH: i32 = 64
+pub const TERMINAL_NONE: i32 = -1
+
+pub const TERMINAL_MESSAGE_SERIOUS: i16 = 0
+pub const TERMINAL_MESSAGE_IMPORTANT: i16 = 1
+pub const TERMINAL_MESSAGE_CHATTER: i16 = 2
+
+pub const TERMINAL_DEFAULT_COLUMNS: i16 = 100
+pub const TERMINAL_MIN_COLUMNS: i16 = 20
+pub const TERMINAL_MAX_COLUMNS: i16 = 400
+pub const TERMINAL_DEFAULT_DROPDOWN_HEIGHT: f32 = 0.45
+
+pub struct TerminalWordingEntry {
+    retail: str,
+    plain: str,
+}
+
+// The compiler's retail wording table (terminal.c's terminal_wording).
+pub const TERMINAL_WORDING: [TerminalWordingEntry; 12] = [
+    TerminalWordingEntry {
+        retail: "this is not a valid function or script name.",
+        plain: "command not found: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a global variable reference, function call, or script call.",
+        plain: "command not found: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid global variable.",
+        plain: "no such variable: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid variable name.",
+        plain: "no such variable: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid script name.",
+        plain: "no such script: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a static script.",
+        plain: "not a static script: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this static script cannot be awakened.",
+        plain: "that script can't be woken: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid object name.",
+        plain: "no such object: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid ai encounter or squad.",
+        plain: "no such AI encounter or squad: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid MCC AI encounter or squad.",
+        plain: "no such AI encounter or squad: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid integer.",
+        plain: "expected a whole number: %s",
+    },
+    TerminalWordingEntry {
+        retail: "this is not a valid real number.",
+        plain: "expected a number: %s",
+    },
+]
+
+pub fn terminal_word_character(character: u8) -> bool {
+    (character >= 97 && character <= 122) ||
+        (character >= 65 && character <= 90) ||
+        (character >= 48 && character <= 57) ||
+        character == 95 || character == 46
+}
+
+fn terminal_lower(character: u8) -> u8 {
+    if character >= 65 && character <= 90 { character + 32 } else { character }
+}
+
+fn terminal_str_at(text: [u8], at: u64, part: str) -> bool {
+    if at + part.len() > text.len() { return false }
+    let index: u64 = 0
+    while index < part.len() {
+        if terminal_lower(text[at + index]) !=
+            terminal_lower(part.byte(index)) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// terminal_reword_subject: first token after leading spaces, '(' or '"',
+// stopping at space, ')' or '"'.
+pub fn terminal_reword_subject(source: [u8], mut subject: [u8]) -> u64 {
+    if subject.len() == 0 { return 0 }
+    let length = terminal_byte_length(source)
+    let mut_at: i32 = 0
+    while mut_at < length {
+        let c = source[mut_at.to_u64()]
+        if c != 32 && c != 40 && c != 34 { break }
+        mut_at += 1
+    }
+    let mut_out: u64 = 0
+    while mut_at < length && mut_out + 1 < subject.len() {
+        let c = source[mut_at.to_u64()]
+        if c == 32 || c == 41 || c == 34 { break }
+        subject[mut_out] = c
+        mut_out += 1
+        mut_at += 1
+    }
+    subject[mut_out] = 0
+    mut_out
+}
+
+fn terminal_byte_length(text: [u8]) -> i32 {
+    let index: u64 = 0
+    while index < text.len() && text[index] != 0 { index += 1 }
+    index.to_i32()
+}
+
+// terminal_type_word: script type names in everyday words.
+pub fn terminal_type_word(type: [u8]) -> str {
+    let length = terminal_byte_length(type)
+    if terminal_slice_equal(type, length, "real") { "number" }
+    else if terminal_slice_equal(type, length, "short") { "whole number" }
+    else if terminal_slice_equal(type, length, "long") { "whole number" }
+    else if terminal_slice_equal(type, length, "boolean") { "true/false" }
+    else if terminal_slice_equal(type, length, "string") { "text" }
+    else { "" }
+}
+
+fn terminal_slice_equal(text: [u8], length: i32, part: str) -> bool {
+    if length.to_u64() != part.len() { return false }
+    let index: u64 = 0
+    while index < part.len() {
+        if text[index] != part.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+fn terminal_append_byte(mut out: [u8], at: u64, byte: u8) -> u64 {
+    if at + 1 < out.len() {
+        out[at] = byte
+        out[at + 1] = 0
+        at + 1
+    } else { at }
+}
+
+fn terminal_append_str(mut out: [u8], at: u64, text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        mut_at = terminal_append_byte(mut out, mut_at, text.byte(index))
+        index += 1
+    }
+    mut_at
+}
+
+// terminal_usage_words: replaces "<real>" etc. with "<number>"/"<text>".
+pub fn terminal_usage_words(usage: [u8], mut words: [u8]) -> u64 {
+    if words.len() == 0 { return 0 }
+    words[0] = 0
+    let length = terminal_byte_length(usage)
+    let mut_at: i32 = 0
+    let mut_out: u64 = 0
+    while mut_at < length && mut_out + 1 < words.len() {
+        if usage[mut_at.to_u64()] == 60 { // '<'
+            let mut_close = mut_at + 1
+            while mut_close < length &&
+                usage[mut_close.to_u64()] != 62 {
+                mut_close += 1
+            }
+            if mut_close < length {
+                let inner_len = mut_close - mut_at - 1
+                let inner: [u8; 32] = [0; 32]
+                let mut_copy: i32 = 0
+                while mut_copy < inner_len && mut_copy < 32 {
+                    inner[mut_copy.to_u64()] =
+                        usage[(mut_at + 1 + mut_copy).to_u64()]
+                    mut_copy += 1
+                }
+                let word = terminal_type_word(inner)
+                if word.len() != 0 {
+                    mut_out = terminal_append_byte(mut words, mut_out, 60)
+                    mut_out = terminal_append_str(mut words, mut_out, word)
+                    mut_out = terminal_append_byte(mut words, mut_out, 62)
+                    mut_at = mut_close + 1
+                    continue
+                }
+            }
+        }
+        mut_out = terminal_append_byte(mut words, mut_out,
+            usage[mut_at.to_u64()])
+        mut_at += 1
+    }
+    mut_out
+}
+
+// terminal_line_has's error/warning scan: any case, ignoring "0 failed"
+// and "0 errors" counts preceded by a space/comma/start.
+fn terminal_has_word(text: [u8], part: str, allowance: str) -> bool {
+    let length = terminal_byte_length(text)
+    let mut_at: i32 = 0
+    while mut_at < length {
+        let at = mut_at.to_u64()
+        if terminal_str_at(text, at, part) {
+            let counted_zero = at >= 2 && text[at - 2] == 48 &&
+                text[at - 1] == 32 &&
+                (at == 2 || text[at - 3] == 32 || text[at - 3] == 44)
+            if !counted_zero { return true }
+        }
+        mut_at += 1
+    }
+    let _ = allowance
+    false
+}
+
+pub fn terminal_line_has_error(text: [u8]) -> bool {
+    terminal_has_word(text, "error", "")
+        || terminal_has_word(text, "failed", "")
+        || terminal_has_word(text, "couldn't", "")
+        || terminal_has_word(text, "can't", "")
+        || terminal_has_word(text, "cannot", "")
+        || terminal_has_word(text, "invalid", "")
+        || terminal_has_word(text, "missing", "")
+}
+
+pub fn terminal_line_has_warning(text: [u8]) -> bool {
+    terminal_has_word(text, "warning", "") ||
+        terminal_has_word(text, "warn:", "")
+}
+
+// terminal_filter_matches: case-insensitive substring filter; empty matches.
+pub fn terminal_filter_matches(text: [u8], filter: str) -> bool {
+    if filter.len() == 0 { return true }
+    let length = terminal_byte_length(text)
+    let mut_at: i32 = 0
+    while mut_at.to_u64() + filter.len() <= length.to_u64() {
+        let at = mut_at.to_u64()
+        if terminal_str_at(text, at, filter) { return true }
+        mut_at += 1
+    }
+    false
+}
+
+// terminal_columns clamp.
+pub fn terminal_columns_clamped(columns: i16) -> i16 {
+    if columns < TERMINAL_MIN_COLUMNS { TERMINAL_MIN_COLUMNS }
+    else if columns > TERMINAL_MAX_COLUMNS { TERMINAL_MAX_COLUMNS }
+    else { columns }
+}
+
+// terminal_dropdown_height: setting >0 clamped to 0.2..0.9, else 0.45.
+pub fn terminal_dropdown_height(value: f32) -> f32 {
+    if value <= 0.0 { TERMINAL_DEFAULT_DROPDOWN_HEIGHT }
+    else if value < 0.2 { 0.2 }
+    else if value > 0.9 { 0.9 }
+    else { value }
+}
+
+// terminal_shows: kind <= configured level.
+pub fn terminal_shows(kind: i16, setting: str) -> bool {
+    let level: i16 = if setting == "all" { TERMINAL_MESSAGE_CHATTER }
+    else if setting == "none" { TERMINAL_MESSAGE_SERIOUS }
+    else { TERMINAL_MESSAGE_IMPORTANT }
+    kind <= level
+}
+
+pub fn terminal_shell_style(style_is_classic: bool) -> bool {
+    !style_is_classic
+}
+
+// terminal_completion_cycle: count < 2 nothing; first step from NONE is
+// 0 or count-1; then wrap by direction.
+pub fn terminal_completion_cycle(count: i16, pick: i16, direction: i16)
+    -> i32 {
+    if count < 2 { return TERMINAL_NONE }
+    if pick == TERMINAL_NONE.to_i16() {
+        if direction < 0 { (count - 1).to_i32() } else { 0 }
+    } else {
+        ((pick.to_i32() + direction.to_i32() + count.to_i32()) %
+            count.to_i32())
+    }
+}
+
+// terminal_search_find: first history entry at or after `from` containing
+// the query (case-sensitive strstr); entries are newest first.
+pub fn terminal_search_find(entries: [str], query: str,
+                            from: i32) -> i32 {
+    let index: i32 = if from < 0 { 0 } else { from }
+    while index.to_u64() < entries.len() {
+        if terminal_str_in_str(entries[index.to_u64()], query) {
+            return index
+        }
+        index += 1
+    }
+    TERMINAL_NONE
+}
+
+fn terminal_str_in_str(text: str, part: str) -> bool {
+    if part.len() == 0 { return true }
+    if part.len() > text.len() { return false }
+    let mut_at: u64 = 0
+    while mut_at + part.len() <= text.len() {
+        let mut_index: u64 = 0
+        let mut_same = true
+        while mut_index < part.len() {
+            if text.byte(mut_at + mut_index) != part.byte(mut_index) {
+                mut_same = false
+                break
+            }
+            mut_index += 1
+        }
+        if mut_same { return true }
+        mut_at += 1
+    }
+    false
+}
+
+// terminal_wrap: wraps to columns at a space in the second half, else hard
+// wraps; tabstops or narrow consoles stay one line. Returns row starts and
+// the count.
+pub fn terminal_wrap(text: [u8], tabstop: bool, columns: i32,
+                     mut starts: [i16], maximum: i32) -> i32 {
+    let length = terminal_byte_length(text)
+    if starts.len() == 0 || maximum <= 0 { return 0 }
+    if tabstop || columns < 8 {
+        starts[0] = 0
+        return 1
+    }
+    let mut_count: i32 = 0
+    let mut_start: i32 = 0
+    while mut_count < maximum {
+        starts[mut_count.to_u64()] = mut_start.to_i16()
+        mut_count += 1
+        if length - mut_start <= columns { break }
+        let mut_end = mut_start + columns
+        while mut_end > mut_start + columns / 2 {
+            if mut_end >= length { break }
+            if text[mut_end.to_u64()] == 32 { break }
+            mut_end -= 1
+        }
+        if mut_end >= length || text[mut_end.to_u64()] != 32 {
+            mut_end = mut_start + columns
+        }
+        mut_start = mut_end
+        while mut_start < length &&
+            text[mut_start.to_u64()] == 32 {
+            mut_start += 1
+        }
+        if mut_start >= length { break }
+    }
+    mut_count
+}
+
+// tidied fallback line: ".: " becomes ": ", trailing '.' and spaces dropped.
+pub fn terminal_tidy_line(text: [u8], mut out: [u8]) -> u64 {
+    if out.len() == 0 { return 0 }
+    let length = terminal_byte_length(text)
+    let mut_at: i32 = 0
+    let mut_out: u64 = 0
+    while mut_at < length && mut_out + 1 < out.len() {
+        let at = mut_at.to_u64()
+        if text[at] == 46 && mut_at + 1 < length &&
+            text[(mut_at + 1).to_u64()] == 58 {
+            mut_at += 1
+            continue
+        }
+        out[mut_out] = text[at]
+        mut_out += 1
+        mut_at += 1
+    }
+    out[mut_out] = 0
+    while mut_out > 0 &&
+        (out[mut_out - 1] == 46 || out[mut_out - 1] == 32) {
+        mut_out -= 1
+        out[mut_out] = 0
+    }
+    mut_out
+}
+
+// Finds the wording table entry for a retail message; returns its plain
+// form with "%s" still to be replaced by the subject.
+pub fn terminal_wording_plain(text: [u8]) -> str {
+    let index: u64 = 0
+    while index < TERMINAL_WORDING.len() {
+        let entry = TERMINAL_WORDING[index]
+        if terminal_prefix(text, entry.retail) { return entry.plain }
+        index += 1
+    }
+    ""
+}
+
+fn terminal_prefix(text: [u8], prefix: str) -> bool {
+    if prefix.len() > text.len() { return false }
+    let index: u64 = 0
+    while index < prefix.len() {
+        if text[index] != prefix.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+test "terminal type words subject usage and wrapping" {
+    let inner: [u8; 8] = [114, 101, 97, 108, 0, 0, 0, 0]
+    assert terminal_type_word(inner) == "number"
+    let boolean: [u8; 8] = [98, 111, 111, 108, 101, 97, 110, 0]
+    assert terminal_type_word(boolean) == "true/false"
+    let unknown: [u8; 5] = [102, 111, 111, 0, 0]
+    assert terminal_type_word(unknown) == ""
+    let subject: [u8; 32] = [0; 32]
+    assert terminal_reword_subject(b"  (sv_say: x", mut subject) == 7
+    assert subject[0] == 115 && subject[5] == 121 && subject[6] == 58 && subject[7] == 0
+    let quoted_source: [u8; 18] = [34, 113, 117, 111, 116, 101, 100, 32,
+        110, 97, 109, 101, 34, 32, 114, 101, 115, 116]
+    assert terminal_reword_subject(quoted_source, mut subject) == 6
+    assert subject[0] == 113 && subject[5] == 100 && subject[6] == 0
+    let words: [u8; 64] = [0; 64]
+    let length = terminal_usage_words(b"game_speed <real> <boolean>",
+        mut words)
+    assert length == 32
+    assert words[11] == 60 && words[12] == 110 && words[18] == 62
+    assert words[20] == 60 && words[21] == 116
+    let starts: [i16; 16] = [0; 16]
+    let text = b"one two three four five six"
+    assert terminal_wrap(text, false, 10, mut starts, 16) > 1
+    assert starts[0] == 0
+    assert terminal_wrap(text, true, 10, mut starts, 16) == 1
+    assert terminal_wrap(text, false, 4, mut starts, 16) == 1
+    assert terminal_wrap(b"abcdefghij", false, 8, mut starts, 16) == 2
+}
+
+test "terminal error scan filter completion tidy and search" {
+    assert terminal_line_has_error(b"Script failed to load")
+    assert !terminal_line_has_error(b"tests: 0 failed")
+    assert !terminal_line_has_error(b"0 errors, all good")
+    assert terminal_line_has_error(b"error one")
+    assert terminal_line_has_warning(b"WARN: low ammo")
+    assert !terminal_line_has_warning(b"normal line")
+    assert terminal_filter_matches(b"SPV3: loading", "spv3:")
+    assert !terminal_filter_matches(b"SPV3: loading", "lua:")
+    assert terminal_filter_matches(b"anything", "")
+    assert terminal_columns_clamped(10) == 20
+    assert terminal_columns_clamped(1000) == 400
+    assert terminal_columns_clamped(100) == 100
+    assert terminal_dropdown_height(0.0) == 0.45
+    assert terminal_dropdown_height(0.1) == 0.2
+    assert terminal_dropdown_height(0.5) == 0.5
+    assert terminal_dropdown_height(2.0) == 0.9
+    assert terminal_shows(TERMINAL_MESSAGE_SERIOUS, "none")
+    assert !terminal_shows(TERMINAL_MESSAGE_IMPORTANT, "none")
+    assert terminal_shows(TERMINAL_MESSAGE_CHATTER, "all")
+    assert terminal_shell_style(false)
+    assert !terminal_shell_style(true)
+    assert terminal_completion_cycle(3, -1, 1) == 0
+    assert terminal_completion_cycle(3, -1, -1) == 2
+    assert terminal_completion_cycle(3, 2, 1) == 0
+    assert terminal_completion_cycle(3, 0, -1) == 2
+    assert terminal_completion_cycle(1, 0, 1) == -1
+    let entries: [str; 3] = ["sv_say hi", "game_speed 2", "sv_kick 1"]
+    assert terminal_search_find(entries, "sv_", 0) == 0
+    assert terminal_search_find(entries, "sv_", 1) == 2
+    assert terminal_search_find(entries, "none", 0) == -1
+    let out: [u8; 32] = [0; 32]
+    assert terminal_tidy_line(b".: hello world.  ", mut out) == 13
+    assert out[0] == 58 && out[1] == 32 && out[12] == 100
+    assert terminal_wording_plain(b"this is not a valid integer.") ==
+        "expected a whole number: %s"
+    assert terminal_wording_plain(b"other") == ""
+    assert terminal_word_character(97)
+    assert terminal_word_character(95)
+    assert terminal_word_character(46)
+    assert !terminal_word_character(32)
+}

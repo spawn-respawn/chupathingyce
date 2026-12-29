@@ -4,8 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "../../../games/halo_blood/state/script_frames_abi.h"
-#include "../../../games/halo/state/script_frames.h"
+#include "../../../source_blood/state/script_frames_abi.h"
+#include "../../../source/game/state/script_frames.h"
 
 typedef char bases_size_check[
     sizeof(struct chupa_halo_script_frame_bases) ==

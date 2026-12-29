@@ -1,0 +1,142 @@
+namespace chupa.halo
+
+// OpenCE welcome line policy (port of port/linux/game/opence_welcome.c
+// and opence_welcome.h): one message per OpenCE join after its player first
+// spawns. Sending chat, machine identity and the network clock stay host
+// adapter boundaries.
+
+pub const OPENCE_WELCOME_MACHINES: i32 = 128
+pub const OPENCE_WELCOME_TEXT_LENGTH: i32 = 63
+pub const OPENCE_WELCOME_TEXT_SIZE: i32 = 64
+pub const OPENCE_WELCOME_DELAY: u32 = 3000
+
+pub const OPENCE_WELCOME_KIND_UNKNOWN: i32 = 0
+pub const OPENCE_WELCOME_KIND_DELTA: i32 = 1
+pub const OPENCE_WELCOME_KIND_OPENCE: i32 = 2
+
+pub const OPENCE_WELCOME_DEFAULT_TEXT: str =
+    "A Chupathingy server. It plays better on Delta: chupathingy.org"
+
+@derive(Copy)
+pub struct OpenceWelcome {
+    done: [u8; 128],
+    waiting: [u8; 128],
+    spawned_at: [u32; 128],
+}
+
+pub fn opence_welcome_new() -> OpenceWelcome {
+    OpenceWelcome {
+        done: [0; 128], waiting: [0; 128], spawned_at: [0; 128],
+    }
+}
+
+pub fn opence_welcome_reset(mut welcome: OpenceWelcome) {
+    welcome.done = [0; 128]
+    welcome.waiting = [0; 128]
+    welcome.spawned_at = [0; 128]
+}
+
+// opence_welcome_due: once per join, for an OpenCE machine only, 3 s after
+// its player first spawns. A left machine is forgotten so its next join is
+// told again; a Delta machine is marked done without sending.
+pub fn opence_welcome_due(mut welcome: OpenceWelcome, machine: i32,
+                          present: bool, kind: i32, spawned: bool,
+                          now_ms: u32) -> bool {
+    if machine < 0 || machine >= OPENCE_WELCOME_MACHINES { return false }
+    let slot = machine.to_u64()
+    if !present {
+        welcome.done[slot] = 0
+        welcome.waiting[slot] = 0
+        return false
+    }
+    if welcome.done[slot] != 0 { return false }
+    if kind == OPENCE_WELCOME_KIND_DELTA {
+        welcome.done[slot] = 1
+        return false
+    }
+    if kind != OPENCE_WELCOME_KIND_OPENCE { return false }
+    if welcome.waiting[slot] == 0 {
+        if !spawned { return false }
+        welcome.waiting[slot] = 1
+        welcome.spawned_at[slot] = now_ms
+    }
+    if now_ms.wrapping_sub(welcome.spawned_at[slot]) <
+        OPENCE_WELCOME_DELAY {
+        return false
+    }
+    welcome.done[slot] = 1
+    welcome.waiting[slot] = 0
+    true
+}
+
+// Whether a line may be sent as it is: 1 to 63 printable ASCII characters
+// without '|' (OpenCE's chat rule). The buffer is NUL-terminated.
+pub fn opence_welcome_text_valid(text: [u8]) -> bool {
+    if text.len() == 0 { return false }
+    let length: u64 = 0
+    let mut_length = length
+    while mut_length < text.len() && text[mut_length] != 0 {
+        mut_length += 1
+    }
+    if mut_length == 0 || mut_length > OPENCE_WELCOME_TEXT_LENGTH.to_u64() {
+        return false
+    }
+    let index: u64 = 0
+    while index < mut_length {
+        let c = text[index].to_u32()
+        if c < 0x20 || c > 0x7e || c == 124 { return false }
+        index += 1
+    }
+    true
+}
+
+test "opence welcome due timing and reset" {
+    let welcome = opence_welcome_new()
+    assert !opence_welcome_due(mut welcome, 1, true,
+        OPENCE_WELCOME_KIND_UNKNOWN, true, 100)
+    assert !opence_welcome_due(mut welcome, 1, true,
+        OPENCE_WELCOME_KIND_DELTA, true, 100)
+    assert !opence_welcome_due(mut welcome, 1, true,
+        OPENCE_WELCOME_KIND_DELTA, true, 10000)
+    // OpenCE waits for the first spawn, then 3000 ms.
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, false, 100)
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 100)
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 3099)
+    assert opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 3100)
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 4000)
+    // Leaving forgets it; a new join is told again.
+    assert !opence_welcome_due(mut welcome, 2, false,
+        OPENCE_WELCOME_KIND_OPENCE, false, 5000)
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 6000)
+    assert opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 9000)
+    // Invalid machine indexes are refused.
+    assert !opence_welcome_due(mut welcome, 128, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 9999)
+    assert !opence_welcome_due(mut welcome, -1, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 9999)
+    opence_welcome_reset(mut welcome)
+    assert welcome.done[2] == 0 && welcome.waiting[2] == 0
+    assert !opence_welcome_due(mut welcome, 2, true,
+        OPENCE_WELCOME_KIND_OPENCE, true, 10000)
+}
+
+test "opence welcome text validation" {
+    assert opence_welcome_text_valid(b"A Chupathingy server.")
+    let maxtext: [u8; 64] = [65; 64]
+    maxtext[63] = 0
+    assert opence_welcome_text_valid(maxtext)
+    assert !opence_welcome_text_valid(b"")
+    assert !opence_welcome_text_valid(b"bad|pipe")
+    assert !opence_welcome_text_valid(b"line\nbreak")
+    assert !opence_welcome_text_valid(b"high\x80")
+    let toolong: [u8; 65] = [65; 65]
+    toolong[64] = 0
+    assert !opence_welcome_text_valid(toolong)
+}

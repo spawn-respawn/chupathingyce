@@ -1,0 +1,832 @@
+namespace chupa.halo
+
+// Collision schema group selection (port of
+// port/linux/game/tag_schema_collision.c). Generated tables carry the
+// fields/definitions/groups; the collision BSP graph and structure checks use
+// the shared tag schema validation state.
+
+pub const TAG_SCHEMA_COLLISION_GROUP_LIST: u32 = 2
+pub const COLLISION_MODEL_GROUP_TAG: u32 = 0x636f6c6c
+pub const STRUCTURE_BSP_GROUP_TAG: u32 = 0x73627370
+
+pub fn tag_schema_collision_group_tag(layout_pc: bool, offset: u32) -> u32 {
+    if layout_pc {
+        pc_group_tag(PC_GROUP_LISTS[3], offset)
+    } else { xbox_group_tag(XBOX_GROUP_LISTS[2], offset) }
+}
+
+// ---- schema check callbacks (port/linux/game/tag_schema_collision.c) ----
+
+pub const COLLISION_LONG_MIN: i32 = -2147483648
+pub const COLLISION_LONG_MAX: i32 = 2147483647
+pub const COLLISION_MAXIMUM_BSP3D_DEPTH: i32 = 128
+pub const COLLISION_MAXIMUM_BSP2D_DEPTH: i32 = 128
+pub const COLLISION_MAXIMUM_BSP3D_NODES: i32 = 131072
+pub const COLLISION_MAXIMUM_EDGES_PER_SURFACE: i32 = 8
+pub const COLLISION_MAXIMUM_VERTICES_PER_MATERIAL: i32 = 64000
+pub const COLLISION_ENVIRONMENT_VERTEX_SIZE: i32 = 0x20
+pub const COLLISION_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE: i32 = 0x8
+pub const COLLISION_UNCOMPRESSED_ENVIRONMENT_VERTEX_SIZE: i32 = 0x38
+pub const COLLISION_UNCOMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE: i32 = 0x14
+
+pub const COLLISION_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED: i16 = 0
+pub const COLLISION_VERTEX_TYPE_ENVIRONMENT_COMPRESSED: i16 = 1
+pub const COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED: i16 = 2
+pub const COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED: i16 = 3
+
+struct CollisionWalk {
+    stack_count: i32,
+    node_indices: [i32; 258],
+    depths: [i32; 258],
+}
+
+struct CollisionSurfaceEnd {
+    value: i32,
+}
+
+fn collision_walk_empty() -> CollisionWalk {
+    CollisionWalk { stack_count: 0, node_indices: [0; 258], depths: [0; 258] }
+}
+
+fn collision_visited_clear(mut visited: [u8], count: i32) {
+    if count <= 0 { return }
+    let bytes = ((count + 31) / 32) * 4
+    if bytes > visited.len().to_i32() { return }
+    let i: i32 = 0
+    while i < bytes {
+        visited[i.to_u64()] = 0
+        i += 1
+    }
+}
+
+fn collision_visited_bit(visited: [u8], index: i32) -> bool {
+    if index < 0 { return false }
+    let byte_index = (index >> 3).to_u64()
+    if byte_index >= visited.len() { return false }
+    let mask = (1u32 << (index & 7).to_u32()).to_u8()
+    (visited[byte_index] & mask) != 0
+}
+
+fn collision_visited_set(mut visited: [u8], index: i32) {
+    if index < 0 { return }
+    let byte_index = (index >> 3).to_u64()
+    if byte_index >= visited.len() { return }
+    let mask = (1u32 << (index & 7).to_u32()).to_u8()
+    visited[byte_index] = visited[byte_index] | mask
+}
+
+fn collision_walk_push_node(mut visited: [u8], mut walk: CollisionWalk,
+                            node_index: i32, node_count: i32, depth: i32,
+                            maximum_depth: i32) -> bool {
+    if node_index < 0 || node_index >= node_count || depth > maximum_depth ||
+        walk.stack_count >= 258 || collision_visited_bit(visited, node_index)
+    {
+        return false
+    }
+    collision_visited_set(mut visited, node_index)
+    walk.node_indices[walk.stack_count.to_u64()] = node_index
+    walk.depths[walk.stack_count.to_u64()] = depth
+    walk.stack_count += 1
+    true
+}
+
+fn collision_bsp3d_check(mut tags: [u8], mut visited: [u8],
+                         mut validation: TagValidationContext,
+                         bsp: u32) {
+    let node_count = tag_validate_read_i32(tags, bsp)
+    if node_count == 0 { return }
+    let nodes = tag_validate_read_u32(tags, bsp + 4)
+    let leaves_count = tag_validate_read_i32(tags, bsp + 24)
+    collision_visited_clear(mut visited, node_count)
+    let walk = collision_walk_empty()
+    collision_walk_push_node(mut visited, mut walk, 0, node_count, 1,
+        COLLISION_MAXIMUM_BSP3D_DEPTH)
+    while walk.stack_count > 0 {
+        walk.stack_count -= 1
+        let entry_node = walk.node_indices[walk.stack_count.to_u64()]
+        let entry_depth = walk.depths[walk.stack_count.to_u64()]
+        let node_address = nodes + entry_node.to_u32() * 12 + 4
+        let child_index: i32 = 0
+        while child_index < 2 {
+            let child_address = node_address + child_index.to_u32() * 4
+            let child = tag_validate_read_i32(tags, child_address)
+            let valid = if (child & COLLISION_LONG_MIN) != 0 {
+                child == -1 || (child & COLLISION_LONG_MAX) < leaves_count
+            } else {
+                collision_walk_push_node(mut visited, mut walk, child,
+                    node_count, entry_depth + 1, COLLISION_MAXIMUM_BSP3D_DEPTH)
+            }
+            if !valid {
+                tag_validate_correct_context(mut validation)
+                tag_validate_write_i32(mut tags, child_address, -1)
+            }
+            child_index += 1
+        }
+    }
+}
+
+fn collision_bsp2d_child_valid(tags: [u8], mut visited: [u8],
+                               mut walk: CollisionWalk, bsp: u32,
+                               child: i32, depth: i32) -> bool {
+    let surfaces_count = tag_validate_read_i32(tags, bsp + 60)
+    if (child & COLLISION_LONG_MIN) != 0 {
+        (child & COLLISION_LONG_MAX) < surfaces_count
+    } else {
+        let node_count = tag_validate_read_i32(tags, bsp + 48)
+        collision_walk_push_node(mut visited, mut walk, child, node_count,
+            depth, COLLISION_MAXIMUM_BSP2D_DEPTH)
+    }
+}
+
+fn collision_bsp2d_check(mut tags: [u8], mut visited: [u8],
+                         mut validation: TagValidationContext,
+                         bsp: u32) {
+    let references_count = tag_validate_read_i32(tags, bsp + 36)
+    let references = tag_validate_read_u32(tags, bsp + 40)
+    let surfaces_count = tag_validate_read_i32(tags, bsp + 60)
+    if references_count != 0 && surfaces_count == 0 {
+        tag_validate_correct_context(mut validation)
+        tag_validate_write_i32(mut tags, bsp + 36, 0)
+    }
+    let mut_nodes_count = tag_validate_read_i32(tags, bsp + 48)
+    if mut_nodes_count > COLLISION_MAXIMUM_BSP3D_NODES {
+        tag_validate_correct_context(mut validation)
+        mut_nodes_count = COLLISION_MAXIMUM_BSP3D_NODES
+        tag_validate_write_i32(mut tags, bsp + 48, mut_nodes_count)
+    }
+    let nodes = tag_validate_read_u32(tags, bsp + 52)
+    let planes_count = tag_validate_read_i32(tags, bsp + 12)
+    collision_visited_clear(mut visited, mut_nodes_count)
+    let reference_index: i32 = 0
+    while reference_index < tag_validate_read_i32(tags, bsp + 36) {
+        let reference_address = references + reference_index.to_u32() * 8
+        let plane_designator = tag_validate_read_i32(tags, reference_address)
+        if (plane_designator & COLLISION_LONG_MAX) >= planes_count {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, reference_address, 0)
+        }
+        let walk = collision_walk_empty()
+        let root_address = reference_address + 4
+        let root = tag_validate_read_i32(tags, root_address)
+        if !collision_bsp2d_child_valid(tags, mut visited, mut walk, bsp,
+            root, 1)
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, root_address, COLLISION_LONG_MIN)
+        }
+        while walk.stack_count > 0 {
+            walk.stack_count -= 1
+            let entry_node = walk.node_indices[walk.stack_count.to_u64()]
+            let entry_depth = walk.depths[walk.stack_count.to_u64()]
+            let node_address = nodes + entry_node.to_u32() * 20 + 12
+            let child_index: i32 = 0
+            while child_index < 2 {
+                let child_address = node_address + child_index.to_u32() * 4
+                let child = tag_validate_read_i32(tags, child_address)
+                if !collision_bsp2d_child_valid(tags, mut visited, mut walk,
+                    bsp, child, entry_depth + 1)
+                {
+                    tag_validate_correct_context(mut validation)
+                    tag_validate_write_i32(mut tags, child_address,
+                        COLLISION_LONG_MIN)
+                }
+                child_index += 1
+            }
+        }
+        reference_index += 1
+    }
+}
+
+fn collision_leaves_check(mut tags: [u8], mut validation: TagValidationContext,
+                          bsp: u32) {
+    let leaf_count = tag_validate_read_i32(tags, bsp + 24)
+    let leaves = tag_validate_read_u32(tags, bsp + 28)
+    let reference_count = tag_validate_read_i32(tags, bsp + 36)
+    let leaf_index: i32 = 0
+    while leaf_index < leaf_count {
+        let leaf_address = leaves + leaf_index.to_u32() * 8
+        let count = tag_validate_read_i16(tags, leaf_address + 2).to_i32()
+        let first = tag_validate_read_i32(tags, leaf_address + 4)
+        if count < 0 || (count != 0 &&
+            (first < 0 || first > reference_count - count))
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i16(mut tags, leaf_address + 2, 0)
+            tag_validate_write_i32(mut tags, leaf_address + 4, 0)
+        }
+        leaf_index += 1
+    }
+}
+
+fn collision_surfaces_check(mut tags: [u8], mut validation: TagValidationContext,
+                            bsp: u32) -> bool {
+    let surfaces_count = tag_validate_read_i32(tags, bsp + 60)
+    let surfaces = tag_validate_read_u32(tags, bsp + 64)
+    let planes_count = tag_validate_read_i32(tags, bsp + 12)
+    let edges_count = tag_validate_read_i32(tags, bsp + 72)
+    let edges = tag_validate_read_u32(tags, bsp + 76)
+    let surface_index: i32 = 0
+    while surface_index < surfaces_count {
+        let surface_address = surfaces + surface_index.to_u32() * 12
+        let first_edge_index = tag_validate_read_i32(tags, surface_address + 4)
+        let plane_designator = tag_validate_read_i32(tags, surface_address)
+        if (plane_designator & COLLISION_LONG_MAX) >= planes_count {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, surface_address, 0)
+        }
+        let mut_edge_index = first_edge_index
+        let edge_count: i32 = 0
+        let done = false
+        while !done {
+            if mut_edge_index < 0 || mut_edge_index >= edges_count ||
+                edge_count >= COLLISION_MAXIMUM_EDGES_PER_SURFACE
+            {
+                tag_validate_refuse_context(mut validation)
+                return false
+            }
+            let edge_address = edges + mut_edge_index.to_u32() * 24
+            let surface0 = tag_validate_read_i32(tags, edge_address + 16)
+            let surface1 = tag_validate_read_i32(tags, edge_address + 20)
+            if surface0 != surface_index && surface1 != surface_index {
+                tag_validate_refuse_context(mut validation)
+                return false
+            }
+            mut_edge_index = tag_validate_read_i32(tags,
+                edge_address + 8 + (if surface1 == surface_index { 4 } else { 0 }))
+            edge_count += 1
+            if mut_edge_index == first_edge_index { done = true }
+        }
+        surface_index += 1
+    }
+    true
+}
+
+fn collision_bsp_graph_check(mut tags: [u8], mut validation: TagValidationContext,
+                             base: u32) -> bool {
+    let visited: [u8; 16384] = [0; 16384]
+    collision_bsp3d_check(mut tags, mut visited, mut validation, base)
+    collision_bsp2d_check(mut tags, mut visited, mut validation, base)
+    collision_leaves_check(mut tags, mut validation, base)
+    collision_surfaces_check(mut tags, mut validation, base)
+}
+
+pub fn collision_model_bsp_check(mut tags: [u8], claims: [u8],
+                                 state: TagValidationState,
+                                 mut validation: TagValidationContext,
+                                 base: u32) -> bool {
+    let _ = claims
+    let _ = state
+    collision_bsp_graph_check(mut tags, mut validation, base)
+}
+
+pub fn structure_collision_bsp_check(mut tags: [u8], claims: [u8],
+                                     state: TagValidationState,
+                                     mut validation: TagValidationContext,
+                                     base: u32) -> bool {
+    let _ = claims
+    let _ = state
+    collision_bsp_graph_check(mut tags, mut validation, base)
+}
+
+fn collision_structure_vertex_buffer_check(mut tags: [u8],
+                                           state: TagValidationState,
+                                           mut validation: TagValidationContext,
+                                           vertices_address: u32,
+                                           lightmap: bool,
+                                           lightmap_index: i32,
+                                           material_index: i32) {
+    let hardware_format = tag_validate_read_u32(tags, vertices_address + 16)
+    if hardware_format == 0 { return }
+    let count = tag_validate_read_i32(tags, vertices_address + 4)
+    let vertex_type = tag_validate_read_i16(tags, vertices_address).to_i32()
+    let vertex_sizes: [i32; 4] = [
+        COLLISION_UNCOMPRESSED_ENVIRONMENT_VERTEX_SIZE,
+        COLLISION_ENVIRONMENT_VERTEX_SIZE,
+        COLLISION_UNCOMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE,
+        COLLISION_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE,
+    ]
+    let size = if vertex_type >= 0 && vertex_type < 4 {
+        vertex_sizes[vertex_type.to_u64()]
+    } else { 0 }
+    let data = if lightmap {
+        tag_validate_index_buffer_data_context(tags, validation,
+            hardware_format)
+    } else {
+        tag_validate_vertex_buffer_data_context(tags, validation,
+            hardware_format)
+    }
+    if data == 0 || !tag_validate_contains_context(state, validation, data,
+        (count * size).to_u32())
+    {
+        tag_validate_correct_context(mut validation)
+        tag_validate_write_u32(mut tags, vertices_address + 16, 0)
+    }
+    let _ = lightmap_index
+    let _ = material_index
+}
+
+fn collision_structure_material_check(mut tags: [u8], state: TagValidationState,
+                                      mut validation: TagValidationContext,
+                                      structure_bsp: u32, material_address: u32,
+                                      lightmap_index: i32,
+                                      material_index: i32,
+                                      mut previous_surface_end: CollisionSurfaceEnd) {
+    let surfaces_count = tag_validate_read_i32(tags, structure_bsp + 248)
+    let surfaces = tag_validate_read_u32(tags, structure_bsp + 252)
+    let lightmaps = tag_validate_read_u32(tags, structure_bsp + 264)
+    let lightmap_address = lightmaps + lightmap_index.to_u32() * 32
+    let lightmap_bitmap_index = tag_validate_read_i16(tags, lightmap_address).to_i32()
+    let uncompressed = (state.layout.flags &
+        TAG_VALIDATION_LAYOUT_FLAG_UNCOMPRESSED_BSP_VERTICES) != 0
+    let vertex_data_size = if uncompressed {
+        tag_validate_read_i32(tags, material_address + 216)
+    } else {
+        tag_validate_read_i32(tags, material_address + 236)
+    }
+    let vertex_size = if uncompressed {
+        COLLISION_UNCOMPRESSED_ENVIRONMENT_VERTEX_SIZE
+    } else {
+        COLLISION_ENVIRONMENT_VERTEX_SIZE
+    }
+    let lightmap_vertex_size = if uncompressed {
+        COLLISION_UNCOMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE
+    } else {
+        COLLISION_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE
+    }
+    let mut_first_surface = tag_validate_read_i32(tags, material_address + 20)
+    let mut_surface_count = tag_validate_read_i32(tags, material_address + 24)
+    if mut_first_surface < 0 || mut_surface_count < 0 ||
+        mut_first_surface > surfaces_count - mut_surface_count
+    {
+        tag_validate_correct_context(mut validation)
+        mut_first_surface = 0
+        mut_surface_count = 0
+        tag_validate_write_i32(mut tags, material_address + 20, 0)
+        tag_validate_write_i32(mut tags, material_address + 24, 0)
+    }
+    let mut_vertices_type = tag_validate_read_i16(tags, material_address + 176)
+    if mut_vertices_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_UNCOMPRESSED &&
+        mut_vertices_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_COMPRESSED
+    {
+        tag_validate_correct_context(mut validation)
+        mut_vertices_type = COLLISION_VERTEX_TYPE_ENVIRONMENT_COMPRESSED
+        tag_validate_write_i16(mut tags, material_address + 176,
+            mut_vertices_type)
+    }
+    let mut_lightmap_type = tag_validate_read_i16(tags, material_address + 196)
+    if uncompressed &&
+        mut_lightmap_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED &&
+        mut_lightmap_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED
+    {
+        mut_lightmap_type = COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED
+        tag_validate_write_i16(mut tags, material_address + 196,
+            mut_lightmap_type)
+    }
+    if mut_lightmap_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_UNCOMPRESSED &&
+        mut_lightmap_type != COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED
+    {
+        tag_validate_correct_context(mut validation)
+        mut_lightmap_type = COLLISION_VERTEX_TYPE_ENVIRONMENT_LIGHTMAP_COMPRESSED
+        tag_validate_write_i16(mut tags, material_address + 196,
+            mut_lightmap_type)
+    }
+    let mut_vertex_count = tag_validate_read_i32(tags, material_address + 180)
+    let mut_lightmap_count = tag_validate_read_i32(tags, material_address + 200)
+    if mut_vertex_count < 0 || mut_lightmap_count < 0 ||
+        mut_vertex_count > COLLISION_MAXIMUM_VERTICES_PER_MATERIAL ||
+        mut_lightmap_count > COLLISION_MAXIMUM_VERTICES_PER_MATERIAL ||
+        mut_vertex_count * vertex_size +
+            mut_lightmap_count * lightmap_vertex_size > vertex_data_size
+    {
+        let fit_max = vertex_data_size / vertex_size
+        let fit_limit = if fit_max < COLLISION_MAXIMUM_VERTICES_PER_MATERIAL {
+            fit_max
+        } else { COLLISION_MAXIMUM_VERTICES_PER_MATERIAL }
+        let fit_count = if mut_vertex_count < 0 { 0 }
+            else if mut_vertex_count > fit_limit { fit_limit }
+            else { mut_vertex_count }
+        let mut_fit_lightmap = 0
+        if fit_count == mut_vertex_count {
+            let remaining = vertex_data_size - fit_count * vertex_size
+            let lightmap_limit = remaining / lightmap_vertex_size
+            let max_limit = if lightmap_limit < COLLISION_MAXIMUM_VERTICES_PER_MATERIAL {
+                lightmap_limit
+            } else { COLLISION_MAXIMUM_VERTICES_PER_MATERIAL }
+            mut_fit_lightmap = if mut_lightmap_count < 0 { 0 }
+                else if mut_lightmap_count > max_limit { max_limit }
+                else { mut_lightmap_count }
+        }
+        tag_validate_correct_context(mut validation)
+        mut_vertex_count = fit_count
+        mut_lightmap_count = mut_fit_lightmap
+        tag_validate_write_i32(mut tags, material_address + 180, mut_vertex_count)
+        tag_validate_write_i32(mut tags, material_address + 200,
+            mut_lightmap_count)
+    }
+    if uncompressed {
+        tag_validate_write_u32(mut tags, material_address + 192, 0)
+        tag_validate_write_u32(mut tags, material_address + 212, 0)
+    }
+    collision_structure_vertex_buffer_check(mut tags, state, mut validation,
+        material_address + 176, false, lightmap_index, material_index)
+    collision_structure_vertex_buffer_check(mut tags, state, mut validation,
+        material_address + 196, true, lightmap_index, material_index)
+    if mut_lightmap_count == 0 {
+        tag_validate_write_u32(mut tags, material_address + 212, 0)
+    }
+    let mut_vertex_count_for_surfaces = mut_vertex_count
+    let surface_vertex_count = if (mut_lightmap_count != 0 ||
+        lightmap_bitmap_index != TAG_VALIDATION_NONE) &&
+        mut_lightmap_count < mut_vertex_count_for_surfaces
+    {
+        mut_lightmap_count
+    } else { mut_vertex_count_for_surfaces }
+    let end = mut_first_surface + mut_surface_count
+    if surface_vertex_count == 0 && mut_surface_count != 0 {
+        tag_validate_correct_context(mut validation)
+        tag_validate_write_i32(mut tags, material_address + 24, 0)
+        return
+    }
+    let mut_surface = if previous_surface_end.value < mut_first_surface {
+        previous_surface_end.value
+    } else { mut_first_surface }
+    while mut_surface < end {
+        let surface_address = surfaces + mut_surface.to_u32() * 6
+        let vertex_index: i32 = 0
+        while vertex_index < 3 {
+            let value = tag_validate_read_u16(tags,
+                surface_address + vertex_index.to_u32() * 2).to_i32()
+            if value >= surface_vertex_count {
+                tag_validate_correct_context(mut validation)
+                tag_validate_write_u16(mut tags,
+                    surface_address + vertex_index.to_u32() * 2, 0)
+            }
+            vertex_index += 1
+        }
+        mut_surface += 1
+    }
+    if end > previous_surface_end.value { previous_surface_end.value = end }
+}
+
+fn collision_structure_cluster_check(mut tags: [u8],
+                                     mut validation: TagValidationContext,
+                                     structure_bsp: u32, cluster_address: u32,
+                                     cluster_index: i32) {
+    let surfaces_count = tag_validate_read_i32(tags, structure_bsp + 248)
+    let surfaces = tag_validate_read_u32(tags, structure_bsp + 252)
+    let lightmaps_count = tag_validate_read_i32(tags, structure_bsp + 260)
+    let lightmaps = tag_validate_read_u32(tags, structure_bsp + 264)
+    let mut_fog = tag_validate_read_i16(tags, cluster_address + 2).to_i32()
+    if mut_fog != TAG_VALIDATION_NONE {
+        let fog_planes_count = tag_validate_read_i32(tags, structure_bsp + 376)
+        let fog_regions_count = tag_validate_read_i32(tags, structure_bsp + 388)
+        let invalid = if mut_fog < 0 {
+            (mut_fog & 0x7fff) >= fog_planes_count
+        } else {
+            mut_fog >= fog_regions_count
+        }
+        if invalid {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i16(mut tags, cluster_address + 2, -1)
+        }
+    }
+    let mut_first_decal = tag_validate_read_i16(tags, cluster_address + 12).to_i32()
+    let mut_decal_count = tag_validate_read_u16(tags, cluster_address + 14).to_i32()
+    if mut_first_decal != TAG_VALIDATION_NONE && mut_decal_count != 0 {
+        let runtime_decals_count = tag_validate_read_i32(tags, structure_bsp + 600)
+        if mut_first_decal < 0 ||
+            mut_first_decal > runtime_decals_count - mut_decal_count
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i16(mut tags, cluster_address + 12, -1)
+            tag_validate_write_i16(mut tags, cluster_address + 14, 0)
+        }
+    }
+    let mut_first_lens = tag_validate_read_u16(tags, cluster_address + 64).to_i32()
+    let mut_lens_count = tag_validate_read_u16(tags, cluster_address + 66).to_i32()
+    let lens_flare_markers_count = tag_validate_read_i32(tags, structure_bsp + 296)
+    if mut_first_lens > lens_flare_markers_count - mut_lens_count {
+        tag_validate_correct_context(mut validation)
+        tag_validate_write_u16(mut tags, cluster_address + 64, 0)
+        tag_validate_write_u16(mut tags, cluster_address + 66, 0)
+    }
+    let surface_indices_count = tag_validate_read_i32(tags, cluster_address + 68)
+    let surface_indices = tag_validate_read_u32(tags, cluster_address + 72)
+    let mut_index: i32 = 0
+    while mut_index + 3 <= surface_indices_count {
+        let lightmap_index = tag_validate_read_i32(tags,
+            surface_indices + mut_index.to_u32() * 4)
+        if lightmap_index < 0 || lightmap_index >= lightmaps_count { break }
+        let lightmap_address = lightmaps + lightmap_index.to_u32() * 32
+        let materials_count = tag_validate_read_i32(tags, lightmap_address + 20)
+        let material_index = tag_validate_read_i32(tags,
+            surface_indices + (mut_index + 1).to_u32() * 4)
+        if material_index < 0 || material_index >= materials_count { break }
+        let material_address = tag_validate_read_u32(tags,
+            lightmap_address + 24) + material_index.to_u32() * 256
+        let group_count = tag_validate_read_i32(tags,
+            surface_indices + (mut_index + 2).to_u32() * 4)
+        mut_index += 3
+        let group_end = if group_count <= 0 { mut_index }
+            else if group_count > surface_indices_count - mut_index {
+                surface_indices_count
+            } else { mut_index + group_count }
+        while mut_index < group_end {
+            let surface_index_address = surface_indices +
+                mut_index.to_u32() * 4
+            let surface_index = tag_validate_read_i32(tags,
+                surface_index_address)
+            if surface_index < 0 || surface_index >= surfaces_count {
+                mut_index += 1
+                continue
+            }
+            let surface_address = surfaces + surface_index.to_u32() * 6
+            let material_vertex_count = tag_validate_read_i32(tags,
+                material_address + 180)
+            if tag_validate_read_u16(tags, surface_address).to_i32() >=
+                    material_vertex_count ||
+                tag_validate_read_u16(tags, surface_address + 2).to_i32() >=
+                    material_vertex_count ||
+                tag_validate_read_u16(tags, surface_address + 4).to_i32() >=
+                    material_vertex_count
+            {
+                tag_validate_correct_context(mut validation)
+                tag_validate_write_i32(mut tags, surface_index_address, -1)
+            }
+            mut_index += 1
+        }
+    }
+    let _ = cluster_index
+}
+
+pub fn structure_detail_object_data_check(mut tags: [u8], claims: [u8],
+                                          state: TagValidationState,
+                                          mut validation: TagValidationContext,
+                                          base: u32) -> bool {
+    let _ = claims
+    let _ = state
+    let cells_count = tag_validate_read_i32(tags, base)
+    let cells = tag_validate_read_u32(tags, base + 4)
+    let detail_objects_count = tag_validate_read_i32(tags, base + 12)
+    let counts_count = tag_validate_read_i32(tags, base + 24)
+    let counts = tag_validate_read_u32(tags, base + 28)
+    let z_count = tag_validate_read_i32(tags, base + 36)
+    let mut_valid = tag_validate_read_u8(tags, base + 48)
+    let cell_index: i32 = 0
+    while cell_index < cells_count {
+        let cell_address = cells + cell_index.to_u32() * 32
+        let cell_x = tag_validate_read_i16(tags, cell_address).to_i32()
+        let cell_y = tag_validate_read_i16(tags, cell_address + 2).to_i32()
+        let cell_z = tag_validate_read_i16(tags, cell_address + 4).to_i32()
+        let valid_layers = tag_validate_read_u32(tags, cell_address + 8)
+        let mut_layer_count: i32 = 0
+        let layer_index: i32 = 0
+        while layer_index < 32 {
+            if ((valid_layers >> layer_index.to_u32()) & 1) != 0 {
+                mut_layer_count += 1
+            }
+            layer_index += 1
+        }
+        let count_index = tag_validate_read_i32(tags, cell_address + 16)
+        let mut_object_count: i32 = 0
+        if count_index >= 0 && count_index <= counts_count - mut_layer_count {
+            let k: i32 = 0
+            while k < mut_layer_count {
+                mut_object_count += tag_validate_read_u16(tags,
+                    counts + (count_index + k).to_u32() * 2).to_i32()
+                k += 1
+            }
+        }
+        let bad_order = if cell_index > 0 {
+            let previous = cells + (cell_index - 1).to_u32() * 32
+            let prev_x = tag_validate_read_i16(tags, previous).to_i32()
+            let prev_y = tag_validate_read_i16(tags, previous + 2).to_i32()
+            let prev_z = tag_validate_read_i16(tags, previous + 4).to_i32()
+            prev_x > cell_x || (prev_x == cell_x &&
+                (prev_y > cell_y || (prev_y == cell_y && prev_z >= cell_z)))
+        } else { false }
+        let start_index = tag_validate_read_i32(tags, cell_address + 12)
+        if bad_order || count_index < 0 ||
+            count_index > counts_count - mut_layer_count ||
+            (z_count != 0 && count_index > z_count - mut_layer_count) ||
+            start_index < 0 ||
+            start_index > detail_objects_count - mut_object_count
+        {
+            if mut_valid != 0 {
+                tag_validate_correct_context(mut validation)
+                tag_validate_write_u8(mut tags, base + 48, 0)
+                mut_valid = 0
+            }
+            break
+        }
+        cell_index += 1
+    }
+    true
+}
+
+pub fn structure_bsp_check(mut tags: [u8], claims: [u8],
+                           state: TagValidationState,
+                           mut validation: TagValidationContext,
+                           base: u32) -> bool {
+    let _ = claims
+    let collision_bsp_count = tag_validate_read_i32(tags, base + 176)
+    let collision_bsp = if collision_bsp_count != 0 {
+        tag_validate_read_u32(tags, base + 180)
+    } else { 0 }
+    let surface_count = if collision_bsp != 0 {
+        tag_validate_read_i32(tags, collision_bsp + 60)
+    } else { 0 }
+    let bsp3d_node_count = if collision_bsp != 0 {
+        tag_validate_read_i32(tags, collision_bsp)
+    } else { 0 }
+    if collision_bsp == 0 || bsp3d_node_count == 0 {
+        tag_validate_refuse_context(mut validation)
+        return false
+    }
+    let leaves_count = tag_validate_read_i32(tags, base + 224)
+    let leaves = tag_validate_read_u32(tags, base + 228)
+    let surface_references_count = tag_validate_read_i32(tags, base + 236)
+    let surface_references = tag_validate_read_u32(tags, base + 240)
+    let index: i32 = 0
+    while index < leaves_count {
+        let leaf_address = leaves + index.to_u32() * 16
+        let count = tag_validate_read_i16(tags, leaf_address + 10).to_i32()
+        let first = tag_validate_read_i32(tags, leaf_address + 12)
+        if count < 0 || (count != 0 &&
+            (first < 0 || first > surface_references_count - count))
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i16(mut tags, leaf_address + 10, 0)
+            tag_validate_write_i32(mut tags, leaf_address + 12, 0)
+        }
+        index += 1
+    }
+    index = 0
+    while index < surface_references_count {
+        let reference_address = surface_references + index.to_u32() * 8
+        let node_index = tag_validate_read_i32(tags, reference_address + 4)
+        if node_index != TAG_VALIDATION_NONE &&
+            (node_index < 0 || node_index >= bsp3d_node_count)
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, reference_address + 4, -1)
+        }
+        index += 1
+    }
+    let cluster_portals_count = tag_validate_read_i32(tags, base + 340)
+    let cluster_portals = tag_validate_read_u32(tags, base + 344)
+    let bsp3d_planes_count = tag_validate_read_i32(tags, collision_bsp + 12)
+    index = 0
+    while index < cluster_portals_count {
+        let portal_address = cluster_portals + index.to_u32() * 64
+        let plane_index = tag_validate_read_i32(tags, portal_address + 4)
+        if plane_index < 0 || plane_index >= bsp3d_planes_count {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, portal_address + 4, 0)
+        }
+        index += 1
+    }
+    let breakable_count = tag_validate_read_i32(tags, base + 364)
+    let breakable = tag_validate_read_u32(tags, base + 368)
+    if breakable_count != 0 && surface_count == 0 {
+        tag_validate_correct_context(mut validation)
+        tag_validate_write_i32(mut tags, base + 364, 0)
+        tag_validate_write_u32(mut tags, base + 368, 0)
+        let lightmaps_count = tag_validate_read_i32(tags, base + 260)
+        let lightmaps = tag_validate_read_u32(tags, base + 264)
+        let li: i32 = 0
+        while li < lightmaps_count {
+            let lightmap_address = lightmaps + li.to_u32() * 32
+            let materials_count = tag_validate_read_i32(tags, lightmap_address + 20)
+            let materials = tag_validate_read_u32(tags, lightmap_address + 24)
+            let mi: i32 = 0
+            while mi < materials_count {
+                tag_validate_write_i16(mut tags,
+                    materials + mi.to_u32() * 256 + 172, -1)
+                mi += 1
+            }
+            li += 1
+        }
+    }
+    index = 0
+    while index < tag_validate_read_i32(tags, base + 364) {
+        let breakable_address = breakable + index.to_u32() * 48
+        let collision_surface_index = tag_validate_read_i32(tags,
+            breakable_address + 16)
+        if collision_surface_index < 0 || collision_surface_index >= surface_count {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i32(mut tags, breakable_address + 16, 0)
+        }
+        index += 1
+    }
+    let lightmap_group_index = tag_validate_read_i32(tags, base + 12)
+    let bitmap_group = if lightmap_group_index != TAG_VALIDATION_NONE {
+        tag_validate_tag_get(tags, state, lightmap_group_index, 0x6269746d)
+    } else { 0 }
+    let bitmap_count = if bitmap_group != 0 {
+        tag_validate_read_i32(tags, bitmap_group + 96)
+    } else { 0 }
+    let lightmaps_count = tag_validate_read_i32(tags, base + 260)
+    let lightmaps = tag_validate_read_u32(tags, base + 264)
+    let previous_surface_end = CollisionSurfaceEnd { value: 0 }
+    index = 0
+    while index < lightmaps_count {
+        let lightmap_address = lightmaps + index.to_u32() * 32
+        let bitmap_index = tag_validate_read_i16(tags, lightmap_address).to_i32()
+        if bitmap_index != TAG_VALIDATION_NONE &&
+            (bitmap_index < 0 || bitmap_index >= bitmap_count)
+        {
+            tag_validate_correct_context(mut validation)
+            tag_validate_write_i16(mut tags, lightmap_address, -1)
+        }
+        let materials_count = tag_validate_read_i32(tags, lightmap_address + 20)
+        let materials = tag_validate_read_u32(tags, lightmap_address + 24)
+        let material_index: i32 = 0
+        while material_index < materials_count {
+            collision_structure_material_check(mut tags, state,
+                mut validation, base,
+                materials + material_index.to_u32() * 256,
+                index, material_index, mut previous_surface_end)
+            material_index += 1
+        }
+        index += 1
+    }
+    let clusters_count = tag_validate_read_i32(tags, base + 308)
+    let clusters = tag_validate_read_u32(tags, base + 312)
+    index = 0
+    while index < clusters_count {
+        collision_structure_cluster_check(mut tags, mut validation, base,
+            clusters + index.to_u32() * 104, index)
+        index += 1
+    }
+    true
+}
+
+
+test "collision schema check callbacks repair bsp graph and detail objects" {
+    let base = TAG_VALIDATION_TAG_BASE
+    let tags: [u8; 2048] = [0; 2048]
+    let claims: [u8; 256] = [0; 256]
+    let state = tag_validation_state_new(tag_validation_layout_xbox(2048))
+    state.header = base
+    state.tag_cache_size = 2048
+    state.tag_data_size = 2048
+    state.file_length = 0
+    let validation = tag_validation_context_new(base, 2048, 0)
+
+    let nodes = base + 128
+    let leaves = base + 256
+    let surfaces = base + 320
+    let edges = base + 384
+    let planes = base + 448
+    tag_validate_write_i32(mut tags, base + 0, 1)
+    tag_validate_write_u32(mut tags, base + 4, nodes)
+    tag_validate_write_i32(mut tags, base + 12, 1)
+    tag_validate_write_u32(mut tags, base + 16, planes)
+    tag_validate_write_i32(mut tags, base + 24, 1)
+    tag_validate_write_u32(mut tags, base + 28, leaves)
+    tag_validate_write_i32(mut tags, base + 36, 0)
+    tag_validate_write_i32(mut tags, base + 48, 0)
+    tag_validate_write_i32(mut tags, base + 60, 1)
+    tag_validate_write_u32(mut tags, base + 64, surfaces)
+    tag_validate_write_i32(mut tags, base + 72, 1)
+    tag_validate_write_u32(mut tags, base + 76, edges)
+    tag_validate_write_i32(mut tags, nodes + 4, 5)
+    tag_validate_write_i32(mut tags, nodes + 8, -1)
+    tag_validate_write_i32(mut tags, surfaces + 0, 0)
+    tag_validate_write_i32(mut tags, surfaces + 4, 0)
+    tag_validate_write_i32(mut tags, edges + 16, 0)
+    tag_validate_write_i32(mut tags, edges + 20, 0)
+    tag_validate_write_i32(mut tags, edges + 8, 0)
+    tag_validate_write_i32(mut tags, edges + 12, 0)
+    assert collision_model_bsp_check(mut tags, claims, state, mut validation, base)
+    assert tag_validate_read_i32(tags, nodes + 4) == -1
+    assert tag_validate_context_corrections(validation) == 1
+
+    let detail_base = base + 640
+    let cells = base + 768
+    let counts = base + 832
+    tag_validate_write_i32(mut tags, detail_base + 0, 1)
+    tag_validate_write_u32(mut tags, detail_base + 4, cells)
+    tag_validate_write_i32(mut tags, detail_base + 12, 0)
+    tag_validate_write_i32(mut tags, detail_base + 24, 1)
+    tag_validate_write_u32(mut tags, detail_base + 28, counts)
+    tag_validate_write_u32(mut tags, detail_base + 36, 0)
+    tag_validate_write_u8(mut tags, detail_base + 48, 1)
+    tag_validate_write_i32(mut tags, cells + 16, 0)
+    tag_validate_write_i32(mut tags, cells + 12, 0)
+    assert structure_detail_object_data_check(mut tags, claims, state,
+        mut validation, detail_base)
+    assert tag_validate_read_u8(tags, detail_base + 48) == 1
+    tag_validate_write_i32(mut tags, cells + 16, 2)
+    assert structure_detail_object_data_check(mut tags, claims, state,
+        mut validation, detail_base)
+    assert tag_validate_read_u8(tags, detail_base + 48) == 0
+}
+
+test "collision schema group tag selection" {
+    assert tag_schema_collision_group_tag(false, 0) == COLLISION_MODEL_GROUP_TAG
+    assert tag_schema_collision_group_tag(false, 1) == 0x70687973
+    assert tag_schema_collision_group_tag(false, 3) == STRUCTURE_BSP_GROUP_TAG
+    assert tag_schema_collision_group_tag(true, 0) == COLLISION_MODEL_GROUP_TAG
+}

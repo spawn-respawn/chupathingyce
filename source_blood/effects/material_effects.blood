@@ -1,0 +1,386 @@
+namespace chupa.halo
+
+// Material effect visibility, collision-point probing and spawn request
+// policy (port of source/effects/material_effects.c). Collision queries,
+// effect/sound creation and debug rendering remain host adapter boundaries;
+// callers get explicit spawn requests and material/effect indices.
+
+pub const MATERIAL_EFFECT_MAX_LOCAL_PLAYERS: i32 = 4
+pub const MATERIAL_EFFECT_VISIBILITY_DISTANCE_SQUARED: f32 = 100.0
+pub const MATERIAL_EFFECT_SURFACE_OFFSET: f32 = 0.01
+pub const MATERIAL_EFFECT_POINT_TEST_HEIGHT: f32 = 0.15
+pub const MATERIAL_EFFECT_POINT_TEST_DOWN_SCALE: f32 = 0.3
+pub const MATERIAL_EFFECT_UNDERWATER_MATERIAL_TYPE: i32 = 0x1c
+
+// Collision test flags used by material_effect_new_from_point:
+// sight-blocking object types | structure | objects.
+pub const MATERIAL_EFFECT_COLLISION_SIGHT_BLOCKING_FLAGS: u32 =
+    (1u32 << 9) | (1u32 << 14) | (1u32 << 15)
+pub const MATERIAL_EFFECT_COLLISION_STRUCTURE: u32 = 1u32 << 5
+pub const MATERIAL_EFFECT_COLLISION_OBJECTS: u32 = 1u32 << 7
+pub const MATERIAL_EFFECT_COLLISION_FLAGS: u32 =
+    MATERIAL_EFFECT_COLLISION_SIGHT_BLOCKING_FLAGS |
+    MATERIAL_EFFECT_COLLISION_STRUCTURE |
+    MATERIAL_EFFECT_COLLISION_OBJECTS
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectSpawnRequest {
+    valid: bool,
+    has_effect: bool,
+    effect_index: i32,
+    has_sound: bool,
+    sound_index: i32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    location: ScenarioLocation,
+    scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectCollisionQuery {
+    collision_flags: u32,
+    point: CameraPoint3,
+    vector: CameraVector3,
+}
+
+pub fn material_effect_spawn_request_empty() -> MaterialEffectSpawnRequest {
+    MaterialEffectSpawnRequest {
+        valid: false, has_effect: false, effect_index: -1,
+        has_sound: false, sound_index: -1,
+        position: cam_zero_point(), forward: cam_zero_vector(),
+        location: ScenarioLocation {
+            leaf_index: -1, cluster_index: -1, bonus: 0xffff,
+        },
+        scale: 1.0,
+    }
+}
+
+// material_effect_visible: with more than two local players it is always
+// visible; otherwise visible when within 10 world units (squared < 100) of an
+// active local player's camera.
+pub fn material_effect_visible(position: CameraPoint3,
+                               local_player_count: i32,
+                               camera_positions: [CameraPoint3],
+                               camera_present: [bool]) -> bool {
+    if local_player_count > 2 { return true }
+    let mut_index: i32 = 0
+    while mut_index < MATERIAL_EFFECT_MAX_LOCAL_PLAYERS {
+        let i = mut_index.to_u64()
+        if i >= camera_positions.len() || i >= camera_present.len() {
+            break
+        }
+        if camera_present[i] {
+            let delta = cam_vector_from_points3d(camera_positions[i],
+                position)
+            if cam_vec_magnitude_squared(delta) <
+                MATERIAL_EFFECT_VISIBILITY_DISTANCE_SQUARED {
+                return true
+            }
+        }
+        mut_index += 1
+    }
+    false
+}
+
+// The effect spawns 0.01 units along the surface normal to avoid z-fighting.
+pub fn material_effect_surface_position(position: CameraPoint3,
+                                        normal: CameraVector3)
+    -> CameraPoint3 {
+    CameraPoint3 {
+        x: position.x + normal.i * MATERIAL_EFFECT_SURFACE_OFFSET,
+        y: position.y + normal.j * MATERIAL_EFFECT_SURFACE_OFFSET,
+        z: position.z + normal.k * MATERIAL_EFFECT_SURFACE_OFFSET,
+    }
+}
+
+// material_effect_new: validates the effect/material indices and builds the
+// effect and sound spawn request for the material entry.
+pub fn material_effect_new_request(
+    effect_index: i32, effect_count: i32,
+    material_index: i32, material_count: i32,
+    material: MaterialEffectMaterial,
+    position: CameraPoint3, normal: CameraVector3,
+    location: ScenarioLocation, scale: f32)
+    -> MaterialEffectSpawnRequest {
+    let request = material_effect_spawn_request_empty()
+    if !material_effect_definition_effect_valid(effect_index,
+            effect_count) ||
+        !material_effect_material_index_valid(material_index,
+            material_count) {
+        return request
+    }
+    request.valid = true
+    request.position = material_effect_surface_position(position, normal)
+    request.forward = normal
+    request.location = location
+    request.scale = scale
+    request.has_effect = material_effect_tag_reference_present(
+        material.effect_index)
+    request.effect_index = if request.has_effect {
+        material.effect_index
+    } else { -1 }
+    request.has_sound = material_effect_tag_reference_present(
+        material.sound_index)
+    request.sound_index = if request.has_sound {
+        material.sound_index
+    } else { -1 }
+    request
+}
+
+// The collision probe starts 0.15 above the point and sweeps 0.3 down.
+pub fn material_effect_point_query(position: CameraPoint3,
+                                   down: CameraVector3)
+    -> MaterialEffectCollisionQuery {
+    MaterialEffectCollisionQuery {
+        collision_flags: MATERIAL_EFFECT_COLLISION_FLAGS,
+        point: CameraPoint3 {
+            x: position.x, y: position.y,
+            z: position.z + MATERIAL_EFFECT_POINT_TEST_HEIGHT,
+        },
+        vector: CameraVector3 {
+            i: down.i * MATERIAL_EFFECT_POINT_TEST_DOWN_SCALE,
+            j: down.j * MATERIAL_EFFECT_POINT_TEST_DOWN_SCALE,
+            k: down.k * MATERIAL_EFFECT_POINT_TEST_DOWN_SCALE,
+        },
+    }
+}
+
+// The January build consumes the full 32-bit material slot, merging the low
+// word and pad high word; underwater maps to the water material type.
+pub fn material_effect_resolve_material_type(material_type_low: u16,
+                                             material_type_pad: u16,
+                                             underwater: bool) -> i32 {
+    if underwater {
+        MATERIAL_EFFECT_UNDERWATER_MATERIAL_TYPE
+    } else {
+        (material_type_low.to_u32() |
+            (material_type_pad.to_u32() << 16)).to_i32()
+    }
+}
+
+// material_effect_new_from_point: resolves the collision material and builds
+// the same request as material_effect_new when the sweep hit.
+pub fn material_effect_new_from_point_request(
+    effect_index: i32, effect_count: i32,
+    material_count: i32, material: MaterialEffectMaterial,
+    position: CameraPoint3, scale: f32, down: CameraVector3,
+    collision_hit: bool, collision_point: CameraPoint3,
+    collision_normal: CameraVector3, collision_location: ScenarioLocation,
+    collision_material_type_low: u16,
+    collision_material_type_pad: u16, underwater: bool)
+    -> MaterialEffectSpawnRequest {
+    let query = material_effect_point_query(position, down)
+    if !collision_hit ||
+        !material_effect_definition_effect_valid(effect_index,
+            effect_count) {
+        return material_effect_spawn_request_empty()
+    }
+    let material_type = material_effect_resolve_material_type(
+        collision_material_type_low, collision_material_type_pad,
+        underwater)
+    // The C call passes (short)material_type to material_effect_new.
+    let material_index = material_type.to_i16().to_i32()
+    material_effect_new_request(effect_index, effect_count, material_index,
+        material_count, material, collision_point, collision_normal,
+        collision_location, scale)
+}
+
+test "material effect visibility distance and player count" {
+    let origin = cam_point3(0.0, 0.0, 0.0)
+    let near = cam_point3(6.0, 0.0, 0.0)
+    let far = cam_point3(10.0, 0.0, 0.0)
+    let cameras: [CameraPoint3; 2] = [near, far]
+    let present: [bool; 2] = [true, false]
+    assert material_effect_visible(origin, 1, cameras, present)
+    let far_cameras: [CameraPoint3; 1] = [far]
+    let far_present: [bool; 1] = [true]
+    assert !material_effect_visible(origin, 1, far_cameras, far_present)
+    assert material_effect_visible(origin, 3, far_cameras, far_present)
+    let no_present: [bool; 1] = [false]
+    assert !material_effect_visible(origin, 1, far_cameras, no_present)
+}
+
+test "material effect requests material resolution and query" {
+    let material = material_effect_material_new()
+    material.effect_index = 12
+    material.sound_index = 4
+    let location = ScenarioLocation {
+        leaf_index: 0, cluster_index: 1, bonus: 0,
+    }
+    let request = material_effect_new_request(0, 1, 3, 5, material,
+        cam_point3(1.0, 2.0, 3.0), cam_vector3(0.0, 0.0, 1.0), location,
+        0.5)
+    assert request.valid && request.has_effect && request.has_sound
+    assert request.effect_index == 12 && request.sound_index == 4
+    assert std.f32.abs(request.position.z - 3.01) < 0.0001
+    assert request.forward.k == 1.0 && request.scale == 0.5
+    assert request.location.cluster_index == 1
+    let invalid = material_effect_new_request(0, 1, -1, 5, material,
+        cam_zero_point(), cam_vector3(0.0, 0.0, 1.0), location, 1.0)
+    assert !invalid.valid
+    let no_effect = material_effect_material_new()
+    no_effect.sound_index = 7
+    let sound_only = material_effect_new_request(0, 1, 0, 1, no_effect,
+        cam_zero_point(), cam_vector3(0.0, 0.0, 1.0), location, 1.0)
+    assert sound_only.valid && !sound_only.has_effect &&
+        sound_only.has_sound && sound_only.sound_index == 7
+    let query = material_effect_point_query(cam_point3(1.0, 2.0, 3.0),
+        cam_vector3(0.0, 0.0, -1.0))
+    assert query.collision_flags == 0xc2a0
+    assert std.f32.abs(query.point.z - 3.15) < 0.0001
+    assert std.f32.abs(query.vector.k - -0.3) < 0.0001
+    assert material_effect_resolve_material_type(5, 2, false) ==
+        (0x00020005)
+    assert material_effect_resolve_material_type(5, 2, true) == 28
+    let from_point = material_effect_new_from_point_request(0, 1, 6,
+        material, cam_point3(1.0, 2.0, 3.0), 1.0,
+        cam_vector3(0.0, 0.0, -1.0), true, cam_point3(1.0, 2.0, 2.85),
+        cam_vector3(0.0, 0.0, 1.0), location, 5, 2, false)
+    assert from_point.valid && from_point.has_effect
+    assert material_effect_new_from_point_request(0, 1, 5, material,
+        cam_zero_point(), 1.0, cam_vector3(0.0, 0.0, -1.0), false,
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), location,
+        0, 0, false).valid == false
+}
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for wiring effects/material_effects.c to Blood. Structs stay
+// ABI-stable and self-contained; host collision/player/tag/effect/sound calls
+// remain in the C adapter, while all pure policy decisions live above.
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectRequestABI {
+    valid: u8,
+    has_effect: u8,
+    has_sound: u8,
+    pad0: u8,
+    effect_index: i32,
+    sound_index: i32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    leaf_index: i32,
+    cluster_index: i16,
+    bonus: u16,
+    scale: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MaterialEffectCollisionQueryABI {
+    collision_flags: u32,
+    point: CameraPoint3,
+    vector: CameraVector3,
+}
+
+pub fn material_effect_visible_present_bytes(
+    position: CameraPoint3, local_player_count: i32,
+    camera_positions: [CameraPoint3], camera_present: [u8]) -> bool {
+    if local_player_count > 2 { return true }
+    let mut_index: i32 = 0
+    while mut_index < MATERIAL_EFFECT_MAX_LOCAL_PLAYERS {
+        let i = mut_index.to_u64()
+        if i >= camera_positions.len() || i >= camera_present.len() {
+            break
+        }
+        if camera_present[i] != 0 {
+            let delta = cam_vector_from_points3d(camera_positions[i],
+                position)
+            if cam_vec_magnitude_squared(delta) <
+                MATERIAL_EFFECT_VISIBILITY_DISTANCE_SQUARED {
+                return true
+            }
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn material_effect_request_to_abi(
+    request: MaterialEffectSpawnRequest) -> MaterialEffectRequestABI {
+    MaterialEffectRequestABI {
+        valid: if request.valid { 1 } else { 0 },
+        has_effect: if request.has_effect { 1 } else { 0 },
+        has_sound: if request.has_sound { 1 } else { 0 },
+        pad0: 0,
+        effect_index: request.effect_index,
+        sound_index: request.sound_index,
+        position: request.position,
+        forward: request.forward,
+        leaf_index: request.location.leaf_index,
+        cluster_index: request.location.cluster_index,
+        bonus: request.location.bonus,
+        scale: request.scale,
+    }
+}
+
+@export("chupa_blood_halo_material_effect_visible")
+pub fn ffi_material_effect_visible(
+    position: [CameraPoint3], local_player_count: i32,
+    cameras: [CameraPoint3], present: [u8]) -> bool {
+    if position.len() == 0 { return false }
+    material_effect_visible_present_bytes(position[0], local_player_count,
+        cameras, present)
+}
+
+@export("chupa_blood_halo_material_effect_new_request")
+pub fn ffi_material_effect_new_request(
+    effect_index: i32, effect_count: i32,
+    material_index: i32, material_count: i32,
+    material_effect_index: i32, material_sound_index: i32,
+    position: [CameraPoint3], normal: [CameraVector3],
+    leaf_index: i32, cluster_index: i16, bonus: u16, scale: f32,
+    mut out: [MaterialEffectRequestABI]) {
+    if position.len() == 0 || normal.len() == 0 || out.len() == 0 {
+        return
+    }
+    let material = MaterialEffectMaterial {
+        effect_index: material_effect_index,
+        sound_index: material_sound_index,
+    }
+    let location = ScenarioLocation {
+        leaf_index: leaf_index, cluster_index: cluster_index, bonus: bonus,
+    }
+    let request = material_effect_new_request(effect_index, effect_count,
+        material_index, material_count, material, position[0], normal[0],
+        location, scale)
+    out[0] = material_effect_request_to_abi(request)
+}
+
+@export("chupa_blood_halo_material_effect_point_query")
+pub fn ffi_material_effect_point_query(
+    position: [CameraPoint3], down: [CameraVector3],
+    mut out: [MaterialEffectCollisionQueryABI]) {
+    if position.len() == 0 || down.len() == 0 || out.len() == 0 { return }
+    let query = material_effect_point_query(position[0], down[0])
+    out[0] = MaterialEffectCollisionQueryABI {
+        collision_flags: query.collision_flags,
+        point: query.point,
+        vector: query.vector,
+    }
+}
+
+@export("chupa_blood_halo_material_effect_resolve_material_type")
+pub fn ffi_material_effect_resolve_material_type(
+    material_type_low: u16, material_type_pad: u16,
+    underwater: bool) -> i32 {
+    material_effect_resolve_material_type(material_type_low,
+        material_type_pad, underwater)
+}
+
+test "material effect ABI request and query conversions preserve fields" {
+    let material = MaterialEffectMaterial { effect_index: 9, sound_index: 4 }
+    let location = ScenarioLocation { leaf_index: 3, cluster_index: 2, bonus: 1 }
+    let request = material_effect_new_request(0, 1, 0, 1, material,
+        cam_point3(1.0, 2.0, 3.0), cam_vector3(0.0, 1.0, 0.0), location, 0.5)
+    let abi = material_effect_request_to_abi(request)
+    assert abi.valid == 1 && abi.has_effect == 1 && abi.has_sound == 1
+    assert abi.effect_index == 9 && abi.sound_index == 4
+    assert abi.leaf_index == 3 && abi.cluster_index == 2 && abi.bonus == 1
+    assert std.f32.abs(abi.position.y - 2.01) < 0.0001
+    let cameras: [CameraPoint3; 1] = [cam_point3(1.0, 0.0, 0.0)]
+    let present: [u8; 1] = [1]
+    assert material_effect_visible_present_bytes(cam_zero_point(), 1,
+        cameras, present)
+    let absent: [u8; 1] = [0]
+    assert !material_effect_visible_present_bytes(cam_zero_point(), 1,
+        cameras, absent)
+}

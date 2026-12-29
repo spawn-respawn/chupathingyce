@@ -1,0 +1,241 @@
+namespace chupa.halo
+
+// Halo campaign obstacle-disc policy (port of
+// source/ai/path_obstacles.c). Circle/ray intersection, tangent
+// angles and disc-optional test bounds are pure here.
+
+pub const AI_OBSTACLES_MAX_DISC_COUNT: u32 = 128
+pub const AI_OBSTACLES_DISC_OPTIONAL_BIT: u32 = 1 << 0
+
+@repr(C) @derive(Copy)
+pub struct AiObstacleDisc {
+    flags: i32,
+    obstacle_index: i32,
+    object_index: i32,
+    center_x: f32,
+    center_y: f32,
+    radius: f32,
+    height: f32,
+}
+
+// circle_intersect_ray. Returns (hit, distance).
+pub fn ai_obstacles_circle_intersect_ray(center_x: f32, center_y: f32,
+                                         radius: f32, point_x: f32,
+                                         point_y: f32, direction_x: f32,
+                                         direction_y: f32) -> (bool, f32) {
+    let offset_x = center_x - point_x
+    let offset_y = center_y - point_y
+    let projection = direction_x * offset_x + direction_y * offset_y
+    if projection > 0.0 {
+        let distance_squared_minus_radius_squared =
+            offset_x * offset_x + offset_y * offset_y - radius * radius
+        if distance_squared_minus_radius_squared <= 0.0 {
+            return (true, 0.0)
+        }
+        let discriminant = projection * projection -
+            distance_squared_minus_radius_squared
+        if discriminant >= 0.0 {
+            return (true, projection - std.f32.sqrt(discriminant))
+        }
+    }
+    (false, 0.0)
+}
+
+// circle_tangents: returns (right_x, right_y), (left_x, left_y), tangent length.
+pub fn ai_obstacles_circle_tangents(direction_x: f32, direction_y: f32,
+                                    distance: f32, radius: f32)
+    -> (f32, f32, f32, f32, f32) {
+    if distance <= 0.0 { return (0.0, 0.0, 0.0, 0.0, 0.0) }
+    let mut_sine = radius / distance
+    if mut_sine > 1.0 { mut_sine = 1.0 }
+    let cosine = std.f32.sqrt(1.0 - mut_sine * mut_sine)
+    // rotate_vector2d(direction, -sine, cosine) and (+sine, cosine)
+    let right_x = cosine * direction_x + mut_sine * direction_y
+    let right_y = cosine * direction_y - mut_sine * direction_x
+    let left_x = cosine * direction_x - mut_sine * direction_y
+    let left_y = cosine * direction_y + mut_sine * direction_x
+    (right_x, right_y, left_x, left_y, cosine * distance)
+}
+
+pub fn ai_obstacles_disc_is_optional(disc: AiObstacleDisc) -> bool {
+    (disc.flags & 1) != 0
+}
+
+@repr(C) @derive(Copy)
+pub struct AiObstaclePillResult {
+    distance: f32,
+    disc_index: i32,
+    obstacle_index: i32,
+}
+
+// obstacles_test_circle.
+pub fn ai_obstacles_test_circle(discs: [AiObstacleDisc],
+                                ignore_disc_index: i32,
+                                center_x: f32, center_y: f32,
+                                radius: f32) -> i32 {
+    let mut_index = 0
+    while mut_index < discs.len() {
+        if mut_index.to_i32() != ignore_disc_index {
+            let disc = discs[mut_index]
+            let dx = center_x - disc.center_x
+            let dy = center_y - disc.center_y
+            let mut_radius = disc.radius + radius
+            if dx * dx + dy * dy <= mut_radius * mut_radius {
+                return mut_index.to_i32()
+            }
+        }
+        mut_index += 1
+    }
+    -1
+}
+
+// obstacles_test_pill.
+pub fn ai_obstacles_test_pill(discs: [AiObstacleDisc],
+                              ignore_disc_index: i32,
+                              point_x: f32, point_y: f32,
+                              direction_x: f32, direction_y: f32,
+                              radius: f32, distance: f32,
+                              ignore_optional: bool) -> AiObstaclePillResult {
+    let mut_result = AiObstaclePillResult {
+        distance: distance, disc_index: -1, obstacle_index: -1,
+    }
+    let mut_index = 0
+    while mut_index < discs.len() {
+        if mut_index.to_i32() != ignore_disc_index {
+            let disc = discs[mut_index]
+            if !ignore_optional || !ai_obstacles_disc_is_optional(disc) {
+                let hit = ai_obstacles_circle_intersect_ray(
+                    disc.center_x, disc.center_y, disc.radius + radius,
+                    point_x, point_y, direction_x, direction_y)
+                if hit.0 && mut_result.distance > hit.1 {
+                    mut_result.distance = hit.1
+                    mut_result.disc_index = mut_index.to_i32()
+                    mut_result.obstacle_index = disc.obstacle_index
+                }
+            }
+        }
+        mut_index += 1
+    }
+    mut_result
+}
+
+// obstacles_disc_tangents. Returns (ok, right_x, right_y, left_x, left_y,
+// tangent_distance).
+pub fn ai_obstacles_disc_tangents(discs: [AiObstacleDisc],
+                                  disc_index: i32,
+                                  point_x: f32, point_y: f32,
+                                  radius: f32)
+    -> (bool, f32, f32, f32, f32, f32) {
+    if disc_index < 0 || disc_index.to_u64() >= discs.len() {
+        return (false, 0.0, 0.0, 0.0, 0.0, 0.0)
+    }
+    let disc = discs[disc_index.to_u64()]
+    let offset_x = disc.center_x - point_x
+    let offset_y = disc.center_y - point_y
+    let magnitude = std.f32.sqrt(offset_x * offset_x + offset_y * offset_y)
+    if magnitude == 0.0 {
+        return (false, 0.0, 0.0, 0.0, 0.0, 0.0)
+    }
+    let tangents = ai_obstacles_circle_tangents(
+        offset_x / magnitude, offset_y / magnitude, magnitude,
+        radius + disc.radius + 0.00390625)
+    (true, tangents.0, tangents.1, tangents.2, tangents.3, tangents.4)
+}
+
+// obstacles_disc_neighborhood: flood-fill discs whose inflated circles touch.
+pub fn ai_obstacles_disc_neighborhood(discs: [AiObstacleDisc],
+                                      radius: f32, seed_disc_index: i32)
+    -> [bool; 128] {
+    let mut_flags: [bool; 128] = [false; 128]
+    if seed_disc_index < 0 || seed_disc_index.to_u64() >= discs.len() ||
+        seed_disc_index >= 128 {
+        return mut_flags
+    }
+    let mut_stack: [i32; 128] = [0; 128]
+    let mut_top: i32 = 1
+    mut_stack[0] = seed_disc_index
+    mut_flags[seed_disc_index.to_u64()] = true
+    while mut_top > 0 {
+        mut_top -= 1
+        let current = mut_stack[mut_top.to_u64()]
+        let current_disc = discs[current.to_u64()]
+        let mut_index = 0
+        while mut_index < discs.len() && mut_index < 128 {
+            if !mut_flags[mut_index] {
+                let disc = discs[mut_index]
+                let dx = current_disc.center_x - disc.center_x
+                let dy = current_disc.center_y - disc.center_y
+                let limit = (disc.radius + radius) +
+                    (current_disc.radius + radius)
+                if dx * dx + dy * dy <= limit * limit {
+                    mut_flags[mut_index] = true
+                    if mut_top < 128 {
+                        mut_stack[mut_top.to_u64()] = mut_index.to_i32()
+                        mut_top += 1
+                    }
+                }
+            }
+            mut_index += 1
+        }
+    }
+    mut_flags
+}
+
+test "obstacle circle tests" {
+    assert ai_obstacles_circle_intersect_ray(
+        5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    let hit = ai_obstacles_circle_intersect_ray(
+        5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0)
+    assert std.f32.abs(hit.1 - 4.0) < 0.001
+    assert !ai_obstacles_circle_intersect_ray(
+        -5.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    assert !ai_obstacles_circle_intersect_ray(
+        5.0, 3.0, 1.0, 0.0, 0.0, 1.0, 0.0).0
+    let inside = ai_obstacles_circle_intersect_ray(
+        0.5, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0)
+    assert inside.0 && inside.1 == 0.0
+    let tangents = ai_obstacles_circle_tangents(1.0, 0.0, 2.0, 1.0)
+    assert std.f32.abs(tangents.0 - 0.8660254) < 0.001
+    assert std.f32.abs(tangents.1 - -0.5) < 0.001
+    assert std.f32.abs(tangents.2 - 0.8660254) < 0.001
+    assert std.f32.abs(tangents.3 - 0.5) < 0.001
+    assert std.f32.abs(tangents.4 - 1.7320508) < 0.001
+    let clamped = ai_obstacles_circle_tangents(1.0, 0.0, 1.0, 5.0)
+    assert std.f32.abs(clamped.0 - 0.0) < 0.001
+    assert std.f32.abs(clamped.1 - -1.0) < 0.001
+    let disc = AiObstacleDisc {
+        flags: 1, obstacle_index: 0, object_index: -1,
+        center_x: 0.0, center_y: 0.0, radius: 1.0, height: 2.0,
+    }
+    assert ai_obstacles_disc_is_optional(disc)
+    assert !ai_obstacles_disc_is_optional(AiObstacleDisc { flags: 0, ..disc })
+}
+
+test "obstacle discs circle pill tangents and neighborhood" {
+    let discs: [AiObstacleDisc; 3] = [
+        AiObstacleDisc { flags: 0, obstacle_index: 0, object_index: 1, center_x: 2.0, center_y: 0.0, radius: 1.0, height: 0.0 },
+        AiObstacleDisc { flags: 1, obstacle_index: 1, object_index: 2, center_x: 5.0, center_y: 0.0, radius: 1.0, height: 0.0 },
+        AiObstacleDisc { flags: 0, obstacle_index: 2, object_index: 3, center_x: 20.0, center_y: 0.0, radius: 1.0, height: 0.0 },
+    ]
+    assert ai_obstacles_test_circle(discs, -1, 2.0, 0.0, 0.5) == 0
+    assert ai_obstacles_test_circle(discs, 0, 2.0, 0.0, 0.5) == -1
+    assert ai_obstacles_test_circle(discs, -1, 20.0, 0.0, 0.5) == 2
+    let pill = ai_obstacles_test_pill(discs, -1, 0.0, 0.0, 1.0, 0.0, 0.5, 100.0, true)
+    assert pill.disc_index == 0
+    assert std.f32.abs(pill.distance - 0.5) < 0.001
+    let optional = ai_obstacles_test_pill(discs, 0, 3.0, 0.0, 1.0, 0.0, 0.5, 10.0, true)
+    assert optional.disc_index == -1
+    let hit_optional = ai_obstacles_test_pill(discs, 0, 3.0, 0.0, 1.0, 0.0, 0.5, 10.0, false)
+    assert hit_optional.disc_index == 1
+    let tangents = ai_obstacles_disc_tangents(discs, 0, 0.0, 0.0, 0.5)
+    assert tangents.0 && tangents.5 > 0.0
+    assert !ai_obstacles_disc_tangents(discs, 9, 0.0, 0.0, 0.5).0
+    let neighborhood = ai_obstacles_disc_neighborhood(discs, 0.5, 0)
+    assert neighborhood[0]
+    assert neighborhood[1]
+    assert !neighborhood[2]
+    let isolated = ai_obstacles_disc_neighborhood(discs, 0.5, 2)
+    assert isolated[2] && !isolated[0] && !isolated[1]
+    let empty = ai_obstacles_disc_neighborhood(discs, 0.5, -1)
+    assert !empty[0] && !empty[1] && !empty[2]
+}

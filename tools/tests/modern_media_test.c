@@ -1,5 +1,5 @@
-#include "../../games/halo/assets/media/bitmap_catalog.h"
-#include "../../games/halo/assets/media/sample_catalog.h"
+#include "../../port/linux/game/bitmap_catalog.h"
+#include "../../port/linux/game/sample_catalog.h"
 #include "../../engine/render/static_scene.h"
 #include <assert.h>
 #include <stdlib.h>

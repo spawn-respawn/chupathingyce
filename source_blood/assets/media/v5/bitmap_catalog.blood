@@ -1,0 +1,290 @@
+namespace chupa.halo_banks
+
+// Halo's v5 bitmap descriptor fields. The layout matches struct chupa_bitmap
+// in port/linux/game/records.h (32 bytes).
+@repr(C) @derive(Copy)
+pub struct BitmapRecord {
+    tag: u32,
+    image: u32,
+    offset: u32,
+    bytes: u32,
+    width: u16,
+    height: u16,
+    depth: u16,
+    type: u16,
+    format: u16,
+    flags: u16,
+    mipmaps: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct CatalogResult {
+    valid: bool,
+    count: u32,
+}
+
+pub enum CatalogError {
+    Malformed { at: u64 },
+}
+
+@derive(Copy)
+struct ScanSelection {
+    enabled: bool,
+    tag: u32,
+    image: u32,
+}
+
+fn empty_record() -> BitmapRecord {
+    BitmapRecord {
+        tag: 0, image: 0, offset: 0, bytes: 0,
+        width: 0, height: 0, depth: 0, type: 0,
+        format: 0, flags: 0, mipmaps: 0,
+    }
+}
+
+fn word16(data: [u8], at: u64) -> u16 fails { CatalogError } {
+    if !chupa.assets.span_valid(data.len(), at, 2) {
+        fail CatalogError.Malformed { at: at }
+    }
+    try { chupa.serialization.read_u16_at(data, at, .Little)? }
+    catch { chupa.serialization.ReadError.Truncated { .. } => fail CatalogError.Malformed { at: at } }
+}
+
+fn word(data: [u8], at: u64) -> u32 fails { CatalogError } {
+    if !chupa.assets.span_valid(data.len(), at, 4) {
+        fail CatalogError.Malformed { at: at }
+    }
+    try { chupa.serialization.read_u32_at(data, at, .Little)? }
+    catch { chupa.serialization.ReadError.Truncated { .. } => fail CatalogError.Malformed { at: at } }
+}
+
+fn class_at(data: [u8], at: u64, a: u8, b: u8, c: u8, d: u8) -> bool {
+    at + 4 <= data.len() && data[at] == a && data[at + 1] == b &&
+        data[at + 2] == c && data[at + 3] == d
+}
+
+fn resolve(tags: [u8], base: u64, address: u32, length: u64) -> u64 fails { CatalogError } {
+    let offset = address.to_u64()
+    if offset < base || !chupa.assets.span_valid(tags.len(), offset - base, length) {
+        fail CatalogError.Malformed { at: offset }
+    }
+    offset - base
+}
+
+fn put_u16(mut out: [u8], at: u64, value: u16) -> bool {
+    chupa.serialization.write_u16_at(mut out, at, value, .Little)
+}
+
+fn put_u32(mut out: [u8], at: u64, value: u32) -> bool {
+    chupa.serialization.write_u32_at(mut out, at, value, .Little)
+}
+
+fn encode_bitmap(mut out: [u8], at: u64, record: BitmapRecord) -> bool {
+    if !chupa.assets.span_valid(out.len(), at, 32) { return false }
+    if !put_u32(mut out, at, record.tag) || !put_u32(mut out, at + 4, record.image) ||
+        !put_u32(mut out, at + 8, record.offset) || !put_u32(mut out, at + 12, record.bytes) ||
+        !put_u16(mut out, at + 16, record.width) || !put_u16(mut out, at + 18, record.height) ||
+        !put_u16(mut out, at + 20, record.depth) || !put_u16(mut out, at + 22, record.type) ||
+        !put_u16(mut out, at + 24, record.format) || !put_u16(mut out, at + 26, record.flags) ||
+        !put_u16(mut out, at + 28, record.mipmaps) {
+        return false
+    }
+    out[at + 30] = 0
+    out[at + 31] = 0
+    true
+}
+
+pub fn read_record(data: [u8], index: u64) -> BitmapRecord fails { CatalogError } {
+    let at = index * 32
+    if !chupa.assets.span_valid(data.len(), at, 32) {
+        fail CatalogError.Malformed { at: at }
+    }
+    BitmapRecord {
+        tag: word(data, at)?, image: word(data, at + 4)?,
+        offset: word(data, at + 8)?, bytes: word(data, at + 12)?,
+        width: word16(data, at + 16)?, height: word16(data, at + 18)?,
+        depth: word16(data, at + 20)?, type: word16(data, at + 22)?,
+        format: word16(data, at + 24)?, flags: word16(data, at + 26)?,
+        mipmaps: word16(data, at + 28)?,
+    }
+}
+
+fn scan(tags: [u8], pixels_bytes: u64, mut out: [u8], write: bool,
+    selection: ScanSelection, mut found: [BitmapRecord], mut found_flag: [u8]) -> u32 fails { CatalogError } {
+    if tags.len() < 36 || tags.len() > 0x1600000 ||
+        !class_at(tags, 32, 115, 103, 97, 116) {
+        fail CatalogError.Malformed { at: 32 }
+    }
+    let first = word(tags, 0)?
+    let count = word(tags, 12)?
+    if first < 36 || count > 65535 || count.to_u64() > (tags.len() - 36) / 32 {
+        fail CatalogError.Malformed { at: 12 }
+    }
+    let base = first.to_u64() - 36
+    let limit = tags.len() / 48
+    let total: u64 = 0
+    let cursor: u64 = 0
+    let tag: u64 = 0
+    while tag < count.to_u64() {
+        let entry = 36 + tag * 32
+        if class_at(tags, entry, 109, 116, 105, 98) {
+            let group = resolve(tags, base, word(tags, entry + 20)?, 108)?
+            let n = word(tags, group + 96)?
+            if n != 0 {
+                if n > 65535 || total > limit || n.to_u64() > limit - total {
+                    fail CatalogError.Malformed { at: group + 96 }
+                }
+                let items = resolve(tags, base, word(tags, group + 100)?, n.to_u64() * 48)?
+                let base_index = total
+                total += n.to_u64()
+                let image: u64 = 0
+                while image < n.to_u64() {
+                    let p = items + image * 48
+                    if !class_at(tags, p, 109, 116, 105, 98) {
+                        fail CatalogError.Malformed { at: p }
+                    }
+                    let width = word16(tags, p + 4)?
+                    let height = word16(tags, p + 6)?
+                    let depth = word16(tags, p + 8)?
+                    let kind = word16(tags, p + 10)?
+                    let format = word16(tags, p + 12)?
+                    let flags = word16(tags, p + 14)?
+                    let mipmaps = word16(tags, p + 20)?
+                    let stored = word(tags, p + 24)?
+                    let length = word(tags, p + 28)?
+                    if width == 0 || height == 0 || depth == 0 ||
+                        (length != 0 && stored != 2048 + cursor.to_u32()) ||
+                        !chupa.assets.span_valid(pixels_bytes, cursor, length.to_u64()) {
+                        fail CatalogError.Malformed { at: p }
+                    }
+                    if cursor > 0xffffffff || length > 0xffffffff - cursor.to_u32() {
+                        fail CatalogError.Malformed { at: p + 28 }
+                    }
+                    let record = BitmapRecord {
+                        tag: tag.to_u32(), image: image.to_u32(),
+                        offset: cursor.to_u32(), bytes: length,
+                        width: width, height: height, depth: depth,
+                        type: kind, format: format, flags: flags,
+                        mipmaps: mipmaps,
+                    }
+                    if write {
+                        if !encode_bitmap(mut out, (base_index + image) * 32, record) {
+                            fail CatalogError.Malformed { at: p }
+                        }
+                    }
+                    if selection.enabled && record.tag == selection.tag && record.image == selection.image {
+                        found[0] = record
+                        found_flag[0] = 1
+                    }
+                    cursor += length.to_u64()
+                    image += 1
+                }
+            }
+        }
+        tag += 1
+    }
+    if cursor != pixels_bytes {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    if total > 0xffffffff {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    total.to_u32()
+}
+
+fn scan_catalog(tags: [u8], pixels_bytes: u64, mut out: [u8], write: bool) -> u32 fails { CatalogError } {
+    let found = [empty_record()]
+    let found_flag: [u8; 1] = [0]
+    scan(tags, pixels_bytes, mut out, write,
+        ScanSelection { enabled: false, tag: 0, image: 0 }, mut found, mut found_flag)?
+}
+
+pub fn open_bytes(tags: [u8], pixels_bytes: u64, mut out: [u8]) -> CatalogResult {
+    if pixels_bytes > 0x11600000 - 2048 {
+        return CatalogResult { valid: false, count: 0 }
+    }
+    let count = try { scan_catalog(tags, pixels_bytes, mut out, false)? }
+        catch { CatalogError.Malformed { .. } => return CatalogResult { valid: false, count: 0 } }
+    if out.len() >= count.to_u64() * 32 && count != 0 {
+        let written = try { scan_catalog(tags, pixels_bytes, mut out, true)? }
+            catch { CatalogError.Malformed { .. } => return CatalogResult { valid: false, count: 0 } }
+        if written != count {
+            return CatalogResult { valid: false, count: 0 }
+        }
+    }
+    CatalogResult { valid: true, count: count }
+}
+
+pub fn find_bitmap(tags: [u8], pixels_bytes: u64, tag: u32, image: u32) -> BitmapRecord fails { CatalogError } {
+    let ignored: [u8; 0] = []
+    scan_catalog(tags, pixels_bytes, mut ignored, false)?
+    let found = [empty_record()]
+    let found_flag: [u8; 1] = [0]
+    scan(tags, pixels_bytes, mut ignored, false,
+        ScanSelection { enabled: true, tag: tag, image: image }, mut found, mut found_flag)?
+    if found_flag[0] == 0 {
+        fail CatalogError.Malformed { at: 0 }
+    }
+    found[0]
+}
+
+@export("chupa_blood_halo_bitmap_catalog")
+pub fn ffi_catalog(tags: [u8], pixels_bytes: u64, mut out: [u8]) -> CatalogResult {
+    open_bytes(tags, pixels_bytes, mut out)
+}
+
+@export("chupa_blood_halo_bitmap_catalog_prepare")
+pub fn ffi_catalog_prepare(tags: [u8], pixels_read_at: u64, pixels_bytes: u64,
+    mut out: [u8]) -> CatalogResult {
+    catalog_prepare(tags, pixels_read_at, pixels_bytes, mut out)
+}
+
+pub fn catalog_prepare(tags: [u8], pixels_read_at: u64, pixels_bytes: u64,
+    mut out: [u8]) -> CatalogResult {
+    if pixels_read_at == 0 {
+            return CatalogResult { valid: false, count: 0 }
+        }
+        open_bytes(tags, pixels_bytes, mut out)
+}
+
+test "v5 bitmap catalog preserves order, offsets and empty images" {
+    let tags: [u8; 360] = [0; 360]
+    let base: u32 = 0x803a6000
+    let group_start: u64 = 36 + 2 * 32
+    let items: u64 = group_start + 108
+    put_u32(mut tags, 0, base + 36)
+    put_u32(mut tags, 12, 2)
+    tags[32] = 115; tags[33] = 103; tags[34] = 97; tags[35] = 116
+    tags[68] = 109; tags[69] = 116; tags[70] = 105; tags[71] = 98
+    put_u32(mut tags, 68 + 20, base + group_start.to_u32())
+    put_u32(mut tags, group_start + 96, 3)
+    put_u32(mut tags, group_start + 100, base + items.to_u32())
+    let i: u64 = 0
+    while i < 3 {
+        let p = items + i * 48
+        tags[p] = 109; tags[p+1] = 116; tags[p+2] = 105; tags[p+3] = 98
+        tags[p+4] = 1; tags[p+6] = 1; tags[p+8] = 1
+        put_u16(mut tags, p + 12, 11)
+        put_u32(mut tags, p + 24, if i == 1 { 0 } else { 2048 + i.to_u32() * 2 })
+        put_u32(mut tags, p + 28, if i == 1 { 0 } else { 4 })
+        i += 1
+    }
+    let empty: [u8; 0] = []
+    let header = open_bytes(tags, 8, mut empty)
+    assert header.valid && header.count == 3
+    let output: [u8; 96] = [0; 96]
+    let result = open_bytes(tags, 8, mut output)
+    assert result.valid && result.count == 3
+    let b = read_record(output, 2)?
+    assert b.tag == 1 && b.image == 2 && b.offset == 4 && b.bytes == 4 && b.format == 11
+    assert !open_bytes(tags, 7, mut output).valid
+    let bad: [u8; 360] = tags
+    put_u32(mut bad, items + 24, 2048 + 1)
+    assert !open_bytes(bad, 8, mut output).valid
+    let alias: [u8; 360] = tags
+    put_u32(mut alias, group_start + 100, base - 1)
+    assert !open_bytes(alias, 8, mut output).valid
+    let huge: [u8; 360] = tags
+    put_u32(mut huge, group_start + 96, 0xffffffff)
+    assert !open_bytes(huge, 8, mut output).valid
+}

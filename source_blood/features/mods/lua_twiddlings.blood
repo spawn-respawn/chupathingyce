@@ -1,0 +1,729 @@
+namespace chupa.halo
+
+// Chimera Lua Twiddlings address translation policy (port of
+// port/linux/game/lua_twiddlings.c and lua_twiddlings.h). Host tag
+// cache, game globals and input state stay behind explicit inputs; this
+// module owns the named-global table, Halo PC tag-index address mapping,
+// sandbox tag-header protection, gravity state, PC game-variant/race byte
+// assembly and the Halo PC script function table.
+
+pub const LUA_TWIDDLINGS_TAG_HEADER_INSTANCES_OFFSET: u32 = 0x0
+pub const LUA_TWIDDLINGS_TAG_HEADER_COUNT_OFFSET: u32 = 0xC
+pub const LUA_TWIDDLINGS_TAG_INSTANCE_SIZE: u32 = 0x20
+pub const LUA_TWIDDLINGS_TAG_INSTANCE_GROUP_OFFSET: u32 = 0x0
+pub const LUA_TWIDDLINGS_TAG_INSTANCE_INDEX_OFFSET: u32 = 0xC
+pub const LUA_TWIDDLINGS_TAG_INSTANCE_NAME_OFFSET: u32 = 0x10
+pub const LUA_TWIDDLINGS_TAG_INSTANCE_DATA_OFFSET: u32 = 0x14
+pub const LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET: u32 = 0x28
+pub const LUA_TWIDDLINGS_TAG_PATH_REGION: u32 = 0x01700000
+pub const LUA_TWIDDLINGS_TAG_PATH_LENGTH: u32 = 256
+pub const LUA_TWIDDLINGS_PC_GBXMODEL_GROUP: u32 = 0x6d6f6432
+pub const LUA_TWIDDLINGS_CONVERTED_MODEL_GROUP: u32 = 0x6d6f6465
+pub const LUA_TWIDDLINGS_MAXIMUM_GRAVITY: f32 = 0.035651792
+pub const LUA_TWIDDLINGS_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const LUA_TWIDDLINGS_PC_GAME_VARIANT_SIZE: u32 = 0xd8
+pub const LUA_TWIDDLINGS_PC_GAME_VARIANT_NAME_LENGTH: u32 = 24
+pub const LUA_TWIDDLINGS_PC_GAME_VARIANT_GAME_TYPE_OFFSET: u32 = 0x30
+pub const LUA_TWIDDLINGS_PC_RACE_GLOBALS_SIZE: u32 = 0xcc
+pub const LUA_TWIDDLINGS_PC_RACE_PLAYERS: u32 = 16
+pub const LUA_TWIDDLINGS_PC_RACE_FIRST_FLAG_OFFSET: u32 = 0x04
+pub const LUA_TWIDDLINGS_PC_RACE_LAP_FLAGS_OFFSET: u32 = 0x44
+pub const LUA_TWIDDLINGS_PC_RACE_RALLY_FLAG_OFFSET: u32 = 0x84
+pub const LUA_TWIDDLINGS_PC_RACE_TEAM_LAPS_OFFSET: u32 = 0x88
+pub const LUA_TWIDDLINGS_PC_FIRST_PERSON_CAMERA_UPDATE: u32 = 0x004476c0
+pub const LUA_TWIDDLINGS_GLOBAL_COUNT: u32 = 11
+pub const LUA_TWIDDLINGS_HS_FUNCTION_COUNT: u32 = 2
+
+pub const LUA_TWIDDLINGS_READ: i16 = 0
+pub const LUA_TWIDDLINGS_WRITE: i16 = 1
+
+pub const LUA_TWIDDLINGS_GLOBAL_DIFFICULTY: i16 = 0
+pub const LUA_TWIDDLINGS_GLOBAL_LOOK_YAW_RATE: i16 = 1
+pub const LUA_TWIDDLINGS_GLOBAL_LOOK_PITCH_RATE: i16 = 2
+pub const LUA_TWIDDLINGS_GLOBAL_CAMERA_UPDATE: i16 = 3
+pub const LUA_TWIDDLINGS_GLOBAL_CHECKPOINT_SAVES: i16 = 4
+pub const LUA_TWIDDLINGS_GLOBAL_DIGITAL_FORWARD_THROTTLE: i16 = 5
+pub const LUA_TWIDDLINGS_GLOBAL_GAME_VARIANT: i16 = 6
+pub const LUA_TWIDDLINGS_GLOBAL_RACE: i16 = 7
+pub const LUA_TWIDDLINGS_GLOBAL_RETAIL_GAME_VARIANT: i16 = 8
+pub const LUA_TWIDDLINGS_GLOBAL_RETAIL_RACE: i16 = 9
+pub const LUA_TWIDDLINGS_GLOBAL_GRAVITY: i16 = 10
+
+pub const LUA_TWIDDLINGS_HS_FUNCTION_SET_DIGITAL_FORWARD_THROTTLE: i16 = 0
+pub const LUA_TWIDDLINGS_HS_FUNCTION_GET_DIGITAL_FORWARD_THROTTLE: i16 = 1
+pub const LUA_TWIDDLINGS_HS_TYPE_VOID: i16 = 4
+pub const LUA_TWIDDLINGS_HS_TYPE_REAL: i16 = 6
+pub const LUA_TWIDDLINGS_HS_TYPE_SHORT_INTEGER: i16 = 7
+
+pub struct LuaTwiddlingsGlobal {
+    address: u32,
+    stride: u32,
+    count: u16,
+    size: u16,
+    name: str,
+    kind: i16,
+}
+
+pub const LUA_TWIDDLINGS_GLOBALS: [LuaTwiddlingsGlobal; 11] = [
+    LuaTwiddlingsGlobal {
+        address: 0x006c7980u32 + 0x1a6u32, stride: 0, count: 1,
+        size: 2, name: "game difficulty",
+        kind: LUA_TWIDDLINGS_GLOBAL_DIFFICULTY,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x006aaacc, stride: 0x85c, count: 4, size: 4,
+        name: "look yaw rate", kind: LUA_TWIDDLINGS_GLOBAL_LOOK_YAW_RATE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x006aaad0, stride: 0x85c, count: 4, size: 4,
+        name: "look pitch rate", kind: LUA_TWIDDLINGS_GLOBAL_LOOK_PITCH_RATE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x00647498, stride: 0, count: 1, size: 4,
+        name: "camera update", kind: LUA_TWIDDLINGS_GLOBAL_CAMERA_UPDATE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x0018dcc0, stride: 0, count: 1, size: 4,
+        name: "checkpoint saves",
+        kind: LUA_TWIDDLINGS_GLOBAL_CHECKPOINT_SAVES,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x006abb38, stride: 0x85c, count: 4, size: 4,
+        name: "digital forward throttle",
+        kind: LUA_TWIDDLINGS_GLOBAL_DIGITAL_FORWARD_THROTTLE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x0068cc48, stride: 0, count: 1, size: 0xd8,
+        name: "game variant", kind: LUA_TWIDDLINGS_GLOBAL_GAME_VARIANT,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x0064c1c0, stride: 0, count: 1, size: 0xcc,
+        name: "race globals", kind: LUA_TWIDDLINGS_GLOBAL_RACE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x006f1c88, stride: 0, count: 1, size: 0xd8,
+        name: "retail Halo PC's game variant",
+        kind: LUA_TWIDDLINGS_GLOBAL_RETAIL_GAME_VARIANT,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x0087a520, stride: 0, count: 1, size: 0xcc,
+        name: "retail Halo PC's race globals",
+        kind: LUA_TWIDDLINGS_GLOBAL_RETAIL_RACE,
+    },
+    LuaTwiddlingsGlobal {
+        address: 0x00637be4, stride: 0, count: 1, size: 4,
+        name: "gravity", kind: LUA_TWIDDLINGS_GLOBAL_GRAVITY,
+    },
+]
+
+pub struct LuaTwiddlingsGlobalMatch {
+    found: bool,
+    table_index: i32,
+    element_index: i32,
+    offset: u32,
+    kind: i16,
+}
+
+pub struct LuaTwiddlingsTagIndexRead {
+    matched: bool,
+    header_pointer: bool,
+    relative: u32,
+}
+
+pub struct LuaTwiddlingsTagEntry {
+    group: u32,
+    name: str,
+}
+
+pub struct LuaTwiddlingsGravityState {
+    changed: bool,
+    before: f32,
+}
+
+pub struct LuaTwiddlingsGravityResult {
+    accepted: bool,
+    gravity: f32,
+}
+
+pub struct LuaTwiddlingsHsFunctionSpec {
+    name: str,
+    return_type: i16,
+    parameter_count: i16,
+    parameters: [i16; 1],
+}
+
+pub const LUA_TWIDDLINGS_HS_FUNCTIONS: [LuaTwiddlingsHsFunctionSpec; 2] = [
+    LuaTwiddlingsHsFunctionSpec {
+        name: "set_digital_forward_throttle",
+        return_type: LUA_TWIDDLINGS_HS_TYPE_VOID,
+        parameter_count: 2,
+        parameters: [LUA_TWIDDLINGS_HS_TYPE_SHORT_INTEGER],
+    },
+    LuaTwiddlingsHsFunctionSpec {
+        name: "get_digital_forward_throttle",
+        return_type: LUA_TWIDDLINGS_HS_TYPE_REAL,
+        parameter_count: 1,
+        parameters: [LUA_TWIDDLINGS_HS_TYPE_SHORT_INTEGER],
+    },
+]
+
+// The second parameter of set_digital_forward_throttle is a real; the spec's
+// fixed array holds the first parameter and the real follows it.
+pub const LUA_TWIDDLINGS_HS_SET_THROTTLE_SECOND_TYPE: i16 =
+    LUA_TWIDDLINGS_HS_TYPE_REAL
+
+pub fn lua_twiddlings_global_at(
+    address: u32, size: u32,
+) -> LuaTwiddlingsGlobalMatch {
+    let index: u64 = 0
+    while index < LUA_TWIDDLINGS_GLOBAL_COUNT.to_u64() {
+        let entry = LUA_TWIDDLINGS_GLOBALS[index]
+        if address >= entry.address {
+            let relative = address - entry.address
+            let stride = if entry.stride != 0 { entry.stride } else {
+                entry.size.to_u32()
+            }
+            let element_index = relative / stride
+            let offset = relative % stride
+            if element_index < entry.count.to_u32() &&
+                offset + size <= entry.size.to_u32() {
+                return LuaTwiddlingsGlobalMatch {
+                    found: true,
+                    table_index: index.to_i32(),
+                    element_index: element_index.to_i32(),
+                    offset: offset,
+                    kind: entry.kind,
+                }
+            }
+        }
+        index += 1
+    }
+    LuaTwiddlingsGlobalMatch {
+        found: false, table_index: -1, element_index: -1, offset: 0,
+        kind: -1,
+    }
+}
+
+pub fn lua_twiddlings_tag_group_for_pc(group: u32) -> u32 {
+    if group == LUA_TWIDDLINGS_CONVERTED_MODEL_GROUP {
+        LUA_TWIDDLINGS_PC_GBXMODEL_GROUP
+    } else {
+        group
+    }
+}
+
+// Halo PC's tag index as a script sees it: the header's instances pointer or
+// one instance of this game's instance array (mapped at base + 0x28).
+pub fn lua_twiddlings_tag_index_read_match(
+    address: u32, size: u32, base: u32, instances: u32, count: u32,
+) -> LuaTwiddlingsTagIndexRead {
+    let none = LuaTwiddlingsTagIndexRead {
+        matched: false, header_pointer: false, relative: 0,
+    }
+    if address == base + LUA_TWIDDLINGS_TAG_HEADER_INSTANCES_OFFSET &&
+        size == 4u32 {
+        return LuaTwiddlingsTagIndexRead {
+            matched: true, header_pointer: true, relative: 0,
+        }
+    }
+    let first = base + LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET
+    if instances == first || address < first {
+        return none
+    }
+    let relative = address - first
+    if relative / LUA_TWIDDLINGS_TAG_INSTANCE_SIZE >= count ||
+        relative % LUA_TWIDDLINGS_TAG_INSTANCE_SIZE + size >
+            LUA_TWIDDLINGS_TAG_INSTANCE_SIZE {
+        return none
+    }
+    LuaTwiddlingsTagIndexRead {
+        matched: true, header_pointer: false, relative: relative,
+    }
+}
+
+// twiddlings_tag_cache_pointer: all of [address, address + size) inside the
+// tag cache's [base, end).
+pub fn lua_twiddlings_tag_cache_contains(base: u32, end: u32,
+                                         address: u32,
+                                         size: u32) -> bool {
+    address >= base && address < end && size <= end - address
+}
+
+// twiddlings_tag_index_read's model-group swap: a tag instance's group word
+// (offset 0 of the 0x20-byte record) reads as Halo PC's gbxmodel group.
+pub fn lua_twiddlings_tag_index_group_swap(relative: u32,
+                                           size: u32) -> bool {
+    relative % LUA_TWIDDLINGS_TAG_INSTANCE_SIZE ==
+        LUA_TWIDDLINGS_TAG_INSTANCE_GROUP_OFFSET &&
+        size == 4u32
+}
+
+// twiddlings_real's scalar access: only the whole 4-byte real at offset 0.
+pub fn lua_twiddlings_real_access_valid(offset: u32, size: u32) -> bool {
+    offset == 0 && size == 4u32
+}
+
+// the first local player's camera update while the first-person camera is
+// active, else 0; never writable.
+pub fn lua_twiddlings_camera_update(write: bool, initialized: bool,
+                                    first_person: bool) -> u32 {
+    if !write && initialized && first_person {
+        0x004476C0u32
+    } else { 0 }
+}
+
+pub fn lua_twiddlings_difficulty_readable(write: bool,
+                                          initialized: bool) -> bool {
+    !write && initialized
+}
+
+pub fn lua_twiddlings_race_readable_clause(write: bool, initialized: bool,
+                                           running: bool,
+                                           is_race: bool) -> bool {
+    !write && initialized && running && is_race
+}
+
+// twiddlings_tag_index_count's Custom Edition clip to the map's own tags.
+pub fn lua_twiddlings_tag_index_count_clip(count: u32, ce_own: u32,
+                                           ce_tags: bool) -> u32 {
+    if ce_tags && count > ce_own { ce_own } else { count }
+}
+
+// Halo PC tag-instance address for a tag handle/index, with the caller's
+// stored instance index used only for a salted handle.
+pub fn lua_twiddlings_tag_instance_address(
+    tag_index: i32, base: u32, count: u32, stored_instance_index: u32,
+) -> u32 {
+    if tag_index == -1 { return 0 }
+    let absolute = tag_index.to_u32() & 0xffffu32
+    if absolute >= count { return 0 }
+    if (tag_index.to_u32() & 0xffff0000u32) != 0 &&
+        stored_instance_index != tag_index.to_u32() {
+        return 0
+    }
+    base + LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET +
+        absolute * LUA_TWIDDLINGS_TAG_INSTANCE_SIZE
+}
+
+// The last byte range a tag path may occupy: the first 0x1700000 bytes of
+// tag data, at most 256 bytes from the path's address.
+pub fn lua_twiddlings_tag_path_bounds(
+    base: u32, end: u32, name: u32,
+) -> (bool, u32) {
+    let region_end = base + LUA_TWIDDLINGS_TAG_PATH_REGION
+    let mut_last = if end - base > LUA_TWIDDLINGS_TAG_PATH_REGION {
+        region_end
+    } else {
+        end
+    }
+    if name < base || name >= mut_last {
+        return (false, mut_last)
+    }
+    if mut_last - name > LUA_TWIDDLINGS_TAG_PATH_LENGTH {
+        mut_last = name + LUA_TWIDDLINGS_TAG_PATH_LENGTH
+    }
+    (true, mut_last)
+}
+
+fn lua_twiddlings_ascii_lower(byte: u8) -> u8 {
+    let value = byte.to_u32()
+    if value >= 65 && value <= 90 { (value + 32).to_u8() } else { byte }
+}
+
+fn lua_twiddlings_case_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        if lua_twiddlings_ascii_lower(a.byte(index)) !=
+            lua_twiddlings_ascii_lower(b.byte(index)) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+pub fn lua_twiddlings_tag_instance_address_by_name(
+    entries: [LuaTwiddlingsTagEntry], group_tag: u32, path: str, base: u32,
+) -> u32 {
+    let index: u64 = 0
+    while index < entries.len() {
+        let entry = entries[index]
+        let group = lua_twiddlings_tag_group_for_pc(entry.group)
+        if group == group_tag && lua_twiddlings_case_equal(entry.name, path) {
+            return base + LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET +
+                index.to_u32() * LUA_TWIDDLINGS_TAG_INSTANCE_SIZE
+        }
+        index += 1
+    }
+    0
+}
+
+// A map's own sandboxed script may not write the tag header.
+pub fn lua_twiddlings_sandbox_header_write_refused(
+    sandbox: bool, base: u32, address: u32, size: u32,
+) -> bool {
+    sandbox && address < base + LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET &&
+        address + size > base
+}
+
+pub fn lua_twiddlings_gravity_new() -> LuaTwiddlingsGravityState {
+    LuaTwiddlingsGravityState { changed: false, before: 0.0 }
+}
+
+pub fn lua_twiddlings_gravity_valid(value: f32) -> bool {
+    value >= 0.0 && value <= LUA_TWIDDLINGS_MAXIMUM_GRAVITY
+}
+
+// A written gravity is accepted in [0, 10x Halo's own]; the first accepted
+// write remembers the map's original gravity for map unload.
+pub fn lua_twiddlings_gravity_write(
+    mut state: LuaTwiddlingsGravityState, current: f32, value: f32,
+) -> LuaTwiddlingsGravityResult {
+    if !lua_twiddlings_gravity_valid(value) {
+        return LuaTwiddlingsGravityResult {
+            accepted: false, gravity: current,
+        }
+    }
+    if !state.changed {
+        state.before = current
+        state.changed = true
+    }
+    LuaTwiddlingsGravityResult { accepted: true, gravity: value }
+}
+
+pub fn lua_twiddlings_gravity_restore(
+    mut state: LuaTwiddlingsGravityState, current: f32,
+) -> f32 {
+    if state.changed {
+        state.changed = false
+        state.before
+    } else {
+        current
+    }
+}
+
+pub fn lua_twiddlings_local_player_index(value: i32) -> i32 {
+    if value >= 0 && value < LUA_TWIDDLINGS_MAXIMUM_LOCAL_PLAYERS {
+        value
+    } else {
+        -1
+    }
+}
+
+pub fn lua_twiddlings_retail_zero_read(write: bool) -> bool {
+    !write
+}
+
+fn lua_twiddlings_put_u16(mut data: [u8], at: u32, value: u16) {
+    let offset = at.to_u64()
+    data[offset] = (value & 0xffu16).to_u8()
+    data[offset + 1] = ((value >> 8) & 0xffu16).to_u8()
+}
+
+fn lua_twiddlings_put_u32(mut data: [u8], at: u32, value: u32) {
+    let offset = at.to_u64()
+    data[offset] = (value & 0xffu32).to_u8()
+    data[offset + 1] = ((value >> 8) & 0xffu32).to_u8()
+    data[offset + 2] = ((value >> 16) & 0xffu32).to_u8()
+    data[offset + 3] = ((value >> 24) & 0xffu32).to_u8()
+}
+
+fn lua_twiddlings_get_u16(data: [u8], at: u32) -> u16 {
+    let offset = at.to_u64()
+    data[offset].to_u16() | (data[offset + 1].to_u16() << 8)
+}
+
+fn lua_twiddlings_get_u32(data: [u8], at: u32) -> u32 {
+    let offset = at.to_u64()
+    data[offset].to_u32() | (data[offset + 1].to_u32() << 8) |
+        (data[offset + 2].to_u32() << 16) |
+        (data[offset + 3].to_u32() << 24)
+}
+
+pub fn lua_twiddlings_build_game_variant(
+    name: [u16], game_type: i32, mut made: [u8],
+) -> bool {
+    if made.len() < LUA_TWIDDLINGS_PC_GAME_VARIANT_SIZE.to_u64() {
+        return false
+    }
+    let clear: u64 = 0
+    while clear < made.len() {
+        made[clear] = 0
+        clear += 1
+    }
+    let index: u64 = 0
+    while index < LUA_TWIDDLINGS_PC_GAME_VARIANT_NAME_LENGTH.to_u64() &&
+        index < name.len() {
+        lua_twiddlings_put_u16(mut made, (index * 2u64).to_u32(), name[index])
+        index += 1
+    }
+    lua_twiddlings_put_u32(mut made,
+        LUA_TWIDDLINGS_PC_GAME_VARIANT_GAME_TYPE_OFFSET, game_type.to_u32())
+    true
+}
+
+pub fn lua_twiddlings_game_variant_readable(
+    offset: u32, size: u32,
+) -> bool {
+    offset + size <=
+        LUA_TWIDDLINGS_PC_GAME_VARIANT_GAME_TYPE_OFFSET + 4u32
+}
+
+pub fn lua_twiddlings_build_race(
+    first_flags: [i32], lap_flags: [i32], team_laps: [i32],
+    lap_completed: u32, rally: i32, mut made: [u8],
+) -> bool {
+    if made.len() < LUA_TWIDDLINGS_PC_RACE_GLOBALS_SIZE.to_u64() ||
+        first_flags.len() < LUA_TWIDDLINGS_PC_RACE_PLAYERS.to_u64() ||
+        lap_flags.len() < LUA_TWIDDLINGS_PC_RACE_PLAYERS.to_u64() ||
+        team_laps.len() < LUA_TWIDDLINGS_PC_RACE_PLAYERS.to_u64() {
+        return false
+    }
+    let clear: u64 = 0
+    while clear < made.len() {
+        made[clear] = 0
+        clear += 1
+    }
+    lua_twiddlings_put_u32(mut made, 0, lap_completed)
+    let player: u64 = 0
+    while player < LUA_TWIDDLINGS_PC_RACE_PLAYERS.to_u64() {
+        let at = (player.to_u32() * 4u32)
+        lua_twiddlings_put_u32(mut made,
+            LUA_TWIDDLINGS_PC_RACE_FIRST_FLAG_OFFSET + at,
+            first_flags[player].to_u32())
+        lua_twiddlings_put_u32(mut made,
+            LUA_TWIDDLINGS_PC_RACE_LAP_FLAGS_OFFSET + at,
+            lap_flags[player].to_u32())
+        lua_twiddlings_put_u32(mut made,
+            LUA_TWIDDLINGS_PC_RACE_TEAM_LAPS_OFFSET + at,
+            team_laps[player].to_u32())
+        player += 1
+    }
+    lua_twiddlings_put_u32(mut made,
+        LUA_TWIDDLINGS_PC_RACE_RALLY_FLAG_OFFSET, rally.to_u32())
+    true
+}
+
+pub fn lua_twiddlings_race_readable(offset: u32, size: u32) -> bool {
+    offset + size <=
+        LUA_TWIDDLINGS_PC_RACE_TEAM_LAPS_OFFSET +
+        LUA_TWIDDLINGS_PC_RACE_PLAYERS * 4u32
+}
+
+pub fn lua_twiddlings_hs_function_valid(index: i16) -> bool {
+    index >= 0 && index < LUA_TWIDDLINGS_HS_FUNCTION_COUNT.to_i16()
+}
+
+pub fn lua_twiddlings_hs_function_find(name: str) -> i16 {
+    let index: u64 = 0
+    while index < LUA_TWIDDLINGS_HS_FUNCTION_COUNT.to_u64() {
+        if lua_twiddlings_case_equal(
+            LUA_TWIDDLINGS_HS_FUNCTIONS[index].name, name) {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn lua_twiddlings_throttle_function_args_valid(
+    function_index: i16, argument_count: i32,
+) -> bool {
+    if function_index ==
+        LUA_TWIDDLINGS_HS_FUNCTION_SET_DIGITAL_FORWARD_THROTTLE {
+        argument_count == 2
+    } else if function_index ==
+        LUA_TWIDDLINGS_HS_FUNCTION_GET_DIGITAL_FORWARD_THROTTLE {
+        argument_count == 1
+    } else {
+        false
+    }
+}
+
+test "twiddlings cache ranges, group swap and read gates" {
+    let base: u32 = 0x40440000
+    let end: u32 = base + 0x200
+    assert lua_twiddlings_tag_cache_contains(base, end, base, 4)
+    assert lua_twiddlings_tag_cache_contains(base, end, end - 4, 4)
+    assert !lua_twiddlings_tag_cache_contains(base, end, end, 1)
+    assert !lua_twiddlings_tag_cache_contains(base, end, base - 1, 1)
+    assert !lua_twiddlings_tag_cache_contains(base, end, end - 2, 4)
+    assert lua_twiddlings_tag_index_group_swap(0, 4)
+    assert !lua_twiddlings_tag_index_group_swap(0, 2)
+    assert !lua_twiddlings_tag_index_group_swap(4, 4)
+    assert lua_twiddlings_real_access_valid(0, 4)
+    assert !lua_twiddlings_real_access_valid(2, 4)
+    assert !lua_twiddlings_real_access_valid(0, 2)
+    assert lua_twiddlings_camera_update(false, true, true) == 0x004476C0
+    assert lua_twiddlings_camera_update(true, true, true) == 0
+    assert lua_twiddlings_camera_update(false, false, true) == 0
+    assert lua_twiddlings_camera_update(false, true, false) == 0
+    assert lua_twiddlings_difficulty_readable(false, true)
+    assert !lua_twiddlings_difficulty_readable(true, true)
+    assert !lua_twiddlings_difficulty_readable(false, false)
+    assert lua_twiddlings_race_readable_clause(false, true, true, true)
+    assert !lua_twiddlings_race_readable_clause(true, true, true, true)
+    assert !lua_twiddlings_race_readable_clause(false, true, false, true)
+    assert !lua_twiddlings_race_readable_clause(false, true, true, false)
+    assert lua_twiddlings_tag_index_count_clip(100, 80, true) == 80
+    assert lua_twiddlings_tag_index_count_clip(60, 80, true) == 60
+    assert lua_twiddlings_tag_index_count_clip(100, 80, false) == 100
+}
+
+test "twiddlings named global address table" {
+    assert LUA_TWIDDLINGS_GLOBALS.len() ==
+        LUA_TWIDDLINGS_GLOBAL_COUNT.to_u64()
+    let difficulty = lua_twiddlings_global_at(0x006c7b26, 2)
+    assert difficulty.found && difficulty.table_index == 0 &&
+        difficulty.element_index == 0 && difficulty.offset == 0 &&
+        difficulty.kind == LUA_TWIDDLINGS_GLOBAL_DIFFICULTY
+    let yaw_base = 0x006aaaccu32
+    let yaw = lua_twiddlings_global_at(yaw_base + 0x85c, 4)
+    assert yaw.found && yaw.kind == LUA_TWIDDLINGS_GLOBAL_LOOK_YAW_RATE &&
+        yaw.element_index == 1 && yaw.offset == 0
+    let pitch = lua_twiddlings_global_at(0x006aaad0, 4)
+    assert pitch.found &&
+        pitch.kind == LUA_TWIDDLINGS_GLOBAL_LOOK_PITCH_RATE
+    // Past the element count and misaligned spans are not matched.
+    assert !lua_twiddlings_global_at(yaw_base + 4 * 0x85c, 4).found
+    assert !lua_twiddlings_global_at(yaw_base + 1, 4).found
+    let gravity = lua_twiddlings_global_at(0x00637be4, 4)
+    assert gravity.found &&
+        gravity.kind == LUA_TWIDDLINGS_GLOBAL_GRAVITY
+    assert !lua_twiddlings_global_at(0x00637be8, 4).found
+}
+
+test "twiddlings tag index mapping and sandbox guard" {
+    let base: u32 = 0x40440000
+    let instances: u32 = 0x50000000
+    let count: u32 = 4
+    let header = lua_twiddlings_tag_index_read_match(
+        base, 4, base, instances, count)
+    assert header.matched && header.header_pointer
+    let first = base + LUA_TWIDDLINGS_PC_TAG_INSTANCES_OFFSET
+    let instance = lua_twiddlings_tag_index_read_match(
+        first + 2 * 0x20 + 0x10, 4, base, instances, count)
+    assert instance.matched && !instance.header_pointer &&
+        instance.relative == 2 * 0x20 + 0x10
+    assert !lua_twiddlings_tag_index_read_match(
+        first + 4 * 0x20, 4, base, instances, count).matched
+    assert !lua_twiddlings_tag_index_read_match(
+        first + 0x1e, 4, base, instances, count).matched
+    assert lua_twiddlings_tag_group_for_pc(
+        LUA_TWIDDLINGS_CONVERTED_MODEL_GROUP) ==
+        LUA_TWIDDLINGS_PC_GBXMODEL_GROUP
+    assert lua_twiddlings_tag_group_for_pc(0x73636e72) == 0x73636e72
+    assert lua_twiddlings_tag_instance_address(
+        0x00120003, base, 4, 0x00120003) == first + 3 * 0x20
+    assert lua_twiddlings_tag_instance_address(
+        0x00120003, base, 4, 0x00120004) == 0
+    assert lua_twiddlings_tag_instance_address(3, base, 4, 0) ==
+        first + 3 * 0x20
+    assert lua_twiddlings_tag_instance_address(-1, base, 4, 0) == 0
+    assert lua_twiddlings_tag_instance_address(4, base, 4, 0) == 0
+    assert lua_twiddlings_sandbox_header_write_refused(
+        true, base, base + 0x10, 4)
+    assert !lua_twiddlings_sandbox_header_write_refused(
+        true, base, base + 0x28, 4)
+    assert !lua_twiddlings_sandbox_header_write_refused(
+        false, base, base + 0x10, 4)
+    let entries: [LuaTwiddlingsTagEntry; 2] = [
+        LuaTwiddlingsTagEntry { group: 0x6d6f6465, name: "weapons\\pistol" },
+        LuaTwiddlingsTagEntry { group: 0x73636e72, name: "levels\\a30" },
+    ]
+    assert lua_twiddlings_tag_instance_address_by_name(
+        entries, LUA_TWIDDLINGS_PC_GBXMODEL_GROUP, "WEAPONS\\PISTOL",
+        base) == first
+    assert lua_twiddlings_tag_instance_address_by_name(
+        entries, 0x73636e72, "levels\\a30", base) == first + 0x20
+    assert lua_twiddlings_tag_instance_address_by_name(
+        entries, 0x73636e72, "other", base) == 0
+}
+
+test "twiddlings tag path bounds" {
+    let base: u32 = 0x40440000
+    let bounds = lua_twiddlings_tag_path_bounds(
+        base, base + 0x1000, base + 0x100)
+    assert bounds.0 && bounds.1 == base + 0x200
+    let at_region_end = lua_twiddlings_tag_path_bounds(
+        base, base + 0x01700000 + 0x1000, base)
+    assert at_region_end.0 &&
+        at_region_end.1 == base + LUA_TWIDDLINGS_TAG_PATH_LENGTH
+    let outside = lua_twiddlings_tag_path_bounds(
+        base, base + 0x1000, base + 0x1000)
+    assert !outside.0
+    let before = lua_twiddlings_tag_path_bounds(
+        base, base + 0x1000, base - 1)
+    assert !before.0
+}
+
+test "twiddlings gravity state and local player index" {
+    let state = lua_twiddlings_gravity_new()
+    let nan = std.f32.from_bits(0x7fc00000)
+    assert !lua_twiddlings_gravity_write(mut state, 0.003565, nan).accepted
+    assert !lua_twiddlings_gravity_write(
+        mut state, 0.003565, -0.001).accepted
+    assert !lua_twiddlings_gravity_write(
+        mut state, 0.003565, 0.04).accepted
+    assert !state.changed
+    let first = lua_twiddlings_gravity_write(
+        mut state, 0.003565, 0.01)
+    assert first.accepted && first.gravity == 0.01 && state.changed
+    let second = lua_twiddlings_gravity_write(
+        mut state, 0.01, 0.02)
+    assert second.accepted && second.gravity == 0.02
+    assert state.before == 0.003565
+    assert lua_twiddlings_gravity_restore(mut state, 0.02) == 0.003565
+    assert !state.changed
+    assert lua_twiddlings_gravity_restore(mut state, 0.02) == 0.02
+    assert lua_twiddlings_local_player_index(3) == 3
+    assert lua_twiddlings_local_player_index(4) == -1
+    assert lua_twiddlings_local_player_index(-1) == -1
+}
+
+test "twiddlings game variant and race byte assembly" {
+    let variant: [u8; 216] = [0; 216]
+    let name: [u16; 3] = [67, 84, 70]
+    assert lua_twiddlings_build_game_variant(name, 1, mut variant)
+    assert lua_twiddlings_get_u16(variant, 0) == 67
+    assert lua_twiddlings_get_u16(variant, 2) == 84
+    assert lua_twiddlings_get_u16(variant, 4) == 70
+    assert lua_twiddlings_get_u32(variant, 0x30) == 1
+    assert lua_twiddlings_game_variant_readable(0x30, 4)
+    assert !lua_twiddlings_game_variant_readable(0x34, 4)
+    let first_flags: [i32; 16] = [
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+    ]
+    let lap_flags: [i32; 16] = [0; 16]
+    let team_laps: [i32; 16] = [7; 16]
+    let race: [u8; 204] = [0; 204]
+    assert lua_twiddlings_build_race(
+        first_flags, lap_flags, team_laps, 9, 1, mut race)
+    assert lua_twiddlings_get_u32(race, 0) == 9
+    assert lua_twiddlings_get_u32(race, 0x04) == 1
+    assert lua_twiddlings_get_u32(race, 0x04 + 15 * 4) == 16
+    assert lua_twiddlings_get_u32(race, 0x84) == 1
+    assert lua_twiddlings_get_u32(race, 0x88) == 7
+    assert lua_twiddlings_get_u32(race, 0xc4) == 7
+    assert lua_twiddlings_race_readable(0xc4, 4)
+    assert !lua_twiddlings_race_readable(0xc8, 4)
+    let short_flags: [i32; 4] = [0; 4]
+    assert !lua_twiddlings_build_race(
+        short_flags, lap_flags, team_laps, 0, 0, mut race)
+}
+
+test "twiddlings script function table" {
+    assert lua_twiddlings_hs_function_find(
+        "GET_DIGITAL_FORWARD_THROTTLE") ==
+        LUA_TWIDDLINGS_HS_FUNCTION_GET_DIGITAL_FORWARD_THROTTLE
+    assert lua_twiddlings_hs_function_find("none") == -1
+    assert lua_twiddlings_hs_function_valid(1)
+    assert !lua_twiddlings_hs_function_valid(2)
+    assert lua_twiddlings_throttle_function_args_valid(0, 2)
+    assert !lua_twiddlings_throttle_function_args_valid(0, 1)
+    assert lua_twiddlings_throttle_function_args_valid(1, 1)
+    assert !lua_twiddlings_throttle_function_args_valid(1, 2)
+    assert lua_twiddlings_retail_zero_read(false)
+    assert !lua_twiddlings_retail_zero_read(true)
+}

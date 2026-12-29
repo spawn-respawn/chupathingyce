@@ -16,7 +16,7 @@
 #include "camera/bored_camera.h"
 #include "camera/static_camera.h"
 #include "math/real_math.h"
-#include "../../../games/halo_blood/camera/bored_camera_abi.h"
+#include "../../../source_blood/camera/bored_camera_abi.h"
 
 /* unit_definitions.h's 64-bit unit_camera layout (TAG_STRING_LENGTH is 31) and
  * players.h's player_control_unit_camera_info layout. */

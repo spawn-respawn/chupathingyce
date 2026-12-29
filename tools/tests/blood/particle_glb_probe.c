@@ -1,5 +1,5 @@
 /* Exercise particle stream image remapping through the Blood GLB writer. */
-#include "../../../games/halo/assets/media/v5/blood_glb.h"
+#include "../../../port/linux/game/v5/blood_glb.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

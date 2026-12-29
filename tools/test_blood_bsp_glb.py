@@ -289,8 +289,8 @@ class BloodBspGlbTest(unittest.TestCase):
             'tools/tests/blood/glb_loader_probe.c', 'engine/platform/glb.c',
             'engine/platform/glb_motion.c', 'engine/animation/pose.c',
             'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
-            'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c', str(cls.root / 'loader_stub.c'),
+            'engine/assets/media.c', 'port/linux/game/modern_media.c',
+            'port/linux/game/media_catalog.c', str(cls.root / 'loader_stub.c'),
         ]
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_BLOOD_GLB_LOADER=1',

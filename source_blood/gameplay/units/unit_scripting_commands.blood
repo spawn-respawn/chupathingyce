@@ -1,0 +1,447 @@
+namespace chupa.halo
+
+// Unit scripting command policy (port of
+// source/units/unit_scripting_commands.c). Object/unit datum
+// storage, object-list traversal, network co-op fan-out and sound/animation
+// side effects remain adapter boundaries; callers supply object/unit
+// presence, flags and callback results, and apply the returned decisions.
+
+pub const UNIT_SCRIPTING_NONE: i32 = -1
+
+// _object_dead_bit in object damage_flags (objects.h).
+pub const UNIT_SCRIPTING_OBJECT_DEAD_FLAG: u32 = 1u32 << 2
+// _unit_impervious_bit in unit datum flags (units.h).
+pub const UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG: u32 = 1u32 << 23
+
+@repr(C) @derive(Copy)
+pub struct UnitScriptingMaximumVitality {
+    applied: bool,
+    body_maximum: f32,
+    shield_maximum: f32,
+    body_vitality: f32,
+    shield_vitality: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitScriptingCurrentVitality {
+    applied: bool,
+    body_vitality: f32,
+    shield_vitality: f32,
+    deplete_body: bool,
+    deplete_shield: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitScriptingFlagsResult {
+    applied: bool,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitScriptingMaximumRequest {
+    unit_index: i32,
+    network_coop_handled: bool,
+    object_present: bool,
+    dead: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct UnitScriptingCurrentRequest {
+    unit_index: i32,
+    network_coop_handled: bool,
+    object_present: bool,
+    dead: bool,
+    maximum_body_vitality: f32,
+    maximum_shield_vitality: f32,
+    current_body_vitality: f32,
+    current_shield_vitality: f32,
+}
+
+pub fn unit_scripting_maximum_vitality_empty()
+    -> UnitScriptingMaximumVitality {
+    UnitScriptingMaximumVitality {
+        applied: false, body_maximum: 0.0, shield_maximum: 0.0,
+        body_vitality: 0.0, shield_vitality: 0.0,
+    }
+}
+
+pub fn unit_scripting_current_vitality_empty()
+    -> UnitScriptingCurrentVitality {
+    UnitScriptingCurrentVitality {
+        applied: false, body_vitality: 0.0, shield_vitality: 0.0,
+        deplete_body: false, deplete_shield: false,
+    }
+}
+
+// unit_scripting_set_maximum_vitality: network co-op handles a valid unit
+// index first; otherwise an existing non-dead object gets the requested
+// maxima and normalized vitality 1/0 (object_initialize_vitality).
+pub fn unit_scripting_set_maximum_vitality(
+    unit_index: i32, network_coop_handled: bool, object_present: bool,
+    dead: bool, body_vitality: f32, shield_vitality: f32)
+    -> UnitScriptingMaximumVitality {
+    let coop_took_it = unit_index != UNIT_SCRIPTING_NONE &&
+        network_coop_handled
+    let apply = !coop_took_it && unit_index != UNIT_SCRIPTING_NONE &&
+        object_present && !dead
+    if !apply { return unit_scripting_maximum_vitality_empty() }
+    UnitScriptingMaximumVitality {
+        applied: true,
+        body_maximum: body_vitality,
+        shield_maximum: shield_vitality,
+        body_vitality: if body_vitality > 0.0 { 1.0 } else { 0.0 },
+        shield_vitality: if shield_vitality > 0.0 { 1.0 } else { 0.0 },
+    }
+}
+
+// unit_scripting_set_current_vitality_of: local setter converting requested
+// absolute body/shield values into normalized 0..1 values and marking
+// depletion when a positive vitality becomes non-positive.
+pub fn unit_scripting_set_current_vitality_of(
+    unit_index: i32, object_present: bool, dead: bool,
+    maximum_body_vitality: f32, maximum_shield_vitality: f32,
+    current_body_vitality: f32, current_shield_vitality: f32,
+    body_vitality: f32, shield_vitality: f32)
+    -> UnitScriptingCurrentVitality {
+    if unit_index == UNIT_SCRIPTING_NONE || !object_present || dead {
+        return unit_scripting_current_vitality_empty()
+    }
+    let new_shield_vitality =
+        if maximum_shield_vitality <= 0.0 { 0.0 }
+        else if shield_vitality >= maximum_shield_vitality { 1.0 }
+        else { shield_vitality / maximum_shield_vitality }
+    let new_body_vitality =
+        if maximum_body_vitality <= 0.0 { 0.0 }
+        else if body_vitality >= maximum_body_vitality { 1.0 }
+        else { body_vitality / maximum_body_vitality }
+    UnitScriptingCurrentVitality {
+        applied: true,
+        body_vitality: new_body_vitality,
+        shield_vitality: new_shield_vitality,
+        deplete_body: current_body_vitality > 0.0 &&
+            new_body_vitality <= 0.0,
+        deplete_shield: current_shield_vitality > 0.0 &&
+            new_shield_vitality <= 0.0,
+    }
+}
+
+// unit_scripting_set_current_vitality: network co-op callback returning
+// handled suppresses the local setter; a valid unit left unhandled runs it.
+pub fn unit_scripting_set_current_vitality(
+    unit_index: i32, network_coop_handled: bool, object_present: bool,
+    dead: bool, maximum_body_vitality: f32, maximum_shield_vitality: f32,
+    current_body_vitality: f32, current_shield_vitality: f32,
+    body_vitality: f32, shield_vitality: f32)
+    -> UnitScriptingCurrentVitality {
+    if unit_index == UNIT_SCRIPTING_NONE || network_coop_handled {
+        return unit_scripting_current_vitality_empty()
+    }
+    unit_scripting_set_current_vitality_of(unit_index, object_present, dead,
+        maximum_body_vitality, maximum_shield_vitality,
+        current_body_vitality, current_shield_vitality,
+        body_vitality, shield_vitality)
+}
+
+// units_scripting_set_maximum_vitality: fills results for the caller-owned
+// object-list walk and returns the number of results written.
+pub fn units_scripting_set_maximum_vitality(
+    requests: [UnitScriptingMaximumRequest], body_vitality: f32,
+    shield_vitality: f32,
+    mut results: [UnitScriptingMaximumVitality]) -> i32 {
+    let count = requests.len()
+    let capacity = results.len()
+    let mut_written: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < count && mut_index < capacity {
+        let request = requests[mut_index]
+        results[mut_index] = unit_scripting_set_maximum_vitality(
+            request.unit_index, request.network_coop_handled,
+            request.object_present, request.dead,
+            body_vitality, shield_vitality)
+        mut_written += 1
+        mut_index += 1
+    }
+    mut_written
+}
+
+// units_scripting_set_current_vitality: same list policy for current values.
+pub fn units_scripting_set_current_vitality(
+    requests: [UnitScriptingCurrentRequest], body_vitality: f32,
+    shield_vitality: f32,
+    mut results: [UnitScriptingCurrentVitality]) -> i32 {
+    let count = requests.len()
+    let capacity = results.len()
+    let mut_written: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < count && mut_index < capacity {
+        let request = requests[mut_index]
+        results[mut_index] = unit_scripting_set_current_vitality(
+            request.unit_index, request.network_coop_handled,
+            request.object_present, request.dead,
+            request.maximum_body_vitality,
+            request.maximum_shield_vitality,
+            request.current_body_vitality,
+            request.current_shield_vitality,
+            body_vitality, shield_vitality)
+        mut_written += 1
+        mut_index += 1
+    }
+    mut_written
+}
+
+// unit_scripting_get_health: -1 when the object is gone, 0 when dead.
+pub fn unit_scripting_get_health(object_present: bool, dead: bool,
+                                 body_vitality: f32) -> f32 {
+    if !object_present { return -1.0 }
+    if dead { return 0.0 }
+    body_vitality
+}
+
+pub fn unit_scripting_get_shield(object_present: bool, dead: bool,
+                                 shield_vitality: f32) -> f32 {
+    if !object_present { return -1.0 }
+    if dead { return 0.0 }
+    shield_vitality
+}
+
+// unit_scripting_get_grenade_count: MCC grenade totals override the datum;
+// otherwise sum the unit's per-type char grenade counts.
+pub fn unit_scripting_get_grenade_count(
+    mcc_grenades_active: bool, mcc_total: i16, unit_present: bool,
+    grenade_counts: [u8]) -> i16 {
+    if mcc_grenades_active { return mcc_total }
+    let mut_count: i16 = 0
+    if unit_present {
+        let mut_index: u64 = 0
+        while mut_index < grenade_counts.len() {
+            mut_count += grenade_counts[mut_index].to_i16()
+            mut_index += 1
+        }
+    }
+    mut_count
+}
+
+// unit_scripting_impervious: sets or clears the unit datum's impervious bit.
+pub fn unit_scripting_impervious(
+    unit_present: bool, unit_flags: u32, impervious: bool)
+    -> UnitScriptingFlagsResult {
+    if !unit_present {
+        return UnitScriptingFlagsResult {
+            applied: false, flags: unit_flags,
+        }
+    }
+    let mut_flags = unit_flags &
+        (0xffffffffu32 ^ UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG)
+    if impervious {
+        mut_flags = mut_flags | UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG
+    }
+    UnitScriptingFlagsResult { applied: true, flags: mut_flags }
+}
+
+// unit_scripting_start_user_animation: a missing unit is skipped (true);
+// a present unit reports whether its animation started.
+pub fn unit_scripting_start_user_animation(
+    unit_present: bool, animation_started: bool) -> bool {
+    if !unit_present { true } else { animation_started }
+}
+
+// unit_scripting_start_user_animation_list: logical AND over the present
+// units in object-list order; stops at the first present unit that fails.
+pub fn unit_scripting_start_user_animation_list(
+    unit_present: [bool], animation_started: [bool]) -> bool {
+    let count = unit_present.len()
+    let mut_index: u64 = 0
+    while mut_index < count {
+        if unit_present[mut_index] {
+            if mut_index >= animation_started.len() {
+                return false
+            }
+            if !animation_started[mut_index] { return false }
+        }
+        mut_index += 1
+    }
+    true
+}
+
+// unit_scripting_has_weapon: missing object or NONE definition is false.
+pub fn unit_scripting_has_weapon(
+    object_present: bool, weapon_definition_index: i32,
+    has_weapon_definition: bool) -> bool {
+    object_present && weapon_definition_index != UNIT_SCRIPTING_NONE &&
+        has_weapon_definition
+}
+
+// unit_scripting_has_weapon_readied: the current inventory weapon must exist
+// and match the requested definition index.
+pub fn unit_scripting_has_weapon_readied(
+    object_present: bool, weapon_definition_index: i32,
+    current_weapon_present: bool,
+    current_weapon_definition_index: i32) -> bool {
+    if !object_present || weapon_definition_index == UNIT_SCRIPTING_NONE {
+        return false
+    }
+    if !current_weapon_present { return false }
+    current_weapon_definition_index == weapon_definition_index
+}
+
+test "maximum vitality handles co-op, missing, dead and normalized states" {
+    let applied = unit_scripting_set_maximum_vitality(3, false, true, false,
+        100.0, 50.0)
+    assert applied.applied
+    assert applied.body_maximum == 100.0 && applied.shield_maximum == 50.0
+    assert applied.body_vitality == 1.0 && applied.shield_vitality == 1.0
+    let zeros = unit_scripting_set_maximum_vitality(3, false, true, false,
+        0.0, -1.0)
+    assert zeros.applied && zeros.body_vitality == 0.0 &&
+        zeros.shield_vitality == 0.0
+    assert !unit_scripting_set_maximum_vitality(3, true, true, false,
+        100.0, 50.0).applied
+    assert !unit_scripting_set_maximum_vitality(UNIT_SCRIPTING_NONE, true,
+        true, false, 100.0, 50.0).applied
+    assert !unit_scripting_set_maximum_vitality(3, false, false, false,
+        100.0, 50.0).applied
+    assert !unit_scripting_set_maximum_vitality(3, false, true, true,
+        100.0, 50.0).applied
+}
+
+test "current vitality converts values and detects depletion" {
+    let half = unit_scripting_set_current_vitality(3, false, true, false,
+        100.0, 50.0, 50.0, 25.0, 50.0, 25.0)
+    assert half.applied
+    assert std.f32.abs(half.body_vitality - 0.5) < 0.0001
+    assert std.f32.abs(half.shield_vitality - 0.5) < 0.0001
+    assert !half.deplete_body && !half.deplete_shield
+
+    let clamped = unit_scripting_set_current_vitality(3, false, true, false,
+        100.0, 50.0, 25.0, 10.0, 250.0, 90.0)
+    assert clamped.body_vitality == 1.0 && clamped.shield_vitality == 1.0
+    assert !clamped.deplete_body && !clamped.deplete_shield
+
+    let depleted = unit_scripting_set_current_vitality(3, false, true, false,
+        100.0, 50.0, 40.0, 20.0, 0.0, 0.0)
+    assert depleted.body_vitality == 0.0 && depleted.shield_vitality == 0.0
+    assert depleted.deplete_body && depleted.deplete_shield
+
+    let zero_max = unit_scripting_set_current_vitality(3, false, true, false,
+        0.0, 0.0, 1.0, 1.0, 10.0, 10.0)
+    assert zero_max.body_vitality == 0.0 &&
+        zero_max.shield_vitality == 0.0
+    assert zero_max.deplete_body && zero_max.deplete_shield
+
+    let dead = unit_scripting_set_current_vitality(3, false, true, true,
+        100.0, 50.0, 40.0, 20.0, 0.0, 0.0)
+    assert !dead.applied && dead.body_vitality == 0.0
+    let coop = unit_scripting_set_current_vitality(3, true, true, false,
+        100.0, 50.0, 40.0, 20.0, 0.0, 0.0)
+    assert !coop.applied
+    let missing = unit_scripting_set_current_vitality(UNIT_SCRIPTING_NONE,
+        false, true, false, 100.0, 50.0, 40.0, 20.0, 0.0, 0.0)
+    assert !missing.applied
+    let direct = unit_scripting_set_current_vitality_of(3, true, false,
+        100.0, 50.0, 1.0, 1.0, 25.0, 10.0)
+    assert direct.applied
+    assert std.f32.abs(direct.body_vitality - 0.25) < 0.0001
+    assert std.f32.abs(direct.shield_vitality - 0.2) < 0.0001
+}
+
+test "unit scripting list vitality walks requests into results" {
+    let requests: [UnitScriptingMaximumRequest; 2] = [
+        UnitScriptingMaximumRequest {
+            unit_index: 1, network_coop_handled: false,
+            object_present: true, dead: false,
+        },
+        UnitScriptingMaximumRequest {
+            unit_index: 2, network_coop_handled: true,
+            object_present: true, dead: false,
+        },
+    ]
+    let results: [UnitScriptingMaximumVitality; 2] =
+        [unit_scripting_maximum_vitality_empty(); 2]
+    let written = units_scripting_set_maximum_vitality(requests, 80.0, 40.0,
+        mut results)
+    assert written == 2
+    assert results[0].applied && results[0].body_maximum == 80.0
+    assert !results[1].applied
+
+    let current_requests: [UnitScriptingCurrentRequest; 2] = [
+        UnitScriptingCurrentRequest {
+            unit_index: 1, network_coop_handled: false,
+            object_present: true, dead: false,
+            maximum_body_vitality: 100.0,
+            maximum_shield_vitality: 50.0,
+            current_body_vitality: 50.0, current_shield_vitality: 25.0,
+        },
+        UnitScriptingCurrentRequest {
+            unit_index: 2, network_coop_handled: false,
+            object_present: false, dead: false,
+            maximum_body_vitality: 100.0,
+            maximum_shield_vitality: 50.0,
+            current_body_vitality: 50.0, current_shield_vitality: 25.0,
+        },
+    ]
+    let current_results: [UnitScriptingCurrentVitality; 2] =
+        [unit_scripting_current_vitality_empty(); 2]
+    let current_written = units_scripting_set_current_vitality(
+        current_requests, 50.0, 25.0, mut current_results)
+    assert current_written == 2
+    assert current_results[0].applied &&
+        std.f32.abs(current_results[0].body_vitality - 0.5) < 0.0001
+    assert !current_results[1].applied
+}
+
+test "health, shield and grenade count queries" {
+    assert unit_scripting_get_health(false, false, 0.5) == -1.0
+    assert unit_scripting_get_health(true, true, 0.5) == 0.0
+    assert unit_scripting_get_health(true, false, 0.75) == 0.75
+    assert unit_scripting_get_shield(false, false, 0.5) == -1.0
+    assert unit_scripting_get_shield(true, true, 0.5) == 0.0
+    assert unit_scripting_get_shield(true, false, 0.25) == 0.25
+
+    let counts: [u8; 4] = [1, 2, 3, 4]
+    assert unit_scripting_get_grenade_count(false, 0, true, counts) == 10
+    assert unit_scripting_get_grenade_count(false, 0, false, counts) == 0
+    assert unit_scripting_get_grenade_count(true, 7, false, counts) == 7
+    let no_counts: [u8; 0] = []
+    assert unit_scripting_get_grenade_count(false, 99, true,
+        no_counts) == 0
+}
+
+test "impervious flag and user animation list" {
+    let set = unit_scripting_impervious(true, 0, true)
+    assert set.applied
+    assert (set.flags & UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG) != 0
+    let cleared = unit_scripting_impervious(true, set.flags, false)
+    assert cleared.applied &&
+        (cleared.flags & UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG) == 0
+    let missing = unit_scripting_impervious(false,
+        UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG, false)
+    assert !missing.applied &&
+        (missing.flags & UNIT_SCRIPTING_UNIT_IMPERVIOUS_FLAG) != 0
+
+    assert unit_scripting_start_user_animation(false, false)
+    assert unit_scripting_start_user_animation(true, true)
+    assert !unit_scripting_start_user_animation(true, false)
+    let present: [bool; 3] = [true, false, true]
+    let started: [bool; 3] = [true, false, true]
+    assert unit_scripting_start_user_animation_list(present, started)
+    let failed: [bool; 3] = [true, false, false]
+    assert !unit_scripting_start_user_animation_list(present, failed)
+    let no_units: [bool; 0] = []
+    assert unit_scripting_start_user_animation_list(no_units, started)
+    let short_started: [bool; 1] = [true]
+    assert !unit_scripting_start_user_animation_list(present, short_started)
+}
+
+test "has weapon and readied weapon queries" {
+    assert unit_scripting_has_weapon(true, 5, true)
+    assert !unit_scripting_has_weapon(false, 5, true)
+    assert !unit_scripting_has_weapon(true, UNIT_SCRIPTING_NONE, true)
+    assert !unit_scripting_has_weapon(true, 5, false)
+
+    assert unit_scripting_has_weapon_readied(true, 5, true, 5)
+    assert !unit_scripting_has_weapon_readied(true, 5, true, 6)
+    assert !unit_scripting_has_weapon_readied(true, 5, false, 5)
+    assert !unit_scripting_has_weapon_readied(false, 5, true, 5)
+    assert !unit_scripting_has_weapon_readied(true, UNIT_SCRIPTING_NONE,
+        true, 5)
+}

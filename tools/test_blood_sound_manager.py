@@ -34,11 +34,11 @@ class BloodSoundManagerTest(unittest.TestCase):
                 '-include', 'port/linux/include/halo_linux_prefix.h',
                 '-Iport/linux/include', '-Iport/linux/game', '-Iport/include/xdk',
                 '-Isource', '-Isource/cseries', '-Isource/math', '-Isource/memory',
-                '-Igames/halo', '-Igames/halo/sound', '-Igames/halo/tags',
-                '-Igames/halo/gameplay/objects', '-Igames/halo/gameplay',
-                '-Igames/halo/physics', '-Igames/halo/maps/scenario', '-Iengine',
+                '-Isource', '-Isource/sound', '-Isource/tag_files',
+                '-Isource/objects', '-Isource',
+                '-Isource/physics', '-Isource/scenario', '-Iengine',
                 'tools/tests/blood/sound_manager_differential.c',
-                'games/halo_blood/adapters/sound/sound_manager.c', archive,
+                'source_blood/adapters/sound/sound_manager.c', archive,
                 '-Wl,-dead_strip', '-lm', '-o', binary,
             ], cwd=ROOT, check=True, timeout=60)
             subprocess.run([binary], cwd=ROOT, check=True, timeout=30)

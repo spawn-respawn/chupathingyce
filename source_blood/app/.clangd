@@ -1,0 +1,9 @@
+CompileFlags:
+  CompilationDatabase: None
+  Add:
+    - "-I."
+    - "-Ithird_party"
+    - "-Isource_blood/app"
+    - "-Isource_blood/app/third_party"
+    - "-x"
+    - "objective-c"

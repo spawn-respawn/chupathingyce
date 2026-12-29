@@ -1,6 +1,6 @@
 #import "metal_bsp_opaque.h"
 #import <Foundation/Foundation.h>
-#include "../../../../games/halo/structures/native_bsp_mesh.h"
+#include "../../../../source/structures/native_bsp_mesh.h"
 
 _Static_assert(sizeof(struct metal_bsp_fog) == 6 * 4 * sizeof(float), "MSL Fog layout");
 

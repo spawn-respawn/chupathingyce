@@ -1,0 +1,232 @@
+namespace chupa.halo
+
+// Controls-screen binding parsing/formatting, page rows and key visibility
+// (port of port/linux/game/controls_screen.c and controller_layout
+// helpers). Config writes, platform capture/input naming, profile saves,
+// controller layouts and overlay drawing stay host adapter boundaries.
+
+pub const CONTROLS_PAGE_CONTROLLER: i32 = 0
+pub const CONTROLS_PAGE_KEYBOARD: i32 = 1
+pub const CONTROLS_OPEN_SETTLE: u32 = 400
+pub const CONTROLS_CAPTURE_TIMEOUT: u32 = 10000
+pub const CONTROLS_KEY_BINDINGS: i32 = 2
+pub const CONTROLS_KEY_NAME_LENGTH: i32 = 32
+pub const CONTROLS_KEY_ROWS: i32 = 9
+pub const CONTROLS_BUTTON_ROWS: i32 = 10
+pub const CONTROLS_KEY_GROUP_GAME: i32 = 3
+pub const CONTROLS_KEY_GROUPS: [str; 3] = [
+    "MOVEMENT", "WEAPONS", "ACTIONS",
+]
+
+pub const CONTROLS_CAPTURE_NONE: i32 = 0
+pub const CONTROLS_CAPTURE_RELEASE: i32 = 1
+pub const CONTROLS_CAPTURE_WAIT: i32 = 2
+pub const CONTROLS_CAPTURE_CONFIRM_RELEASE: i32 = 3
+pub const CONTROLS_CAPTURE_CONFIRM: i32 = 4
+
+@derive(Copy)
+pub struct ControlsKeyBindings {
+    first: [u8; 32],
+    second: [u8; 32],
+}
+
+@derive(Copy)
+pub struct ControlsKeyText {
+    text: [u8; 68],
+    length: u64,
+}
+
+pub fn controls_key_bindings_new() -> ControlsKeyBindings {
+    ControlsKeyBindings { first: [0; 32], second: [0; 32] }
+}
+
+fn controls_copy_trim(mut out: [u8], text: str, start: u64, length: u64)
+    -> u64 {
+    let mut_length = length
+    while mut_length > 0 &&
+        text.byte(start + mut_length - 1) == 32 {
+        mut_length -= 1
+    }
+    if mut_length >= out.len() { mut_length = out.len() - 1 }
+    let index: u64 = 0
+    while index < mut_length {
+        out[index] = text.byte(start + index)
+        index += 1
+    }
+    out[mut_length] = 0
+    mut_length
+}
+
+// read_key: split "A, B" into two trimmed bindings (each comma separates).
+pub fn controls_read_key(text: str) -> ControlsKeyBindings {
+    let bindings = controls_key_bindings_new()
+    let length = text.len()
+    let mut_first_start: u64 = 0
+    while mut_first_start < length &&
+        (text.byte(mut_first_start) == 32 ||
+            text.byte(mut_first_start) == 44) {
+        mut_first_start += 1
+    }
+    let mut_first_end = mut_first_start
+    while mut_first_end < length && text.byte(mut_first_end) != 44 {
+        mut_first_end += 1
+    }
+    controls_copy_trim(mut bindings.first, text, mut_first_start,
+        mut_first_end - mut_first_start)
+    let mut_second_start = mut_first_end
+    while mut_second_start < length &&
+        (text.byte(mut_second_start) == 32 ||
+            text.byte(mut_second_start) == 44) {
+        mut_second_start += 1
+    }
+    controls_copy_trim(mut bindings.second, text, mut_second_start,
+        length - mut_second_start)
+    bindings
+}
+
+fn controls_binding_length(binding: [u8]) -> u64 {
+    let index: u64 = 0
+    while index < binding.len() && binding[index] != 0 { index += 1 }
+    index
+}
+
+// write_key: "first, second", or whichever binding is present.
+pub fn controls_write_key(bindings: ControlsKeyBindings)
+    -> ControlsKeyText {
+    let result = ControlsKeyText { text: [0; 68], length: 0 }
+    let first_len = controls_binding_length(bindings.first)
+    let second_len = controls_binding_length(bindings.second)
+    let mut_at: u64 = 0
+    if first_len > 0 {
+        let index: u64 = 0
+        while index < first_len && mut_at + 1 < 68 {
+            result.text[mut_at] = bindings.first[index]
+            mut_at += 1
+            index += 1
+        }
+        if second_len > 0 {
+            result.text[mut_at] = 44 // ','
+            mut_at += 1
+            if mut_at + 1 < 68 {
+                result.text[mut_at] = 32
+                mut_at += 1
+            }
+        }
+    }
+    if second_len > 0 && (first_len == 0 || mut_at < 66) {
+        let index2: u64 = 0
+        while index2 < second_len && mut_at + 1 < 68 {
+            result.text[mut_at] = bindings.second[index2]
+            mut_at += 1
+            index2 += 1
+        }
+    }
+    if mut_at < 68 { result.text[mut_at] = 0 }
+    result.length = mut_at
+    result
+}
+
+// key_shown: the game group's own keys appear in Halo 2/3 modes only, and
+// Halo 3 equipment only in Halo 3.
+pub fn controls_key_shown(group: i32, game: i32,
+                          setting_is_equipment: bool) -> bool {
+    if group != CONTROLS_KEY_GROUP_GAME { return true }
+    if game != 2 && game != 3 { return false }
+    game == 3 || !setting_is_equipment
+}
+
+// key_setting: "[controls]" or "controls_halo2.xxx"/"controls_halo3.xxx".
+pub fn controls_key_setting_name(game: i32, setting: str, mut out: [u8])
+    -> u64 {
+    if out.len() == 0 { return 0 }
+    if game != 2 && game != 3 {
+        let mut_at: u64 = 0
+        let index: u64 = 0
+        while index < setting.len() && mut_at + 1 < out.len() {
+            out[mut_at] = setting.byte(index)
+            mut_at += 1
+            index += 1
+        }
+        out[mut_at] = 0
+        return mut_at
+    }
+    let prefix: str = if game == 2 { "controls_halo2." } else {
+        "controls_halo3." }
+    let mut_at: u64 = 0
+    let index2: u64 = 0
+    while index2 < prefix.len() && mut_at + 1 < out.len() {
+        out[mut_at] = prefix.byte(index2)
+        mut_at += 1
+        index2 += 1
+    }
+    let strip: u64 = if setting.len() >= 9 { 9 } else { 0 }
+    let index3 = strip
+    while index3 < setting.len() && mut_at + 1 < out.len() {
+        out[mut_at] = setting.byte(index3)
+        mut_at += 1
+        index3 += 1
+    }
+    out[mut_at] = 0
+    mut_at
+}
+
+// page_rows: controller page is 1 (layout) + 10 action rows; keyboard is 1
+// (show group) + shown key rows.
+pub fn controls_page_rows(page: i32, shown_key_rows: i32) -> i32 {
+    if page == CONTROLS_PAGE_CONTROLLER {
+        1 + CONTROLS_BUTTON_ROWS
+    } else {
+        1 + shown_key_rows
+    }
+}
+
+pub fn controls_capture_timeout(elapsed_ms: u32) -> bool {
+    elapsed_ms >= CONTROLS_CAPTURE_TIMEOUT
+}
+
+pub fn controls_open_ready(opened_time: u32, now_ms: u32) -> bool {
+    now_ms.wrapping_sub(opened_time) >= CONTROLS_OPEN_SETTLE
+}
+
+test "controls key binding parse and format" {
+    let bindings = controls_read_key("Left Ctrl, C")
+    assert controls_binding_length(bindings.first) == 9
+    assert bindings.first[0] == 76 && bindings.first[8] == 108
+    assert controls_binding_length(bindings.second) == 1
+    assert bindings.second[0] == 67
+    let single = controls_read_key("Space")
+    assert controls_binding_length(single.first) == 5 &&
+        controls_binding_length(single.second) == 0
+    let empty = controls_read_key(" , ")
+    assert controls_binding_length(empty.first) == 0 &&
+        controls_binding_length(empty.second) == 0
+    let text = controls_write_key(bindings)
+    assert text.length == 12
+    assert text.text[0] == 76 && text.text[9] == 44 &&
+        text.text[10] == 32 && text.text[11] == 67
+    let single_text = controls_write_key(single)
+    assert single_text.length == 5 && single_text.text[0] == 83
+    let none_text = controls_write_key(empty)
+    assert none_text.length == 0 && none_text.text[0] == 0
+}
+
+test "controls groups visibility setting names and pages" {
+    assert controls_key_shown(0, 0, true)
+    assert !controls_key_shown(CONTROLS_KEY_GROUP_GAME, 0, false)
+    assert controls_key_shown(CONTROLS_KEY_GROUP_GAME, 2, false)
+    assert !controls_key_shown(CONTROLS_KEY_GROUP_GAME, 2, true)
+    assert controls_key_shown(CONTROLS_KEY_GROUP_GAME, 3, true)
+    let out: [u8; 64] = [0; 64]
+    assert controls_key_setting_name(0, "controls.jump", mut out) == 13
+    assert out[0] == 99 && out[9] == 106
+    assert controls_key_setting_name(2, "controls.jump", mut out) == 19
+    assert out[0] == 99 && out[9] == 104 && out[14] == 46 && out[18] == 112
+    assert controls_key_setting_name(3, "controls.equipment", mut out) == 24
+    assert out[15] == 101
+    assert controls_page_rows(CONTROLS_PAGE_CONTROLLER, 0) == 11
+    assert controls_page_rows(CONTROLS_PAGE_KEYBOARD, 7) == 8
+    assert !controls_capture_timeout(9999)
+    assert controls_capture_timeout(10000)
+    assert !controls_open_ready(0, 399)
+    assert controls_open_ready(0, 400)
+}

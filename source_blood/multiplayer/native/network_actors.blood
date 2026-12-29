@@ -1,0 +1,191 @@
+namespace chupa.halo
+
+// AI actor synchronization policy (port of
+// port/linux/game/network_actors.c). Object/unit/sound
+// mutations and actor table allocation stay host boundaries; packed
+// angles, event numbering, state validity, drive windows and entry sizes
+// are pure here.
+
+pub const NETWORK_ACTORS_MAXIMUM_ACTORS: i32 = 128
+pub const NETWORK_ACTORS_MAXIMUM_ENTRIES: i32 = 64
+pub const NETWORK_ACTORS_CONTROL_HELD_TICKS: i32 = 60
+pub const NETWORK_ACTORS_IMPULSE_REPEAT_TICKS: i32 = 3
+pub const NETWORK_ACTORS_NUMBER_OF_ANIMATION_IMPULSES: i32 = 14
+pub const NETWORK_ACTORS_NO_IMPULSE: u8 = 0xff
+pub const NETWORK_ACTORS_NO_TEAM: u8 = 0xff
+pub const NETWORK_ACTORS_ACTION_MELEE: i32 = 14
+pub const NETWORK_ACTORS_ACTION_LEAP: i32 = 15
+pub const NETWORK_ACTORS_NUMBER_OF_ACTIONS: i32 = 16
+pub const NETWORK_ACTORS_ANGLE_YAW: i32 = 0
+pub const NETWORK_ACTORS_ANGLE_PITCH: i32 = 1
+pub const NETWORK_ACTORS_NUMBER_OF_ANGLES: i32 = 2
+
+pub const NETWORK_ACTORS_FLAG_RIDES: u8 = 1
+pub const NETWORK_ACTORS_FLAG_SHIELD_DEPLETED: u8 = 2
+pub const NETWORK_ACTORS_FLAG_SHIELD_CHARGING: u8 = 4
+pub const NETWORK_ACTORS_FLAG_SHIELD_OVERCHARGING: u8 = 8
+pub const NETWORK_ACTORS_FLAG_CAMOUFLAGED: u8 = 16
+pub const NETWORK_ACTORS_FLAG_SUPER_CAMOUFLAGED: u8 = 32
+pub const NETWORK_ACTORS_FLAG_IMPULSE_ALIGNED: u8 = 64
+pub const NETWORK_ACTORS_FLAG_RUNNING_BLINDLY: u8 = 128
+
+pub const NETWORK_ACTORS_ONE_SHOT_FLAGS: u16 =
+    (1u16 << 4) | (1u16 << 6) | (1u16 << 8) | (1u16 << 9) | (1u16 << 11)
+
+@repr(C) @derive(Copy)
+pub struct DistributedActorState {
+    unit_index: i32,
+    vehicle_index: i32,
+    seat_index: i16,
+    flags: u8,
+    impulse_number: u8,
+    impulse: u8,
+    animation_state: u8,
+    aiming_speed: u8,
+    primary_trigger: u8,
+    control_flags: u16,
+    throttle: [i8; 3],
+    active_camouflage: u8,
+    speech_number: u8,
+    team: u8,
+    facing: [i16; 2],
+    aiming: [i16; 2],
+    looking: [i16; 2],
+    impulse_alignment: i16,
+    run_blindly_angle: i16,
+    body_vitality: u16,
+    shield_vitality: u16,
+    speech_sound: i32,
+    user_animation_graph: i32,
+    user_animation: i16,
+    user_animation_number: u8,
+    user_animation_interpolate: u8,
+    position: [f32; 3],
+    velocity: DistributedVector,
+    forward: DistributedVector,
+    up: DistributedVector,
+}
+
+@repr(C) @derive(Copy)
+pub struct DistributedActorDamage {
+    unit_index: i32,
+    current_shield_damage: u16,
+    recent_shield_damage: u16,
+    current_body_damage: u16,
+    recent_body_damage: u16,
+}
+
+pub fn network_actors_entry_size() -> i32 {
+    std.mem.size_of<DistributedActorState>().to_i32()
+}
+
+pub fn network_actors_damage_entry_size() -> i32 {
+    std.mem.size_of<DistributedActorDamage>().to_i32()
+}
+
+// next_event_number: 1..255, never 0 (a client's new entry plays 0).
+pub fn network_actors_next_event_number(current: u8) -> (u8, u8) {
+    let next = current.wrapping_add(1)
+    if next == 0 { (1, 1) } else { (next, next) }
+}
+
+pub fn network_actors_angles_pack(vector: [f32; 3]) -> [i16; 2] {
+    let yaw = std.f32.atan2(vector[1], vector[0])
+    let mut_k = vector[2]
+    if mut_k > 1.0 { mut_k = 1.0 }
+    else if mut_k < -1.0 { mut_k = -1.0 }
+    let pitch = std.f32.asin(mut_k)
+    [distributed_angle_pack(yaw), distributed_angle_pack(pitch)]
+}
+
+pub fn network_actors_angles_unpack(angles: [i16; 2]) -> [f32; 3] {
+    let yaw = distributed_angle_unpack(angles[NETWORK_ACTORS_ANGLE_YAW.to_u64()],
+        false)
+    let pitch = distributed_angle_unpack(
+        angles[NETWORK_ACTORS_ANGLE_PITCH.to_u64()], true)
+    [
+        std.f32.cos(pitch) * std.f32.cos(yaw),
+        std.f32.cos(pitch) * std.f32.sin(yaw),
+        std.f32.sin(pitch),
+    ]
+}
+
+pub fn network_actors_state_valid(unit_present: bool, state: DistributedActorState)
+    -> bool {
+    unit_present && state.unit_index != -1 &&
+        distributed_point_valid(state.position, 100000.0)
+}
+
+pub fn network_actors_drive_should_apply(received_time: i32, now: i32,
+                                         unit_valid: bool) -> bool {
+    unit_valid && now - received_time <= NETWORK_ACTORS_CONTROL_HELD_TICKS
+}
+
+pub fn network_actors_impulse_pending(impulse: i32, impulse_number: u8,
+                                      played_number: u8) -> bool {
+    impulse != -1 && impulse_number != played_number
+}
+
+pub fn network_actors_control_urgent(control_flags: u16) -> bool {
+    (control_flags & NETWORK_ACTORS_ONE_SHOT_FLAGS) != 0
+}
+
+pub fn network_actors_team_byte(team_index: i32) -> u8 {
+    if team_index < 0 || team_index >= 255 { NETWORK_ACTORS_NO_TEAM }
+    else { team_index.to_u8() }
+}
+
+pub fn network_actors_position_valid(position: [f32; 3]) -> bool {
+    distributed_point_valid(position, 100000.0)
+}
+
+test "network actors sizes and event numbers" {
+    assert network_actors_entry_size() > 0
+    assert network_actors_damage_entry_size() == 12
+    let (n1, _) = network_actors_next_event_number(0)
+    assert n1 == 1
+    let (n2, _) = network_actors_next_event_number(254)
+    assert n2 == 255
+    let (n3, _) = network_actors_next_event_number(255)
+    assert n3 == 1
+    assert network_actors_team_byte(2) == 2
+    assert network_actors_team_byte(-1) == NETWORK_ACTORS_NO_TEAM
+}
+
+test "network actors angles state and drive windows" {
+    let angles = network_actors_angles_pack([1.0, 0.0, 0.0])
+    assert angles[0] == 0 && angles[1] == 0
+    let unpacked = network_actors_angles_unpack(angles)
+    assert std.f32.abs(unpacked[0] - 1.0) < 0.01
+    let up = network_actors_angles_pack([0.0, 0.0, 1.0])
+    let unpacked_up = network_actors_angles_unpack(up)
+    assert up[1] == 16384
+    assert std.f32.abs(unpacked_up[2] - 1.0) < 0.01
+    let state = DistributedActorState {
+        unit_index: 5, vehicle_index: -1, seat_index: 0, flags: 0,
+        impulse_number: 0, impulse: 255, animation_state: 0,
+        aiming_speed: 0, primary_trigger: 0, control_flags: 0,
+        throttle: [0, 0, 0], active_camouflage: 0, speech_number: 0,
+        team: 0, facing: [0, 0], aiming: [0, 0], looking: [0, 0],
+        impulse_alignment: 0, run_blindly_angle: 0, body_vitality: 0,
+        shield_vitality: 0, speech_sound: -1, user_animation_graph: -1,
+        user_animation: 0, user_animation_number: 0,
+        user_animation_interpolate: 0, position: [0.0, 0.0, 0.0],
+        velocity: DistributedVector { i: 0, j: 0, k: 0 },
+        forward: DistributedVector { i: 16384, j: 0, k: 0 },
+        up: DistributedVector { i: 0, j: 0, k: 16384 },
+    }
+    assert network_actors_state_valid(true, state)
+    state.unit_index = -1
+    assert !network_actors_state_valid(true, state)
+    assert network_actors_drive_should_apply(100, 160, true)
+    assert !network_actors_drive_should_apply(100, 161, true)
+    assert !network_actors_drive_should_apply(100, 120, false)
+    assert network_actors_impulse_pending(2, 4, 3)
+    assert !network_actors_impulse_pending(2, 3, 3)
+    assert !network_actors_impulse_pending(-1, 4, 3)
+    assert network_actors_control_urgent(1u16 << 4)
+    assert !network_actors_control_urgent(1)
+    assert network_actors_position_valid([1.0, 2.0, 3.0])
+    assert !network_actors_position_valid([1.0, 0.0 / 0.0, 3.0])
+}

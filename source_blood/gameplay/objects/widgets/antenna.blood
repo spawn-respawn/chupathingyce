@@ -1,0 +1,607 @@
+namespace chupa.halo
+
+// Antenna chain simulation and render interpolation policy (port of
+// source/objects/widgets/antenna.c/.h). Object markers, point
+// physics stepping, bitmap sequences and sprite submission remain adapter
+// boundaries; this module owns vertex initialization, attachment following,
+// spring-chain geometry, shape history and render-chain interpolation.
+
+pub const ANTENNA_TAG: u32 = 0x616e7421
+pub const ANTENNA_MAXIMUM_ANTENNAS: i32 = 12
+pub const ANTENNA_MAXIMUM_VERTICES: i32 = 20
+pub const ANTENNA_MAXIMUM_CHAIN: i32 = 21
+pub const ANTENNA_TICKS_PER_SECOND: f32 = 30.0
+
+@repr(C) @derive(Copy)
+pub struct AntennaArgbColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaVertexDefinition {
+    spring_coefficient: f32,
+    unknown004: [i32; 6],
+    angle_to_next: CameraEuler2,
+    length_to_next: f32,
+    sequence_index: i16,
+    pad: u16,
+    color: AntennaArgbColor,
+    lod_color: AntennaArgbColor,
+    unknown04c: [i32; 10],
+    vector_to_next: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaDefinition {
+    attachment_marker: [u8; 32],
+    texture_index: i32,
+    physics_index: i32,
+    spring_coefficient: f32,
+    falloff_pixels: f32,
+    cutoff_pixels: f32,
+    runtime_total_length: f32,
+    vertex_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaVertexDatum {
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    sprite_scale: f32,
+    sprite_index: i16,
+    pad1e: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaDatum {
+    identifier: i16,
+    pad02: u16,
+    initialized: bool,
+    disabled: bool,
+    updates_since_last_render: i16,
+    definition_index: i32,
+    object_index: i32,
+    last_attachment_location: CameraPoint3,
+    vertices: [AntennaVertexDatum; 21],
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaShape {
+    count: i16,
+    has_previous: bool,
+    previous: [CameraPoint3; 21],
+    latest: [CameraPoint3; 21],
+}
+
+@repr(C) @derive(Copy)
+pub struct AntennaRenderChain {
+    points: [CameraPoint3; 21],
+    count: i32,
+    falloff_scale: f32,
+}
+
+pub fn antenna_argb_color_empty() -> AntennaArgbColor {
+    AntennaArgbColor { alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn antenna_vertex_definition_empty() -> AntennaVertexDefinition {
+    AntennaVertexDefinition {
+        spring_coefficient: 0.0, unknown004: [0; 6],
+        angle_to_next: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        length_to_next: 0.0, sequence_index: 0, pad: 0,
+        color: antenna_argb_color_empty(),
+        lod_color: antenna_argb_color_empty(), unknown04c: [0; 10],
+        vector_to_next: cam_zero_vector(),
+    }
+}
+
+pub fn antenna_definition_empty() -> AntennaDefinition {
+    AntennaDefinition {
+        attachment_marker: [0; 32], texture_index: -1, physics_index: -1,
+        spring_coefficient: 0.0, falloff_pixels: 0.0, cutoff_pixels: 0.0,
+        runtime_total_length: 0.0, vertex_count: 0,
+    }
+}
+
+pub fn antenna_vertex_datum_empty() -> AntennaVertexDatum {
+    AntennaVertexDatum {
+        position: cam_zero_point(), velocity: cam_zero_vector(),
+        sprite_scale: 0.0, sprite_index: 0, pad1e: 0,
+    }
+}
+
+pub fn antenna_datum_empty() -> AntennaDatum {
+    AntennaDatum {
+        identifier: 0, pad02: 0, initialized: false, disabled: false,
+        updates_since_last_render: 0, definition_index: -1,
+        object_index: -1, last_attachment_location: cam_zero_point(),
+        vertices: [antenna_vertex_datum_empty(); 21],
+    }
+}
+
+pub fn antenna_shape_empty() -> AntennaShape {
+    AntennaShape {
+        count: 0, has_previous: false,
+        previous: [cam_zero_point(); 21],
+        latest: [cam_zero_point(); 21],
+    }
+}
+
+// vertex sprite scale from bitmap sprite bounds, bitmap width and spacing.
+pub fn antenna_vertex_sprite_scale(length_to_next: f32,
+                                   sprite_bounds_x0: f32,
+                                   sprite_bounds_x1: f32,
+                                   bitmap_width: f32,
+                                   sprite_spacing: f32) -> f32 {
+    let denominator = (sprite_bounds_x1 - sprite_bounds_x0) * bitmap_width -
+        2.0 * sprite_spacing - 1.0
+    length_to_next / denominator
+}
+
+// antenna_new: initializes chain positions cumulatively from the definition's
+// vectors, marks chains outside 2..20 vertices disabled and places the tip
+// past the last segment's start.
+pub fn antenna_datum_new(definition_index: i32,
+                         definition_vertex_count: i32,
+                         vertex_definitions: [AntennaVertexDefinition])
+    -> AntennaDatum {
+    let antenna = antenna_datum_empty()
+    antenna.definition_index = definition_index
+    antenna.initialized = false
+    antenna.disabled = definition_vertex_count < 2 ||
+        definition_vertex_count > ANTENNA_MAXIMUM_VERTICES
+    antenna.object_index = -1
+    antenna.updates_since_last_render = 0
+    antenna.last_attachment_location = cam_zero_point()
+    let position = cam_zero_point()
+    let vertex_index: i32 = 0
+    let count = if definition_vertex_count < 0 { 0 }
+        else if definition_vertex_count > ANTENNA_MAXIMUM_VERTICES {
+            ANTENNA_MAXIMUM_VERTICES
+        } else { definition_vertex_count }
+    while vertex_index < count {
+        let at = vertex_index.to_u64()
+        let definition_vertex = if at < vertex_definitions.len() {
+            vertex_definitions[at]
+        } else { antenna_vertex_definition_empty() }
+        antenna.vertices[at] = AntennaVertexDatum {
+            position: position, velocity: cam_zero_vector(),
+            sprite_scale: 0.0, sprite_index: 0, pad1e: 0,
+        }
+        position.x = position.x + definition_vertex.vector_to_next.i
+        position.y = position.y + definition_vertex.vector_to_next.j
+        position.z = position.z + definition_vertex.vector_to_next.k
+        vertex_index += 1
+    }
+    antenna.vertices[vertex_index.to_u64()] = AntennaVertexDatum {
+        position: position, velocity: cam_zero_vector(), sprite_scale: 0.0,
+        sprite_index: 0, pad1e: 0,
+    }
+    antenna
+}
+
+// antenna_update_attachment: shifts the whole chain by the last attachment
+// point's movement when any axis moved by more than one world unit.
+pub fn antenna_update_attachment(mut antenna: AntennaDatum,
+                                 definition_vertex_count: i32,
+                                 attachment_point: CameraPoint3) -> bool {
+    let delta = cam_vector_from_points3d(
+        antenna.last_attachment_location, attachment_point)
+    let mut_shifted = false
+    if std.f32.abs(delta.i) > 1.0 || std.f32.abs(delta.j) > 1.0 ||
+        std.f32.abs(delta.k) > 1.0 {
+        let count = if definition_vertex_count < 0 { 0 }
+            else if definition_vertex_count > ANTENNA_MAXIMUM_VERTICES {
+                ANTENNA_MAXIMUM_VERTICES
+            } else { definition_vertex_count }
+        let vertex_index: i32 = 0
+        while vertex_index <= count {
+            let at = vertex_index.to_u64()
+            antenna.vertices[at].position.x =
+                antenna.vertices[at].position.x + delta.i
+            antenna.vertices[at].position.y =
+                antenna.vertices[at].position.y + delta.j
+            antenna.vertices[at].position.z =
+                antenna.vertices[at].position.z + delta.k
+            vertex_index += 1
+        }
+        mut_shifted = true
+    }
+    antenna.last_attachment_location = attachment_point
+    mut_shifted
+}
+
+// antenna_record_shape: saves the current chain relative to its base; when
+// the count is unchanged, the previous latest becomes the previous shape.
+pub fn antenna_record_shape(mut shape: AntennaShape,
+                            antenna: AntennaDatum,
+                            count: i32) {
+    if count <= 0 || count > ANTENNA_MAXIMUM_CHAIN { return }
+    if shape.count == count.to_i16() {
+        let i: i32 = 0
+        while i < count {
+            let at = i.to_u64()
+            shape.previous[at] = shape.latest[at]
+            i += 1
+        }
+        shape.has_previous = true
+    } else {
+        shape.count = count.to_i16()
+        shape.has_previous = false
+    }
+    let base = antenna.vertices[0].position
+    let i: i32 = 0
+    while i < count {
+        let at = i.to_u64()
+        let position = antenna.vertices[at].position
+        shape.latest[at] = CameraPoint3 {
+            x: position.x - base.x,
+            y: position.y - base.y,
+            z: position.z - base.z,
+        }
+        i += 1
+    }
+}
+
+// antenna_render_proper's geometry: clamps the distance falloff scale and
+// blends the recorded shape between the last two ticks, or uses the current
+// chain offsets when no matching history exists.
+pub fn antenna_render_chain(antenna: AntennaDatum,
+                            shape: AntennaShape,
+                            definition_vertex_count: i32,
+                            falloff_pixels: f32,
+                            cutoff_pixels: f32,
+                            interpolation_fraction: f32,
+                            marker_present: bool,
+                            marker_position: CameraPoint3)
+    -> AntennaRenderChain {
+    let result = AntennaRenderChain {
+        points: [cam_zero_point(); 21], count: 0, falloff_scale: 0.0,
+    }
+    let raw_scale = (100.0 - cutoff_pixels) /
+        (falloff_pixels - cutoff_pixels)
+    let falloff_scale = if raw_scale < 0.0 { 0.0 }
+        else if raw_scale > 1.0 { 1.0 } else { raw_scale }
+    result.falloff_scale = falloff_scale
+    if definition_vertex_count < 0 { return result }
+    let chain_count = if definition_vertex_count + 1 > ANTENNA_MAXIMUM_CHAIN {
+        ANTENNA_MAXIMUM_CHAIN
+    } else { definition_vertex_count + 1 }
+    result.count = chain_count
+    if chain_count <= 0 { return result }
+    let base = if marker_present {
+        marker_position
+    } else { antenna.vertices[0].position }
+    let i: i32 = 0
+    while i < chain_count {
+        let at = i.to_u64()
+        let offset = if shape.count == chain_count.to_i16() &&
+            shape.has_previous {
+            let previous = shape.previous[at]
+            let latest = shape.latest[at]
+            CameraPoint3 {
+                x: previous.x + (latest.x - previous.x) *
+                    interpolation_fraction,
+                y: previous.y + (latest.y - previous.y) *
+                    interpolation_fraction,
+                z: previous.z + (latest.z - previous.z) *
+                    interpolation_fraction,
+            }
+        } else {
+            let position = antenna.vertices[at].position
+            let origin = antenna.vertices[0].position
+            CameraPoint3 {
+                x: position.x - origin.x,
+                y: position.y - origin.y,
+                z: position.z - origin.z,
+            }
+        }
+        result.points[at] = CameraPoint3 {
+            x: base.x + offset.x,
+            y: base.y + offset.y,
+            z: base.z + offset.z,
+        }
+        i += 1
+    }
+    result
+}
+
+pub fn antenna_render_sprite_visible(vertex: AntennaVertexDatum,
+                                     falloff_scale: f32) -> bool {
+    vertex.sprite_scale != 0.0 && falloff_scale > 0.0
+}
+
+pub fn antenna_update_spring_scale(spring: f32, delta: f32) -> f32 {
+    if spring > 0.0 {
+        std.f64.pow(spring.to_f64(),
+            (delta * ANTENNA_TICKS_PER_SECOND).to_f64()).to_f32()
+    } else { spring }
+}
+
+// antenna_update's spring chain step: the point-physics result for each
+// vertex arrives in simulated_positions; the chain then enforces segment
+// length, blends spring vs carried tip, rotates sprite vectors with the
+// segment and stores velocities from the new positions.
+pub fn antenna_update_step(mut antenna: AntennaDatum,
+                           definition_spring_coefficient: f32,
+                           vertex_definitions: [AntennaVertexDefinition],
+                           definition_vertex_count: i32,
+                           attachment_point: CameraPoint3,
+                           attachment_vector: CameraVector3,
+                           delta: f32,
+                           simulated_positions: [CameraPoint3; 21]) -> bool {
+    if antenna.disabled || delta <= 0.0 || definition_vertex_count <= 0 ||
+        definition_vertex_count > ANTENNA_MAXIMUM_VERTICES {
+        return false
+    }
+    let previous_position = cam_zero_point()
+    let carried_tip = cam_zero_vector()
+    let inverse_delta = 1.0 / delta
+    let vertex_index: i32 = 0
+    while vertex_index <= definition_vertex_count {
+        let at = vertex_index.to_u64()
+        let definition_index = if vertex_index == definition_vertex_count {
+            definition_vertex_count - 1
+        } else { vertex_index }
+        let definition_vertex =
+            if definition_index.to_u64() < vertex_definitions.len() {
+                vertex_definitions[definition_index.to_u64()]
+            } else { antenna_vertex_definition_empty() }
+        let spring = antenna_update_spring_scale(
+            definition_spring_coefficient *
+                definition_vertex.spring_coefficient, delta)
+        let old_position = antenna.vertices[at].position
+        antenna.vertices[at].sprite_index =
+            (antenna.vertices[at].sprite_index.to_i32() + 1).to_i16()
+        let position = cam_zero_point()
+        let segment = cam_zero_vector()
+        if vertex_index == 0 {
+            position.x = attachment_point.x
+            position.y = attachment_point.y
+            position.z = attachment_point.z
+            segment.i = attachment_vector.i
+            segment.j = attachment_vector.j
+            segment.k = attachment_vector.k
+        } else {
+            let physics_position = simulated_positions[at]
+            let offset = cam_vector_from_points3d(previous_position,
+                physics_position)
+            let magnitude = cam_vec_magnitude(offset)
+            let scale = definition_vertex.length_to_next / magnitude
+            let target = CameraPoint3 {
+                x: previous_position.x + scale * offset.i,
+                y: previous_position.y + scale * offset.j,
+                z: previous_position.z + scale * offset.k,
+            }
+            position.x = (1.0 - spring) * target.x +
+                spring * carried_tip.i
+            position.y = (1.0 - spring) * target.y +
+                spring * carried_tip.j
+            position.z = (1.0 - spring) * target.z +
+                spring * carried_tip.k
+            segment.i = position.x - previous_position.x
+            segment.j = position.y - previous_position.y
+            segment.k = position.z - previous_position.z
+        }
+        let up_axis = cam_vector3(0.0, 0.0, 1.0)
+        let cross = cam_vec_cross(up_axis, segment)
+        let (perpendicular_raw, magnitude) = cam_vec_normalize(cross)
+        let perpendicular = if magnitude == 0.0 {
+            cam_vector3(0.0, 1.0, 0.0)
+        } else { perpendicular_raw }
+        let angle = cam_angle_between_vectors3d(up_axis, segment)
+        let sprite_vector = cam_rotate_vector_about_axis(
+            definition_vertex.vector_to_next, perpendicular,
+            cam_sin(angle), cam_cos(angle))
+        carried_tip = cam_vector3(position.x + sprite_vector.i,
+            position.y + sprite_vector.j, position.z + sprite_vector.k)
+        previous_position.x = position.x
+        previous_position.y = position.y
+        previous_position.z = position.z
+        antenna.vertices[at].velocity = CameraVector3 {
+            i: (position.x - old_position.x) * inverse_delta,
+            j: (position.y - old_position.y) * inverse_delta,
+            k: (position.z - old_position.z) * inverse_delta,
+        }
+        antenna.vertices[at].position = position
+        vertex_index += 1
+    }
+    true
+}
+
+// antenna_update: follows the attachment marker, then steps the spring chain
+// when enabled and delta is positive.
+pub fn antenna_update(mut antenna: AntennaDatum,
+                      definition: AntennaDefinition,
+                      vertex_definitions: [AntennaVertexDefinition],
+                      attachment_point: CameraPoint3,
+                      attachment_vector: CameraVector3,
+                      delta: f32,
+                      simulated_positions: [CameraPoint3; 21]) -> bool {
+    let shifted = antenna_update_attachment(mut antenna,
+        definition.vertex_count, attachment_point)
+    let _ = shifted
+    if !antenna.disabled && delta > 0.0 {
+        return antenna_update_step(mut antenna,
+            definition.spring_coefficient, vertex_definitions,
+            definition.vertex_count, attachment_point, attachment_vector,
+            delta, simulated_positions)
+    }
+    false
+}
+
+// antennas_update's per-antenna tick: counts renders, steps at no more than
+// 1/15 s while fewer than five updates accumulated, and records the shape.
+pub fn antenna_tick(mut antenna: AntennaDatum,
+                    mut shape: AntennaShape,
+                    definition: AntennaDefinition,
+                    vertex_definitions: [AntennaVertexDefinition],
+                    delta: f32,
+                    attachment_point: CameraPoint3,
+                    attachment_vector: CameraVector3,
+                    simulated_positions: [CameraPoint3; 21]) -> bool {
+    if antenna.disabled { return false }
+    antenna.updates_since_last_render =
+        antenna.updates_since_last_render + 1
+    if antenna.object_index == -1 ||
+        antenna.updates_since_last_render >= 5 {
+        return false
+    }
+    let clamped_delta = if delta > 1.0 / 15.0 { 1.0 / 15.0 } else { delta }
+    let updated = antenna_update(mut antenna, definition,
+        vertex_definitions, attachment_point, attachment_vector,
+        clamped_delta, simulated_positions)
+    antenna_record_shape(mut shape, antenna,
+        definition.vertex_count + 1)
+    updated
+}
+
+// antenna_render catch-up count: more than five accumulated updates runs
+// three 0.05 second steps before drawing and resets the counter.
+pub fn antenna_render_catchup_steps(updates_since_last_render: i16) -> i32 {
+    if updates_since_last_render > 5 { 3 } else { 0 }
+}
+
+// antenna_new: definition NONE creates no datum; state starts enabled with
+// the definition index recorded and no object attached yet.
+pub fn antenna_new_index(definition_index: i32) -> i32 {
+    if definition_index == -1 { -1 } else { 0 }
+}
+
+pub fn antenna_delete_valid(antenna_index: i32) -> bool {
+    antenna_index != -1
+}
+
+// antenna_render: disabled antennas do not render; when more than five
+// updates accumulated the caller runs three catch-up updates (0.05s each)
+// before resetting the counter and rendering.
+pub fn antenna_render_plan(disabled: bool, updates_since_last_render: i16)
+    -> (bool, i32) {
+    if disabled { return (false, 0) }
+    let catchup: i32 = if updates_since_last_render > 5 { 3 } else { 0 }
+    (true, catchup)
+}
+
+// antennas_update gate: a live antenna increments its render counter and,
+// only while attached with fewer than five updates missed, runs one update
+// clamped to 1/15 s and records its shape.
+pub fn antenna_update_step_plan(disabled: bool, has_object: bool,
+                                updates_since_last_render: i16,
+                                delta: f32) -> (bool, i16, i16, f32) {
+    if disabled { return (false, updates_since_last_render, 0, 0.0) }
+    let next = updates_since_last_render + 1
+    if has_object && next < 5 {
+        let clamped = if delta > 1.0 / 15.0 { 1.0 / 15.0 } else { delta }
+        (true, next, 1, clamped)
+    } else { (false, next, 0, 0.0) }
+}
+
+test "antenna datum initialization and disabled bounds" {
+    let empty = antenna_definition_empty()
+    assert empty.vertex_count == 0
+    let definitions = [antenna_vertex_definition_empty(); 21]
+    definitions[0].length_to_next = 1.5
+    definitions[0].vector_to_next = cam_vector3(1.0, 0.0, 0.0)
+    definitions[1].vector_to_next = cam_vector3(0.0, 1.0, 0.0)
+    let antenna = antenna_datum_new(7, 2, definitions)
+    assert !antenna.disabled
+    assert antenna.definition_index == 7
+    assert antenna.vertices[0].position.x == 0.0
+    assert antenna.vertices[1].position.x == 1.0
+    assert antenna.vertices[1].position.y == 0.0
+    assert antenna.vertices[2].position.x == 1.0
+    assert antenna.vertices[2].position.y == 1.0
+    assert antenna_datum_new(1, 1, definitions).disabled
+    assert antenna_datum_new(1, 21, definitions).disabled
+    assert antenna_vertex_sprite_scale(2.0, 0.0, 1.0, 10.0, 0.0) ==
+        2.0 / 9.0
+}
+
+test "antenna attachment shift and render chain interpolation" {
+    let definitions = [antenna_vertex_definition_empty(); 21]
+    let antenna = antenna_datum_new(1, 2, definitions)
+    antenna.vertices[1].position = cam_point3(2.0, 0.0, 0.0)
+    antenna.vertices[2].position = cam_point3(2.0, 1.0, 0.0)
+    assert !antenna_update_attachment(mut antenna, 2,
+        cam_point3(0.5, 0.0, 0.0))
+    assert antenna.last_attachment_location.x == 0.5
+    assert antenna.vertices[1].position.x == 2.0
+    assert antenna_update_attachment(mut antenna, 2,
+        cam_point3(5.0, 0.0, 0.0))
+    assert antenna.vertices[1].position.x == 6.5
+    let shape = antenna_shape_empty()
+    antenna_record_shape(mut shape, antenna, 3)
+    assert shape.count == 3 && !shape.has_previous
+    assert shape.latest[1].x == 2.0
+    antenna.vertices[1].position = cam_point3(7.0, 0.0, 0.0)
+    antenna_record_shape(mut shape, antenna, 3)
+    assert shape.has_previous
+    assert shape.previous[1].x == 2.0
+    assert shape.latest[1].x == 2.5
+    antenna.object_index = 5
+    let chain = antenna_render_chain(antenna, shape, 2, 100.0, 50.0,
+        0.5, true, cam_point3(10.0, 0.0, 0.0))
+    assert chain.count == 3
+    assert std.f32.abs(chain.falloff_scale - 1.0) < 0.0001
+    assert std.f32.abs(chain.points[1].x - 12.25) < 0.0001
+    let clamped = antenna_render_chain(antenna, shape, 2, 50.0, 100.0,
+        0.5, false, cam_point3(10.0, 0.0, 0.0))
+    assert clamped.falloff_scale == 0.0
+}
+
+test "antenna spring step, attachment update and render catch-up" {
+    let definitions = [antenna_vertex_definition_empty(); 21]
+    definitions[0].vector_to_next = cam_vector3(1.0, 0.0, 0.0)
+    definitions[1].vector_to_next = cam_vector3(0.0, 1.0, 0.0)
+    definitions[1].length_to_next = 1.0
+    let antenna = antenna_datum_new(1, 2, definitions)
+    let shape = antenna_shape_empty()
+    let simulated = [cam_zero_point(); 21]
+    simulated[1] = cam_point3(25.0, 2.0, 0.0)
+    simulated[2] = cam_point3(25.0, 2.0, 0.0)
+    let definition = antenna_definition_empty()
+    definition.vertex_count = 2
+    definition.spring_coefficient = 0.0
+    definition.falloff_pixels = 100.0
+    definition.cutoff_pixels = 0.0
+    antenna.object_index = 3
+    assert antenna_update(mut antenna, definition, definitions,
+        cam_point3(25.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), 0.05,
+        simulated)
+    assert antenna.vertices[0].position.x == 25.0
+    assert std.f32.abs(antenna.vertices[1].position.x - 25.0) < 0.0001
+    assert std.f32.abs(antenna.vertices[1].position.y - 1.0) < 0.0001
+    assert std.f32.abs(antenna.vertices[1].velocity.j - 20.0) < 0.0001
+    assert antenna_tick(mut antenna, mut shape, definition, definitions,
+        0.2, cam_point3(25.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
+        simulated)
+    assert antenna.updates_since_last_render == 1
+    assert shape.count == 3
+    assert antenna_render_catchup_steps(6) == 3
+    assert antenna_render_catchup_steps(5) == 0
+    assert antenna_render_sprite_visible(antenna.vertices[0], 0.5) == false
+    antenna.vertices[0].sprite_scale = 1.0
+    assert antenna_render_sprite_visible(antenna.vertices[0], 0.5)
+}
+
+test "antenna lifecycle, render plan and update step" {
+    assert antenna_new_index(4) == 0
+    assert antenna_new_index(-1) == -1
+    assert antenna_delete_valid(2)
+    assert !antenna_delete_valid(-1)
+    assert antenna_render_plan(true, 10) == (false, 0)
+    assert antenna_render_plan(false, 5) == (true, 0)
+    assert antenna_render_plan(false, 6) == (true, 3)
+    let idle = antenna_update_step_plan(true, true, 3, 0.1)
+    assert idle.0 == false && idle.1 == 3
+    let step = antenna_update_step_plan(false, true, 1, 0.2)
+    assert step.0 && step.1 == 2 && step.2 == 1
+    assert std.f32.abs(step.3 - 1.0 / 15.0) < 0.0001
+    let detached = antenna_update_step_plan(false, false, 1, 0.05)
+    assert !detached.0 && detached.1 == 2
+    let overloaded = antenna_update_step_plan(false, true, 4, 0.05)
+    assert !overloaded.0 && overloaded.1 == 5
+}

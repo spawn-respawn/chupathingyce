@@ -1,5 +1,5 @@
 /* Offline Xbox v5 importer. Only this executable reads a .map. */
-#include "../../games/halo/assets/media/v5/banks.h"
+#include "../../port/linux/game/v5/banks.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>

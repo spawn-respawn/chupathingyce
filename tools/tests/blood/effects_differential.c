@@ -44,7 +44,7 @@
 #include "tag_files/tag_groups.h"
 #include "units/bipeds.h"
 #include "units/units.h"
-#include "../../../games/halo_blood/effects/effects_abi.h"
+#include "../../../source_blood/effects/effects_abi.h"
 
 #undef memset
 #undef memcpy

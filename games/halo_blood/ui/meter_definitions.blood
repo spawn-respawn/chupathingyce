@@ -1,8 +1,0 @@
-namespace chupa.halo
-
-// Meter HUD definition ownership (port of
-// games/halo/ui/meter_definitions.c/.h). The C file declares no symbols;
-// meter element definitions live in unit_hud_interface_definition.blood
-// and meter drawing rules in hud_draw.blood.
-
-pub const METER_DEFINITIONS_FILE: str = "meter_definitions"

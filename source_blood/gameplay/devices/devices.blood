@@ -1,0 +1,592 @@
+namespace chupa.halo
+
+// Device group and interaction policy (port of
+// source/devices/devices.c). Datum storage, object iteration,
+// effects and network sync remain adapter boundaries.
+
+pub const DEVICES_POSITION_REVERSED: u32 = 1
+pub const DEVICES_NOT_USABLE: u32 = 2
+pub const DEVICES_POSITION_CHANGED: u32 = 4
+
+pub const DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE: u32 = 1
+pub const DEVICE_GROUP_CHANGED_ONCE: u32 = 2
+pub const DEVICE_GROUP_RUNTIME: u32 = 4
+pub const DEVICE_GROUP_NETWORK_FLAGS: u32 = 3
+
+pub const DEVICE_FUNCTION_NONE: i16 = 0
+pub const DEVICE_FUNCTION_POWER: i16 = 1
+pub const DEVICE_FUNCTION_CHANGE_IN_POWER: i16 = 2
+pub const DEVICE_FUNCTION_POSITION: i16 = 3
+pub const DEVICE_FUNCTION_CHANGE_IN_POSITION: i16 = 4
+pub const DEVICE_FUNCTION_LOCKED: i16 = 5
+pub const DEVICE_FUNCTION_DELAY: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct DeviceGroupState {
+    actual_value: f32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DevicePortState {
+    power: f32,
+    position: f32,
+    flags: u32,
+}
+
+pub fn device_group_state_new(initial_value: f32,
+                              flags: u32) -> DeviceGroupState {
+    DeviceGroupState { actual_value: cam_pin(initial_value, 0.0, 1.0), flags: flags }
+}
+
+// device_group_change: clamps desired, applies the one-shot restriction and
+// records changed_once when the group moves.
+pub fn device_group_change(mut group: DeviceGroupState,
+                           desired_value: f32) -> bool {
+    let value = cam_pin(desired_value, 0.0, 1.0)
+    if group.actual_value != value &&
+        ((group.flags & DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE) == 0 ||
+            (group.flags & DEVICE_GROUP_CHANGED_ONCE) == 0) {
+        group.actual_value = value
+        group.flags = group.flags | DEVICE_GROUP_CHANGED_ONCE
+        return true
+    }
+    false
+}
+
+pub fn device_group_set_actual_value(mut group: DeviceGroupState,
+                                     value: f32) -> DeviceGroupState {
+    group.actual_value = cam_pin(value, 0.0, 1.0)
+    group
+}
+
+// device_group_network_set: snap jumps actual; otherwise runs the normal
+// change path; network flags are then copied from the host/relay.
+pub fn device_group_network_set(mut group: DeviceGroupState, value: f32,
+                                incoming_flags: u32, snap: bool)
+    -> (bool, DeviceGroupState) {
+    let mut_changed = false
+    if snap {
+        let old = group.actual_value
+        group = device_group_set_actual_value(mut group, value)
+        mut_changed = group.actual_value != old
+    } else {
+        group.flags = group.flags & (0xffffffffu32 ^ DEVICE_GROUP_CHANGED_ONCE)
+        mut_changed = device_group_change(mut group, value)
+    }
+    group.flags = (group.flags & (0xffffffffu32 ^ DEVICE_GROUP_NETWORK_FLAGS)) |
+        (incoming_flags & DEVICE_GROUP_NETWORK_FLAGS)
+    (mut_changed, group)
+}
+
+pub fn device_group_change_only_once_more_set(mut group: DeviceGroupState,
+                                              only_once_more: bool)
+    -> DeviceGroupState {
+    if only_once_more {
+        group.flags = group.flags | DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE
+    } else {
+        group.flags = group.flags &
+            (0xffffffffu32 ^ DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
+    }
+    group.flags = group.flags & (0xffffffffu32 ^ DEVICE_GROUP_CHANGED_ONCE)
+    group
+}
+
+pub fn device_group_network_flags(group: DeviceGroupState) -> u32 {
+    group.flags & DEVICE_GROUP_NETWORK_FLAGS
+}
+
+pub fn device_group_runtime(group: DeviceGroupState) -> bool {
+    (group.flags & DEVICE_GROUP_RUNTIME) != 0
+}
+
+// device_can_change_position: requires a position group, no one-shot
+// exhaustion, usable device and power group at 1.
+pub fn device_can_change_position(power_group_actual: f32,
+                                  position_group_flags: u32,
+                                  device_flags: u32,
+                                  has_position_group: bool) -> bool {
+    if !has_position_group { return false }
+    if (position_group_flags & DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE) != 0 &&
+        (position_group_flags & DEVICE_GROUP_CHANGED_ONCE) != 0 {
+        return false
+    }
+    if (device_flags & DEVICES_NOT_USABLE) != 0 { return false }
+    power_group_actual == 1.0
+}
+
+// device_port_set_state clamps power/position and marks position changed
+// when asked to move.
+pub fn device_port_set_state(power: f32, position: f32,
+                             move_to_position: bool) -> DevicePortState {
+    let result = DevicePortState {
+        power: cam_pin(power, 0.0, 1.0), position: position, flags: 0,
+    }
+    if move_to_position {
+        result.position = cam_pin(position, 0.0, 1.0)
+        result.flags = result.flags | DEVICES_POSITION_CHANGED
+    }
+    result
+}
+
+// device_frontfacing: a control usable from both sides or without a front
+// marker allows any facing; otherwise it must face away from the viewer.
+pub fn device_frontfacing(usable_from_both_sides: bool,
+                          front_marker_found: bool,
+                          facing_dot_front: f32) -> bool {
+    if usable_from_both_sides || !front_marker_found { return true }
+    !(facing_dot_front > 0.0)
+}
+
+pub const DEVICE_OBJECT_FLAG_SHADOWLESS: u32 = 1 << 18
+pub const DEVICE_ANIMATION_POSITION: u16 = 0
+pub const DEVICE_ANIMATION_POWER: u16 = 1
+
+@repr(C) @derive(Copy)
+pub struct DeviceNewState {
+    object_flags: u32,
+    power_group_index: i16,
+    position_group_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DeviceScenarioAssignment {
+    power_group_index: i16,
+    position_group_index: i16,
+    create_power_group: bool,
+    create_position_group: bool,
+    power_initial_value: f32,
+    position_initial_value: f32,
+    power_group_flags: u32,
+    position_group_flags: u32,
+    device_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DeviceAccelerateResult {
+    position: f32,
+    velocity: f32,
+    arrived: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DevicePositionStep {
+    position: f32,
+    position_velocity: f32,
+    delay_ticks: i16,
+    changed: bool,
+    position_changed: bool,
+    arrived: bool,
+    delay_effect: bool,
+    stop_effect: bool,
+    start_effect: bool,
+    effect_positive: bool,
+    effect_negative: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct DeviceAnimationFrame {
+    frame_index: f32,
+    frame_floor: i16,
+    interpolated: bool,
+}
+
+// device_new: initialises both group links to NONE and marks the object
+// shadowless.
+pub fn device_new_state(object_flags: u32) -> DeviceNewState {
+    DeviceNewState {
+        object_flags: object_flags | DEVICE_OBJECT_FLAG_SHADOWLESS,
+        power_group_index: -1, position_group_index: -1,
+    }
+}
+
+// device_export_function_values' per-mode value.
+pub fn device_function_value(mode: i16, power: f32, power_velocity: f32,
+                             maximum_power_velocity: f32,
+                             position: f32, position_velocity: f32,
+                             maximum_powered_position_velocity: f32,
+                             delay_ticks: i32, runtime_delay_ticks: f32)
+    -> f32 {
+    if mode == DEVICE_FUNCTION_POWER { power }
+    else if mode == DEVICE_FUNCTION_CHANGE_IN_POWER {
+        if power_velocity != 0.0 && maximum_power_velocity != 0.0 {
+            std.f32.abs(power_velocity) / maximum_power_velocity
+        } else { 0.0 }
+    } else if mode == DEVICE_FUNCTION_POSITION { position }
+    else if mode == DEVICE_FUNCTION_CHANGE_IN_POSITION {
+        if position_velocity != 0.0 && maximum_powered_position_velocity != 0.0 {
+            std.f32.abs(position_velocity) / maximum_powered_position_velocity
+        } else { 0.0 }
+    } else if mode == DEVICE_FUNCTION_DELAY {
+        if runtime_delay_ticks <= 0.0 ||
+            delay_ticks.to_f32() == runtime_delay_ticks {
+            0.0
+        } else { delay_ticks.to_f32() / runtime_delay_ticks }
+    } else { 0.0 }
+}
+
+// device_export_function_values' locked mode (machines apply extra group
+// conditions in the adapter).
+pub fn device_locked_value(power: f32, position: f32,
+                           does_not_operate_automatically: bool,
+                           one_sided: bool, never_appears_locked: bool,
+                           can_change_only_once: bool,
+                           changed_once: bool) -> f32 {
+    let mut_value = if power == 0.0 { 1.0 } else { 0.0 }
+    if does_not_operate_automatically || one_sided { mut_value = 1.0 }
+    if can_change_only_once && changed_once { mut_value = 1.0 }
+    if position == 1.0 || never_appears_locked { mut_value = 0.0 }
+    mut_value
+}
+
+// device_animation_fits: an animation with no more nodes than the model is
+// accepted; a larger one is skipped.
+pub fn device_animation_fits(animation_node_count: i16,
+                             model_node_count: i16) -> bool {
+    animation_node_count <= model_node_count
+}
+
+// device_preprocess_node_orientations frame index: reversed changes the
+// direction, looping multiplies by frame_count, non-looping by count-1, and
+// non-interpolated animations truncate to an integer frame.
+pub fn device_animation_frame(position: f32, reversed: bool, loops: bool,
+                              interpolated: bool, frame_count: i16)
+    -> DeviceAnimationFrame {
+    let effective = if reversed { 1.0 - position } else { position }
+    let scale = if loops { frame_count.to_f32() }
+        else { (frame_count.to_i32() - 1).to_f32() }
+    let frame = effective * scale
+    DeviceAnimationFrame {
+        frame_index: frame,
+        frame_floor: if frame < 0.0 { 0 } else { frame.to_i16() },
+        interpolated: interpolated,
+    }
+}
+
+// accelerate_to_position from source/math/real_math.c, used by device_update.
+pub fn device_accelerate_to_position(position: f32, velocity: f32,
+                                    target_position: f32,
+                                    maximum_velocity: f32,
+                                    acceleration: f32,
+                                    minimum_position: f32,
+                                    maximum_position: f32,
+                                    periodic: bool)
+    -> DeviceAccelerateResult {
+    let mut_position = position
+    let mut_velocity = velocity
+    let acceleration_squared = acceleration * acceleration
+    let mut_delta = target_position - mut_position
+    let mut_arrived = false
+    if periodic {
+        let half_range = (maximum_position - minimum_position) * 0.5
+        if mut_delta > half_range {
+            mut_delta = mut_delta - (half_range + half_range)
+        } else if mut_delta < -half_range {
+            mut_delta = half_range + half_range + mut_delta
+        }
+    }
+    let limit = if maximum_velocity < acceleration {
+        maximum_velocity
+    } else { acceleration }
+    let mut_output = target_position
+    if std.f32.abs(mut_delta - mut_velocity) <= limit {
+        mut_velocity = 0.0
+        mut_output = target_position
+        if mut_output < minimum_position { mut_output = minimum_position }
+        else if mut_output > maximum_position { mut_output = maximum_position }
+        mut_arrived = true
+    } else {
+        let braking_distance = (maximum_velocity + maximum_velocity) *
+            std.f32.abs(mut_delta)
+        let mut_speed = if braking_distance >= acceleration_squared {
+            acceleration
+        } else { std.f32.sqrt(braking_distance) }
+        if mut_delta < 0.0 { mut_speed = -mut_speed }
+        let mut_step = mut_speed - mut_velocity
+        if std.f32.abs(mut_step) > maximum_velocity {
+            if mut_step < 0.0 { mut_step = -maximum_velocity }
+            else { mut_step = maximum_velocity }
+        }
+        mut_velocity = mut_velocity + mut_step
+        let mut_new_position = mut_step * 0.5 + mut_velocity + mut_position
+        if periodic {
+            if mut_new_position < minimum_position {
+                mut_new_position = maximum_position - minimum_position +
+                    mut_new_position
+            } else if mut_new_position > maximum_position {
+                mut_new_position = mut_new_position -
+                    (maximum_position - minimum_position)
+            }
+        }
+        if mut_new_position < minimum_position {
+            mut_new_position = minimum_position
+        } else if mut_new_position > maximum_position {
+            mut_new_position = maximum_position
+        }
+        mut_output = mut_new_position
+    }
+    DeviceAccelerateResult {
+        position: mut_output, velocity: mut_velocity, arrived: mut_arrived,
+    }
+}
+
+// device_update's power branch: when the group's actual value differs or a
+// velocity remains, accelerate toward it and mark changed when not arrived.
+pub fn device_power_step(power: f32, power_velocity: f32,
+                         group_actual: f32, has_power_group: bool,
+                         maximum_acceleration: f32, maximum_velocity: f32)
+    -> (f32, f32, bool, bool) {
+    if !has_power_group ||
+        (group_actual == power && power_velocity == 0.0) {
+        return (power, power_velocity, false, false)
+    }
+    let result = device_accelerate_to_position(power, power_velocity,
+        group_actual, maximum_velocity, maximum_acceleration, 0.0, 1.0, false)
+    (result.position, result.velocity, !result.arrived,
+        result.position != power)
+}
+
+// device_update's position branch including delay tick, speed clamp and
+// start/stop/delay effect decisions. `moving_forward` is velocity > 0 before
+// the update. Effects are requests for the adapter.
+pub fn device_position_step(position: f32, position_velocity: f32,
+                            delay_ticks: i16, power: f32,
+                            group_actual: f32, has_position_group: bool,
+                            depowered_acceleration: f32,
+                            powered_acceleration: f32,
+                            depowered_velocity: f32,
+                            powered_velocity: f32,
+                            runtime_delay_ticks: f32, loops: bool)
+    -> DevicePositionStep {
+    let result = DevicePositionStep {
+        position: position, position_velocity: position_velocity,
+        delay_ticks: delay_ticks, changed: false, position_changed: false,
+        arrived: false, delay_effect: false, stop_effect: false,
+        start_effect: false, effect_positive: false, effect_negative: false,
+    }
+    if !has_position_group { return result }
+    if group_actual == position && position_velocity == 0.0 {
+        result.delay_ticks = 0
+        return result
+    }
+    if !(delay_ticks.to_f32() >= runtime_delay_ticks) && position == 0.0 &&
+        !(group_actual < position) {
+        result.delay_ticks = delay_ticks + 1
+        if result.delay_ticks == 1 { result.delay_effect = true }
+        return result
+    }
+    let maximum_acceleration =
+        (1.0 - power) * depowered_acceleration +
+        power * powered_acceleration
+    let maximum_velocity = (1.0 - power) * depowered_velocity +
+        power * powered_velocity
+    let moving_forward = position_velocity > 0.0
+    let old_velocity = position_velocity
+    let old_position = position
+    let mut_velocity = position_velocity
+    if std.f32.abs(mut_velocity) > maximum_velocity {
+        mut_velocity = if moving_forward { maximum_velocity }
+        else { -maximum_velocity }
+    }
+    let accel = device_accelerate_to_position(position, mut_velocity,
+        group_actual, maximum_velocity, maximum_acceleration, 0.0, 1.0,
+        loops)
+    result.position = accel.position
+    result.position_velocity = accel.velocity
+    result.arrived = accel.arrived
+    if accel.arrived {
+        result.stop_effect = true
+        result.effect_positive = moving_forward
+        result.effect_negative = !moving_forward
+    } else {
+        if accel.velocity != 0.0 &&
+            old_velocity * accel.velocity <= 0.0 {
+            result.start_effect = true
+            result.effect_positive = accel.velocity > old_velocity
+            result.effect_negative = accel.velocity <= old_velocity
+        }
+        result.changed = true
+    }
+    result.position_changed = old_position != accel.position
+    result
+}
+
+// device_add_scenario_information: resolve the scenario's group indices; a
+// missing group creates a runtime group with scenario-derived defaults.
+pub fn device_add_scenario_information(
+    power_group_index: i16, position_group_index: i16,
+    power_group_exists: bool, position_group_exists: bool,
+    initially_off: bool, initially_open: bool,
+    changes_only_once: bool, position_reversed: bool,
+    not_usable: bool) -> DeviceScenarioAssignment {
+    let create_power = power_group_index == -1 || !power_group_exists
+    let create_position = position_group_index == -1 || !position_group_exists
+    let result = DeviceScenarioAssignment {
+        power_group_index: if create_power { -1 } else { power_group_index },
+        position_group_index: if create_position { -1 } else { position_group_index },
+        create_power_group: create_power,
+        create_position_group: create_position,
+        power_initial_value: if initially_off { 0.0 } else { 1.0 },
+        position_initial_value: if initially_open { 1.0 } else { 0.0 },
+        power_group_flags: DEVICE_GROUP_RUNTIME,
+        position_group_flags: DEVICE_GROUP_RUNTIME |
+            (if changes_only_once { DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE }
+             else { 0 }),
+        device_flags: (if position_reversed { DEVICES_POSITION_REVERSED }
+            else { 0 }) | (if not_usable { DEVICES_NOT_USABLE } else { 0 }),
+    }
+    result
+}
+
+// device_touched dispatch type: 0 none, 1 machine, 2 control.
+pub fn device_touched_target_type(object_type_is_machine: bool,
+                                  object_type_is_control: bool) -> i32 {
+    if object_type_is_machine { 1 }
+    else if object_type_is_control { 2 }
+    else { 0 }
+}
+
+// device_effect_new's tag classification: 0 none, 1 sound impulse, 2 effect.
+pub fn device_effect_kind(group_tag: u32) -> i32 {
+    if group_tag == 0x736e6421 { 1 }
+    else if group_tag == 0x65666665 { 2 }
+    else { 0 }
+}
+
+// Halo 2 placement scale gate shared by device_h2_placement_scale.
+pub fn device_h2_placement_scale_valid(h2_rules_level: bool,
+                                       scale: f32) -> bool {
+    h2_rules_level && scale > 0.05 && scale < 20.0 && scale != 1.0
+}
+
+test "device group change, once cap and network sync" {
+    let group = device_group_state_new(0.0, 0)
+    assert !device_group_change(mut group, 0.0)
+    assert device_group_change(mut group, 2.0)
+    assert group.actual_value == 1.0
+    assert (group.flags & DEVICE_GROUP_CHANGED_ONCE) != 0
+    let capped = device_group_state_new(0.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
+    assert device_group_change(mut capped, 1.0)
+    assert !device_group_change(mut capped, 0.0)
+    assert capped.actual_value == 1.0
+    device_group_change_only_once_more_set(mut capped, true)
+    assert (capped.flags & DEVICE_GROUP_CHANGED_ONCE) == 0
+    assert device_group_change(mut capped, 0.0)
+    let moving = device_group_state_new(0.0, 0)
+    let snap = device_group_network_set(mut moving, 0.75, 2, true)
+    assert snap.0 && snap.1.actual_value == 0.75
+    assert (snap.1.flags & DEVICE_GROUP_NETWORK_FLAGS) == 2
+    let moved = device_group_network_set(mut moving, 0.25, 0, false)
+    assert moved.0 && moved.1.actual_value == 0.25
+    assert device_group_network_flags(moved.1) == 0
+    assert !device_group_runtime(moved.1)
+    assert device_group_runtime(device_group_state_new(0.0,
+        DEVICE_GROUP_RUNTIME))
+}
+
+test "device position gate, port clamping and frontfacing" {
+    assert device_can_change_position(1.0, 0, 0, true)
+    assert !device_can_change_position(1.0, 0, 0, false)
+    assert !device_can_change_position(0.5, 0, 0, true)
+    assert !device_can_change_position(1.0, 0, DEVICES_NOT_USABLE, true)
+    assert !device_can_change_position(1.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE | DEVICE_GROUP_CHANGED_ONCE, 0, true)
+    assert device_can_change_position(1.0,
+        DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE, 0, true)
+    let port = device_port_set_state(2.0, -1.0, true)
+    assert port.power == 1.0 && port.position == 0.0
+    assert (port.flags & DEVICES_POSITION_CHANGED) != 0
+    let still = device_port_set_state(0.5, 0.5, false)
+    assert still.power == 0.5 && still.position == 0.5 && still.flags == 0
+    assert device_frontfacing(true, true, 1.0)
+    assert device_frontfacing(false, false, 1.0)
+    assert !device_frontfacing(false, true, 1.0)
+    assert device_frontfacing(false, true, 0.0)
+    assert device_frontfacing(false, true, -1.0)
+}
+
+test "device lifecycle, exported functions and library motion" {
+    let fresh = device_new_state(1)
+    assert fresh.power_group_index == -1 && fresh.position_group_index == -1
+    assert (fresh.object_flags & DEVICE_OBJECT_FLAG_SHADOWLESS) != 0
+    assert device_function_value(DEVICE_FUNCTION_POWER, 0.7, 0.0, 1.0, 0.0,
+        0.0, 1.0, 0, 0.0) == 0.7
+    assert device_function_value(DEVICE_FUNCTION_CHANGE_IN_POWER, 0.7, 0.5,
+        2.0, 0.0, 0.0, 1.0, 0, 0.0) == 0.25
+    assert device_function_value(DEVICE_FUNCTION_CHANGE_IN_POWER, 0.7, 0.0,
+        2.0, 0.0, 0.0, 1.0, 0, 0.0) == 0.0
+    assert device_function_value(DEVICE_FUNCTION_POSITION, 0.0, 0.0, 1.0, 0.4,
+        0.0, 1.0, 0, 0.0) == 0.4
+    assert device_function_value(DEVICE_FUNCTION_DELAY, 0.0, 0.0, 1.0, 0.0,
+        0.0, 1.0, 5, 10.0) == 0.5
+    assert device_function_value(DEVICE_FUNCTION_DELAY, 0.0, 0.0, 1.0, 0.0,
+        0.0, 1.0, 10, 10.0) == 0.0
+    assert device_locked_value(0.0, 0.0, false, false, false, false, false) ==
+        1.0
+    assert device_locked_value(1.0, 1.0, false, false, false, false, false) ==
+        0.0
+    assert device_locked_value(1.0, 0.0, false, false, true, false, false) ==
+        0.0
+    assert device_locked_value(1.0, 0.0, false, true, false, false, false) ==
+        1.0
+    assert device_locked_value(1.0, 0.0, false, false, false, true, true) ==
+        1.0
+    assert device_animation_fits(4, 4)
+    assert !device_animation_fits(5, 4)
+    let frame = device_animation_frame(0.5, false, false, true, 10)
+    assert frame.frame_index == 4.5 && frame.interpolated
+    let reversed = device_animation_frame(0.25, true, true, false, 8)
+    assert reversed.frame_index == 6.0 && !reversed.interpolated
+    let accel = device_accelerate_to_position(0.0, 0.0, 1.0, 0.1, 1.0, 0.0,
+        1.0, false)
+    assert !accel.arrived && accel.velocity > 0.0
+    let periodic = device_accelerate_to_position(0.9, 0.0, 0.1, 1.0, 1.0, 0.0,
+        1.0, true)
+    assert periodic.position >= 0.9 || periodic.position <= 0.1
+    // With maximum velocity and acceleration 1, a 1-unit move snaps in one step.
+    let power_step = device_power_step(0.0, 0.0, 1.0, true, 1.0, 1.0)
+    assert power_step.0 == 1.0 && power_step.1 == 0.0 &&
+        !power_step.2 && power_step.3
+    let slow_power = device_power_step(0.0, 0.0, 1.0, true, 0.1, 0.1)
+    assert slow_power.0 > 0.0 && slow_power.0 < 1.0 && slow_power.2
+    let held = device_power_step(0.5, 0.0, 0.5, true, 1.0, 1.0)
+    assert !held.2 && !held.3
+    let delay = device_position_step(0.0, 0.0, 0, 1.0, 1.0, true, 1.0, 1.0,
+        1.0, 1.0, 5.0, false)
+    assert delay.delay_effect && delay.delay_ticks == 1
+    let moving = device_position_step(0.0, 0.0, 5, 1.0, 1.0, true, 0.1, 0.1,
+        0.1, 0.1, 5.0, false)
+    assert moving.position > 0.0 && moving.changed && moving.position_changed
+    let arrived = device_position_step(0.95, 0.1, 5, 1.0, 1.0, true, 1.0, 1.0,
+        1.0, 1.0, 5.0, false)
+    assert arrived.arrived && arrived.stop_effect && arrived.effect_positive
+}
+
+test "device scenario groups, touch dispatch and Halo 2 scale" {
+    let assigned = device_add_scenario_information(-1, -1, false, false,
+        true, false, true, true, false)
+    assert assigned.create_power_group && assigned.create_position_group
+    assert assigned.power_initial_value == 0.0 &&
+        assigned.position_initial_value == 0.0
+    assert assigned.position_group_flags ==
+        (DEVICE_GROUP_RUNTIME | DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
+    assert assigned.device_flags == DEVICES_POSITION_REVERSED
+    let existing = device_add_scenario_information(3, 4, true, true, false,
+        true, false, false, true)
+    assert !existing.create_power_group && !existing.create_position_group
+    assert existing.power_group_index == 3 && existing.position_group_index == 4
+    assert existing.power_initial_value == 1.0 &&
+        existing.position_initial_value == 1.0
+    assert existing.device_flags == DEVICES_NOT_USABLE
+    assert device_touched_target_type(true, false) == 1
+    assert device_touched_target_type(false, true) == 2
+    assert device_touched_target_type(false, false) == 0
+    assert device_effect_kind(0x65666665) == 2
+    assert device_effect_kind(0x736e6421) == 1
+    assert device_effect_kind(0) == 0
+    assert device_h2_placement_scale_valid(true, 2.0)
+    assert !device_h2_placement_scale_valid(false, 2.0)
+    assert !device_h2_placement_scale_valid(true, 1.0)
+    assert !device_h2_placement_scale_valid(true, 0.01)
+}

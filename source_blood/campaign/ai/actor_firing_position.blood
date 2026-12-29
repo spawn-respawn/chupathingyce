@@ -1,0 +1,349 @@
+namespace chupa.halo
+
+// Halo campaign firing-position selection policy (port of
+// source/ai/actor_firing_position.c). Evaluation-mode group
+// selection, guard/attack scoring, candidate comparison and discarded
+// position bookkeeping are pure here. Scenario/encounter storage, line-of-sight
+// collision and pathfinding stay host adapter inputs.
+
+pub const AI_FIRING_EVAL_FIGHT: i32 = 0
+pub const AI_FIRING_EVAL_PANIC: i32 = 1
+pub const AI_FIRING_EVAL_COVER: i32 = 2
+pub const AI_FIRING_EVAL_UNCOVER: i32 = 3
+pub const AI_FIRING_EVAL_GUARD: i32 = 4
+pub const AI_FIRING_EVAL_PURSUE: i32 = 5
+pub const AI_FIRING_EVAL_AVOID: i32 = 6
+
+pub const AI_FIRING_GROUP_NORMAL: i32 = 0
+pub const AI_FIRING_GROUP_WHEN_SEARCHING: i32 = 1
+pub const AI_FIRING_GROUP_WHEN_NOT_SEARCHING: i32 = 2
+
+// ai_scenario_definitions.h firing position groups.
+pub const AI_FIRING_GROUP_ATTACKING: i32 = 0
+pub const AI_FIRING_GROUP_ATTACKING_SEARCH: i32 = 1
+pub const AI_FIRING_GROUP_ATTACKING_GUARD: i32 = 2
+pub const AI_FIRING_GROUP_DEFENDING: i32 = 3
+pub const AI_FIRING_GROUP_DEFENDING_SEARCH: i32 = 4
+pub const AI_FIRING_GROUP_DEFENDING_GUARD: i32 = 5
+pub const AI_FIRING_GROUP_PURSUING: i32 = 6
+pub const AI_FIRING_GROUP_COUNT: i32 = 7
+pub const AI_FIRING_GROUP_MAXIMUM: i32 = 8
+
+pub const AI_FIRING_MAX_PER_ENCOUNTER: u32 = 512
+pub const AI_FIRING_DISCARDED_PER_ACTOR: u32 = 4
+
+pub const AI_FIRING_EVALUATION_GUARD_RANGE: i32 = 0
+pub const AI_FIRING_EVALUATION_COMBATMOVE_RANGE: i32 = 1
+pub const AI_FIRING_EVALUATION_PURSUIT_RANGE: i32 = 2
+pub const AI_FIRING_EVALUATION_PURSUIT_HINT_ALIGNMENT: i32 = 3
+pub const AI_FIRING_EVALUATION_PURSUIT_TARGET_DISTANCE: i32 = 4
+pub const AI_FIRING_EVALUATION_PURSUIT_RECENCY: i32 = 5
+pub const AI_FIRING_EVALUATION_PURSUIT_CROWDING: i32 = 6
+pub const AI_FIRING_EVALUATION_PURSUIT_FRESH: i32 = 7
+pub const AI_FIRING_EVALUATION_PANIC_RANGE: i32 = 8
+pub const AI_FIRING_EVALUATION_PANIC_TARGET_DISTANCE: i32 = 9
+pub const AI_FIRING_EVALUATION_PANIC_TARGET_APPROACH: i32 = 10
+pub const AI_FIRING_EVALUATION_ATTACK_RANGE: i32 = 12
+pub const AI_FIRING_EVALUATION_COMBAT_RANGE: i32 = 13
+pub const AI_FIRING_EVALUATION_ATTACK_LINE_OF_SIGHT: i32 = 14
+pub const AI_FIRING_EVALUATION_ENEMY_ATTACK_LINE: i32 = 15
+pub const AI_FIRING_EVALUATION_HIDE_LINE_OF_SIGHT: i32 = 18
+pub const AI_FIRING_EVALUATION_UNCOVER_LINE_OF_SIGHT: i32 = 20
+pub const AI_FIRING_EVALUATION_PREFERRED_GROUP: i32 = 21
+pub const AI_FIRING_EVALUATION_AVOID_POINTS: i32 = 22
+pub const AI_FIRING_EVALUATION_DANGER_CLEARANCE: i32 = 23
+pub const AI_FIRING_EVALUATION_VEHICLE_HEADING: i32 = 24
+pub const AI_FIRING_EVALUATION_FLYING_PATH: i32 = 25
+
+pub const AI_FIRING_LOS_CLEAR: i32 = 0
+pub const AI_FIRING_LOS_OCCLUDED: i32 = 1
+
+pub const AI_FIRING_ATTACK_CLEAR_EVAL: f32 = 15.0
+pub const AI_FIRING_ATTACK_CLEAR_OPTIONAL_EVAL: f32 = 6.0
+pub const AI_FIRING_ATTACK_OCCLUDED_EVAL: f32 = 5.0
+pub const AI_FIRING_ATTACK_OCCLUDED_OPTIONAL_EVAL: f32 = 2.5
+pub const AI_FIRING_FLYING_PATH_BOUND: f32 = 15.0
+
+@repr(C) @derive(Copy)
+pub struct AiFiringPositionCandidate {
+    valid: bool,
+    rejected: bool,
+    evaluation: f32,
+    path_distance_from_actor: f32,
+    line_of_sight: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiFiringDiscardedEntries {
+    index: [i32; 4],
+    temporary: [bool; 4],
+    next_entry: i32,
+    last_valid: bool,
+    last_temporary: bool,
+    last_firing_position: i32,
+}
+
+// actor_get_firing_position_group selection (group index before the squad's
+// table lookup).
+pub fn ai_firing_position_group_index(evaluation_mode: i32, searching: bool,
+                                      group_selection_mode: i32,
+                                      currently_defending: bool) -> i32 {
+    let mut_searching = searching
+    if group_selection_mode == AI_FIRING_GROUP_WHEN_SEARCHING {
+        mut_searching = true
+    } else if group_selection_mode == AI_FIRING_GROUP_WHEN_NOT_SEARCHING {
+        mut_searching = false
+    }
+    if evaluation_mode == AI_FIRING_EVAL_PANIC {
+        AI_FIRING_GROUP_DEFENDING_GUARD
+    } else if evaluation_mode == AI_FIRING_EVAL_GUARD {
+        if currently_defending {
+            AI_FIRING_GROUP_DEFENDING_GUARD
+        } else {
+            AI_FIRING_GROUP_ATTACKING_GUARD
+        }
+    } else if evaluation_mode == AI_FIRING_EVAL_PURSUE {
+        AI_FIRING_GROUP_PURSUING
+    } else if currently_defending {
+        if mut_searching {
+            AI_FIRING_GROUP_DEFENDING_SEARCH
+        } else {
+            AI_FIRING_GROUP_DEFENDING
+        }
+    } else if mut_searching {
+        AI_FIRING_GROUP_ATTACKING_SEARCH
+    } else {
+        AI_FIRING_GROUP_ATTACKING
+    }
+}
+
+// pre_evaluator_guard range evaluation.
+pub fn ai_firing_guard_range_evaluation(path_distance: f32,
+                                        maximum_range: f32) -> f32 {
+    let half_range = maximum_range * 0.5
+    if path_distance < half_range {
+        8.0
+    } else if path_distance < maximum_range {
+        if half_range > 0.0 {
+            (1.0 / half_range) * (maximum_range - path_distance) * 8.0
+        } else { 0.0 }
+    } else { 0.0 }
+}
+
+// post_evaluator_attack line-of-sight evaluation/rejection policy.
+pub fn ai_firing_attack_los_evaluation(line_of_sight: i32,
+                                       target_los_optional: bool)
+    -> (f32, bool) {
+    // returns (evaluation, rejected)
+    if line_of_sight == AI_FIRING_LOS_CLEAR {
+        (if target_los_optional { 6.0 } else { 15.0 }, false)
+    } else if line_of_sight == AI_FIRING_LOS_OCCLUDED {
+        (if target_los_optional { 2.5 } else { 5.0 }, false)
+    } else if !target_los_optional {
+        (0.0, true)
+    } else {
+        (0.0, false)
+    }
+}
+
+// firing_position_compare: true when index1 sorts before index2.
+pub fn ai_firing_position_before(first: AiFiringPositionCandidate,
+                                 second: AiFiringPositionCandidate) -> bool {
+    if first.valid != second.valid {
+        return first.valid
+    }
+    if first.rejected != second.rejected {
+        return !first.rejected
+    }
+    first.evaluation > second.evaluation
+}
+
+// actor_discard_firing_position ring bookkeeping (caller reset).
+pub fn ai_firing_discard_position(entries_in: AiFiringDiscardedEntries,
+                                  firing_position_index: i32,
+                                  temporary: bool) -> AiFiringDiscardedEntries {
+    let entries = entries_in
+    if firing_position_index != -1 {
+        let slot = entries.next_entry
+        entries.index[slot.to_u64()] = firing_position_index
+        entries.temporary[slot.to_u64()] = temporary
+        entries.next_entry = (slot + 1) % 4
+        entries.last_valid = true
+        entries.last_temporary = temporary
+        entries.last_firing_position = firing_position_index
+    }
+    entries
+}
+
+pub fn ai_firing_position_discarded(entries: AiFiringDiscardedEntries,
+                                    firing_position_index: i32) -> bool {
+    if firing_position_index == -1 { return false }
+    let mut_i: u64 = 0
+    while mut_i < 4 {
+        if entries.index[mut_i] == firing_position_index { return true }
+        mut_i += 1
+    }
+    false
+}
+
+pub fn ai_firing_discarded_empty() -> AiFiringDiscardedEntries {
+    AiFiringDiscardedEntries {
+        index: [-1; 4], temporary: [false; 4], next_entry: 0,
+        last_valid: false, last_temporary: false, last_firing_position: -1,
+    }
+}
+
+// pre_evaluator_combatmove range weight and blockage bonuses.
+pub fn ai_firing_combatmove_range_evaluation(has_target: bool,
+                                             target_distance: f32,
+                                             maximum_firing_range: f32) -> (bool, f32) {
+    // returns (in_range, range_weight)
+    if !has_target { return (true, 8.0) }
+    if target_distance > maximum_firing_range { return (false, 0.0) }
+    let weight = (1.0 - target_distance / maximum_firing_range) * 8.0
+    (weight > 0.0, weight)
+}
+pub fn ai_firing_combatmove_position_evaluation(path_distance: f32,
+                                                maximum_allowable_range: f32,
+                                                range_weight: f32) -> f32 {
+    if path_distance >= maximum_allowable_range || maximum_allowable_range <= 0.0 {
+        return 0.0
+    }
+    let fraction = 1.0 - path_distance / maximum_allowable_range
+    if fraction > 0.0 { fraction * range_weight } else { 0.0 }
+}
+
+// pre_evaluator_combatmove friend/player blockage evaluation.
+pub fn ai_firing_combatmove_blockage_evaluation(worst_player_blockage: i32,
+                                                worst_friend_blockage: i32) -> f32 {
+    if worst_player_blockage >= 2 { 0.0 }
+    else if worst_player_blockage >= 1 { 1.5 }
+    else if worst_friend_blockage >= 2 { 6.0 }
+    else if worst_friend_blockage >= 1 { 8.5 }
+    else { 10.0 }
+}
+
+// pre_evaluator_global danger clearance evaluation.
+pub fn ai_firing_danger_clearance_evaluation(distance_squared: f32,
+                                             danger_radius: f32,
+                                             clearance_radius: f32) -> (bool, f32) {
+    // returns (inside_danger, evaluation)
+    if distance_squared < danger_radius * danger_radius {
+        (true, 0.0)
+    } else if distance_squared < clearance_radius * clearance_radius {
+        let evaluation = (std.f32.sqrt(distance_squared) - danger_radius) * 8.0
+        (false, if evaluation > 0.0 { evaluation } else { 0.0 })
+    } else {
+        (false, 20.0)
+    }
+}
+
+// firing_position_forced_evaluation result combination.
+pub fn ai_firing_forced_evaluation_score(rejected: bool, evaluation: f32,
+                                         post_evaluation_bound: f32) -> f32 {
+    if rejected { 0.0 }
+    else if evaluation > post_evaluation_bound { post_evaluation_bound }
+    else if evaluation < 0.0 { 0.0 }
+    else { evaluation }
+}
+
+test "firing position groups and guard range" {
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_NORMAL, false) == 0
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_NORMAL, false) == 1
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_WHEN_SEARCHING, false) == 1
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_WHEN_NOT_SEARCHING, false) == 0
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_NORMAL, true) == 3
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_NORMAL, true) == 4
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_PANIC, false, AI_FIRING_GROUP_NORMAL, false) == 5
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_GUARD, false, AI_FIRING_GROUP_NORMAL, true) == 5
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_GUARD, false, AI_FIRING_GROUP_NORMAL, false) == 2
+    assert ai_firing_position_group_index(
+        AI_FIRING_EVAL_PURSUE, false, AI_FIRING_GROUP_NORMAL, false) == 6
+    assert ai_firing_guard_range_evaluation(4.0, 16.0) == 8.0
+    assert ai_firing_guard_range_evaluation(12.0, 16.0) == 4.0
+    assert std.f32.abs(ai_firing_guard_range_evaluation(8.0, 16.0) - 8.0) < 0.001
+    assert ai_firing_guard_range_evaluation(20.0, 16.0) == 0.0
+    let clear = ai_firing_attack_los_evaluation(0, false)
+    assert clear.0 == 15.0 && !clear.1
+    let optional = ai_firing_attack_los_evaluation(0, true)
+    assert optional.0 == 6.0
+    let occluded = ai_firing_attack_los_evaluation(1, true)
+    assert occluded.0 == 2.5
+    let blocked = ai_firing_attack_los_evaluation(4, false)
+    assert blocked.1
+    assert !ai_firing_attack_los_evaluation(4, true).1
+}
+
+test "firing position evaluator scoring policies" {
+    assert ai_firing_combatmove_range_evaluation(false, 50.0, 20.0) == (true, 8.0)
+    let in_range = ai_firing_combatmove_range_evaluation(true, 5.0, 20.0)
+    assert in_range.0 && std.f32.abs(in_range.1 - 6.0) < 0.001
+    assert !ai_firing_combatmove_range_evaluation(true, 25.0, 20.0).0
+    assert std.f32.abs(ai_firing_combatmove_position_evaluation(10.0, 20.0, 8.0) - 4.0) < 0.001
+    assert ai_firing_combatmove_position_evaluation(20.0, 20.0, 8.0) == 0.0
+    assert ai_firing_combatmove_position_evaluation(1.0, 0.0, 8.0) == 0.0
+    assert ai_firing_combatmove_blockage_evaluation(2, 0) == 0.0
+    assert ai_firing_combatmove_blockage_evaluation(1, 2) == 1.5
+    assert ai_firing_combatmove_blockage_evaluation(0, 2) == 6.0
+    assert ai_firing_combatmove_blockage_evaluation(0, 1) == 8.5
+    assert ai_firing_combatmove_blockage_evaluation(0, 0) == 10.0
+    assert ai_firing_danger_clearance_evaluation(4.0, 3.0, 6.0).0
+    let near = ai_firing_danger_clearance_evaluation(16.0, 3.0, 6.0)
+    assert !near.0 && std.f32.abs(near.1 - 8.0) < 0.001
+    assert ai_firing_danger_clearance_evaluation(49.0, 3.0, 6.0) == (false, 20.0)
+    assert ai_firing_forced_evaluation_score(true, 10.0, 8.0) == 0.0
+    assert ai_firing_forced_evaluation_score(false, 10.0, 8.0) == 8.0
+    assert ai_firing_forced_evaluation_score(false, 5.0, 8.0) == 5.0
+    assert ai_firing_forced_evaluation_score(false, -1.0, 8.0) == 0.0
+}
+
+test "firing position comparison and discard ring" {
+    let good = AiFiringPositionCandidate {
+        valid: true, rejected: false, evaluation: 5.0,
+        path_distance_from_actor: 2.0, line_of_sight: 0,
+    }
+    let rejected = AiFiringPositionCandidate {
+        rejected: true, ..good
+    }
+    let invalid = AiFiringPositionCandidate {
+        valid: false, ..good
+    }
+    let better = AiFiringPositionCandidate { evaluation: 9.0, ..good }
+    assert ai_firing_position_before(good, invalid)
+    assert !ai_firing_position_before(invalid, good)
+    assert ai_firing_position_before(good, rejected)
+    assert !ai_firing_position_before(rejected, good)
+    assert ai_firing_position_before(better, good)
+    assert !ai_firing_position_before(good, better)
+    assert !ai_firing_position_before(good, good)
+    let empty = ai_firing_discarded_empty()
+    assert !ai_firing_position_discarded(empty, 5)
+    let one = ai_firing_discard_position(empty, 5, true)
+    assert one.next_entry == 1
+    assert one.last_valid
+    assert one.last_temporary
+    assert ai_firing_position_discarded(one, 5)
+    assert !ai_firing_position_discarded(one, 6)
+    let four = ai_firing_discard_position(
+        ai_firing_discard_position(
+            ai_firing_discard_position(
+                ai_firing_discard_position(empty, 1, false), 2, false), 3, false),
+        4, true)
+    assert four.next_entry == 0
+    assert ai_firing_position_discarded(four, 1)
+    assert ai_firing_position_discarded(four, 4)
+    let wrapped = ai_firing_discard_position(four, 9, false)
+    assert wrapped.next_entry == 1
+    assert !ai_firing_position_discarded(wrapped, 1)
+    assert ai_firing_position_discarded(wrapped, 9)
+    assert ai_firing_position_discarded(empty, -1) == false
+}

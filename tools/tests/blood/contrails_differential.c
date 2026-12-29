@@ -22,7 +22,7 @@
 #include "physics/point_physics.h"
 #include "saved games/game_state.h"
 #include "scenario/scenario.h"
-#include "../../../games/halo_blood/effects/contrails_abi.h"
+#include "../../../source_blood/effects/contrails_abi.h"
 
 #define MAXIMUM_CONTRAIL_INSTANCES 4
 #define TEST_CONTRAIL_POINT_FLAG_NEW 1

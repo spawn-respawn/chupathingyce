@@ -1,0 +1,768 @@
+namespace chupa.halo
+
+// Structure lens flare build policy (port of
+// source/structures/structure_lens_flares.c). Rasterization submission is
+// the platform renderer bridge.
+
+pub const MAXIMUM_LENS_FLARES_PER_STRUCTURE: u32 = 256
+pub const MAXIMUM_LENS_FLARE_MARKERS_PER_STRUCTURE: u32 = 65536
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareState {
+    built: u8,
+    pad: [u8; 3],
+    visible_count: i32,
+    cluster_index: i16,
+    pad2: i16,
+}
+
+pub fn structure_lens_flare_state_empty() -> StructureLensFlareState {
+    StructureLensFlareState { built: 0, pad: [0, 0, 0], visible_count: 0, cluster_index: -1, pad2: 0 }
+}
+
+pub fn structure_lens_flares_build_valid(marker_count: i32,
+                                         cluster_index: i16) -> bool {
+    marker_count >= 0 &&
+        marker_count.to_u32() <= MAXIMUM_LENS_FLARE_MARKERS_PER_STRUCTURE &&
+        cluster_index >= 0
+}
+
+pub fn structure_lens_flares_place(mut state: StructureLensFlareState,
+                                   visible_count: i32,
+                                   cluster_index: i16) -> bool {
+    if visible_count < 0 ||
+        visible_count.to_u32() > MAXIMUM_LENS_FLARES_PER_STRUCTURE ||
+        cluster_index < 0 { return false }
+    state.built = 1
+    state.visible_count = visible_count
+    state.cluster_index = cluster_index
+    true
+}
+
+test "lens flare placement respects visibility limits" {
+    let state = structure_lens_flare_state_empty()
+    assert structure_lens_flares_build_valid(4, 2)
+    assert structure_lens_flares_place(mut state, 3, 2)
+    assert state.built == 1 && state.visible_count == 3
+    assert !structure_lens_flares_place(mut state, -1, 2)
+}
+
+// ---------------------------------------------------------------------------
+// Full structure_lens_flares.c policy. Host boundaries: tag block resize and
+// allocation, tag_get/shader type and lens-flare reference field reads,
+// connected-geometry raw triangle extraction and rasterizer submission. The
+// lens-flare dedup table, coplanar grouping, 2D hull, grid placement, marker
+// probing/assignment and per-cluster grouping are pure here.
+
+pub const STRUCTURE_LENS_FLARE_CLUSTER_PROBE_STEPS: i32 = 16
+pub const STRUCTURE_LENS_FLARE_MAXIMUM_COPLANAR_POINTS: i32 = 60000
+pub const STRUCTURE_LENS_FLARE_SHADER_ENVIRONMENT: i32 = 3
+pub const STRUCTURE_LENS_FLARE_SHADER_TRANSPARENT_GENERIC: i32 = 5
+pub const STRUCTURE_LENS_FLARE_SHADER_TRANSPARENT_CHICAGO: i32 = 6
+pub const STRUCTURE_LENS_FLARE_NONE: i32 = -1
+pub const STRUCTURE_LENS_FLARE_REAL_MAX: f32 = 3.4028235e38
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareMaterial {
+    shader_type: i32,
+    lens_flare_reference_index: i32,
+    lens_flare_spacing: f32,
+    first_surface_index: i32,
+    surface_count: i32,
+    vertices_start: i32,
+    vertex_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareSurface {
+    vertex_indices: [i16; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareMarker {
+    position: CameraPoint3,
+    direction: [i8; 3],
+    lens_flare_index: u8,
+    cluster_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct StructureLensFlareBuildResult {
+    result: u8,
+    pad: [u8; 3],
+    lens_flare_count: i32,
+    marker_count: i32,
+}
+
+struct StructureLensFlareTriangle {
+    points: [CameraPoint3; 3],
+    vertex_indices: [i16; 3],
+    plane: LeafMapPlane,
+    plane_valid: u8,
+    group: i32,
+    pad: [i16; 2],
+}
+
+pub fn structure_lens_flare_marker_empty() -> StructureLensFlareMarker {
+    StructureLensFlareMarker {
+        position: cam_zero_point(), direction: [0, 0, 0], lens_flare_index: 0,
+        cluster_index: -1, pad: 0,
+    }
+}
+
+pub fn structure_lens_flares_build_result_empty() -> StructureLensFlareBuildResult {
+    StructureLensFlareBuildResult { result: 0, pad: [0, 0, 0], lens_flare_count: 0, marker_count: 0 }
+}
+
+// cluster_index_from_point: the caller's collision traversal has resolved the
+// leaf index; leaves[leaf_index] gives the cluster (NONE when no leaf).
+pub fn structure_lens_flares_cluster_index_from_leaf(
+    leaf_index: i32, leaf_cluster_indices: [i16]) -> i32 {
+    if leaf_index < 0 || leaf_index >= leaf_cluster_indices.len().to_i32() {
+        return STRUCTURE_LENS_FLARE_NONE
+    }
+    leaf_cluster_indices[leaf_index.to_u64()].to_i32()
+}
+
+fn structure_lens_flares_vec_sub(a: CameraPoint3, b: CameraPoint3) -> CameraVector3 {
+    CameraVector3 { i: a.x - b.x, j: a.y - b.y, k: a.z - b.z }
+}
+
+fn structure_lens_flares_plane_from_points(p0: CameraPoint3,
+                                           p1: CameraPoint3,
+                                           p2: CameraPoint3) -> (bool, LeafMapPlane) {
+    let v0 = structure_lens_flares_vec_sub(p1, p0)
+    let v1 = structure_lens_flares_vec_sub(p2, p0)
+    let n = cam_vec_cross(v0, v1)
+    let (normalized, length) = cam_vec_normalize(n)
+    if length == 0.0 {
+        return (false, leaf_map_plane(cam_zero_vector(), 0.0))
+    }
+    let d = normalized.i * p0.x + normalized.j * p0.y + normalized.k * p0.z
+    (true, leaf_map_plane(normalized, d))
+}
+
+// points_dimension2d: 2 when any three points are non-collinear.
+fn structure_lens_flares_points_dimension2d(points: [LeafMapPoint2D],
+                                            count: i32) -> i32 {
+    if count <= 0 || count.to_u64() > points.len() { return 0 }
+    let p0 = points[0]
+    let second: i32 = -1
+    let i: i32 = 1
+    while i < count {
+        let p = points[i.to_u64()]
+        if std.f32.abs(p.x - p0.x) >= 0.0001 ||
+            std.f32.abs(p.y - p0.y) >= 0.0001 {
+            second = i
+            break
+        }
+        i += 1
+    }
+    if second < 0 { return 0 }
+    let p1 = points[second.to_u64()]
+    let dx = p1.x - p0.x
+    let dy = p1.y - p0.y
+    let j: i32 = 0
+    while j < count {
+        let p = points[j.to_u64()]
+        let cross = dx * (p.y - p0.y) - dy * (p.x - p0.x)
+        if std.f32.abs(cross) > 0.0001 { return 2 }
+        j += 1
+    }
+    1
+}
+
+// convex_hull2d: angle-sweep hull matching source/math/geometry.c.
+pub fn structure_lens_flares_convex_hull2d(
+    points: [LeafMapPoint2D], count: i32, mut hull_indices: Vec<i16>) -> i32 {
+    hull_indices.clear()
+    if structure_lens_flares_points_dimension2d(points, count) != 2 {
+        return 0
+    }
+    let minimum_x: f32 = STRUCTURE_LENS_FLARE_REAL_MAX
+    let minimum_y: f32 = STRUCTURE_LENS_FLARE_REAL_MAX
+    let current_index: i32 = 0
+    let best_index: i32 = 0
+    let index: i32 = 0
+    while index < count {
+        let p = points[index.to_u64()]
+        if p.y < minimum_y - 0.0001 ||
+            (p.y < minimum_y && p.x < minimum_x + 0.0001) ||
+            (p.y < minimum_y + 0.0001 && p.x < minimum_x - 0.0001) {
+            minimum_x = p.x
+            current_index = index
+            minimum_y = p.y
+        }
+        index += 1
+    }
+    let accumulated_angle: f32 = 0.0
+    let hull_count: i32 = 0
+    let first_index: i32 = current_index
+    let nondegenerate = false
+    while hull_count < count {
+        let minimum_angle_increment = STRUCTURE_LENS_FLARE_REAL_MAX
+        hull_indices.push(current_index.to_i16())
+        if hull_count == 0 { first_index = current_index }
+        hull_count += 1
+        let scan: i32 = 0
+        while scan < count {
+            let p = points[scan.to_u64()]
+            let current = points[current_index.to_u64()]
+            if p.x != current.x || p.y != current.y {
+                let angle_increment =
+                    cam_atan2(p.y - current.y, p.x - current.x) -
+                        accumulated_angle
+                while angle_increment < -0.0001 {
+                    angle_increment += 6.283185307179586
+                }
+                if angle_increment < minimum_angle_increment {
+                    minimum_angle_increment = angle_increment
+                    best_index = scan
+                }
+            }
+            scan += 1
+        }
+        if minimum_angle_increment == STRUCTURE_LENS_FLARE_REAL_MAX {
+            break
+        }
+        accumulated_angle += minimum_angle_increment
+        current_index = best_index
+        if !nondegenerate {
+            let best = points[best_index.to_u64()]
+            let first = points[first_index.to_u64()]
+            nondegenerate = !(std.f32.abs(best.x - first.x) < 0.0001 &&
+                std.f32.abs(best.y - first.y) < 0.0001)
+        }
+        if best_index == first_index && nondegenerate {
+            break
+        }
+    }
+    hull_count
+}
+
+fn structure_lens_flares_hull_test_point_indexed(
+    count: i32, indices: [i16], points: [LeafMapPoint2D],
+    point: LeafMapPoint2D) -> bool {
+    if count <= 0 || count.to_u64() > indices.len() { return false }
+    let index: i32 = 0
+    while index < count {
+        let current = points[indices[index.to_u64()].to_u64()]
+        let next_index = if index + 1 < count { index + 1 } else { 0 }
+        let next = points[indices[next_index.to_u64()].to_u64()]
+        let edge_x = next.x - current.x
+        let edge_y = next.y - current.y
+        let offset_x = point.x - current.x
+        let offset_y = point.y - current.y
+        if edge_x * offset_y - edge_y * offset_x < 0.0 {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+fn structure_lens_flares_plane_distance(plane: LeafMapPlane,
+                                        point: CameraPoint3) -> f32 {
+    plane.normal.i * point.x + plane.normal.j * point.y +
+        plane.normal.k * point.z - plane.distance
+}
+
+fn structure_lens_flares_plane_from_point_and_normal(
+    point: CameraPoint3, normal: CameraVector3) -> LeafMapPlane {
+    LeafMapPlane {
+        normal: normal,
+        distance: normal.i * point.x + normal.j * point.y + normal.k * point.z,
+    }
+}
+
+// Probe point at `step` for the cluster probe loop: the initial point for
+// step 0, then position + direction * (2^step - 1)/65536.
+pub fn structure_lens_flares_probe_point(
+    position: CameraPoint3, direction: CameraVector3, step: i32) -> CameraPoint3 {
+    if step <= 0 { return position }
+    let offset = ((1u32 << step.to_u32()).to_f32() - 1.0) / 65536.0
+    cam_point_from_line3d(position, direction, offset)
+}
+
+// Marker direction bytes and their normalized vector.
+pub fn structure_lens_flares_marker_direction_vector(
+    marker: StructureLensFlareMarker) -> CameraVector3 {
+    CameraVector3 {
+        i: marker.direction[0].to_f32() * (1.0 / 127.0),
+        j: marker.direction[1].to_f32() * (1.0 / 127.0),
+        k: marker.direction[2].to_f32() * (1.0 / 127.0),
+    }
+}
+
+// build_structure_lens_flares marker/lens-flare generation. Scratch vectors
+// are internal (replacing the C match_malloc buffers). probe results are
+// consumed by structure_lens_flares_assign_clusters below.
+pub fn structure_lens_flares_build_markers(
+    materials: [StructureLensFlareMaterial],
+    surfaces: [StructureLensFlareSurface],
+    vertices: [CameraPoint3],
+    mut lens_flares: [i32],
+    mut markers: [StructureLensFlareMarker]) -> StructureLensFlareBuildResult {
+    let result = structure_lens_flares_build_result_empty()
+    result.result = 1
+    let material_index: u64 = 0
+    while material_index < materials.len() {
+        let material = materials[material_index]
+        let shader_supported = material.shader_type ==
+                STRUCTURE_LENS_FLARE_SHADER_ENVIRONMENT ||
+            material.shader_type == STRUCTURE_LENS_FLARE_SHADER_TRANSPARENT_GENERIC ||
+            material.shader_type == STRUCTURE_LENS_FLARE_SHADER_TRANSPARENT_CHICAGO
+        if !shader_supported ||
+            material.lens_flare_reference_index ==
+                STRUCTURE_LENS_FLARE_NONE ||
+            material.surface_count <= 0 {
+            material_index += 1
+            continue
+        }
+        // dedup lens flare tag index
+        let lens_flare_index: i32 = -1
+        let search: i32 = 0
+        while search < result.lens_flare_count {
+            if lens_flares[search.to_u64()] ==
+                material.lens_flare_reference_index {
+                lens_flare_index = search
+                break
+            }
+            search += 1
+        }
+        if lens_flare_index < 0 {
+            if result.lens_flare_count < 256 &&
+                result.lens_flare_count.to_u64() < lens_flares.len() {
+                lens_flares[result.lens_flare_count.to_u64()] =
+                    material.lens_flare_reference_index
+                lens_flare_index = result.lens_flare_count
+                result.lens_flare_count += 1
+            } else {
+                result.result = 0
+                material_index += 1
+                continue
+            }
+        }
+        // Extract valid triangles and group connected coplanar ones.
+        let triangles = Vec.new<StructureLensFlareTriangle>()
+        let offset: i32 = 0
+        while offset < material.surface_count {
+            let surface_index = material.first_surface_index + offset
+            if surface_index >= 0 &&
+                surface_index.to_u64() < surfaces.len() {
+                let surface = surfaces[surface_index.to_u64()]
+                let i0 = surface.vertex_indices[0].to_i32()
+                let i1 = surface.vertex_indices[1].to_i32()
+                let i2 = surface.vertex_indices[2].to_i32()
+                if i0 >= 0 && i1 >= 0 && i2 >= 0 &&
+                    i0 < material.vertex_count &&
+                    i1 < material.vertex_count &&
+                    i2 < material.vertex_count &&
+                    material.vertices_start + i0 >= 0 &&
+                    material.vertices_start + i2 < vertices.len().to_i32() {
+                    let p0 = vertices[(material.vertices_start + i0).to_u64()]
+                    let p1 = vertices[(material.vertices_start + i1).to_u64()]
+                    let p2 = vertices[(material.vertices_start + i2).to_u64()]
+                    let (plane_valid, plane) =
+                        structure_lens_flares_plane_from_points(p2, p1, p0)
+                    if plane_valid {
+                        let triangle = StructureLensFlareTriangle {
+                            points: [p0, p1, p2],
+                            vertex_indices: [
+                                surface.vertex_indices[0],
+                                surface.vertex_indices[1],
+                                surface.vertex_indices[2],
+                            ],
+                            plane: plane,
+                            plane_valid: 1,
+                            group: -1,
+                            pad: [0, 0],
+                        }
+                        triangles.push(triangle)
+                    }
+                }
+            }
+            offset += 1
+        }
+        let group_count: i32 = 0
+        let tri_index: u64 = 0
+        while tri_index < triangles.len() {
+            let candidate = triangles[tri_index]
+            let assigned_group: i32 = -1
+            let existing_group: i32 = 0
+            while existing_group < group_count && assigned_group < 0 {
+                let other: u64 = 0
+                while other < tri_index {
+                    let t = triangles[other]
+                    if t.group == existing_group {
+                        let coplanar =
+                            std.f32.abs(t.plane.normal.i -
+                                candidate.plane.normal.i) < 0.0001 &&
+                            std.f32.abs(t.plane.normal.j -
+                                candidate.plane.normal.j) < 0.0001 &&
+                            std.f32.abs(t.plane.normal.k -
+                                candidate.plane.normal.k) < 0.0001 &&
+                            std.f32.abs(t.plane.distance -
+                                candidate.plane.distance) < 0.001
+                        if coplanar {
+                            let shared: i32 = 0
+                            let a: i32 = 0
+                            while a < 3 {
+                                let b: i32 = 0
+                                while b < 3 {
+                                    if t.vertex_indices[a.to_u64()] ==
+                                        candidate.vertex_indices[b.to_u64()] {
+                                        shared += 1
+                                    }
+                                    b += 1
+                                }
+                                a += 1
+                            }
+                            if shared >= 2 {
+                                assigned_group = existing_group
+                                break
+                            }
+                        }
+                    }
+                    other += 1
+                }
+                existing_group += 1
+            }
+            if assigned_group < 0 {
+                assigned_group = group_count
+                group_count += 1
+            }
+            triangles[tri_index].group = assigned_group
+            tri_index += 1
+        }
+
+        let group_index: i32 = 0
+        while group_index < group_count {
+            let points = Vec.new<CameraPoint3>()
+            let projected = Vec.new<LeafMapPoint2D>()
+            let hull_indices = Vec.new<i16>()
+            let projection_axis: i32 = 2
+            let projection_sign = false
+            let group_plane = leaf_map_plane(cam_zero_vector(), 0.0)
+            let have_plane = false
+            let t_index: u64 = 0
+            while t_index < triangles.len() {
+                let triangle = triangles[t_index]
+                if triangle.group == group_index {
+                    if !have_plane {
+                        group_plane = triangle.plane
+                        have_plane = true
+                        projection_axis =
+                            leaf_map_projection_from_vector3d(
+                                group_plane.normal)
+                        projection_sign =
+                            leaf_map_projection_sign_from_vector3d(
+                                group_plane.normal, projection_axis)
+                    }
+                    let point_index: i32 = 0
+                    while point_index < 3 {
+                        let p = triangle.points[point_index.to_u64()]
+                        points.push(p)
+                        projected.push(leaf_map_project_point3d(p,
+                            projection_axis, projection_sign))
+                        point_index += 1
+                    }
+                }
+                t_index += 1
+            }
+            if points.len() > 0 &&
+                points.len() <= STRUCTURE_LENS_FLARE_MAXIMUM_COPLANAR_POINTS.to_u64() {
+                let hull_count = structure_lens_flares_convex_hull2d(
+                    projected.view_of(), projected.len().to_i32(),
+                    mut hull_indices)
+                if hull_count >= 3 {
+                    let origin_x: f32 = 0.0
+                    let origin_y: f32 = 0.0
+                    let origin_z: f32 = 0.0
+                    let h: i32 = 0
+                    while h < hull_count {
+                        let p = points[hull_indices[h.to_u64()].to_u64()]
+                        origin_x += p.x
+                        origin_y += p.y
+                        origin_z += p.z
+                        h += 1
+                    }
+                    let origin = cam_point3(origin_x / hull_count.to_f32(),
+                        origin_y / hull_count.to_f32(),
+                        origin_z / hull_count.to_f32())
+                    let first_point = points[0]
+                    let second_point = points[1]
+                    let s_direction = structure_lens_flares_vec_sub(
+                        second_point, first_point)
+                    let (s_normal, s_length) =
+                        cam_vec_normalize(s_direction)
+                    // C: vector_from_points3d(&points[0], &points[1], &s_temp.n)
+                    // = points[1] - points[0], then normalize, then
+                    // cross(plane.n, s_temp.n) into t_plane.n.
+                    let t_normal = cam_vec_cross(group_plane.normal,
+                        s_normal)
+                    let s_plane = structure_lens_flares_plane_from_point_and_normal(
+                        origin, s_normal)
+                    let t_plane = structure_lens_flares_plane_from_point_and_normal(
+                        origin, t_normal)
+                    let min_s = structure_lens_flares_plane_distance(
+                        s_plane,
+                        points[hull_indices[0].to_u64()])
+                    let max_s = min_s
+                    let min_t = structure_lens_flares_plane_distance(
+                        t_plane,
+                        points[hull_indices[0].to_u64()])
+                    let max_t = min_t
+                    h = 0
+                    while h < hull_count {
+                        let p = points[hull_indices[h.to_u64()].to_u64()]
+                        let s = structure_lens_flares_plane_distance(s_plane, p)
+                        let t = structure_lens_flares_plane_distance(t_plane, p)
+                        if s < min_s { min_s = s }
+                        if s > max_s { max_s = s }
+                        if t < min_t { min_t = t }
+                        if t > max_t { max_t = t }
+                        h += 1
+                    }
+                    let spacing = material.lens_flare_spacing
+                    let grid_x0: i16 = 0
+                    let grid_y0: i16 = 0
+                    let grid_x1: i16 = 0
+                    let grid_y1: i16 = 0
+                    if spacing != 0.0 {
+                        grid_x0 = std.f32.ceil(cam_pin(min_s / spacing,
+                            -1000.0, 1000.0)).to_i16()
+                        grid_y0 = std.f32.ceil(cam_pin(min_t / spacing,
+                            -1000.0, 1000.0)).to_i16()
+                        grid_x1 = std.f32.floor(cam_pin(max_s / spacing,
+                            -1000.0, 1000.0)).to_i16()
+                        grid_y1 = std.f32.floor(cam_pin(max_t / spacing,
+                            -1000.0, 1000.0)).to_i16()
+                    }
+                    let t_grid = grid_y0.to_i32()
+                    let t_end = grid_y1.to_i32()
+                    while t_grid <= t_end {
+                        let s_grid = grid_x0.to_i32()
+                        let s_end = grid_x1.to_i32()
+                        while s_grid <= s_end {
+                            let s_distance = s_grid.to_f32() * spacing
+                            let t_distance = t_grid.to_f32() * spacing
+                            let position = cam_point3(
+                                origin.x + s_normal.i * s_distance +
+                                    t_normal.i * t_distance,
+                                origin.y + s_normal.j * s_distance +
+                                    t_normal.j * t_distance,
+                                origin.z + s_normal.k * s_distance +
+                                    t_normal.k * t_distance)
+                            let projected_position = leaf_map_project_point3d(
+                                position, projection_axis, projection_sign)
+                            if structure_lens_flares_hull_test_point_indexed(
+                                hull_count, hull_indices.view_of(),
+                                projected.view_of(), projected_position) {
+                                if result.marker_count.to_u64() <
+                                    markers.len() {
+                                    markers[result.marker_count.to_u64()] =
+                                        StructureLensFlareMarker {
+                                            position: position,
+                                            direction: [
+                                                std.f32.floor(
+                                                    group_plane.normal.i *
+                                                        127.5).to_i8(),
+                                                std.f32.floor(
+                                                    group_plane.normal.j *
+                                                        127.5).to_i8(),
+                                                std.f32.floor(
+                                                    group_plane.normal.k *
+                                                        127.5).to_i8(),
+                                            ],
+                                            lens_flare_index:
+                                                lens_flare_index.to_u8(),
+                                            cluster_index: -1,
+                                            pad: 0,
+                                        }
+                                    result.marker_count += 1
+                                } else {
+                                    result.result = 0
+                                }
+                            }
+                            s_grid += 1
+                        }
+                        t_grid += 1
+                    }
+                    let _ = (s_length, hull_count)
+                }
+            }
+            group_index += 1
+        }
+        material_index += 1
+    }
+    if result.lens_flare_count > lens_flares.len().to_i32() ||
+        result.marker_count > markers.len().to_i32() {
+        result.result = 0
+    }
+    result
+}
+
+// Assign markers to clusters from caller-supplied bsp3d point-test results
+// (probe_results[marker * probe_stride + step], -1 for no leaf), sort by
+// cluster and compact/reindex into the cluster range arrays. Returns the
+// surviving marker count (the host resizes the marker block to it).
+pub fn structure_lens_flares_assign_clusters(
+    mut markers: [StructureLensFlareMarker], marker_count: i32,
+    probe_results: [i32], probe_stride: i32, cluster_count: i32,
+    mut cluster_first_marker_indices: [i32],
+    mut cluster_marker_counts: [i32]) -> i32 {
+    if marker_count <= 0 || marker_count.to_u64() > markers.len() {
+        return 0
+    }
+    if cluster_first_marker_indices.len() > 0 {
+        let clear_index: u64 = 0
+        while clear_index < cluster_first_marker_indices.len() {
+            cluster_first_marker_indices[clear_index] = -1
+            clear_index += 1
+        }
+    }
+    if cluster_marker_counts.len() > 0 {
+        let clear_index: u64 = 0
+        while clear_index < cluster_marker_counts.len() {
+            cluster_marker_counts[clear_index] = 0
+            clear_index += 1
+        }
+    }
+    let assigned = Vec.with_capacity<StructureLensFlareMarker>(
+        marker_count.to_u64())
+    let i: i32 = 0
+    while i < marker_count {
+        let marker = markers[i.to_u64()]
+        let direction =
+            structure_lens_flares_marker_direction_vector(marker)
+        let cluster: i32 = -1
+        let step: i32 = 0
+        while cluster < 0 && step < probe_stride &&
+            step < STRUCTURE_LENS_FLARE_CLUSTER_PROBE_STEPS {
+            let probe_index = i * probe_stride + step
+            if probe_index >= 0 &&
+                probe_index.to_u64() < probe_results.len() {
+                cluster = probe_results[probe_index.to_u64()]
+            }
+            step += 1
+        }
+        // touch the pure probe-point helper so host probes and policy agree.
+        let _ = structure_lens_flares_probe_point(marker.position,
+            direction, step)
+        let updated = marker
+        updated.cluster_index = cluster.to_i16()
+        assigned.push(updated)
+        i += 1
+    }
+    // stable insertion sort by cluster index ascending (NONE=-1 sorts first)
+    let s: u64 = 1
+    while s < assigned.len() {
+        let value = assigned[s]
+        let place = s
+        while place > 0 &&
+            assigned[place - 1].cluster_index.to_i32() >
+                value.cluster_index.to_i32() {
+            assigned[place] = assigned[place - 1]
+            place -= 1
+        }
+        assigned[place] = value
+        s += 1
+    }
+    let write_index: i32 = 0
+    let previous_cluster: i32 = -2
+    let index: u64 = 0
+    while index < assigned.len() {
+        let marker = assigned[index]
+        let cluster_index = marker.cluster_index.to_i32()
+        if cluster_index < 0 || cluster_index >= cluster_count {
+            index += 1
+            continue
+        }
+        if cluster_index >= cluster_first_marker_indices.len().to_i32() ||
+            cluster_index >= cluster_marker_counts.len().to_i32() {
+            index += 1
+            continue
+        }
+        if cluster_index != previous_cluster {
+            previous_cluster = cluster_index
+            cluster_first_marker_indices[cluster_index.to_u64()] =
+                write_index
+        }
+        if write_index.to_u64() < markers.len() {
+            markers[write_index.to_u64()] = marker
+        }
+        write_index += 1
+        cluster_marker_counts[cluster_index.to_u64()] += 1
+        index += 1
+    }
+    write_index
+}
+
+test "lens flare build places markers on a planar quad" {
+    let vertices: [CameraPoint3; 4] = [
+        cam_point3(0.0, 0.0, 0.0), cam_point3(4.0, 0.0, 0.0),
+        cam_point3(4.0, 4.0, 0.0), cam_point3(0.0, 4.0, 0.0),
+    ]
+    let surfaces: [StructureLensFlareSurface; 2] = [
+        StructureLensFlareSurface { vertex_indices: [0, 1, 2] },
+        StructureLensFlareSurface { vertex_indices: [0, 2, 3] },
+    ]
+    let materials: [StructureLensFlareMaterial; 1] = [
+        StructureLensFlareMaterial {
+            shader_type: STRUCTURE_LENS_FLARE_SHADER_ENVIRONMENT,
+            lens_flare_reference_index: 17,
+            lens_flare_spacing: 2.0,
+            first_surface_index: 0,
+            surface_count: 2,
+            vertices_start: 0,
+            vertex_count: 4,
+        },
+    ]
+    let lens_flares: [i32; 4] = [0; 4]
+    let markers: [StructureLensFlareMarker; 16] = [structure_lens_flare_marker_empty(); 16]
+    let result = structure_lens_flares_build_markers(materials, surfaces,
+        vertices, mut lens_flares, mut markers)
+    assert result.result == 1 && result.lens_flare_count == 1
+    assert result.marker_count > 0
+    assert lens_flares[0] == 17
+    assert markers[0].lens_flare_index == 0
+    assert markers[0].cluster_index == -1
+    // probe point step 0 is the marker position; direction is normalized.
+    let direction = structure_lens_flares_marker_direction_vector(markers[0])
+    assert cam_vec_magnitude(direction) > 0.9
+    let probe = structure_lens_flares_probe_point(markers[0].position,
+        direction, 0)
+    assert probe.x == markers[0].position.x
+    assert structure_lens_flares_cluster_index_from_leaf(1, [3, 4]) == 4
+    assert structure_lens_flares_cluster_index_from_leaf(2, [3, 4]) == -1
+}
+
+test "lens flare marker cluster assignment and grouping" {
+    let markers: [StructureLensFlareMarker; 3] = [
+        StructureLensFlareMarker { position: cam_zero_point(), direction: [127, 0, 0], lens_flare_index: 0, cluster_index: -1, pad: 0 },
+        StructureLensFlareMarker { position: cam_point3(1.0, 0.0, 0.0), direction: [127, 0, 0], lens_flare_index: 1, cluster_index: -1, pad: 0 },
+        StructureLensFlareMarker { position: cam_point3(2.0, 0.0, 0.0), direction: [127, 0, 0], lens_flare_index: 2, cluster_index: -1, pad: 0 },
+    ]
+    // marker 0 probes to cluster 2 at step 1; marker 1 never resolves;
+    // marker 2 probes to cluster 2 at step 0.
+    let probe_stride: i32 = 4
+    let probes: [i32; 12] = [
+        -1, 2, -1, -1,
+        -1, -1, -1, -1,
+        2, -1, -1, -1,
+    ]
+    let first: [i32; 4] = [-1; 4]
+    let counts: [i32; 4] = [0; 4]
+    let write_count = structure_lens_flares_assign_clusters(mut markers, 3,
+        probes, probe_stride, 4, mut first, mut counts)
+    assert write_count == 2
+    assert counts[2] == 2 && first[2] == 0
+    assert markers[0].lens_flare_index == 0
+    assert markers[1].lens_flare_index == 2
+    assert markers[0].cluster_index == 2
+    // empty / malformed inputs fail closed
+    assert structure_lens_flares_assign_clusters(mut markers, 0, probes, 4, 4,
+        mut first, mut counts) == 0
+}

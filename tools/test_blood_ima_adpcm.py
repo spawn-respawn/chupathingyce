@@ -46,14 +46,14 @@ class BloodImaAdpcmTest(unittest.TestCase):
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source',
             '-I', 'source/cseries', '-I', 'source/math',
-            '-I', 'games/halo', '-I', 'games/halo_blood',
-            '-I', 'games/halo/sound', '-I', 'games/halo/tags',
-            '-I', 'games/halo/effects', '-I', 'games/halo/gameplay',
-            '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/physics',
-            '-I', 'games/halo/maps/scenario', '-I', 'engine',
+            '-I', 'source', '-I', 'source_blood',
+            '-I', 'source/sound', '-I', 'source/tag_files',
+            '-I', 'source/effects', '-I', 'source',
+            '-I', 'source/objects', '-I', 'source/physics',
+            '-I', 'source/scenario', '-I', 'engine',
         ]
         ref_ima = self._compile(
-            common, 'games/halo/sound/ima_adpcm.c',
+            common, 'source/sound/ima_adpcm.c',
             [
                 '-Dcompress_ima_adpcm_audio_data='
                 'ref_compress_ima_adpcm_audio_data',
@@ -69,7 +69,7 @@ class BloodImaAdpcmTest(unittest.TestCase):
             common, 'source/memory/byte_swapping.c', [],
             'byte_swapping_ref.o')
         adapter = self._compile(
-            common, 'games/halo_blood/adapters/sound/ima_adpcm.c', [],
+            common, 'source_blood/adapters/sound/ima_adpcm.c', [],
             'ima_adpcm_adapter.o')
         binary = self.root / 'ima-adpcm-differential'
         subprocess.run([

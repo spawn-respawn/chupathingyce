@@ -6,12 +6,12 @@ This is a dependency-ordered implementation plan, not a promise that every forma
 
 | Area | Reusable responsibility | Game-specific responsibility / current location | Migration dependency |
 |---|---|---|---|
-| `engine/core`, `memory` | deterministic utilities, bounded allocation, handles, queues, pools | Halo layouts/growth policies remain under `games/halo` | Blood values, checked arithmetic, storage ownership |
-| `engine/serialization`, `assets` | bounded byte readers/writers, endian conversion, hashes, source/cache, validation | Xbox v5 banks, tag layouts, compression and references in `tools/halo_import/import.c` and `games/halo/assets/media/v5` | serialization first; then file effect/bridge and C/Python differential fixtures |
+| `engine/core`, `memory` | deterministic utilities, bounded allocation, handles, queues, pools | Halo layouts/growth policies remain under `source` | Blood values, checked arithmetic, storage ownership |
+| `engine/serialization`, `assets` | bounded byte readers/writers, endian conversion, hashes, source/cache, validation | Xbox v5 banks, tag layouts, compression and references in `tools/halo_import/import.c` and `source_blood/assets/media/v5` | serialization first; then file effect/bridge and C/Python differential fixtures |
 | `tools/halo_levels.py`, `world_catalog.py`, `world_loader.py`, `halo_world.py`, `halo_glb.py` | native asset records, catalog, manifests, generic geometry/material decoding | Halo tag interpretation, BSP semantics, game object policy | reader, typed records, geometry/material primitives |
 | `engine/physics`, `render`, `animation` | collision queries, scene packets, pose and backend-neutral resources | tag/BSP extraction and GPU/OS calls in Halo/platform adapters | validated assets/world representation |
 | `engine/audio`, `input`, `network`, `platform` | policy and bounded resource lifecycle | SDL, Metal/Vulkan/bgfx, FFmpeg and OS bindings remain thin bridges | capabilities/effects and subsystem interfaces |
-| `games/halo/`, `source/`, `port/` | consumers to adapt, not reusable dependencies | gameplay, Xbox addresses/ABI, tag schemas, network rules and legacy executable | preserve C fallback and compatibility tests throughout |
+| `source/`, `source/`, `port/` | consumers to adapt, not reusable dependencies | gameplay, Xbox addresses/ABI, tag schemas, network rules and legacy executable | preserve C fallback and compatibility tests throughout |
 
 `tools/halo_import/import.c` is a concrete first conversion workload: it validates Xbox v5 bank framing, decompresses the body, resolves tag blocks and resource ranges, emits `pixels`/`samples`/`structures`/`tags` banks and a hashed index. This logic is Halo-specific; bounded decoding, endian-safe scalar access, checked ranges, hashing and output writing are reusable. Python utilities in `tools/halo_levels.py`, `tools/world_catalog.py` and related `tools/halo_*` modules likewise mix generic GLB/catalog operations with Halo extraction policy and should be split at data-format boundaries, not mechanically ported wholesale.
 
@@ -44,7 +44,7 @@ With `--with-blood`, `chupa-import` uses `tools/halo_import/header.blood` to val
 
 `engine/render` now provides `chupa.render` Blood implementations of the portable BC1/BC2/BC3/BC7 block decoder, linear and Morton texel conversion (including P8 palettes, packed YUV, volume/slice strides and hardware-equivalent channel expansion), and a reusable RGBA8 KTX2 header/index writer. `engine/assets` adds typed resource handles, validated records, spans and binary-search catalog lookup through `chupa.assets`. The C headers remain the fallback contract; with `CHUPA_BLOOD_RENDER` the engine's `chupa_bc_decode` and `chupa_texel_decode` bridges call one coarse Blood export each rather than crossing per record or block.
 
-Halo's v5 bitmap field interpretation and validation moved to `games/halo/assets/media/v5/bitmap_catalog.blood`. The `bitmap_catalog.c` adapter now delegates to a coarse Blood call under `CHUPA_BLOOD_BITMAPS`; otherwise its original C scan remains the fallback. `texture.blood` repacks authored v5 bitmap records (compressed and uncompressed formats, linear/swizzled layouts, mip chains, cubemaps, P8 palette and alpha/color channels) into RGBA8 KTX2 matching the Python exporter byte for byte. `blood_texture.c` is the thin allocation/ownership bridge. The existing shell loads real imported `ui` and `bloodgulch` banks through the Blood catalog and texture decode path into the platform renderer; GPU uploads remain in the existing renderer adapters. Python `halo_visuals` and the C catalog/decoder stay as references and unsupported-platform fallbacks.
+Halo's v5 bitmap field interpretation and validation moved to `source_blood/assets/media/v5/bitmap_catalog.blood`. The `bitmap_catalog.c` adapter now delegates to a coarse Blood call under `CHUPA_BLOOD_BITMAPS`; otherwise its original C scan remains the fallback. `texture.blood` repacks authored v5 bitmap records (compressed and uncompressed formats, linear/swizzled layouts, mip chains, cubemaps, P8 palette and alpha/color channels) into RGBA8 KTX2 matching the Python exporter byte for byte. `blood_texture.c` is the thin allocation/ownership bridge. The existing shell loads real imported `ui` and `bloodgulch` banks through the Blood catalog and texture decode path into the platform renderer; GPU uploads remain in the existing renderer adapters. Python `halo_visuals` and the C catalog/decoder stay as references and unsupported-platform fallbacks.
 
 The v5 BSP, model/rig/clip and object catalogs now validate and decode in Blood (`bsp_catalog.blood`, `model_catalog.blood`, `object_catalog.blood`), with the C files retained behind `CHUPA_BLOOD_BSP`, `CHUPA_BLOOD_MODELS` and `CHUPA_BLOOD_OBJECTS` as allocation/fallback adapters. The Blood texture module also preserves authored 2D DXT1 blocks in BC1 KTX2 (`chupa_blood_halo_bitmap_ktx2_bc1`), matching the Python `--bc1` path rather than forcing RGBA8 expansion.
 
@@ -106,8 +106,8 @@ Callback-driven policies now delegate to Blood: `assets/asset_cache.blood`, `ass
 
 ## Native Blood executable checkpoint
 
-`games/halo_blood/app` is now a workspace member with a native Blood entry point
-(`blood build games/halo_blood/app -o build/chupa-native`). Its headless Blood
+`source_blood/app` is now a workspace member with a native Blood entry point
+(`blood build source_blood/app -o build/chupa-native`). Its headless Blood
 Gulch smoke loads and verifies catalog assets in Blood, parses the GLB and
 encounter, validates scene submission, runs the spawn/collision/simulation
 smoke path and frees its scene, without `configure.py` or Ninja. Compatibility
@@ -125,7 +125,7 @@ Use solo Slayer on loopback with only converted `ui` and `bloodgulch` banks, no 
 
 ## Reusable core port checkpoint
 
-The caller-owned storage, entities and small policy units now have Blood implementations with C adapters and fallback bodies: `engine/memory/{arena,byte_queue,fixed_array,block_pool}.blood`, `engine/entities/{datum,snapshot}.blood`, `engine/core/frame_pacing.blood`, `engine/serialization/{crc32,schema}.blood`, `engine/physics/{convex_edge2,room_collision}.blood`, `engine/audio/ima_adpcm.blood`, `engine/network/voice_jitter.blood`, `engine/render/frustum.blood`, `engine/assets/media.blood` and `games/halo/assets/media/v5/sample_catalog.blood`. Their C files remain thin adapters under the corresponding `CHUPA_BLOOD_*` macros; the new engine packages are members of the combined workspace archive. The existing C unit fixtures pass through the Blood adapters (`tools/test_blood_remaining.py`), and the v5 sample catalog is now decoded in Blood (the C scan is fallback). Generic KTX2/WAV metadata parsing is Blood-backed through a synchronous `AssetRead` host service; cube-atlas admission and the bitmap/sample wrapper constructors in `modern_media.c` are still C.
+The caller-owned storage, entities and small policy units now have Blood implementations with C adapters and fallback bodies: `engine/memory/{arena,byte_queue,fixed_array,block_pool}.blood`, `engine/entities/{datum,snapshot}.blood`, `engine/core/frame_pacing.blood`, `engine/serialization/{crc32,schema}.blood`, `engine/physics/{convex_edge2,room_collision}.blood`, `engine/audio/ima_adpcm.blood`, `engine/network/voice_jitter.blood`, `engine/render/frustum.blood`, `engine/assets/media.blood` and `source_blood/assets/media/v5/sample_catalog.blood`. Their C files remain thin adapters under the corresponding `CHUPA_BLOOD_*` macros; the new engine packages are members of the combined workspace archive. The existing C unit fixtures pass through the Blood adapters (`tools/test_blood_remaining.py`), and the v5 sample catalog is now decoded in Blood (the C scan is fallback). Generic KTX2/WAV metadata parsing is Blood-backed through a synchronous `AssetRead` host service; cube-atlas admission and the bitmap/sample wrapper constructors in `modern_media.c` are still C.
 
 Remaining files are now explicit:
 
@@ -134,14 +134,14 @@ Remaining files are now explicit:
 - `engine/animation/pose.c`: rig/clip validation and pose sampling (the standalone simulation pose snapshot is already Blood).
 - `engine/core/sort.c`, `engine/serialization/datum_checkpoint.c`, `engine/state/registry.c` and `engine/assets/asset_cache.c`: callback-driven policies; keep C bridges until host-service equivalents are validated.
 - `engine/ai/*`, `engine/navigation/*`, `engine/physics/bsp2d_query.h`, `engine/memory/hash_probe.h` and `engine/audio/resample.h`: bounded graph/AI/navigation and header-inline helpers.
-- `games/halo/assets/media/modern_media.c` cube-atlas admission, `games/halo/assets/media/media_catalog.c` catalog lookup/read adapters, and encounter JSON parsing still remain C.
+- `port/linux/game/modern_media.c` cube-atlas admission, `port/linux/game/media_catalog.c` catalog lookup/read adapters, and encounter JSON parsing still remain C.
 - Controls/SDL input, sound playback and the Metal/Vulkan/SDL platform backends remain platform bridges by design.
 
 ## Native graphical game and Blood KTX2 checkpoint
 
 The standalone Blood application now runs the real Blood Gulch game loop with
 Metal presentation, SDL input/audio, Blood simulation, pose overrides and ADPCM
-sound cues (`blood build games/halo_blood/app -o build/chupa-native`). Host
+sound cues (`blood build source_blood/app -o build/chupa-native`). Host
 services are thin platform/FFI bridges and have hidden visibility, so the
 executable exports only `_main`, `__mh_execute_header` and the Metal submission
 callback `_chupa_host_render_policy`. Embedded KTX2 images are
@@ -157,12 +157,12 @@ scale by the 32-byte zone stride.
 
 ## Game engine policy checkpoint
 
-`games/halo/multiplayer/game_engine.blood` now owns the reusable, stateless game-engine policy predicates and rules: team/motion-sensor enablement, pause and scoring state checks, dynamic/integrated lighting denies, infinite grenades, single-screen postgame state, time-limit ticks remaining, and starting-grenade clamping. `games/halo/multiplayer/game_engine.c` retains its fallback bodies and delegates through `CHUPA_BLOOD_GAME_ENGINE`; `tools/test_blood_game_engine.py` checks the exported Blood policy contract.
+`source_blood/game_engine.blood` now owns the reusable, stateless game-engine policy predicates and rules: team/motion-sensor enablement, pause and scoring state checks, dynamic/integrated lighting denies, infinite grenades, single-screen postgame state, time-limit ticks remaining, and starting-grenade clamping. `source/game/game_engine.c` retains its fallback bodies and delegates through `CHUPA_BLOOD_GAME_ENGINE`; `tools/test_blood_game_engine.py` checks the exported Blood policy contract.
 
 ## Next dependency boundaries
 
 - The CBSP query/walker, standalone loop, world catalog and GLB reader are now Blood-backed through their C adapters; the encounter document fields still prepare package data. Keep the remaining host digest and compression bridges until equivalents are validated. Compare original map conversion locally before retiring the C path; testing already-converted banks does not establish map parity.
-- `games/halo/assets/media/v5/bitmap_catalog.c` is now a C adapter to `bitmap_catalog.blood` when `CHUPA_BLOOD_BITMAPS` is enabled; its C scan remains the fallback. BSP, model/rig/clip and object catalogs likewise use Blood under their per-catalog macros; the sample catalog now delegates to `sample_catalog.blood` under `CHUPA_BLOOD_SAMPLES`. Keep legacy pointers in import code. `games/halo/tags/schema` and `games/halo/maps/scenario` are format/rule sources, not runtime APIs.
+- `port/linux/game/v5/bitmap_catalog.c` is now a C adapter to `bitmap_catalog.blood` when `CHUPA_BLOOD_BITMAPS` is enabled; its C scan remains the fallback. BSP, model/rig/clip and object catalogs likewise use Blood under their per-catalog macros; the sample catalog now delegates to `sample_catalog.blood` under `CHUPA_BLOOD_SAMPLES`. Keep legacy pointers in import code. `port/linux/game` and `source/scenario` are format/rule sources, not runtime APIs.
 - `tools/halo_levels.py:Section.pointer/records` can reuse translated extents; `primitive`, `shader`, `material` and `starting_locations` need distinct geometry, material and spawn records. Keep Halo packed vectors, shader selection and encounter rules out of the generic GLB writer. Preserve collision and visual fixtures.
 - `tools/world_catalog.py:build/publish` owns resource registration and publication. Match its identity and manifest rules before replacing `tools/native_world/native_main.c:inspect` with a Blood loader. Do not make the standalone runtime parse Xbox tags.
 - Keep `source/` compatibility headers and `port/` platform bindings out of engine namespaces. In particular the importer reuses `port/linux/game/content_sha256.c` through the existing host object, not a new engine dependency.
@@ -173,10 +173,10 @@ Documented commands and current performance/size findings remain in [BLOOD.md](B
 
 The reusable engine is now consumable as the single `chupa.engine` Blood package
 (`engine/chupa`), which depends on every engine subpackage and exposes engine
-identity, a capability mask and the C ABI marker. `games/halo_blood/app` uses
+identity, a capability mask and the C ABI marker. `source_blood/app` uses
 it alongside `chupa.app` and `chupa.halo.runtime`. The standalone build is strict:
 `tools/engine_build.py` accepts only `engine/` inputs for the engine archive;
-Halo game policy (`games/halo/multiplayer`) moved to its own
+Halo game policy (`source/game`) moved to its own
 `libchupa_halo_blood.a` consumer archive, and the converted shell archive stays
 separate.
 
@@ -210,10 +210,10 @@ job installs Blood 0.0.22, builds the archive and runs `blood test --release`.
 
 The reusable host kit (`engine/platform/host_kit.c`, `host_glb.c`, `host_kit.h`,
 `HOST_KIT.md`) supplies the 24 callback thunks, 4 GLB image callbacks and
-file-backed catalog sources; `glb.c` and `games/halo_blood/app/glb_host.c` reuse
+file-backed catalog sources; `glb.c` and `source_blood/app/glb_host.c` reuse
 `host_glb.c`. CI runs the boundary, backend, fallback and ABI checks.
 
-`games/halo_blood/runtime` now consumes the game-layer modules: input mapping, single
+`source_blood/runtime` now consumes the game-layer modules: input mapping, single
 mixer stream with clip resampling, scene-graph camera hierarchy, asset-graph
 planning for world blobs. The engine also provides a script VM and dispatch
 router in its own packages; the ported preview controls do not attach it to
@@ -229,7 +229,7 @@ existing `AssetRead` service (`asset_fetch`, `asset_fetch_plan`).
 `engine/script/bindings.blood` binds script variables to a caller-owned game
 state array with linear transforms. `engine/render/scene_pose.blood` adds bulk
 `scene_collect_poses` and `scene_animation_attachment` composing scene world,
-joint model and offset matrices. `games/halo_blood/runtime` mixes simultaneous audio
+joint model and offset matrices. `source_blood/runtime` mixes simultaneous audio
 cues through one `chupa.audio` mixer into a single stereo device buffer
 (`sound_mix`). New inline tests cover each path.
 
@@ -241,7 +241,7 @@ the `AppHost` platform service (`chupa_app_*`, implemented by
 `engine/platform/app_host.h`/`.m` and added to the backend contracts), the
 fixed-step `AppClock` runtime, and the `GameModule` C ABI connector
 (`engine/app/connector.h`: `chupa_game_create`/`_tick`/`_shutdown`).
-`games/halo_blood/app` now launches through `chupa.app.AppHost` and `AppClock`
+`source_blood/app` now launches through `chupa.app.AppHost` and `AppClock`
 instead of game-local host declarations. The engine C ABI connector header is
 generated from the Blood package (`tools/engine_header.py`, built as
 `build/engine/chupa_engine.h` with `ninja engine`), so Blood remains the launch

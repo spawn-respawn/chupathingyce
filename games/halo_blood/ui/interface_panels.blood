@@ -1,8 +1,0 @@
-namespace chupa.halo
-
-// Interface panel definition ownership (port of
-// games/halo/ui/interface_panels.c/.h). The C file declares no symbols;
-// panel placement and overlay policy live in hud_draw.blood and
-// hud_unit.blood.
-
-pub const INTERFACE_PANELS_FILE: str = "interface_panels"

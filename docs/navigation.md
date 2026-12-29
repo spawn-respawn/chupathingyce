@@ -21,12 +21,12 @@ for isolated geometry acceptance tests. Forge nav authoring is not implemented.
   string-pulled routes. No Halo, ECS, timeline, renderer, heap or network types.
 - `engine/navigation/surface_navigation_jobs.*`: the bots' shared search queue:
   four A* workspaces for up to 32 token-scoped requests, with fixed per-tick work.
-- `games/halo/features/bots/bot_navigation.*`: each bot's route, lane goal, following
+- `source/features/bots/bot_navigation.*`: each bot's route, lane goal, following
   and blockage recovery, on the shared queue.
-- `games/halo/features/bots/navigation_world.*`: validated CE collision edge-ring adapter,
+- `source/features/bots/navigation_world.*`: validated CE collision edge-ring adapter,
   actual biped tag dimensions/slope, double-buffer publication, live CE capsule
   checks, temporary region blocking and incremental diagnostic dumps.
-- `games/halo/features/bots/navigation_probe.*`: one consumer that steers a living Bot 1 through
+- `source/features/bots/navigation_probe.*`: one consumer that steers a living Bot 1 through
   the ordinary `player_action` queue. It never sets positions, grants inventory,
   jumps, flies, or bypasses collision/physics. The normal solo-host Slayer gates
   still apply.
@@ -171,7 +171,7 @@ usable polygon center (`sn_project_near`) when a target is against a wall or on 
 seam. This is a candidate, not a guarantee that the endpoint is reachable through
 an intervening wall; collision checks still decide whether it can be approached.
 
-**Anchors.** `games/halo/features/bots/map_anchors.*` reads the scenario's starting
+**Anchors.** `source/features/bots/map_anchors.*` reads the scenario's starting
 locations, netgame flags (CTF flags and vehicles, oddball spawns, race, hills,
 teleporter sources and targets) and netgame equipment (weapon and powerup
 spawns with item collection, respawn time and game types), each element count

@@ -1,0 +1,667 @@
+namespace chupa.halo
+
+// Vehicle-driver route policy (port of
+// source/features/bots/vehicle_navigation.c and vehicle_navigation.h).
+// Surface search, projections, path clearance and vehicle physics stay at the
+// adapter boundary; this module owns driver slots, steering look-ahead,
+// throttle easing, waypoint deadlines, stalls/back-up recovery and drive
+// preparation.
+
+pub const VEHICLE_NAVIGATION_DRIVERS_MAX: u32 = 8
+pub const VEHICLE_NAVIGATION_PROGRESS_TICKS: i32 = 30
+pub const VEHICLE_NAVIGATION_REVERSE_TICKS: i32 = 45
+pub const VEHICLE_NAVIGATION_REVERSES_MAX: i16 = 2
+pub const VEHICLE_NAVIGATION_BLOCK_LOOKAHEAD: u32 = 6
+pub const VEHICLE_NAVIGATION_WAYPOINT_SECONDS: f32 = 4.0
+pub const VEHICLE_NAVIGATION_SECONDS_PER_UNIT: f32 = 0.5
+pub const VEHICLE_NAVIGATION_REPLAN_DISTANCE: f32 = 8.0
+pub const VEHICLE_NAVIGATION_STALL_DISTANCE: f32 = 0.3
+pub const VEHICLE_NAVIGATION_GROUND_DEPTH: f32 = 3.0
+pub const VEHICLE_NAVIGATION_GROUND_HORIZONTAL: f32 = 1.5
+pub const VEHICLE_NAVIGATION_LOOKAHEAD_ANGLE: f32 = 0.45
+pub const VEHICLE_NAVIGATION_FULL_THROTTLE_ANGLE: f32 = 0.45
+pub const VEHICLE_NAVIGATION_SLOW_ANGLE: f32 = 1.75
+pub const VEHICLE_NAVIGATION_SLOW_THROTTLE: f32 = 0.35
+pub const VEHICLE_NAVIGATION_MINIMUM_THROTTLE: f32 = 0.3
+pub const VEHICLE_NAVIGATION_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct VehicleNavigationCommand {
+    has_drive: bool,
+    yaw: f32,
+    throttle: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleNavigationSteerInput {
+    origin: BotNavigationPoint,
+    forward_yaw: f32,
+    half_length: f32,
+    waypoint: u32,
+    target: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleNavigationSteerResult {
+    moved: bool,
+    waypoint: u32,
+    target: u32,
+    command: VehicleNavigationCommand,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleDriver {
+    bot_number: i16,
+    vehicle_index: i32,
+    polled: i32,
+    token: u64,
+    searching: bool,
+    following: bool,
+    goal: BotNavigationPoint,
+    waypoint: u32,
+    route_count: u32,
+    search_tick: i32,
+    progress_tick: i32,
+    progress_position: BotNavigationPoint,
+    stalls: i16,
+    reverses: i16,
+    reverse_until: i32,
+    deadline_waypoint: u32,
+    waypoint_deadline: i32,
+}
+
+pub struct VehicleDrivers {
+    slots: [VehicleDriver; 8],
+    token: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleDrivePreparation {
+    result: u32,
+    search_needed: bool,
+    follow_needed: bool,
+    replanned: bool,
+}
+
+fn vehicle_navigation_empty_point() -> BotNavigationPoint {
+    BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn vehicle_navigation_empty_command() -> VehicleNavigationCommand {
+    VehicleNavigationCommand { has_drive: false, yaw: 0.0, throttle: 0.0 }
+}
+
+pub fn vehicle_driver_empty() -> VehicleDriver {
+    VehicleDriver {
+        bot_number: 0, vehicle_index: VEHICLE_NAVIGATION_NONE, polled: 0,
+        token: 0, searching: false, following: false,
+        goal: vehicle_navigation_empty_point(), waypoint: 0, route_count: 0,
+        search_tick: 0, progress_tick: VEHICLE_NAVIGATION_NONE,
+        progress_position: vehicle_navigation_empty_point(),
+        stalls: 0, reverses: 0, reverse_until: 0,
+        deadline_waypoint: 0,
+        waypoint_deadline: VEHICLE_NAVIGATION_NONE,
+    }
+}
+
+pub fn vehicle_drivers_new() -> VehicleDrivers {
+    VehicleDrivers {
+        slots: [vehicle_driver_empty(); 8], token: 0,
+    }
+}
+
+fn vehicle_nav_abs(value: f32) -> f32 {
+    if value < 0.0 { -value } else { value }
+}
+
+fn vehicle_nav_horizontal(a: BotNavigationPoint,
+                          b: BotNavigationPoint) -> f32 {
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    std.f32.sqrt(dx * dx + dy * dy)
+}
+
+fn vehicle_nav_angle(angle: f32) -> f32 {
+    let two_pi = 6.283185307179586
+    let value = angle.to_f64()
+    let reduced = value - two_pi * std.f64.floor(value / two_pi)
+    let pi = 3.141592653589793
+    let wrapped = if reduced > pi { reduced - two_pi }
+        else if reduced < -pi { reduced + two_pi } else { reduced }
+    wrapped.to_f32()
+}
+
+fn vehicle_nav_yaw(from: BotNavigationPoint, to: BotNavigationPoint) -> f32 {
+    std.f64.atan2((to.y - from.y).to_f64(),
+        (to.x - from.x).to_f64()).to_f32()
+}
+
+pub fn vehicle_navigation_reset_path(mut driver: VehicleDriver) {
+    driver.searching = false
+    driver.following = false
+    driver.stalls = 0
+    driver.reverses = 0
+    driver.reverse_until = 0
+    driver.progress_tick = VEHICLE_NAVIGATION_NONE
+    driver.waypoint_deadline = VEHICLE_NAVIGATION_NONE
+}
+
+pub fn vehicle_navigation_free_driver(mut driver: VehicleDriver) {
+    vehicle_navigation_reset_path(mut driver)
+    driver.bot_number = 0
+    driver.vehicle_index = VEHICLE_NAVIGATION_NONE
+}
+
+// vehicle_nav_slot: existing bot slot, else the first free slot when allocate.
+pub fn vehicle_navigation_slot(mut drivers: VehicleDrivers, bot_number: i16,
+                               allocate: bool) -> i32 {
+    let free_slot: i32 = VEHICLE_NAVIGATION_NONE
+    let index: u64 = 0
+    while index < VEHICLE_NAVIGATION_DRIVERS_MAX.to_u64() {
+        let slot = drivers.slots[index]
+        if slot.bot_number == bot_number && bot_number > 0 {
+            return index.to_i32()
+        }
+        if free_slot == VEHICLE_NAVIGATION_NONE && slot.bot_number == 0 {
+            free_slot = index.to_i32()
+        }
+        index += 1
+    }
+    if !allocate || free_slot == VEHICLE_NAVIGATION_NONE {
+        return VEHICLE_NAVIGATION_NONE
+    }
+    drivers.slots[free_slot.to_u64()] = vehicle_driver_empty()
+    drivers.slots[free_slot.to_u64()].bot_number = bot_number
+    free_slot
+}
+
+pub fn vehicle_navigation_release(mut drivers: VehicleDrivers,
+                                  bot_number: i16) -> bool {
+    if bot_number <= 0 { return false }
+    let slot = vehicle_navigation_slot(mut drivers, bot_number, false)
+    if slot == VEHICLE_NAVIGATION_NONE { return false }
+    vehicle_navigation_free_driver(mut drivers.slots[slot.to_u64()])
+    true
+}
+
+// vehicle_navigation_update's slot cleanup before jobs advance: a driver not
+// asked after last tick or this one is released.
+pub fn vehicle_navigation_reap(mut drivers: VehicleDrivers, now: i32) -> u32 {
+    let released: u32 = 0
+    let index: u64 = 0
+    while index < VEHICLE_NAVIGATION_DRIVERS_MAX.to_u64() {
+        let slot = drivers.slots[index]
+        if slot.bot_number != 0 &&
+            (slot.polled > now || now - slot.polled > 1) {
+            vehicle_navigation_free_driver(mut drivers.slots[index])
+            released += 1
+        }
+        index += 1
+    }
+    released
+}
+
+// vehicle_navigation_steer: advance waypoints reached (within 0.8 half-length
+// or driven past), pick a look-ahead target without cutting corners, and
+// ease throttle into sharp turns and the final 4 half-lengths.
+pub fn vehicle_navigation_steer(input: VehicleNavigationSteerInput,
+                                points: [BotNavigationPoint])
+    -> VehicleNavigationSteerResult {
+    let invalid = VehicleNavigationSteerResult {
+        moved: false, waypoint: input.waypoint, target: input.target,
+        command: vehicle_navigation_empty_command(),
+    }
+    if points.len() == 0 || input.waypoint.to_u64() >= points.len() ||
+        !input.half_length.is_finite() || input.half_length < 0.0 ||
+        !input.forward_yaw.is_finite() ||
+        !input.origin.x.is_finite() || !input.origin.y.is_finite() ||
+        !input.origin.z.is_finite() {
+        return invalid
+    }
+    let count = points.len()
+    let reach = if 0.8 * input.half_length > 0.6 {
+        0.8 * input.half_length
+    } else { 0.6 }
+    let lookahead = if 4.0 * input.half_length > 2.0 {
+        4.0 * input.half_length
+    } else { 2.0 }
+    let waypoint = input.waypoint
+    let mut_waypoint = waypoint
+    while mut_waypoint.to_u64() < count {
+        let next = points[mut_waypoint.to_u64()]
+        let away = vehicle_nav_horizontal(input.origin, next)
+        if away >= reach {
+            if mut_waypoint + 1 >= count.to_u32() || away >= lookahead {
+                break
+            }
+            let after = points[(mut_waypoint + 1).to_u64()]
+            if (input.origin.x - next.x) * (after.x - next.x) +
+                (input.origin.y - next.y) * (after.y - next.y) <= 0.0 {
+                break
+            }
+        }
+        mut_waypoint += 1
+    }
+    if mut_waypoint.to_u64() >= count {
+        return VehicleNavigationSteerResult {
+            moved: false, waypoint: mut_waypoint, target: input.target,
+            command: vehicle_navigation_empty_command(),
+        }
+    }
+    let mut_target = mut_waypoint
+    while mut_target + 1 < count.to_u32() &&
+        vehicle_nav_horizontal(input.origin,
+            points[mut_target.to_u64()]) < lookahead &&
+        vehicle_nav_abs(vehicle_nav_angle(
+            vehicle_nav_yaw(input.origin, points[(mut_target + 1).to_u64()]) -
+            vehicle_nav_yaw(input.origin, points[mut_waypoint.to_u64()]))) <
+            VEHICLE_NAVIGATION_LOOKAHEAD_ANGLE {
+        mut_target += 1
+    }
+    let yaw = vehicle_nav_yaw(input.origin, points[mut_target.to_u64()])
+    let error = vehicle_nav_abs(vehicle_nav_angle(yaw - input.forward_yaw))
+    let throttle = if error <= VEHICLE_NAVIGATION_FULL_THROTTLE_ANGLE {
+        1.0
+    } else if error >= VEHICLE_NAVIGATION_SLOW_ANGLE {
+        VEHICLE_NAVIGATION_SLOW_THROTTLE
+    } else {
+        1.0 - (1.0 - VEHICLE_NAVIGATION_SLOW_THROTTLE) *
+            (error - VEHICLE_NAVIGATION_FULL_THROTTLE_ANGLE) /
+            (VEHICLE_NAVIGATION_SLOW_ANGLE -
+             VEHICLE_NAVIGATION_FULL_THROTTLE_ANGLE)
+    }
+    let end = points[count - 1]
+    let remaining = vehicle_nav_horizontal(input.origin, end)
+    let mut_throttle = throttle
+    if remaining < 4.0 * input.half_length &&
+        input.half_length > 0.0 {
+        let eased = remaining / (4.0 * input.half_length)
+        let floor = if eased > VEHICLE_NAVIGATION_MINIMUM_THROTTLE {
+            eased
+        } else {
+            VEHICLE_NAVIGATION_MINIMUM_THROTTLE
+        }
+        if floor < mut_throttle { mut_throttle = floor }
+    }
+    VehicleNavigationSteerResult {
+        moved: true, waypoint: mut_waypoint, target: mut_target,
+        command: VehicleNavigationCommand {
+            has_drive: true, yaw: yaw, throttle: mut_throttle,
+        },
+    }
+}
+
+// vehicle_navigation_drive's preparation: validate the goal, arrive early,
+// reset on vehicle/goal change or 8m replan threshold, and record a new goal.
+pub fn vehicle_navigation_prepare_drive(mut driver: VehicleDriver,
+                                        vehicle_index: i32,
+                                        vehicle_valid: bool,
+                                        vehicle_dead: bool,
+                                        origin: BotNavigationPoint,
+                                        goal: BotNavigationPoint,
+                                        arrival_distance: f32,
+                                        check_goal_segment: bool,
+                                        now: i32)
+    -> VehicleDrivePreparation {
+    let failed = VehicleDrivePreparation {
+        result: BOT_NAVIGATION_RESULT_FAILED, search_needed: false,
+        follow_needed: false, replanned: false,
+    }
+    if !vehicle_valid || vehicle_dead ||
+        !goal.x.is_finite() || !goal.y.is_finite() || !goal.z.is_finite() ||
+        !(arrival_distance >= 0.0) {
+        return failed
+    }
+    driver.polled = now
+    let mut_replanned = false
+    if driver.vehicle_index != vehicle_index {
+        vehicle_navigation_reset_path(mut driver)
+        driver.vehicle_index = vehicle_index
+        mut_replanned = true
+    }
+    if vehicle_nav_horizontal(origin, goal) <= arrival_distance {
+        vehicle_navigation_reset_path(mut driver)
+        return VehicleDrivePreparation {
+            result: BOT_NAVIGATION_RESULT_ARRIVED, search_needed: false,
+            follow_needed: false, replanned: mut_replanned,
+        }
+    }
+    if (driver.searching || driver.following) &&
+        (vehicle_nav_horizontal(driver.goal, goal) >
+            VEHICLE_NAVIGATION_REPLAN_DISTANCE ||
+         vehicle_nav_abs(driver.goal.z - goal.z) >
+            VEHICLE_NAVIGATION_REPLAN_DISTANCE) {
+        vehicle_navigation_reset_path(mut driver)
+        mut_replanned = true
+    }
+    if !driver.searching && !driver.following {
+        driver.goal = goal
+        driver.waypoint = 0
+        driver.route_count = 0
+        driver.searching = true
+        driver.search_tick = now
+    }
+    let _ = check_goal_segment
+    VehicleDrivePreparation {
+        result: BOT_NAVIGATION_RESULT_WAITING, search_needed: true,
+        follow_needed: driver.following, replanned: mut_replanned,
+    }
+}
+
+pub const VEHICLE_NAVIGATION_NO_POLYGON: u32 = 0xffffffff
+pub const VEHICLE_NAVIGATION_SEARCH_WAITING: u32 = 0
+pub const VEHICLE_NAVIGATION_SEARCH_BEGIN: u32 = 1
+pub const VEHICLE_NAVIGATION_SEARCH_POLL: u32 = 2
+
+// vehicle_nav_search's request state: a searching driver whose scheduler
+// request vanished (reset) asks again; otherwise search begins or polls.
+pub fn vehicle_navigation_search_gate(mut driver: VehicleDriver,
+                                      request_active: bool) -> u32 {
+    if driver.searching && !request_active {
+        driver.searching = false
+    }
+    if !driver.searching { VEHICLE_NAVIGATION_SEARCH_BEGIN }
+    else { VEHICLE_NAVIGATION_SEARCH_POLL }
+}
+
+// vehicle_nav_search's submit result: token 0 (refused) resets the path;
+// otherwise stamps token/search flags and the search tick.
+pub fn vehicle_navigation_search_begin(mut driver: VehicleDriver,
+                                       token: u64, now: i32) -> bool {
+    if token == 0 {
+        vehicle_navigation_reset_path(mut driver)
+        return false
+    }
+    driver.token = token
+    driver.searching = true
+    driver.search_tick = now
+    true
+}
+
+// vehicle_nav_search's successful take: install the route, start at
+// waypoint 1 for multi-point routes and clear stall/reversal counters.
+pub fn vehicle_navigation_search_accepted(mut driver: VehicleDriver,
+                                          route_count: u32,
+                                          start: BotNavigationPoint,
+                                          now: i32) -> bool {
+    if route_count == 0 {
+        vehicle_navigation_reset_path(mut driver)
+        return false
+    }
+    driver.searching = false
+    driver.following = true
+    driver.route_count = route_count
+    driver.waypoint = if route_count > 1 { 1 } else { 0 }
+    driver.progress_tick = now
+    driver.progress_position = start
+    driver.stalls = 0
+    driver.reverses = 0
+    driver.waypoint_deadline = VEHICLE_NAVIGATION_NONE
+    true
+}
+
+// vehicle_nav_follow's corridor blockage check: any blocked polygon in the
+// next VEHICLE_NAVIGATION_BLOCK_LOOKAHEAD route polygons from the waypoint.
+pub fn vehicle_navigation_route_blocked(driver: VehicleDriver,
+                                        blocked: [bool]) -> bool {
+    let index = driver.waypoint
+    let limit = driver.waypoint + VEHICLE_NAVIGATION_BLOCK_LOOKAHEAD
+    while index < driver.route_count && index < limit {
+        if index.to_u64() < blocked.len() && blocked[index.to_u64()] {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// vehicle_nav_stuck's learnt blockage: the route polygon at the current
+// waypoint, or NO_POLYGON when the waypoint is past the route.
+pub fn vehicle_navigation_stuck_polygon(driver: VehicleDriver,
+                                        polygons: [u32]) -> u32 {
+    if driver.waypoint < driver.route_count &&
+        driver.waypoint.to_u64() < polygons.len() {
+        polygons[driver.waypoint.to_u64()]
+    } else { VEHICLE_NAVIGATION_NO_POLYGON }
+}
+
+// Vehicle follow policy after a route exists: steering, deadlined waypoints,
+// occupant wait, stall detection and bounded reverse recovery.
+pub fn vehicle_navigation_follow_step(mut driver: VehicleDriver,
+                                      origin: BotNavigationPoint,
+                                      forward_yaw: f32, half_length: f32,
+                                      points: [BotNavigationPoint],
+                                      target_clear: bool, now: i32,
+                                      mut command: VehicleNavigationCommand)
+    -> u32 {
+    command.has_drive = false
+    command.yaw = 0.0
+    command.throttle = 0.0
+    if !driver.following || driver.route_count == 0 ||
+        driver.route_count.to_u64() > points.len() {
+        return BOT_NAVIGATION_RESULT_FAILED
+    }
+    let input = VehicleNavigationSteerInput {
+        origin: origin, forward_yaw: forward_yaw, half_length: half_length,
+        waypoint: driver.waypoint, target: 0,
+    }
+    let steered = vehicle_navigation_steer(input, points)
+    if !steered.moved {
+        vehicle_navigation_reset_path(mut driver)
+        return BOT_NAVIGATION_RESULT_ARRIVED
+    }
+    driver.waypoint = steered.waypoint
+    command = steered.command
+    if now < driver.reverse_until {
+        command.has_drive = true
+        command.yaw = forward_yaw
+        command.throttle = -1.0
+        return BOT_NAVIGATION_RESULT_MOVING
+    }
+    if driver.waypoint >= driver.route_count ||
+        driver.waypoint.to_u64() >= points.len() {
+        vehicle_navigation_reset_path(mut driver)
+        return BOT_NAVIGATION_RESULT_ARRIVED
+    }
+    let target_point = points[driver.waypoint.to_u64()]
+    if driver.waypoint_deadline == VEHICLE_NAVIGATION_NONE ||
+        driver.deadline_waypoint != driver.waypoint {
+        driver.deadline_waypoint = driver.waypoint
+        let seconds = VEHICLE_NAVIGATION_WAYPOINT_SECONDS +
+            VEHICLE_NAVIGATION_SECONDS_PER_UNIT *
+            vehicle_nav_horizontal(origin, target_point)
+        driver.waypoint_deadline = now +
+            (seconds * BOT_TICKS_PER_SECOND.to_f32()).to_i32()
+    } else if now > driver.waypoint_deadline {
+        vehicle_navigation_reset_path(mut driver)
+        return BOT_NAVIGATION_RESULT_FAILED
+    }
+    if !target_clear {
+        command.throttle = 0.0
+        return BOT_NAVIGATION_RESULT_WAITING
+    }
+    if driver.progress_tick == VEHICLE_NAVIGATION_NONE {
+        driver.progress_tick = now
+        driver.progress_position = origin
+    } else if now - driver.progress_tick >=
+        VEHICLE_NAVIGATION_PROGRESS_TICKS {
+        if vehicle_nav_horizontal(origin, driver.progress_position) <
+            VEHICLE_NAVIGATION_STALL_DISTANCE {
+            driver.stalls += 1
+        } else {
+            driver.stalls = 0
+        }
+        driver.progress_tick = now
+        driver.progress_position = origin
+        if driver.stalls >= 2 {
+            if driver.reverses >= VEHICLE_NAVIGATION_REVERSES_MAX {
+                vehicle_navigation_reset_path(mut driver)
+                return BOT_NAVIGATION_RESULT_FAILED
+            }
+            driver.reverses += 1
+            driver.stalls = 0
+            driver.reverse_until = now + VEHICLE_NAVIGATION_REVERSE_TICKS
+            driver.waypoint_deadline = VEHICLE_NAVIGATION_NONE
+        }
+    }
+    BOT_NAVIGATION_RESULT_MOVING
+}
+
+test "vehicle navigation search gate, acceptance and corridor blocks" {
+    let driver = vehicle_driver_empty()
+    assert vehicle_navigation_search_gate(mut driver, false) ==
+        VEHICLE_NAVIGATION_SEARCH_BEGIN
+    assert vehicle_navigation_search_begin(mut driver, 9, 100)
+    assert driver.searching && driver.token == 9 && driver.search_tick == 100
+    assert vehicle_navigation_search_gate(mut driver, true) ==
+        VEHICLE_NAVIGATION_SEARCH_POLL
+    // A dropped scheduler request makes the driver ask again.
+    assert vehicle_navigation_search_gate(mut driver, false) ==
+        VEHICLE_NAVIGATION_SEARCH_BEGIN
+    assert !driver.searching
+    assert !vehicle_navigation_search_begin(mut driver, 0, 110)
+    assert !driver.searching && driver.token == 9
+    assert !vehicle_navigation_search_accepted(mut driver, 0,
+        vehicle_navigation_empty_point(), 120)
+    assert !driver.following
+    assert vehicle_navigation_search_accepted(mut driver, 3,
+        BotNavigationPoint { x: 1.0, y: 2.0, z: 0.0 }, 130)
+    assert driver.following && driver.waypoint == 1 &&
+        driver.route_count == 3 && driver.progress_tick == 130
+    assert driver.progress_position.x == 1.0 && driver.stalls == 0
+    assert vehicle_navigation_search_accepted(mut driver, 1,
+        vehicle_navigation_empty_point(), 140)
+    assert driver.waypoint == 0
+    driver.waypoint = 2
+    driver.route_count = 5
+    let blocked: [bool; 5] = [false, false, false, true, false]
+    assert vehicle_navigation_route_blocked(driver, blocked)
+    driver.waypoint = 4
+    assert !vehicle_navigation_route_blocked(driver, blocked)
+    driver.waypoint = 5
+    assert !vehicle_navigation_route_blocked(driver, blocked)
+    let polygons: [u32; 5] = [10, 11, 12, 13, 14]
+    driver.waypoint = 2
+    assert vehicle_navigation_stuck_polygon(driver, polygons) == 12
+    driver.waypoint = 5
+    assert vehicle_navigation_stuck_polygon(driver, polygons) ==
+        VEHICLE_NAVIGATION_NO_POLYGON
+}
+
+test "vehicle navigation steering straight, corner and approach" {
+    let origin = BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let straight: [BotNavigationPoint; 3] = [
+        BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 10.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 20.0, y: 0.0, z: 0.0 },
+    ]
+    let input = VehicleNavigationSteerInput {
+        origin: origin, forward_yaw: 0.0, half_length: 2.0,
+        waypoint: 0, target: 0,
+    }
+    let straight_result = vehicle_navigation_steer(input, straight)
+    assert straight_result.moved && straight_result.command.has_drive
+    assert straight_result.waypoint == 0 && straight_result.target == 1
+    assert straight_result.command.yaw == 0.0
+    assert straight_result.command.throttle == 1.0
+    // A 90-degree heading error inside the slow band eases the throttle.
+    let turn: [BotNavigationPoint; 1] = [
+        BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 },
+    ]
+    let turning = vehicle_navigation_steer(VehicleNavigationSteerInput {
+        origin: origin, forward_yaw: 2.0, half_length: 1.0,
+        waypoint: 0, target: 0,
+    }, turn)
+    assert turning.moved && turning.command.throttle ==
+        VEHICLE_NAVIGATION_SLOW_THROTTLE
+    // Approaching the end within 4 half-lengths slows down.
+    let near: [BotNavigationPoint; 1] = [
+        BotNavigationPoint { x: 2.0, y: 0.0, z: 0.0 },
+    ]
+    let approaching = vehicle_navigation_steer(VehicleNavigationSteerInput {
+        origin: origin, forward_yaw: 0.0, half_length: 1.0,
+        waypoint: 0, target: 0,
+    }, near)
+    assert approaching.moved
+    assert std.f32.abs(approaching.command.throttle - 0.5) < 0.001
+    // Standing on waypoint 0 advances past it; all passed reports done.
+    let at_waypoint = BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 }
+    let advance = vehicle_navigation_steer(VehicleNavigationSteerInput {
+        origin: at_waypoint, forward_yaw: 1.57, half_length: 1.0,
+        waypoint: 0, target: 0,
+    }, [BotNavigationPoint { x: 5.0, y: 0.0, z: 0.0 }])
+    assert !advance.moved && advance.waypoint == 1
+    let empty: [BotNavigationPoint; 0] = []
+    assert !vehicle_navigation_steer(input, empty).moved
+}
+
+test "vehicle navigation slots, drive preparation and recovery" {
+    let drivers = vehicle_drivers_new()
+    let slot = vehicle_navigation_slot(mut drivers, 2, true)
+    assert slot == 0
+    assert drivers.slots[0].bot_number == 2
+    assert vehicle_navigation_slot(mut drivers, 2, false) == 0
+    assert vehicle_navigation_slot(mut drivers, 3, true) == 1
+    drivers.slots[0].polled = 20
+    drivers.slots[1].polled = 10
+    assert vehicle_navigation_reap(mut drivers, 20) == 1
+    assert drivers.slots[1].bot_number == 0
+    let origin = BotNavigationPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let goal = BotNavigationPoint { x: 20.0, y: 0.0, z: 0.0 }
+    let driver = vehicle_driver_empty()
+    let mut_driver = driver
+    let prep = vehicle_navigation_prepare_drive(mut mut_driver, 7,
+        true, false, origin, goal, 1.0, true, 100)
+    assert prep.search_needed && prep.result == BOT_NAVIGATION_RESULT_WAITING
+    assert mut_driver.vehicle_index == 7 && mut_driver.searching
+    assert mut_driver.goal.x == 20.0 && mut_driver.polled == 100
+    let arrived = vehicle_navigation_prepare_drive(mut mut_driver,
+        7, true, false, origin,
+        BotNavigationPoint { x: 0.5, y: 0.0, z: 0.0 }, 1.0, true, 101)
+    assert arrived.result == BOT_NAVIGATION_RESULT_ARRIVED
+    assert !mut_driver.searching && !mut_driver.following
+    let failed = vehicle_navigation_prepare_drive(mut mut_driver,
+        7, true, true, origin, goal, 1.0, true, 102)
+    assert failed.result == BOT_NAVIGATION_RESULT_FAILED
+    // Follow step: stall twice, reverse, then expire reverses.
+    let points: [BotNavigationPoint; 2] = [
+        BotNavigationPoint { x: 10.0, y: 0.0, z: 0.0 },
+        BotNavigationPoint { x: 20.0, y: 0.0, z: 0.0 },
+    ]
+    let follow_driver = vehicle_driver_empty()
+    follow_driver.following = true
+    follow_driver.route_count = 2
+    follow_driver.waypoint = 0
+    let command = vehicle_navigation_empty_command()
+    let start = vehicle_navigation_follow_step(mut follow_driver, origin,
+        0.0, 1.0, points, true, 100, mut command)
+    assert start == BOT_NAVIGATION_RESULT_MOVING
+    assert follow_driver.progress_tick == 100
+    let mut_command = vehicle_navigation_empty_command()
+    assert vehicle_navigation_follow_step(mut follow_driver, origin, 0.0,
+        1.0, points, true, 130, mut mut_command) ==
+        BOT_NAVIGATION_RESULT_MOVING
+    assert follow_driver.stalls == 1
+    assert follow_driver.waypoint_deadline == 100 + (4 + 5) * 30
+    assert vehicle_navigation_follow_step(mut follow_driver, origin, 0.0,
+        1.0, points, true, 160, mut mut_command) ==
+        BOT_NAVIGATION_RESULT_MOVING
+    assert follow_driver.reverses == 1 && follow_driver.reverse_until == 205
+    assert vehicle_navigation_follow_step(mut follow_driver, origin, 0.0,
+        1.0, points, true, 170, mut mut_command) ==
+        BOT_NAVIGATION_RESULT_MOVING
+    assert mut_command.throttle == -1.0 && mut_command.yaw == 0.0
+    // Occupant wait zeroes throttle.
+    assert vehicle_navigation_follow_step(mut follow_driver, origin, 0.0,
+        1.0, points, false, 220, mut mut_command) ==
+        BOT_NAVIGATION_RESULT_WAITING
+    assert mut_command.throttle == 0.0
+    // Waypoint deadline failure resets path state.
+    mut_command = vehicle_navigation_empty_command()
+    assert vehicle_navigation_follow_step(mut follow_driver, origin, 0.0,
+        1.0, points, true, 100000, mut mut_command) ==
+        BOT_NAVIGATION_RESULT_FAILED
+    assert !follow_driver.following
+    assert vehicle_navigation_release(mut drivers, 2)
+    assert !vehicle_navigation_release(mut drivers, 2)
+}

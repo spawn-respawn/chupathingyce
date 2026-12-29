@@ -1,0 +1,836 @@
+namespace chupa.halo
+
+// Halo live object store: object_header_datum rows paired with movable block
+// allocations (port of source/game/state/live_objects.c). The caller owns the
+// row, block-slot and byte storage; this module owns only the policy state.
+// HOB1 adapters below cover record shape/accounting and forest/ownership
+// validation; object-field projection, effects and image conversion stay with
+// the host object runtime.
+
+pub const LIVE_ROW_BYTES: u64 = 16
+pub const LIVE_NONE: u32 = 0xffffffff
+
+@repr(C) @derive(Copy)
+pub struct LiveObjects {
+    headers: [chupa.entities.DatumState; 1],
+    blocks: [chupa.memory.BlockState; 1],
+    prefix: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LiveRow {
+    data_size: i16,
+    flags: u8,
+    datum_offset: u64,
+}
+
+pub fn live_objects_new() -> LiveObjects {
+    LiveObjects {
+        headers: [chupa.entities.DatumState {
+            stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
+        }],
+        blocks: [chupa.memory.BlockState {
+            capacity: 0, free_bytes: 0, end: 0, count: 0, first: 0, last: 0,
+        }],
+        prefix: 0,
+    }
+}
+
+fn empty_block() -> chupa.memory.Block {
+    chupa.memory.Block { owner: 0, offset: 0, length: 0, prev: 0, next: 0 }
+}
+
+pub fn live_empty_block() -> chupa.memory.Block {
+    empty_block()
+}
+
+fn read_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn read_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn read_i16(data: [u8], at: u64) -> i16 {
+    read_u16(data, at).to_i32().to_i16()
+}
+
+fn write_i16(mut data: [u8], at: u64, value: i16) {
+    let raw = value.to_u16()
+    data[at] = (raw & 255).to_u8()
+    data[at + 1] = (raw >> 8).to_u8()
+}
+
+fn write_u64(mut data: [u8], at: u64, value: u64) {
+    let i: u64 = 0
+    while i < 8 {
+        data[at + i] = ((value >> (8 * i)) & 255).to_u8()
+        i += 1
+    }
+}
+
+fn read_u64(data: [u8], at: u64) -> u64 {
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < 8 {
+        value = value | (data[at + i].to_u64() << (8 * i))
+        i += 1
+    }
+    value
+}
+
+fn row_at(slot: u32) -> u64 {
+    slot.to_u64() * LIVE_ROW_BYTES
+}
+
+pub fn live_row(rows: [u8], slot: u32) -> LiveRow {
+    let at = row_at(slot)
+    LiveRow {
+        data_size: read_i16(rows, at + 6),
+        flags: rows[at + 2],
+        datum_offset: read_u64(rows, at + 8),
+    }
+}
+
+pub fn live_init(mut world: LiveObjects, mut rows: [u8],
+                 mut slots: [chupa.memory.Block], mut bytes: [u8],
+                 count: u16, capacity: u32, prefix: u32, seed: u16) -> bool {
+    if prefix == 0 || prefix % 4 != 0 || prefix >= capacity ||
+        capacity > 0x7fffffff || bytes.len() < capacity.to_u64() ||
+        rows.len() < count.to_u64() * LIVE_ROW_BYTES {
+        return false
+    }
+    world.prefix = prefix
+    if chupa.memory.blocks_init(mut world.blocks, mut slots, capacity, count) == 0 {
+        return false
+    }
+    chupa.entities.datum_init(mut rows, mut world.headers, count.to_u32(),
+        LIVE_ROW_BYTES.to_u32(), seed) != 0
+}
+
+fn bind(world: LiveObjects, mut rows: [u8], slots: [chupa.memory.Block], slot: u32) {
+    let block = slots[slot.to_u64()]
+    let at = row_at(slot)
+    write_i16(mut rows, at + 6, (block.length - world.prefix).to_i32().to_i16())
+    write_u64(mut rows, at + 8, (block.offset + world.prefix).to_u64())
+}
+
+pub fn live_new(mut world: LiveObjects, mut rows: [u8], mut bytes: [u8],
+                mut slots: [chupa.memory.Block], requested: u32, size: i16) -> u32 {
+    if size <= 0 { return LIVE_NONE }
+    let id = if requested == LIVE_NONE {
+        chupa.entities.datum_new(mut rows, mut world.headers)
+    } else {
+        chupa.entities.datum_new_at(mut rows, mut world.headers, requested)
+    }
+    if id == LIVE_NONE { return id }
+    let length = world.prefix + size.to_u32()
+    let result = chupa.memory.block_allocate(mut world.blocks, mut bytes, mut slots, id, length)
+    if result.ok == 0 {
+        let _ = chupa.entities.datum_delete(mut rows, mut world.headers, id)
+        return LIVE_NONE
+    }
+    bind(world, mut rows, slots, id & 0xffff)
+    id
+}
+
+pub fn live_resize(mut world: LiveObjects, mut rows: [u8], mut bytes: [u8],
+                   mut slots: [chupa.memory.Block], id: u32, size: i16) -> bool {
+    if size <= 0 { return false }
+    if chupa.entities.datum_get(rows, world.headers, id) < 0 { return false }
+    let length = world.prefix + size.to_u32()
+    let result = chupa.memory.block_resize(mut world.blocks, mut bytes, mut slots, id, length)
+    if result.ok == 0 { return false }
+    bind(world, mut rows, slots, id & 0xffff)
+    true
+}
+
+pub fn live_delete(mut world: LiveObjects, mut rows: [u8],
+                   mut slots: [chupa.memory.Block], id: u32) -> bool {
+    let offset = chupa.entities.datum_get(rows, world.headers, id)
+    if offset < 0 { return false }
+    let result = chupa.memory.block_free(mut world.blocks, mut slots, id)
+    if result.ok == 0 { return false }
+    let at = offset.to_u64()
+    let i: u64 = 0
+    while i < 8 { rows[at + 8 + i] = 0; i += 1 }
+    rows[at + 2] = 0
+    chupa.entities.datum_delete(mut rows, mut world.headers, id) != 0
+}
+
+pub fn live_rebind(world: LiveObjects, mut rows: [u8], slots: [chupa.memory.Block]) {
+    let mut_i = world.blocks[0].first
+    while mut_i != 0xffff {
+        bind(world, mut rows, slots, mut_i.to_u32())
+        mut_i = slots[mut_i.to_u64()].next
+    }
+}
+
+pub fn live_compact(mut world: LiveObjects, mut rows: [u8], mut bytes: [u8],
+                    mut slots: [chupa.memory.Block]) {
+    let state = world.blocks[0]
+    if state.end == state.capacity - state.free_bytes { return }
+    let _ = chupa.memory.blocks_compact(mut world.blocks, mut bytes, mut slots)
+    live_rebind(world, mut rows, slots)
+}
+
+// HOB1 adapters (source/game/state/object_checkpoint.inl and object_image.inl).
+// Record field projection, effect/attachment validation and image conversion
+// stay with the host object runtime; this module owns the framing shape,
+// offset/charge accounting, parent/child forest and ownership policies.
+pub const HOB_SIGNATURE: u32 = 0x31424f48
+pub const HOB_REGION_ID: u32 = HOB_SIGNATURE
+pub const HOB_REGION_VERSION: u32 = 1
+pub const HOB_HEADER_BYTES: u64 = 12
+pub const HOB_RECORD_BYTES: u64 = 16
+pub const HOB_OBJECT_TYPES: u32 = OBJECT_TYPES_COUNT
+pub const HOB_OBJECT_DATUM_BYTES: u32 = 420
+pub const HOB_BIPED_DATUM_BYTES: u32 = 1152
+pub const HOB_MATRIX_BYTES: u32 = 52
+pub const HOB_ORIENTATION_BYTES: u32 = 32
+pub const HOB_NONE: u32 = 0xffffffff
+
+@repr(C) @derive(Copy)
+pub struct HobRegionSpec {
+    id: u32,
+    version: u32,
+}
+
+pub fn hob_region_spec() -> HobRegionSpec {
+    HobRegionSpec { id: HOB_REGION_ID, version: HOB_REGION_VERSION }
+}
+
+@repr(C) @derive(Copy)
+pub struct HobHeader {
+    cursor: u16,
+    end: u16,
+    live: u16,
+    next: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobRecord {
+    owner: u32,
+    offset: u32,
+    flags: u8,
+    object_type: u8,
+    cluster: i16,
+    nodes: u16,
+    reserved: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobShape {
+    valid: bool,
+    fixed: u32,
+    matrices: u32,
+    orientations: u32,
+    size: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobStageSummary {
+    valid: bool,
+    high: u32,
+    used: u32,
+    end: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobEntry {
+    owner: u32,
+    object_type: u8,
+    parent: u32,
+    child: u32,
+    sibling: u32,
+    widget: u32,
+    actor: u32,
+    swarm: u32,
+    next_unit: u32,
+    prev_unit: u32,
+    attached: bool,
+    visited: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobActorRow {
+    identifier: u16,
+    swarm: bool,
+    swarm_unit_count: i16,
+    unit_index: u32,
+    swarm_unit_index: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HobSwarmRow {
+    identifier: u16,
+    unit_count: i16,
+    actor_index: i32,
+    unit_indices: [u32; 16],
+}
+
+// The fixed-size table is the converted object-type contract; matching the
+// loaded tag definition's game_datum_size remains the object/tag boundary.
+pub fn hob_shape(object_type: u8, nodes: u16) -> HobShape {
+    let invalid = HobShape {
+        valid: false, fixed: 0, matrices: 0, orientations: 0, size: 0,
+    }
+    if object_type.to_u32() >= HOB_OBJECT_TYPES || nodes == 0 {
+        return invalid
+    }
+    let fixed = object_type_get_datum_size(object_type.to_i16()).to_u32()
+    let matrices = nodes.to_u32() * HOB_MATRIX_BYTES
+    let orientations = if (object_type_mask(object_type.to_i16()) & OBJECT_TYPES_MASK_CANNOT_INTERPOLATE) != 0 {
+        0
+    } else {
+        nodes.to_u32() * HOB_ORIENTATION_BYTES
+    }
+    let size = fixed + matrices + 2 * orientations
+    if fixed < HOB_OBJECT_DATUM_BYTES || fixed > HOB_BIPED_DATUM_BYTES ||
+        size > 32767 {
+        return invalid
+    }
+    HobShape {
+        valid: true, fixed: fixed, matrices: matrices,
+        orientations: orientations, size: size,
+    }
+}
+
+pub fn hob_record_charge(prefix: u32, size: u32) -> u32 {
+    (prefix + size + 3) & 0xfffffffc
+}
+
+pub fn live_hob_header(world: LiveObjects) -> HobHeader {
+    let headers = world.headers[0]
+    HobHeader {
+        cursor: headers.cursor, end: headers.end,
+        live: headers.live, next: headers.next,
+    }
+}
+
+pub fn hob_header_valid(header: HobHeader, capacity: u32) -> bool {
+    header.next != 0 && header.cursor <= header.live &&
+        header.live <= header.end && header.end.to_u32() <= capacity
+}
+
+// Structural part of HOB1 staging: record owners, physical offsets and
+// charges, end/cursor counts. The host decodes each payload before this pass
+// and validates external actor/widget/effect references afterwards.
+pub fn hob_stage_records_valid(
+    records: [HobRecord], header: HobHeader, capacity: u32, prefix: u32,
+    mut occupied: [u8], mut summary: [HobStageSummary; 1]
+) -> bool {
+    summary[0] = HobStageSummary { valid: false, high: 0, used: 0, end: 0 }
+    if !hob_header_valid(header, capacity) ||
+        records.len() != header.live.to_u64() ||
+        occupied.len() < header.end.to_u64() {
+        return false
+    }
+    let j: u64 = 0
+    while j < header.end.to_u64() {
+        occupied[j] = 0
+        j += 1
+    }
+    let mut_high: u32 = 0
+    let mut_used: u32 = 0
+    let mut_end: u16 = 0
+    let n: u64 = 0
+    while n < records.len() {
+        let record = records[n]
+        let slot = record.owner & 0xffff
+        let generation = record.owner >> 16
+        if slot >= header.end.to_u32() || generation == 0 ||
+            occupied[slot.to_u64()] != 0 || record.reserved != 0 ||
+            (record.offset & 3) != 0 || record.offset < mut_high ||
+            record.offset >= capacity {
+            return false
+        }
+        let shape = hob_shape(record.object_type, record.nodes)
+        if !shape.valid { return false }
+        let charge = hob_record_charge(prefix, shape.size)
+        if charge > capacity - record.offset { return false }
+        mut_high = record.offset + charge
+        mut_used += charge
+        if slot >= mut_end.to_u32() { mut_end = (slot + 1).to_u16() }
+        occupied[slot.to_u64()] = 1
+        n += 1
+    }
+    if mut_end != header.end { return false }
+    j = 0
+    while j < header.cursor.to_u64() {
+        if occupied[j] == 0 { return false }
+        j += 1
+    }
+    summary[0] = HobStageSummary {
+        valid: true, high: mut_high, used: mut_used, end: mut_end,
+    }
+    true
+}
+
+fn hob_exists(entries: [HobEntry], end: u16, id: u32) -> bool {
+    let slot = id & 0xffff
+    id != 0 && slot < end.to_u32() && slot.to_u64() < entries.len() &&
+        entries[slot.to_u64()].owner == id
+}
+
+pub fn hob_links_valid(
+    mut entries: [HobEntry], end: u16,
+    widgets: [u8], widget_state: [chupa.entities.DatumState]
+) -> bool {
+    let i: u64 = 0
+    while i < entries.len() {
+        entries[i].attached = false
+        entries[i].visited = 0
+        i += 1
+    }
+    if end.to_u64() > entries.len() { return false }
+    let seen: [u8; 2048] = [0; 2048]
+    i = 0
+    while i < end.to_u64() {
+        if entries[i].owner != 0 {
+            if entries[i].parent == HOB_NONE && entries[i].sibling != HOB_NONE {
+                return false
+            }
+            let mut_child = entries[i].child
+            while mut_child != HOB_NONE {
+                if !hob_exists(entries, end, mut_child) { return false }
+                let cslot = (mut_child & 0xffff).to_u64()
+                if entries[cslot].attached ||
+                    entries[cslot].parent != entries[i].owner {
+                    return false
+                }
+                entries[cslot].attached = true
+                mut_child = entries[cslot].sibling
+            }
+            let mut_widget = entries[i].widget
+            while mut_widget != HOB_NONE {
+                let slot = mut_widget & 0xffff
+                if slot >= HALO_WIDGET_LIMIT || seen[slot.to_u64()] != 0 ||
+                    widget_state.len() == 0 {
+                    return false
+                }
+                let stride = widget_state[0].stride.to_u64()
+                let wend = widget_state[0].end.to_u64()
+                if stride < 12 || widgets.len() < stride * wend { return false }
+                let node = chupa.entities.datum_get(widgets, widget_state, mut_widget)
+                if node < 0 { return false }
+                let offset = node.to_u64()
+                if offset + 12 > widgets.len() { return false }
+                seen[slot.to_u64()] = 1
+                mut_widget = read_u32(widgets, offset + 8)
+            }
+        }
+        i += 1
+    }
+    let j: u64 = 0
+    while j < end.to_u64() {
+        if entries[j].owner != 0 {
+            let mut_slot = j
+            while entries[mut_slot].visited == 0 &&
+                entries[mut_slot].parent != HOB_NONE {
+                if !entries[mut_slot].attached { return false }
+                entries[mut_slot].visited = 1
+                let pslot = entries[mut_slot].parent & 0xffff
+                if pslot >= end.to_u32() ||
+                    pslot.to_u64() >= entries.len() ||
+                    entries[pslot.to_u64()].owner == 0 {
+                    return false
+                }
+                mut_slot = pslot.to_u64()
+            }
+            if entries[mut_slot].visited == 1 { return false }
+            mut_slot = j
+            while entries[mut_slot].visited == 1 {
+                entries[mut_slot].visited = 2
+                let pslot = entries[mut_slot].parent & 0xffff
+                if pslot >= end.to_u32() || pslot.to_u64() >= entries.len() {
+                    return false
+                }
+                mut_slot = pslot.to_u64()
+            }
+        }
+        j += 1
+    }
+    true
+}
+
+pub fn hob_actor_links_valid(
+    entries: [HobEntry], end: u16, actors: [HobActorRow]
+) -> bool {
+    let mut_linked: u32 = 0
+    let i: u64 = 0
+    while i < end.to_u64() {
+        if i < entries.len() && entries[i].owner != 0 &&
+            (entries[i].object_type == 0 || entries[i].object_type == 1) {
+            if entries[i].actor != HOB_NONE && entries[i].swarm != HOB_NONE {
+                return false
+            }
+            if entries[i].actor != HOB_NONE || entries[i].swarm != HOB_NONE {
+                mut_linked += 1
+            }
+        }
+        i += 1
+    }
+    let mut_claimed: u32 = 0
+    let j: u64 = 0
+    while j < actors.len() {
+        let actor = actors[j]
+        if actor.identifier != 0 {
+            let owner = (actor.identifier.to_u32() << 16) | j.to_u32()
+            if !actor.swarm {
+                if actor.unit_index != HOB_NONE {
+                    if !hob_exists(entries, end, actor.unit_index) { return false }
+                    let unit = entries[(actor.unit_index & 0xffff).to_u64()]
+                    if (unit.object_type != 0 && unit.object_type != 1) ||
+                        unit.actor != owner {
+                        return false
+                    }
+                    mut_claimed += 1
+                }
+            } else {
+                if actor.swarm_unit_count < 0 ||
+                    actor.swarm_unit_count.to_u32() > end.to_u32() {
+                    return false
+                }
+                let mut_id = actor.swarm_unit_index
+                let mut_previous = HOB_NONE
+                let mut_n: i32 = 0
+                while mut_n < actor.swarm_unit_count.to_i32() {
+                    if !hob_exists(entries, end, mut_id) { return false }
+                    let unit = entries[(mut_id & 0xffff).to_u64()]
+                    if (unit.object_type != 0 && unit.object_type != 1) ||
+                        unit.swarm != owner || unit.prev_unit != mut_previous {
+                        return false
+                    }
+                    mut_claimed += 1
+                    mut_previous = mut_id
+                    mut_id = unit.next_unit
+                    mut_n += 1
+                }
+                if mut_id != HOB_NONE { return false }
+            }
+        }
+        j += 1
+    }
+    mut_linked == mut_claimed
+}
+
+pub fn hob_swarm_links_valid(
+    entries: [HobEntry], end: u16, swarms: [HobSwarmRow]
+) -> bool {
+    let i: u64 = 0
+    while i < swarms.len() {
+        let swarm = swarms[i]
+        if swarm.identifier == 0 { i += 1; continue }
+        if swarm.unit_count < 0 || swarm.unit_count > 16 { return false }
+        let j: i32 = 0
+        while j < swarm.unit_count.to_i32() {
+            let id = swarm.unit_indices[j.to_u64()]
+            if !hob_exists(entries, end, id) { return false }
+            let unit = entries[(id & 0xffff).to_u64()]
+            if (unit.object_type != 0 && unit.object_type != 1) ||
+                unit.swarm != swarm.actor_index.to_u32() {
+                return false
+            }
+            j += 1
+        }
+        i += 1
+    }
+    true
+}
+
+test "live objects allocate, grow, compact and delete" {
+    let world = live_objects_new()
+    let rows: [u8; 80] = [0; 80]
+    let slots: [chupa.memory.Block; 5] = [live_empty_block(); 5]
+    let bytes: [u8; 256] = [0; 256]
+    assert live_init(mut world, mut rows, mut slots, mut bytes, 5, 256, 40, 0xffff)
+    let a = live_new(mut world, mut rows, mut bytes, mut slots, LIVE_NONE, 7)
+    let b = live_new(mut world, mut rows, mut bytes, mut slots, 0x12340004, 8)
+    assert a == 0xffff0000 && b == 0x12340004
+    assert world.headers[0].next == 0x8001
+    assert world.headers[0].cursor == 1 && world.headers[0].end == 5 &&
+        world.headers[0].live == 2
+    assert world.blocks[0].free_bytes == 160 && world.blocks[0].end == 96
+    assert live_new(mut world, mut rows, mut bytes, mut slots, b, 8) == LIVE_NONE
+    let row_a = live_row(rows, 0)
+    assert row_a.datum_offset == 40 && row_a.data_size == 7
+    let at = row_a.datum_offset
+    let payload: [u8; 7] = [112, 97, 121, 108, 111, 97, 100]
+    let i: u64 = 0
+    while i < 7 { bytes[at + i] = payload[i]; i += 1 }
+    assert live_resize(mut world, mut rows, mut bytes, mut slots, a, 15)
+    assert world.blocks[0].end == 152 && world.blocks[0].free_bytes == 152
+    let grown = live_row(rows, 0)
+    assert grown.datum_offset == 96 + 40 && grown.data_size == 15
+    assert !live_resize(mut world, mut rows, mut bytes, mut slots, b, 128)
+    let sparse = live_new(mut world, mut rows, mut bytes, mut slots, LIVE_NONE, 128)
+    assert sparse == LIVE_NONE
+    assert world.headers[0].cursor == 1 && world.headers[0].next == 0x8002
+    live_compact(mut world, mut rows, mut bytes, mut slots)
+    assert world.blocks[0].end == 104 && world.blocks[0].free_bytes == 152
+    assert live_row(rows, 4).datum_offset == 40
+    assert live_row(rows, 0).datum_offset == 48 + 40
+    assert live_delete(mut world, mut rows, mut slots, b)
+    assert live_row(rows, 4).datum_offset == 0 && world.headers[0].end == 1
+    assert live_delete(mut world, mut rows, mut slots, a)
+    assert live_row(rows, 0).datum_offset == 0 && world.blocks[0].end == 0
+}
+
+fn hob_empty_entry() -> HobEntry {
+    HobEntry {
+        owner: 0, object_type: 0, parent: HOB_NONE, child: HOB_NONE,
+        sibling: HOB_NONE, widget: HOB_NONE, actor: HOB_NONE,
+        swarm: HOB_NONE, next_unit: HOB_NONE, prev_unit: HOB_NONE,
+        attached: false, visited: 0,
+    }
+}
+
+fn hob_empty_actor() -> HobActorRow {
+    HobActorRow {
+        identifier: 0, swarm: false, swarm_unit_count: 0,
+        unit_index: HOB_NONE, swarm_unit_index: HOB_NONE,
+    }
+}
+
+fn hob_empty_swarm() -> HobSwarmRow {
+    HobSwarmRow {
+        identifier: 0, unit_count: 0, actor_index: -1, unit_indices: [0; 16],
+    }
+}
+
+fn hob_write_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn hob_test_header(cursor: u16, end: u16, live: u16, next: u16) -> HobHeader {
+    HobHeader { cursor: cursor, end: end, live: live, next: next }
+}
+
+test "live objects HOB1 shape header and stage accounting" {
+    assert HOB_REGION_ID == 0x31424f48 && HOB_REGION_VERSION == 1
+    assert HOB_HEADER_BYTES == 12 && HOB_RECORD_BYTES == 16
+    let spec = hob_region_spec()
+    assert spec.id == HOB_SIGNATURE && spec.version == 1
+    let world = live_objects_new()
+    let rows: [u8; 80] = [0; 80]
+    let slots: [chupa.memory.Block; 5] = [live_empty_block(); 5]
+    let bytes: [u8; 256] = [0; 256]
+    assert live_init(mut world, mut rows, mut slots, mut bytes, 5, 256, 40, 0xffff)
+    let header = live_hob_header(world)
+    assert header.cursor == 0 && header.end == 0 && header.live == 0 &&
+        header.next == 0xffff
+    let _ = live_new(mut world, mut rows, mut bytes, mut slots, LIVE_NONE, 7)
+    let header = live_hob_header(world)
+    assert header.cursor == 1 && header.end == 1 && header.live == 1
+    assert hob_header_valid(header, 5)
+    assert !hob_header_valid(hob_test_header(0, 0, 0, 0), 5)
+    assert !hob_header_valid(hob_test_header(2, 2, 1, 1), 5)
+    assert !hob_header_valid(hob_test_header(0, 6, 1, 1), 5)
+    assert !hob_header_valid(hob_test_header(0, 1, 2, 1), 5)
+
+    let biped = hob_shape(0, 1)
+    assert biped.valid && biped.fixed == 1152 && biped.matrices == 52 &&
+        biped.orientations == 32 && biped.size == 1268
+    let projectile = hob_shape(5, 1)
+    assert projectile.valid && projectile.fixed == 552 &&
+        projectile.orientations == 0 && projectile.size == 604
+    let sound_scenery = hob_shape(11, 2)
+    assert sound_scenery.valid && sound_scenery.fixed == 424 &&
+        sound_scenery.size == 424 + 104
+    assert !hob_shape(12, 1).valid
+    assert !hob_shape(0, 0).valid
+    assert !hob_shape(0, 300).valid
+    assert hob_record_charge(40, 1268) == 1308
+
+    let records: [HobRecord; 2] = [
+        HobRecord { owner: 0x80000000, offset: 0, flags: 1, object_type: 0,
+            cluster: 0, nodes: 1, reserved: 0 },
+        HobRecord { owner: 0x80010002, offset: 1308, flags: 2, object_type: 2,
+            cluster: 0, nodes: 1, reserved: 0 },
+    ]
+    let occupied: [u8; 8] = [0; 8]
+    let summary: [HobStageSummary; 1] = [HobStageSummary {
+        valid: false, high: 0, used: 0, end: 0,
+    }]
+    let good = hob_test_header(1, 3, 2, 0x8002)
+    assert hob_stage_records_valid(records, good, 4096, 40, mut occupied, mut summary)
+    assert summary[0].valid && summary[0].high == 2100 &&
+        summary[0].used == 2100 && summary[0].end == 3
+
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].reserved = 1
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].offset = 1309
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].offset = 0
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].owner = 0x80000000
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].owner = 0x00000002
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].owner = 0x80010003
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].nodes = 0
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    let bad_records: [HobRecord; 2] = records
+    bad_records[1].object_type = 12
+    assert !hob_stage_records_valid(bad_records, good, 4096, 40,
+        mut occupied, mut summary)
+    assert !hob_stage_records_valid(records, good, 1500, 40,
+        mut occupied, mut summary)
+    assert !hob_stage_records_valid(records, hob_test_header(2, 3, 2, 0x8002),
+        4096, 40, mut occupied, mut summary)
+    assert !hob_stage_records_valid(records, hob_test_header(1, 4, 2, 0x8002),
+        4096, 40, mut occupied, mut summary)
+    assert !hob_stage_records_valid(records, good, 4096, 40,
+        mut occupied[0..2], mut summary)
+    assert !hob_stage_records_valid(records[0..1], good, 4096, 40,
+        mut occupied, mut summary)
+}
+
+fn hob_links_fixture_entries(mut entries: [HobEntry]) {
+    entries[0].owner = 0x10000000
+    entries[0].child = 0x20000001
+    entries[1].owner = 0x20000001
+    entries[1].parent = 0x10000000
+    entries[1].sibling = 0x30000002
+    entries[2].owner = 0x30000002
+    entries[2].parent = 0x10000000
+    entries[3].owner = 0x40000003
+    entries[3].widget = 0x50000000
+}
+
+test "live objects HOB1 forest widget and actor links" {
+    let widget_rows: [u8; 24] = [0; 24]
+    let widget_state: [chupa.entities.DatumState; 1] = [chupa.entities.DatumState {
+        stride: 0, capacity: 0, cursor: 0, end: 0, live: 0, next: 0,
+    }]
+    assert chupa.entities.datum_init(mut widget_rows, mut widget_state,
+        2, 12, 0x5000) != 0
+    let w0 = chupa.entities.datum_new(mut widget_rows, mut widget_state)
+    let w1 = chupa.entities.datum_new(mut widget_rows, mut widget_state)
+    assert w0 == 0x50000000 && w1 == 0x50010001
+    hob_write_u32(mut widget_rows, 8, w1)
+    hob_write_u32(mut widget_rows, 20, HOB_NONE)
+
+    let entries: [HobEntry; 4] = [hob_empty_entry(); 4]
+    hob_links_fixture_entries(mut entries)
+    assert hob_links_valid(mut entries, 4, widget_rows, widget_state)
+
+    // Missing backlink, shared child and root sibling violate the forest.
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[1].parent = 0x40000003
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[3].child = 0x20000001
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[0].sibling = 0x20000001
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+
+    // Parent cycle and stale/shared widget chains are rejected.
+    let cycle: [HobEntry; 2] = [hob_empty_entry(); 2]
+    cycle[0].owner = 0xa0000000
+    cycle[0].parent = 0xb0000001
+    cycle[0].child = 0xb0000001
+    cycle[1].owner = 0xb0000001
+    cycle[1].parent = 0xa0000000
+    cycle[1].child = 0xa0000000
+    assert !hob_links_valid(mut cycle, 2, widget_rows, widget_state)
+
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[0].widget = 0x50000000
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[3].widget = 0x50000000 ^ 0x10000
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+    let bad_entries: [HobEntry; 4] = entries
+    bad_entries[3].widget = 0x00010800
+    assert !hob_links_valid(mut bad_entries, 4, widget_rows, widget_state)
+    hob_write_u32(mut widget_rows, 20, w0)
+    assert !hob_links_valid(mut entries, 4, widget_rows, widget_state)
+    hob_write_u32(mut widget_rows, 20, HOB_NONE)
+
+    // Actor ownership and swarm chains use parsed host rows.
+    let actor_entries: [HobEntry; 4] = [hob_empty_entry(); 4]
+    actor_entries[0].owner = 0x20000000
+    actor_entries[0].object_type = 0
+    actor_entries[0].actor = 0x00300000
+    actor_entries[1].owner = 0x30000001
+    actor_entries[1].object_type = 0
+    actor_entries[1].swarm = 0x00400001
+    let actors: [HobActorRow; 2] = [hob_empty_actor(); 2]
+    actors[0].identifier = 0x0030
+    actors[0].unit_index = 0x20000000
+    actors[1].identifier = 0x0040
+    actors[1].swarm = true
+    actors[1].swarm_unit_count = 1
+    actors[1].swarm_unit_index = 0x30000001
+    assert hob_actor_links_valid(actor_entries, 4, actors)
+
+    let bad_actors: [HobActorRow; 2] = actors
+    bad_actors[0].unit_index = 0x20000005
+    assert !hob_actor_links_valid(actor_entries, 4, bad_actors)
+    let bad_actors: [HobActorRow; 2] = actors
+    bad_actors[0].unit_index = HOB_NONE
+    assert !hob_actor_links_valid(actor_entries, 4, bad_actors)
+    let bad_actors: [HobActorRow; 2] = actors
+    bad_actors[1].swarm_unit_count = -1
+    assert !hob_actor_links_valid(actor_entries, 4, bad_actors)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[0].swarm = 0x00400001
+    assert !hob_actor_links_valid(bad_entries, 4, actors)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[0].actor = 0x00300001
+    assert !hob_actor_links_valid(bad_entries, 4, actors)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[1].prev_unit = 0x20000000
+    assert !hob_actor_links_valid(bad_entries, 4, actors)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[1].next_unit = 0x20000000
+    assert !hob_actor_links_valid(bad_entries, 4, actors)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[1].object_type = 2
+    assert !hob_actor_links_valid(bad_entries, 4, actors)
+
+    let swarms: [HobSwarmRow; 2] = [hob_empty_swarm(); 2]
+    swarms[0].identifier = 0x0050
+    swarms[0].unit_count = 1
+    swarms[0].actor_index = 0x00400001
+    swarms[0].unit_indices[0] = 0x30000001
+    assert hob_swarm_links_valid(actor_entries, 4, swarms)
+    let bad_swarms: [HobSwarmRow; 2] = swarms
+    bad_swarms[0].unit_count = 17
+    assert !hob_swarm_links_valid(actor_entries, 4, bad_swarms)
+    let bad_swarms: [HobSwarmRow; 2] = swarms
+    bad_swarms[0].unit_count = -1
+    assert !hob_swarm_links_valid(actor_entries, 4, bad_swarms)
+    let bad_swarms: [HobSwarmRow; 2] = swarms
+    bad_swarms[0].actor_index = 0x00400002
+    assert !hob_swarm_links_valid(actor_entries, 4, bad_swarms)
+    let bad_swarms: [HobSwarmRow; 2] = swarms
+    bad_swarms[0].unit_indices[0] = 0x30000009
+    assert !hob_swarm_links_valid(actor_entries, 4, bad_swarms)
+    let bad_entries: [HobEntry; 4] = actor_entries
+    bad_entries[1].object_type = 2
+    assert !hob_swarm_links_valid(bad_entries, 4, swarms)
+}

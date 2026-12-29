@@ -1,0 +1,573 @@
+namespace chupa.halo
+
+// TIFF export/import policy (port of source/bitmaps/tiff_file.c
+// and tiff_file.h). LibTIFF file I/O, scanline calls and allocation stay at
+// the host boundary; this module owns encoding selection, scanline bounds,
+// RGBA row conversion, import tag validation and a8r8g8b8 pixel assembly.
+
+pub const TIFF_FILE_FORMAT_A8: i16 = 0
+pub const TIFF_FILE_FORMAT_Y8: i16 = 1
+pub const TIFF_FILE_FORMAT_AY8: i16 = 2
+pub const TIFF_FILE_FORMAT_R5G6B5: i16 = 6
+pub const TIFF_FILE_FORMAT_A1R5G5B5: i16 = 8
+pub const TIFF_FILE_FORMAT_A4R4G4B4: i16 = 9
+pub const TIFF_FILE_FORMAT_X8R8G8B8: i16 = 10
+pub const TIFF_FILE_FORMAT_A8R8G8B8: i16 = 11
+pub const TIFF_FILE_FORMAT_NONE: i16 = -1
+
+pub const TIFF_FILE_PHOTOMETRIC_MINISBLACK: i16 = 1
+pub const TIFF_FILE_PHOTOMETRIC_RGB: i16 = 2
+pub const TIFF_FILE_COMPRESSION_LZW: i16 = 5
+pub const TIFF_FILE_PLANARCONFIG_CONTIG: i16 = 1
+pub const TIFF_FILE_ORIENTATION_TOPLEFT: i16 = 1
+pub const TIFF_FILE_SAMPLES_PER_PIXEL_MONO: i16 = 1
+pub const TIFF_FILE_SAMPLES_PER_PIXEL_RGB: i16 = 4
+pub const TIFF_FILE_BITS_PER_SAMPLE: i16 = 8
+pub const TIFF_FILE_MAXIMUM_DIMENSION: i32 = 30000
+
+pub const TIFF_FILE_OK: i32 = 0
+pub const TIFF_FILE_ERROR_OPEN_FAILED: i32 = 1
+pub const TIFF_FILE_ERROR_OUT_OF_MEMORY: i32 = 2
+pub const TIFF_FILE_ERROR_WRITE_SCANLINE_FAILED: i32 = 3
+pub const TIFF_FILE_ERROR_INVALID_ENCODING: i32 = 4
+pub const TIFF_FILE_ERROR_FILE_MISSING: i32 = 5
+pub const TIFF_FILE_ERROR_NOT_TIFF: i32 = 6
+pub const TIFF_FILE_ERROR_UNSUPPORTED_ORIENTATION: i32 = 7
+pub const TIFF_FILE_ERROR_UNSUPPORTED_BITS: i32 = 8
+pub const TIFF_FILE_ERROR_UNSUPPORTED_PHOTOMETRIC_PLANAR: i32 = 9
+pub const TIFF_FILE_ERROR_TOO_LARGE: i32 = 10
+pub const TIFF_FILE_ERROR_READ_SCANLINE_FAILED: i32 = 11
+pub const TIFF_FILE_ERROR_UNSUPPORTED_FORMAT: i32 = 12
+
+@repr(C) @derive(Copy)
+pub struct TiffFileExportEncoding {
+    valid: bool,
+    tiff_format: i16,
+    photometric: i16,
+    samples_per_pixel: i16,
+    bits_per_pixel: i16,
+    bytes_per_pixel: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct TiffFileExportPlan {
+    valid: bool,
+    error: i32,
+    tiff_format: i16,
+    photometric: i16,
+    samples_per_pixel: i16,
+    row_bytes: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TiffFileImportBounds {
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct TiffFileImportPlan {
+    valid: bool,
+    error: i32,
+    bounds: TiffFileImportBounds,
+    width: i32,
+    height: i32,
+    samples_per_pixel: i16,
+    photometric: u16,
+}
+
+pub fn tiff_file_error_string(error: i32) -> str {
+    if error == TIFF_FILE_OK { "" }
+    else if error == TIFF_FILE_ERROR_OPEN_FAILED { "failed to open tiff" }
+    else if error == TIFF_FILE_ERROR_OUT_OF_MEMORY { "out of memory" }
+    else if error == TIFF_FILE_ERROR_WRITE_SCANLINE_FAILED {
+        "failed to write scanline"
+    } else if error == TIFF_FILE_ERROR_INVALID_ENCODING {
+        "invalid bitmap encoding for tiff export."
+    } else if error == TIFF_FILE_ERROR_FILE_MISSING {
+        "file does not exist"
+    } else if error == TIFF_FILE_ERROR_NOT_TIFF { "not a TIFF file" }
+    else if error == TIFF_FILE_ERROR_UNSUPPORTED_ORIENTATION {
+        "unsupported TIFF orientation (must be top left)"
+    } else if error == TIFF_FILE_ERROR_UNSUPPORTED_BITS {
+        "unsupported bits per sample or sample count"
+    } else if error ==
+        TIFF_FILE_ERROR_UNSUPPORTED_PHOTOMETRIC_PLANAR {
+        "unsupported TIFF photometric, planar configuration"
+    } else if error == TIFF_FILE_ERROR_TOO_LARGE { "TIFF too large" }
+    else if error == TIFF_FILE_ERROR_READ_SCANLINE_FAILED {
+        "failed to read TIFF scan line"
+    } else if error == TIFF_FILE_ERROR_UNSUPPORTED_FORMAT {
+        "unsupported format"
+    } else {
+        ""
+    }
+}
+
+pub fn tiff_file_export_encoding(format: i16) -> TiffFileExportEncoding {
+    let invalid = TiffFileExportEncoding {
+        valid: false, tiff_format: TIFF_FILE_FORMAT_NONE, photometric: 0,
+        samples_per_pixel: 0, bits_per_pixel: 0, bytes_per_pixel: 0,
+    }
+    if format == TIFF_FILE_FORMAT_A8 || format == TIFF_FILE_FORMAT_Y8 ||
+        format == TIFF_FILE_FORMAT_AY8 {
+        TiffFileExportEncoding {
+            valid: true,
+            tiff_format: TIFF_FILE_FORMAT_A8,
+            photometric: TIFF_FILE_PHOTOMETRIC_MINISBLACK,
+            samples_per_pixel: TIFF_FILE_SAMPLES_PER_PIXEL_MONO,
+            bits_per_pixel: 8,
+            bytes_per_pixel: 1,
+        }
+    } else if format == TIFF_FILE_FORMAT_R5G6B5 ||
+        format == TIFF_FILE_FORMAT_A1R5G5B5 ||
+        format == TIFF_FILE_FORMAT_A4R4G4B4 ||
+        format == TIFF_FILE_FORMAT_X8R8G8B8 ||
+        format == TIFF_FILE_FORMAT_A8R8G8B8 {
+        TiffFileExportEncoding {
+            valid: true,
+            tiff_format: TIFF_FILE_FORMAT_A8R8G8B8,
+            photometric: TIFF_FILE_PHOTOMETRIC_RGB,
+            samples_per_pixel: TIFF_FILE_SAMPLES_PER_PIXEL_RGB,
+            bits_per_pixel: 32,
+            bytes_per_pixel: 4,
+        }
+    } else {
+        invalid
+    }
+}
+
+pub fn tiff_file_export_plan(format: i16, width: i16,
+                             height: i16) -> TiffFileExportPlan {
+    let encoding = tiff_file_export_encoding(format)
+    if !encoding.valid {
+        return TiffFileExportPlan {
+            valid: false, error: TIFF_FILE_ERROR_INVALID_ENCODING,
+            tiff_format: encoding.tiff_format,
+            photometric: encoding.photometric,
+            samples_per_pixel: encoding.samples_per_pixel, row_bytes: 0,
+        }
+    }
+    if width <= 0 || height <= 0 {
+        return TiffFileExportPlan {
+            valid: false, error: TIFF_FILE_ERROR_INVALID_ENCODING,
+            tiff_format: encoding.tiff_format,
+            photometric: encoding.photometric,
+            samples_per_pixel: encoding.samples_per_pixel, row_bytes: 0,
+        }
+    }
+    if width.to_i32() > TIFF_FILE_MAXIMUM_DIMENSION ||
+        height.to_i32() > TIFF_FILE_MAXIMUM_DIMENSION {
+        return TiffFileExportPlan {
+            valid: false, error: TIFF_FILE_ERROR_TOO_LARGE,
+            tiff_format: encoding.tiff_format,
+            photometric: encoding.photometric,
+            samples_per_pixel: encoding.samples_per_pixel, row_bytes: 0,
+        }
+    }
+    TiffFileExportPlan {
+        valid: true,
+        error: TIFF_FILE_OK,
+        tiff_format: encoding.tiff_format,
+        photometric: encoding.photometric,
+        samples_per_pixel: encoding.samples_per_pixel,
+        row_bytes: width.to_i32() * encoding.bytes_per_pixel.to_i32(),
+    }
+}
+
+fn tiff_file_input_pixel_bytes(format: i16) -> i32 {
+    if format == TIFF_FILE_FORMAT_A8 || format == TIFF_FILE_FORMAT_Y8 ||
+        format == TIFF_FILE_FORMAT_AY8 {
+        1
+    } else if format == TIFF_FILE_FORMAT_R5G6B5 ||
+        format == TIFF_FILE_FORMAT_A1R5G5B5 ||
+        format == TIFF_FILE_FORMAT_A4R4G4B4 {
+        2
+    } else if format == TIFF_FILE_FORMAT_X8R8G8B8 ||
+        format == TIFF_FILE_FORMAT_A8R8G8B8 {
+        4
+    } else {
+        0
+    }
+}
+
+fn tiff_file_read_u16_le(source: [u8], offset: u64) -> u16 {
+    source[offset].to_u16() | (source[offset + 1].to_u16() << 8)
+}
+
+fn tiff_file_read_u32_le(source: [u8], offset: u64) -> u32 {
+    source[offset].to_u32() | (source[offset + 1].to_u32() << 8) |
+        (source[offset + 2].to_u32() << 16) |
+        (source[offset + 3].to_u32() << 24)
+}
+
+// Port of tiff_export's per-row RGBA conversion. The row buffer is R, G, B,
+// A like the C code; monochrome formats copy their single byte per pixel.
+pub fn tiff_file_export_row(format: i16, width: i16, source: [u8],
+                            mut row: [u8]) -> bool {
+    let encoding = tiff_file_export_encoding(format)
+    if !encoding.valid || width <= 0 { return false }
+    let width_i = width.to_i32()
+    let input_bytes = tiff_file_input_pixel_bytes(format)
+    if input_bytes <= 0 { return false }
+    let source_needed = width_i.to_u64() * input_bytes.to_u64()
+    if source.len() < source_needed { return false }
+    if encoding.bits_per_pixel == 8 {
+        if row.len() < width_i.to_u64() { return false }
+        let index: u64 = 0
+        while index < width_i.to_u64() {
+            row[index] = source[index]
+            index += 1
+        }
+        return true
+    }
+    let row_needed = width_i.to_u64() * 4
+    if row.len() < row_needed { return false }
+    let x: i32 = 0
+    let mut_x = x
+    while mut_x < width_i {
+        let source_offset = mut_x.to_u64() * input_bytes.to_u64()
+        let row_offset = mut_x.to_u64() * 4
+        if format == TIFF_FILE_FORMAT_R5G6B5 {
+            let pixel = tiff_file_read_u16_le(source, source_offset).to_u32()
+            row[row_offset] = ((((pixel >> 11) & 0x1F) << 3) |
+                (((pixel >> 11) & 0x1F) >> 2)).to_u8()
+            row[row_offset + 1] = ((((pixel >> 5) & 0x3F) << 2) |
+                (((pixel >> 5) & 0x3F) >> 4)).to_u8()
+            row[row_offset + 2] = (((pixel & 0x1F) << 3) |
+                ((pixel & 0x1F) >> 2)).to_u8()
+            row[row_offset + 3] = 0xFF
+        } else if format == TIFF_FILE_FORMAT_A1R5G5B5 {
+            let pixel = tiff_file_read_u16_le(source, source_offset).to_u32()
+            row[row_offset] = (((pixel >> 10) << 3) |
+                ((pixel >> 10) << 2)).to_u8()
+            row[row_offset + 1] = ((((pixel >> 5) & 0x1F) << 3) |
+                (((pixel >> 5) & 0x1F) << 2)).to_u8()
+            row[row_offset + 2] = (((pixel & 0x1F) << 3) |
+                ((pixel & 0x1F) << 2)).to_u8()
+            row[row_offset + 3] = 0xFF
+        } else if format == TIFF_FILE_FORMAT_A4R4G4B4 {
+            let pixel = tiff_file_read_u16_le(source, source_offset).to_u32()
+            row[row_offset] = ((((pixel >> 8) & 0xF) << 4) |
+                ((pixel >> 8) & 0xF)).to_u8()
+            row[row_offset + 1] = ((((pixel >> 4) & 0xF) << 4) |
+                ((pixel >> 4) & 0xF)).to_u8()
+            row[row_offset + 2] = (((pixel & 0xF) << 4) |
+                (pixel & 0xF)).to_u8()
+            row[row_offset + 3] = ((((pixel >> 12) & 0xF) << 4) |
+                ((pixel >> 12) & 0xF)).to_u8()
+        } else if format == TIFF_FILE_FORMAT_X8R8G8B8 {
+            let pixel = tiff_file_read_u32_le(source, source_offset)
+            row[row_offset] = ((pixel >> 16) & 0xFF).to_u8()
+            row[row_offset + 1] = ((pixel >> 8) & 0xFF).to_u8()
+            row[row_offset + 2] = (pixel & 0xFF).to_u8()
+            row[row_offset + 3] = 0xFF
+        } else if format == TIFF_FILE_FORMAT_A8R8G8B8 {
+            let pixel = tiff_file_read_u32_le(source, source_offset)
+            row[row_offset] = ((pixel >> 16) & 0xFF).to_u8()
+            row[row_offset + 1] = ((pixel >> 8) & 0xFF).to_u8()
+            row[row_offset + 2] = (pixel & 0xFF).to_u8()
+            row[row_offset + 3] = ((pixel >> 24) & 0xFF).to_u8()
+        } else {
+            return false
+        }
+        mut_x += 1
+    }
+    true
+}
+
+pub fn tiff_file_default_bounds(image_width: u32,
+                                image_height: u32) -> TiffFileImportBounds {
+    TiffFileImportBounds {
+        x0: 0,
+        y0: 0,
+        x1: image_width.to_i16().to_i32(),
+        y1: image_height.to_i16().to_i32(),
+    }
+}
+
+// Port of tiff_import's header checks and bounds calculation. Photometric is
+// read from the header (carried in the plan) but the C condition only
+// rejects non-top-left orientation, non-8-bit/unsupported sample counts,
+// non-a8r8g8b8 output format requests and non-contiguous planar config.
+pub fn tiff_file_import_plan(image_width: u32, image_height: u32,
+                             bits_per_sample: u16, orientation: u16,
+                             samples_per_pixel: u16, planar_config: u16,
+                             photometric: u16, format: i16,
+                             requested_bounds: TiffFileImportBounds,
+                             has_requested_bounds: bool) -> TiffFileImportPlan {
+    let bounds = if has_requested_bounds {
+        requested_bounds
+    } else {
+        tiff_file_default_bounds(image_width, image_height)
+    }
+    let mut_plan = TiffFileImportPlan {
+        valid: false, error: TIFF_FILE_OK, bounds: bounds, width: 0,
+        height: 0, samples_per_pixel: 0, photometric: photometric,
+    }
+    if orientation.to_i32() != TIFF_FILE_ORIENTATION_TOPLEFT.to_i32() {
+        mut_plan.error = TIFF_FILE_ERROR_UNSUPPORTED_ORIENTATION
+        return mut_plan
+    }
+    let samples = samples_per_pixel.to_i32()
+    if bits_per_sample.to_i32() != TIFF_FILE_BITS_PER_SAMPLE.to_i32() ||
+        samples < 1 || samples > 4 {
+        mut_plan.error = TIFF_FILE_ERROR_UNSUPPORTED_BITS
+        return mut_plan
+    }
+    if format != TIFF_FILE_FORMAT_NONE &&
+        format != TIFF_FILE_FORMAT_A8R8G8B8 {
+        mut_plan.error = TIFF_FILE_ERROR_UNSUPPORTED_FORMAT
+        return mut_plan
+    }
+    if planar_config.to_i32() != TIFF_FILE_PLANARCONFIG_CONTIG.to_i32() {
+        mut_plan.error = TIFF_FILE_ERROR_UNSUPPORTED_PHOTOMETRIC_PLANAR
+        return mut_plan
+    }
+    let width = bounds.x1 - bounds.x0
+    let height = bounds.y1 - bounds.y0
+    if width < 0 || width > TIFF_FILE_MAXIMUM_DIMENSION ||
+        height < 0 || height > TIFF_FILE_MAXIMUM_DIMENSION {
+        mut_plan.error = TIFF_FILE_ERROR_TOO_LARGE
+        return mut_plan
+    }
+    mut_plan.valid = true
+    mut_plan.error = TIFF_FILE_OK
+    mut_plan.width = width
+    mut_plan.height = height
+    mut_plan.samples_per_pixel = samples_per_pixel.to_i16()
+    mut_plan
+}
+
+pub fn tiff_file_import_scanline_index(y: i32,
+                                       image_height: u32) -> i32 {
+    if image_height == 0 { return 0 }
+    let maximum = image_height.to_i32() - 1
+    if y < 0 { 0 } else if y > maximum { maximum } else { y }
+}
+
+pub fn tiff_file_import_scanline_size(samples_per_pixel: u16,
+                                      image_width: u32) -> i64 {
+    let samples = samples_per_pixel.to_i32()
+    if samples < 1 || samples > 4 { 0 } else {
+        image_width.to_i64() * samples.to_i64()
+    }
+}
+
+fn tiff_file_decode_pixel(samples_per_pixel: i32, scanline: [u8],
+                          offset: u64) -> u32 {
+    if samples_per_pixel == 1 {
+        let value = scanline[offset].to_u32()
+        (value << 24) | (value << 16) | (value << 8) | value
+    } else if samples_per_pixel == 2 {
+        let p0 = scanline[offset].to_u32()
+        let p1 = scanline[offset + 1].to_u32()
+        (p1 << 24) | (p0 << 16) | (p0 << 8) | p0
+    } else if samples_per_pixel == 3 {
+        let p0 = scanline[offset].to_u32()
+        let p1 = scanline[offset + 1].to_u32()
+        let p2 = scanline[offset + 2].to_u32()
+        0xFF000000u32 | (p0 << 16) | (p1 << 8) | p2
+    } else if samples_per_pixel == 4 {
+        let p0 = scanline[offset].to_u32()
+        let p1 = scanline[offset + 1].to_u32()
+        let p2 = scanline[offset + 2].to_u32()
+        let p3 = scanline[offset + 3].to_u32()
+        (p3 << 24) | (p0 << 16) | (p1 << 8) | p2
+    } else {
+        0
+    }
+}
+
+pub fn tiff_file_import_pixel(samples_per_pixel: u16, scanline: [u8],
+                              source_x: u32) -> u32 {
+    let samples = samples_per_pixel.to_i32()
+    if samples < 1 || samples > 4 { return 0 }
+    let offset = source_x.to_u64() * samples.to_u64()
+    if offset + samples.to_u64() > scanline.len() { return 0 }
+    tiff_file_decode_pixel(samples, scanline, offset)
+}
+
+pub fn tiff_file_import_row(samples_per_pixel: u16, scanline: [u8],
+                            image_width: u32, x0: i32, x1: i32,
+                            mut out: [u32]) -> bool {
+    let samples = samples_per_pixel.to_i32()
+    if samples < 1 || samples > 4 || image_width == 0 || x1 < x0 {
+        return false
+    }
+    let width = (x1 - x0).to_u64()
+    if out.len() < width { return false }
+    let maximum = image_width.to_i32() - 1
+    let x: i32 = x0
+    let mut_x = x
+    while mut_x < x1 {
+        let source_x = if mut_x < 0 {
+            0
+        } else if mut_x > maximum {
+            maximum
+        } else {
+            mut_x
+        }
+        let offset = source_x.to_u64() * samples.to_u64()
+        if offset + samples.to_u64() > scanline.len() { return false }
+        out[(mut_x - x0).to_u64()] = tiff_file_decode_pixel(samples,
+            scanline, offset)
+        mut_x += 1
+    }
+    true
+}
+
+test "tiff export encoding plan and error strings" {
+    let mono = tiff_file_export_encoding(TIFF_FILE_FORMAT_Y8)
+    assert mono.valid && mono.tiff_format == TIFF_FILE_FORMAT_A8
+    assert mono.photometric == TIFF_FILE_PHOTOMETRIC_MINISBLACK
+    assert mono.samples_per_pixel == 1 && mono.bits_per_pixel == 8
+    let rgb = tiff_file_export_encoding(TIFF_FILE_FORMAT_A8R8G8B8)
+    assert rgb.valid && rgb.tiff_format == TIFF_FILE_FORMAT_A8R8G8B8
+    assert rgb.photometric == TIFF_FILE_PHOTOMETRIC_RGB
+    assert rgb.samples_per_pixel == 4 && rgb.bits_per_pixel == 32
+    assert !tiff_file_export_encoding(BITMAPS_FORMAT_P8_BUMP).valid
+    assert !tiff_file_export_encoding(BITMAPS_FORMAT_DXT1).valid
+    let plan = tiff_file_export_plan(TIFF_FILE_FORMAT_A8R8G8B8, 4, 2)
+    assert plan.valid && plan.error == TIFF_FILE_OK && plan.row_bytes == 16
+    let mono_plan = tiff_file_export_plan(TIFF_FILE_FORMAT_A8, 5, 2)
+    assert mono_plan.valid && mono_plan.row_bytes == 5
+    let bad = tiff_file_export_plan(BITMAPS_FORMAT_DXT1, 4, 4)
+    assert !bad.valid && bad.error == TIFF_FILE_ERROR_INVALID_ENCODING
+    let huge = tiff_file_export_plan(TIFF_FILE_FORMAT_A8, 30001, 4)
+    assert !huge.valid && huge.error == TIFF_FILE_ERROR_TOO_LARGE
+    assert tiff_file_error_string(TIFF_FILE_OK) == ""
+    assert tiff_file_error_string(TIFF_FILE_ERROR_NOT_TIFF) ==
+        "not a TIFF file"
+    assert tiff_file_error_string(TIFF_FILE_ERROR_READ_SCANLINE_FAILED) ==
+        "failed to read TIFF scan line"
+    assert tiff_file_error_string(99) == ""
+}
+
+test "tiff export row conversion" {
+    let mono_source: [u8; 4] = [1, 2, 3, 4]
+    let mono_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_Y8, 4, mono_source,
+        mut mono_row)
+    assert mono_row[0] == 1 && mono_row[3] == 4
+    let r5_source: [u8; 2] = [0x00, 0xF8]
+    let r5_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_R5G6B5, 1, r5_source,
+        mut r5_row)
+    assert r5_row[0] == 0xFF && r5_row[1] == 0 && r5_row[2] == 0 &&
+        r5_row[3] == 0xFF
+    let a1_source: [u8; 2] = [0x00, 0x7C]
+    let a1_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_A1R5G5B5, 1, a1_source,
+        mut a1_row)
+    assert a1_row[0] == 0xFC && a1_row[1] == 0 && a1_row[2] == 0 &&
+        a1_row[3] == 0xFF
+    let a4_source: [u8; 2] = [0xBC, 0xFA]
+    let a4_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_A4R4G4B4, 1, a4_source,
+        mut a4_row)
+    assert a4_row[0] == 0xAA && a4_row[1] == 0xBB &&
+        a4_row[2] == 0xCC && a4_row[3] == 0xFF
+    let x8_source: [u8; 4] = [0x78, 0x56, 0x34, 0x00]
+    let x8_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_X8R8G8B8, 1, x8_source,
+        mut x8_row)
+    assert x8_row[0] == 0x34 && x8_row[1] == 0x56 &&
+        x8_row[2] == 0x78 && x8_row[3] == 0xFF
+    let a8_source: [u8; 4] = [0x33, 0x22, 0x11, 0xAA]
+    let a8_row: [u8; 4] = [0; 4]
+    assert tiff_file_export_row(TIFF_FILE_FORMAT_A8R8G8B8, 1, a8_source,
+        mut a8_row)
+    assert a8_row[0] == 0x11 && a8_row[1] == 0x22 &&
+        a8_row[2] == 0x33 && a8_row[3] == 0xAA
+    let short_row: [u8; 2] = [0; 2]
+    assert !tiff_file_export_row(TIFF_FILE_FORMAT_A8R8G8B8, 1, a8_source,
+        mut short_row)
+}
+
+test "tiff import plan validation and bounds" {
+    let bounds = TiffFileImportBounds { x0: 0, y0: 0, x1: 4, y1: 3 }
+    let plan = tiff_file_import_plan(4, 3, 8, 1, 4, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, bounds, true)
+    assert plan.valid && plan.error == TIFF_FILE_OK
+    assert plan.width == 4 && plan.height == 3
+    assert plan.samples_per_pixel == 4 && plan.photometric == 2
+    let default_plan = tiff_file_import_plan(5, 2, 8, 1, 3, 1, 2,
+        TIFF_FILE_FORMAT_NONE, bounds, false)
+    assert default_plan.valid && default_plan.bounds.x1 == 5 &&
+        default_plan.bounds.y1 == 2 && default_plan.width == 5
+    let bad_orientation = tiff_file_import_plan(4, 3, 8, 2, 4, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, bounds, true)
+    assert !bad_orientation.valid &&
+        bad_orientation.error == TIFF_FILE_ERROR_UNSUPPORTED_ORIENTATION
+    let bad_bits = tiff_file_import_plan(4, 3, 16, 1, 4, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, bounds, true)
+    assert !bad_bits.valid &&
+        bad_bits.error == TIFF_FILE_ERROR_UNSUPPORTED_BITS
+    let bad_samples = tiff_file_import_plan(4, 3, 8, 1, 5, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, bounds, true)
+    assert !bad_samples.valid &&
+        bad_samples.error == TIFF_FILE_ERROR_UNSUPPORTED_BITS
+    let bad_format = tiff_file_import_plan(4, 3, 8, 1, 4, 1, 2,
+        TIFF_FILE_FORMAT_R5G6B5, bounds, true)
+    assert !bad_format.valid &&
+        bad_format.error == TIFF_FILE_ERROR_UNSUPPORTED_FORMAT
+    let bad_planar = tiff_file_import_plan(4, 3, 8, 1, 4, 2, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, bounds, true)
+    assert !bad_planar.valid &&
+        bad_planar.error ==
+        TIFF_FILE_ERROR_UNSUPPORTED_PHOTOMETRIC_PLANAR
+    let huge_bounds = TiffFileImportBounds {
+        x0: 0, y0: 0, x1: 30001, y1: 2,
+    }
+    let huge = tiff_file_import_plan(30001, 2, 8, 1, 4, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, huge_bounds, true)
+    assert !huge.valid && huge.error == TIFF_FILE_ERROR_TOO_LARGE
+    let negative_bounds = TiffFileImportBounds {
+        x0: 3, y0: 0, x1: 2, y1: 2,
+    }
+    let negative = tiff_file_import_plan(4, 3, 8, 1, 4, 1, 2,
+        TIFF_FILE_FORMAT_A8R8G8B8, negative_bounds, true)
+    assert !negative.valid && negative.error == TIFF_FILE_ERROR_TOO_LARGE
+}
+
+test "tiff import scanline and pixel conversion" {
+    assert tiff_file_import_scanline_index(-1, 3) == 0
+    assert tiff_file_import_scanline_index(1, 3) == 1
+    assert tiff_file_import_scanline_index(5, 3) == 2
+    assert tiff_file_import_scanline_index(1, 0) == 0
+    assert tiff_file_import_scanline_size(4, 3) == 12
+    assert tiff_file_import_scanline_size(0, 3) == 0
+    let scanline: [u8; 12] = [
+        10, 20, 30, 40,
+        50, 60, 70, 80,
+        90, 100, 110, 120,
+    ]
+    assert tiff_file_import_pixel(4, scanline, 0) == 0x280A141E
+    assert tiff_file_import_pixel(4, scanline, 1) == 0x50323C46
+    assert tiff_file_import_pixel(4, scanline, 3) == 0
+    assert tiff_file_import_pixel(0, scanline, 0) == 0
+    let mono_scanline: [u8; 3] = [0x11, 0xFF, 0x80]
+    assert tiff_file_import_pixel(1, mono_scanline, 1) == 0xFFFFFFFF
+    assert tiff_file_import_pixel(1, mono_scanline, 2) == 0x80808080
+    let ay_scanline: [u8; 4] = [0x22, 0x44, 0x66, 0x88]
+    assert tiff_file_import_pixel(2, ay_scanline, 0) == 0x44222222
+    assert tiff_file_import_pixel(2, ay_scanline, 1) == 0x88666666
+    let rgb_scanline: [u8; 3] = [0x12, 0x34, 0x56]
+    assert tiff_file_import_pixel(3, rgb_scanline, 0) == 0xFF123456
+
+    let out: [u32; 3] = [0; 3]
+    assert tiff_file_import_row(4, scanline, 3, 0, 3, mut out)
+    assert out[0] == 0x280A141E && out[1] == 0x50323C46 &&
+        out[2] == 0x785A646E
+    let cropped: [u32; 2] = [0; 2]
+    assert tiff_file_import_row(4, scanline, 3, 1, 3, mut cropped)
+    assert cropped[0] == 0x50323C46 && cropped[1] == 0x785A646E
+    let clamped: [u32; 2] = [0; 2]
+    assert tiff_file_import_row(4, scanline, 3, -1, 1, mut clamped)
+    assert clamped[0] == 0x280A141E && clamped[1] == 0x280A141E
+    let short_out: [u32; 2] = [0; 2]
+    assert !tiff_file_import_row(4, scanline, 3, 0, 3, mut short_out)
+}

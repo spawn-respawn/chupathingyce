@@ -1,0 +1,666 @@
+namespace chupa.halo
+
+// Campaign script co-op helpers (port of
+// port/linux/game/coop_scripts.c/.h). Script object lists,
+// trigger-volume tests, teleport/collision/visibility queries, vehicle
+// boarding and equipment calls stay adapter boundaries; this module owns
+// the player/follower selection, seat-name mapping, arrival candidate
+// policy and safe-to-save rule.
+
+pub const COOP_SCRIPTS_NONE: i32 = -1
+pub const COOP_SCRIPTS_NAMED_PLAYERS: i32 = 2
+pub const COOP_SCRIPTS_TELEPORT_RADIUS: f32 = 8.0
+pub const COOP_SCRIPTS_TELEPORT_RADIUS_SQUARED: f32 = 64.0
+pub const COOP_SCRIPTS_MAXIMUM_NETWORK_PLAYERS: u32 = 128
+pub const COOP_SCRIPTS_RING_SPOT_COUNT: u32 = 40
+pub const COOP_SCRIPTS_RING_RADIUS_COUNT: u32 = 5
+pub const COOP_SCRIPTS_RING_DIRECTION_COUNT: u32 = 8
+pub const COOP_SCRIPTS_LOS_MINIMUM_DISTANCE_SQUARED: f32 = 0.25
+pub const COOP_SCRIPTS_LOS_HEIGHT_OFFSET: f32 = 0.5
+pub const COOP_SCRIPTS_ARRIVE_METHOD_NONE: u8 = 0
+pub const COOP_SCRIPTS_ARRIVE_METHOD_DIRECT: u8 = 1
+pub const COOP_SCRIPTS_ARRIVE_METHOD_ARRIVED: u8 = 2
+pub const COOP_SCRIPTS_ARRIVE_METHOD_RING: u8 = 3
+pub const COOP_SCRIPTS_ARRIVE_METHOD_STACKED: u8 = 4
+
+pub const COOP_SCRIPTS_RING_RADIUS: [f32; 5] = [
+    1.5, 3.0, 4.5, 6.0, 7.5,
+]
+
+pub const COOP_SCRIPTS_RING_DIRECTION: [[f32; 2]; 8] = [
+    [1.0, 0.0],
+    [0.70710677, 0.70710677],
+    [0.0, 1.0],
+    [-0.70710677, 0.70710677],
+    [-1.0, 0.0],
+    [-0.70710677, -0.70710677],
+    [0.0, -1.0],
+    [0.70710677, -0.70710677],
+]
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsGatherTeleport {
+    object_index: i32,
+    player_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsGatherResult {
+    inside_index: i32,
+    teleport_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsLosProbe {
+    skip: bool,
+    raised_from: CameraPoint3,
+    raised_to: CameraPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsArriveInput {
+    host: bool,
+    player_present: bool,
+    destination_valid: bool,
+    unit_present: bool,
+    destination: CameraPoint3,
+    destination_bsp_switches: bool,
+    destination_teleport_ok: bool,
+    stack_teleport_ok: bool,
+    original_position: CameraPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsArriveOutcome {
+    arrived: bool,
+    reverted: bool,
+    method: u8,
+    chosen_index: i32,
+    position: CameraPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopScriptsSaveState {
+    present: bool,
+    dead: bool,
+    airborne: bool,
+    enemies_can_see: bool,
+}
+
+pub fn coop_scripts_gather_result_empty() -> CoopScriptsGatherResult {
+    CoopScriptsGatherResult { inside_index: -1, teleport_count: 0 }
+}
+
+pub fn coop_scripts_arrive_outcome_empty(destination: CameraPoint3)
+    -> CoopScriptsArriveOutcome {
+    CoopScriptsArriveOutcome {
+        arrived: false,
+        reverted: false,
+        method: COOP_SCRIPTS_ARRIVE_METHOD_NONE,
+        chosen_index: -1,
+        position: destination,
+    }
+}
+
+// coop_scripts_any_player_will_do: every listed object must resolve to a
+// player, and there must be at least one object; adapter resolves each
+// object_index with player_index_from_unit_index.
+pub fn coop_scripts_any_player_will_do(host: bool,
+                                       player_indices: [i32]) -> bool {
+    if !host { return false }
+    let any = false
+    let index: u64 = 0
+    while index < player_indices.len() {
+        if player_indices[index] == COOP_SCRIPTS_NONE { return false }
+        any = true
+        index += 1
+    }
+    any
+}
+
+// coop_scripts_gather_in_volume: finds the first listed object inside the
+// trigger volume and requests teleports for every listed object outside.
+pub fn coop_scripts_gather_in_volume(
+    objects: [i32], inside: [bool], player_indices: [i32],
+    mut teleports: [CoopScriptsGatherTeleport]) -> CoopScriptsGatherResult {
+    let inside_index = COOP_SCRIPTS_NONE
+    let index: u64 = 0
+    while index < objects.len() {
+        let is_inside = index < inside.len() && inside[index]
+        if is_inside {
+            inside_index = objects[index]
+            break
+        }
+        index += 1
+    }
+    if inside_index == COOP_SCRIPTS_NONE {
+        return coop_scripts_gather_result_empty()
+    }
+    let count: i32 = 0
+    let visit: u64 = 0
+    while visit < objects.len() {
+        let is_inside = visit < inside.len() && inside[visit]
+        if !is_inside && count.to_u64() < teleports.len() {
+            let player_index = if visit < player_indices.len() {
+                player_indices[visit]
+            } else { COOP_SCRIPTS_NONE }
+            teleports[count.to_u64()] = CoopScriptsGatherTeleport {
+                object_index: objects[visit],
+                player_index: player_index,
+            }
+            count += 1
+        }
+        visit += 1
+    }
+    CoopScriptsGatherResult {
+        inside_index: inside_index,
+        teleport_count: count,
+    }
+}
+
+// follower_seat_name: lower-case the seat label and keep up to and
+// including "rider", else up to and including the first '-'.
+pub fn coop_scripts_follower_seat_name(seat_name: [u8], mut out: [u8])
+    -> i64 {
+    if out.len() == 0 { return 0 }
+    let limit = out.len() - 1
+    let length = seat_name.len()
+    let copy_count = if length < limit { length } else { limit }
+    let index: u64 = 0
+    while index < copy_count {
+        let value = seat_name[index]
+        if value >= 65 && value <= 90 {
+            out[index] = value + 32
+        } else {
+            out[index] = value
+        }
+        index += 1
+    }
+    let mut_length = copy_count
+    let rider_at: u64 = 0
+    let rider_found = false
+    let scan: u64 = 0
+    while scan + 5 <= mut_length {
+        if out[scan] == 114 && out[scan + 1] == 105 &&
+            out[scan + 2] == 100 && out[scan + 3] == 101 &&
+            out[scan + 4] == 114 {
+            rider_at = scan
+            rider_found = true
+            break
+        }
+        scan += 1
+    }
+    if rider_found {
+        mut_length = rider_at + 5
+        out[mut_length] = 0
+        return mut_length.to_i64()
+    }
+    let dash: u64 = 0
+    while dash < mut_length {
+        if out[dash] == 45 {
+            out[dash + 1] = 0
+            return (dash + 1).to_i64()
+        }
+        dash += 1
+    }
+    out[mut_length] = 0
+    mut_length.to_i64()
+}
+
+// players_following: player0 is the last player with a unit in datum
+// order, player1 the one before; everyone earlier follows player0. The
+// follower list is returned from player1 backwards, as the C loop does.
+pub fn coop_scripts_players_following(host: bool, unit_index: i32,
+                                      player_units: [i32],
+                                      mut unit_indices: [i32]) -> i32 {
+    if unit_index == COOP_SCRIPTS_NONE || !host { return 0 }
+    let players: [i32; 128] = [0; 128]
+    let player_count: i32 = 0
+    let index: u64 = 0
+    while index < player_units.len() &&
+        player_count < COOP_SCRIPTS_MAXIMUM_NETWORK_PLAYERS.to_i32() {
+        let unit = player_units[index]
+        if unit != COOP_SCRIPTS_NONE {
+            players[player_count.to_u64()] = unit
+            player_count += 1
+        }
+        index += 1
+    }
+    if player_count == 0 ||
+        players[(player_count - 1).to_u64()] != unit_index {
+        return 0
+    }
+    let count: i32 = 0
+    let position = player_count - COOP_SCRIPTS_NAMED_PLAYERS - 1
+    while position >= 0 && count.to_u64() < unit_indices.len() {
+        unit_indices[count.to_u64()] = players[position.to_u64()]
+        count += 1
+        position -= 1
+    }
+    count
+}
+
+fn coop_scripts_distance_squared(a: CameraPoint3, b: CameraPoint3) -> f32 {
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    let dz = a.z - b.z
+    dx * dx + dy * dy + dz * dz
+}
+
+// line_of_sight_clear: chest-height segment probe; points closer than
+// 0.5 units skip the collision test.
+pub fn coop_scripts_los_probe(from: CameraPoint3, to: CameraPoint3)
+    -> CoopScriptsLosProbe {
+    let skip = coop_scripts_distance_squared(from, to) <
+        COOP_SCRIPTS_LOS_MINIMUM_DISTANCE_SQUARED
+    CoopScriptsLosProbe {
+        skip: skip,
+        raised_from: CameraPoint3 {
+            x: from.x, y: from.y, z: from.z + COOP_SCRIPTS_LOS_HEIGHT_OFFSET,
+        },
+        raised_to: CameraPoint3 {
+            x: to.x, y: to.y, z: to.z + COOP_SCRIPTS_LOS_HEIGHT_OFFSET,
+        },
+    }
+}
+
+pub fn coop_scripts_line_of_sight_clear(from: CameraPoint3, to: CameraPoint3,
+                                        collision_hit: bool) -> bool {
+    if coop_scripts_distance_squared(from, to) <
+        COOP_SCRIPTS_LOS_MINIMUM_DISTANCE_SQUARED {
+        return true
+    }
+    !collision_hit
+}
+
+// facing_unit: first arrived unit whose ultimate parent is itself.
+pub fn coop_scripts_facing_unit(arrived_unit_indices: [i32],
+                                ultimate_parents: [i32]) -> i32 {
+    let index: u64 = 0
+    while index < arrived_unit_indices.len() {
+        let unit = arrived_unit_indices[index]
+        let parent = if index < ultimate_parents.len() {
+            ultimate_parents[index]
+        } else { unit }
+        if parent == unit { return unit }
+        index += 1
+    }
+    COOP_SCRIPTS_NONE
+}
+
+pub fn coop_scripts_unit_near(unit_index: i32,
+                              destination: CameraPoint3,
+                              unit_position: CameraPoint3) -> bool {
+    if unit_index == COOP_SCRIPTS_NONE { return false }
+    coop_scripts_distance_squared(destination, unit_position) <=
+        COOP_SCRIPTS_TELEPORT_RADIUS_SQUARED
+}
+
+// coop_scripts_arrive_at: tries the direct destination, arrived players'
+// positions, the five rings of eight directions, then stacking on the
+// destination and reverting to the original position if that fails.
+pub fn coop_scripts_arrive_at(
+    input: CoopScriptsArriveInput,
+    arrived_positions: [CameraPoint3],
+    arrived_near: [bool],
+    arrived_los_blocked: [bool],
+    arrived_bsp_switch: [bool],
+    arrived_teleport_ok: [bool],
+    ring_los_blocked: [bool],
+    ring_bsp_switch: [bool],
+    ring_teleport_ok: [bool]) -> CoopScriptsArriveOutcome {
+    let result = coop_scripts_arrive_outcome_empty(input.destination)
+    if !input.host || !input.player_present || !input.destination_valid ||
+        !input.unit_present {
+        return result
+    }
+    if !input.destination_bsp_switches && input.destination_teleport_ok {
+        result.arrived = true
+        result.method = COOP_SCRIPTS_ARRIVE_METHOD_DIRECT
+        result.position = input.destination
+        return result
+    }
+    let arrived_count = arrived_positions.len()
+    let index: u64 = 0
+    while index < arrived_count {
+        let near = index < arrived_near.len() && arrived_near[index]
+        let blocked = index < arrived_los_blocked.len() &&
+            arrived_los_blocked[index]
+        let switches = index < arrived_bsp_switch.len() &&
+            arrived_bsp_switch[index]
+        let ok = index < arrived_teleport_ok.len() &&
+            arrived_teleport_ok[index]
+        if near && !blocked && !switches && ok {
+            result.arrived = true
+            result.method = COOP_SCRIPTS_ARRIVE_METHOD_ARRIVED
+            result.chosen_index = index.to_i32()
+            result.position = arrived_positions[index]
+            return result
+        }
+        index += 1
+    }
+    let ring_index: i32 = 0
+    let radius_index: i32 = 0
+    while radius_index < COOP_SCRIPTS_RING_RADIUS_COUNT.to_i32() {
+        let radius = COOP_SCRIPTS_RING_RADIUS[radius_index.to_u64()]
+        let direction: i32 = 0
+        while direction <
+            COOP_SCRIPTS_RING_DIRECTION_COUNT.to_i32() {
+            let blocked = ring_index.to_u64() < ring_los_blocked.len() &&
+                ring_los_blocked[ring_index.to_u64()]
+            let switches = ring_index.to_u64() < ring_bsp_switch.len() &&
+                ring_bsp_switch[ring_index.to_u64()]
+            let ok = ring_index.to_u64() < ring_teleport_ok.len() &&
+                ring_teleport_ok[ring_index.to_u64()]
+            if !blocked && !switches && ok {
+                let dir = COOP_SCRIPTS_RING_DIRECTION[direction.to_u64()]
+                result.arrived = true
+                result.method = COOP_SCRIPTS_ARRIVE_METHOD_RING
+                result.chosen_index = ring_index
+                result.position = CameraPoint3 {
+                    x: input.destination.x + radius * dir[0],
+                    y: input.destination.y + radius * dir[1],
+                    z: input.destination.z,
+                }
+                return result
+            }
+            ring_index += 1
+            direction += 1
+        }
+        radius_index += 1
+    }
+    if !input.destination_bsp_switches && input.stack_teleport_ok {
+        result.arrived = true
+        result.method = COOP_SCRIPTS_ARRIVE_METHOD_STACKED
+        result.position = input.destination
+        return result
+    }
+    // Failed stack attempt moved the player; revert to the original spot.
+    result.reverted = true
+    result.position = input.original_position
+    result
+}
+
+// HS game_safe_to_save co-op policy: the game's own test, or on a co-op
+// host any one present, alive, grounded, unseen player.
+pub fn coop_scripts_safe_to_save(game_safe: bool, host: bool,
+                                 players: [CoopScriptsSaveState]) -> bool {
+    if game_safe { return true }
+    if !host { return false }
+    let index: u64 = 0
+    while index < players.len() {
+        let player = players[index]
+        if player.present && !player.dead && !player.airborne &&
+            !player.enemies_can_see {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// unit_exit_vehicle: followers (from players_following) whose parent
+// object is the vehicle.
+pub fn coop_scripts_exit_targets(followers: [i32], parent_indices: [i32],
+                                 vehicle_index: i32, mut targets: [i32])
+    -> i32 {
+    let count: i32 = 0
+    let index: u64 = 0
+    while index < followers.len() && count.to_u64() < targets.len() {
+        let parent = if index < parent_indices.len() {
+            parent_indices[index]
+        } else { COOP_SCRIPTS_NONE }
+        if parent == vehicle_index {
+            targets[count.to_u64()] = followers[index]
+            count += 1
+        }
+        index += 1
+    }
+    count
+}
+
+// player_add_equipment targets: the named unit first, then its followers.
+pub fn coop_scripts_equipment_targets(host: bool, unit_index: i32,
+                                      player_units: [i32], mut targets: [i32])
+    -> i32 {
+    let count: i32 = 0
+    if unit_index != COOP_SCRIPTS_NONE && targets.len() > 0 {
+        targets[0] = unit_index
+        count = 1
+    }
+    let followers: [i32; 128] = [0; 128]
+    let follower_count = coop_scripts_players_following(host, unit_index,
+        player_units, mut followers)
+    let index: i32 = 0
+    while index < follower_count && count.to_u64() < targets.len() {
+        targets[count.to_u64()] = followers[index.to_u64()]
+        count += 1
+        index += 1
+    }
+    count
+}
+
+pub fn coop_scripts_gather_teleports_empty()
+    -> CoopScriptsGatherTeleport {
+    CoopScriptsGatherTeleport { object_index: -1, player_index: -1 }
+}
+
+test "coop scripts object lists, follower order and seat names" {
+    assert coop_scripts_any_player_will_do(true, [1, 2, 3])
+    assert !coop_scripts_any_player_will_do(false, [1, 2, 3])
+    assert !coop_scripts_any_player_will_do(true, [1, -1, 3])
+    let empty_players: [i32; 0] = []
+    assert !coop_scripts_any_player_will_do(true, empty_players)
+    let objects: [i32; 3] = [101, 102, 103]
+    let inside: [bool; 3] = [false, true, false]
+    let player_indices: [i32; 3] = [1, 2, 3]
+    let teleports: [CoopScriptsGatherTeleport; 3] =
+        [coop_scripts_gather_teleports_empty(); 3]
+    let gathered = coop_scripts_gather_in_volume(objects, inside,
+        player_indices, mut teleports)
+    assert gathered.inside_index == 102 && gathered.teleport_count == 2
+    assert teleports[0].object_index == 101 &&
+        teleports[0].player_index == 1
+    assert teleports[1].object_index == 103
+    let none_inside: [bool; 3] = [false, false, false]
+    let empty_result = coop_scripts_gather_in_volume(objects, none_inside,
+        player_indices, mut teleports)
+    assert empty_result.inside_index == -1 &&
+        empty_result.teleport_count == 0
+
+    let seat: [u8; 16] = [0; 16]
+    assert coop_scripts_follower_seat_name(b"p-riderlf", mut seat) == 7
+    assert seat[0] == 112 && seat[6] == 114 && seat[7] == 0
+    let upper: [u8; 16] = [0; 16]
+    assert coop_scripts_follower_seat_name(b"P-RiderLF", mut upper) == 7
+    assert upper[0] == 112 && upper[2] == 114
+    let driver: [u8; 16] = [0; 16]
+    assert coop_scripts_follower_seat_name(b"b-driver", mut driver) == 2
+    assert driver[0] == 98 && driver[1] == 45 && driver[2] == 0
+    let plain: [u8; 16] = [0; 16]
+    assert coop_scripts_follower_seat_name(b"Pelican", mut plain) == 7
+    assert plain[0] == 112
+
+    let followers: [i32; 8] = [0; 8]
+    let player_units: [i32; 5] = [10, -1, 20, 30, 40]
+    assert coop_scripts_players_following(true, 40, player_units,
+        mut followers) == 2
+    assert followers[0] == 20 && followers[1] == 10
+    assert coop_scripts_players_following(false, 40, player_units,
+        mut followers) == 0
+    let two_players: [i32; 2] = [10, 20]
+    assert coop_scripts_players_following(true, 20, two_players,
+        mut followers) == 0
+    let not_player0: [i32; 4] = [1, 2, 3, 4]
+    assert coop_scripts_players_following(true, 3, not_player0,
+        mut followers) == 0
+}
+
+test "coop scripts line of sight, facing and near" {
+    let origin = CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    let close = CameraPoint3 { x: 0.1, y: 0.0, z: 0.0 }
+    let far = CameraPoint3 { x: 5.0, y: 0.0, z: 0.0 }
+    assert coop_scripts_line_of_sight_clear(origin, close, true)
+    assert !coop_scripts_line_of_sight_clear(origin, far, true)
+    assert coop_scripts_line_of_sight_clear(origin, far, false)
+    let probe = coop_scripts_los_probe(origin, far)
+    assert !probe.skip && probe.raised_from.z == 0.5 &&
+        probe.raised_to.z == 0.5
+    let skipped = coop_scripts_los_probe(origin, close)
+    assert skipped.skip
+    let arrived_units: [i32; 3] = [7, 8, 9]
+    let parents: [i32; 3] = [7, 7, 9]
+    assert coop_scripts_facing_unit(arrived_units, parents) == 7
+    let all_vehicles: [i32; 2] = [5, 6]
+    let vehicle_parents: [i32; 2] = [4, 4]
+    assert coop_scripts_facing_unit(all_vehicles, vehicle_parents) == -1
+    assert coop_scripts_unit_near(1, origin, far)
+    let edge = CameraPoint3 { x: 8.0, y: 0.0, z: 0.0 }
+    assert coop_scripts_unit_near(1, origin, edge)
+    let outside = CameraPoint3 { x: 8.01, y: 0.0, z: 0.0 }
+    assert !coop_scripts_unit_near(1, origin, outside)
+    assert !coop_scripts_unit_near(-1, origin, origin)
+}
+
+test "coop scripts arrive policy and safe to save" {
+    let destination = CameraPoint3 { x: 10.0, y: 20.0, z: 5.0 }
+    let original = CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    let base = CoopScriptsArriveInput {
+        host: true,
+        player_present: true,
+        destination_valid: true,
+        unit_present: true,
+        destination: destination,
+        destination_bsp_switches: false,
+        destination_teleport_ok: true,
+        stack_teleport_ok: true,
+        original_position: original,
+    }
+    let no_positions: [CameraPoint3; 0] = []
+    let no_flags: [bool; 0] = []
+    let direct = coop_scripts_arrive_at(base, no_positions, no_flags,
+        no_flags, no_flags, no_flags, no_flags, no_flags, no_flags)
+    assert direct.arrived && direct.method ==
+        COOP_SCRIPTS_ARRIVE_METHOD_DIRECT
+    assert direct.position.x == 10.0 && direct.position.z == 5.0
+    let denied = coop_scripts_arrive_at(CoopScriptsArriveInput {
+        host: false, ..base
+    }, no_positions, no_flags, no_flags, no_flags, no_flags, no_flags,
+        no_flags, no_flags)
+    assert !denied.arrived && !denied.reverted
+
+    let arrived_positions: [CameraPoint3; 1] = [
+        CameraPoint3 { x: 12.0, y: 20.0, z: 5.0 },
+    ]
+    let near_true: [bool; 1] = [true]
+    let flag_false: [bool; 1] = [false]
+    let flag_true: [bool; 1] = [true]
+    let blocked_direct = CoopScriptsArriveInput {
+        destination_bsp_switches: true, ..base
+    }
+    let via_arrived = coop_scripts_arrive_at(blocked_direct,
+        arrived_positions, near_true, flag_false, flag_false, flag_true,
+        no_flags, no_flags, no_flags)
+    assert via_arrived.arrived &&
+        via_arrived.method == COOP_SCRIPTS_ARRIVE_METHOD_ARRIVED
+    assert via_arrived.chosen_index == 0 && via_arrived.position.x == 12.0
+    let far_arrived = coop_scripts_arrive_at(blocked_direct,
+        arrived_positions, flag_false, flag_false, flag_false, flag_true,
+        no_flags, no_flags, no_flags)
+    // Ring fallback: 40 spots; block 0 and allow 1.
+    let ring_blocked: [bool; 40] = [
+        true, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+    ]
+    let ring_ok: [bool; 40] = [
+        true, true, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+    ]
+    let ring_flags: [bool; 40] = [
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false, false,
+    ]
+    let ring = coop_scripts_arrive_at(blocked_direct, no_positions,
+        no_flags, no_flags, no_flags, no_flags, ring_blocked, ring_flags,
+        ring_ok)
+    assert ring.arrived && ring.method == COOP_SCRIPTS_ARRIVE_METHOD_RING
+    assert ring.chosen_index == 1
+    assert (ring.position.x - 10.0 - 1.5 * 0.70710677 < 0.0001) &&
+        (ring.position.y - 20.0 - 1.5 * 0.70710677 < 0.0001)
+    assert ring.position.z == 5.0
+    let all_blocked: [bool; 40] = [true; 40]
+    let stack = coop_scripts_arrive_at(CoopScriptsArriveInput {
+        destination_teleport_ok: false, ..base
+    }, no_positions, no_flags, no_flags, no_flags, no_flags, all_blocked,
+        ring_flags, ring_ok)
+    assert stack.arrived && stack.method ==
+        COOP_SCRIPTS_ARRIVE_METHOD_STACKED
+    let stack_fail = coop_scripts_arrive_at(CoopScriptsArriveInput {
+        destination_bsp_switches: false,
+        destination_teleport_ok: false,
+        stack_teleport_ok: false,
+        ..base
+    }, no_positions, no_flags, no_flags, no_flags, no_flags, all_blocked,
+        ring_flags, ring_ok)
+    assert !stack_fail.arrived && stack_fail.reverted &&
+        stack_fail.position.x == 0.0
+    let _ = far_arrived
+
+    let safe = coop_scripts_safe_to_save(false, true,
+        [CoopScriptsSaveState {
+            present: true, dead: true, airborne: false,
+            enemies_can_see: false,
+        }])
+    assert !safe
+    assert coop_scripts_safe_to_save(true, false,
+        [CoopScriptsSaveState {
+            present: false, dead: false, airborne: false,
+            enemies_can_see: false,
+        }])
+    assert coop_scripts_safe_to_save(false, true,
+        [CoopScriptsSaveState {
+            present: true, dead: true, airborne: false,
+            enemies_can_see: false,
+        }, CoopScriptsSaveState {
+            present: true, dead: false, airborne: false,
+            enemies_can_see: false,
+        }])
+    assert !coop_scripts_safe_to_save(false, true,
+        [CoopScriptsSaveState {
+            present: true, dead: false, airborne: true,
+            enemies_can_see: false,
+        }, CoopScriptsSaveState {
+            present: true, dead: false, airborne: false,
+            enemies_can_see: true,
+        }])
+    assert !coop_scripts_safe_to_save(false, false,
+        [CoopScriptsSaveState {
+            present: true, dead: false, airborne: false,
+            enemies_can_see: false,
+        }])
+
+    let followers: [i32; 3] = [20, 10, 30]
+    let parents: [i32; 3] = [50, 60, 50]
+    let targets: [i32; 8] = [0; 8]
+    let exit_count = coop_scripts_exit_targets(followers, parents, 50,
+        mut targets)
+    assert exit_count == 2 && targets[0] == 20 && targets[1] == 30
+    let equipment: [i32; 8] = [0; 8]
+    let equip_count = coop_scripts_equipment_targets(true, 40,
+        [10, 20, 30, 40], mut equipment)
+    assert equip_count == 3
+    assert equipment[0] == 40 && equipment[1] == 20 &&
+        equipment[2] == 10
+    let solo: [i32; 8] = [0; 8]
+    assert coop_scripts_equipment_targets(false, 40, [10, 20, 30, 40],
+        mut solo) == 1 && solo[0] == 40
+}

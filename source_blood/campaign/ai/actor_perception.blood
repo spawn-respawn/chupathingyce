@@ -1,0 +1,1303 @@
+namespace chupa.halo
+
+// Halo campaign actor perception and emotion policy (port of
+// source/ai/actor_perception.c and actor_perception_probe in
+// actor_perception.h). Vision cone/distance, audibility attenuation, prop
+// desire, target selection and combat-status tables are pure here; actor,
+// prop, unit, scenario and collision storage stays a host adapter input.
+
+pub const AI_PERCEPTION_MODE_ASLEEP: i32 = 1
+pub const AI_PERCEPTION_MODE_ALERT: i32 = 2
+pub const AI_PERCEPTION_MODE_COMBAT: i32 = 3
+
+pub const AI_PERCEPTION_KNOWLEDGE_NONCOMBAT: i32 = 0
+pub const AI_PERCEPTION_KNOWLEDGE_GUARD: i32 = 1
+pub const AI_PERCEPTION_KNOWLEDGE_SEARCHING: i32 = 2
+pub const AI_PERCEPTION_KNOWLEDGE_DEFINITE: i32 = 3
+pub const AI_PERCEPTION_KNOWLEDGE_COUNT: i32 = 4
+
+pub const AI_PERCEPTION_UNIT_EFFECT_BUMP: i32 = 0
+pub const AI_PERCEPTION_UNIT_EFFECT_SHOOTING: i32 = 1
+pub const AI_PERCEPTION_UNIT_EFFECT_DEATH_SCREAM: i32 = 2
+pub const AI_PERCEPTION_UNIT_EFFECT_MAGIC_SIGHT: i32 = 3
+
+pub const AI_PERCEPTION_TARGET_DESIRED_NONE: i32 = 0
+pub const AI_PERCEPTION_TARGET_DESIRED_AI: i32 = 1
+pub const AI_PERCEPTION_TARGET_DESIRED_PLAYER: i32 = 2
+
+pub const AI_PERCEPTION_REFERENCE_ENCOUNTER: i32 = 0
+pub const AI_PERCEPTION_REFERENCE_PLATOON: i32 = 1
+pub const AI_PERCEPTION_REFERENCE_SQUAD: i32 = 2
+
+pub const AI_PERCEPTION_SPEED_NEVER: i32 = 0
+pub const AI_PERCEPTION_SPEED_NONCOMBAT: i32 = 1
+pub const AI_PERCEPTION_SPEED_GUARD: i32 = 2
+pub const AI_PERCEPTION_SPEED_COMBAT: i32 = 3
+pub const AI_PERCEPTION_SPEED_INSTANT: i32 = 4
+
+pub const AI_PERCEPTION_FIRE_TARGET_NONE: i32 = 0
+pub const AI_PERCEPTION_FIRE_TARGET_PROP: i32 = 1
+
+pub const AI_PERCEPTION_INFORMATION_NONE: i32 = 0
+pub const AI_PERCEPTION_INFORMATION_ALLEGIANCE: i32 = 1
+pub const AI_PERCEPTION_INFORMATION_COMBAT_STIMULUS: i32 = 2
+pub const AI_PERCEPTION_INFORMATION_TARGET_KNOWLEDGE: i32 = 3
+
+pub const AI_PERCEPTION_COMBAT_STATUS_NONE: i32 = 0
+pub const AI_PERCEPTION_COMBAT_STATUS_INVESTIGATE: i32 = 2
+pub const AI_PERCEPTION_COMBAT_STATUS_DEFINITE: i32 = 3
+pub const AI_PERCEPTION_COMBAT_STATUS_CERTAIN: i32 = 4
+pub const AI_PERCEPTION_COMBAT_STATUS_VISIBLE: i32 = 7
+
+pub const AI_PERCEPTION_CROUCH_NONE: i32 = 0
+pub const AI_PERCEPTION_CROUCH_DANGER: i32 = 1
+pub const AI_PERCEPTION_CROUCH_SHIELD_LOW: i32 = 2
+pub const AI_PERCEPTION_CROUCH_HIDE_BEHIND_SHIELD: i32 = 3
+pub const AI_PERCEPTION_CROUCH_ANY_TARGET: i32 = 4
+pub const AI_PERCEPTION_CROUCH_FLOOD_SHAMBLE: i32 = 5
+
+// Actor target types (actors.h).
+pub const AI_PERCEPTION_TARGET_NONE: i32 = 0
+pub const AI_PERCEPTION_TARGET_PARTIAL_ENEMY: i32 = 1
+pub const AI_PERCEPTION_TARGET_DEAD_ENEMY: i32 = 2
+pub const AI_PERCEPTION_TARGET_DISREGARDED_ORPHAN: i32 = 3
+pub const AI_PERCEPTION_TARGET_INSPECTED_ORPHAN: i32 = 4
+pub const AI_PERCEPTION_TARGET_UNINSPECTED_ORPHAN: i32 = 5
+pub const AI_PERCEPTION_TARGET_DEFINITE_ORPHAN: i32 = 6
+pub const AI_PERCEPTION_TARGET_ACKNOWLEDGED_ENEMY: i32 = 7
+pub const AI_PERCEPTION_TARGET_CLEAR_LOS_ENEMY: i32 = 8
+pub const AI_PERCEPTION_TARGET_POTENTIALLY_DANGEROUS_ENEMY: i32 = 9
+pub const AI_PERCEPTION_TARGET_VISIBLE_ENEMY: i32 = 10
+pub const AI_PERCEPTION_TARGET_DAMAGING_ENEMY: i32 = 11
+pub const AI_PERCEPTION_TARGET_TYPE_COUNT: i32 = 12
+
+// Prop states (props.h).
+pub const AI_PERCEPTION_PROP_UNACKNOWLEDGED: i32 = 0
+pub const AI_PERCEPTION_PROP_BECOMING_ACKNOWLEDGED: i32 = 1
+pub const AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED: i32 = 2
+pub const AI_PERCEPTION_PROP_ACKNOWLEDGED: i32 = 3
+pub const AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN: i32 = 4
+pub const AI_PERCEPTION_PROP_INSPECTED_ORPHAN: i32 = 5
+
+pub const AI_PERCEPTION_LIGHTING_DARK: i32 = 0
+pub const AI_PERCEPTION_LIGHTING_DIM: i32 = 1
+pub const AI_PERCEPTION_LIGHTING_BRIGHT: i32 = 2
+
+pub const AI_PERCEPTION_ACTION_CLASS_NONCOMBAT: i32 = 0
+pub const AI_PERCEPTION_ACTION_CLASS_PASSIVE: i32 = 1
+pub const AI_PERCEPTION_ACTION_CLASS_TRANSITORY: i32 = 2
+pub const AI_PERCEPTION_ACTION_CLASS_PURSUIT: i32 = 3
+pub const AI_PERCEPTION_ACTION_CLASS_ACTIVE: i32 = 4
+
+// Vision cone parameters (from actor_perception.c).
+pub const AI_PERCEPTION_MAX_PITCH: f32 = 0.5235988
+pub const AI_PERCEPTION_MIN_PITCH: f32 = -0.7853982
+pub const AI_PERCEPTION_MINIMUM_PARTIAL_CAP: f32 = 3.5
+pub const AI_PERCEPTION_FULL_DISTANCE_SCALE: f32 = 0.7
+pub const AI_PERCEPTION_FULL_ANGLE_SCALE: f32 = 0.8
+pub const AI_PERCEPTION_CLOSE_RESULT_DISTANCE: f32 = 36.0
+
+// Combat status mapped from actor target type.
+pub const AI_PERCEPTION_COMBAT_STATUS_TABLE: [i32; 12] = [
+    0, 0, 0, 1, 2, 2, 3, 4, 5, 5, 7, 7,
+]
+
+// [actor mode/alert state][awareness target] acknowledgement speeds.
+pub const AI_PERCEPTION_ACKNOWLEDGEMENT_SPEEDS: [[i32; 4]; 4] = [
+    [0, 0, 1, 3],
+    [0, 1, 2, 3],
+    [0, 2, 3, 4],
+    [0, 3, 4, 4],
+]
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionVec3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionVisionDefinition {
+    maximum_vision_distance: f32,
+    peripheral_distance: f32,
+    maximum_peripheral_distance: f32,
+    central_vision_angle: f32,
+    maximum_vision_angle: f32,
+    hearing_distance: f32,
+    brighter_lighting_range: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionDistances {
+    full_distance: f32,
+    partial_distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionVisionInputs {
+    distance_squared: f32,
+    maximum_vision_distance: f32,
+    perception_scale: f32,
+    knowledge: i32,
+    lighting: i32,
+    ignore_lighting: bool,
+    fog: f32,
+    line_of_sight: i32,
+    use_maximum_distance: bool,
+    swarm: bool,
+    aiming_facing_i: f32,
+    aiming_facing_j: f32,
+    aiming_facing_k: f32,
+    modified_vision_range: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionAudibilityInputs {
+    distance_squared: f32,
+    hearing_distance: f32,
+    perception_scale: f32,
+    actor_mode: i32,
+    source_type: i32,
+    body_facing_dot_direction: f32,
+    deafening: bool,
+    line_of_sight: i32,
+    encoded_sound_distance: i32,
+    encoded_distance_available: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionAudibilityResult {
+    result: i32,
+    maximum_distance: f32,
+    encoded_distance: f32,
+    audible_distance: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionPropKnowledge {
+    acknowledged: bool,
+    unit_effect: i32,
+    enemy: bool,
+    dead: bool,
+    orphan_prop_index: i32,
+    orphan_definitely_located: bool,
+    actor_mode: i32,
+    actor_combat_status: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionTargetStatusInputs {
+    state: i32,
+    dead: bool,
+    currently_damaging_me: bool,
+    visibility_result: i32,
+    line_of_sight_result: i32,
+    quantized_facing: i32,
+    distance: f32,
+    abandoned_search: bool,
+    definitely_located: bool,
+    last_visible_time: i32,
+    active_region_flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionTargetStatus {
+    target_type: i32,
+    target_outside_active_area: bool,
+    target_last_visible_time: i32,
+    clear_target_prop: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionCombatState {
+    mode: i32,
+    target_type: i32,
+    suspicion_combat_status: i32,
+    suspicion_timer: i32,
+    artificial_combat_status: i32,
+    combat_status: i32,
+    combat_mode_timer: i32,
+    in_combat_timer: i32,
+    certain_combat_timer: i32,
+    uncertain_combat_timer: i32,
+    had_visible_enemy: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionDesireInputs {
+    desired_target_state: i32,
+    player: bool,
+    enemy: bool,
+    dead: bool,
+    dead_ticks: i32,
+    in_use: bool,
+    required_ticks: i32,
+    suicide_radius: f32,
+    distance_squared: f32,
+    related_actor_present: bool,
+    related_actor_active: bool,
+    related_actor_dormant: bool,
+    encounter_present: bool,
+    encounter_corpse_ignore_time: i32,
+    actor_corpse_ignore_time: i32,
+    unit_time_of_death: i32,
+    encounter_enemy_visible: bool,
+    encounter_enemy_alive: bool,
+    encounter_stand_down: bool,
+    actor_mode: i32,
+    combat_status: i32,
+    action_class: i32,
+    pursuit_is_coordinator: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionDesireResult {
+    desire: bool,
+    too_far: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionTargetWeightInputs {
+    prop_ignore: bool,
+    prop_enemy: bool,
+    prop_state: i32,
+    prop_dead: bool,
+    prop_dead_ticks: i32,
+    prop_type: i32,
+    prop_unreachable_ticks: i32,
+    prop_distance: f32,
+    prop_underwater: bool,
+    prop_vehicle_index_present: bool,
+    prop_flying: bool,
+    prop_currently_damaging_me: bool,
+    prop_line_of_sight: i32,
+    prop_shooting: bool,
+    prop_quantized_facing: i32,
+    prop_definitely_located: bool,
+    prop_player: bool,
+    prop_preferred_target: bool,
+    actor_swarm: bool,
+    actor_underwater: bool,
+    actor_has_ranged_weapon: bool,
+    actor_berserk: bool,
+    actor_target_present: bool,
+    actor_target_is_this_prop: bool,
+    actor_combat_status: i32,
+    actor_preferred_target_prop_index: i32,
+    prop_index: i32,
+    berserk_melee_leap_velocity: f32,
+    weapon_minimum_target_range: f32,
+    weapon_has_definition: bool,
+    melee_range: f32,
+    berserk_melee_range: f32,
+    combat_range_upper_bound: f32,
+    maximum_firing_range: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiPerceptionBlockageResult {
+    blockage: i32,
+    friend_direction: AiPerceptionVec3,
+}
+
+fn zero_vec3() -> AiPerceptionVec3 {
+    AiPerceptionVec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn ai_perception_combat_status_for_target(target_type: i32) -> i32 {
+    if target_type >= 0 && target_type < AI_PERCEPTION_TARGET_TYPE_COUNT {
+        AI_PERCEPTION_COMBAT_STATUS_TABLE[target_type.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn ai_perception_acknowledgement_speed(from_mode: i32, awareness: i32) -> i32 {
+    let mode_index = if from_mode < 0 { 0 } else if from_mode > 3 { 3 } else { from_mode }
+    let target_index = if awareness < 0 { 0 } else if awareness > 3 { 3 } else { awareness }
+    AI_PERCEPTION_ACKNOWLEDGEMENT_SPEEDS[mode_index.to_u64()][target_index.to_u64()]
+}
+
+pub fn ai_perception_distance_squared2d(a: AiPerceptionVec3,
+                                        b: AiPerceptionVec3) -> f32 {
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    dx * dx + dy * dy
+}
+
+pub fn ai_perception_visibility_knowledge_factor(knowledge: i32) -> f32 {
+    if knowledge == 0 { 0.4 }
+    else if knowledge == 1 { 0.6 }
+    else if knowledge == 2 { 0.8 }
+    else { 1.0 }
+}
+
+// Lighting/fog perception factor for actor_visibility_at_point.
+pub fn ai_perception_visibility_light_factor(lighting: i32, ignore_lighting: bool,
+                                             fog: f32) -> f32 {
+    let mut_factor: f32 = 1.0
+    if !ignore_lighting {
+        if lighting == AI_PERCEPTION_LIGHTING_DARK {
+            mut_factor = 0.3
+        } else if lighting == AI_PERCEPTION_LIGHTING_DIM {
+            mut_factor = 0.7
+        }
+    }
+    if fog > 0.8 {
+        mut_factor = 0.15
+    } else {
+        if fog > 0.2 {
+            mut_factor = (0.8 - fog) * mut_factor * 1.6666666
+        }
+        if mut_factor < 0.15 {
+            mut_factor = 0.15
+        }
+    }
+    mut_factor
+}
+
+// actor_get_vision_distances (peripheral cone and full-vision distances).
+pub fn ai_perception_vision_distances(maximum_vision_distance: f32,
+                                       perception_factor: f32,
+                                       horizontal_angle: f32,
+                                       definition: AiPerceptionVisionDefinition)
+    -> AiPerceptionDistances {
+    if horizontal_angle > definition.peripheral_distance {
+        return AiPerceptionDistances { full_distance: 0.0, partial_distance: 0.0 }
+    }
+    let maximum_distance = maximum_vision_distance * perception_factor
+    let peripheral_distance = perception_factor * definition.maximum_peripheral_distance
+    let minimum_full_distance = AI_PERCEPTION_FULL_DISTANCE_SCALE * maximum_distance
+    let mut_minimum_partial = AI_PERCEPTION_FULL_DISTANCE_SCALE * peripheral_distance
+    if mut_minimum_partial > AI_PERCEPTION_MINIMUM_PARTIAL_CAP {
+        mut_minimum_partial = AI_PERCEPTION_MINIMUM_PARTIAL_CAP
+    }
+    if horizontal_angle > definition.central_vision_angle {
+        return AiPerceptionDistances {
+            full_distance: mut_minimum_partial,
+            partial_distance: peripheral_distance,
+        }
+    }
+    let maximum_vision_angle = definition.maximum_vision_angle
+    let full_vision_angle = AI_PERCEPTION_FULL_ANGLE_SCALE * maximum_vision_angle
+    let partial_distance = if horizontal_angle < maximum_vision_angle {
+        maximum_distance
+    } else {
+        let denominator = definition.central_vision_angle - maximum_vision_angle
+        let interpolation = if denominator != 0.0 {
+            (horizontal_angle - maximum_vision_angle) / denominator
+        } else { 1.0 }
+        (1.0 - interpolation) * maximum_distance +
+            peripheral_distance * interpolation
+    }
+    let full_distance = if horizontal_angle < full_vision_angle {
+        minimum_full_distance
+    } else {
+        let denominator = definition.central_vision_angle - full_vision_angle
+        let interpolation = if denominator != 0.0 {
+            (horizontal_angle - full_vision_angle) / denominator
+        } else { 1.0 }
+        (1.0 - interpolation) * minimum_full_distance +
+            mut_minimum_partial * interpolation
+    }
+    AiPerceptionDistances {
+        full_distance: full_distance,
+        partial_distance: partial_distance,
+    }
+}
+
+// actor_visibility_at_point with caller-supplied facing dot products, fog and
+// distance. Result: 0 unseen, 1 partial, 2 full view at distance, 3 close full.
+pub fn ai_perception_visibility_at_point(inputs: AiPerceptionVisionInputs,
+                                          definition: AiPerceptionVisionDefinition)
+    -> i32 {
+    if inputs.line_of_sight != 0 && inputs.line_of_sight != 1 {
+        return 0
+    }
+    let mut_maximum = definition.maximum_vision_distance * inputs.perception_scale
+    if inputs.modified_vision_range > 0.0 {
+        mut_maximum = inputs.modified_vision_range
+    }
+    mut_maximum *= ai_perception_visibility_knowledge_factor(inputs.knowledge)
+    if inputs.distance_squared >= mut_maximum * mut_maximum {
+        return 0
+    }
+    let perception_factor = ai_perception_visibility_light_factor(
+        inputs.lighting, inputs.ignore_lighting, inputs.fog)
+    let visible_distance = perception_factor * mut_maximum
+    if inputs.distance_squared >= visible_distance * visible_distance {
+        return 0
+    }
+    let mut_full_distance = 0.7 * visible_distance
+    let mut_visible = visible_distance
+    if !inputs.swarm && inputs.use_maximum_distance {
+        let facing_i = inputs.aiming_facing_i
+        let facing_j = inputs.aiming_facing_j
+        let facing_k = inputs.aiming_facing_k
+        let planar = std.f32.sqrt(facing_i * facing_i + facing_j * facing_j)
+        let pitch = std.f32.atan2(facing_k, planar)
+        if pitch > AI_PERCEPTION_MAX_PITCH || pitch < AI_PERCEPTION_MIN_PITCH {
+            mut_full_distance = 0.0
+            mut_visible = 0.0
+        } else {
+            let horizontal = std.f32.abs(std.f32.atan2(facing_j, facing_i))
+            let distances = ai_perception_vision_distances(
+                mut_maximum, perception_factor, horizontal, definition)
+            mut_full_distance = distances.full_distance
+            mut_visible = distances.partial_distance
+        }
+    }
+    if inputs.line_of_sight == 0 &&
+        inputs.distance_squared < mut_full_distance * mut_full_distance {
+        if inputs.distance_squared < AI_PERCEPTION_CLOSE_RESULT_DISTANCE {
+            3
+        } else {
+            2
+        }
+    } else if inputs.distance_squared < mut_visible * mut_visible {
+        1
+    } else {
+        0
+    }
+}
+
+// actor_audibility_at_point. Encoded sound distance is caller-decoded from
+// the BSP cluster table; `encoded_distance_available` is false when the C
+// caller's structure table value had the high bit set.
+pub fn ai_perception_audibility_at_point(inputs: AiPerceptionAudibilityInputs)
+    -> AiPerceptionAudibilityResult {
+    let result = AiPerceptionAudibilityResult {
+        result: 0,
+        maximum_distance: 0.0,
+        encoded_distance: -1.0,
+        audible_distance: -1.0,
+    }
+    if inputs.source_type == 0 {
+        return result
+    }
+    let mut_maximum = inputs.hearing_distance * inputs.perception_scale
+    if inputs.body_facing_dot_direction < 0.0 {
+        mut_maximum *= 0.8
+    }
+    if inputs.actor_mode == 2 {
+        mut_maximum *= 0.7
+    } else if inputs.actor_mode == 1 {
+        mut_maximum *= 0.4
+    }
+    if inputs.source_type == 4 {
+        mut_maximum *= 0.2
+    } else if inputs.source_type == 1 {
+        mut_maximum *= 0.45
+    } else if inputs.source_type == 3 {
+        mut_maximum *= 0.7
+    }
+    if inputs.deafening {
+        mut_maximum *= 0.25
+    }
+    if inputs.line_of_sight != 0 && inputs.line_of_sight != 1 {
+        mut_maximum *= 0.7
+    }
+    let mut_result: i32 = 0
+    let mut_encoded: f32 = -1.0
+    let mut_audible: f32 = -1.0
+    if inputs.distance_squared < mut_maximum * mut_maximum &&
+        inputs.encoded_distance_available &&
+        (inputs.encoded_sound_distance & 0x80) == 0 {
+        mut_encoded = (inputs.encoded_sound_distance & 0x7f).to_f32() * 2.015748
+        let direct = std.f32.sqrt(inputs.distance_squared)
+        mut_audible = if mut_encoded * 2.0 > direct { mut_encoded * 2.0 } else { direct }
+        if mut_audible < mut_maximum {
+            if inputs.source_type >= 3 { mut_result = 3 } else { mut_result = 2 }
+        }
+    }
+    AiPerceptionAudibilityResult {
+        result: mut_result,
+        maximum_distance: mut_maximum,
+        encoded_distance: mut_encoded,
+        audible_distance: mut_audible,
+    }
+}
+
+// actor_get_perception_knowledge.
+pub fn ai_perception_knowledge(inputs: AiPerceptionPropKnowledge) -> i32 {
+    let mut_knowledge: i32 = -1
+    if inputs.acknowledged ||
+        inputs.unit_effect == AI_PERCEPTION_UNIT_EFFECT_SHOOTING ||
+        inputs.unit_effect == AI_PERCEPTION_UNIT_EFFECT_DEATH_SCREAM ||
+        (!inputs.enemy && (!inputs.dead || inputs.actor_mode >= AI_PERCEPTION_MODE_COMBAT)) {
+        mut_knowledge = AI_PERCEPTION_KNOWLEDGE_DEFINITE
+    }
+    if mut_knowledge == -1 && inputs.orphan_prop_index != -1 {
+        mut_knowledge = AI_PERCEPTION_KNOWLEDGE_SEARCHING +
+            (if inputs.orphan_definitely_located { 1 } else { 0 })
+    }
+    if mut_knowledge == -1 {
+        if inputs.actor_combat_status >= AI_PERCEPTION_COMBAT_STATUS_INVESTIGATE {
+            mut_knowledge = AI_PERCEPTION_KNOWLEDGE_SEARCHING
+        } else if inputs.actor_mode >= AI_PERCEPTION_MODE_COMBAT {
+            mut_knowledge = AI_PERCEPTION_KNOWLEDGE_GUARD
+        } else {
+            mut_knowledge = AI_PERCEPTION_KNOWLEDGE_NONCOMBAT
+        }
+    }
+    mut_knowledge
+}
+
+// actor_situation_update_target_status.
+pub fn ai_perception_target_status(inputs: AiPerceptionTargetStatusInputs)
+    -> AiPerceptionTargetStatus {
+    let mut_target_type: i32 = 0
+    let mut_clear_prop = false
+    let mut_last_visible = -1
+    let mut_outside = false
+    if inputs.state == AI_PERCEPTION_PROP_UNACKNOWLEDGED {
+        mut_clear_prop = true
+    } else if inputs.state == AI_PERCEPTION_PROP_BECOMING_ACKNOWLEDGED {
+        mut_target_type = 1
+    } else if inputs.state == AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED ||
+        inputs.state == AI_PERCEPTION_PROP_ACKNOWLEDGED {
+        if inputs.dead {
+            mut_target_type = 2
+        } else if inputs.currently_damaging_me {
+            mut_target_type = 11
+        } else if inputs.visibility_result >= 2 {
+            mut_target_type = 10
+        } else if inputs.line_of_sight_result != 0 &&
+            inputs.line_of_sight_result != 1 {
+            mut_target_type = 7
+        } else if inputs.quantized_facing <= 2 && inputs.distance < 6.0 {
+            mut_target_type = 9
+        } else {
+            mut_target_type = 8
+        }
+    } else if inputs.state == AI_PERCEPTION_PROP_INSPECTED_ORPHAN {
+        if inputs.dead {
+            mut_target_type = 2
+        } else if inputs.abandoned_search {
+            mut_target_type = 3
+        } else {
+            mut_target_type = 4
+        }
+    } else if inputs.state == AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN {
+        mut_target_type = (if inputs.definitely_located { 1 } else { 0 }) + 5
+    }
+    if inputs.state >= AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED &&
+        inputs.state <= AI_PERCEPTION_PROP_ACKNOWLEDGED {
+        mut_outside = !inputs.dead
+        if inputs.visibility_result > 0 {
+            mut_last_visible = inputs.last_visible_time
+        }
+    } else {
+        mut_outside = (inputs.active_region_flags & 4) == 0
+    }
+    AiPerceptionTargetStatus {
+        target_type: mut_target_type,
+        target_outside_active_area: mut_outside,
+        target_last_visible_time: mut_last_visible,
+        clear_target_prop: mut_clear_prop,
+    }
+}
+
+// actor_situation_combat_status_update.
+pub fn ai_perception_combat_status_update(state: AiPerceptionCombatState,
+                                           suspicious_status: i32,
+                                           suspicious_timer: i32,
+                                           artificial_status: i32)
+    -> AiPerceptionCombatState {
+    let mut_state = state
+    // state.suspicion_* are the accumulated values; suspicious_* carry stimuli.
+    if suspicious_status > AI_PERCEPTION_COMBAT_STATUS_NONE {
+        if mut_state.suspicion_combat_status < suspicious_status {
+            mut_state.suspicion_combat_status = suspicious_status
+            mut_state.suspicion_timer = suspicious_timer
+        } else if mut_state.suspicion_combat_status == suspicious_status {
+            if suspicious_timer > mut_state.suspicion_timer {
+                mut_state.suspicion_timer = suspicious_timer
+            }
+        }
+    }
+    let artificial = if artificial_status > 0 { artificial_status } else { mut_state.artificial_combat_status }
+    let target_status = ai_perception_combat_status_for_target(mut_state.target_type)
+    let mut_combat = mut_state.suspicion_combat_status
+    if artificial > mut_combat { mut_combat = artificial }
+    if target_status > mut_combat { mut_combat = target_status }
+    mut_state.combat_status = mut_combat
+    mut_state.artificial_combat_status = artificial
+    if mut_state.combat_status > mut_state.suspicion_combat_status {
+        mut_state.suspicion_combat_status = AI_PERCEPTION_COMBAT_STATUS_NONE
+    }
+    if mut_state.mode < AI_PERCEPTION_MODE_COMBAT {
+        mut_state.combat_mode_timer = 0
+    } else {
+        mut_state.combat_mode_timer += 1
+    }
+    if mut_state.combat_status == AI_PERCEPTION_COMBAT_STATUS_NONE {
+        mut_state.in_combat_timer = 0
+    } else {
+        mut_state.in_combat_timer += 1
+    }
+    if mut_state.combat_status >= AI_PERCEPTION_COMBAT_STATUS_CERTAIN {
+        mut_state.certain_combat_timer += 1
+        mut_state.uncertain_combat_timer = 0
+    } else {
+        mut_state.certain_combat_timer = 0
+        if mut_state.uncertain_combat_timer != -1 {
+            mut_state.uncertain_combat_timer += 1
+        }
+    }
+    if mut_state.combat_status >= AI_PERCEPTION_COMBAT_STATUS_VISIBLE {
+        mut_state.had_visible_enemy = true
+    }
+    mut_state
+}
+
+// actor_perception_desire_prop.
+pub fn ai_perception_desire_prop(inputs: AiPerceptionDesireInputs)
+    -> AiPerceptionDesireResult {
+    let mut_desire = false
+    let mut_too_far = false
+    if (!inputs.enemy || inputs.dead) &&
+        inputs.desired_target_state >= AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN &&
+        inputs.desired_target_state <= AI_PERCEPTION_PROP_INSPECTED_ORPHAN {
+        mut_desire = false
+    } else if inputs.player {
+        mut_desire = true
+    } else if inputs.related_actor_present &&
+        (!inputs.related_actor_active || inputs.related_actor_dormant) {
+        mut_desire = false
+    } else if inputs.desired_target_state == -1 &&
+        (inputs.in_use || inputs.required_ticks > 0) {
+        mut_desire = true
+    } else if inputs.distance_squared > 1600.0 {
+        mut_desire = false
+    } else if inputs.dead {
+        mut_desire = true
+        if inputs.encounter_present {
+            let mut_ignore = inputs.encounter_corpse_ignore_time
+            if mut_ignore <= inputs.actor_corpse_ignore_time {
+                mut_ignore = inputs.actor_corpse_ignore_time
+            }
+            if mut_ignore != -1 &&
+                (inputs.unit_time_of_death == -1 || inputs.unit_time_of_death < mut_ignore) {
+                mut_desire = false
+            }
+            if mut_desire {
+                let inactive = !inputs.encounter_enemy_visible &&
+                    !inputs.encounter_enemy_alive && !inputs.encounter_stand_down
+                if inactive {
+                    mut_desire = inputs.distance_squared < 225.0
+                    return AiPerceptionDesireResult {
+                        desire: mut_desire, too_far: false,
+                    }
+                }
+            } else {
+                return AiPerceptionDesireResult {
+                    desire: false, too_far: false,
+                }
+            }
+        }
+        if mut_desire {
+            if inputs.suicide_radius > 0.0 {
+                mut_desire = true
+            } else if inputs.enemy && inputs.dead_ticks > 150 {
+                mut_desire = false
+            } else if inputs.action_class > AI_PERCEPTION_ACTION_CLASS_PASSIVE {
+                mut_desire = false
+            } else {
+                let mut_max_distance: f32 = 16.0
+                if !inputs.enemy && inputs.actor_mode < 3 {
+                    mut_max_distance = 64.0
+                }
+                mut_desire = inputs.distance_squared < mut_max_distance
+            }
+        }
+    } else if inputs.enemy {
+        mut_desire = true
+        mut_too_far = inputs.distance_squared > 36.0
+    } else {
+        mut_desire = inputs.distance_squared < 225.0
+        if inputs.combat_status >= 4 {
+            mut_too_far = true
+        } else if inputs.pursuit_is_coordinator {
+            mut_too_far = false
+        } else {
+            mut_too_far = inputs.distance_squared > 16.0
+        }
+    }
+    AiPerceptionDesireResult { desire: mut_desire, too_far: mut_too_far }
+}
+
+// actor_compute_prop_target_weight.
+pub fn ai_perception_target_weight(inputs: AiPerceptionTargetWeightInputs) -> f32 {
+    if inputs.prop_ignore || !inputs.prop_enemy ||
+        (inputs.prop_state >= 0 && inputs.prop_state <= 1) ||
+        (inputs.prop_dead && inputs.prop_dead_ticks >= 150) ||
+        inputs.prop_type == 15 {
+        return 0.0
+    }
+    let mut_range_weight: i32 = 0
+    let mut_knowledge_weight: i32 = 0
+    let mut_target_weight: i32 = 0
+    let mut_preferred_weight: i32 = 0
+    let mut_bonus_weight: f32 = 0.0
+    if inputs.actor_swarm || inputs.prop_unreachable_ticks > 0 {
+        mut_range_weight = 0
+    } else if !inputs.actor_has_ranged_weapon {
+        let maximum_range = if inputs.actor_berserk {
+            inputs.melee_range
+        } else {
+            inputs.berserk_melee_range
+        }
+        if inputs.prop_distance < 2.0 && inputs.prop_state != AI_PERCEPTION_PROP_INSPECTED_ORPHAN {
+            mut_range_weight = 5
+        } else if inputs.prop_vehicle_index_present {
+            mut_range_weight = 0
+        } else if inputs.prop_flying && inputs.berserk_melee_leap_velocity == 0.0 {
+            mut_range_weight = 0
+        } else if inputs.prop_underwater != inputs.actor_underwater {
+            mut_range_weight = 1
+        } else if inputs.prop_distance < maximum_range {
+            mut_range_weight = 3
+        } else {
+            mut_range_weight = 2
+        }
+    } else {
+        if inputs.weapon_has_definition &&
+            inputs.prop_distance < inputs.weapon_minimum_target_range {
+            mut_range_weight = 2
+        } else if inputs.prop_underwater != inputs.actor_underwater {
+            mut_range_weight = 2
+        } else if inputs.prop_distance < 2.0 &&
+            inputs.prop_state != AI_PERCEPTION_PROP_INSPECTED_ORPHAN {
+            mut_range_weight = 5
+        } else if inputs.prop_distance < inputs.combat_range_upper_bound {
+            mut_range_weight = 3
+        } else if inputs.prop_distance < inputs.maximum_firing_range {
+            mut_range_weight = 2
+        } else {
+            mut_range_weight = 1
+        }
+    }
+    if inputs.prop_dead {
+        mut_knowledge_weight = 1
+    } else if !inputs.actor_swarm && inputs.prop_currently_damaging_me &&
+        inputs.prop_unreachable_ticks == 0 {
+        mut_knowledge_weight = 6
+    } else if inputs.prop_state >= AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED &&
+        inputs.prop_state <= AI_PERCEPTION_PROP_ACKNOWLEDGED {
+        if inputs.actor_swarm {
+            mut_knowledge_weight = 4
+        } else if inputs.prop_unreachable_ticks > 0 {
+            mut_knowledge_weight = 3
+        } else if inputs.prop_line_of_sight != 0 && inputs.prop_line_of_sight != 1 {
+            mut_knowledge_weight = 3
+        } else if inputs.prop_shooting && inputs.prop_quantized_facing <= 1 {
+            mut_knowledge_weight = 5
+        } else {
+            mut_knowledge_weight = 4
+        }
+    } else if inputs.prop_state >= AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN &&
+        inputs.prop_state <= AI_PERCEPTION_PROP_INSPECTED_ORPHAN {
+        if inputs.prop_definitely_located {
+            mut_knowledge_weight = 3
+        } else if inputs.prop_state == AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN {
+            mut_knowledge_weight = 2
+        } else {
+            mut_knowledge_weight = 1
+        }
+    }
+    if !inputs.actor_target_present {
+        if inputs.prop_player ||
+            inputs.prop_index == inputs.actor_preferred_target_prop_index {
+            mut_bonus_weight = 3.0
+        }
+    } else if inputs.actor_target_is_this_prop && inputs.actor_combat_status >= 3 {
+        mut_target_weight = 1
+    }
+    if inputs.prop_preferred_target {
+        mut_preferred_weight = 2
+    }
+    let weight = mut_target_weight + mut_preferred_weight +
+        (mut_knowledge_weight + mut_range_weight)
+    weight.to_f32() * 10.0 +
+        (5.0 / (inputs.prop_distance * 0.1 + 1.0) + mut_bonus_weight)
+}
+
+// actor_perception_aiming_vector_test_blockage. Source and friend positions
+// plus the normalized aiming vector; returns the blockage class and the
+// friend's offset toward the aiming line.
+pub fn ai_perception_aiming_vector_test_blockage(
+    source: AiPerceptionVec3, source_vector: AiPerceptionVec3,
+    friend: AiPerceptionVec3) -> AiPerceptionBlockageResult {
+    let mut_offset = AiPerceptionVec3 { x: 1000000.0, y: 1000000.0, z: 1000000.0 }
+    let mut_result = AiPerceptionBlockageResult {
+        blockage: 0, friend_direction: mut_offset,
+    }
+    let mut_horizontal = std.f32.sqrt(source_vector.x * source_vector.x +
+        source_vector.y * source_vector.y)
+    let planar_x: f32 = 0.0
+    let planar_y: f32 = 0.0
+    if !(0.000001 > std.f32.abs(mut_horizontal)) && mut_horizontal > 0.0 {
+        planar_x = source_vector.x / mut_horizontal
+        planar_y = source_vector.y / mut_horizontal
+    } else {
+        mut_horizontal = 0.0
+        planar_x = 0.0
+        planar_y = 0.0
+    }
+    if !(mut_horizontal > 0.0) {
+        return mut_result
+    }
+    let friend_vector = AiPerceptionVec3 {
+        x: friend.x - source.x,
+        y: friend.y - source.y,
+        z: friend.z - source.z,
+    }
+    let mut_projection = friend_vector.x * planar_x + friend_vector.y * planar_y
+    let mut_distance = std.f32.sqrt(
+        friend_vector.x * friend_vector.x + friend_vector.y * friend_vector.y) * 0.8660254
+    if !(mut_projection > mut_distance) {
+        return mut_result
+    }
+    mut_projection = -mut_projection
+    let blockage_vector = AiPerceptionVec3 {
+        x: friend_vector.x + mut_projection * source_vector.x,
+        y: friend_vector.y + mut_projection * source_vector.y,
+        z: friend_vector.z + mut_projection * source_vector.z,
+    }
+    mut_offset = AiPerceptionVec3 {
+        x: -blockage_vector.x,
+        y: -blockage_vector.y,
+        z: -blockage_vector.z,
+    }
+    mut_result.friend_direction = mut_offset
+    if blockage_vector.z > -0.5 && blockage_vector.z < 0.9 {
+        mut_result.blockage = 2
+    } else if blockage_vector.z > -0.8 && blockage_vector.z < 1.2 {
+        mut_result.blockage = 1
+    } else {
+        mut_result.blockage = 0
+        return mut_result
+    }
+    let error_squared = blockage_vector.x * blockage_vector.x +
+        blockage_vector.y * blockage_vector.y
+    if !(error_squared < 0.36) {
+        if error_squared < 1.21 {
+            mut_result.blockage = 1
+        } else {
+            mut_result.blockage = 0
+        }
+    }
+    mut_result
+}
+
+// actor_expected_acknowledgement: whether another prop near the same target
+// already stands in for this acknowledgement. `other` is one candidate
+// current prop; returns true when the C loop would set result.
+pub fn ai_perception_expected_acknowledgement(
+    prop_index: i32, prop_unit_index: i32, prop_actor_index: i32, prop_enemy: bool,
+    prop_body: AiPerceptionVec3, prop_actor_to_prop: AiPerceptionVec3,
+    current_index: i32, current_unit_index: i32, current_actor_index: i32,
+    current_enemy: bool, current_state: i32, current_body: AiPerceptionVec3,
+    current_actor_to_prop: AiPerceptionVec3) -> bool {
+    if current_index == prop_index {
+        return false
+    }
+    let same_identity = current_unit_index == prop_unit_index ||
+        current_actor_index == prop_actor_index ||
+        (prop_enemy && current_enemy &&
+            ((current_state >= AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN &&
+                current_state <= AI_PERCEPTION_PROP_INSPECTED_ORPHAN) ||
+                (current_state >= AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED &&
+                    current_state <= AI_PERCEPTION_PROP_ACKNOWLEDGED)))
+    if !same_identity {
+        return false
+    }
+    if ai_perception_distance_squared2d(current_body, prop_body) >= 6.25 {
+        return false
+    }
+    if std.f32.abs(current_body.z - prop_body.z) >= 1.5 {
+        return false
+    }
+    current_actor_to_prop.x * prop_actor_to_prop.x +
+        current_actor_to_prop.y * prop_actor_to_prop.y +
+        current_actor_to_prop.z * prop_actor_to_prop.z > 0.5
+}
+
+// actor_perception_acknowledge state clearing.
+pub fn ai_perception_acknowledge_prop_state(inputs: AiPerceptionPropKnowledge)
+    -> AiPerceptionPropKnowledge {
+    AiPerceptionPropKnowledge {
+        acknowledged: inputs.acknowledged,
+        unit_effect: inputs.unit_effect,
+        enemy: inputs.enemy,
+        dead: inputs.dead,
+        orphan_prop_index: inputs.orphan_prop_index,
+        orphan_definitely_located: inputs.orphan_definitely_located,
+        actor_mode: inputs.actor_mode,
+        actor_combat_status: inputs.actor_combat_status,
+    }
+}
+
+test "actor perception tables and knowledge" {
+    assert ai_perception_combat_status_for_target(0) == 0
+    assert ai_perception_combat_status_for_target(1) == 0
+    assert ai_perception_combat_status_for_target(4) == 2
+    assert ai_perception_combat_status_for_target(10) == 7
+    assert ai_perception_combat_status_for_target(99) == 0
+    assert ai_perception_acknowledgement_speed(0, 0) == 0
+    assert ai_perception_acknowledgement_speed(2, 2) == 3
+    assert ai_perception_acknowledgement_speed(3, 3) == 4
+    assert ai_perception_acknowledgement_speed(9, 9) == 4
+    assert ai_perception_visibility_knowledge_factor(0) == 0.4
+    assert ai_perception_visibility_knowledge_factor(3) == 1.0
+    let knowledge = AiPerceptionPropKnowledge {
+        acknowledged: true, unit_effect: 0, enemy: true, dead: false,
+        orphan_prop_index: -1, orphan_definitely_located: false,
+        actor_mode: 1, actor_combat_status: 0,
+    }
+    assert ai_perception_knowledge(knowledge) == AI_PERCEPTION_KNOWLEDGE_DEFINITE
+    let searching = AiPerceptionPropKnowledge {
+        acknowledged: false, unit_effect: 1, enemy: true, dead: false,
+        orphan_prop_index: -1, orphan_definitely_located: false,
+        actor_mode: 3, actor_combat_status: 2,
+    }
+    assert ai_perception_knowledge(searching) == AI_PERCEPTION_KNOWLEDGE_DEFINITE
+    let guard = AiPerceptionPropKnowledge {
+        acknowledged: false, unit_effect: 0, enemy: true, dead: false,
+        orphan_prop_index: -1, orphan_definitely_located: false,
+        actor_mode: 3, actor_combat_status: 0,
+    }
+    assert ai_perception_knowledge(guard) == AI_PERCEPTION_KNOWLEDGE_GUARD
+    let orphan = AiPerceptionPropKnowledge {
+        orphan_prop_index: 4, orphan_definitely_located: true, ..guard
+    }
+    assert ai_perception_knowledge(orphan) == AI_PERCEPTION_KNOWLEDGE_DEFINITE - 0
+    let noncombat = AiPerceptionPropKnowledge {
+        actor_mode: 1, ..guard
+    }
+    assert ai_perception_knowledge(noncombat) == AI_PERCEPTION_KNOWLEDGE_NONCOMBAT
+}
+
+test "actor perception vision distances and visibility" {
+    let definition = AiPerceptionVisionDefinition {
+        maximum_vision_distance: 30.0,
+        peripheral_distance: 1.4,
+        maximum_peripheral_distance: 20.0,
+        central_vision_angle: 0.6,
+        maximum_vision_angle: 1.0,
+        hearing_distance: 20.0,
+        brighter_lighting_range: false,
+    }
+    let straight = ai_perception_vision_distances(30.0, 0.5, 0.5, definition)
+    assert straight.partial_distance == 15.0
+    assert straight.full_distance == 10.5
+    let wide = ai_perception_vision_distances(30.0, 0.5, 0.8, definition)
+    assert wide.partial_distance == 10.0
+    assert wide.full_distance == 3.5
+    let peripheral = ai_perception_vision_distances(30.0, 0.5, 1.2, definition)
+    assert peripheral.partial_distance == 10.0
+    assert peripheral.full_distance == 3.5
+    let outside = ai_perception_vision_distances(30.0, 0.5, 1.5, definition)
+    assert outside.partial_distance == 0.0 && outside.full_distance == 0.0
+    let base = AiPerceptionVisionInputs {
+        distance_squared: 16.0, maximum_vision_distance: 30.0,
+        perception_scale: 1.0, knowledge: 3, lighting: 2,
+        ignore_lighting: false, fog: 0.0, line_of_sight: 0,
+        use_maximum_distance: true, swarm: false,
+        aiming_facing_i: 4.0, aiming_facing_j: 0.0, aiming_facing_k: 0.0,
+        modified_vision_range: 0.0,
+    }
+    assert ai_perception_visibility_at_point(base, definition) == 3
+    assert ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        distance_squared: 64.0, aiming_facing_i: 8.0, ..base
+    }, definition) == 2
+    let blocked_los = ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        line_of_sight: 1, ..base
+    }, definition)
+    assert blocked_los == 1
+    let dark = ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        lighting: 0, distance_squared: 70.0, ..base
+    }, definition)
+    assert dark == 1
+    let foggy = ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        fog: 1.0, distance_squared: 25.0, ..base
+    }, definition)
+    assert foggy == 0
+    let far_fog = ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        fog: 0.5, distance_squared: 144.0, ..base
+    }, definition)
+    assert far_fog == 1
+    let looking_away = ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        aiming_facing_i: -4.0, ..base
+    }, definition)
+    assert looking_away == 0
+    assert ai_perception_visibility_at_point(AiPerceptionVisionInputs {
+        line_of_sight: 2, ..base
+    }, definition) == 0
+}
+
+test "actor perception audibility attenuation" {
+    let base = AiPerceptionAudibilityInputs {
+        distance_squared: 25.0, hearing_distance: 20.0, perception_scale: 1.0,
+        actor_mode: 0, source_type: 2, body_facing_dot_direction: 1.0,
+        deafening: false, line_of_sight: 0, encoded_sound_distance: 4,
+        encoded_distance_available: true,
+    }
+    let audible = ai_perception_audibility_at_point(base)
+    assert audible.result == 2
+    assert audible.maximum_distance == 20.0
+    assert std.f32.abs(audible.encoded_distance - 8.062992) < 0.001
+    assert audible.audible_distance > audible.encoded_distance
+    let source_type = ai_perception_audibility_at_point(AiPerceptionAudibilityInputs {
+        source_type: 3, encoded_sound_distance: 1, ..base
+    })
+    assert source_type.result == 3
+    let deaf = ai_perception_audibility_at_point(AiPerceptionAudibilityInputs {
+        deafening: true, ..base
+    })
+    assert deaf.maximum_distance == 5.0
+    assert deaf.result == 0
+    let silent = ai_perception_audibility_at_point(AiPerceptionAudibilityInputs {
+        source_type: 0, ..base
+    })
+    assert silent.result == 0
+    let high_bit = ai_perception_audibility_at_point(AiPerceptionAudibilityInputs {
+        encoded_sound_distance: 132, encoded_distance_available: true, ..base
+    })
+    assert high_bit.result == 0
+    let mode_guard = ai_perception_audibility_at_point(AiPerceptionAudibilityInputs {
+        actor_mode: 1, ..base
+    })
+    assert mode_guard.maximum_distance == 8.0
+}
+
+test "actor perception target status and combat status" {
+    let status = ai_perception_target_status(AiPerceptionTargetStatusInputs {
+        state: AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED, dead: false,
+        currently_damaging_me: false, visibility_result: 2,
+        line_of_sight_result: 0, quantized_facing: 3, distance: 10.0,
+        abandoned_search: false, definitely_located: false,
+        last_visible_time: 55, active_region_flags: 0,
+    })
+    assert status.target_type == 10
+    assert status.target_outside_active_area
+    assert status.target_last_visible_time == 55
+    let dead = ai_perception_target_status(AiPerceptionTargetStatusInputs {
+        dead: true, ..AiPerceptionTargetStatusInputs {
+            state: AI_PERCEPTION_PROP_INSPECTED_ORPHAN, dead: false,
+            currently_damaging_me: false, visibility_result: 0,
+            line_of_sight_result: 0, quantized_facing: 3, distance: 10.0,
+            abandoned_search: false, definitely_located: false,
+            last_visible_time: -1, active_region_flags: 0,
+        }
+    })
+    assert dead.target_type == 2
+    let clear = ai_perception_target_status(AiPerceptionTargetStatusInputs {
+        state: AI_PERCEPTION_PROP_UNACKNOWLEDGED, dead: false,
+        currently_damaging_me: false, visibility_result: 0,
+        line_of_sight_result: 0, quantized_facing: 3, distance: 10.0,
+        abandoned_search: false, definitely_located: false,
+        last_visible_time: -1, active_region_flags: 4,
+    })
+    assert clear.clear_target_prop
+    assert !clear.target_outside_active_area
+    let combat = AiPerceptionCombatState {
+        mode: 3, target_type: 10, suspicion_combat_status: 0,
+        suspicion_timer: 0, artificial_combat_status: 0, combat_status: 0,
+        combat_mode_timer: 0, in_combat_timer: 0, certain_combat_timer: 0,
+        uncertain_combat_timer: 0, had_visible_enemy: false,
+    }
+    let next = ai_perception_combat_status_update(combat, 2, 5, 0)
+    assert next.combat_status == 7
+    assert next.had_visible_enemy
+    assert next.in_combat_timer == 1
+    assert next.certain_combat_timer == 1
+    assert next.combat_mode_timer == 1
+    let suspicious = ai_perception_combat_status_update(
+        AiPerceptionCombatState { target_type: 0, ..combat }, 3, 10, 0)
+    assert suspicious.combat_status == 3
+    assert suspicious.suspicion_timer == 10
+}
+
+test "actor perception desire, weight and aim blockage" {
+    let desire_base = AiPerceptionDesireInputs {
+        desired_target_state: 3, player: false, enemy: true, dead: false,
+        dead_ticks: 0, in_use: false, required_ticks: 0, suicide_radius: 0.0,
+        distance_squared: 100.0, related_actor_present: false,
+        related_actor_active: true, related_actor_dormant: false,
+        encounter_present: false, encounter_corpse_ignore_time: -1,
+        actor_corpse_ignore_time: -1, unit_time_of_death: -1,
+        encounter_enemy_visible: false, encounter_enemy_alive: false,
+        encounter_stand_down: false, actor_mode: 3, combat_status: 0,
+        action_class: 1, pursuit_is_coordinator: false,
+    }
+    let enemy = ai_perception_desire_prop(desire_base)
+    assert enemy.desire && enemy.too_far
+    let close = ai_perception_desire_prop(AiPerceptionDesireInputs {
+        distance_squared: 25.0, ..desire_base
+    })
+    assert close.desire && !close.too_far
+    let far = ai_perception_desire_prop(AiPerceptionDesireInputs {
+        distance_squared: 2000.0, ..desire_base
+    })
+    assert !far.desire
+    let dead_base = AiPerceptionDesireInputs {
+        dead: true, distance_squared: 9.0, action_class: 1, ..desire_base
+    }
+    assert ai_perception_desire_prop(dead_base).desire
+    let dead_old = ai_perception_desire_prop(AiPerceptionDesireInputs {
+        dead_ticks: 151, ..dead_base
+    })
+    assert !dead_old.desire
+    let dead_active = ai_perception_desire_prop(AiPerceptionDesireInputs {
+        dead_ticks: 10, action_class: 4, ..dead_base
+    })
+    assert !dead_active.desire
+    let orphan = ai_perception_desire_prop(AiPerceptionDesireInputs {
+        dead: true, desired_target_state: 4, ..dead_base
+    })
+    assert !orphan.desire
+
+    let weight_base = AiPerceptionTargetWeightInputs {
+        prop_ignore: false, prop_enemy: true, prop_state: 3, prop_dead: false,
+        prop_dead_ticks: 0, prop_type: 0, prop_unreachable_ticks: 0,
+        prop_distance: 10.0, prop_underwater: false,
+        prop_vehicle_index_present: false, prop_flying: false,
+        prop_currently_damaging_me: false, prop_line_of_sight: 0,
+        prop_shooting: false, prop_quantized_facing: 5,
+        prop_definitely_located: false, prop_player: false,
+        prop_preferred_target: false, actor_swarm: false,
+        actor_underwater: false, actor_has_ranged_weapon: true,
+        actor_berserk: false, actor_target_present: false,
+        actor_target_is_this_prop: false, actor_combat_status: 0,
+        actor_preferred_target_prop_index: -1, prop_index: 4,
+        berserk_melee_leap_velocity: 0.0, weapon_minimum_target_range: 3.0,
+        weapon_has_definition: true, melee_range: 2.0,
+        berserk_melee_range: 3.0, combat_range_upper_bound: 15.0,
+        maximum_firing_range: 30.0,
+    }
+    let weight = ai_perception_target_weight(weight_base)
+    // knowledge 4 + range 3 = 7 -> 70 + 5/2 = 72.5
+    assert std.f32.abs(weight - 72.5) < 0.001
+    assert ai_perception_target_weight(AiPerceptionTargetWeightInputs {
+        prop_ignore: true, ..weight_base
+    }) == 0.0
+    let damaging = ai_perception_target_weight(AiPerceptionTargetWeightInputs {
+        prop_currently_damaging_me: true, ..weight_base
+    })
+    assert std.f32.abs(damaging - 92.5) < 0.001
+    let player_bonus = ai_perception_target_weight(AiPerceptionTargetWeightInputs {
+        prop_player: true, ..weight_base
+    })
+    assert std.f32.abs(player_bonus - 75.5) < 0.001
+    let close_range = ai_perception_target_weight(AiPerceptionTargetWeightInputs {
+        prop_distance: 1.0, ..weight_base
+    })
+    // weapon minimum-target-range forces range weight 2; knowledge 4.
+    assert std.f32.abs(close_range - (60.0 + 5.0 / 1.1)) < 0.001
+
+    let source = AiPerceptionVec3 { x: 0.0, y: 0.0, z: 0.0 }
+    let firing = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
+    let friend_front = AiPerceptionVec3 { x: 3.0, y: 0.5, z: 0.0 }
+    let blocked = ai_perception_aiming_vector_test_blockage(
+        source, firing, friend_front)
+    assert blocked.blockage >= 1
+    let friend_lateral = AiPerceptionVec3 { x: 3.0, y: 2.0, z: 0.0 }
+    let unblocked = ai_perception_aiming_vector_test_blockage(
+        source, firing, friend_lateral)
+    assert unblocked.blockage == 0
+    let behind = AiPerceptionVec3 { x: -3.0, y: 0.0, z: 0.0 }
+    assert ai_perception_aiming_vector_test_blockage(
+        source, firing, behind).blockage == 0
+}
+
+// actor_compute_prop_unopposable.
+pub fn ai_perception_prop_unopposable(enemy: bool, dead: bool, state: i32,
+                                      unreachable_ticks: i32,
+                                      is_target_or_not_searching: bool,
+                                      vehicle_gunner: bool,
+                                      dangerous_vehicle_driver: bool,
+                                      actor_flying: bool,
+                                      vehicle_passenger: bool,
+                                      prop_type: i32) -> bool {
+    if !(state >= 2 && state <= 3 && enemy && !dead) { return false }
+    if unreachable_ticks != 0 && is_target_or_not_searching { return true }
+    if (vehicle_gunner || dangerous_vehicle_driver) &&
+        !actor_flying && !vehicle_passenger { return true }
+    prop_type == 15
+}
+
+// actor_perception_find_killer_prop / recent damaging prop candidate rule.
+pub fn ai_perception_recent_damage_candidate(acknowledged: bool,
+                                             enemy_or_not_enemies_only: bool,
+                                             damage_time: i32,
+                                             best_time: i32) -> bool {
+    acknowledged && enemy_or_not_enemies_only && damage_time > best_time
+}
+
+// actor_perception_abandoned_search prop state transition.
+pub fn ai_perception_abandoned_search_state(prop_state: i32) -> i32 {
+    if prop_state == AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN {
+        AI_PERCEPTION_PROP_INSPECTED_ORPHAN
+    } else {
+        prop_state
+    }
+}
+
+// actor_perception_tried_to_uncover/search notification condition.
+pub fn ai_perception_target_updated(prop_present: bool,
+                                    prop_is_target: bool) -> bool {
+    prop_present && prop_is_target
+}
+
+test "actor perception expected acknowledgement and spacing" {
+    let prop_body = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
+    let prop_dir = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
+    assert ai_perception_expected_acknowledgement(
+        1, 10, -1, true, prop_body, prop_dir,
+        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
+    assert !ai_perception_expected_acknowledgement(
+        1, 10, -1, true, prop_body, prop_dir,
+        2, 11, 3, false, 0, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
+    assert !ai_perception_expected_acknowledgement(
+        1, 10, -1, true, prop_body, prop_dir,
+        2, 10, -1, true, 3, AiPerceptionVec3 { x: 4.0, y: 0.0, z: 0.0 }, prop_dir)
+    assert !ai_perception_expected_acknowledgement(
+        1, 10, -1, true, prop_body, prop_dir,
+        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.0, y: 0.0, z: 2.0 }, prop_dir)
+    assert !ai_perception_expected_acknowledgement(
+        1, 10, -1, true, prop_body, prop_dir,
+        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 },
+        AiPerceptionVec3 { x: -1.0, y: 0.0, z: 0.0 })
+    assert ai_perception_distance_squared2d(
+        AiPerceptionVec3 { x: 0.0, y: 0.0, z: 5.0 },
+        AiPerceptionVec3 { x: 3.0, y: 4.0, z: 0.0 }) == 25.0
+}
+
+test "actor perception unopposable damage and abandoned search policy" {
+    assert ai_perception_prop_unopposable(true, false, 3, 5, true,
+        false, false, false, false, 0)
+    assert !ai_perception_prop_unopposable(true, false, 3, 5, false,
+        false, false, false, false, 0)
+    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
+        true, false, false, false, 0)
+    assert !ai_perception_prop_unopposable(true, false, 2, 0, false,
+        true, false, true, false, 0)
+    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
+        false, false, false, false, 15)
+    assert !ai_perception_prop_unopposable(false, false, 2, 5, true,
+        true, true, false, false, 15)
+    assert !ai_perception_prop_unopposable(true, true, 2, 5, true,
+        true, true, false, false, 15)
+    assert ai_perception_recent_damage_candidate(true, true, 5, 4)
+    assert !ai_perception_recent_damage_candidate(true, true, 5, 5)
+    assert !ai_perception_recent_damage_candidate(false, true, 5, 4)
+    assert !ai_perception_recent_damage_candidate(true, false, 5, 4)
+    assert ai_perception_abandoned_search_state(4) == 5
+    assert ai_perception_abandoned_search_state(3) == 3
+    assert ai_perception_target_updated(true, true)
+    assert !ai_perception_target_updated(true, false)
+    assert !ai_perception_target_updated(false, true)
+}

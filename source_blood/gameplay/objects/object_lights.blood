@@ -1,0 +1,544 @@
+namespace chupa.halo
+
+// Object light policy (port of source/objects/object_lights.c).
+// Light datum storage, tag lookups, rendering submission, structure
+// partitions and engine gameplay callbacks remain adapter boundaries.
+
+pub const LIGHTS_MAX_CLUSTERS: u32 = 512
+pub const LIGHTS_MAX_RENDERED: u32 = 128
+pub const LIGHTS_PI: f32 = 3.14159265
+pub const LIGHTS_FIRST_PERSON_MARKER_FLAG: u32 = 128
+
+// Point light definition flags.
+pub const LIGHT_DEF_DYNAMIC: u32 = 1
+pub const LIGHT_DEF_NO_SPECULAR: u32 = 2
+pub const LIGHT_DEF_DONT_LIGHT_OWN_OBJECT: u32 = 4
+pub const LIGHT_DEF_SUPERSIZE_IN_FIRST_PERSON: u32 = 8
+pub const LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT: u32 = 16
+pub const LIGHT_DEF_DONT_FADE_ACTIVE_CAMOUFLAGE: u32 = 32
+
+// Point light datum flags.
+pub const POINT_LIGHT_DYNAMIC: u32 = 1
+pub const POINT_LIGHT_CONNECTS_TO_MAP: u32 = 2
+pub const POINT_LIGHT_CONNECTED_TO_MAP: u32 = 4
+pub const POINT_LIGHT_ATTACHED_TO_FIRST_PERSON_WEAPON: u32 = 8
+pub const POINT_LIGHT_PORT_GLOW: u32 = 16
+pub const POINT_LIGHT_PORT_DARK: u32 = 32
+
+// Object function modes read by flashlight detection.
+pub const LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER: i16 = 5
+
+@repr(C) @derive(Copy)
+pub struct LightRgb {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightSphere {
+    position: CameraPoint3,
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightFunctionDefinition {
+    scale_period_by_function_index: i16,
+    scale_function_by_function_index: i16,
+    add_function_index: i16,
+    scale_result_by_function_index: i16,
+}
+
+pub fn light_rgb_new(red: f32, green: f32, blue: f32) -> LightRgb {
+    LightRgb { red: red, green: green, blue: blue }
+}
+
+pub fn light_sphere_empty() -> LightSphere {
+    LightSphere { position: cam_zero_point(), radius: 0.0 }
+}
+
+pub fn lights_should_render(render_lights: bool,
+                            allow_dynamic_lighting: bool) -> bool {
+    render_lights && allow_dynamic_lighting
+}
+
+pub fn light_drawn_axes_valid(forward: CameraVector3,
+                              up: CameraVector3) -> bool {
+    if !std.f32.is_finite(forward.i) || !std.f32.is_finite(forward.j) ||
+        !std.f32.is_finite(forward.k) || !std.f32.is_finite(up.i) ||
+        !std.f32.is_finite(up.j) || !std.f32.is_finite(up.k) {
+        return false
+    }
+    let forward_squared = cam_vec_magnitude_squared(forward)
+    let up_squared = cam_vec_magnitude_squared(up)
+    let dot = cam_vec_dot(forward, up)
+    forward_squared > 0.25 && forward_squared < 4.0 &&
+        up_squared > 0.25 && up_squared < 4.0 &&
+        dot * dot < 0.25 * forward_squared * up_squared
+}
+
+pub fn light_attenuation(radius: f32, distance: f32) -> f32 {
+    if !(radius > 0.0) { return 0.0 }
+    1.0 - (distance * distance) / (radius * radius)
+}
+
+pub fn light_shade_scalar(scalar0: f32, scalar1: f32, scalar2: f32,
+                          b: f32, c: f32) -> f32 {
+    (scalar1 - scalar0) * b + (scalar2 - scalar0) * c + scalar0
+}
+
+pub fn light_shade_vector3d(vertex0: CameraVector3,
+                            vertex1: CameraVector3,
+                            vertex2: CameraVector3, b: f32, c: f32)
+    -> CameraVector3 {
+    CameraVector3 {
+        i: light_shade_scalar(vertex0.i, vertex1.i, vertex2.i, b, c),
+        j: light_shade_scalar(vertex0.j, vertex1.j, vertex2.j, b, c),
+        k: light_shade_scalar(vertex0.k, vertex1.k, vertex2.k, b, c),
+    }
+}
+
+// Brighten a color by fraction: black becomes grey at the fraction, bright
+// colors are scaled to keep the maximum at most 1 and at least fraction.
+pub fn light_brighten_rgb(color: LightRgb, fraction: f32) -> LightRgb {
+    let maximum = cam_max(color.red, cam_max(color.green, color.blue))
+    let mut_scale = fraction + 1.0
+    let scaled_maximum = mut_scale * maximum
+    if !(maximum > 0.0) {
+        return LightRgb { red: fraction, green: fraction, blue: fraction }
+    }
+    if scaled_maximum > 1.0 {
+        mut_scale = 1.0 / maximum
+    } else if scaled_maximum < fraction {
+        mut_scale = fraction / maximum
+    }
+    LightRgb {
+        red: color.red * mut_scale,
+        green: color.green * mut_scale,
+        blue: color.blue * mut_scale,
+    }
+}
+
+// light_port_transition_fraction: elapsed/duration, with zero duration
+// treated as complete rather than dividing zero by zero.
+pub fn light_transition_fraction(elapsed: f32, duration: f32) -> f32 {
+    if duration > 0.0 {
+        let mut_elapsed = if elapsed > 0.0 { elapsed } else { 0.0 }
+        mut_elapsed / duration
+    } else { 1.0 }
+}
+
+// light_port_dark: a light with an object function that reads zero and a
+// black lower bound/transparent alpha is dark and left out of clusters.
+pub fn light_is_dark(parent_light_index: i32, object_index: i32,
+                     function_index: i32, connects_to_map: bool,
+                     lower_red: f32, lower_green: f32, lower_blue: f32,
+                     lower_alpha: f32, upper_alpha: f32,
+                     function_value: f32) -> bool {
+    if parent_light_index != -1 || object_index == -1 || function_index == -1 ||
+        !connects_to_map {
+        return false
+    }
+    if lower_red != 0.0 || lower_green != 0.0 || lower_blue != 0.0 ||
+        lower_alpha > 0.0001 || upper_alpha > 0.0001 {
+        return false
+    }
+    function_value == 0.0
+}
+
+// light_function_reads_integrated_light: follows outgoing function
+// references up to depth 2 to see if any source mode is the integrated
+// light mode. References 1..4 name incoming function modes; 5..8 recurse.
+pub fn light_function_reads_integrated_light(
+    functions: [LightFunctionDefinition], function_modes: [i16],
+    integrated_light_mode: i16, function_index: i16, depth: i16) -> bool {
+    if function_index < 0 ||
+        function_index.to_u64() >= functions.len() ||
+        function_index >= 4 || depth > 2 {
+        return false
+    }
+    let definition = functions[function_index.to_u64()]
+    let references: [i16; 4] = [
+        definition.scale_period_by_function_index,
+        definition.scale_function_by_function_index,
+        definition.add_function_index,
+        definition.scale_result_by_function_index,
+    ]
+    let index: u64 = 0
+    while index < 4 {
+        let value = references[index]
+        if value >= 1 && value <= 4 {
+            let mode_index = (value - 1).to_u64()
+            if mode_index < function_modes.len() &&
+                function_modes[mode_index] == integrated_light_mode {
+                return true
+            }
+        } else if value > 4 &&
+            light_function_reads_integrated_light(functions, function_modes,
+                integrated_light_mode, value - 5, depth + 1) {
+            return true
+        }
+        index += 1
+    }
+    false
+}
+
+// light_compute_bounding_sphere: computes the light's bounding sphere for
+// diffuse/specular/lens-flare passes. `effect_radius` is 0 when no Light
+// effect override applies; otherwise it replaces the maximum radius.
+pub fn light_compute_bounding_sphere(
+    light_position: CameraPoint3, light_forward: CameraVector3,
+    light_radius: f32, light_flags: u32, intensity_scale: f32,
+    definition_flags: u32, definition_radius: f32,
+    radius_modifier_upper_bound: f32, specular_radius_multiplier: f32,
+    lens_flare_radius: f32, cutoff_angle: f32,
+    runtime_cosine_cutoff_angle: f32, runtime_sine_cutoff_angle: f32,
+    maximum: bool, specular: bool, lens_flare_only: bool,
+    effect_radius: f32) -> LightSphere {
+    let mut_radius = if maximum {
+        radius_modifier_upper_bound * definition_radius
+    } else { light_radius }
+    if maximum && (light_flags & POINT_LIGHT_PORT_GLOW) != 0 &&
+        mut_radius < intensity_scale {
+        mut_radius = intensity_scale
+    }
+    if maximum && effect_radius > 0.0 {
+        mut_radius = effect_radius
+    }
+    if (definition_flags & LIGHT_DEF_NO_SPECULAR) == 0 &&
+        (specular || maximum) {
+        mut_radius *= specular_radius_multiplier
+    }
+    let result = light_sphere_empty()
+    if lens_flare_only && mut_radius < lens_flare_radius {
+        result.position = light_position
+        result.radius = lens_flare_radius
+    } else if cutoff_angle < LIGHTS_PI * 0.5 {
+        if cutoff_angle < LIGHTS_PI * 0.25 {
+            let offset = if runtime_cosine_cutoff_angle != 0.0 {
+                mut_radius / runtime_cosine_cutoff_angle
+            } else { mut_radius }
+            result.radius = offset
+            result.position = CameraPoint3 {
+                x: offset * light_forward.i + light_position.x,
+                y: offset * light_forward.j + light_position.y,
+                z: offset * light_forward.k + light_position.z,
+            }
+        } else {
+            result.radius = mut_radius * runtime_sine_cutoff_angle
+            let offset = mut_radius * runtime_cosine_cutoff_angle
+            result.position = CameraPoint3 {
+                x: offset * light_forward.i + light_position.x,
+                y: offset * light_forward.j + light_position.y,
+                z: offset * light_forward.k + light_position.z,
+            }
+        }
+    } else {
+        result.position = light_position
+        result.radius = mut_radius
+    }
+    result
+}
+
+@repr(C) @derive(Copy)
+pub struct LightMarkerState {
+    marker: i32,
+    initialized: bool,
+}
+
+pub fn light_marker_state_new() -> LightMarkerState {
+    LightMarkerState { marker: 0, initialized: false }
+}
+
+pub fn light_marker_begin(mut state: LightMarkerState) -> bool {
+    if state.initialized { return false }
+    state.marker += 1
+    state.initialized = true
+    true
+}
+
+pub fn light_mark(light_marker: i32, state: LightMarkerState)
+    -> (bool, i32) {
+    let result = state.initialized && light_marker != state.marker
+    if result { return (true, state.marker) }
+    (false, light_marker)
+}
+
+pub fn light_unmarked(light_marker: i32, state: LightMarkerState)
+    -> bool {
+    state.initialized && light_marker != state.marker
+}
+
+pub fn light_marker_end(mut state: LightMarkerState) -> bool {
+    if !state.initialized { return false }
+    state.initialized = false
+    true
+}
+
+// light_is_flashlight: definition marked as first-person flashlight.
+pub fn light_is_flashlight(definition_flags: u32) -> bool {
+    (definition_flags & LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT) != 0
+}
+
+pub fn light_hidden_by_match_rule(flashlight_beams_hidden: bool,
+                                  definition_flags: u32) -> bool {
+    flashlight_beams_hidden && light_is_flashlight(definition_flags)
+}
+
+// light_port_attachment_get: attachment must exist, belong to this object,
+// have no parent light, and the object must be alive.
+pub fn light_attachment_valid(light_exists: bool, same_object: bool,
+                              parent_light_is_none: bool,
+                              object_exists: bool) -> bool {
+    light_exists && same_object && parent_light_is_none && object_exists
+}
+
+// light_port_glow_move: only unattached glow lights move; connected ones
+// are disconnected and reconnected around the move.
+pub fn light_glow_move_allowed(light_exists: bool,
+                               has_object: bool) -> (bool, bool) {
+    if !light_exists || has_object { return (false, false) }
+    (true, true)
+}
+
+// plasma_occlusion_specular_scale: out-of-range -> 1; nonpositive scale -> 1.
+pub fn light_specular_radius_scale(rasterizer_index: i32,
+                                   light_count: i32,
+                                   specular_radius_multiplier: f32) -> f32 {
+    if rasterizer_index < 0 || rasterizer_index >= light_count {
+        return 1.0
+    }
+    if specular_radius_multiplier > 0.0 { specular_radius_multiplier }
+    else { 1.0 }
+}
+
+// light_port_connect_lit: dark lights stay disconnected when smoothing is on
+// (second consecutive dark tick) and reconnect when lit.
+pub fn light_connect_lit_action(
+    connects_to_map: bool, connected_to_map: bool,
+    light_was_dark: bool, is_dark: bool,
+    smooth_functions_supported: bool) -> (bool, bool, bool) {
+    let disconnect = connects_to_map && !connected_to_map
+    let leave_out = if smooth_functions_supported {
+        is_dark && light_was_dark
+    } else { is_dark }
+    let dark_flag = is_dark
+    (disconnect, leave_out, dark_flag)
+}
+
+// light_new_unattached: returns valid when the definition index is present.
+pub fn light_new_definition_valid(definition_index: i32) -> bool {
+    definition_index != -1
+}
+
+// lights_enable state.
+pub fn lights_enabled(current_render_lights: bool,
+                      enabled: bool) -> bool {
+    let _ = current_render_lights
+    enabled
+}
+
+test "light response gates, axes and attenuation" {
+    assert lights_should_render(true, true)
+    assert !lights_should_render(false, true)
+    assert !lights_should_render(true, false)
+    assert light_drawn_axes_valid(cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert !light_drawn_axes_valid(cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0))
+    assert !light_drawn_axes_valid(cam_vector3(0.1, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert !light_drawn_axes_valid(cam_vector3(3.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert light_attenuation(10.0, 0.0) == 1.0
+    assert light_attenuation(10.0, 5.0) == 0.75
+    assert light_attenuation(10.0, 10.0) == 0.0
+    assert light_attenuation(0.0, 1.0) == 0.0
+}
+
+test "light shading interpolates triangle scalar and vector" {
+    assert light_shade_scalar(1.0, 3.0, 5.0, 0.25, 0.5) == 3.5
+    let shaded = light_shade_vector3d(
+        cam_vector3(0.0, 0.0, 0.0), cam_vector3(2.0, 0.0, 0.0),
+        cam_vector3(0.0, 4.0, 0.0), 0.5, 0.5)
+    assert shaded.i == 1.0 && shaded.j == 2.0 && shaded.k == 0.0
+}
+
+test "light brighten handles black, normal and over-bright colors" {
+    let black = light_brighten_rgb(light_rgb_new(0.0, 0.0, 0.0), 0.2)
+    assert black.red == 0.2 && black.green == 0.2 && black.blue == 0.2
+    let dim = light_brighten_rgb(light_rgb_new(0.5, 0.25, 0.0), 0.2)
+    // scale 1.2 -> maximum 0.6
+    assert std.f32.abs(dim.red - 0.6) < 0.0001
+    assert std.f32.abs(dim.green - 0.3) < 0.0001
+    let bright = light_brighten_rgb(light_rgb_new(1.0, 0.5, 0.0), 0.2)
+    // 1.2 > 1 -> scale to 1/maximum
+    assert std.f32.abs(bright.red - 1.0) < 0.0001
+    assert std.f32.abs(bright.green - 0.5) < 0.0001
+    // scaled maximum below fraction pulls up to fraction.
+    let over = light_brighten_rgb(light_rgb_new(0.0001, 0.0, 0.0), 0.5)
+    assert std.f32.abs(over.red - 0.5) < 0.0001
+}
+
+test "light transition and dark rules" {
+    assert light_transition_fraction(0.5, 1.0) == 0.5
+    assert light_transition_fraction(-1.0, 1.0) == 0.0
+    assert light_transition_fraction(0.0, 0.0) == 1.0
+    assert light_is_dark(-1, 10, 1, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert !light_is_dark(0, 10, 1, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert !light_is_dark(-1, 10, 1, false, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert !light_is_dark(-1, 10, 1, true, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0)
+    assert !light_is_dark(-1, 10, 1, true, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0)
+    assert !light_is_dark(-1, 10, 1, true, 0.0, 0.0, 0.0, 0.0, 0.1, 0.0)
+    assert !light_is_dark(-1, 10, 1, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5)
+}
+
+test "light integrated function recursion finds direct and nested modes" {
+    let functions: [LightFunctionDefinition; 4] = [
+        LightFunctionDefinition {
+            scale_period_by_function_index: 1,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 5,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 0,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 0,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+    ]
+    let modes: [i16; 4] = [LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER, 1, 2, 3]
+    assert light_function_reads_integrated_light(functions, modes,
+        LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER, 0, 0)
+    // Function 2 references outgoing function 0 (value 5) which has mode 31.
+    let nested_modes: [i16; 4] = [7, 1, 2, 3]
+    let direct: [LightFunctionDefinition; 4] = [
+        LightFunctionDefinition {
+            scale_period_by_function_index: 3,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 5,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 0,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+        LightFunctionDefinition {
+            scale_period_by_function_index: 0,
+            scale_function_by_function_index: 0,
+            add_function_index: 0,
+            scale_result_by_function_index: 0,
+        },
+    ]
+    // Function 1 references outgoing function 0 (value 5); function 0
+    // references incoming function 3 (value 3, mode index 2 = mode 2).
+    assert !light_function_reads_integrated_light(direct, nested_modes,
+        LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER, 1, 0)
+    assert light_function_reads_integrated_light(direct, nested_modes,
+        2, 1, 0)
+    // Depth beyond 2 and out-of-range indexes reject.
+    assert !light_function_reads_integrated_light(functions, modes,
+        LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER, 4, 0)
+    assert !light_function_reads_integrated_light(functions, modes,
+        LIGHTS_UNIT_FUNCTION_INTEGRATED_LIGHT_POWER, 0, 3)
+}
+
+test "light bounding sphere handles spot, lens flare and specular scaling" {
+    let position = cam_point3(1.0, 2.0, 3.0)
+    let forward = cam_vector3(0.0, 1.0, 0.0)
+    // Wide cone (>= pi/2): sphere at light position.
+    let wide = light_compute_bounding_sphere(position, forward, 5.0, 0, 2.0,
+        0, 4.0, 2.0, 1.5, 0.5, 2.0, 0.0, 0.0, true, false, false, 0.0)
+    assert std.f32.abs(wide.radius - 12.0) < 0.0001
+    assert wide.position.z == 3.0
+    // Specular radius multiplied when requested; no_specular skips it.
+    let no_spec = light_compute_bounding_sphere(position, forward, 5.0, 0,
+        2.0, LIGHT_DEF_NO_SPECULAR, 4.0, 2.0, 1.5, 0.5, 2.0, 0.0, 0.0,
+        true, true, false, 0.0)
+    assert std.f32.abs(no_spec.radius - 8.0) < 0.0001
+    // Narrow cone (< pi/4) offsets by radius / cosine.
+    let narrow = light_compute_bounding_sphere(position, forward, 5.0, 0,
+        2.0, 0, 4.0, 2.0, 1.0, 0.5, 0.5, 0.8, 0.6, true, false, false, 0.0)
+    assert std.f32.abs(narrow.radius - 10.0) < 0.0001
+    assert std.f32.abs(narrow.position.y - 12.0) < 0.0001
+    // Mid cone scales radius by sine and offset by cosine.
+    let mid = light_compute_bounding_sphere(position, forward, 5.0, 0, 2.0,
+        0, 4.0, 2.0, 1.0, 0.5, 1.0, 0.8, 0.6, true, false, false, 0.0)
+    assert std.f32.abs(mid.radius - 4.8) < 0.0001
+    assert std.f32.abs(mid.position.y - 8.4) < 0.0001
+    // Lens flare only preserves at least the lens flare radius.
+    let flare = light_compute_bounding_sphere(position, forward, 5.0, 0,
+        2.0, 0, 4.0, 2.0, 1.0, 10.0, 2.0, 0.8, 0.6, true, false, true, 0.0)
+    assert flare.radius == 10.0 && flare.position.y == 2.0
+    // Port glow maxes radius with intensity scale and effect override.
+    let glow = light_compute_bounding_sphere(position, forward, 5.0,
+        POINT_LIGHT_PORT_GLOW, 20.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0,
+        true, false, false, 0.0)
+    assert glow.radius == 20.0
+    let effect = light_compute_bounding_sphere(position, forward, 5.0,
+        0, 2.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0, true, false, false, 7.0)
+    assert effect.radius == 7.0
+}
+
+test "light markers, flashlight gating and connection policy" {
+    let markers = light_marker_state_new()
+    assert light_marker_begin(mut markers)
+    assert !light_marker_begin(mut markers)
+    assert light_mark(0, markers) == (true, 1)
+    assert light_mark(1, markers) == (false, 1)
+    assert light_unmarked(0, markers)
+    assert !light_unmarked(1, markers)
+    assert light_marker_end(mut markers)
+    assert !light_marker_end(mut markers)
+    assert light_is_flashlight(LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert !light_is_flashlight(0)
+    assert light_hidden_by_match_rule(true,
+        LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert !light_hidden_by_match_rule(false,
+        LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
+    assert light_attachment_valid(true, true, true, true)
+    assert !light_attachment_valid(false, true, true, true)
+    assert !light_attachment_valid(true, false, true, true)
+    assert !light_attachment_valid(true, true, false, true)
+    assert !light_attachment_valid(true, true, true, false)
+    assert light_glow_move_allowed(true, false) == (true, true)
+    assert light_glow_move_allowed(true, true) == (false, false)
+    assert light_glow_move_allowed(false, false) == (false, false)
+    assert light_specular_radius_scale(0, 1, 2.0) == 2.0
+    assert light_specular_radius_scale(1, 1, 2.0) == 1.0
+    assert light_specular_radius_scale(-1, 1, 2.0) == 1.0
+    assert light_specular_radius_scale(0, 1, 0.0) == 1.0
+    assert light_connect_lit_action(true, false, false, false, true) ==
+        (true, false, false)
+    assert light_connect_lit_action(true, false, true, true, true) ==
+        (true, true, true)
+    assert light_connect_lit_action(true, false, false, true, true) ==
+        (true, false, true)
+    assert light_connect_lit_action(true, false, false, true, false) ==
+        (true, true, true)
+    assert light_new_definition_valid(3)
+    assert !light_new_definition_valid(-1)
+    assert lights_enabled(false, true)
+    assert !lights_enabled(true, false)
+}

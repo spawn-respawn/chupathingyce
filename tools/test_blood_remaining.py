@@ -72,15 +72,15 @@ class BloodRemainingTest(unittest.TestCase):
             'tools/tests/world_checkpoint_test.c',
             'tools/tests/pilot/world_checkpoint.c',
             'tools/tests/pilot/object_store.c',
-            'games/halo/state/simulation_pools.c',
+            'source/game/state/simulation_pools.c',
         ], [ARCHIVE])
         self.run_test(binary)
 
     def test_media_parser_through_blood(self):
         binary = self.build('modern-media', [
             'tools/tests/modern_media_test.c',
-            'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c',
+            'port/linux/game/modern_media.c',
+            'port/linux/game/media_catalog.c',
         ], [ARCHIVE], includes=('-Iengine', '-I.'))
         self.run_test(binary)
 
@@ -173,8 +173,8 @@ bool chupa_host_glb_ktx2_decode(uint64_t t, uint32_t i, const unsigned char *b, 
 ''')
         binary = self.build('sample-catalog', [
             'tools/tests/sample_catalog_test.c',
-            'games/halo/assets/media/v5/sample_catalog.c',
-            'games/halo/assets/media/media_catalog.c',
+            'port/linux/game/v5/sample_catalog.c',
+            'port/linux/game/media_catalog.c',
             'engine/assets/asset_source.c',
             stub,
         ], [SHELL], includes=('-Iengine', '-I.', '-DCHUPA_BLOOD_SAMPLES=1'))

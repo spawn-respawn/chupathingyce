@@ -1,0 +1,923 @@
+namespace chupa.halo
+
+// Render object placement/frustum policy (port of
+// source/render/render_objects.c core visibility/instance state).
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectState {
+    initialized: u8,
+    pad: [u8; 3],
+    rendered_count: i32,
+    culled_count: i32,
+}
+
+pub fn render_object_state_empty() -> RenderObjectState {
+    RenderObjectState { initialized: 0, pad: [0, 0, 0], rendered_count: 0, culled_count: 0 }
+}
+
+pub fn render_object_sphere_visible(center: CameraPoint3, radius: f32,
+                                    camera: CameraPoint3, max_distance: f32) -> bool {
+    if radius < 0.0 || max_distance <= 0.0 { return false }
+    let dx = center.x - camera.x
+    let dy = center.y - camera.y
+    let dz = center.z - camera.z
+    let limit = max_distance + radius
+    dx * dx + dy * dy + dz * dz <= limit * limit
+}
+
+pub fn render_object_count_visible(objects: [CameraPoint3],
+                                   radii: [f32], camera: CameraPoint3,
+                                   max_distance: f32) -> i32 {
+    let count: i32 = 0
+    let limit = if objects.len() < radii.len() { objects.len() } else { radii.len() }
+    let i: u64 = 0
+    while i < limit {
+        if render_object_sphere_visible(objects[i], radii[i], camera, max_distance) {
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+test "render object sphere visibility counts in range" {
+    assert render_object_sphere_visible(cam_zero_point(), 1.0, cam_zero_point(), 10.0)
+    assert !render_object_sphere_visible(cam_point3(20.0, 0.0, 0.0), 1.0, cam_zero_point(), 10.0)
+    let objects: [CameraPoint3; 2] = [cam_zero_point(), cam_point3(20.0, 0.0, 0.0)]
+    let radii: [f32; 2] = [1.0, 1.0]
+    assert render_object_count_visible(objects, radii, cam_zero_point(), 10.0) == 1
+}
+
+// ---------------------------------------------------------------------------
+// render_objects.c policy port. Host boundaries (not pure Blood):
+// render_objects/render_object_shadows orchestration, object and definition
+// pool access, model/shader/widget/submission calls in render_object_list,
+// lights_prepare_for_object_static/dynamic and object_get_cached_render_lighting
+// light preparation, rasterizer_environment_shadow_begin/end and
+// structure_render_shadow submission, rasterizer_models_begin/end and
+// render_object_alone's window/depth clear, and structure_visibility_find_objects.
+// Object render-state caching, lighting interpolation, shadow volume
+// construction, rendering eligibility/filters, modifier-effect inheritance and
+// color policy are pure.
+
+pub const RENDER_OBJECT_MAXIMUM_RENDERED: i32 = 256
+pub const RENDER_OBJECT_MAXIMUM_CACHED_STATES: i32 = 256
+pub const RENDER_OBJECT_SHADOW_VOLUME_PLANES: i32 = 6
+pub const RENDER_OBJECT_MAXIMUM_RENDER_STATE_AGE: f32 = 1000.0
+pub const RENDER_OBJECT_RENDER_STATE_LARGE_INTERVAL: i32 = 3
+pub const RENDER_OBJECT_RENDER_STATE_SMALL_INTERVAL: i32 = 10
+pub const RENDER_OBJECT_RENDER_STATE_LARGE_PIXELS: f32 = 400.0
+pub const RENDER_OBJECT_RENDER_STATE_SMALL_PIXELS: f32 = 100.0
+pub const RENDER_OBJECT_SHADOW_MINIMUM_PIXELS: f32 = 30.0
+pub const RENDER_OBJECT_SHADOW_MINIMUM_DARKNESS: f32 = 0.19
+pub const RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA: f32 = 0.03
+pub const RENDER_OBJECT_LIGHTING_MAXIMUM_SHADOW_VECTOR_DELTA: f32 = 0.012
+
+// object_render.c render_model_effect_type values.
+pub const RENDER_MODEL_EFFECT_TYPE_NONE: i32 = 0
+pub const RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE: i32 = 1
+pub const RENDER_MODEL_EFFECT_TYPE_MODIFIER: i32 = 2
+
+// render_model flags.
+pub const RENDER_MODEL_SHADOW_BIT: i32 = 1
+pub const RENDER_MODEL_NO_PLANAR_FOG_BIT: i32 = 2
+
+pub const RENDER_OBJECT_MASK_SCENERY: u32 = 1 << 6
+pub const RENDER_REAL_MAXIMUM: f32 = 3.402823466e+38
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectDistantLight {
+    color: RenderRgbColor,
+    direction: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectLighting {
+    ambient_color: RenderRgbColor,
+    distant_light_count: i16,
+    pad: i16,
+    distant_lights: [RenderObjectDistantLight; 2],
+    point_light_count: i16,
+    pad1: i16,
+    point_light_indices: [i32; 2],
+    reflection_tint_color: RenderArgbaColor,
+    shadow_vector: CameraVector3,
+    shadow_color: RenderRgbColor,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectRenderState {
+    object_index: i32,
+    refresh_frame_index: i32,
+    render_scene_index: i32,
+    render_frame_index: i32,
+    lighting: RenderObjectLighting,
+    desired_lighting: RenderObjectLighting,
+    level_of_detail_pixels: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectShadowState {
+    matrix: CameraMatrix4x3,
+    color: RenderRgbColor,
+    intensity: f32,
+    center: CameraPoint3,
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectShadowVolume {
+    planes: [RenderPlane3D; 6],
+    bounds: RenderRectangle3D,
+    position: CameraPoint3,
+    radius: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectModelEffect {
+    effect_type: i32,
+    source_object_index: i32,
+    source_object_centroid: CameraPoint3,
+    intensity: f32,
+    parameter: f32,
+    has_modifier_shader: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectModifierLogState {
+    said: [i32; 32],
+    said_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderObjectShadowCastPlan {
+    cast: u8,
+    counted_shadow: u8,
+    pad: [u8; 2],
+    size_fraction: f32,
+    darkness_fraction: f32,
+}
+
+pub fn render_object_distant_light_empty() -> RenderObjectDistantLight {
+    RenderObjectDistantLight {
+        color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        direction: cam_zero_vector(),
+    }
+}
+
+pub fn render_object_lighting_empty() -> RenderObjectLighting {
+    RenderObjectLighting {
+        ambient_color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        distant_light_count: 0,
+        pad: 0,
+        distant_lights: [
+            render_object_distant_light_empty(),
+            render_object_distant_light_empty(),
+        ],
+        point_light_count: 0,
+        pad1: 0,
+        point_light_indices: [-1, -1],
+        reflection_tint_color: RenderArgbaColor {
+            alpha: 1.0, red: 0.0, green: 0.0, blue: 0.0,
+        },
+        shadow_vector: cam_zero_vector(),
+        shadow_color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+    }
+}
+
+pub fn render_object_render_state_empty() -> RenderObjectRenderState {
+    RenderObjectRenderState {
+        object_index: -1,
+        refresh_frame_index: 0,
+        render_scene_index: 0,
+        render_frame_index: 0,
+        lighting: render_object_lighting_empty(),
+        desired_lighting: render_object_lighting_empty(),
+        level_of_detail_pixels: 0.0,
+    }
+}
+
+pub fn render_object_shadow_state_empty() -> RenderObjectShadowState {
+    RenderObjectShadowState {
+        matrix: CameraMatrix4x3 {
+            scale: 1.0,
+            forward: cam_vector3(1.0, 0.0, 0.0),
+            left: cam_vector3(0.0, 1.0, 0.0),
+            up: cam_vector3(0.0, 0.0, 1.0),
+            position: cam_zero_point(),
+        },
+        color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
+        intensity: 1.0,
+        center: cam_zero_point(),
+        radius: 0.0,
+    }
+}
+
+pub fn render_object_shadow_volume_empty() -> RenderObjectShadowVolume {
+    RenderObjectShadowVolume {
+        planes: [render_plane3d_empty(); 6],
+        bounds: RenderRectangle3D {
+            x0: 0.0, y0: 0.0, z0: 0.0, x1: 0.0, y1: 0.0, z1: 0.0,
+        },
+        position: cam_zero_point(),
+        radius: 0.0,
+    }
+}
+
+pub fn render_object_model_effect_empty() -> RenderObjectModelEffect {
+    RenderObjectModelEffect {
+        effect_type: RENDER_MODEL_EFFECT_TYPE_NONE,
+        source_object_index: -1,
+        source_object_centroid: cam_zero_point(),
+        intensity: 0.0,
+        parameter: 0.0,
+        has_modifier_shader: 0,
+        pad: [0, 0, 0],
+    }
+}
+
+pub fn render_object_modifier_log_empty() -> RenderObjectModifierLogState {
+    RenderObjectModifierLogState { said: [-1; 32], said_count: 0 }
+}
+
+pub fn render_object_shadow_cast_plan_empty() -> RenderObjectShadowCastPlan {
+    RenderObjectShadowCastPlan {
+        cast: 0, counted_shadow: 0, pad: [0, 0], size_fraction: 0.0,
+        darkness_fraction: 0.0,
+    }
+}
+
+// render_object_change_colors: display.simple_colors draws every other
+// multiplayer player's biped red through its first change color.
+pub fn render_object_change_colors(
+    colors: [RenderRgbColor; 4], simple_colors: bool,
+    game_engine_running: bool, game_engine_has_teams: bool,
+    is_biped: bool, has_player: bool, is_local_player: bool)
+    -> [RenderRgbColor; 4] {
+    let apply_red = simple_colors && game_engine_running &&
+        !game_engine_has_teams && is_biped && has_player && !is_local_player
+    if !apply_red { return colors }
+    let mut_shown = colors
+    mut_shown[0] = RenderRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
+    mut_shown
+}
+
+pub fn render_object_is_biped_player(is_biped: bool, has_player: bool) -> bool {
+    is_biped && has_player
+}
+
+// render_objects cache lifecycle around the host data array.
+pub fn render_objects_initialize(mut state: RenderObjectState) {
+    state.initialized = 1
+}
+
+pub fn render_objects_initialize_for_new_map(mut state: RenderObjectState) {
+    state.initialized = 1
+    state.rendered_count = 0
+    state.culled_count = 0
+}
+
+pub fn render_objects_dispose_from_old_map(mut state: RenderObjectState) {
+    state.initialized = 0
+    state.culled_count = 0
+}
+
+pub fn render_objects_dispose(mut state: RenderObjectState) {
+    state.initialized = 0
+    state.rendered_count = 0
+    state.culled_count = 0
+}
+
+// object_is_first_person_camera: the local player's own unit in first person,
+// or the scripted camera's first-person object.
+pub fn render_object_is_first_person_camera(
+    object_index: i32, local_player_unit_index: i32,
+    director_first_person: bool, scripted_camera_first_person: bool) -> bool {
+    (local_player_unit_index == object_index && director_first_person) ||
+        scripted_camera_first_person
+}
+
+// object_get_level_of_detail_pixels: movie-star objects in cinematics never
+// cull; otherwise the sphere's projected diameter.
+pub fn render_object_level_of_detail_pixels(
+    frustum: RenderFrustum, center: CameraPoint3, radius: f32,
+    cinematic_in_progress: bool, is_movie_star: bool) -> f32 {
+    if cinematic_in_progress && is_movie_star { return RENDER_REAL_MAXIMUM }
+    render_frustum_sphere_diameter_in_pixels(frustum, center, radius)
+}
+
+// find_rendered_objects' accumulation cap and overflow report condition.
+pub fn render_object_rendered_count(collideable_count: i32,
+                                    noncollideable_count: i32,
+                                    extra_count: i32,
+                                    maximum: i32) -> i32 {
+    let mut_total = collideable_count + noncollideable_count + extra_count
+    if mut_total < 0 { 0 }
+    else if mut_total > maximum { maximum }
+    else { mut_total }
+}
+
+pub fn render_object_rendered_overflow(count: i32, maximum: i32) -> bool {
+    count == maximum
+}
+
+// Console performance-mode decoration distance filter.
+pub fn render_object_decoration_kept(is_scenery: bool,
+                                     has_collision_model: bool,
+                                     distance_squared: f32,
+                                     distance: f32) -> bool {
+    !is_scenery || has_collision_model ||
+        distance_squared < distance * distance
+}
+
+// render_tuning.object_cull_pixels filter in find_rendered_objects.
+pub fn render_object_cull_pixels_kept(cull_pixels: f32,
+                                      has_child_object: bool,
+                                      has_widget: bool,
+                                      object_type_culled: bool,
+                                      is_first_person_camera: bool,
+                                      level_of_detail_pixels: f32) -> bool {
+    has_child_object || has_widget || !object_type_culled ||
+        is_first_person_camera || level_of_detail_pixels >= cull_pixels
+}
+
+// render_object_invalid_modifier_first: the first time each modifier shader
+// index is seen returns TRUE (host logs once); beyond 32 the list repeats.
+pub fn render_object_invalid_modifier_first(
+    mut state: RenderObjectModifierLogState, shader_index: i32) -> bool {
+    let mut_index: i32 = 0
+    while mut_index < state.said_count {
+        if state.said[mut_index.to_u64()] == shader_index { return false }
+        mut_index += 1
+    }
+    if state.said_count < 32 {
+        state.said[state.said_count.to_u64()] = shader_index
+        state.said_count += 1
+    }
+    true
+}
+
+// render_object_list's parent-effect inheritance: a modifier effect is not
+// inherited by an object's children.
+pub fn render_object_effect_for_child(parent: RenderObjectModelEffect)
+    -> RenderObjectModelEffect {
+    if parent.effect_type == RENDER_MODEL_EFFECT_TYPE_MODIFIER {
+        RenderObjectModelEffect {
+            effect_type: RENDER_MODEL_EFFECT_TYPE_NONE,
+            source_object_index: -1,
+            source_object_centroid: cam_zero_point(),
+            intensity: 0.0,
+            parameter: 0.0,
+            has_modifier_shader: 0,
+            pad: [0, 0, 0],
+        }
+    } else {
+        parent
+    }
+}
+
+pub fn render_object_apply_camouflage(
+    mut effect: RenderObjectModelEffect, object_index: i32,
+    centroid: CameraPoint3, active_camouflage: f32,
+    super_amount: f32) -> RenderObjectModelEffect {
+    if active_camouflage > 0.0 {
+        effect.effect_type = RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE
+        effect.source_object_index = object_index
+        effect.source_object_centroid = centroid
+        effect.intensity = active_camouflage
+        effect.parameter = super_amount
+    }
+    effect
+}
+
+pub fn render_object_apply_self_occluding(
+    mut effect: RenderObjectModelEffect, self_occludes: bool,
+    object_index: i32, centroid: CameraPoint3)
+    -> RenderObjectModelEffect {
+    if self_occludes {
+        effect.effect_type = RENDER_MODEL_EFFECT_TYPE_MODIFIER
+        effect.source_object_index = object_index
+        effect.source_object_centroid = centroid
+    }
+    effect
+}
+
+// render_object's no_planar_fog: never fog outside the plane or off normal.
+pub fn render_object_no_planar_fog(planar_mode: i32, plane: RenderPlane3D,
+                                   centroid: CameraPoint3,
+                                   bounding_radius: f32) -> bool {
+    planar_mode != RENDER_PLANAR_FOG_MODE_NORMAL ||
+        render_camera_plane_distance(plane, centroid) > bounding_radius
+}
+
+pub fn interpolate_real_rgb_color(color: RenderRgbColor,
+                                  desired_color: RenderRgbColor,
+                                  maximum_delta: f32) -> RenderRgbColor {
+    RenderRgbColor {
+        red: color.red + cam_pin(desired_color.red - color.red,
+            -maximum_delta, maximum_delta),
+        green: color.green + cam_pin(desired_color.green - color.green,
+            -maximum_delta, maximum_delta),
+        blue: color.blue + cam_pin(desired_color.blue - color.blue,
+            -maximum_delta, maximum_delta),
+    }
+}
+
+pub fn interpolate_real_argb_color(color: RenderArgbaColor,
+                                   desired_color: RenderArgbaColor,
+                                   maximum_delta: f32) -> RenderArgbaColor {
+    RenderArgbaColor {
+        alpha: color.alpha + cam_pin(desired_color.alpha - color.alpha,
+            -maximum_delta, maximum_delta),
+        red: color.red + cam_pin(desired_color.red - color.red,
+            -maximum_delta, maximum_delta),
+        green: color.green + cam_pin(desired_color.green - color.green,
+            -maximum_delta, maximum_delta),
+        blue: color.blue + cam_pin(desired_color.blue - color.blue,
+            -maximum_delta, maximum_delta),
+    }
+}
+
+pub fn interpolate_normal(normal: CameraVector3,
+                          desired_normal: CameraVector3,
+                          maximum_delta: f32) -> CameraVector3 {
+    let mut_normal = CameraVector3 {
+        i: normal.i + cam_pin(desired_normal.i - normal.i,
+            -maximum_delta, maximum_delta),
+        j: normal.j + cam_pin(desired_normal.j - normal.j,
+            -maximum_delta, maximum_delta),
+        k: normal.k + cam_pin(desired_normal.k - normal.k,
+            -maximum_delta, maximum_delta),
+    }
+    cam_vec_normalize(mut_normal).0
+}
+
+pub fn render_object_interpolate_lighting(lighting: RenderObjectLighting,
+                                          desired: RenderObjectLighting)
+    -> RenderObjectLighting {
+    let mut_result = lighting
+    mut_result.ambient_color = interpolate_real_rgb_color(
+        lighting.ambient_color, desired.ambient_color,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.reflection_tint_color = interpolate_real_argb_color(
+        lighting.reflection_tint_color, desired.reflection_tint_color,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.distant_lights[0].color = interpolate_real_rgb_color(
+        lighting.distant_lights[0].color, desired.distant_lights[0].color,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.distant_lights[0].direction = interpolate_normal(
+        lighting.distant_lights[0].direction,
+        desired.distant_lights[0].direction,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.distant_lights[1].color = interpolate_real_rgb_color(
+        lighting.distant_lights[1].color, desired.distant_lights[1].color,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.distant_lights[1].direction = interpolate_normal(
+        lighting.distant_lights[1].direction,
+        desired.distant_lights[1].direction,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.shadow_vector = interpolate_normal(lighting.shadow_vector,
+        desired.shadow_vector,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_SHADOW_VECTOR_DELTA)
+    mut_result.shadow_color = interpolate_real_rgb_color(
+        lighting.shadow_color, desired.shadow_color,
+        RENDER_OBJECT_LIGHTING_MAXIMUM_COLOR_DELTA)
+    mut_result.point_light_count = desired.point_light_count
+    mut_result.point_light_indices = desired.point_light_indices
+    mut_result
+}
+
+// object_render_state_refresh's lighting selection: point-light copy only,
+// interpolated (when moving/machine), or full copy.
+pub fn render_object_lighting_step(current: RenderObjectLighting,
+                                   desired: RenderObjectLighting,
+                                   rebuild: bool, refresh: bool,
+                                   scene_age: i32,
+                                   object_light_interpolate: bool,
+                                   moving_or_machine: bool)
+    -> RenderObjectLighting {
+    if !rebuild && !refresh {
+        let mut_result = current
+        if scene_age > 0 {
+            mut_result.point_light_count = desired.point_light_count
+            mut_result.point_light_indices = desired.point_light_indices
+        }
+        return mut_result
+    }
+    if !rebuild && object_light_interpolate {
+        let mut_result = current
+        if moving_or_machine {
+            let interpolated = render_object_interpolate_lighting(current,
+                desired)
+            mut_result = interpolated
+        }
+        mut_result.point_light_count = desired.point_light_count
+        mut_result.point_light_indices = desired.point_light_indices
+        return mut_result
+    }
+    desired
+}
+
+// object_render_state_refresh's refresh/rebuild decision.
+pub fn render_object_refresh_decision(
+    static_lighting_recompute: bool, stubbs_object_lit_at_body: bool,
+    stubbs_mode_active: bool, level_of_detail_pixels: f32,
+    refresh_age_in: i32, render_age: i32) -> (bool, bool) {
+    let mut_refresh_age = refresh_age_in
+    if mut_refresh_age < 0 { mut_refresh_age = 1 }
+    let stubbs_lit = stubbs_mode_active && stubbs_object_lit_at_body
+    let mut_refresh = false
+    if static_lighting_recompute || stubbs_lit {
+        if level_of_detail_pixels > RENDER_OBJECT_RENDER_STATE_LARGE_PIXELS {
+            mut_refresh = mut_refresh_age > 0
+        } else if level_of_detail_pixels >
+            RENDER_OBJECT_RENDER_STATE_SMALL_PIXELS {
+            mut_refresh = mut_refresh_age >
+                RENDER_OBJECT_RENDER_STATE_LARGE_INTERVAL
+        } else {
+            mut_refresh = mut_refresh_age >
+                RENDER_OBJECT_RENDER_STATE_SMALL_INTERVAL
+        }
+    }
+    let mut_rebuild = false
+    if mut_refresh && render_age > 1 && static_lighting_recompute {
+        mut_rebuild = true
+    }
+    if mut_refresh && stubbs_lit { mut_rebuild = true }
+    (mut_refresh, mut_rebuild)
+}
+
+// object_get_cached_render_state's eviction choice: the oldest cached state
+// (negative ages count as the maximum age), or -1 when empty.
+pub fn render_object_oldest_cached_state(
+    states: [RenderObjectRenderState], scene_index: i32) -> i32 {
+    let mut_oldest_age: f32 = -RENDER_REAL_MAXIMUM
+    let mut_result: i32 = -1
+    let mut_index: u64 = 0
+    while mut_index < states.len() {
+        let mut_age = (scene_index -
+            states[mut_index].render_scene_index).to_f32()
+        if mut_age < 0.0 {
+            mut_age = RENDER_OBJECT_MAXIMUM_RENDER_STATE_AGE
+        }
+        if mut_age > mut_oldest_age {
+            mut_oldest_age = mut_age
+            mut_result = mut_index.to_i32()
+        }
+        mut_index += 1
+    }
+    mut_result
+}
+
+pub fn render_object_cached_state_matches(state: RenderObjectRenderState,
+                                          object_index: i32) -> bool {
+    state.object_index == object_index
+}
+
+// shadow_volume_plane_pair: the plane through point with normal and its
+// opposite-facing partner.
+pub fn shadow_volume_plane_pair(normal: CameraVector3,
+                                point: CameraPoint3)
+    -> (RenderPlane3D, RenderPlane3D) {
+    let d = normal.i * point.x + normal.j * point.y + normal.k * point.z
+    (RenderPlane3D { n: normal, d: d },
+     RenderPlane3D { n: cam_vec_neg(normal), d: -d })
+}
+
+// render_object_shadow_begin: shadow matrix from the object's shadow vector,
+// intensity reduced by active camouflage, and shadow color blended toward
+// white by intensity.
+pub fn render_object_shadow_begin(
+    center: CameraPoint3, radius: f32,
+    shadow_vector: CameraVector3, shadow_color: RenderRgbColor,
+    level_of_detail: f32, is_unit: bool,
+    active_camouflage: f32) -> RenderObjectShadowState {
+    let shadow_right = cam_vec_normalize(
+        render_camera_perpendicular_public(shadow_vector)).0
+    let mut_intensity = level_of_detail
+    if is_unit && active_camouflage > 0.0 {
+        mut_intensity = (1.0 - active_camouflage) * level_of_detail
+    }
+    let mut_color = RenderRgbColor {
+        red: shadow_color.red * mut_intensity + (1.0 - mut_intensity),
+        green: shadow_color.green * mut_intensity + (1.0 - mut_intensity),
+        blue: shadow_color.blue * mut_intensity + (1.0 - mut_intensity),
+    }
+    RenderObjectShadowState {
+        matrix: cam_matrix4x3_from_point_and_vectors(center, shadow_right,
+            shadow_vector),
+        color: mut_color,
+        intensity: mut_intensity,
+        center: center,
+        radius: radius,
+    }
+}
+
+pub fn render_camera_perpendicular_public(vector: CameraVector3)
+    -> CameraVector3 {
+    let i = std.f32.abs(vector.i)
+    let j = std.f32.abs(vector.j)
+    let k = std.f32.abs(vector.k)
+    if i <= j && i <= k {
+        CameraVector3 { i: 0.0, j: vector.k, k: -vector.j }
+    } else if j <= k {
+        CameraVector3 { i: -vector.k, j: 0.0, k: vector.i }
+    } else {
+        CameraVector3 { i: vector.j, j: -vector.i, k: 0.0 }
+    }
+}
+
+// render_object_shadow_end: the six shadow-volume planes and bounding box.
+pub fn render_object_shadow_end(matrix: CameraMatrix4x3,
+                                bounding_radius: f32)
+    -> RenderObjectShadowVolume {
+    let mut_planes: [RenderPlane3D; 6] = [render_plane3d_empty(); 6]
+    let top_pair = shadow_volume_plane_pair(matrix.up, matrix.position)
+    mut_planes[0] = top_pair.0
+    mut_planes[1] = top_pair.1
+    mut_planes[0].d -= bounding_radius * 0.5
+    mut_planes[1].d -= bounding_radius * 4.0
+    let forward_pair = shadow_volume_plane_pair(matrix.forward,
+        matrix.position)
+    mut_planes[2] = forward_pair.0
+    mut_planes[3] = forward_pair.1
+    mut_planes[2].d -= bounding_radius
+    mut_planes[3].d -= bounding_radius
+    let left_pair = shadow_volume_plane_pair(matrix.left, matrix.position)
+    mut_planes[4] = left_pair.0
+    mut_planes[5] = left_pair.1
+    mut_planes[4].d -= bounding_radius
+    mut_planes[5].d -= bounding_radius
+    let mut_x1 = std.f32.abs(matrix.forward.i) +
+        std.f32.abs(matrix.left.i)
+    let mut_y1 = std.f32.abs(matrix.forward.j) +
+        std.f32.abs(matrix.left.j)
+    let mut_z1 = std.f32.abs(matrix.forward.k) +
+        std.f32.abs(matrix.left.k)
+    let mut_x0 = -mut_x1
+    let mut_y0 = -mut_y1
+    let mut_z0 = -mut_z1
+    if matrix.up.i <= 0.0 { mut_x0 += matrix.up.i * 4.0 }
+    else { mut_x0 += matrix.up.i * -0.5 }
+    if matrix.up.i > 0.0 { mut_x1 += matrix.up.i * 4.0 }
+    else { mut_x1 += matrix.up.i * -0.5 }
+    if matrix.up.j <= 0.0 { mut_y0 += matrix.up.j * 4.0 }
+    else { mut_y0 += matrix.up.j * -0.5 }
+    if matrix.up.j > 0.0 { mut_y1 += matrix.up.j * 4.0 }
+    else { mut_y1 += matrix.up.j * -0.5 }
+    mut_z0 += matrix.up.k * 4.0
+    mut_z1 -= matrix.up.k * 0.5
+    mut_x0 = mut_x0 * bounding_radius + matrix.position.x
+    mut_x1 = mut_x1 * bounding_radius + matrix.position.x
+    mut_y0 = mut_y0 * bounding_radius + matrix.position.y
+    mut_y1 = mut_y1 * bounding_radius + matrix.position.y
+    mut_z0 = mut_z0 * bounding_radius + matrix.position.z
+    mut_z1 = mut_z1 * bounding_radius + matrix.position.z
+    RenderObjectShadowVolume {
+        planes: mut_planes,
+        bounds: RenderRectangle3D {
+            x0: mut_x0, y0: mut_y0, z0: mut_z0,
+            x1: mut_x1, y1: mut_y1, z1: mut_z1,
+        },
+        position: matrix.position,
+        radius: bounding_radius * 4.0,
+    }
+}
+
+// render_object's shadow eligibility.
+pub fn render_object_shadow_eligible(is_first_person_camera: bool,
+                                     is_shadowless: bool,
+                                     is_invisible: bool,
+                                     has_child_object: bool) -> bool {
+    !is_first_person_camera && !is_shadowless &&
+        (!is_invisible || has_child_object)
+}
+
+// render_object's needs_lighting test.
+pub fn render_object_needs_lighting(is_invisible: bool,
+                                    has_child_object: bool,
+                                    widgets_need_lighting: bool) -> bool {
+    !is_invisible || has_child_object || widgets_need_lighting
+}
+
+// render_object's shadow cast size/darkness fade plan.
+pub fn render_object_shadow_cast_plan(
+    level_of_detail_pixels: f32, shadow_darkness: f32,
+    shadow_pixels: f32) -> RenderObjectShadowCastPlan {
+    let mut_plan = render_object_shadow_cast_plan_empty()
+    if shadow_pixels > RENDER_OBJECT_SHADOW_MINIMUM_PIXELS &&
+        level_of_detail_pixels <= shadow_pixels {
+        if level_of_detail_pixels > RENDER_OBJECT_SHADOW_MINIMUM_PIXELS {
+            mut_plan.counted_shadow = 1
+        }
+        return mut_plan
+    }
+    if level_of_detail_pixels > shadow_pixels &&
+        shadow_darkness > RENDER_OBJECT_SHADOW_MINIMUM_DARKNESS {
+        let mut_size = (level_of_detail_pixels - shadow_pixels) *
+            0.06666667
+        let mut_dark = (shadow_darkness -
+            RENDER_OBJECT_SHADOW_MINIMUM_DARKNESS) * 9.0909081
+        mut_plan.size_fraction = cam_pin(mut_size, 0.0, 1.0)
+        mut_plan.darkness_fraction = cam_pin(mut_dark, 0.0, 1.0)
+        mut_plan.cast = 1
+    }
+    mut_plan
+}
+
+// render_object_alone's window setup: frustum bounds and frustum from the
+// supplied camera (the rasterizer window and depth clear are host side).
+pub fn render_object_alone_frustum(camera: RenderCamera)
+    -> (RenderRect2D, RenderFrustum) {
+    let bounds = render_camera_build_frustum_bounds(camera)
+    (bounds, render_camera_build_frustum(camera, bounds, true))
+}
+
+// render_objects pass order: the first-person weapon is drawn on the pass
+// that matches draw_first_person_weapon_first; the other pass processes
+// objects.
+pub fn render_object_pass_is_first_person(pass_index: i32,
+                                          draw_first_person_weapon_first: bool)
+    -> bool {
+    // first_person_pass is FALSE on the first pass and TRUE on the second.
+    let first_person_pass = pass_index != 0
+    first_person_pass != draw_first_person_weapon_first
+}
+
+test "object color policy, culling filters and modifier log" {
+    let colors: [RenderRgbColor; 4] = [
+        RenderRgbColor { red: 0.1, green: 0.2, blue: 0.3 },
+        RenderRgbColor { red: 0.2, green: 0.3, blue: 0.4 },
+        RenderRgbColor { red: 0.3, green: 0.4, blue: 0.5 },
+        RenderRgbColor { red: 0.4, green: 0.5, blue: 0.6 },
+    ]
+    let shown = render_object_change_colors(colors, true, true, false, true,
+        true, false)
+    assert shown[0].red == 1.0 && shown[0].green == 0.0 &&
+        shown[0].blue == 0.0
+    assert shown[1].red == 0.2
+    // Local player, teams, non-biped and disabled config leave colors alone.
+    assert render_object_change_colors(colors, true, true, false, true, true,
+        true)[0].red == 0.1
+    assert render_object_change_colors(colors, true, true, true, true, true,
+        false)[0].red == 0.1
+    assert render_object_change_colors(colors, true, true, false, false, true,
+        false)[0].red == 0.1
+    assert render_object_rendered_count(200, 100, 0, 256) == 256
+    assert render_object_rendered_overflow(256, 256)
+    assert !render_object_rendered_overflow(255, 256)
+    assert render_object_decoration_kept(false, false, 100000.0, 5.0)
+    assert !render_object_decoration_kept(true, false, 100000.0, 5.0)
+    assert render_object_decoration_kept(true, true, 100000.0, 5.0)
+    assert render_object_decoration_kept(true, false, 4.0, 5.0)
+    assert render_object_cull_pixels_kept(5.0, true, false, true, false, 1.0)
+    assert render_object_cull_pixels_kept(5.0, false, false, false, false,
+        1.0)
+    assert !render_object_cull_pixels_kept(5.0, false, false, true, false,
+        1.0)
+    assert render_object_cull_pixels_kept(5.0, false, false, true, false, 5.0)
+    let log = render_object_modifier_log_empty()
+    assert render_object_invalid_modifier_first(mut log, 7)
+    assert !render_object_invalid_modifier_first(mut log, 7)
+    assert render_object_invalid_modifier_first(mut log, 8)
+    assert log.said_count == 2
+}
+
+test "object effects, lighting interpolation and refresh scheduling" {
+    let parent = render_object_model_effect_empty()
+    parent.effect_type = RENDER_MODEL_EFFECT_TYPE_MODIFIER
+    parent.has_modifier_shader = 1
+    let child = render_object_effect_for_child(parent)
+    assert child.effect_type == RENDER_MODEL_EFFECT_TYPE_NONE &&
+        child.has_modifier_shader == 0
+    let plain = render_object_model_effect_empty()
+    plain.effect_type = RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE
+    plain.intensity = 0.4
+    assert render_object_effect_for_child(plain).intensity == 0.4
+    let mut_effect = render_object_model_effect_empty()
+    let camouflaged = render_object_apply_camouflage(mut mut_effect, 3,
+        cam_point3(1.0, 2.0, 3.0), 0.5, 0.25)
+    assert camouflaged.effect_type ==
+        RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE &&
+        camouflaged.source_object_index == 3 &&
+        camouflaged.intensity == 0.5 && camouflaged.parameter == 0.25
+    let self_occluded = render_object_apply_self_occluding(
+        mut camouflaged, true, 4, cam_point3(1.0, 2.0, 3.0))
+    assert self_occluded.effect_type == RENDER_MODEL_EFFECT_TYPE_MODIFIER
+    assert self_occluded.source_object_index == 4
+    assert render_object_no_planar_fog(2, render_plane3d_empty(),
+        cam_zero_point(), 1.0)
+    assert !render_object_no_planar_fog(1,
+        RenderPlane3D { n: cam_vector3(0.0, 1.0, 0.0), d: 0.0 },
+        cam_point3(0.0, 0.5, 0.0), 1.0)
+    let rgb = interpolate_real_rgb_color(
+        RenderRgbColor { red: 0.0, green: 0.5, blue: 1.0 },
+        RenderRgbColor { red: 1.0, green: 0.0, blue: 0.0 }, 0.03)
+    assert rgb.red == 0.03 && rgb.green == 0.47 && rgb.blue == 0.97
+    let argb = interpolate_real_argb_color(
+        RenderArgbaColor { alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0 },
+        RenderArgbaColor { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 },
+        0.1)
+    assert argb.alpha == 0.1 && argb.blue == 0.1
+    let normal = interpolate_normal(cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 1.0, 0.0), 0.5)
+    assert std.f32.abs(cam_vec_magnitude(normal) - 1.0) < 0.0001
+    let current = render_object_lighting_empty()
+    let desired = render_object_lighting_empty()
+    desired.point_light_count = 1
+    desired.point_light_indices = [4, -1]
+    desired.ambient_color = RenderRgbColor { red: 0.5, green: 0.0, blue: 0.0 }
+    let copied = render_object_lighting_step(current, desired, false, false,
+        1, true, true)
+    assert copied.point_light_count == 1 &&
+        copied.point_light_indices[0] == 4
+    assert copied.ambient_color.red == 0.0
+    let full = render_object_lighting_step(current, desired, true, false,
+        1, true, true)
+    assert full.ambient_color.red == 0.5
+    let (refreshed, rebuilt) = render_object_refresh_decision(true, false,
+        false, 450.0, 1, 2)
+    assert refreshed && rebuilt
+    let (slow_refresh, slow_rebuild) = render_object_refresh_decision(true,
+        false, false, 50.0, 11, 1)
+    assert slow_refresh && !slow_rebuild
+    let (no_refresh, no_rebuild) = render_object_refresh_decision(false,
+        false, false, 10.0, 100, 100)
+    assert !no_refresh && !no_rebuild
+}
+
+test "object shadow volume, cast plan and cached state eviction" {
+    let begin = render_object_shadow_begin(cam_point3(1.0, 2.0, 3.0), 1.0,
+        cam_vector3(0.0, 1.0, 0.0),
+        RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 }, 1.0, false, 0.0)
+    assert begin.color.red == 0.0 && begin.color.green == 0.0
+    assert begin.matrix.position.x == 1.0
+    // Camouflage halves shadow intensity and blends the color toward white.
+    let camouflaged = render_object_shadow_begin(cam_point3(1.0, 2.0, 3.0),
+        1.0, cam_vector3(0.0, 1.0, 0.0),
+        RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 }, 1.0, true, 0.5)
+    assert camouflaged.intensity == 0.5 && camouflaged.color.red == 0.5
+    let pair = shadow_volume_plane_pair(cam_vector3(0.0, 1.0, 0.0),
+        cam_point3(0.0, 3.0, 0.0))
+    assert pair.0.n.j == 1.0 && pair.0.d == 3.0 &&
+        pair.1.n.j == -1.0 && pair.1.d == -3.0
+    let volume = render_object_shadow_end(begin.matrix, 2.0)
+    assert volume.planes[2].d == -5.0 && volume.planes[3].d == 1.0
+    assert volume.bounds.x1 > volume.bounds.x0
+    assert volume.position.x == 1.0 && volume.radius == 8.0
+    assert render_object_shadow_eligible(false, false, false, false)
+    assert !render_object_shadow_eligible(true, false, false, false)
+    assert !render_object_shadow_eligible(false, true, false, false)
+    assert !render_object_shadow_eligible(false, false, true, false)
+    assert render_object_shadow_eligible(false, false, true, true)
+    assert render_object_needs_lighting(true, false, false) == false
+    assert render_object_needs_lighting(true, false, true)
+    let skipped = render_object_shadow_cast_plan(100.0, 0.5, 200.0)
+    assert skipped.cast == 0 && skipped.counted_shadow == 1
+    let cast = render_object_shadow_cast_plan(130.0, 0.3, 30.0)
+    assert cast.cast == 1 && cast.size_fraction > 0.0 &&
+        cast.darkness_fraction > 0.0
+    let states: [RenderObjectRenderState; 2] = [
+        render_object_render_state_empty(), render_object_render_state_empty(),
+    ]
+    states[0].object_index = 1
+    states[0].render_scene_index = 5
+    states[1].object_index = 2
+    states[1].render_scene_index = 3
+    assert render_object_oldest_cached_state(states, 6) == 1
+    assert render_object_cached_state_matches(states[0], 1)
+    // A state with a later scene index clamps to the maximum age.
+    states[1].render_scene_index = 10
+    assert render_object_oldest_cached_state(states, 6) == 1
+}
+
+test "object lifecycle, level of detail and camera helpers" {
+    let state = render_object_state_empty()
+    render_objects_initialize(mut state)
+    assert state.initialized == 1
+    render_objects_initialize_for_new_map(mut state)
+    assert state.initialized == 1
+    render_objects_dispose_from_old_map(mut state)
+    assert state.initialized == 0
+    render_objects_dispose(mut state)
+    assert state.initialized == 0
+    let camera = render_camera_empty()
+    camera.viewport_bounds = RenderCameraRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    camera.window_bounds = RenderCameraRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let frustum = render_camera_build_frustum(camera,
+        render_camera_build_frustum_bounds(camera), true)
+    let lod = render_object_level_of_detail_pixels(frustum,
+        cam_point3(10.0, 0.0, 0.0), 1.0, false, false)
+    assert lod > 0.0
+    let star = render_object_level_of_detail_pixels(frustum,
+        cam_point3(10.0, 0.0, 0.0), 1.0, true, true)
+    assert star == RENDER_REAL_MAXIMUM
+    assert render_object_is_first_person_camera(5, 5, true, false)
+    assert !render_object_is_first_person_camera(5, 5, false, false)
+    assert render_object_is_first_person_camera(5, 5, false, true)
+    assert render_object_pass_is_first_person(0, true)
+    assert !render_object_pass_is_first_person(0, false)
+    let setup = render_object_alone_frustum(camera)
+    assert setup.1.projection_valid == 1
+}

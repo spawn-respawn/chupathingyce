@@ -1,5 +1,0 @@
-namespace chupa.halo
-
-// games/halo/gameplay/objects/widgets/flag_definitions.c has no symbols and
-// flag_definitions.h declares no constants or types. Flag cloth policy lives
-// in flags.blood.

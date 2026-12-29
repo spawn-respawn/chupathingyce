@@ -1,0 +1,75 @@
+namespace chupa.halo
+
+// Unit HUD interface tag constants and element layout markers (port of
+// source/interface/unit_hud_interface_definition.c/.h). Tag lookup and block
+// storage stay host adapter boundaries; layout sizes and offsets mirror the
+// January PDB-corroborated header.
+
+pub const UNIT_HUD_INTERFACE_DEFINITION_TAG: u32 = 0x756e6869 // 0x756e6869
+
+// unit_hud_sound_state
+pub const UNIT_HUD_SHIELD_RECHARGING: i16 = 0
+pub const UNIT_HUD_SHIELD_DAMAGE: i16 = 1
+pub const UNIT_HUD_SHIELD_LOW: i16 = 2
+pub const UNIT_HUD_SHIELD_EMPTY: i16 = 3
+pub const UNIT_HUD_HEALTH_LOW: i16 = 4
+pub const UNIT_HUD_HEALTH_EMPTY: i16 = 5
+pub const UNIT_HUD_MINOR_DAMAGE: i16 = 6
+pub const UNIT_HUD_MAJOR_DAMAGE: i16 = 7
+pub const NUMBER_OF_UNIT_HUD_STATES: i16 = 8
+
+// auxilary_overlay_use_team_color_flags
+pub const UNIT_AUXILIARY_OVERLAY_USE_TEAM_COLOR_BIT: i16 = 0
+pub const NUMBER_OF_UNIT_AUXILIARY_OVERLAY_FLAGS: i16 = 1
+
+// Layout assertions from unit_hud_interface_definition.h.
+pub const UNIT_STATIC_HUD_ELEMENT_SIZE: u32 = 0x68
+pub const UNIT_METER_HUD_ELEMENT_SIZE: u32 = 0x68
+pub const UNIT_METERED_PANEL_SHIELD_EXTRAS_OFFSET: u32 = 0xD0
+pub const UNIT_METERED_PANEL_SIZE: u32 = 0xF0
+pub const UNIT_MOTION_SENSOR_PANEL_SIZE: u32 = 0xF0
+pub const UNIT_AUXILIARY_PANEL_SIZE: u32 = 0x40
+pub const UNIT_AUXILIARY_OVERLAY_TYPE_OFFSET: u32 = 0x68
+pub const UNIT_AUXILIARY_OVERLAY_FLAGS_OFFSET: u32 = 0x6A
+pub const UNIT_AUXILIARY_OVERLAY_SIZE: u32 = 0x84
+pub const UNIT_AUXILIARY_METER_PANEL_OFFSET: u32 = 0x14
+pub const UNIT_AUXILIARY_METER_SIZE: u32 = 0x144
+pub const UNIT_WARNING_SOUNDS_OFFSET: u32 = 0x3C0
+pub const UNIT_AUXILIARY_METERS_OFFSET: u32 = 0x3CC
+pub const UNIT_HUD_INTERFACE_SIZE: u32 = 0x56C
+
+pub fn unit_hud_interface_tag_matches(group_tag: u32) -> bool {
+    group_tag == UNIT_HUD_INTERFACE_DEFINITION_TAG
+}
+
+pub fn unit_hud_sound_state_valid(state: i16) -> bool {
+    state >= 0 && state < NUMBER_OF_UNIT_HUD_STATES
+}
+
+pub fn unit_hud_auxiliary_overlay_uses_team_color(flags: u16) -> bool {
+    (flags.to_u32() &
+        (1u32 << UNIT_AUXILIARY_OVERLAY_USE_TEAM_COLOR_BIT.to_u32())) != 0
+}
+
+// The minimum alpha field Chimera/MCC set in a meter's otherwise unused
+// padding; zero means the map did not set one.
+pub fn unit_hud_meter_min_alpha_effective(min_alpha: f32) -> f32 {
+    if min_alpha > 0.0 && min_alpha <= 1.0 { min_alpha } else { 0.0 }
+}
+
+test "unit hud definition constants and predicates" {
+    assert unit_hud_interface_tag_matches(0x756e6869)
+    assert !unit_hud_interface_tag_matches(0x77706869)
+    assert unit_hud_sound_state_valid(0)
+    assert unit_hud_sound_state_valid(7)
+    assert !unit_hud_sound_state_valid(8)
+    assert !unit_hud_sound_state_valid(-1)
+    assert unit_hud_auxiliary_overlay_uses_team_color(1)
+    assert !unit_hud_auxiliary_overlay_uses_team_color(2)
+    assert unit_hud_meter_min_alpha_effective(0.25) == 0.25
+    assert unit_hud_meter_min_alpha_effective(0.0) == 0.0
+    assert unit_hud_meter_min_alpha_effective(2.0) == 0.0
+    assert UNIT_HUD_INTERFACE_SIZE == 0x56C &&
+        UNIT_WARNING_SOUNDS_OFFSET == 0x3C0 &&
+        UNIT_AUXILIARY_METERS_OFFSET == 0x3CC
+}

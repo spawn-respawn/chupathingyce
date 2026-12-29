@@ -9,8 +9,8 @@ resend it in the margin. Looping music, a sound with no length and a host
 that plays sound behave as before.
 
 host_send_looping_sounds, network_coop_note_sound and the length helpers
-are taken from games/halo/multiplayer/native/network_coop.c, and the scripted looping
-sound functions from games/halo/sound/game_sound.c, compiled with stand-ins for
+are taken from port/linux/game/network_coop.c, and the scripted looping
+sound functions from source/sound/game_sound.c, compiled with stand-ins for
 the tags, the event queue and the sound system.
 
 Based on work by Guven (OpenCE #579), relicensed GPL-3.0 under the 12-05

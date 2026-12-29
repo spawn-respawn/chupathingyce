@@ -35,8 +35,8 @@ class BloodBotCombatTest(unittest.TestCase):
         subprocess.run([
             self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
             'tools/tests/blood/bot_combat_differential.c',
-            'games/halo/features/bots/bot_combat.c',
-            'games/halo/features/bots/bot_profile.c',
+            'source/features/bots/bot_combat.c',
+            'source/features/bots/bot_profile.c',
             str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)

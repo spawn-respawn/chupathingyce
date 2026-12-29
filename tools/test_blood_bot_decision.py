@@ -34,10 +34,10 @@ class BloodBotDecisionTest(unittest.TestCase):
         binary = self.root / 'bot-decision-differential'
         subprocess.run([
             self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
-            '-I', str(ROOT / 'games/halo'), '-I', str(ROOT / 'engine'),
+            '-I', str(ROOT / 'source'), '-I', str(ROOT / 'engine'),
             'tools/tests/blood/bot_decision_differential.c',
-            'games/halo/features/bots/bot_decision.c',
-            'games/halo/features/bots/bot_goal_policy_ce.c',
+            'source/features/bots/bot_decision.c',
+            'source/features/bots/bot_goal_policy_ce.c',
             'engine/ai/utility.c',
             str(self.archive), '-Wl,-dead_strip', '-lm', '-o', str(binary),
         ], cwd=ROOT, check=True, timeout=120)

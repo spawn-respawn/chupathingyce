@@ -11,18 +11,18 @@ CHECKPOINT = ('engine/serialization/datum_checkpoint.c', 'engine/serialization/c
 
 
 POOLS = (*CHECKPOINT, 'engine/state/registry.c', 'engine/serialization/schema.c',
-         'games/halo/state/simulation_pools.c')
+         'source/game/state/simulation_pools.c')
 
 FIXTURES = [
     ('modern_media', ('engine/assets/asset_source.c', 'engine/assets/media.c',
-                      'games/halo/assets/media/modern_media.c', 'games/halo/assets/media/media_catalog.c')),
+                      'port/linux/game/modern_media.c', 'port/linux/game/media_catalog.c')),
     ('datum', ('engine/memory/arena.c', *CHECKPOINT)),
     ('device_groups', POOLS),
     ('simulation_pools', POOLS),
     ('object_store', OBJECTS),
-    ('script_frames', ('games/halo/state/script_frames.c',)),
-    ('map_arrays', ('games/halo/state/map_arrays.c', 'engine/memory/arena.c')),
-    ('live_objects', ('games/halo/state/live_objects.c', 'engine/memory/block_pool.c')),
+    ('script_frames', ('source/game/state/script_frames.c',)),
+    ('map_arrays', ('source/game/state/map_arrays.c', 'engine/memory/arena.c')),
+    ('live_objects', ('source/game/state/live_objects.c', 'engine/memory/block_pool.c')),
     ('world_checkpoint', (*OBJECTS, *POOLS, 'tools/tests/pilot/world_checkpoint.c')),
 ]
 

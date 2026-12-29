@@ -8,7 +8,7 @@ permutations each placement gets are kept for the game, in a network
 multiplayer game on a map of more than one BSP (chester's fix, OpenCE
 50dac851d5). The random draws themselves are unchanged.
 
-The two functions are taken from games/halo/multiplayer/native/network_objects.c and
+The two functions are taken from port/linux/game/network_objects.c and
 compiled with stand-ins; the hook points are checked in the sources."""
 import re
 import shutil

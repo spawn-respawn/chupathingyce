@@ -3,7 +3,7 @@ third of a second the host holds its last input) stands still on the host,
 its buttons let go. The one-shot buttons went too, so the client's input
 coming back still holding one was a new press: the flashlight toggled off
 again, a second grenade. The stall now keeps the one-shot (latched) buttons
-held and lets go of the rest (games/halo/gameplay/player_queues_new.c).
+held and lets go of the rest (source/game/player_queues_new.c).
 
 The host's stall and the queue's latching are played over a few ticks with
 the flashlight held through a stall, with the game's own LATCHED_CONTROL_FLAGS

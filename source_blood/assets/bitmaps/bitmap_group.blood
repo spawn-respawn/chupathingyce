@@ -1,0 +1,611 @@
+namespace chupa.halo
+
+// Bitmap group policy (port of source/bitmaps/bitmap_group.h,
+// bitmap_group.c and bitmap_group_internal.h). Tag storage and tag-block
+// mutation are host side; this module owns the group type/format/usage
+// vocabulary, add-bitmap validation and flag derivation, packed pixel
+// layout checks, sequence/frame lookup and postprocess repair rules.
+
+pub const BITMAP_GROUP_SIGNATURE: u32 = 0x6269746d // 'bitm'
+
+pub const BITMAP_GROUP_TYPE_2D_TEXTURES: i16 = 0
+pub const BITMAP_GROUP_TYPE_3D_TEXTURES: i16 = 1
+pub const BITMAP_GROUP_TYPE_CUBE_MAPS: i16 = 2
+pub const BITMAP_GROUP_TYPE_SPRITES: i16 = 3
+pub const BITMAP_GROUP_TYPE_INTERFACE_BITMAPS: i16 = 4
+pub const BITMAP_GROUP_TYPE_COUNT: i16 = 5
+
+pub const BITMAP_GROUP_FORMAT_COMPRESSED_COLOR_KEY_TRANSPARENCY: i16 = 0
+pub const BITMAP_GROUP_FORMAT_COMPRESSED_EXPLICIT_ALPHA: i16 = 1
+pub const BITMAP_GROUP_FORMAT_COMPRESSED_INTERPOLATED_ALPHA: i16 = 2
+pub const BITMAP_GROUP_FORMAT_16BIT_COLOR: i16 = 3
+pub const BITMAP_GROUP_FORMAT_32BIT_COLOR: i16 = 4
+pub const BITMAP_GROUP_FORMAT_MONOCHROME: i16 = 5
+pub const BITMAP_GROUP_FORMAT_COUNT: i16 = 6
+
+pub const BITMAP_GROUP_USAGE_ALPHA_BLEND: i16 = 0
+pub const BITMAP_GROUP_USAGE_DEFAULT: i16 = 1
+pub const BITMAP_GROUP_USAGE_HEIGHT_MAP: i16 = 2
+pub const BITMAP_GROUP_USAGE_DETAIL_MAP: i16 = 3
+pub const BITMAP_GROUP_USAGE_LIGHT_MAP: i16 = 4
+pub const BITMAP_GROUP_USAGE_VECTOR_MAP: i16 = 5
+pub const BITMAP_GROUP_USAGE_COUNT: i16 = 6
+
+pub const BITMAP_GROUP_FLAG_DIFFUSION_DITHER: u16 = 1
+pub const BITMAP_GROUP_FLAG_DISABLE_HEIGHT_MAP_COMPRESSION: u16 = 2
+pub const BITMAP_GROUP_FLAG_UNIFORM_SPRITE_SEQUENCES: u16 = 4
+pub const BITMAP_GROUP_FLAG_FILTHY_SPRITE_BUG_FIX: u16 = 8
+pub const BITMAP_GROUP_FLAG_HALF_HUD_SCALE: u16 = 16
+pub const BITMAP_GROUP_FLAG_FORCE_HUD_HIGH_RESOLUTION_SCALE: u16 = 128
+pub const BITMAP_GROUP_FLAG_PORT_STOOD_IN: u16 = 32768
+
+pub const BITMAP_GROUP_SPRITE_BUDGET_32: i16 = 0
+pub const BITMAP_GROUP_SPRITE_BUDGET_64: i16 = 1
+pub const BITMAP_GROUP_SPRITE_BUDGET_128: i16 = 2
+pub const BITMAP_GROUP_SPRITE_BUDGET_256: i16 = 3
+pub const BITMAP_GROUP_SPRITE_BUDGET_512: i16 = 4
+pub const BITMAP_GROUP_SPRITE_BUDGET_1024: i16 = 5
+pub const BITMAP_GROUP_SPRITE_BUDGET_COUNT: i16 = 5
+pub const BITMAP_GROUP_SPRITE_BUDGET_EXTRACT_COUNT: i16 = 6
+
+pub const BITMAP_GROUP_SPRITE_USAGE_BLEND_ADD_SUBTRACT_MAX: i16 = 0
+pub const BITMAP_GROUP_SPRITE_USAGE_MULTIPLY_MIN: i16 = 1
+pub const BITMAP_GROUP_SPRITE_USAGE_DOUBLE_MULTIPLY: i16 = 2
+pub const BITMAP_GROUP_SPRITE_USAGE_COUNT: i16 = 3
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupSprite {
+    bitmap_index: i16,
+    bitmap_pad: i16,
+    unused: i32,
+    bounds_x0: f32,
+    bounds_x1: f32,
+    bounds_y0: f32,
+    bounds_y1: f32,
+    registration_x: f32,
+    registration_y: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupSequenceInfo {
+    first_bitmap_index: i16,
+    bitmap_count: i16,
+    sprite_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupInfo {
+    type: i16,
+    format: i16,
+    usage: i16,
+    flags: u16,
+    detail_fade: f32,
+    sharpen_amount: f32,
+    bump_height: f32,
+    sprite_budget_size: i16,
+    sprite_budget_count: i16,
+    import_width: i16,
+    import_height: i16,
+    smoothing_filter_size: f32,
+    alpha_bias: f32,
+    mipmap_count: i16,
+    sprite_usage: i16,
+    sprite_spacing: i16,
+    sequence_count: i32,
+    bitmap_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupAddPolicy {
+    accepted: bool,
+    flags: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupPixelsEnd {
+    valid: bool,
+    tight: bool,
+    pixels_end: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupSequenceFix {
+    first_bitmap_index: i16,
+    bitmap_count: i16,
+    changed: bool,
+}
+
+pub fn bitmap_group_type_valid(group_type: i16) -> bool {
+    group_type >= 0 && group_type < BITMAP_GROUP_TYPE_COUNT
+}
+
+pub fn bitmap_group_format_valid(group_format: i16) -> bool {
+    group_format >= 0 && group_format < BITMAP_GROUP_FORMAT_COUNT
+}
+
+pub fn bitmap_group_usage_valid(group_usage: i16) -> bool {
+    group_usage >= 0 && group_usage < BITMAP_GROUP_USAGE_COUNT
+}
+
+pub fn bitmap_group_sprite_budget_valid(sprite_budget: i16) -> bool {
+    sprite_budget >= 0 && sprite_budget < BITMAP_GROUP_SPRITE_BUDGET_EXTRACT_COUNT
+}
+
+pub fn bitmap_group_sprite_usage_valid(sprite_usage: i16) -> bool {
+    sprite_usage >= 0 && sprite_usage < BITMAP_GROUP_SPRITE_USAGE_COUNT
+}
+
+pub fn bitmap_group_sprite_index_valid(bitmap_index: i32,
+                                       bitmap_count: i32) -> bool {
+    bitmap_index >= 0 && bitmap_index < bitmap_count
+}
+
+fn bitmap_group_is_power_of_two(value: i16) -> bool {
+    let wide = value.to_i32()
+    wide > 0 && (wide & (wide - 1)) == 0
+}
+
+// Port of bitmap_group_add_bitmap's validation and flag derivation: interface
+// groups are linear; other groups require power-of-two dimensions and cube
+// groups also require square faces. Format adds compressed/palettized bits.
+pub fn bitmap_group_add_bitmap_policy(group_type: i16, width: i16,
+                                       height: i16, depth: i16,
+                                       format: i16) -> BitmapGroupAddPolicy {
+    let rejected = BitmapGroupAddPolicy { accepted: false, flags: 0 }
+    if !bitmap_group_type_valid(group_type) || width <= 0 || height <= 0 ||
+        depth <= 0 {
+        return rejected
+    }
+    let mut_flags: u16 = 0
+    if group_type == BITMAP_GROUP_TYPE_INTERFACE_BITMAPS {
+        mut_flags |= BITMAPS_FLAG_LINEAR
+    } else if !bitmap_group_is_power_of_two(width) ||
+        !bitmap_group_is_power_of_two(height) ||
+        !bitmap_group_is_power_of_two(depth) {
+        return rejected
+    } else if group_type == BITMAP_GROUP_TYPE_CUBE_MAPS && width != height {
+        return rejected
+    } else {
+        mut_flags |= BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS
+    }
+    if bitmaps_format_is_compressed(format) {
+        mut_flags |= BITMAPS_FLAG_COMPRESSED
+    }
+    if bitmaps_format_is_palettized(format) {
+        mut_flags |= BITMAPS_FLAG_PALETTIZED
+    }
+    if group_type == BITMAP_GROUP_TYPE_CUBE_MAPS && width != height {
+        return rejected
+    }
+    if (mut_flags & BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) == 0 &&
+        group_type != BITMAP_GROUP_TYPE_INTERFACE_BITMAPS {
+        return rejected
+    }
+    BitmapGroupAddPolicy { accepted: true, flags: mut_flags }
+}
+
+// Validates bitmap->pixels_offset packing for the active bitmaps (present
+// entries are those with a non-null base_address in the tag build). Reports
+// the next offset and whether adjacent entries are tight.
+pub fn bitmap_group_pixels_end(pixel_offsets: [i32], pixel_sizes: [i32],
+                               present: [u8], count: i32) -> BitmapGroupPixelsEnd {
+    let invalid = BitmapGroupPixelsEnd {
+        valid: false, tight: false, pixels_end: 0,
+    }
+    if count < 0 { return invalid }
+    let count64 = count.to_u64()
+    if pixel_offsets.len() < count64 || pixel_sizes.len() < count64 ||
+        present.len() < count64 {
+        return invalid
+    }
+    let mut_pixels_end: i32 = 0
+    let mut_tight = true
+    let mut_have_previous = false
+    let mut_previous_offset: i32 = 0
+    let mut_previous_size: i32 = 0
+    let index: u64 = 0
+    while index < count64 {
+        if present[index] != 0 {
+            let offset = pixel_offsets[index]
+            let size = pixel_sizes[index]
+            if offset < 0 || size < 0 { return invalid }
+            if mut_have_previous {
+                let space_between = offset - mut_previous_offset -
+                    mut_previous_size
+                if space_between < 0 { return invalid }
+                if space_between != 0 { mut_tight = false }
+            }
+            mut_previous_offset = offset
+            mut_previous_size = size
+            mut_pixels_end = offset + size
+            mut_have_previous = true
+        }
+        index += 1
+    }
+    BitmapGroupPixelsEnd {
+        valid: true, tight: mut_tight, pixels_end: mut_pixels_end,
+    }
+}
+
+// postprocess_bitmap_group's sprite-sequence repair.
+pub fn bitmap_group_fix_sprite_sequence(group_type: i16,
+                                        first_bitmap_index: i16,
+                                        bitmap_count: i16) -> BitmapGroupSequenceFix {
+    if group_type == BITMAP_GROUP_TYPE_SPRITES &&
+        (first_bitmap_index != 0 || bitmap_count != 0) {
+        BitmapGroupSequenceFix {
+            first_bitmap_index: 0, bitmap_count: 0, changed: true,
+        }
+    } else {
+        BitmapGroupSequenceFix {
+            first_bitmap_index: first_bitmap_index,
+            bitmap_count: bitmap_count,
+            changed: false,
+        }
+    }
+}
+
+pub fn bitmap_group_should_drop_last_sequence(bitmap_count: i16,
+                                              sprite_count: i32) -> bool {
+    bitmap_count == 0 && sprite_count == 0
+}
+
+// C selects a sequence by sequence_index % sequence_count when sequences
+// exist and sequence_index is non-negative; negative sequence indices (HUD
+// elements) and groups without sequences select none.
+pub fn bitmap_group_sequence_lookup(sequence_index: i32,
+                                    sequence_count: i32) -> i32 {
+    if sequence_count <= 0 || sequence_index < 0 { -1 }
+    else { sequence_index % sequence_count }
+}
+
+// Port of bitmap_group_get_bitmap_from_sequence once the caller has resolved
+// the selected sequence. sequence_selected is false when sequence_lookup
+// returned -1. Returns NONE (-1) when the bitmap index is out of range.
+pub fn bitmap_group_frame_bitmap_index(sequence_selected: bool,
+                                       frame_index: i32,
+                                       first_bitmap_index: i16,
+                                       sequence_bitmap_count: i16,
+                                       sprite_count: i32,
+                                       sprite_bitmap_index: i16,
+                                       bitmap_count: i32) -> i32 {
+    let mut_bitmap_index: i32 = -1
+    if sequence_selected {
+        if sequence_bitmap_count > 0 {
+            mut_bitmap_index = frame_index % sequence_bitmap_count.to_i32() +
+                first_bitmap_index.to_i32()
+        } else if sprite_count > 0 && frame_index >= 0 {
+            if frame_index < sprite_count {
+                mut_bitmap_index = sprite_bitmap_index.to_i32()
+            }
+        }
+    }
+    if mut_bitmap_index == -1 { mut_bitmap_index = frame_index }
+    if mut_bitmap_index >= 0 && mut_bitmap_index < bitmap_count {
+        mut_bitmap_index
+    } else {
+        -1
+    }
+}
+
+// Non-sprite sequence checks from postprocess_bitmap_group's
+// find_all_fucked_up_shit pass (contiguity with the next sequence included).
+pub fn bitmap_group_non_sprite_sequence_valid(sequence_index: i32,
+                                              first_bitmap_index: i16,
+                                              bitmap_count: i16,
+                                              group_bitmap_count: i32,
+                                              next_first_bitmap_index: i16,
+                                              has_next: bool) -> bool {
+    if first_bitmap_index < 0 || bitmap_count < 1 { return false }
+    let first = first_bitmap_index.to_i32()
+    let count = bitmap_count.to_i32()
+    if first >= group_bitmap_count || first + count > group_bitmap_count {
+        return false
+    }
+    if sequence_index == 0 && first_bitmap_index != 0 { return false }
+    if has_next && next_first_bitmap_index.to_i32() != first + count {
+        return false
+    }
+    true
+}
+
+// Sprite sequences are repaired to first_bitmap_index/bitmap_count zero and
+// must reference at least one in-range sprite bitmap.
+pub fn bitmap_group_sprite_sequence_valid(first_bitmap_index: i16,
+                                          bitmap_count: i16,
+                                          sprite_count: i32,
+                                          sprite_bitmap_indices: [i16],
+                                          group_bitmap_count: i32) -> bool {
+    if first_bitmap_index != 0 || bitmap_count != 0 || sprite_count < 1 {
+        return false
+    }
+    if sprite_bitmap_indices.len() < sprite_count.to_u64() { return false }
+    let index: u64 = 0
+    while index < sprite_count.to_u64() {
+        let bitmap_index = sprite_bitmap_indices[index].to_i32()
+        if !bitmap_group_sprite_index_valid(bitmap_index, group_bitmap_count) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapGroupAddPlan {
+    accepted: bool,
+    flags: u16,
+    pixel_offset: i32,
+    pixel_data_size: i32,
+}
+
+// bitmap_group_try_and_get_bitmap: a bitmap index is readable when the group
+// exists and the index lies in its bitmap block.
+pub fn bitmap_group_try_and_get_bitmap(group_present: bool,
+                                       bitmap_index: i32,
+                                       bitmap_count: i32) -> bool {
+    group_present && bitmap_index >= 0 && bitmap_index < bitmap_count
+}
+
+// bitmap_group_get_bitmap_from_sequence: resolves the sequence/frame pair
+// through the same modulo/sprite rules as bitmap_group_sequence_lookup and
+// bitmap_group_frame_bitmap_index. `sprite_bitmap_indices` holds each
+// sprite's bitmap_index in sequence order; a selected sequence with
+// bitmap_count > 0 uses frame % bitmap_count, otherwise a sprite frame uses
+// its sprite's bitmap index, and a miss falls back to frame_index itself.
+pub fn bitmap_group_bitmap_index_from_sequence(
+    group_present: bool, sequence_count: i32, sequence_index: i32,
+    frame_index: i32, first_bitmap_index: i16,
+    sequence_bitmap_count: i16, sprite_count: i32,
+    sprite_bitmap_indices: [i16], bitmap_count: i32) -> i32 {
+    if !group_present { return -1 }
+    let selected = bitmap_group_sequence_lookup(sequence_index,
+        sequence_count)
+    let sequence_selected = selected >= 0
+    let mut_sprite_bitmap: i16 = -1
+    if sequence_selected && frame_index >= 0 &&
+        frame_index.to_u64() < sprite_bitmap_indices.len() {
+        mut_sprite_bitmap = sprite_bitmap_indices[frame_index.to_u64()]
+    }
+    bitmap_group_frame_bitmap_index(sequence_selected, frame_index,
+        first_bitmap_index, sequence_bitmap_count, sprite_count,
+        mut_sprite_bitmap, bitmap_count)
+}
+
+// bitmap_group_add_bitmap: validates the new bitmap, verifies the fake
+// bitmap's header/mipmap count like bitmap_get_pixel_data_size does, checks
+// the existing packed pixel layout, and reports the new pixel offset (the
+// end of existing pixel data) plus the zero-filled pixel size to append.
+// Tag-block growth and zeroing stay host side.
+pub fn bitmap_group_add_bitmap_plan(
+    group_type: i16, bitmap_type: i16, width: i16, height: i16,
+    depth: i16, format: i16, mipmap_count: i16,
+    pixel_offsets: [i32], pixel_sizes: [i32], present: [u8],
+    count: i32) -> BitmapGroupAddPlan {
+    let rejected = BitmapGroupAddPlan {
+        accepted: false, flags: 0, pixel_offset: 0, pixel_data_size: 0,
+    }
+    let policy = bitmap_group_add_bitmap_policy(group_type, width, height,
+        depth, format)
+    if !policy.accepted { return rejected }
+    let fake = BitmapsData {
+        signature: BITMAPS_SIGNATURE, width: width, height: height,
+        depth: depth, type: bitmap_type, format: format, flags: policy.flags,
+        registration_x: 0, registration_y: 0, mipmap_count: mipmap_count,
+        mipmap_pad: 0, pixels_offset: 0, pixels_size: 0, tag_index: 0,
+        cache_block_index: 0, hardware_format: 0, base_address: 0,
+    }
+    if !bitmaps_verify(fake, false) { return rejected }
+    let end = bitmap_group_pixels_end(pixel_offsets, pixel_sizes, present,
+        count)
+    if !end.valid { return rejected }
+    let size = bitmaps_get_pixel_data_size(width, height, depth, bitmap_type,
+        format, policy.flags, mipmap_count)
+    if size < 0 || size > 0x7fffffff { return rejected }
+    BitmapGroupAddPlan {
+        accepted: true,
+        flags: policy.flags,
+        pixel_offset: end.pixels_end,
+        pixel_data_size: size.to_i32(),
+    }
+}
+
+// postprocess_bitmap_group: interface groups mark every contained bitmap
+// linear on load.
+pub fn bitmap_group_postprocess_bitmap_flags(group_type: i16,
+                                             flags: u16) -> u16 {
+    if group_type == BITMAP_GROUP_TYPE_INTERFACE_BITMAPS {
+        flags | BITMAPS_FLAG_LINEAR
+    } else {
+        flags
+    }
+}
+
+// find_all_fucked_up_shit diagnostics from postprocess_bitmap_group.
+pub fn bitmap_group_issue_a8y8(format: i16) -> bool {
+    format == BITMAPS_FORMAT_A8Y8
+}
+
+pub fn bitmap_group_issue_linear_power_of_two(flags: u16, width: i16,
+                                              height: i16) -> bool {
+    if (flags & BITMAPS_FLAG_LINEAR) == 0 || width <= 0 || height <= 0 {
+        return false
+    }
+    (width.to_i32() & (width.to_i32() - 1)) == 0 &&
+        (height.to_i32() & (height.to_i32() - 1)) == 0
+}
+
+pub fn bitmap_group_issue_empty_counts(bitmap_count: i32,
+                                       sequence_count: i32) -> bool {
+    bitmap_count < 1 || sequence_count < 1
+}
+
+test "bitmap group vocabularies and add policy" {
+    assert bitmap_group_type_valid(BITMAP_GROUP_TYPE_INTERFACE_BITMAPS)
+    assert !bitmap_group_type_valid(BITMAP_GROUP_TYPE_COUNT)
+    assert bitmap_group_format_valid(BITMAP_GROUP_FORMAT_MONOCHROME)
+    assert !bitmap_group_format_valid(BITMAP_GROUP_FORMAT_COUNT)
+    assert bitmap_group_usage_valid(BITMAP_GROUP_USAGE_VECTOR_MAP)
+    assert !bitmap_group_usage_valid(BITMAP_GROUP_USAGE_COUNT)
+    assert bitmap_group_sprite_budget_valid(
+        BITMAP_GROUP_SPRITE_BUDGET_1024)
+    assert !bitmap_group_sprite_budget_valid(
+        BITMAP_GROUP_SPRITE_BUDGET_EXTRACT_COUNT)
+    assert bitmap_group_sprite_usage_valid(
+        BITMAP_GROUP_SPRITE_USAGE_DOUBLE_MULTIPLY)
+    assert !bitmap_group_sprite_usage_valid(BITMAP_GROUP_SPRITE_USAGE_COUNT)
+    let two_d = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, 64, 32, 1, BITMAPS_FORMAT_DXT1)
+    assert two_d.accepted
+    assert two_d.flags == (BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        BITMAPS_FLAG_COMPRESSED)
+    let odd = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, 33, 32, 1, BITMAPS_FORMAT_DXT1)
+    assert !odd.accepted
+    let interface = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_INTERFACE_BITMAPS, 33, 17, 1,
+        BITMAPS_FORMAT_A8R8G8B8)
+    assert interface.accepted && interface.flags == BITMAPS_FLAG_LINEAR
+    let cube = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_CUBE_MAPS, 32, 32, 1, BITMAPS_FORMAT_A8R8G8B8)
+    assert cube.accepted && (cube.flags &
+        BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) != 0
+    let bad_cube = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_CUBE_MAPS, 32, 16, 1, BITMAPS_FORMAT_A8R8G8B8)
+    assert !bad_cube.accepted
+    let volume = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_3D_TEXTURES, 8, 8, 4, BITMAPS_FORMAT_P8_BUMP)
+    assert volume.accepted && volume.flags ==
+        (BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+         BITMAPS_FLAG_PALETTIZED)
+    let bad_volume = bitmap_group_add_bitmap_policy(
+        BITMAP_GROUP_TYPE_3D_TEXTURES, 8, 8, 3, BITMAPS_FORMAT_P8_BUMP)
+    assert !bad_volume.accepted
+    assert !bitmap_group_add_bitmap_policy(BITMAP_GROUP_TYPE_2D_TEXTURES,
+        0, 4, 1, BITMAPS_FORMAT_A8).accepted
+}
+
+test "bitmap group packed pixel data and sequence repair" {
+    let offsets: [i32; 2] = [0, 100]
+    let sizes: [i32; 2] = [100, 50]
+    let present: [u8; 2] = [1, 1]
+    let tight = bitmap_group_pixels_end(offsets, sizes, present, 2)
+    assert tight.valid && tight.tight && tight.pixels_end == 150
+    let gap_offsets: [i32; 2] = [0, 104]
+    let gap = bitmap_group_pixels_end(gap_offsets, sizes, present, 2)
+    assert gap.valid && !gap.tight && gap.pixels_end == 154
+    let overlap_offsets: [i32; 2] = [0, 90]
+    let overlap = bitmap_group_pixels_end(overlap_offsets, sizes, present, 2)
+    assert !overlap.valid
+    let absent: [u8; 2] = [1, 0]
+    let partial = bitmap_group_pixels_end(offsets, sizes, absent, 2)
+    assert partial.valid && partial.tight && partial.pixels_end == 100
+    let fix = bitmap_group_fix_sprite_sequence(
+        BITMAP_GROUP_TYPE_SPRITES, 3, 4)
+    assert fix.changed && fix.first_bitmap_index == 0 && fix.bitmap_count == 0
+    let keep = bitmap_group_fix_sprite_sequence(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, 3, 4)
+    assert !keep.changed && keep.first_bitmap_index == 3 &&
+        keep.bitmap_count == 4
+    assert bitmap_group_should_drop_last_sequence(0, 0)
+    assert !bitmap_group_should_drop_last_sequence(1, 0)
+    assert !bitmap_group_should_drop_last_sequence(0, 1)
+}
+
+test "bitmap group sequence lookup and frame resolution" {
+    assert bitmap_group_sequence_lookup(0, 3) == 0
+    assert bitmap_group_sequence_lookup(4, 3) == 1
+    assert bitmap_group_sequence_lookup(-1, 3) == -1
+    assert bitmap_group_sequence_lookup(1, 0) == -1
+    assert bitmap_group_frame_bitmap_index(true, 4, 1, 3, 0, 0, 10) == 2
+    assert bitmap_group_frame_bitmap_index(true, 1, 1, 3, 0, 0, 10) == 2
+    assert bitmap_group_frame_bitmap_index(false, 4, 1, 3, 0, 0, 10) == 4
+    assert bitmap_group_frame_bitmap_index(true, 1, 0, 0, 2, 7, 10) == 7
+    assert bitmap_group_frame_bitmap_index(true, -1, 0, 0, 2, 7, 10) == -1
+    assert bitmap_group_frame_bitmap_index(true, 5, 0, 0, 2, 7, 10) == 5
+    assert bitmap_group_frame_bitmap_index(true, 9, 0, 0, 0, 0, 10) == 9
+    assert bitmap_group_frame_bitmap_index(true, 10, 0, 0, 0, 0, 10) == -1
+    assert bitmap_group_frame_bitmap_index(true, -1, 0, 3, 0, 0, 10) == -1
+}
+
+test "bitmap group bitmap lookup and add plan" {
+    assert bitmap_group_try_and_get_bitmap(true, 0, 3)
+    assert bitmap_group_try_and_get_bitmap(true, 2, 3)
+    assert !bitmap_group_try_and_get_bitmap(true, 3, 3)
+    assert !bitmap_group_try_and_get_bitmap(true, -1, 3)
+    assert !bitmap_group_try_and_get_bitmap(false, 0, 3)
+    let sprites: [i16; 2] = [5, 7]
+    assert bitmap_group_bitmap_index_from_sequence(true, 2, 1, 0, 2, 3, 0,
+        sprites, 10) == 2
+    assert bitmap_group_bitmap_index_from_sequence(true, 2, 1, 4, 2, 3, 0,
+        sprites, 10) == 3
+    assert bitmap_group_bitmap_index_from_sequence(true, 2, 0, 1, 0, 0, 2,
+        sprites, 10) == 7
+    assert bitmap_group_bitmap_index_from_sequence(true, 2, -1, 4, 2, 3, 0,
+        sprites, 10) == 4
+    assert bitmap_group_bitmap_index_from_sequence(true, 0, 0, 4, 2, 3, 0,
+        sprites, 10) == 4
+    assert bitmap_group_bitmap_index_from_sequence(true, 0, 0, 10, 2, 3, 0,
+        sprites, 10) == -1
+    assert bitmap_group_bitmap_index_from_sequence(false, 0, 0, 0, 0, 0, 0,
+        sprites, 10) == -1
+    let offsets: [i32; 1] = [0]
+    let sizes: [i32; 1] = [64]
+    let present: [u8; 1] = [1]
+    let plan = bitmap_group_add_bitmap_plan(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, BITMAPS_TYPE_2D, 4, 4, 1,
+        BITMAPS_FORMAT_A8R8G8B8, 2, offsets, sizes, present, 1)
+    assert plan.accepted && plan.flags == BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS
+    assert plan.pixel_offset == 64
+    assert plan.pixel_data_size == 84
+    let empty_offsets: [i32; 0] = []
+    let empty_sizes: [i32; 0] = []
+    let empty_present: [u8; 0] = []
+    let first = bitmap_group_add_bitmap_plan(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, BITMAPS_TYPE_2D, 4, 4, 1,
+        BITMAPS_FORMAT_DXT1, 0, empty_offsets, empty_sizes, empty_present, 0)
+    assert first.accepted && first.pixel_offset == 0 &&
+        first.pixel_data_size == 8
+    assert first.flags == (BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        BITMAPS_FLAG_COMPRESSED)
+    // Mipmap count above floor_log2(max dimension) is refused by verify.
+    assert !bitmap_group_add_bitmap_plan(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, BITMAPS_TYPE_2D, 4, 4, 1,
+        BITMAPS_FORMAT_A8R8G8B8, 3, empty_offsets, empty_sizes,
+        empty_present, 0).accepted
+    assert !bitmap_group_add_bitmap_plan(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, BITMAPS_TYPE_2D, 0, 4, 1,
+        BITMAPS_FORMAT_A8R8G8B8, 0, empty_offsets, empty_sizes,
+        empty_present, 0).accepted
+    assert bitmap_group_postprocess_bitmap_flags(
+        BITMAP_GROUP_TYPE_INTERFACE_BITMAPS, 0) == BITMAPS_FLAG_LINEAR
+    assert bitmap_group_postprocess_bitmap_flags(
+        BITMAP_GROUP_TYPE_2D_TEXTURES, 0) == 0
+    assert bitmap_group_issue_a8y8(BITMAPS_FORMAT_A8Y8)
+    assert !bitmap_group_issue_a8y8(BITMAPS_FORMAT_A8R8G8B8)
+    assert bitmap_group_issue_linear_power_of_two(BITMAPS_FLAG_LINEAR, 4, 8)
+    assert !bitmap_group_issue_linear_power_of_two(BITMAPS_FLAG_LINEAR, 3, 8)
+    assert !bitmap_group_issue_linear_power_of_two(0, 4, 8)
+    assert bitmap_group_issue_empty_counts(0, 1)
+    assert bitmap_group_issue_empty_counts(1, 0)
+    assert !bitmap_group_issue_empty_counts(1, 1)
+}
+
+test "bitmap group sequence reference validation" {
+    assert bitmap_group_non_sprite_sequence_valid(0, 0, 2, 5, 2, true)
+    assert !bitmap_group_non_sprite_sequence_valid(0, 2, 2, 5, 4, true)
+    assert bitmap_group_non_sprite_sequence_valid(1, 2, 3, 5, 0, false)
+    assert !bitmap_group_non_sprite_sequence_valid(1, 2, 4, 5, 0, false)
+    assert !bitmap_group_non_sprite_sequence_valid(1, 2, 0, 5, 0, false)
+    assert !bitmap_group_non_sprite_sequence_valid(0, 0, 2, 5, 3, true)
+    let sprites: [i16; 2] = [1, 3]
+    assert bitmap_group_sprite_sequence_valid(0, 0, 2, sprites, 4)
+    assert !bitmap_group_sprite_sequence_valid(1, 0, 2, sprites, 4)
+    assert !bitmap_group_sprite_sequence_valid(0, 0, 0, sprites, 4)
+    let bad_sprites: [i16; 2] = [1, 4]
+    assert !bitmap_group_sprite_sequence_valid(0, 0, 2, bad_sprites, 4)
+    assert !bitmap_group_sprite_sequence_valid(0, 0, 3, sprites, 4)
+    assert bitmap_group_sprite_index_valid(3, 4)
+    assert !bitmap_group_sprite_index_valid(4, 4)
+    assert !bitmap_group_sprite_index_valid(-1, 4)
+}

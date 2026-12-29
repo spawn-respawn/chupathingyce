@@ -1,0 +1,67 @@
+namespace chupa.halo
+
+// Halo campaign grunt actor-type decision policy (port of
+// source/ai/actor_type_grunt.c). The type's tag definition row
+// and its decide_action pre-transition plan are pure here; action handlers
+// live in actions.blood and actors.blood.
+
+pub const AI_TYPE_GRUNT_DEFINITION: AiActorTypeDefinitionRecord = AI_ACTOR_TYPE_GRUNT_DEFINITION
+
+pub fn ai_type_grunt_decision_plan() -> AiTypeDecisionPlan {
+    AiTypeDecisionPlan {
+        surprise_level: 1,
+        surprise_enabled: true,
+        panic: false,
+        berserk: true,
+        combat: true,
+        vehicle_entry: true,
+        vehicle_exit: true,
+        grenade: false,
+        danger_avoidance: true,
+        active_cover_seeking: true,
+        evasion: true,
+    }
+}
+
+pub const AI_TYPE_GRUNT_SURPRISE_LEVEL: i32 = 1
+pub const AI_TYPE_GRUNT_PANIC_TRANSITION: i32 = 7
+pub const AI_TYPE_GRUNT_COMBAT_STATUS_CLEAR_LOS: i32 = 5
+
+// Flee-case outcome from grunt decide_action:
+// 0 = combat-status completion (unable to flee),
+// 1 = close elite calms the flee (done_fleeing),
+// 2 = handle done-fleeing and keep fighting / return,
+// 3 = consider a grenade after a finished panic flee.
+pub fn ai_type_grunt_flee_outcome(nearby_elite_close: bool, panic_type: i32,
+                                  blind_panic: bool, unable_to_flee: bool,
+                                  done_fleeing: bool, combat_status: i32) -> i32 {
+    let calmed = nearby_elite_close && panic_type > 0 && !blind_panic
+    let mut_done = done_fleeing || calmed
+    if unable_to_flee { return 0 }
+    if mut_done || panic_type != 0 ||
+        combat_status < AI_TYPE_GRUNT_COMBAT_STATUS_CLEAR_LOS {
+        return if calmed { 1 } else { 2 }
+    }
+    3
+}
+
+test "actor type grunt decision plan" {
+    assert ai_actor_type_definition_name(AI_TYPE_GRUNT_DEFINITION) == "grunt"
+    let plan = ai_type_grunt_decision_plan()
+    assert plan.combat
+    assert plan.surprise_enabled == true
+    if plan.surprise_enabled { assert plan.surprise_level > 0 }
+    assert plan.panic == false
+    assert plan.berserk == true
+    assert plan.vehicle_entry == true
+    assert plan.grenade == false
+    assert plan.danger_avoidance == true
+    assert plan.active_cover_seeking == true
+    assert ai_type_grunt_flee_outcome(true, 4, false, false, false, 6) == 1
+    assert ai_type_grunt_flee_outcome(true, 9, false, false, false, 6) == 1
+    assert ai_type_grunt_flee_outcome(true, 9, true, false, false, 6) == 2
+    assert ai_type_grunt_flee_outcome(false, 4, false, true, false, 3) == 0
+    assert ai_type_grunt_flee_outcome(false, 0, false, false, false, 6) == 3
+    assert ai_type_grunt_flee_outcome(false, 0, false, false, true, 6) == 2
+    assert ai_type_grunt_flee_outcome(false, 0, false, false, false, 4) == 2
+}

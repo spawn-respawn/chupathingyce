@@ -29,7 +29,7 @@ Blood implementation.
 - 11,055 C lines total, of which 7,431 are fallback-only (`#else` bodies not
   compiled when the route macro is defined).
 - No game code is compiled into the engine archive. Halo game policy lives in
-  `games/halo/` and is built as a separate consumer archive.
+  `source/` and is built as a separate consumer archive.
 - The standalone C archive (`libchupa_engine.a`) still builds without Blood on
   unsupported hosts. On supported hosts `--with-blood` replaces the Blood
   modules with the `chupa.engine` package implementation through the route

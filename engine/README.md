@@ -18,7 +18,7 @@ Blood consumers depend on the single `chupa.engine` package in
 [`chupa/`](chupa/README.md). It re-exposes every engine namespace
 (`chupa.math`, `chupa.assets`, `chupa.entities`, `chupa.audio`, `chupa.input`,
 `chupa.script`, `chupa.physics`, `chupa.simulation`, `chupa.render`, ...).
-`games/halo_blood/app` is the reference consumer.
+`source_blood/app` is the reference consumer.
 
 The standalone build is strict: `tools/engine_build.py` accepts inputs only
 from `engine/` (enforced by `tools/test_engine_package.py`), and Halo policy
@@ -68,7 +68,7 @@ allocator-free Blood modules for game-layer work:
   conversion, visibility, optional skin pose pointer), bulk pose collection,
   and rigid attachment to an animated joint (`scene_animation_attachment`).
 
-`games/halo_blood/runtime` uses the game-layer modules directly: input actions,
+`source_blood/runtime` uses the game-layer modules directly: input actions,
 single-stream mixer playback/resampling with simultaneous cues mixed into one
 buffer, scene-graph camera hierarchy and asset graph validation. Gameplay
 input uses the original action mapping; the preview has no synthetic scripted
@@ -273,7 +273,7 @@ catch-up after a stall. SDL is not a dependency of the engine archive.
 
 These bounded, caller-owned C modules were imported from `engine/main` and
 adapted for Halo's native build. They have no ECS or simulation/timeline header
-dependencies. Halo's existing campaign actor AI under `games/halo/campaign/ai/` is unchanged.
+dependencies. Halo's existing campaign actor AI under `source/ai/` is unchanged.
 
 - `behavior.*`: iterative priority/sequence/leaf trees, validation, cancellation,
   reevaluation and bounded traces (128 nodes, 16 levels).

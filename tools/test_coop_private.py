@@ -6,7 +6,7 @@ co-op game was listed in Online Games. GAME SETUP now starts a co-op game
 from network.coop_public (off) and a multiplayer game from
 network.host_public, PUBLIC in a co-op game writes its choice back to
 network.coop_public, and a hosted game that becomes co-op (ONLINE CO-OP's
-level) goes private at once (games/halo/ui/native/menu_functions.c:
+level) goes private at once (port/linux/game/menu_functions.c:
 host_starts_private, host_private_set, pc_menus_host_cooperative_choose).
 
 host_starts_private and host_private_set are taken from the game's source and

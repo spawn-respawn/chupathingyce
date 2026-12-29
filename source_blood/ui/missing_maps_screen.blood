@@ -1,0 +1,490 @@
+namespace chupa.halo
+
+// Console missing-maps screen text layout (port of
+// source/interface/missing_maps_screen.c). The 5x7 glyph set, wrapped message
+// lines, vertical run merging and centered rectangle layout are pure here;
+// D3D clear batches, render targets, input polling, folder path translation
+// and quitting to the dashboard stay host adapter boundaries.
+
+pub const MISSING_MAPS_VERSION: str = "NTSC 01.10.12.2276"
+
+pub const MISSING_MAPS_GLYPH_WIDTH: i32 = 5
+pub const MISSING_MAPS_GLYPH_ROWS: i32 = 8
+pub const MISSING_MAPS_CELL_WIDTH: i32 = 6
+pub const MISSING_MAPS_CELL_HEIGHT: i32 = 10
+pub const MISSING_MAPS_FIRST_CHARACTER: i32 = 32
+pub const MISSING_MAPS_CHARACTERS: i32 = 95
+
+pub const MISSING_MAPS_LINES: i32 = 16
+pub const MISSING_MAPS_LINE_LENGTH: i32 = 128
+pub const MISSING_MAPS_CLEAR_BATCH: i32 = 16
+pub const MISSING_MAPS_RECTANGLES: i32 = 2048
+pub const MISSING_MAPS_PASS_MILLISECONDS: i32 = 16
+pub const MISSING_MAPS_FIRST_DRAWS: i32 = 3
+pub const MISSING_MAPS_DRAW_EVERY: i32 = 60
+pub const MISSING_MAPS_TARGET_RENDER_PRIMARY: i32 = 0
+
+pub const MISSING_MAPS_BACKGROUND: u32 = 0xFF000000
+pub const MISSING_MAPS_TITLE_COLOR: u32 = 0xFFFFFFFF
+pub const MISSING_MAPS_TEXT_COLOR: u32 = 0xFFC8D6E5
+pub const MISSING_MAPS_FOLDER_COLOR: u32 = 0xFF2896FF
+
+@derive(Copy)
+pub struct MissingMapsLine {
+    text: [u8; 128],
+    color: u32,
+    scale: i16,
+}
+
+@derive(Copy)
+pub struct MissingMapsRectangle {
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    color: u32,
+}
+
+pub fn missing_maps_line_new() -> MissingMapsLine {
+    MissingMapsLine { text: [0; 128], color: 0, scale: 0 }
+}
+
+pub fn missing_maps_rectangle_new() -> MissingMapsRectangle {
+    MissingMapsRectangle { x0: 0, y0: 0, x1: 0, y1: 0, color: 0 }
+}
+
+// The ASCII-to-tilde glyph table: one byte per row from the top, its five
+// pixels in the low bits with the leftmost highest.
+pub const MISSING_MAPS_GLYPHS: [[u8; 8]; 95] = [
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    [0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04, 0x00],
+    [0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    [0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A, 0x00],
+    [0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04, 0x00],
+    [0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03, 0x00],
+    [0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D, 0x00],
+    [0x04, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    [0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02, 0x00],
+    [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08, 0x00],
+    [0x00, 0x04, 0x15, 0x0E, 0x15, 0x04, 0x00, 0x00],
+    [0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00, 0x00],
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08],
+    [0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00, 0x00],
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00],
+    [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x00, 0x00],
+    [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E, 0x00],
+    [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E, 0x00],
+    [0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F, 0x00],
+    [0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E, 0x00],
+    [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02, 0x00],
+    [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E, 0x00],
+    [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E, 0x00],
+    [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08, 0x00],
+    [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E, 0x00],
+    [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C, 0x00],
+    [0x00, 0x00, 0x04, 0x00, 0x00, 0x04, 0x00, 0x00],
+    [0x00, 0x00, 0x04, 0x00, 0x00, 0x04, 0x04, 0x08],
+    [0x02, 0x04, 0x08, 0x10, 0x08, 0x04, 0x02, 0x00],
+    [0x00, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x00, 0x00],
+    [0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08, 0x00],
+    [0x0E, 0x11, 0x01, 0x02, 0x04, 0x00, 0x04, 0x00],
+    [0x0E, 0x11, 0x17, 0x15, 0x17, 0x10, 0x0E, 0x00],
+    [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11, 0x00],
+    [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E, 0x00],
+    [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E, 0x00],
+    [0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E, 0x00],
+    [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F, 0x00],
+    [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10, 0x00],
+    [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F, 0x00],
+    [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11, 0x00],
+    [0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E, 0x00],
+    [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C, 0x00],
+    [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11, 0x00],
+    [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F, 0x00],
+    [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11, 0x00],
+    [0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x00],
+    [0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E, 0x00],
+    [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10, 0x00],
+    [0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D, 0x00],
+    [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11, 0x00],
+    [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E, 0x00],
+    [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00],
+    [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E, 0x00],
+    [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04, 0x00],
+    [0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0A, 0x00],
+    [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11, 0x00],
+    [0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04, 0x00],
+    [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F, 0x00],
+    [0x0E, 0x08, 0x08, 0x08, 0x08, 0x08, 0x0E, 0x00],
+    [0x00, 0x10, 0x08, 0x04, 0x02, 0x01, 0x00, 0x00],
+    [0x0E, 0x02, 0x02, 0x02, 0x02, 0x02, 0x0E, 0x00],
+    [0x04, 0x0A, 0x11, 0x00, 0x00, 0x00, 0x00, 0x00],
+    [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F, 0x00],
+    [0x08, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    [0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F, 0x00],
+    [0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E, 0x00],
+    [0x00, 0x00, 0x0E, 0x10, 0x10, 0x11, 0x0E, 0x00],
+    [0x01, 0x01, 0x0F, 0x11, 0x11, 0x11, 0x0F, 0x00],
+    [0x00, 0x00, 0x0E, 0x11, 0x1F, 0x10, 0x0E, 0x00],
+    [0x06, 0x09, 0x08, 0x1C, 0x08, 0x08, 0x08, 0x00],
+    [0x00, 0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x0E],
+    [0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x11, 0x00],
+    [0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E, 0x00],
+    [0x02, 0x00, 0x06, 0x02, 0x02, 0x02, 0x12, 0x0C],
+    [0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12, 0x00],
+    [0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E, 0x00],
+    [0x00, 0x00, 0x1A, 0x15, 0x15, 0x15, 0x15, 0x00],
+    [0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11, 0x00],
+    [0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E, 0x00],
+    [0x00, 0x00, 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10],
+    [0x00, 0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x01],
+    [0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10, 0x00],
+    [0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E, 0x00],
+    [0x08, 0x08, 0x1C, 0x08, 0x08, 0x09, 0x06, 0x00],
+    [0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D, 0x00],
+    [0x00, 0x00, 0x11, 0x11, 0x11, 0x0A, 0x04, 0x00],
+    [0x00, 0x00, 0x11, 0x11, 0x15, 0x15, 0x0A, 0x00],
+    [0x00, 0x00, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x00],
+    [0x00, 0x00, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x0E],
+    [0x00, 0x00, 0x1F, 0x02, 0x04, 0x08, 0x1F, 0x00],
+    [0x02, 0x04, 0x04, 0x08, 0x04, 0x04, 0x02, 0x00],
+    [0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00],
+    [0x08, 0x04, 0x04, 0x02, 0x04, 0x04, 0x08, 0x00],
+    [0x00, 0x00, 0x08, 0x15, 0x02, 0x00, 0x00, 0x00],
+]
+
+// A line's text byte length without the trailing NULs (the C strlen).
+pub fn missing_maps_text_length(text: [u8]) -> i32 {
+    let index: u64 = 0
+    while index < text.len() {
+        if text[index] == 0 { return index.to_i32() }
+        index += 1
+    }
+    text.len().to_i32()
+}
+
+fn missing_maps_copy_bytes(mut out: [u8], text: [u8], length: i32) {
+    let limit = if length < 0 { 0 }
+        else if length.to_u64() > out.len() { out.len().to_i32() }
+        else { length }
+    let index: i32 = 0
+    while index < limit {
+        out[index.to_u64()] = text[index.to_u64()]
+        index += 1
+    }
+}
+
+// missing_maps_add_line: appends up to MISSING_MAPS_LINES lines; text is
+// copied with a NUL terminator. Returns the new count.
+pub fn missing_maps_add_line(mut lines: [MissingMapsLine], count: i32,
+                             text: [u8], color: u32, scale: i16) -> i32 {
+    if count < 0 || count >= MISSING_MAPS_LINES ||
+        count.to_u64() >= lines.len() {
+        return count
+    }
+    let slot = count.to_u64()
+    let length = missing_maps_text_length(text)
+    let limit = if length > MISSING_MAPS_LINE_LENGTH - 1 {
+        MISSING_MAPS_LINE_LENGTH - 1
+    } else { length }
+    missing_maps_copy_bytes(mut lines[slot].text, text, limit)
+    if (limit + 1) < MISSING_MAPS_LINE_LENGTH {
+        lines[slot].text[(limit + 1).to_u64()] = 0
+    } else {
+        lines[slot].text[(MISSING_MAPS_LINE_LENGTH - 1).to_u64()] = 0
+    }
+    lines[slot].color = color
+    lines[slot].scale = scale
+    count + 1
+}
+
+// missing_maps_add_wrapped's cut rule: break after a folder separator or
+// space in the second half of the column budget, else exactly at columns.
+pub fn missing_maps_wrap_cut(text: [u8], start: i32, length: i32,
+                             columns: i32) -> i32 {
+    if length <= columns { return length }
+    let mut_cut = columns
+    let mut_index = columns
+    while mut_index > columns / 2 {
+        let at = start + mut_index - 1
+        if at >= 0 && at.to_u64() < text.len() {
+            let c = text[at.to_u64()]
+            if c == 47 || c == 92 || c == 32 {
+                mut_cut = mut_index
+                break
+            }
+        }
+        mut_index -= 1
+    }
+    mut_cut
+}
+
+pub fn missing_maps_add_wrapped(mut lines: [MissingMapsLine], count: i32,
+                                text: [u8], color: u32, scale: i16,
+                                columns: i32) -> i32 {
+    let mut_length = missing_maps_text_length(text)
+    let mut_offset: i32 = 0
+    let mut_count = count
+    let mut_piece: [u8; 128] = [0; 128]
+    while mut_length > columns && mut_count < MISSING_MAPS_LINES {
+        let cut = missing_maps_wrap_cut(text, mut_offset, mut_length,
+            columns)
+        let piece_length = if cut > MISSING_MAPS_LINE_LENGTH - 1 {
+            MISSING_MAPS_LINE_LENGTH - 1
+        } else { cut }
+        let index: i32 = 0
+        while index < piece_length {
+            mut_piece[index.to_u64()] = text[(mut_offset + index).to_u64()]
+            index += 1
+        }
+        mut_piece[piece_length.to_u64()] = 0
+        mut_count = missing_maps_add_line(mut lines, mut_count, mut_piece,
+            color, scale)
+        mut_offset += cut
+        mut_length -= cut
+    }
+    let mut_tail: [u8; 128] = [0; 128]
+    let tail_length = if mut_length > MISSING_MAPS_LINE_LENGTH - 1 {
+        MISSING_MAPS_LINE_LENGTH - 1
+    } else { mut_length }
+    let index2: i32 = 0
+    while index2 < tail_length {
+        mut_tail[index2.to_u64()] = text[(mut_offset + index2).to_u64()]
+        index2 += 1
+    }
+    mut_tail[tail_length.to_u64()] = 0
+    missing_maps_add_line(mut lines, mut_count, mut_tail, color, scale)
+}
+
+// missing_maps_layout_text: one glyph per character, each row's runs of
+// pixels merged vertically when identical to the row above. Returns the
+// updated rectangle count.
+pub fn missing_maps_layout_text(text: [u8], text_len: i32, x: i32, y: i32,
+                                scale: i16, color: u32,
+                                mut rectangles: [MissingMapsRectangle],
+                                count: i32) -> i32 {
+    let mut_cursor_x = x
+    let mut_count = count
+    let mut_text_index: i32 = 0
+    let mut_open_rectangle: [i32; 5] = [-1, -1, -1, -1, -1]
+    let mut_open_end: [i32; 5] = [0, 0, 0, 0, 0]
+    while mut_text_index < text_len {
+        let raw = text[mut_text_index.to_u64()].to_i32()
+        let mut_character = raw
+        if mut_character < MISSING_MAPS_FIRST_CHARACTER ||
+            mut_character >=
+                MISSING_MAPS_FIRST_CHARACTER + MISSING_MAPS_CHARACTERS {
+            mut_character = 63 // '?'
+        }
+        let glyph_index = (mut_character -
+            MISSING_MAPS_FIRST_CHARACTER).to_u64()
+        let glyph = MISSING_MAPS_GLYPHS[glyph_index]
+        let mut_column: i32 = 0
+        while mut_column < MISSING_MAPS_GLYPH_WIDTH {
+            mut_open_end[mut_column.to_u64()] = 0
+            mut_open_rectangle[mut_column.to_u64()] = -1
+            mut_column += 1
+        }
+        let mut_row: i32 = 0
+        while mut_row < MISSING_MAPS_GLYPH_ROWS {
+            let mut_end: [i32; 5] = [0, 0, 0, 0, 0]
+            let mut_rectangle: [i32; 5] = [-1, -1, -1, -1, -1]
+            let mut_col: i32 = 0
+            while mut_col < MISSING_MAPS_GLYPH_WIDTH {
+                let bit = (glyph[mut_row.to_u64()].to_i32() >>
+                    (MISSING_MAPS_GLYPH_WIDTH - 1 - mut_col)) & 1
+                if bit == 0 {
+                    mut_col += 1
+                    continue
+                }
+                let run_start = mut_col
+                while mut_col < MISSING_MAPS_GLYPH_WIDTH {
+                    let run_bit = (glyph[mut_row.to_u64()].to_i32() >>
+                        (MISSING_MAPS_GLYPH_WIDTH - 1 - mut_col)) & 1
+                    if run_bit == 0 { break }
+                    mut_col += 1
+                }
+                mut_end[run_start.to_u64()] = mut_col
+                let previous = mut_open_rectangle[run_start.to_u64()]
+                if previous != -1 &&
+                    mut_open_end[run_start.to_u64()] == mut_col {
+                    mut_rectangle[run_start.to_u64()] = previous
+                    let rect_slot = previous.to_u64()
+                    if rect_slot < rectangles.len() &&
+                        rect_slot < MISSING_MAPS_RECTANGLES.to_u64() {
+                        rectangles[rect_slot].y1 =
+                            y + (mut_row + 1) * scale.to_i32()
+                    }
+                } else if mut_count < MISSING_MAPS_RECTANGLES ||
+                    mut_count.to_u64() < rectangles.len() {
+                    let slot = mut_count.to_u64()
+                    if slot < MISSING_MAPS_RECTANGLES.to_u64() &&
+                        slot < rectangles.len() {
+                        rectangles[slot] = MissingMapsRectangle {
+                            x0: mut_cursor_x + run_start * scale.to_i32(),
+                            y0: y + mut_row * scale.to_i32(),
+                            x1: mut_cursor_x + mut_col * scale.to_i32(),
+                            y1: y + (mut_row + 1) * scale.to_i32(),
+                            color: color,
+                        }
+                        mut_rectangle[run_start.to_u64()] =
+                            mut_count
+                        mut_count += 1
+                    } else {
+                        mut_rectangle[run_start.to_u64()] = -1
+                    }
+                }
+            }
+            mut_column = 0
+            while mut_column < MISSING_MAPS_GLYPH_WIDTH {
+                mut_open_end[mut_column.to_u64()] =
+                    mut_end[mut_column.to_u64()]
+                mut_open_rectangle[mut_column.to_u64()] =
+                    mut_rectangle[mut_column.to_u64()]
+                mut_column += 1
+            }
+            mut_row += 1
+        }
+        mut_cursor_x += MISSING_MAPS_CELL_WIDTH * scale.to_i32()
+        mut_text_index += 1
+    }
+    mut_count
+}
+
+// missing_maps_layout: measures the centered block and lays out each line
+// from the block's top-left. Returns the rectangle count.
+pub fn missing_maps_layout(lines: [MissingMapsLine], line_count: i32,
+                           mut rectangles: [MissingMapsRectangle],
+                           width: i32, height: i32) -> i32 {
+    let mut_block_height: i32 = 0
+    let mut_block_width: i32 = 0
+    let mut_line_index: i32 = 0
+    while mut_line_index < line_count &&
+        mut_line_index < MISSING_MAPS_LINES {
+        let line = lines[mut_line_index.to_u64()]
+        let text_length = missing_maps_text_length(line.text)
+        let line_width = text_length * MISSING_MAPS_CELL_WIDTH *
+            line.scale.to_i32()
+        mut_block_height += MISSING_MAPS_CELL_HEIGHT * line.scale.to_i32()
+        if line_width > mut_block_width { mut_block_width = line_width }
+        mut_line_index += 1
+    }
+    let mut_x = (width - mut_block_width) / 2
+    if mut_x < 0 { mut_x = 0 }
+    let mut_y = (height - mut_block_height) / 2
+    if mut_y < 0 { mut_y = 0 }
+    let mut_count: i32 = 0
+    let mut_line_index2: i32 = 0
+    while mut_line_index2 < line_count &&
+        mut_line_index2 < MISSING_MAPS_LINES {
+        let line = lines[mut_line_index2.to_u64()]
+        let text_length = missing_maps_text_length(line.text)
+        mut_count = missing_maps_layout_text(line.text, text_length,
+            mut_x, mut_y, line.scale, line.color,
+            mut rectangles, mut_count)
+        mut_y += MISSING_MAPS_CELL_HEIGHT * line.scale.to_i32()
+        mut_line_index2 += 1
+    }
+    mut_count
+}
+
+pub fn missing_maps_should_draw(pass: u32) -> bool {
+    pass < MISSING_MAPS_FIRST_DRAWS.to_u32() ||
+        pass % MISSING_MAPS_DRAW_EVERY.to_u32() == 0
+}
+
+pub fn missing_maps_quit_pressed(escape_down: bool, button_b: bool,
+                                 button_back: bool) -> bool {
+    escape_down || button_b || button_back
+}
+
+// The message block built by missing_maps_screen: title, blank, folder
+// note, wrapped folder, blank, disc explanation, version, blank, quit hint.
+pub fn missing_maps_build_message(folder: [u8], mut lines: [MissingMapsLine],
+                                  columns: i16) -> i32 {
+    let mut_count: i32 = 0
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"Maps missing", MISSING_MAPS_TITLE_COLOR, 4)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"No ui.map in this folder:", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_wrapped(mut lines, mut_count, folder,
+        MISSING_MAPS_FOLDER_COLOR, 2, columns.to_i32())
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"Put the Xbox maps from your", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"Halo disc in that folder.", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"Version: NTSC 01.10.12.2276", MISSING_MAPS_TEXT_COLOR, 2)
+    mut_count = missing_maps_add_line(mut lines, mut_count,
+        b"", MISSING_MAPS_TEXT_COLOR, 2)
+    missing_maps_add_line(mut lines, mut_count,
+        b"Press B to quit.", MISSING_MAPS_TITLE_COLOR, 2)
+}
+
+test "missing maps glyph table and wrap cutting" {
+    assert MISSING_MAPS_GLYPHS.len() == 95
+    // Space is blank, '!' has a center column, 'A' spans rows 0..6.
+    assert MISSING_MAPS_GLYPHS[0][0] == 0 &&
+        MISSING_MAPS_GLYPHS[0][7] == 0
+    assert MISSING_MAPS_GLYPHS[1][0] == 4 &&
+        MISSING_MAPS_GLYPHS[1][6] == 4
+    assert MISSING_MAPS_GLYPHS[33][0] == 0x0E &&
+        MISSING_MAPS_GLYPHS[33][3] == 0x1F
+    assert missing_maps_wrap_cut(b"short", 0, 5, 20) == 5
+    // Break after the last separator in the second half.
+    assert missing_maps_wrap_cut(b"aaa/bbb/ccc/ddd", 0, 15, 10) == 8
+    assert missing_maps_wrap_cut(b"abcdefghijkl", 0, 12, 10) == 10
+    assert missing_maps_wrap_cut(b"aaaa bbbb cccc", 0, 14, 9) == 5
+    assert missing_maps_wrap_cut(b"aaaa bbbb cccc", 0, 14, 8) == 5
+    // Windows separators count too.
+    assert missing_maps_wrap_cut(b"abc\\def\\ghi", 0, 11, 7) == 4
+}
+
+test "missing maps wrapped message and rectangle layout" {
+    let lines: [MissingMapsLine; 16] = [missing_maps_line_new(); 16]
+    let folder = b"D:\\maps\\a_very_long_folder_name_for_wrapping"
+    let count = missing_maps_build_message(folder, mut lines, 30)
+    assert count > 9 && count <= 16
+    assert lines[0].scale == 4 && lines[0].color == MISSING_MAPS_TITLE_COLOR
+    assert lines[0].text[0] == 77 && lines[0].text[11] == 103
+    assert lines[3].color == MISSING_MAPS_FOLDER_COLOR
+    assert lines[count.to_u64() - 1].text[0] == 80 // P of Press
+    // Wrapping is bounded by the line table capacity.
+    let many: [MissingMapsLine; 16] = [missing_maps_line_new(); 16]
+    let mut_count = missing_maps_add_wrapped(mut many, 0, folder,
+        MISSING_MAPS_FOLDER_COLOR, 2, 4)
+    assert mut_count <= MISSING_MAPS_LINES && mut_count >= 4
+    // Layout the short "Hi" line: 6 cells wide, centered at 640x480.
+    let simple: [MissingMapsLine; 16] = [missing_maps_line_new(); 16]
+    let one = missing_maps_add_line(mut simple, 0, b"Hi",
+        MISSING_MAPS_TEXT_COLOR, 1)
+    assert one == 1
+    let rects: [MissingMapsRectangle; 2048] =
+        [missing_maps_rectangle_new(); 2048]
+    let rect_count = missing_maps_layout(simple, one, mut rects, 640, 480)
+    assert rect_count > 0 && rect_count < 100
+    assert rects[0].y0 >= 0 && rects[0].x0 >= 0
+    assert rects[0].x0 < 640 && rects[0].y1 < 480
+    assert rects[0].color == MISSING_MAPS_TEXT_COLOR
+    // No glyph runs past the cell width; all rows stay within 10 px.
+    let mut_index: i32 = 0
+    while mut_index < rect_count {
+        let r = rects[mut_index.to_u64()]
+        assert r.x1 > r.x0 && r.y1 > r.y0
+        assert r.x1 - r.x0 <= 6 && r.y1 - r.y0 <= 10
+        mut_index += 1
+    }
+    // Drawing passes: first three, then every 60.
+    assert missing_maps_should_draw(0)
+    assert missing_maps_should_draw(2)
+    assert !missing_maps_should_draw(3)
+    assert missing_maps_should_draw(60)
+    assert !missing_maps_should_draw(61)
+    assert missing_maps_quit_pressed(false, false, true)
+    assert missing_maps_quit_pressed(true, false, false)
+    assert !missing_maps_quit_pressed(false, false, false)
+}

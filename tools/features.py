@@ -1,6 +1,6 @@
 """Feature modules: discovery, selection and build flags.
 
-A feature is a directory under games/halo/features/ with a feature.json
+A feature is a directory under source/features/ with a feature.json
 manifest. configure.py offers --<name> / --no-<name> for each, and the build
 generators (linux_build.feature_defines, game_sources) then
 

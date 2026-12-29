@@ -1,6 +1,6 @@
 """Split screen players joining an online game already under way (#1788).
 
-The preview of a game in progress (games/halo/ui/native/lobby_screen.c) lets
+The preview of a game in progress (port/linux/game/lobby_screen.c) lets
 more players of this machine join with player 1 (ADD PLAYERS). Checked here:
 
 - the room check: the players joining from here are compared with the spots
@@ -10,7 +10,7 @@ more players of this machine join with player 1 (ADD PLAYERS). Checked here:
 - the main menu under Online Games (an invite, Discord's Join or a party
   opens it there) leaves the joins and the game being joined alone while
   SELECT PROFILE is up over it, as the Multiplayer menu does
-  (games/halo/ui/ui_widget_event_handler_functions.c's
+  (source/interface/ui_widget_event_handler_functions.c's
   main_menu_initialize), and clears them as before otherwise.
 
 The functions are taken from the game's source and compiled with stand-ins.

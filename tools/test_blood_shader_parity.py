@@ -155,7 +155,7 @@ class BloodShaderParityTest(unittest.TestCase):
         cls.probe = root / 'live-pipeline'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB', str(PROBE),
-                        'games/halo/assets/media/v5/blood_glb.c', str(stub), str(ARCHIVE),
+                        'port/linux/game/v5/blood_glb.c', str(stub), str(ARCHIVE),
                         '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
 

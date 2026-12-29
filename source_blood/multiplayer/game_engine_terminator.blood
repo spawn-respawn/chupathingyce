@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// Empty by source construction: source/game/
+// game_engine_terminator.c contains no symbols (the slot became Bomb in
+// browser builds; see game_engine_list.blood).

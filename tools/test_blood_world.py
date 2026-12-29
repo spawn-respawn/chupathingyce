@@ -39,7 +39,7 @@ class BloodWorldTest(unittest.TestCase):
         cls.probe = cls.root / 'world-package'
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB', str(PROBE),
-                        'games/halo/assets/media/v5/blood_glb.c', str(cls.root / 'stub.c'),
+                        'port/linux/game/v5/blood_glb.c', str(cls.root / 'stub.c'),
                         str(ARCHIVE), '-lm', '-o', str(cls.probe)],
                        cwd=ROOT, check=True, timeout=120)
         cls.loader = cls.root / 'glb-loader'
@@ -47,8 +47,8 @@ class BloodWorldTest(unittest.TestCase):
             'tools/tests/blood/glb_loader_probe.c', 'engine/platform/glb.c',
             'engine/platform/glb_motion.c', 'engine/animation/pose.c',
             'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
-            'engine/assets/media.c', 'games/halo/assets/media/modern_media.c',
-            'games/halo/assets/media/media_catalog.c', str(cls.root / 'loader_stub.c'),
+            'engine/assets/media.c', 'port/linux/game/modern_media.c',
+            'port/linux/game/media_catalog.c', str(cls.root / 'loader_stub.c'),
         ]
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_BLOOD_GLB_LOADER=1',
@@ -65,7 +65,7 @@ class BloodWorldTest(unittest.TestCase):
         subprocess.run([cc, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-I.', '-Iengine', '-DCHUPA_BLOOD_GLB',
                         'tools/tests/blood/world_live_pipeline.c',
-                        'games/halo/assets/media/v5/blood_glb.c',
+                        'port/linux/game/v5/blood_glb.c',
                         str(cls.root / 'stub.c'), str(ARCHIVE), '-lm',
                         '-o', str(cls.live_probe)],
                        cwd=ROOT, check=True, timeout=120)

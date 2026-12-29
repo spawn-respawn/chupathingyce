@@ -102,7 +102,7 @@ TUNING_MOST = {
 }
 
 
-# the host's own rules, each on (games/halo/multiplayer/native/host_rules.c: nothing of
+# the host's own rules, each on (port/linux/game/host_rules.c: nothing of
 # them is sent), for --host-rules and test_determinism_with_the_host_rules,
 # and the lines the recording's game log (saves/logs/debug.txt) must have
 HOST_RULES_ON = {

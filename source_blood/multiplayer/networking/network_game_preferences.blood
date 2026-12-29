@@ -1,0 +1,6 @@
+namespace chupa.halo
+
+// Empty by source construction: source/networking/
+// network_game_preferences.c contains no symbols. Network preferences are
+// read by the host configuration boundary rather than this translation
+// unit.

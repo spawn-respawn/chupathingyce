@@ -1,0 +1,261 @@
+namespace chupa.halo
+
+// PC menu helper policy (port of port/linux/game/menu_functions.c):
+// number parsing, spinner values, profile setting defaults, host port,
+// cooperative player-index selection and wide text conversion. Menu widget
+// access, config files, profiles, keyboard/pointer dispatch, networking and
+// screen code stay host adapter boundaries.
+
+pub const MENU_FUNCTIONS_NONE: i16 = -1
+pub const MENU_FUNCTIONS_PC_MENU_FUNCTION_BASE: i32 = 256
+pub const MENU_FUNCTIONS_PASSWORD_LENGTH: i32 = 32
+pub const MENU_FUNCTIONS_HOSTED_PLAYERS_LIMIT: i32 = 16
+pub const MENU_FUNCTIONS_DEFAULT_MAXIMUM_PLAYERS_INDEX: i16 = 4
+pub const MENU_FUNCTIONS_COOPERATIVE_DEFAULT_PLAYERS: i32 = 4
+
+// profile_settings defaults from player_profile.c's new profile.
+pub const MENU_FUNCTIONS_PROFILE_SETTINGS: [str; 8] = [
+    "profile.look_sensitivity", "profile.invert_look",
+    "profile.flight_inversion", "profile.autocenter",
+    "profile.button_preset", "profile.joystick_preset",
+    "profile.vibration", "profile.ingame_help",
+]
+pub const MENU_FUNCTIONS_PROFILE_DEFAULTS: [i16; 8] = [
+    3, 0, 0, 0, 0, 0, 1, 1,
+]
+
+@derive(Copy)
+pub struct MenuNumber {
+    valid: bool,
+    value: f64,
+}
+
+// Approximate C strtod acceptance: optional sign, digits with optional
+// decimal point, optional exponent. A separate `whole` flag requires all
+// characters consumed.
+pub fn menu_functions_parse_number(text: str) -> MenuNumber {
+    let length = text.len()
+    if length == 0 { return MenuNumber { valid: false, value: 0.0 } }
+    let mut_at: u64 = 0
+    let mut_value: f64 = 0.0
+    let mut_negative = false
+    let mut_digits = false
+    if mut_at < length && (text.byte(mut_at) == 43 || text.byte(mut_at) == 45) {
+        mut_negative = text.byte(mut_at) == 45
+        mut_at += 1
+    }
+    while mut_at < length && text.byte(mut_at) >= 48 &&
+        text.byte(mut_at) <= 57 {
+        mut_value = mut_value * 10.0 +
+            (text.byte(mut_at) - 48).to_f64()
+        mut_at += 1
+        mut_digits = true
+    }
+    if mut_at < length && text.byte(mut_at) == 46 {
+        mut_at += 1
+        let mut_scale: f64 = 0.1
+        while mut_at < length && text.byte(mut_at) >= 48 &&
+            text.byte(mut_at) <= 57 {
+            mut_value += (text.byte(mut_at) - 48).to_f64() * mut_scale
+            mut_scale *= 0.1
+            mut_at += 1
+            mut_digits = true
+        }
+    }
+    if mut_digits && mut_at < length &&
+        (text.byte(mut_at) == 101 || text.byte(mut_at) == 69) {
+        mut_at += 1
+        let mut_exp_negative = false
+        if mut_at < length &&
+            (text.byte(mut_at) == 43 || text.byte(mut_at) == 45) {
+            mut_exp_negative = text.byte(mut_at) == 45
+            mut_at += 1
+        }
+        let mut_exponent: i32 = 0
+        let mut_exp_digits = false
+        while mut_at < length && text.byte(mut_at) >= 48 &&
+            text.byte(mut_at) <= 57 {
+            mut_exponent = mut_exponent * 10 +
+                (text.byte(mut_at) - 48).to_i32()
+            mut_at += 1
+            mut_exp_digits = true
+        }
+        if !mut_exp_digits { return MenuNumber { valid: false, value: 0.0 } }
+        let mut_factor: f64 = 1.0
+        let mut_i: i32 = 0
+        while mut_i < mut_exponent {
+            mut_factor *= 10.0
+            mut_i += 1
+        }
+        if mut_exp_negative { mut_value /= mut_factor }
+        else { mut_value *= mut_factor }
+    }
+    if mut_at != length || !mut_digits {
+        return MenuNumber { valid: false, value: 0.0 }
+    }
+    if mut_negative { mut_value = -mut_value }
+    MenuNumber { valid: true, value: mut_value }
+}
+
+pub fn menu_functions_text_is_number(text: str) -> bool {
+    menu_functions_parse_number(text).valid
+}
+
+fn menu_functions_case_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        let ca = a.byte(index)
+        let cb = b.byte(index)
+        if (if ca >= 65 && ca <= 90 { ca + 32 } else { ca }) !=
+            (if cb >= 65 && cb <= 90 { cb + 32 } else { cb }) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// setting_value_index: exact (case-insensitive) match, else the nearest
+// numeric value, else 0.
+pub fn menu_functions_setting_value_index(current: str,
+                                          values: [str]) -> i16 {
+    let mut_index: u64 = 0
+    while mut_index < values.len() {
+        if menu_functions_case_equal(values[mut_index], current) {
+            return mut_index.to_i16()
+        }
+        mut_index += 1
+    }
+    let current_number = menu_functions_parse_number(current)
+    if !current_number.valid { return 0 }
+    let mut_nearest: i16 = 0
+    let mut_distance: f64 = 0.0
+    let mut_found = false
+    let mut_index2: u64 = 0
+    while mut_index2 < values.len() {
+        let value_number = menu_functions_parse_number(values[mut_index2])
+        if value_number.valid {
+            let gap = if value_number.value > current_number.value {
+                value_number.value - current_number.value
+            } else { current_number.value - value_number.value }
+            if !mut_found || gap < mut_distance {
+                mut_distance = gap
+                mut_nearest = mut_index2.to_i16()
+                mut_found = true
+            }
+        }
+        mut_index2 += 1
+    }
+    mut_nearest
+}
+
+// spinner_item: a child whose definition matches its parent's is one of the
+// spinner's generated string items.
+pub fn menu_functions_spinner_item(parent_present: bool,
+                                   parent_same_definition: bool) -> bool {
+    parent_present && parent_same_definition
+}
+
+// host_port_usable: 1024..65535, else 0.
+pub fn menu_functions_host_port_usable(port: i32) -> i32 {
+    if port >= 1024 && port <= 65535 { port } else { 0 }
+}
+
+pub fn menu_functions_profile_setting_default(name: str) -> i16 {
+    let index: u64 = 0
+    while index < MENU_FUNCTIONS_PROFILE_SETTINGS.len() {
+        if menu_functions_case_equal(MENU_FUNCTIONS_PROFILE_SETTINGS[index],
+            name) {
+            return MENU_FUNCTIONS_PROFILE_DEFAULTS[index]
+        }
+        index += 1
+    }
+    MENU_FUNCTIONS_NONE
+}
+
+// The number of the maximum_players list entries not past the hosted limit.
+pub fn menu_functions_maximum_players_choices(maximum_players: [i32])
+    -> i16 {
+    let mut_count: i16 = 0
+    while mut_count.to_u64() < maximum_players.len() &&
+        maximum_players[mut_count.to_u64()] <=
+            MENU_FUNCTIONS_HOSTED_PLAYERS_LIMIT {
+        mut_count += 1
+    }
+    mut_count
+}
+
+// cooperative maximum-players index finds COOPERATIVE_DEFAULT_PLAYERS (4) or
+// the list's last entry.
+pub fn menu_functions_cooperative_players_index(
+    maximum_players: [i32]) -> i16 {
+    if maximum_players.len() == 0 { return MENU_FUNCTIONS_NONE }
+    let mut_index: i16 = maximum_players.len().to_i16() - 1
+    let scan: u64 = 0
+    while scan < maximum_players.len() {
+        if maximum_players[scan] ==
+            MENU_FUNCTIONS_COOPERATIVE_DEFAULT_PLAYERS {
+            mut_index = scan.to_i16()
+        }
+        scan += 1
+    }
+    mut_index
+}
+
+// wide_to_text: non-ASCII wide characters become '?'.
+pub fn menu_functions_wide_to_text(wide: [u16], mut out: [u8]) -> u64 {
+    if out.len() == 0 { return 0 }
+    let mut_index: u64 = 0
+    while mut_index < wide.len() && wide[mut_index] != 0 &&
+        mut_index + 1 < out.len() {
+        out[mut_index] = if wide[mut_index] < 0x80 {
+            wide[mut_index].to_u8()
+        } else { 63 }
+        mut_index += 1
+    }
+    out[mut_index] = 0
+    mut_index
+}
+
+test "menu functions number parsing and spinner values" {
+    assert menu_functions_text_is_number("123")
+    assert menu_functions_text_is_number("-1.5")
+    assert menu_functions_text_is_number("1e3")
+    assert menu_functions_text_is_number(".5")
+    assert !menu_functions_text_is_number("")
+    assert !menu_functions_text_is_number("12x")
+    assert !menu_functions_text_is_number("1e")
+    let parsed = menu_functions_parse_number("-2.5")
+    assert parsed.valid && std.f64.abs(parsed.value + 2.5) < 0.0001
+    let values: [str; 4] = ["30", "45", "60", "90"]
+    assert menu_functions_setting_value_index("45", values) == 1
+    assert menu_functions_setting_value_index("50", values) == 1
+    assert menu_functions_setting_value_index("80", values) == 3
+    assert menu_functions_setting_value_index("abc", values) == 0
+    assert menu_functions_spinner_item(true, true)
+    assert !menu_functions_spinner_item(false, true)
+    assert !menu_functions_spinner_item(true, false)
+    assert menu_functions_host_port_usable(1024) == 1024
+    assert menu_functions_host_port_usable(65535) == 65535
+    assert menu_functions_host_port_usable(80) == 0
+    assert menu_functions_host_port_usable(70000) == 0
+}
+
+test "menu functions profile defaults coop players and wide text" {
+    assert menu_functions_profile_setting_default(
+        "profile.look_sensitivity") == 3
+    assert menu_functions_profile_setting_default(
+        "PROFILE.VIBRATION") == 1
+    assert menu_functions_profile_setting_default("profile.unknown") == -1
+    let max_players: [i32; 8] = [2, 4, 6, 8, 12, 16, 24, 128]
+    assert menu_functions_maximum_players_choices(max_players) == 6
+    assert menu_functions_cooperative_players_index(max_players) == 1
+    let no_four: [i32; 3] = [2, 8, 16]
+    assert menu_functions_cooperative_players_index(no_four) == 2
+    assert menu_functions_cooperative_players_index([]) == -1
+    let wide: [u16; 4] = [72, 233, 0, 0]
+    let out: [u8; 8] = [0; 8]
+    assert menu_functions_wide_to_text(wide, mut out) == 2
+    assert out[0] == 72 && out[1] == 63 && out[2] == 0
+}

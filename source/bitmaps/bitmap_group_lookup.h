@@ -1,4 +1,22 @@
+/*
+BITMAP_GROUP_LOOKUP.H
+
+Narrow cross-translation-unit lookup interface owned by BITMAP_GROUP.C.
+*/
+
+#ifndef __BITMAP_GROUP_LOOKUP_H
+#define __BITMAP_GROUP_LOOKUP_H
+#include <stdint.h>
 #pragma once
 
-/* Compatibility include path for Halo ports. */
-#include "../../games/halo/assets/bitmaps/bitmap_group_lookup.h"
+/* ---------- structures */
+
+struct bitmap_data;
+
+/* ---------- prototypes/BITMAP_GROUP.C */
+
+struct bitmap_data *bitmap_group_try_and_get_bitmap(
+	int32_t bitmap_group_index,
+	short bitmap_index);
+
+#endif /* __BITMAP_GROUP_LOOKUP_H */

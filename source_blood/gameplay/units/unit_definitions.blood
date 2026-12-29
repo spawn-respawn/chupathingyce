@@ -1,0 +1,168 @@
+namespace chupa.halo
+
+// Unit definition constants, seat/flag bits and active HUD selection policy
+// (port of source/units/unit_definitions.c and .h). Tag lookups,
+// reference verification and definition storage remain adapter boundaries;
+// callers supply each HUD reference's verified index.
+
+pub const UNIT_DEFS_TAG: u32 = 0x756e6974
+pub const UNIT_DEFS_VERSION: i32 = 2
+pub const UNIT_DEFS_NONE: i32 = -1
+
+// struct _unit_definition flags (unit_definitions.h).
+pub const UNIT_DEFS_FLAG_CIRCULAR_AIMING_ANGLES: u32 = 1u32 << 0
+pub const UNIT_DEFS_FLAG_DESTROYED_AFTER_DYING: u32 = 1u32 << 1
+pub const UNIT_DEFS_FLAG_SLOW_ANIMATION_INTERPOLATION: u32 = 1u32 << 2
+pub const UNIT_DEFS_FLAG_FIRES_FROM_CAMERA: u32 = 1u32 << 3
+pub const UNIT_DEFS_FLAG_ENTRANCE_POINTS_INSIDE_BOUNDING_SPHERE: u32 = 1u32 << 4
+pub const UNIT_DEFS_FLAG_UNUSED: u32 = 1u32 << 5
+pub const UNIT_DEFS_FLAG_CAUSES_PASSENGER_DIALOGUE: u32 = 1u32 << 6
+pub const UNIT_DEFS_FLAG_RESISTS_PINGS: u32 = 1u32 << 7
+pub const UNIT_DEFS_FLAG_MELEE_ATTACK_IS_FATAL: u32 = 1u32 << 8
+pub const UNIT_DEFS_FLAG_DOES_NOT_REORIENT_DURING_PINGS: u32 = 1u32 << 9
+pub const UNIT_DEFS_FLAG_HAS_NO_AIMING: u32 = 1u32 << 10
+pub const UNIT_DEFS_FLAG_SIMPLE_CREATURE: u32 = 1u32 << 11
+pub const UNIT_DEFS_FLAG_IMPACT_MELEE_ATTACHES: u32 = 1u32 << 12
+pub const UNIT_DEFS_FLAG_IMPACT_MELEE_DIE_ON_SHIELD: u32 = 1u32 << 13
+pub const UNIT_DEFS_FLAG_CANNOT_OPEN_DOORS_AUTOMATICALLY: u32 = 1u32 << 14
+pub const UNIT_DEFS_FLAG_MELEE_ATTACKERS_CANNOT_ATTACH: u32 = 1u32 << 15
+pub const UNIT_DEFS_FLAG_NEVER_UNSUSPECTING: u32 = 1u32 << 16
+pub const UNIT_DEFS_FLAG_SHIELD_SAPPING: u32 = 1u32 << 17
+pub const UNIT_DEFS_FLAG_RUNS_AROUND_FLAMING: u32 = 1u32 << 18
+pub const UNIT_DEFS_FLAG_IS_INCONSEQUENTIAL: u32 = 1u32 << 19
+pub const UNIT_DEFS_FLAG_IS_SPECIAL: u32 = 1u32 << 20
+pub const UNIT_DEFS_FLAG_IGNORED_BY_AUTOAIMING: u32 = 1u32 << 21
+pub const UNIT_DEFS_FLAG_SHIELDS_FRY_INFECTION_FORMS: u32 = 1u32 << 22
+pub const UNIT_DEFS_FLAG_INTEGRATED_LIGHT_CONTROLS_WEAPON_DIRECTLY: u32 =
+    1u32 << 23
+pub const UNIT_DEFS_FLAG_INTEGRATED_LIGHT_LASTS_FOREVER: u32 = 1u32 << 24
+pub const UNIT_DEFS_FLAG_COUNT: u32 = 25
+
+// struct unit_seat flags (unit_definitions.h).
+pub const UNIT_DEFS_SEAT_FLAG_INVISIBLE: u32 = 1u32 << 0
+pub const UNIT_DEFS_SEAT_FLAG_DRIVER: u32 = 1u32 << 2
+pub const UNIT_DEFS_SEAT_FLAG_GUNNER: u32 = 1u32 << 3
+pub const UNIT_DEFS_SEAT_FLAG_THIRD_PERSON_CAMERA: u32 = 1u32 << 4
+pub const UNIT_DEFS_SEAT_FLAG_THIRD_PERSON_ON_ENTER: u32 = 1u32 << 6
+pub const UNIT_DEFS_SEAT_FLAG_FIRST_PERSON_CAMERA: u32 = 1u32 << 7
+pub const UNIT_DEFS_SEAT_FLAG_ALLOWS_NONCOMBATANTS: u32 = 1u32 << 10
+
+// Port magic values stored in unused seat/vehicle words (unit_definitions.h).
+pub const UNIT_DEFS_SEAT_BOARDING_MAGIC: u32 = 0x42524400
+pub const UNIT_DEFS_SEAT_FACING_MAGIC: u32 = 0x46414345
+pub const UNIT_DEFS_SEAT_BEATING_MAGIC: u32 = 0x42454100
+pub const UNIT_DEFS_SEAT_BOARDING_SPEED_MAGIC: u32 = 0x42535044
+pub const UNIT_DEFS_SEAT_H2_FLAGS_MAGIC: u32 = 0x48325346
+pub const UNIT_DEFS_SEAT_H2_NOT_VALID_WITHOUT_DRIVER: u32 = 1u32 << 9
+pub const UNIT_DEFS_SEAT_H2_INVALID_FOR_PLAYER: u32 = 1u32 << 16
+pub const UNIT_DEFS_H2_VEHICLE_SPLATTER_MAGIC: u32 = 0x48325350
+
+@repr(C) @derive(Copy)
+pub struct UnitDefinitionSeatProperties {
+    flags: u32,
+    yaw_rate: f32,
+    pitch_rate: f32,
+    yaw_minimum: f32,
+    yaw_maximum: f32,
+}
+
+pub fn unit_definition_seat_properties_empty() -> UnitDefinitionSeatProperties {
+    UnitDefinitionSeatProperties {
+        flags: 0, yaw_rate: 0.0, pitch_rate: 0.0,
+        yaw_minimum: 0.0, yaw_maximum: 0.0,
+    }
+}
+
+pub fn unit_definition_seat_has_flag(flags: u32, flag: u32) -> bool {
+    (flags & flag) != 0
+}
+
+// Shared selection for unit_definition_get_active_hud_index and
+// unit_definition_get_seat_active_hud_index:
+// hud_index = MIN(multiplayer ? 1 : 0, count - 1), NONE when count <= 0.
+pub fn unit_definition_active_hud_slot(hud_count: i32,
+                                       multiplayer: bool) -> i32 {
+    let preferred: i32 = if multiplayer { 1 } else { 0 }
+    let maximum = hud_count - 1
+    let selected = if preferred < maximum { preferred } else { maximum }
+    if selected < 0 { UNIT_DEFS_NONE } else { selected }
+}
+
+// unit_definition_get_active_hud_index: verified_hud_indices supplies
+// verify_tag_reference's result for each unit.huds element, in order.
+pub fn unit_definition_get_active_hud_index(
+    hud_count: i32, multiplayer: bool,
+    verified_hud_indices: [i32]) -> i32 {
+    let slot = unit_definition_active_hud_slot(hud_count, multiplayer)
+    if slot < 0 || slot.to_u64() >= verified_hud_indices.len() {
+        return UNIT_DEFS_NONE
+    }
+    verified_hud_indices[slot.to_u64()]
+}
+
+// unit_definition_get_seat_active_hud_index: same selection over the selected
+// seat's seat_huds block; seat bounds/storage remain the adapter's concern.
+pub fn unit_definition_get_seat_active_hud_index(
+    seat_hud_count: i32, multiplayer: bool,
+    verified_seat_hud_indices: [i32]) -> i32 {
+    let slot = unit_definition_active_hud_slot(seat_hud_count, multiplayer)
+    if slot < 0 || slot.to_u64() >= verified_seat_hud_indices.len() {
+        return UNIT_DEFS_NONE
+    }
+    verified_seat_hud_indices[slot.to_u64()]
+}
+
+test "unit definition constants and seat flags match the header" {
+    assert UNIT_DEFS_TAG == 0x756e6974
+    assert UNIT_DEFS_VERSION == 2
+    assert UNIT_DEFS_FLAG_CIRCULAR_AIMING_ANGLES == 1
+    assert UNIT_DEFS_FLAG_INTEGRATED_LIGHT_LASTS_FOREVER == (1u32 << 24)
+    assert UNIT_DEFS_FLAG_COUNT == 25
+    assert UNIT_DEFS_SEAT_FLAG_DRIVER == 4
+    assert UNIT_DEFS_SEAT_FLAG_ALLOWS_NONCOMBATANTS == 1024
+    assert UNIT_DEFS_SEAT_BOARDING_MAGIC == 0x42524400
+    assert UNIT_DEFS_SEAT_FACING_MAGIC == 0x46414345
+    assert UNIT_DEFS_SEAT_BEATING_MAGIC == 0x42454100
+    assert UNIT_DEFS_SEAT_BOARDING_SPEED_MAGIC == 0x42535044
+    assert UNIT_DEFS_SEAT_H2_FLAGS_MAGIC == 0x48325346
+    assert UNIT_DEFS_H2_VEHICLE_SPLATTER_MAGIC == 0x48325350
+    let seat = unit_definition_seat_properties_empty()
+    assert !unit_definition_seat_has_flag(seat.flags,
+        UNIT_DEFS_SEAT_FLAG_DRIVER)
+    assert unit_definition_seat_has_flag(UNIT_DEFS_SEAT_FLAG_DRIVER,
+        UNIT_DEFS_SEAT_FLAG_DRIVER)
+}
+
+test "unit definition active HUD selection clamps count and multiplayer" {
+    assert unit_definition_active_hud_slot(0, false) == UNIT_DEFS_NONE
+    assert unit_definition_active_hud_slot(0, true) == UNIT_DEFS_NONE
+    assert unit_definition_active_hud_slot(-1, false) == UNIT_DEFS_NONE
+    assert unit_definition_active_hud_slot(1, false) == 0
+    assert unit_definition_active_hud_slot(1, true) == 0
+    assert unit_definition_active_hud_slot(2, false) == 0
+    assert unit_definition_active_hud_slot(2, true) == 1
+    assert unit_definition_active_hud_slot(5, true) == 1
+
+    let single: [i32; 1] = [11]
+    assert unit_definition_get_active_hud_index(1, false, single) == 11
+    assert unit_definition_get_active_hud_index(1, true, single) == 11
+    let pair: [i32; 2] = [21, 22]
+    assert unit_definition_get_active_hud_index(2, false, pair) == 21
+    assert unit_definition_get_active_hud_index(2, true, pair) == 22
+    let invalid: [i32; 2] = [21, -1]
+    assert unit_definition_get_active_hud_index(2, true, invalid) ==
+        UNIT_DEFS_NONE
+    assert unit_definition_get_active_hud_index(0, false, pair) ==
+        UNIT_DEFS_NONE
+    assert unit_definition_get_active_hud_index(3, true, pair) == 22
+    let empty: [i32; 0] = []
+    assert unit_definition_get_active_hud_index(3, false, empty) ==
+        UNIT_DEFS_NONE
+
+    let seat_pair: [i32; 2] = [31, 32]
+    assert unit_definition_get_seat_active_hud_index(2, false, seat_pair) == 31
+    assert unit_definition_get_seat_active_hud_index(2, true, seat_pair) == 32
+    assert unit_definition_get_seat_active_hud_index(1, true, seat_pair) == 31
+    assert unit_definition_get_seat_active_hud_index(0, true, seat_pair) ==
+        UNIT_DEFS_NONE
+}

@@ -1,0 +1,233 @@
+namespace chupa.halo
+
+// Player gametype-file naming and comparison policy (port of
+// port/linux/game/gametype_files.c). Filesystem folder I/O,
+// the server's gametype parser/writer and playlist profiles stay host
+// boundaries; name sanitization, title matching and field-set comparison
+// are pure here.
+
+pub const GAMETYPE_FOLDER_NAME_SIZE: i32 = 32
+pub const GAMETYPE_FOLDER_TEXT_SIZE: i32 = 4096
+pub const SERVER_GAMETYPE_TITLE_SIZE: i32 = 12
+pub const SERVER_GAMETYPE_NAME: i32 = 0
+pub const READ_ONLY_BIT: u32 = 0x40000000
+
+pub const SERVER_BUILTIN_NAMES: [str; 24] = [
+    "slayer", "team_slayer", "elimination", "ctf", "ironctf", "king",
+    "team_king", "oddball", "team_oddball", "stalker", "accumulation",
+    "race", "team_race", "rally", "bomb", "grifball",
+    "grifball_open_pitch", "swat", "hardcore", "hc_ctf", "hc_oddball",
+    "hc_king", "headhunter", "team_headhunter",
+]
+
+pub fn gametype_files_builtin_find(name: [u8]) -> i32 {
+    let mut_index: u64 = 0
+    while mut_index < 24 {
+        let builtin = SERVER_BUILTIN_NAMES[mut_index]
+        let bytes = std.bytes.of_str(builtin)
+        if gametype_ascii_equal(name, bytes) { return mut_index.to_i32() }
+        mut_index += 1
+    }
+    -1
+}
+
+fn gametype_ascii_equal(name: [u8], other: [u8]) -> bool {
+    if name.len() != other.len() { return false }
+    let mut_index: u64 = 0
+    while mut_index < name.len() {
+        if name[mut_index] != other[mut_index] { return false }
+        mut_index += 1
+    }
+    true
+}
+
+// gametype_files_name: lowercase ASCII alnum, underscores for separators,
+// at most GAMETYPE_FOLDER_NAME_SIZE-1; empty becomes "gametype"; a
+// built-in's name gets "_custom".
+pub fn gametype_files_name(mut name: [u8], title: [u8]) -> i32 {
+    if name.len() == 0 { return 0 }
+    let mut_length: i32 = 0
+    let mut_separator = false
+    let limit = if name.len().to_i32() < GAMETYPE_FOLDER_NAME_SIZE {
+        name.len().to_i32()
+    } else { GAMETYPE_FOLDER_NAME_SIZE }
+    let mut_index: u64 = 0
+    while mut_index < title.len() && title[mut_index] != 0 &&
+        mut_length < limit - 1 {
+        let mut_character = title[mut_index]
+        if mut_character >= 65 && mut_character <= 90 {
+            mut_character = mut_character + 32
+        }
+        if (mut_character >= 97 && mut_character <= 122) ||
+            (mut_character >= 48 && mut_character <= 57) {
+            if mut_separator && mut_length > 0 {
+                name[mut_length.to_u64()] = 95
+                mut_length += 1
+            }
+            mut_separator = false
+            if mut_length < limit - 1 {
+                name[mut_length.to_u64()] = mut_character
+                mut_length += 1
+            }
+        } else {
+            mut_separator = true
+        }
+        mut_index += 1
+    }
+    name[mut_length.to_u64()] = 0
+    if mut_length == 0 {
+        let fallback = b"gametype"
+        let mut_index2: u64 = 0
+        while mut_index2 < fallback.len() && mut_index2 < (limit - 1).to_u64() {
+            name[mut_index2] = fallback[mut_index2]
+            mut_index2 += 1
+        }
+        name[mut_index2] = 0
+        mut_length = mut_index2.to_i32()
+    }
+    if gametype_files_builtin_find(name[0..mut_length.to_u64()]) >= 0 &&
+        mut_length + 7 < limit {
+        let suffix = b"_custom"
+        let mut_suffix: u64 = 0
+        while mut_suffix < suffix.len() && mut_length < limit - 1 {
+            name[mut_length.to_u64()] = suffix[mut_suffix]
+            mut_length += 1
+            mut_suffix += 1
+        }
+        name[mut_length.to_u64()] = 0
+    }
+    mut_length
+}
+
+pub fn gametype_titles_match(a: [u8], b: [u8]) -> bool {
+    let mut_index: u64 = 0
+    while mut_index < a.len() && mut_index < b.len() {
+        let mut_x = a[mut_index]
+        let mut_y = b[mut_index]
+        if mut_x == 0 || mut_y == 0 {
+            return mut_x == mut_y
+        }
+        if mut_x >= 65 && mut_x <= 90 { mut_x = mut_x + 32 }
+        if mut_y >= 65 && mut_y <= 90 { mut_y = mut_y + 32 }
+        if mut_x != mut_y { return false }
+        mut_index += 1
+    }
+    let a_end = mut_index >= a.len() || a[mut_index] == 0
+    let b_end = mut_index >= b.len() || b[mut_index] == 0
+    a_end && b_end
+}
+
+pub fn gametype_profile_title_valid(profile_valid: bool,
+                                    name: [u8],
+                                    mut title: [u8]) -> bool {
+    if title.len() == 0 { return false }
+    title[0] = 0
+    if !profile_valid { return false }
+    let mut_index: u64 = 0
+    let mut_written: i32 = 0
+    while mut_index < name.len() && name[mut_index] != 0 &&
+        mut_written < SERVER_GAMETYPE_TITLE_SIZE - 1 {
+        let character = if name[mut_index] >= 0x20 && name[mut_index] <= 0x7e {
+            name[mut_index]
+        } else { 63 }
+        title[mut_written.to_u64()] = character
+        mut_written += 1
+        mut_index += 1
+    }
+    title[mut_written.to_u64()] = 0
+    mut_written > 0
+}
+
+// file_title: the gametype's own name when set, else the file name.
+pub fn gametype_file_title(name_set: bool, gametype_name: [u8],
+                           file_name: [u8], mut title: [u8]) -> i32 {
+    if title.len() == 0 { return 0 }
+    let source = if name_set && gametype_name.len() > 0 &&
+        gametype_name[0] != 0 { gametype_name } else { file_name }
+    let mut_index: u64 = 0
+    let mut_written: i32 = 0
+    while mut_index < source.len() && source[mut_index] != 0 &&
+        mut_written < SERVER_GAMETYPE_TITLE_SIZE - 1 &&
+        mut_written < title.len().to_i32() - 1 {
+        title[mut_written.to_u64()] = source[mut_index]
+        mut_written += 1
+        mut_index += 1
+    }
+    title[mut_written.to_u64()] = 0
+    mut_written
+}
+
+// gametypes_same: field-by-field set/values equality from SERVER_GAMETYPE_BASE.
+pub fn gametypes_same(a_set: [bool], a_values: [i32], b_set: [bool],
+                      b_values: [i32], field_count: i32) -> bool {
+    let mut_field = 0
+    while mut_field < field_count {
+        let at = mut_field.to_u64()
+        if at >= a_set.len() || at >= b_set.len() ||
+            at >= a_values.len() || at >= b_values.len() {
+            return false
+        }
+        if a_set[at] != b_set[at] { return false }
+        if a_set[at] && a_values[at] != b_values[at] { return false }
+        mut_field += 1
+    }
+    true
+}
+
+pub fn gametype_files_profile_find_title(titles: [[u8; 12]], count: i32,
+                                         title: [u8]) -> i32 {
+    if title.len() == 0 || title[0] == 0 { return -1 }
+    let mut_index: i32 = 0
+    while mut_index < count {
+        if gametype_titles_match(titles[mut_index.to_u64()], title) {
+            return mut_index
+        }
+        mut_index += 1
+    }
+    -1
+}
+
+test "gametype names sanitization and builtin suffix" {
+    let name: [u8; 32] = [0; 32]
+    let length = gametype_files_name(mut name, b"CTF Pro")
+    assert length == 7 && name[0] == 99 && name[3] == 95 && name[4] == 112
+    assert gametype_titles_match(name[0..7], b"ctf_pro")
+    let empty: [u8; 32] = [0; 32]
+    assert gametype_files_name(mut empty, b"   ") == 8
+    assert empty[0] == 103 && empty[7] == 101
+    let swat: [u8; 32] = [0; 32]
+    let swat_len = gametype_files_name(mut swat, b"SWAT")
+    assert swat_len == 11
+    assert swat[4] == 95 && swat[5] == 99 && swat[10] == 109
+    assert gametype_files_name(mut swat, b"a--b") == 3
+    assert swat[0] == 97 && swat[1] == 95 && swat[2] == 98
+}
+
+test "gametype title matching equality and profiles" {
+    assert gametype_titles_match(b"Slayer", b"slayer")
+    assert !gametype_titles_match(b"Slayer", b"slayer2")
+    assert gametype_titles_match(b"CTF", b"ctf")
+    let title: [u8; 12] = [0; 12]
+    let valid = gametype_profile_title_valid(true,
+        b"Hello\x01World", mut title)
+    assert valid && title[5] == 63
+    let empty_title: [u8; 12] = [0; 12]
+    assert !gametype_profile_title_valid(false, b"x", mut empty_title)
+    let file_title_out: [u8; 12] = [0; 12]
+    assert gametype_file_title(true, b"", b"ctf_pro", mut file_title_out) == 7
+    assert file_title_out[0] == 99
+    let a_set: [bool; 3] = [true, false, false]
+    let a_values: [i32; 3] = [1, 2, 3]
+    let b_set: [bool; 3] = [true, false, false]
+    let b_values: [i32; 3] = [1, 9, 3]
+    assert gametypes_same(a_set, a_values, b_set, b_values, 3)
+    b_set[2] = true
+    b_values[2] = 3
+    assert !gametypes_same(a_set, a_values, b_set, b_values, 3)
+    let titles: [[u8; 12]; 2] = [
+        [65, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [115, 119, 97, 116, 0, 0, 0, 0, 0, 0, 0, 0],
+    ]
+    assert gametype_files_profile_find_title(titles, 2, b"swat") == 1
+    assert gametype_files_profile_find_title(titles, 2, b"ctf") == -1
+}

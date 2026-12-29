@@ -5,11 +5,11 @@
 #include <string.h>
 
 #include "../../../engine/ai/utility.h"
-#include "../../../games/halo_blood/features/bots/bot_decision_abi.h"
-#include "../../../games/halo/features/bots/bot_ambitions.h"
+#include "../../../source_blood/features/bots/bot_decision_abi.h"
+#include "../../../source/features/bots/bot_ambitions.h"
 
 /* Mirrors the plain-data declarations and entry points from
- * games/halo/features/bots/bot_decision.h and bot_goal_policy_ce.h so this
+ * source/features/bots/bot_decision.h and bot_goal_policy_ce.h so this
  * differential can be syntax-checked without the C build include paths. */
 enum bot_decision_leaf_mirror {
     _bot_leaf_none = 0, _bot_leaf_retreat, _bot_leaf_fight, _bot_leaf_roam,

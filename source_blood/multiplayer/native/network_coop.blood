@@ -1,0 +1,250 @@
+namespace chupa.halo
+
+// Network co-op policy (port of
+// port/linux/game/network_coop.c). Object/tag/scenario
+// lookups, presentation/cinematic/audio/hud mutations and event-log sends
+// stay host boundaries; skip-vote counting, entry sizes, validity checks,
+// play-once timing, bounding and presentation clamping are pure here.
+
+pub const NETWORK_COOP_MAXIMUM_TRACKED_PLAYERS: i32 = 32
+pub const NETWORK_COOP_MAXIMUM_ENTRIES: i32 = 64
+pub const NETWORK_COOP_SKIP_VOTE_HELD_TICKS: i32 = 30 * 30
+pub const NETWORK_COOP_DEVICE_POSITION_TOLERANCE: f32 = 0.25
+pub const NETWORK_COOP_CAMERA_WORLD_BOUND: f32 = 5000.0
+pub const NETWORK_COOP_CAMERA_MINIMUM_FOV: f32 = 0.001
+pub const NETWORK_COOP_CAMERA_MAXIMUM_FOV: f32 = 1.5707964
+pub const NETWORK_COOP_OBJECT_REFRESH_TICKS: i32 = 30
+pub const NETWORK_COOP_MAXIMUM_PLAY_ONCE_PART_MILLISECONDS: i32 = 120000
+pub const NETWORK_COOP_DEVICE_POSITION_UPDATE_DEADBAND: f32 = 0.001
+
+@repr(C) @derive(Copy)
+pub struct CoopSkipVote {
+    voters: i32,
+    votes: i32,
+    requested: bool,
+    offered: bool,
+    voted: bool,
+    cooldown_until: i32,
+    skip_save_written: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct CoopPresentation {
+    flags: u32,
+    skip_votes: u8,
+    skip_voters: u8,
+    players_vitality_set: bool,
+    players_maximum_body_vitality: f32,
+    players_maximum_shield_vitality: f32,
+    camera_object_offset: [f32; 3],
+    skippable: bool,
+}
+
+pub fn coop_skip_vote_new() -> CoopSkipVote {
+    CoopSkipVote {
+        voters: 0, votes: 0, requested: false, offered: false,
+        voted: false, cooldown_until: 0, skip_save_written: false,
+    }
+}
+
+pub fn coop_skip_vote_clear(mut vote: CoopSkipVote) {
+    vote.voted = false
+    vote.votes = 0
+}
+
+// host_count_skip_votes: host vote plus client votes heard/voted within
+// SKIP_VOTE_HELD_TICKS; requires strictly more than half.
+pub fn coop_host_count_skip_votes(
+    mut vote: CoopSkipVote, skippable: bool, can_skip: bool,
+    saving_map: bool, now: i32, host_has_local_player: bool,
+    client_heard_times: [i32], client_vote_times: [i32])
+    -> (CoopSkipVote, bool) {
+    if !skippable { vote.skip_save_written = false }
+    else if !saving_map { vote.skip_save_written = true }
+    let was_offered = vote.offered
+    vote.offered = skippable && vote.skip_save_written &&
+        now >= vote.cooldown_until
+    let became_offered = vote.offered && !was_offered
+    if !vote.offered {
+        coop_skip_vote_clear(mut vote)
+        vote.voters = 0
+        vote.requested = false
+        return (vote, became_offered)
+    }
+    if vote.requested { return (vote, became_offered) }
+    vote.voters = if host_has_local_player { 1 } else { 0 }
+    vote.votes = if vote.voted { 1 } else { 0 }
+    let limit = if client_heard_times.len() < client_vote_times.len() {
+        client_heard_times.len()
+    } else { client_vote_times.len() }
+    let mut_index: u64 = 0
+    while mut_index < limit {
+        let heard = client_heard_times[mut_index]
+        let voted_at = client_vote_times[mut_index]
+        if heard != -1 && now - heard <= NETWORK_COOP_SKIP_VOTE_HELD_TICKS {
+            vote.voters += 1
+            if voted_at != -1 &&
+                now - voted_at <= NETWORK_COOP_SKIP_VOTE_HELD_TICKS {
+                vote.votes += 1
+            }
+        }
+        mut_index += 1
+    }
+    let mut_requested = false
+    if vote.votes * 2 > vote.voters {
+        vote.requested = true
+        mut_requested = true
+    }
+    (vote, became_offered || mut_requested)
+}
+
+pub fn coop_skip_vote_status(offered: bool, voters: i32, votes: i32,
+                             voted: bool) -> (bool, i32, i32, bool) {
+    if !offered || voters <= 0 { (false, 0, 0, false) }
+    else { (true, votes, voters, voted) }
+}
+
+pub fn network_coop_screen_effect_entry_size() -> i32 { 64 }
+pub fn network_coop_presentation_entry_size() -> i32 { 64 }
+pub fn network_coop_event_entry_size() -> i32 { 32 }
+pub fn network_coop_device_group_entry_size() -> i32 { 8 }
+pub fn network_coop_device_state_entry_size() -> i32 { 16 }
+pub fn network_coop_object_transform_entry_size() -> i32 { 28 }
+pub fn network_coop_object_look_entry_size() -> i32 { 16 }
+pub fn network_coop_object_names_entry_size() -> i32 { 24 }
+pub fn network_coop_skip_vote_entry_size() -> i32 { 4 }
+
+pub fn network_coop_device_state_valid(position: f32, power: f32)
+    -> bool {
+    distributed_real_valid(position) && distributed_real_valid(power)
+}
+
+pub fn network_coop_device_state_moving(position: f32, state_position: f32,
+                                        moving: bool) -> bool {
+    let difference = std.f32.abs(state_position - position)
+    (!moving && difference > NETWORK_COOP_DEVICE_POSITION_UPDATE_DEADBAND) ||
+        difference > NETWORK_COOP_DEVICE_POSITION_TOLERANCE
+}
+
+pub fn network_coop_object_look_scale_valid(scale: f32,
+                                            current_scale: f32) -> bool {
+    distributed_real_valid(scale) && scale > 0.0 && scale < 100.0 &&
+        scale != current_scale
+}
+
+pub fn network_coop_permutation_valid(permutation: u8,
+                                      permutation_count: i32) -> bool {
+    permutation == 0xff ||
+        (permutation.to_i32() >= 0 && permutation.to_i32() < permutation_count)
+}
+
+// play_once_ticks: a fake impulse looping sound's longest track length.
+pub fn network_coop_play_once_part_milliseconds(length_ms: i32) -> i32 {
+    if length_ms < 0 { 0 }
+    else if length_ms > NETWORK_COOP_MAXIMUM_PLAY_ONCE_PART_MILLISECONDS {
+        NETWORK_COOP_MAXIMUM_PLAY_ONCE_PART_MILLISECONDS
+    } else { length_ms }
+}
+
+pub fn network_coop_play_once_ticks(is_fake_impulse: bool,
+                                    start_ms: i32, loop_ms: i32,
+                                    alternate_loop_ms: i32, stop_ms: i32,
+                                    alternate_stop_ms: i32) -> i32 {
+    if !is_fake_impulse { return 0 }
+    let start = network_coop_play_once_part_milliseconds(start_ms)
+    let loop_part = network_coop_play_once_part_milliseconds(loop_ms)
+    let alt_loop = network_coop_play_once_part_milliseconds(alternate_loop_ms)
+    let stop = network_coop_play_once_part_milliseconds(stop_ms)
+    let alt_stop = network_coop_play_once_part_milliseconds(alternate_stop_ms)
+    let mut_longest = if loop_part > alt_loop { loop_part } else { alt_loop }
+    let mut_stop = if stop > alt_stop { stop } else { alt_stop }
+    (start + mut_longest + mut_stop) * 30 / 1000
+}
+
+pub fn network_coop_presentation_clamped(presentation: CoopPresentation)
+    -> CoopPresentation {
+    let result = presentation
+    if !distributed_real_valid(result.players_maximum_body_vitality) ||
+        !distributed_real_valid(result.players_maximum_shield_vitality) ||
+        !distributed_real_valid(result.camera_object_offset[0]) ||
+        !distributed_real_valid(result.camera_object_offset[1]) ||
+        !distributed_real_valid(result.camera_object_offset[2]) {
+        result.players_vitality_set = false
+    }
+    result
+}
+
+pub fn network_coop_player_has_structure_bsp(is_coop: bool,
+                                             player_valid: bool,
+                                             local_player: bool,
+                                             host_bsp: i32,
+                                             player_bsp: i32) -> bool {
+    if !is_coop { return true }
+    if !player_valid { return true }
+    local_player || host_bsp == player_bsp
+}
+
+pub fn network_coop_presentation_skippable(presentation: CoopPresentation)
+    -> bool {
+    (presentation.flags & 1) != 0 || presentation.skippable
+}
+
+test "coop skip vote majority and status" {
+    let vote = coop_skip_vote_new()
+    let (updated, _) = coop_host_count_skip_votes(mut vote, true, true,
+        false, 100, true, [], [])
+    assert updated.offered && updated.voters == 1 && updated.votes == 0
+    updated.voted = true
+    let (voted, requested) = coop_host_count_skip_votes(mut updated, true,
+        true, false, 100, true, [], [])
+    assert voted.votes == 1 && voted.voters == 1 && requested &&
+        voted.requested
+    let (status_ok, votes, voters, was_voted) = coop_skip_vote_status(true,
+        2, 3, true)
+    assert status_ok && votes == 3 && voters == 2 && was_voted
+    let (no, _, _, _) = coop_skip_vote_status(false, 2, 1, true)
+    assert !no
+    let mut_client = coop_skip_vote_new()
+    let (counted, _) = coop_host_count_skip_votes(mut mut_client, true, true,
+        false, 2000, false, [1990, 1200], [1995, 100])
+    // client 0 heard and voted; client 1 heard but its vote is too old
+    assert counted.voters == 2 && counted.votes == 1
+    assert !counted.requested
+    let (expired, _) = coop_host_count_skip_votes(mut counted, true, true,
+        false, 1100, false, [100], [100])
+    assert expired.voters == 0 && expired.votes == 0
+}
+
+test "coop entries bounds and play once timing" {
+    assert network_coop_screen_effect_entry_size() > 0
+    assert network_coop_presentation_entry_size() > 0
+    assert network_coop_event_entry_size() > 0
+    assert network_coop_skip_vote_entry_size() == 4
+    assert network_coop_device_state_valid(1.0, 0.5)
+    assert !network_coop_device_state_valid(0.0 / 0.0, 0.5)
+    assert network_coop_device_state_moving(1.0, 1.5, true)
+    assert !network_coop_device_state_moving(1.0, 1.0001, false)
+    assert network_coop_device_state_moving(1.0, 1.01, false)
+    assert network_coop_object_look_scale_valid(2.0, 1.0)
+    assert !network_coop_object_look_scale_valid(0.0, 1.0)
+    assert !network_coop_object_look_scale_valid(100.0, 1.0)
+    assert network_coop_permutation_valid(0xff, 4)
+    assert network_coop_permutation_valid(2, 4)
+    assert !network_coop_permutation_valid(4, 4)
+    assert network_coop_play_once_part_milliseconds(-5) == 0
+    assert network_coop_play_once_part_milliseconds(999999) == 120000
+    assert network_coop_play_once_ticks(false, 100, 100, 100, 100, 100) == 0
+    assert network_coop_play_once_ticks(true, 1000, 2000, 1500, 500, 0) ==
+        105
+    let presentation = CoopPresentation {
+        flags: 0, skip_votes: 0, skip_voters: 0, players_vitality_set: true,
+        players_maximum_body_vitality: 1.0,
+        players_maximum_shield_vitality: 1.0,
+        camera_object_offset: [0.0, 0.0, 0.0], skippable: false,
+    }
+    assert !network_coop_presentation_skippable(presentation)
+    assert network_coop_player_has_structure_bsp(false, false, false, 1, 2)
+    assert network_coop_player_has_structure_bsp(true, true, true, 1, 2)
+    assert !network_coop_player_has_structure_bsp(true, true, false, 1, 2)
+    assert network_coop_player_has_structure_bsp(true, true, false, 1, 1)
+}

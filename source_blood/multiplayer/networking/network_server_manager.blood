@@ -1,0 +1,394 @@
+namespace chupa.halo
+
+// Network server policy (port of
+// source/networking/network_server_manager.c and .h).
+// Connection/socket management, game setup, playlist and persistence stay
+// host boundaries; countdown timers, server-state predicates, join tokens,
+// name matching and kick/ban eligibility are pure here.
+
+pub const NETWORK_GAME_SERVER_PORT: i32 = 0x141e
+pub const NETWORK_GAME_CLIENT_PORT: i32 = 0x141f
+pub const NETWORK_SERVER_MAXIMUM_MACHINES: i32 = 128
+pub const NETWORK_SERVER_MAXIMUM_PLAYERS: i32 = 128
+pub const NETWORK_SERVER_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const NETWORK_GAME_SERVER_NAME_TEXT_SIZE: i32 = 16
+pub const NETWORK_GAME_SERVER_CLIENT_TIMEOUT: u32 = 15000
+pub const MAXIMUM_INGAME_ADDITIONS_PER_ADDRESS: i32 = 8
+pub const MAXIMUM_KICKED_ADDRESSES: i32 = 64
+
+pub const NETWORK_GAME_COUNTDOWN_TIME: i32 = 30999
+pub const NETWORK_GAME_SPLITSCREEN_COUNTDOWN_TIME: i32 = 10999
+pub const NETWORK_GAME_COUNTDOWN_ADJUSTMENT: i32 = 5000
+pub const NETWORK_GAME_MINIMUM_COUNTDOWN_TIME: i32 = 999
+
+pub const SERVER_STATE_PREGAME: i32 = 0
+pub const SERVER_STATE_INGAME: i32 = 1
+pub const SERVER_STATE_POSTGAME: i32 = 2
+pub const NUMBER_OF_SERVER_STATES: i32 = 3
+
+pub const SERVER_GAME_OPEN_BIT: i32 = 0
+pub const SERVER_GAME_VALID_BIT: i32 = 1
+pub const SERVER_CLIENT_MACHINE_PRECACHED_BIT: i32 = 0
+
+pub const SERVER_REJECTION_VERSION_TOO_OLD: i32 = 0
+pub const SERVER_REJECTION_VERSION_TOO_NEW: i32 = 1
+pub const SERVER_REJECTION_BAD_JOIN_TOKEN: i32 = 2
+pub const SERVER_REJECTION_BAD_PASSWORD: i32 = 3
+pub const SERVER_REJECTION_GAME_IS_FULL: i32 = 4
+pub const SERVER_REJECTION_GAME_IS_CLOSED: i32 = 5
+pub const SERVER_REJECTION_BLACKLISTED_MACHINE: i32 = 6
+pub const SERVER_REJECTION_ADDRESS_FULL: i32 = 13
+pub const NUMBER_OF_SERVER_REJECTION_CODES: i32 = 7
+
+pub const KICK_NONE: i32 = 0
+pub const KICK_REJOINABLE: i32 = 1
+pub const KICK_KEPT_OUT: i32 = 2
+
+@repr(C) @derive(Copy)
+pub struct CountdownTimer {
+    time_remaining: i32,
+    last_update_time: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ServerClientMachine {
+    machine_index: i32,
+    flags: u16,
+    last_heard_time: u32,
+    last_received_update_sequence_number: u32,
+    joined: bool,
+    local: bool,
+    virtual_machine: bool,
+}
+
+pub fn countdown_timer_new() -> CountdownTimer {
+    CountdownTimer { time_remaining: 0, last_update_time: 0 }
+}
+
+pub fn countdown_timer_update(mut timer: CountdownTimer, now: u32) {
+    let elapsed = now.wrapping_sub(timer.last_update_time)
+    if elapsed < timer.time_remaining.to_u32() {
+        timer.time_remaining -= elapsed.to_i32()
+    } else {
+        timer.time_remaining = 0
+    }
+    timer.last_update_time = now
+}
+
+pub fn countdown_timer_get_time_remaining(mut timer: CountdownTimer,
+                                          now: u32) -> i32 {
+    countdown_timer_update(mut timer, now)
+    timer.time_remaining
+}
+
+pub fn countdown_timer_increment(mut timer: CountdownTimer, adjustment: i32,
+                                 maximum: i32, now: u32) {
+    if adjustment < 0 { return }
+    countdown_timer_update(mut timer, now)
+    if timer.time_remaining + adjustment < adjustment {
+        timer.time_remaining = maximum
+    } else {
+        timer.time_remaining += adjustment
+        if timer.time_remaining > maximum { timer.time_remaining = maximum }
+    }
+}
+
+pub fn countdown_timer_decrement(mut timer: CountdownTimer, adjustment: i32,
+                                 now: u32) {
+    if adjustment < 0 { return }
+    countdown_timer_update(mut timer, now)
+    if timer.time_remaining > adjustment {
+        timer.time_remaining -= adjustment
+    } else {
+        timer.time_remaining = 0
+    }
+}
+
+pub fn countdown_timer_set_time_remaining(mut timer: CountdownTimer,
+                                          time_remaining: i32, now: u32) {
+    if time_remaining < 0 { timer.time_remaining = 0 }
+    else { timer.time_remaining = time_remaining }
+    timer.last_update_time = now
+}
+
+pub fn network_game_server_playing(state: i32) -> bool {
+    state == SERVER_STATE_INGAME
+}
+
+pub fn network_game_server_game_is_loading(state: i32,
+                                           sent_start_game_message: bool)
+    -> bool {
+    state == SERVER_STATE_PREGAME && sent_start_game_message
+}
+
+pub fn network_game_server_game_is_open(flags: u32, state: i32,
+                                        sent_start_game_message: bool)
+    -> bool {
+    let game_open = (flags & (1u32 << SERVER_GAME_OPEN_BIT.to_u32())) != 0
+    if (state == SERVER_STATE_PREGAME && sent_start_game_message) ||
+        state == SERVER_STATE_POSTGAME {
+        return false
+    }
+    game_open
+}
+
+pub fn network_game_server_game_is_valid(flags: u32) -> bool {
+    (flags & (1u32 << SERVER_GAME_VALID_BIT.to_u32())) != 0
+}
+
+pub fn network_game_server_game_can_start(state: i32,
+                                          player_count: i32,
+                                          minimum_players: i32) -> bool {
+    state == SERVER_STATE_PREGAME && player_count >= minimum_players
+}
+
+pub fn network_game_server_accepts_late_joins(state: i32,
+                                              sent_start_game_message: bool,
+                                              game_open: bool) -> bool {
+    (state == SERVER_STATE_PREGAME &&
+        !sent_start_game_message && game_open) ||
+        (state == SERVER_STATE_INGAME && game_open)
+}
+
+pub fn network_game_server_remove_client_machine_from_game_policy(
+    server_present: bool, machine_valid: bool, machine_local: bool,
+    machine_virtual: bool) -> bool {
+    server_present && machine_valid && !machine_local && !machine_virtual
+}
+
+pub fn network_game_server_client_machine_is_precached(
+    machine_map_matches: bool) -> bool {
+    machine_map_matches
+}
+
+pub fn network_game_server_client_machine_timed_out(now: u32,
+                                                    last_heard: u32,
+                                                    in_game: bool,
+                                                    recent: bool) -> bool {
+    if !in_game || recent { return false }
+    now.wrapping_sub(last_heard) > NETWORK_GAME_SERVER_CLIENT_TIMEOUT
+}
+
+pub fn network_game_server_has_a_player_on_each_machine(
+    machine_has_player: [bool]) -> bool {
+    let mut_index: u64 = 0
+    while mut_index < machine_has_player.len() {
+        if !machine_has_player[mut_index] { return false }
+        mut_index += 1
+    }
+    machine_has_player.len() > 0
+}
+
+pub fn network_game_server_ok_to_countdown(
+    state: i32, player_count: i32, minimum_players: i32,
+    machine_has_player: [bool], every_machine_loaded: bool,
+    every_machine_precached: bool) -> bool {
+    network_game_server_game_can_start(state, player_count, minimum_players) &&
+        network_game_server_has_a_player_on_each_machine(
+            machine_has_player) &&
+        every_machine_loaded && every_machine_precached
+}
+
+pub fn network_game_server_machine_is_joined(machine_index: i32,
+                                             client_machine_present: bool,
+                                             joined: bool) -> bool {
+    machine_index >= 0 && machine_index < NETWORK_SERVER_MAXIMUM_MACHINES &&
+        client_machine_present && joined
+}
+
+pub fn network_game_server_host_may_drop(server_present: bool,
+                                         machine_index: i32,
+                                         joined: bool, local: bool) -> bool {
+    server_present && machine_index >= 0 &&
+        machine_index < NETWORK_SERVER_MAXIMUM_MACHINES && joined && !local
+}
+
+pub fn network_game_server_kick_decision(kept_out: bool,
+                                         rejection_code: i32) -> (i32, i32) {
+    (
+        if kept_out { KICK_KEPT_OUT } else { KICK_REJOINABLE },
+        rejection_code,
+    )
+}
+
+pub fn network_game_server_manager_name_character(character: u16) -> u8 {
+    let mut_ascii: u8 = if character < 128 { character.to_u8() } else { 63 }
+    if mut_ascii >= 65 && mut_ascii <= 90 { mut_ascii + 32 }
+    else { mut_ascii }
+}
+
+// network_game_server_manager_name_begins_with: ASCII case-insensitive prefix.
+pub fn network_game_server_manager_name_begins_with(name: [u8], text: [u8]) -> bool {
+    if name.len() < text.len() { return false }
+    let mut_index: u64 = 0
+    while mut_index < text.len() {
+        let mut_a = name[mut_index]
+        let mut_b = text[mut_index]
+        if mut_a >= 65 && mut_a <= 90 { mut_a += 32 }
+        if mut_b >= 65 && mut_b <= 90 { mut_b += 32 }
+        if mut_a == 0 || mut_a != mut_b { return false }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn network_game_server_manager_player_name_taken(
+    names: [[u16; 12]], name: [u16; 12], own_index: i32,
+    valid: [bool]) -> bool {
+    let mut_index: i32 = 0
+    while mut_index < names.len().to_i32() {
+        let at = mut_index.to_u64()
+        if at < valid.len() && mut_index != own_index && valid[at] {
+            let mut_character: u64 = 0
+            while mut_character < 12 {
+                let a = if mut_character < name.len() {
+                    name[mut_character]
+                } else { 0 }
+                let b = names[at][mut_character]
+                if a == 0 || b == 0 {
+                    if a == 0 && b == 0 { return true }
+                    break
+                }
+                if network_game_server_manager_name_character(a) !=
+                    network_game_server_manager_name_character(b) {
+                    break
+                }
+                mut_character += 1
+            }
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn network_game_server_manager_clean_name(
+    name: [u16; 12], default_name: [u16; 12]) -> [u16; 12] {
+    let result = name
+    let mut_index: u64 = 0
+    while mut_index < 12 && result[mut_index] != 0 {
+        mut_index += 1
+    }
+    if mut_index == 0 {
+        let mut_default: u64 = 0
+        while mut_default < 12 && default_name[mut_default] != 0 {
+            result[mut_default] = default_name[mut_default]
+            mut_default += 1
+        }
+        if mut_default < 12 { result[mut_default] = 0 }
+    }
+    result
+}
+
+// network_game_generate_join_game_token: the built-in 19-byte message and
+// zero fill, with the reference's fixed bytes.
+pub fn network_game_join_game_token() -> [u8; 16] {
+    let token: [u8; 16] = [0; 16]
+    let initializer: [u8; 19] = [
+        0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x20,
+        0x69, 0x6e, 0x20, 0x61, 0x20, 0x62, 0x6f, 0x74,
+        0x74, 0x6c, 0x65,
+    ]
+    let mut_index: u64 = 0
+    while mut_index < 16 {
+        token[mut_index] = initializer[mut_index]
+        mut_index += 1
+    }
+    token
+}
+
+test "server countdown timer update increment decrement" {
+    let timer = countdown_timer_new()
+    countdown_timer_set_time_remaining(mut timer, 1000, 100)
+    assert timer.time_remaining == 1000 && timer.last_update_time == 100
+    assert countdown_timer_get_time_remaining(mut timer, 100) == 1000
+    assert countdown_timer_get_time_remaining(mut timer, 500) == 600
+    assert countdown_timer_get_time_remaining(mut timer, 2000) == 0
+    countdown_timer_set_time_remaining(mut timer, 10000, 1000)
+    countdown_timer_increment(mut timer, 5000, 30999, 1000)
+    assert timer.time_remaining == 15000
+    countdown_timer_decrement(mut timer, 5000, 1000)
+    assert timer.time_remaining == 10000
+    countdown_timer_decrement(mut timer, 20000, 1000)
+    assert timer.time_remaining == 0
+    countdown_timer_set_time_remaining(mut timer, 1000, 1000)
+    countdown_timer_increment(mut timer, 1000, 30999, 1000)
+    assert timer.time_remaining == 2000
+    countdown_timer_set_time_remaining(mut timer, -5, 1000)
+    assert timer.time_remaining == 0
+}
+
+test "server state predicates and eligibility" {
+    assert network_game_server_playing(SERVER_STATE_INGAME)
+    assert !network_game_server_playing(SERVER_STATE_PREGAME)
+    assert network_game_server_game_is_loading(SERVER_STATE_PREGAME, true)
+    assert !network_game_server_game_is_loading(SERVER_STATE_INGAME, true)
+    let flags: u32 = 1u32 << SERVER_GAME_OPEN_BIT.to_u32()
+    assert network_game_server_game_is_open(flags, SERVER_STATE_PREGAME,
+        false)
+    assert !network_game_server_game_is_open(flags, SERVER_STATE_PREGAME,
+        true)
+    assert !network_game_server_game_is_open(flags, SERVER_STATE_POSTGAME,
+        false)
+    assert network_game_server_game_is_valid(
+        1u32 << SERVER_GAME_VALID_BIT.to_u32())
+    assert network_game_server_game_can_start(SERVER_STATE_PREGAME, 2, 2)
+    assert !network_game_server_game_can_start(SERVER_STATE_PREGAME, 1, 2)
+    assert network_game_server_accepts_late_joins(SERVER_STATE_PREGAME,
+        false, true)
+    assert !network_game_server_accepts_late_joins(SERVER_STATE_PREGAME,
+        true, true)
+    assert network_game_server_remove_client_machine_from_game_policy(true,
+        true, false, false)
+    assert !network_game_server_remove_client_machine_from_game_policy(true,
+        true, true, false)
+    assert network_game_server_client_machine_is_precached(true)
+    assert network_game_server_client_machine_timed_out(20000, 1000, true,
+        false)
+    assert !network_game_server_client_machine_timed_out(20000, 1000, false,
+        false)
+    assert !network_game_server_client_machine_timed_out(20000, 1000, true,
+        true)
+    assert network_game_server_has_a_player_on_each_machine([true, true])
+    assert !network_game_server_has_a_player_on_each_machine([true, false])
+    assert !network_game_server_has_a_player_on_each_machine([])
+    assert network_game_server_ok_to_countdown(SERVER_STATE_PREGAME, 2, 2,
+        [true, true], true, true)
+    assert !network_game_server_ok_to_countdown(SERVER_STATE_PREGAME, 2, 2,
+        [true, true], false, true)
+    assert network_game_server_machine_is_joined(3, true, true)
+    assert !network_game_server_machine_is_joined(3, true, false)
+    assert network_game_server_host_may_drop(true, 3, true, false)
+    assert !network_game_server_host_may_drop(true, 3, true, true)
+    let (kick, code) = network_game_server_kick_decision(true, 6)
+    assert kick == KICK_KEPT_OUT && code == 6
+    let (kick2, _) = network_game_server_kick_decision(false, 6)
+    assert kick2 == KICK_REJOINABLE
+}
+
+test "server names join token and join word" {
+    assert network_game_server_manager_name_character(65) == 97
+    assert network_game_server_manager_name_character(57) == 57
+    assert network_game_server_manager_name_character(0x263a) == 63
+    assert network_game_server_manager_name_begins_with(b"Player Two", b"player")
+    assert !network_game_server_manager_name_begins_with(b"Pla", b"player")
+    let names: [[u16; 12]; 2] = [
+        [80, 108, 97, 121, 101, 114, 0, 0, 0, 0, 0, 0],
+        [80, 76, 65, 89, 69, 82, 0, 0, 0, 0, 0, 0],
+    ]
+    let valid: [bool; 2] = [true, true]
+    let name: [u16; 12] = [112, 108, 97, 121, 101, 114, 0, 0, 0, 0, 0, 0]
+    assert network_game_server_manager_player_name_taken(names, name, 0, valid)
+    assert network_game_server_manager_player_name_taken(names, name, 1, valid)
+    assert !network_game_server_manager_player_name_taken(names,
+        [88, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0, valid)
+    let token = network_game_join_game_token()
+    assert token.len() == 16
+    assert token[0] == 0x6d && token[7] == 0x20 && token[15] == 0x74
+    let default_name: [u16; 12] = [80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let blank: [u16; 12] = [0; 12]
+    let cleaned = network_game_server_manager_clean_name(blank, default_name)
+    assert cleaned[0] == 80 && cleaned[1] == 0
+    let kept = network_game_server_manager_clean_name(
+        [65, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], default_name)
+    assert kept[0] == 65 && kept[1] == 66
+}

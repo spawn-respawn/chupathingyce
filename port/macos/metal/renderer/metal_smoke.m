@@ -5,7 +5,7 @@
 #include <string.h>
 #import "metal_bsp_opaque.h"
 #include "metal_world_schedule.h"
-#include "../../../../games/halo/structures/native_bsp_mesh.h"
+#include "../../../../source/structures/native_bsp_mesh.h"
 
 /* Build selection is enforced by generate_macos_metal_build; this executable
    is never linked into halo, even when the development flag is enabled. */

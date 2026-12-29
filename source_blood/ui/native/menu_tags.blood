@@ -1,0 +1,168 @@
+namespace chupa.halo
+
+// Menu XML-to-tag name tables, flag/type lookups, color parsing and piece
+// splitting (port of port/linux/game/menu_tags.c): tag manifest build,
+// widget/tag construction, map references, pause patches, panel geometry and
+// frame extraction stay host adapter boundaries.
+
+pub const MENU_TAGS_MAXIMUM_STRINGS: i32 = 32
+pub const MENU_TAGS_UI_WIDGET_DEFINITION_TAG: u32 = 0x44654c61 // 'DeLa'
+pub const MENU_TAGS_NONE: i32 = -1
+
+pub const MENU_TAGS_EVENT_NAMES: [str; 33] = [
+    "a", "b", "x", "y", "black", "white", "left_trigger",
+    "right_trigger", "up", "down", "left", "right", "start", "back",
+    "left_thumb", "right_thumb", "stick_up", "stick_down", "stick_left",
+    "stick_right", "right_stick_up", "right_stick_down",
+    "right_stick_left", "right_stick_right", "created", "deleted",
+    "get_focus", "lose_focus", "left_mouse", "middle_mouse",
+    "right_mouse", "double_click", "custom_activation",
+]
+
+pub const MENU_TAGS_WIDGET_FLAG_NAMES: [str; 17] = [
+    "pass_unhandled_to_focused_child", "pause_game", "flash_bitmap",
+    "up_down_tabs_children", "left_right_tabs_children",
+    "up_down_tabs_items", "left_right_tabs_items", "no_focused_child",
+    "pass_unhandled_to_all_children", "render_any_controller",
+    "pass_handled_to_all_children", "main_menu_if_no_history",
+    "tag_controller_index", "nifty_fx", "no_history", "force_handle_mouse",
+    "no_widescreen_fill",
+]
+
+pub const MENU_TAGS_WIDGET_TYPES: [str; 4] = [
+    "container", "text", "spinner", "column_list",
+]
+pub const MENU_TAGS_LIST_FLAGS: [str; 4] = [
+    "items_in_code", "items_from_strings", "one_tooltip", "single_preview",
+]
+pub const MENU_TAGS_TEXT_FLAGS: [str; 4] = [
+    "editable", "password", "flashing", "no_focus_test",
+]
+pub const MENU_TAGS_ALIGN_NAMES: [str; 3] = ["left", "right", "center"]
+pub const MENU_TAGS_REPLACE_NAMES: [str; 4] = [
+    "none", "controller", "build_number", "pid",
+]
+
+@derive(Copy)
+pub struct MenuTagsColor {
+    valid: bool,
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+pub fn menu_tags_color_new() -> MenuTagsColor {
+    MenuTagsColor {
+        valid: false, alpha: 1.0, red: 0.0, green: 0.0, blue: 0.0,
+    }
+}
+
+fn menu_tags_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        if a.byte(index) != b.byte(index) { return false }
+        index += 1
+    }
+    true
+}
+
+// name_index: exact name lookup, NONE when absent.
+pub fn menu_tags_name_index(name: str, names: [str]) -> i16 {
+    let index: u64 = 0
+    while index < names.len() {
+        if menu_tags_equal(name, names[index]) { return index.to_i16() }
+        index += 1
+    }
+    MENU_TAGS_NONE.to_i16()
+}
+
+pub fn menu_tags_hex_digit(character: u8) -> i32 {
+    if character >= 48 && character <= 57 {
+        (character - 48).to_i32()
+    } else if character >= 97 && character <= 102 {
+        (character - 97).to_i32() + 10
+    } else if character >= 65 && character <= 70 {
+        (character - 65).to_i32() + 10
+    } else { -1 }
+}
+
+// parse_color: "#RRGGBB" or "#AARRGGBB" into real 0..1 channels.
+pub fn menu_tags_parse_color(text: str) -> MenuTagsColor {
+    let result = menu_tags_color_new()
+    let length = text.len()
+    if (length != 7 && length != 9) || length == 0 ||
+        text.byte(0) != 35 {
+        return result
+    }
+    let components: [i32; 4] = [255, 0, 0, 0]
+    let mut_components = components
+    let count = (length - 1) / 2
+    let mut_index: u64 = 0
+    while mut_index < count {
+        let high = menu_tags_hex_digit(text.byte(1 + 2 * mut_index))
+        let low = menu_tags_hex_digit(text.byte(2 + 2 * mut_index))
+        if high < 0 || low < 0 { return result }
+        let slot = if length == 7 { mut_index + 1 } else { mut_index }
+        mut_components[slot] = high * 16 + low
+        mut_index += 1
+    }
+    result.valid = true
+    result.alpha = mut_components[0].to_f32() / 255.0
+    result.red = mut_components[1].to_f32() / 255.0
+    result.green = mut_components[2].to_f32() / 255.0
+    result.blue = mut_components[3].to_f32() / 255.0
+    result
+}
+
+// split: number of '|' pieces in text (empty text counts as one empty piece).
+pub fn menu_tags_split_count(text: str, maximum: i32) -> i32 {
+    if maximum <= 0 { return 0 }
+    let mut_count: i32 = 0
+    let mut_length: u64 = 0
+    while mut_count < maximum {
+        mut_count += 1
+        while mut_length < text.len() && text.byte(mut_length) != 124 {
+            mut_length += 1
+        }
+        if mut_length >= text.len() { break }
+        mut_length += 1
+    }
+    mut_count
+}
+
+// unwired: an empty or "none" name is unwired.
+pub fn menu_tags_unwired(name: str) -> bool {
+    name.len() == 0 || name == "none"
+}
+
+test "menu tags name tables lookups and colors" {
+    assert MENU_TAGS_EVENT_NAMES.len() == 33
+    assert MENU_TAGS_WIDGET_FLAG_NAMES.len() == 17
+    assert menu_tags_name_index("a", MENU_TAGS_EVENT_NAMES) == 0
+    assert menu_tags_name_index("deleted", MENU_TAGS_EVENT_NAMES) == 25
+    assert menu_tags_name_index("nope", MENU_TAGS_EVENT_NAMES) == -1
+    assert menu_tags_name_index("spinner", MENU_TAGS_WIDGET_TYPES) == 2
+    assert menu_tags_hex_digit(48) == 0
+    assert menu_tags_hex_digit(102) == 15
+    assert menu_tags_hex_digit(65) == 10
+    assert menu_tags_hex_digit(71) == -1
+    let color = menu_tags_parse_color("#FF8000")
+    assert color.valid && color.alpha == 1.0
+    assert std.f32.abs(color.red - 1.0) < 0.001
+    assert std.f32.abs(color.green - (128.0 / 255.0)) < 0.001
+    assert color.blue == 0.0
+    let alpha = menu_tags_parse_color("#12FF8000")
+    assert alpha.valid && std.f32.abs(alpha.alpha - (18.0 / 255.0)) < 0.001
+    assert !menu_tags_parse_color("FF8000").valid
+    assert !menu_tags_parse_color("#GG0000").valid
+    assert !menu_tags_parse_color("#FFF").valid
+    assert menu_tags_split_count("", 32) == 1
+    assert menu_tags_split_count("a|b|c", 32) == 3
+    assert menu_tags_split_count("a|b|c", 2) == 2
+    assert menu_tags_split_count("a|", 32) == 2
+    assert menu_tags_unwired("")
+    assert menu_tags_unwired("none")
+    assert !menu_tags_unwired("x")
+}

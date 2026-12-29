@@ -1,10 +1,10 @@
 /* Opt-in, single-player view on the existing SDL window. The game owns input,
  * simulation, the fallback OpenGL frame and the window for its entire lifetime. */
 #include "../../engine/platform/glb.h"
-#include "../../games/halo/assets/media/bitmap_catalog.h"
+#include "../../port/linux/game/bitmap_catalog.h"
 #include "../../engine/entities/snapshot.h"
 #ifdef CHUPA_SHELL
-#include "../../games/halo_chupa/chupa_library.h"
+#include "../../port/linux/game/chupa/chupa_library.h"
 #endif
 #include <math.h>
 #include <SDL3/SDL.h>

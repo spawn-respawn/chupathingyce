@@ -38,11 +38,11 @@ class BloodFollowingCameraTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo_blood',
-            '-I', 'games/halo/camera', '-I', 'games/halo/tags',
-            '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay',
-            '-I', 'games/halo/gameplay/units', '-I', 'games/halo/physics',
-            '-I', 'games/halo/maps/scenario', '-I', 'games/halo/campaign',
+            '-I', 'source/math', '-I', 'source', '-I', 'source_blood',
+            '-I', 'source/camera', '-I', 'source/tag_files',
+            '-I', 'source/objects', '-I', 'source',
+            '-I', 'source/units', '-I', 'source/physics',
+            '-I', 'source/scenario', '-I', 'source',
             '-I', 'engine',
         ]
         reference = self.root / 'following_camera_ref.o'
@@ -52,13 +52,13 @@ class BloodFollowingCameraTest(unittest.TestCase):
             '-Dfollowing_camera_update=ref_following_camera_update',
             '-Dfollowing_camera_deterministic='
             'ref_following_camera_deterministic',
-            '-c', 'games/halo/camera/following_camera.c',
+            '-c', 'source/camera/following_camera.c',
             '-o', str(reference),
         ], cwd=ROOT, check=True, timeout=60)
         adapter = self.root / 'following_camera_adapter.o'
         subprocess.run([
             self.cc, *common, '-c',
-            'games/halo_blood/adapters/camera/following_camera.c',
+            'source_blood/adapters/camera/following_camera.c',
             '-o', str(adapter),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'following-camera-adapter-differential'

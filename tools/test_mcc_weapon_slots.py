@@ -7,7 +7,7 @@ Covenant, Pistols and the rest) get the Xbox's rocket launcher there and then
 the set's own, so a Pistols game doesn't hand out the map's gauss sniper.
 The Shadowrun prototype keeps its own, then the set.
 
-game_engine_remap_weapon is taken from games/halo/multiplayer/game_engine.c and compiled
+game_engine_remap_weapon is taken from source/game/game_engine.c and compiled
 with stand-ins for the map kind checks, the weapon list and the variant."""
 import re
 import shutil

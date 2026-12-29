@@ -1,0 +1,595 @@
+namespace chupa.halo
+
+// Halo game-state checkpoint policy (port of source/saved
+// games/game_state.c and game_state.h): the 332-byte header, allocation
+// accounting/checksum, data-array image validation and image address checks.
+// Host arena placement, raw pointer-to-block validation, script/heap checks,
+// callback lists and file I/O remain adapter boundaries; callers supply
+// owned buffers and expected runtime values here.
+
+pub const GAME_STATE_HEADER_BYTES: u64 = 332
+pub const GAME_STATE_HEADER_CHECKSUM_OFFSET: u64 = 328
+pub const GAME_STATE_MAP_NAME_BYTES: u64 = 256
+pub const GAME_STATE_BUILD_NUMBER_BYTES: u64 = 32
+pub const GAME_STATE_UNUSED_WORD_COUNT: u64 = 7
+pub const GAME_STATE_ALLOCATION_ALIGNMENT_MASK: u32 = 3
+pub const GAME_STATE_MAXIMUM_ALLOCATIONS: u64 = 256
+pub const GAME_STATE_DATA_ARRAY_KIND: i16 = 0
+pub const GAME_STATE_MEMORY_POOL_KIND: i16 = 1
+pub const GAME_STATE_LRUV_CACHE_KIND: i16 = 2
+pub const GAME_STATE_DATA_ARRAY_SIGNATURE: u32 = 0x64407440
+pub const GAME_STATE_DATA_ARRAY_HEADER_BYTES: u64 = 56
+pub const GAME_STATE_DATA_ARRAY_NAME_BYTES: u64 = 32
+pub const GAME_STATE_DEFAULT_DIFFICULTY: i16 = 1 // normal
+
+@repr(C) @derive(Copy)
+pub struct GameStateHeader {
+    allocation_size_checksum: u32,
+    map_name: [u8; 256],
+    build_number: [u8; 32],
+    player_count: i16,
+    difficulty: i16,
+    cache_file_checksum: u32,
+    unused: [i32; 7],
+    checksum: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameStateHeaderExpectation {
+    map_name: [u8; 256],
+    build_number: [u8; 32],
+    check_build_number: u8,
+    allocation_size_checksum: u32,
+    player_count: i16,
+    cache_file_checksum: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameStateAllocationState {
+    cpu_used: u32,
+    gpu_used: u32,
+    allocation_size_checksum: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameStateAllocationRecord {
+    accepted: bool,
+    offset: u32,
+    checksum: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct GameStateDataArrayHeader {
+    name: [u8; 32],
+    maximum_count: i16,
+    size: i16,
+    valid: u8,
+    identifier_zero_invalid: u8,
+    signature: u32,
+    first_free_absolute_index: i16,
+    count: i16,
+    actual_count: i16,
+    next_identifier: i16,
+    data: u32,
+}
+
+fn game_state_read_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn game_state_read_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn game_state_write_u16(mut data: [u8], at: u64, value: u16) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn game_state_write_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn game_state_write_i16(mut data: [u8], at: u64, value: i16) {
+    game_state_write_u16(mut data, at, value.to_u16())
+}
+
+fn game_state_write_i32(mut data: [u8], at: u64, value: i32) {
+    game_state_write_u32(mut data, at, value.to_u32())
+}
+
+fn game_state_copy_text(source: [u8], mut target: [u8]) {
+    if target.len() == 0 { return }
+    let limit = target.len() - 1
+    let i: u64 = 0
+    while i < source.len() && i < limit && source[i] != 0 {
+        target[i] = source[i]
+        i += 1
+    }
+    while i < target.len() {
+        target[i] = 0
+        i += 1
+    }
+}
+
+pub fn game_state_header_new() -> GameStateHeader {
+    GameStateHeader {
+        allocation_size_checksum: 0,
+        map_name: [0; 256],
+        build_number: [0; 32],
+        player_count: 0,
+        difficulty: 0,
+        cache_file_checksum: 0,
+        unused: [0; 7],
+        checksum: 0,
+    }
+}
+
+// game_state_initialize_for_new_map's header fields: map/build strings are
+// truncated and terminated, checksums come from the running allocator/map.
+pub fn game_state_header_initialize(map_name: [u8], build_number: [u8],
+                                    player_count: i16, difficulty: i16,
+                                    cache_file_checksum: u32,
+                                    allocation_size_checksum: u32,
+                                    base_address: u64) -> GameStateHeader {
+    let header = game_state_header_new()
+    header.allocation_size_checksum = allocation_size_checksum
+    game_state_copy_text(map_name, mut header.map_name)
+    game_state_copy_text(build_number, mut header.build_number)
+    header.player_count = player_count
+    header.difficulty = difficulty
+    header.cache_file_checksum = cache_file_checksum
+    game_state_header_set_base(mut header, base_address)
+    header
+}
+
+// The saved base pointer occupies the first two unused int32 words on the
+// 64-bit builds (csmemcpy into unused); remaining words stay zero.
+pub fn game_state_header_set_base(mut header: GameStateHeader, base: u64) {
+    header.unused[0] = (base & 0xffffffffu64).to_u32().to_i32()
+    header.unused[1] = ((base >> 32) & 0xffffffffu64).to_u32().to_i32()
+}
+
+pub fn game_state_header_base(header: GameStateHeader) -> u64 {
+    header.unused[0].to_u32().to_u64() |
+        (header.unused[1].to_u32().to_u64() << 32)
+}
+
+pub fn game_state_header_terminate(mut header: GameStateHeader) {
+    header.map_name[GAME_STATE_MAP_NAME_BYTES - 1] = 0
+    header.build_number[GAME_STATE_BUILD_NUMBER_BYTES - 1] = 0
+}
+
+pub fn game_state_header_encode(header: GameStateHeader,
+                                mut wire: [u8]) -> bool {
+    if wire.len() < GAME_STATE_HEADER_BYTES { return false }
+    game_state_write_u32(mut wire, 0, header.allocation_size_checksum)
+    let i: u64 = 0
+    while i < GAME_STATE_MAP_NAME_BYTES {
+        wire[4 + i] = header.map_name[i]
+        i += 1
+    }
+    i = 0
+    while i < GAME_STATE_BUILD_NUMBER_BYTES {
+        wire[260 + i] = header.build_number[i]
+        i += 1
+    }
+    game_state_write_i16(mut wire, 292, header.player_count)
+    game_state_write_i16(mut wire, 294, header.difficulty)
+    game_state_write_u32(mut wire, 296, header.cache_file_checksum)
+    i = 0
+    while i < GAME_STATE_UNUSED_WORD_COUNT {
+        game_state_write_i32(mut wire, 300 + i * 4, header.unused[i])
+        i += 1
+    }
+    game_state_write_u32(mut wire, GAME_STATE_HEADER_CHECKSUM_OFFSET,
+        header.checksum)
+    true
+}
+
+pub fn game_state_header_decode(wire: [u8],
+                                mut out: [GameStateHeader]) -> bool {
+    if wire.len() < GAME_STATE_HEADER_BYTES || out.len() == 0 { return false }
+    let header = GameStateHeader {
+        allocation_size_checksum: game_state_read_u32(wire, 0),
+        map_name: [0; 256],
+        build_number: [0; 32],
+        player_count: game_state_read_u16(wire, 292).to_i16(),
+        difficulty: game_state_read_u16(wire, 294).to_i16(),
+        cache_file_checksum: game_state_read_u32(wire, 296),
+        unused: [0; 7],
+        checksum: game_state_read_u32(wire, GAME_STATE_HEADER_CHECKSUM_OFFSET),
+    }
+    let i: u64 = 0
+    while i < GAME_STATE_MAP_NAME_BYTES {
+        header.map_name[i] = wire[4 + i]
+        i += 1
+    }
+    i = 0
+    while i < GAME_STATE_BUILD_NUMBER_BYTES {
+        header.build_number[i] = wire[260 + i]
+        i += 1
+    }
+    i = 0
+    while i < GAME_STATE_UNUSED_WORD_COUNT {
+        header.unused[i] = game_state_read_u32(wire, 300 + i * 4).to_i32()
+        i += 1
+    }
+    game_state_header_terminate(mut header)
+    out[0] = header
+    true
+}
+
+pub fn game_state_header_expectation(map_name: [u8], build_number: [u8],
+                                     check_build_number: bool,
+                                     allocation_size_checksum: u32,
+                                     player_count: i16,
+                                     cache_file_checksum: u32)
+    -> GameStateHeaderExpectation {
+    let expectation = GameStateHeaderExpectation {
+        map_name: [0; 256],
+        build_number: [0; 32],
+        check_build_number: 0,
+        allocation_size_checksum: allocation_size_checksum,
+        player_count: player_count,
+        cache_file_checksum: cache_file_checksum,
+    }
+    game_state_copy_text(map_name, mut expectation.map_name)
+    game_state_copy_text(build_number, mut expectation.build_number)
+    expectation.check_build_number = if check_build_number { 1 } else { 0 }
+    expectation
+}
+
+// C-string equality bounded by the fixed header fields and expected text.
+fn game_state_text_equals(actual: [u8], expected: [u8]) -> bool {
+    let i: u64 = 0
+    while i < actual.len() && actual[i] != 0 &&
+        i < expected.len() && expected[i] != 0 {
+        if actual[i] != expected[i] { return false }
+        i += 1
+    }
+    if i >= actual.len() || actual[i] != 0 { return false }
+    i >= expected.len() || expected[i] == 0
+}
+
+// game_state_header_valid: map, allocation checksum, player count and map
+// cache checksum must match; the build string is checked only for console
+// builds (the native builds take another build's header when the rest fits).
+pub fn game_state_header_valid(header: GameStateHeader,
+                               expectation: GameStateHeaderExpectation)
+    -> bool {
+    if expectation.check_build_number != 0 &&
+        !game_state_text_equals(header.build_number,
+            expectation.build_number) {
+        return false
+    }
+    game_state_text_equals(header.map_name, expectation.map_name) &&
+        header.allocation_size_checksum ==
+            expectation.allocation_size_checksum &&
+        header.player_count == expectation.player_count &&
+        header.cache_file_checksum == expectation.cache_file_checksum
+}
+
+pub fn game_state_header_difficulty_matches(header: GameStateHeader,
+                                            current_difficulty: i16) -> bool {
+    header.difficulty == current_difficulty
+}
+
+pub fn game_state_allocation_new() -> GameStateAllocationState {
+    GameStateAllocationState {
+        cpu_used: 0,
+        gpu_used: 0,
+        allocation_size_checksum: chupa.serialization.crc32_begin(),
+    }
+}
+
+// game_state_malloc/game_state_gpu_malloc accounting: size must be non-zero
+// and four-byte aligned, CPU allocations grow up from the base and GPU
+// allocations down from the end; each accepted size folds into the header's
+// allocation_size_checksum as a little-endian 32-bit word.
+pub fn game_state_allocation_record(mut state: GameStateAllocationState,
+                                    size: i32, gpu: bool,
+                                    cpu_capacity: u32,
+                                    gpu_capacity: u32)
+    -> GameStateAllocationRecord {
+    let refused = GameStateAllocationRecord {
+        accepted: false,
+        offset: 0,
+        checksum: state.allocation_size_checksum,
+    }
+    if size <= 0 || (size.to_u32() & GAME_STATE_ALLOCATION_ALIGNMENT_MASK) != 0 {
+        return refused
+    }
+    let needed = size.to_u32()
+    let offset: u32 = 0
+    if gpu {
+        if state.gpu_used > gpu_capacity ||
+            needed > gpu_capacity - state.gpu_used {
+            return refused
+        }
+        state.gpu_used += needed
+        // (pointer = base - gpu_allocation_size + CPU_SIZE + GPU_SIZE)
+        offset = cpu_capacity + gpu_capacity - state.gpu_used
+    } else {
+        if state.cpu_used > cpu_capacity ||
+            needed > cpu_capacity - state.cpu_used {
+            return refused
+        }
+        offset = state.cpu_used
+        state.cpu_used += needed
+    }
+    let length_bytes: [u8; 4] = [
+        (needed & 255).to_u8(),
+        ((needed >> 8) & 255).to_u8(),
+        ((needed >> 16) & 255).to_u8(),
+        ((needed >> 24) & 255).to_u8(),
+    ]
+    state.allocation_size_checksum = chupa.serialization.crc32_update(
+        state.allocation_size_checksum, length_bytes)
+    GameStateAllocationRecord {
+        accepted: true,
+        offset: offset,
+        checksum: state.allocation_size_checksum,
+    }
+}
+
+pub fn game_state_data_allocation_size(maximum_count: i16,
+                                       element_size: i16) -> i32 {
+    maximum_count.to_i32() * element_size.to_i32() +
+        GAME_STATE_DATA_ARRAY_HEADER_BYTES.to_i32()
+}
+
+// game_state_image_data_valid: all header fields except the name must match
+// the live array's shape, counts must fit the capacity, and a valid array
+// must have an identifier to hand out while an invalid one must not replace
+// a valid live array. The caller supplies the normalized boolean bytes.
+pub fn game_state_data_array_valid(data: GameStateDataArrayHeader,
+                                   live_valid: bool, owns_elements: bool,
+                                   maximum_count: i16,
+                                   element_size: i16) -> bool {
+    if data.signature != GAME_STATE_DATA_ARRAY_SIGNATURE { return false }
+    if data.maximum_count != maximum_count ||
+        data.size != element_size || !owns_elements {
+        return false
+    }
+    if data.count < 0 || data.count > data.maximum_count ||
+        data.first_free_absolute_index < 0 ||
+        data.first_free_absolute_index > data.maximum_count ||
+        data.actual_count < 0 || data.actual_count > data.count {
+        return false
+    }
+    let valid = data.valid != 0
+    if valid && data.next_identifier == 0 { return false }
+    if !valid && live_valid { return false }
+    true
+}
+
+// game_state_data_array_good: the per-tick invariant checked by
+// game_state_check_data_arrays.
+pub fn game_state_data_array_good(data: GameStateDataArrayHeader,
+                                  owns_elements: bool) -> bool {
+    data.signature == GAME_STATE_DATA_ARRAY_SIGNATURE && owns_elements &&
+        data.valid != 0 && data.next_identifier != 0 &&
+        data.count >= 0 && data.count <= data.maximum_count &&
+        data.actual_count >= 0 && data.actual_count <= data.count &&
+        data.first_free_absolute_index >= 0 &&
+        data.first_free_absolute_index <= data.maximum_count
+}
+
+// game_state_image_contains: whether [address, address + size) lies within
+// [base, base + image_size), including a zero-size end pointer.
+pub fn game_state_image_contains(base: u64, image_size: u64, address: u64,
+                                 size: i32) -> bool {
+    if size < 0 || address < base { return false }
+    let relative = address - base
+    relative <= image_size && size.to_u64() <= image_size - relative
+}
+
+// game_state_image_rebase_pointer: addresses from the old game-state window
+// move to the new one; null and out-of-window values pass through.
+pub fn game_state_image_rebase_pointer(address: u64, old_base: u64,
+                                       new_base: u64,
+                                       image_size: u64) -> u64 {
+    if address == 0 || address < old_base ||
+        address - old_base >= image_size {
+        return address
+    }
+    new_base + (address - old_base)
+}
+
+// game_state_image_hs_globals_valid: the image's globals count must be the
+// build's external globals plus the map's scripting globals.
+pub fn game_state_image_hs_globals_valid(image_count: i32,
+                                         external_count: i32,
+                                         scenario_count: i32) -> bool {
+    image_count.to_i64() == external_count.to_i64() + scenario_count.to_i64()
+}
+
+// game_state_malloc alignment precondition.
+pub fn game_state_allocation_size_valid(size: i32) -> bool {
+    size >= 0 && (size & GAME_STATE_ALLOCATION_ALIGNMENT_MASK.to_i32()) == 0
+}
+
+// game_state_revert branch choice: 0 saved_game_valid false and no recover hack
+// resets the map; 1 storage read failed and resets; 2 read succeeded.
+pub fn game_state_revert_outcome(saved_game_valid: bool,
+                                 recover_hack: bool,
+                                 read_succeeded: bool) -> i32 {
+    if !saved_game_valid && !recover_hack { 0 }
+    else if !read_succeeded { 1 }
+    else { 2 }
+}
+
+// game_state_save_to_persistent_storage player gate and space availability.
+pub fn game_state_save_storage_ready(player_spawn_count: i32,
+                                     free_bytes: i64,
+                                     required_bytes: i64) -> bool {
+    player_spawn_count == 1 && free_bytes >= required_bytes
+}
+
+// game_state_test_persistent_storage header acceptance.
+pub fn game_state_persistent_storage_header_accept(header_read: bool,
+                                                    checksum_nonzero: bool,
+                                                    header_valid: bool) -> bool {
+    header_read && checksum_nonzero && header_valid
+}
+
+// game_state_set_revert_time / game_state_reverted comparison.
+pub fn game_state_revert_time_set(now: i32) -> i32 {
+    now
+}
+
+test "game state header layout roundtrip and validity checks" {
+    assert std.mem.size_of<GameStateHeader>() == 332
+    let wire: [u8; 332] = [0; 332]
+    let header = game_state_header_initialize(b"bloodgulch", b"01.01.14.2342",
+        2, 2, 0x12345678u32, 0x9abcdef0u32, 0x7ff0000012345678u64)
+    assert game_state_header_base(header) == 0x7ff0000012345678u64
+    header.checksum = 0xdeadbeefu32
+    assert game_state_header_encode(header, mut wire)
+    let decoded: [GameStateHeader; 1] = [game_state_header_new()]
+    assert game_state_header_decode(wire, mut decoded)
+    assert game_state_text_equals(decoded[0].map_name, b"bloodgulch")
+    assert game_state_text_equals(decoded[0].build_number, b"01.01.14.2342")
+    assert decoded[0].player_count == 2 && decoded[0].difficulty == 2
+    assert decoded[0].cache_file_checksum == 0x12345678u32
+    assert decoded[0].allocation_size_checksum == 0x9abcdef0u32
+    assert decoded[0].checksum == 0xdeadbeefu32
+    assert game_state_header_base(decoded[0]) == 0x7ff0000012345678u64
+
+    let expect = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 2, 0x12345678u32)
+    assert game_state_header_valid(decoded[0], expect)
+    assert game_state_header_difficulty_matches(decoded[0], 2)
+    assert !game_state_header_difficulty_matches(decoded[0], 1)
+    let other_map = game_state_header_expectation(b"c10",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 2, 0x12345678u32)
+    assert !game_state_header_valid(decoded[0], other_map)
+    let other_alloc = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.2342", false, 0x9abcdef1u32, 2, 0x12345678u32)
+    assert !game_state_header_valid(decoded[0], other_alloc)
+    let other_players = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 1, 0x12345678u32)
+    assert !game_state_header_valid(decoded[0], other_players)
+    let other_cache = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 2, 0x12345679u32)
+    assert !game_state_header_valid(decoded[0], other_cache)
+    let checked_build = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.9999", true, 0x9abcdef0u32, 2, 0x12345678u32)
+    assert !game_state_header_valid(decoded[0], checked_build)
+    let wrong_build_native = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.9999", false, 0x9abcdef0u32, 2, 0x12345678u32)
+    assert game_state_header_valid(decoded[0], wrong_build_native)
+
+    // A header read from an untrusted file is terminated at both strings.
+    let unterminated: [u8; 332] = [65; 332]
+    let long_header: [GameStateHeader; 1] = [game_state_header_new()]
+    assert game_state_header_decode(unterminated, mut long_header)
+    assert long_header[0].map_name[255] == 0 &&
+        long_header[0].build_number[31] == 0
+    let tiny: [u8; 331] = [0; 331]
+    assert !game_state_header_decode(tiny, mut long_header)
+    assert !game_state_header_encode(header, mut tiny)
+}
+
+test "game state allocation accounting and checksum accumulation" {
+    let state = game_state_allocation_new()
+    let first = game_state_allocation_record(mut state, 16, false, 256, 64)
+    assert first.accepted && first.offset == 0
+    let cpu_bytes: [u8; 4] = [16, 0, 0, 0]
+    let after_first = chupa.serialization.crc32_update(
+        chupa.serialization.crc32_begin(), cpu_bytes)
+    assert first.checksum == after_first &&
+        state.allocation_size_checksum == after_first
+
+    let second = game_state_allocation_record(mut state, 8, false, 256, 64)
+    assert second.accepted && second.offset == 16
+    let gpu_first = game_state_allocation_record(mut state, 12, true, 256, 64)
+    assert gpu_first.accepted && gpu_first.offset == 256 + 64 - 12
+    let gpu_second = game_state_allocation_record(mut state, 4, true, 256, 64)
+    assert gpu_second.accepted && gpu_second.offset == 256 + 64 - 16
+    assert state.cpu_used == 24 && state.gpu_used == 16
+
+    let checksum = state.allocation_size_checksum
+    assert !game_state_allocation_record(mut state, 0, false, 256, 64).accepted
+    assert !game_state_allocation_record(mut state, 3, false, 256, 64).accepted
+    assert !game_state_allocation_record(mut state, 236, false, 256, 64).accepted
+    assert !game_state_allocation_record(mut state, 52, true, 256, 64).accepted
+    assert state.cpu_used == 24 && state.gpu_used == 16 &&
+        state.allocation_size_checksum == checksum
+}
+
+test "game state alignment revert and storage policy" {
+    assert game_state_allocation_size_valid(0)
+    assert game_state_allocation_size_valid(4)
+    assert game_state_allocation_size_valid(1024)
+    assert !game_state_allocation_size_valid(2)
+    assert !game_state_allocation_size_valid(-4)
+    assert game_state_revert_outcome(false, false, false) == 0
+    assert game_state_revert_outcome(false, true, false) == 1
+    assert game_state_revert_outcome(true, false, false) == 1
+    assert game_state_revert_outcome(true, false, true) == 2
+    assert game_state_save_storage_ready(1, 100, 100)
+    assert !game_state_save_storage_ready(2, 100, 100)
+    assert !game_state_save_storage_ready(1, 99, 100)
+    assert game_state_persistent_storage_header_accept(true, true, true)
+    assert !game_state_persistent_storage_header_accept(true, false, true)
+    assert !game_state_persistent_storage_header_accept(true, true, false)
+    assert game_state_revert_time_set(1234) == 1234
+}
+
+test "game state data array and image window validation" {
+    assert game_state_data_allocation_size(10, 8) == 56 + 80
+    let data = GameStateDataArrayHeader {
+        name: [0; 32],
+        maximum_count: 8,
+        size: 16,
+        valid: 1,
+        identifier_zero_invalid: 0,
+        signature: GAME_STATE_DATA_ARRAY_SIGNATURE,
+        first_free_absolute_index: 3,
+        count: 3,
+        actual_count: 2,
+        next_identifier: 1,
+        data: 0,
+    }
+    assert std.mem.size_of<GameStateDataArrayHeader>() == 56
+    assert game_state_data_array_valid(data, true, true, 8, 16)
+    assert game_state_data_array_good(data, true)
+    assert !game_state_data_array_valid(data, true, false, 8, 16)
+    let bad_signature = data
+    bad_signature.signature = 0
+    assert !game_state_data_array_valid(bad_signature, true, true, 8, 16)
+    let no_identifier = data
+    no_identifier.next_identifier = 0
+    assert !game_state_data_array_valid(no_identifier, false, true, 8, 16)
+    let stale_valid = data
+    stale_valid.valid = 0
+    assert !game_state_data_array_valid(stale_valid, true, true, 8, 16)
+    assert !game_state_data_array_good(stale_valid, true)
+    let bad_counts = data
+    bad_counts.actual_count = 4
+    assert !game_state_data_array_valid(bad_counts, true, true, 8, 16)
+    let bad_first_free = data
+    bad_first_free.first_free_absolute_index = 9
+    assert !game_state_data_array_valid(bad_first_free, true, true, 8, 16)
+
+    assert game_state_image_contains(0x1000, 0x100, 0x1000, 0)
+    assert game_state_image_contains(0x1000, 0x100, 0x10f0, 0x10)
+    assert !game_state_image_contains(0x1000, 0x100, 0x10f0, 0x11)
+    assert !game_state_image_contains(0x1000, 0x100, 0x0ff0, 4)
+    assert !game_state_image_contains(0x1000, 0x100, 0x1010, -1)
+    assert game_state_image_rebase_pointer(0x1010, 0x1000, 0x4000, 0x100) ==
+        0x4010
+    assert game_state_image_rebase_pointer(0x2000, 0x1000, 0x4000, 0x100) ==
+        0x2000
+    assert game_state_image_rebase_pointer(0, 0x1000, 0x4000, 0x100) == 0
+    assert game_state_image_rebase_pointer(0x5000, 0x1000, 0x4000, 0x100) ==
+        0x5000
+    assert game_state_image_hs_globals_valid(20, 14, 6)
+    assert !game_state_image_hs_globals_valid(21, 14, 6)
+}

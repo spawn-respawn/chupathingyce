@@ -5,9 +5,9 @@
 #include <string.h>
 #include <math.h>
 
-#include "../../../games/halo_blood/features/bots/bot_combat_abi.h"
-#include "../../../games/halo/features/bots/bot_combat.h"
-#include "../../../games/halo/features/bots/bot_profile.h"
+#include "../../../source_blood/features/bots/bot_combat_abi.h"
+#include "../../../source/features/bots/bot_combat.h"
+#include "../../../source/features/bots/bot_profile.h"
 
 typedef char delay_range_size_check[
     sizeof(struct chupa_halo_bot_delay_range) == sizeof(struct bot_delay_range) ? 1 : -1];

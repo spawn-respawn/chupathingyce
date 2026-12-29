@@ -300,9 +300,9 @@ def test_each_title_lists_only_its_own_games():
     assert "halo2_mode_title_playable" not in source and "game->title" not in source
     direct = source[source.index("static int add_direct("):source.index("static int add_direct(") + 4000]
     assert "titles_version_for(listing->version" in direct and "listed_title_unsaid(listing->engine_type" in direct
-    screen = (ROOT / "games/halo/ui/native/browser_screen.c").read_text(encoding="utf-8")
+    screen = (ROOT / "port/linux/game/browser_screen.c").read_text(encoding="utf-8")
     assert "halo2_mode_switch_to_title" not in screen and "game->title" not in screen
     # (and the System Link lists, each title's: network_client_manager.c)
-    for path in ("games/halo/ui/ui_widget_game_data_input_functions.c", "port/linux/game/halo2/h2_menu.c",
+    for path in ("source/interface/ui_widget_game_data_input_functions.c", "port/linux/game/halo2/h2_menu.c",
                  "port/linux/game/halo2/h3_net.c"):
         assert "network_game_client_advertised_game_own_title(" in (ROOT / path).read_text(encoding="utf-8"), path

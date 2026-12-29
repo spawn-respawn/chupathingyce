@@ -36,14 +36,14 @@ class BloodPhysicsVariablesTest(unittest.TestCase):
             '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'games/halo',
+            '-I', 'source',
         ]
 
     def test_physics_variables_match_c_reference(self):
         reference = self.root / 'physics_variables.o'
         subprocess.run([
             self.cc, *self.flags,
-            '-c', 'games/halo/physics/physics_variables.c',
+            '-c', 'source/physics/physics_variables.c',
             '-o', str(reference),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'physics-variables-differential'

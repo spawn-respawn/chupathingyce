@@ -14,7 +14,7 @@
 #endif
 #include "cseries.h"
 #include "sound/sound_environment_definitions.h"
-#include "../../../games/halo_blood/sound/sound_environment_definitions_abi.h"
+#include "../../../source_blood/sound/sound_environment_definitions_abi.h"
 
 #undef memset
 #undef memcpy

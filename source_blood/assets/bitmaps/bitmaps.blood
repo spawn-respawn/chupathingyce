@@ -1,0 +1,1449 @@
+namespace chupa.halo
+
+// Bitmap core policy (port of source/bitmaps/bitmaps.c,
+// bitmaps.h, bitmaps_inlines.h and the swizzle vector used by
+// bitmap_2d_get_pixel). Storage, rasterizer hooks and allocation stay at the
+// host boundary; this module owns format metadata, bounds, mipmap layout,
+// pixel addresses, swizzle, format-to-a8r8g8b8 conversion, palette lookup
+// and color packing.
+
+pub const BITMAPS_MAXIMUM_WIDTH: i16 = 30000
+pub const BITMAPS_MAXIMUM_HEIGHT: i16 = 30000
+pub const BITMAPS_MAXIMUM_DEPTH: i16 = 256
+
+pub const BITMAPS_TYPE_2D: i16 = 0
+pub const BITMAPS_TYPE_3D: i16 = 1
+pub const BITMAPS_TYPE_CUBE_MAP: i16 = 2
+pub const BITMAPS_TYPE_COUNT: i16 = 3
+
+pub const BITMAPS_FORMAT_A8: i16 = 0
+pub const BITMAPS_FORMAT_Y8: i16 = 1
+pub const BITMAPS_FORMAT_AY8: i16 = 2
+pub const BITMAPS_FORMAT_A8Y8: i16 = 3
+pub const BITMAPS_FORMAT_UNUSED1: i16 = 4
+pub const BITMAPS_FORMAT_UNUSED2: i16 = 5
+pub const BITMAPS_FORMAT_R5G6B5: i16 = 6
+pub const BITMAPS_FORMAT_UNUSED3: i16 = 7
+pub const BITMAPS_FORMAT_A1R5G5B5: i16 = 8
+pub const BITMAPS_FORMAT_A4R4G4B4: i16 = 9
+pub const BITMAPS_FORMAT_X8R8G8B8: i16 = 10
+pub const BITMAPS_FORMAT_A8R8G8B8: i16 = 11
+pub const BITMAPS_FORMAT_UNUSED4: i16 = 12
+pub const BITMAPS_FORMAT_UNUSED5: i16 = 13
+pub const BITMAPS_FORMAT_DXT1: i16 = 14
+pub const BITMAPS_FORMAT_DXT3: i16 = 15
+pub const BITMAPS_FORMAT_DXT5: i16 = 16
+pub const BITMAPS_FORMAT_P8_BUMP: i16 = 17
+pub const BITMAPS_FORMAT_COUNT: i16 = 18
+pub const BITMAPS_FIRST_COMPRESSED_FORMAT: i16 = 14
+pub const BITMAPS_LAST_COMPRESSED_FORMAT: i16 = 16
+
+pub const BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS: u16 = 1
+pub const BITMAPS_FLAG_COMPRESSED: u16 = 2
+pub const BITMAPS_FLAG_PALETTIZED: u16 = 4
+pub const BITMAPS_FLAG_SWIZZLED: u16 = 8
+pub const BITMAPS_FLAG_LINEAR: u16 = 16
+pub const BITMAPS_FLAG_V16U16: u16 = 32
+pub const BITMAPS_FLAG_ALLOCATED: u16 = 64
+pub const BITMAPS_FLAG_CACHED: u16 = 128
+pub const BITMAPS_FLAG_ALL: u16 = 255
+
+pub const BITMAPS_SIGNATURE: u32 = 0x6269746d // 'bitm'
+pub const BITMAPS_PALETTE_ENTRIES: u32 = 256
+pub const BITMAPS_CUBE_FACES: i16 = 6
+pub const BITMAPS_S3TC_BLOCK_PIXELS: i32 = 16
+
+pub const BITMAPS_TYPE_NAMES: [str; 3] = [
+    "2d texture", "3d texture", "cube map",
+]
+
+pub const BITMAPS_FORMAT_NAMES: [str; 18] = [
+    "alpha",
+    "intensity",
+    "combined alpha-intensity",
+    "separate alpha-intensity",
+    "",
+    "",
+    "high-color",
+    "r6g5b5",
+    "high-color with 1-bit alpha",
+    "high-color with alpha",
+    "true-color",
+    "true-color with alpha",
+    "",
+    "",
+    "compressed with color-key transparency",
+    "compressed with explicit alpha",
+    "compressed with interpolated alpha",
+    "palettized bump map",
+]
+
+pub const BITMAPS_FORMAT_BITS_PER_PIXEL: [i16; 18] = [
+    8, 8, 8, 16, 0, 0, 16, 0, 16, 16, 32, 32, 0, 0, 4, 8, 8, 8,
+]
+
+// bitmaps.c global_vector_palette (256 a8r8g8b8 entries).
+pub const BITMAPS_GLOBAL_VECTOR_PALETTE: [u32; 256] = [
+    0xFF7A19CC, 0xFF7E19CC, 0xFF8019CC, 0xFF8119CC, 0xFF8519CC, 0xFF742FE2, 0xFF7A2FE2, 0xFF7E2FE2,
+    0xFF802FE2, 0xFF812FE2, 0xFF852FE2, 0xFF8B2FE2, 0xFF6B42ED, 0xFF7442EE, 0xFF7A42EF, 0xFF7E42EF,
+    0xFF8042EF, 0xFF8142EF, 0xFF8542EF, 0xFF8B42EE, 0xFF9442ED, 0xFF6052F2, 0xFF6B52F5, 0xFF7452F6,
+    0xFF7A52F7, 0xFF7E52F7, 0xFF8052F7, 0xFF8152F7, 0xFF8552F7, 0xFF8B52F6, 0xFF9452F5, 0xFF9F52F2,
+    0xFF5260F2, 0xFF6060F7, 0xFF6B60F9, 0xFF7460FB, 0xFF7A60FB, 0xFF7E60FB, 0xFF8060FB, 0xFF8160FB,
+    0xFF8560FB, 0xFF8B60FB, 0xFF9460F9, 0xFF9F60F7, 0xFFAD60F2, 0xFF426BED, 0xFF526BF5, 0xFF606BF9,
+    0xFF6B6BFC, 0xFF746BFD, 0xFF7A6BFD, 0xFF7E6BFD, 0xFF806BFD, 0xFF816BFD, 0xFF856BFD, 0xFF8B6BFD,
+    0xFF946BFC, 0xFF9F6BF9, 0xFFAD6BF5, 0xFFBD6BED, 0xFF2F74E2, 0xFF4274EE, 0xFF5274F6, 0xFF6074FB,
+    0xFF6B74FD, 0xFF7474FE, 0xFF7A74FE, 0xFF7E74FE, 0xFF8074FE, 0xFF8174FE, 0xFF8574FE, 0xFF8B74FE,
+    0xFF9474FD, 0xFF9F74FB, 0xFFAD74F6, 0xFFBD74EE, 0xFFD074E2, 0xFF197ACC, 0xFF2F7AE2, 0xFF427AEF,
+    0xFF527AF7, 0xFF607AFB, 0xFF6B7AFD, 0xFF747AFE, 0xFF7A7AFF, 0xFF7E7AFF, 0xFF807AFF, 0xFF817AFF,
+    0xFF857AFF, 0xFF8B7AFE, 0xFF947AFD, 0xFF9F7AFB, 0xFFAD7AF7, 0xFFBD7AEF, 0xFFD07AE2, 0xFFE57ACC,
+    0xFF197ECC, 0xFF2F7EE2, 0xFF427EEF, 0xFF527EF7, 0xFF607EFB, 0xFF6B7EFD, 0xFF747EFE, 0xFF7A7EFF,
+    0xFF7E7EFF, 0xFF807EFF, 0xFF817EFF, 0xFF857EFF, 0xFF8B7EFE, 0xFF947EFD, 0xFF9F7EFB, 0xFFAD7EF7,
+    0xFFBD7EEF, 0xFFD07EE2, 0xFFE57ECC, 0xFF1980CC, 0xFF2F80E2, 0xFF4280EF, 0xFF5280F7, 0xFF6080FB,
+    0xFF6B80FD, 0xFF7480FE, 0xFF7A80FF, 0xFF7E80FF, 0xFF8080FF, 0xFF8180FF, 0xFF8580FF, 0xFF8B80FE,
+    0xFF9480FD, 0xFF9F80FB, 0xFFAD80F7, 0xFFBD80EF, 0xFFD080E2, 0xFFE580CC, 0xFF1981CC, 0xFF2F81E2,
+    0xFF4281EF, 0xFF5281F7, 0xFF6081FB, 0xFF6B81FD, 0xFF7481FE, 0xFF7A81FF, 0xFF7E81FF, 0xFF8081FF,
+    0xFF8181FF, 0xFF8581FF, 0xFF8B81FE, 0xFF9481FD, 0xFF9F81FB, 0xFFAD81F7, 0xFFBD81EF, 0xFFD081E2,
+    0xFFE581CC, 0xFF1985CC, 0xFF2F85E2, 0xFF4285EF, 0xFF5285F7, 0xFF6085FB, 0xFF6B85FD, 0xFF7485FE,
+    0xFF7A85FF, 0xFF7E85FF, 0xFF8085FF, 0xFF8185FF, 0xFF8585FF, 0xFF8B85FE, 0xFF9485FD, 0xFF9F85FB,
+    0xFFAD85F7, 0xFFBD85EF, 0xFFD085E2, 0xFFE585CC, 0xFF2F8BE2, 0xFF428BEE, 0xFF528BF6, 0xFF608BFB,
+    0xFF6B8BFD, 0xFF748BFE, 0xFF7A8BFE, 0xFF7E8BFE, 0xFF808BFE, 0xFF818BFE, 0xFF858BFE, 0xFF8B8BFE,
+    0xFF948BFD, 0xFF9F8BFB, 0xFFAD8BF6, 0xFFBD8BEE, 0xFFD08BE2, 0xFF4294ED, 0xFF5294F5, 0xFF6094F9,
+    0xFF6B94FC, 0xFF7494FD, 0xFF7A94FD, 0xFF7E94FD, 0xFF8094FD, 0xFF8194FD, 0xFF8594FD, 0xFF8B94FD,
+    0xFF9494FC, 0xFF9F94F9, 0xFFAD94F5, 0xFFBD94ED, 0xFF529FF2, 0xFF609FF7, 0xFF6B9FF9, 0xFF749FFB,
+    0xFF7A9FFB, 0xFF7E9FFB, 0xFF809FFB, 0xFF819FFB, 0xFF859FFB, 0xFF8B9FFB, 0xFF949FF9, 0xFF9F9FF7,
+    0xFFAD9FF2, 0xFF60ADF2, 0xFF6BADF5, 0xFF74ADF6, 0xFF7AADF7, 0xFF7EADF7, 0xFF80ADF7, 0xFF81ADF7,
+    0xFF85ADF7, 0xFF8BADF6, 0xFF94ADF5, 0xFF9FADF2, 0xFF6BBDED, 0xFF74BDEE, 0xFF7ABDEF, 0xFF7EBDEF,
+    0xFF80BDEF, 0xFF81BDEF, 0xFF85BDEF, 0xFF8BBDEE, 0xFF94BDED, 0xFF74D0E2, 0xFF7AD0E2, 0xFF7ED0E2,
+    0xFF80D0E2, 0xFF81D0E2, 0xFF85D0E2, 0xFF8BD0E2, 0xFF7AE5CC, 0xFF7EE5CC, 0xFF80E5CC, 0xFF81E5CC,
+    0xFF85E5CC, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x008080FF,
+]
+
+// Interleaves the low 6 bits of an index into even bit positions
+// (rasterizer_swizzle.c swizzle_table).
+pub const BITMAPS_SWIZZLE_TABLE: [u16; 64] = [
+    0x0000, 0x0001, 0x0004, 0x0005, 0x0010, 0x0011, 0x0014, 0x0015,
+    0x0040, 0x0041, 0x0044, 0x0045, 0x0050, 0x0051, 0x0054, 0x0055,
+    0x0100, 0x0101, 0x0104, 0x0105, 0x0110, 0x0111, 0x0114, 0x0115,
+    0x0140, 0x0141, 0x0144, 0x0145, 0x0150, 0x0151, 0x0154, 0x0155,
+    0x0400, 0x0401, 0x0404, 0x0405, 0x0410, 0x0411, 0x0414, 0x0415,
+    0x0440, 0x0441, 0x0444, 0x0445, 0x0450, 0x0451, 0x0454, 0x0455,
+    0x0500, 0x0501, 0x0504, 0x0505, 0x0510, 0x0511, 0x0514, 0x0515,
+    0x0540, 0x0541, 0x0544, 0x0545, 0x0550, 0x0551, 0x0554, 0x0555,
+]
+
+@repr(C) @derive(Copy)
+pub struct BitmapsData {
+    signature: u32,
+    width: i16,
+    height: i16,
+    depth: i16,
+    type: i16,
+    format: i16,
+    flags: u16,
+    registration_x: i16,
+    registration_y: i16,
+    mipmap_count: i16,
+    mipmap_pad: i16,
+    pixels_offset: i32,
+    pixels_size: i32,
+    tag_index: i32,
+    cache_block_index: i32,
+    hardware_format: u64,
+    base_address: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapsSampleAddress {
+    valid: bool,
+    mipmap_index: i16,
+    width: i16,
+    height: i16,
+    x: i16,
+    y: i16,
+    pixel_index: i64,
+    byte_offset: i64,
+}
+
+pub fn bitmaps_type_get_string(bitmap_type: i16) -> str {
+    if bitmap_type >= 0 && bitmap_type < BITMAPS_TYPE_COUNT {
+        BITMAPS_TYPE_NAMES[bitmap_type.to_u64()]
+    } else {
+        ""
+    }
+}
+
+pub fn bitmaps_format_get_string(format: i16) -> str {
+    if format >= 0 && format < BITMAPS_FORMAT_COUNT {
+        BITMAPS_FORMAT_NAMES[format.to_u64()]
+    } else {
+        ""
+    }
+}
+
+pub fn bitmaps_format_bits_per_pixel(format: i16) -> i16 {
+    if format >= 0 && format < BITMAPS_FORMAT_COUNT {
+        BITMAPS_FORMAT_BITS_PER_PIXEL[format.to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn bitmaps_format_is_compressed(format: i16) -> bool {
+    format >= BITMAPS_FIRST_COMPRESSED_FORMAT &&
+        format <= BITMAPS_LAST_COMPRESSED_FORMAT
+}
+
+pub fn bitmaps_format_is_palettized(format: i16) -> bool {
+    format == BITMAPS_FORMAT_P8_BUMP
+}
+
+pub fn bitmaps_type_valid(bitmap_type: i16) -> bool {
+    bitmap_type >= 0 && bitmap_type < BITMAPS_TYPE_COUNT
+}
+
+pub fn bitmaps_format_valid(format: i16) -> bool {
+    format >= 0 && format < BITMAPS_FORMAT_COUNT
+}
+
+pub fn bitmaps_valid_width(width: i16) -> bool {
+    width > 0 && width <= BITMAPS_MAXIMUM_WIDTH
+}
+
+pub fn bitmaps_valid_height(height: i16) -> bool {
+    height > 0 && height <= BITMAPS_MAXIMUM_HEIGHT
+}
+
+pub fn bitmaps_valid_depth(depth: i16, bitmap_type: i16) -> bool {
+    depth > 0 && depth <= BITMAPS_MAXIMUM_DEPTH &&
+        (depth == 1 || bitmap_type == BITMAPS_TYPE_3D)
+}
+
+pub fn bitmaps_floor_log2(value: u32) -> i16 {
+    let exponent: i16 = 0
+    let working = value
+    while working > 1 {
+        exponent += 1
+        working = working >> 1
+    }
+    exponent
+}
+
+pub fn bitmaps_ceiling_log2(value: u32) -> i16 {
+    if value <= 1 { 0 } else { 1 + bitmaps_floor_log2(value - 1) }
+}
+
+pub fn bitmaps_ceiling_power2(value: u32) -> u32 {
+    1u32 << bitmaps_ceiling_log2(value).to_u32()
+}
+
+pub fn bitmaps_flags_for_format(format: i16, has_power_of_two: bool,
+                               linear: bool) -> u16 {
+    let flags: u16 = 0
+    if has_power_of_two { flags |= BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS }
+    if linear { flags |= BITMAPS_FLAG_LINEAR }
+    if bitmaps_format_is_compressed(format) { flags |= BITMAPS_FLAG_COMPRESSED }
+    if bitmaps_format_is_palettized(format) { flags |= BITMAPS_FLAG_PALETTIZED }
+    flags
+}
+
+// Pure constructor flag policy for bitmap_2d_new, bitmap_3d_new and
+// bitmap_cube_map_new. Returns 0 when the dimension/type combination is
+// invalid; valid sketches are also built by callers.
+pub fn bitmaps_new_flags(bitmap_type: i16, width: i16, height: i16,
+                         depth: i16, format: i16) -> u16 {
+    if !bitmaps_type_valid(bitmap_type) || !bitmaps_format_valid(format) ||
+        !bitmaps_valid_width(width) || !bitmaps_valid_height(height) ||
+        !bitmaps_valid_depth(depth, bitmap_type) {
+        return 0
+    }
+    let power_of_two = (width & (width - 1)) == 0 &&
+        (height & (height - 1)) == 0 &&
+        (bitmap_type != BITMAPS_TYPE_3D || (depth & (depth - 1)) == 0)
+    if bitmap_type == BITMAPS_TYPE_CUBE_MAP && width != height { return 0 }
+    let flags = bitmaps_flags_for_format(format, power_of_two, false)
+    flags | BITMAPS_FLAG_ALLOCATED
+}
+
+pub fn bitmaps_verify(bitmap: BitmapsData, import: bool) -> bool {
+    if bitmap.signature != BITMAPS_SIGNATURE { return false }
+    if (bitmap.flags & 0xFF00u16) != 0 { return false }
+    if !bitmaps_type_valid(bitmap.type) || !bitmaps_format_valid(bitmap.format) {
+        return false
+    }
+    if !bitmaps_valid_width(bitmap.width) ||
+        !bitmaps_valid_height(bitmap.height) ||
+        !bitmaps_valid_depth(bitmap.depth, bitmap.type) {
+        return false
+    }
+    let maximum_mipmap_count = bitmaps_floor_log2(
+        bitmaps_max_u16(bitmap.width.to_u16(),
+            bitmaps_max_u16(bitmap.height.to_u16(), bitmap.depth.to_u16())).to_u32())
+    if bitmap.mipmap_count < 0 || bitmap.mipmap_count > maximum_mipmap_count {
+        return false
+    }
+    if import {
+        if bitmap.format != BITMAPS_FORMAT_A8R8G8B8 ||
+            bitmap.base_address == 0 || bitmap.mipmap_count != 0 ||
+            (bitmap.flags & BITMAPS_FLAG_COMPRESSED) != 0 ||
+            (bitmap.flags & BITMAPS_FLAG_PALETTIZED) != 0 ||
+            (bitmap.flags & BITMAPS_FLAG_SWIZZLED) != 0 {
+            return false
+        }
+    }
+    true
+}
+
+fn bitmaps_max_u16(a: u16, b: u16) -> u16 {
+    if a > b { a } else { b }
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapsNewResult {
+    valid: bool,
+    bitmap: BitmapsData,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapsPixelResult {
+    valid: bool,
+    pixel: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BitmapsColorRangeResult {
+    clamped: bool,
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+fn bitmaps_empty_data() -> BitmapsData {
+    BitmapsData {
+        signature: 0, width: 0, height: 0, depth: 0, type: 0, format: 0,
+        flags: 0, registration_x: 0, registration_y: 0, mipmap_count: 0,
+        mipmap_pad: 0, pixels_offset: 0, pixels_size: 0, tag_index: 0,
+        cache_block_index: 0, hardware_format: 0, base_address: 0,
+    }
+}
+
+// Bitmap constructors (bitmap_2d_new / bitmap_3d_new / bitmap_cube_map_new).
+// The C allocates the pixel block and stores its xbox_address; here the host
+// allocates and fills base_address, so the returned record has base_address 0
+// and the caller owns the pixel buffer of bitmaps_get_pixel_data_size bytes.
+// Mipmap count is not clamped here (C asserts only on later use).
+pub fn bitmaps_2d_new(width: i16, height: i16, mipmap_count: i16,
+                      format: i16) -> BitmapsNewResult {
+    let empty = BitmapsNewResult { valid: false, bitmap: bitmaps_empty_data() }
+    if !bitmaps_valid_width(width) || !bitmaps_valid_height(height) ||
+        !bitmaps_format_valid(format) {
+        return empty
+    }
+    let flags = bitmaps_new_flags(BITMAPS_TYPE_2D, width, height, 1, format)
+    if flags == 0 { return empty }
+    BitmapsNewResult {
+        valid: true,
+        bitmap: BitmapsData {
+            signature: BITMAPS_SIGNATURE, width: width, height: height,
+            depth: 1, type: BITMAPS_TYPE_2D, format: format, flags: flags,
+            registration_x: 0, registration_y: 0, mipmap_count: mipmap_count,
+            mipmap_pad: 0, pixels_offset: 0, pixels_size: 0, tag_index: 0,
+            cache_block_index: 0, hardware_format: 0, base_address: 0,
+        },
+    }
+}
+
+pub fn bitmaps_3d_new(width: i16, height: i16, depth: i16,
+                      mipmap_count: i16, format: i16) -> BitmapsNewResult {
+    let empty = BitmapsNewResult { valid: false, bitmap: bitmaps_empty_data() }
+    if !bitmaps_valid_width(width) || !bitmaps_valid_height(height) ||
+        !bitmaps_valid_depth(depth, BITMAPS_TYPE_3D) ||
+        !bitmaps_format_valid(format) {
+        return empty
+    }
+    let flags = bitmaps_new_flags(BITMAPS_TYPE_3D, width, height, depth, format)
+    if flags == 0 { return empty }
+    BitmapsNewResult {
+        valid: true,
+        bitmap: BitmapsData {
+            signature: BITMAPS_SIGNATURE, width: width, height: height,
+            depth: depth, type: BITMAPS_TYPE_3D, format: format,
+            flags: flags, registration_x: 0, registration_y: 0,
+            mipmap_count: mipmap_count, mipmap_pad: 0, pixels_offset: 0,
+            pixels_size: 0, tag_index: 0, cache_block_index: 0,
+            hardware_format: 0, base_address: 0,
+        },
+    }
+}
+
+pub fn bitmaps_cube_map_new(width: i16, mipmap_count: i16,
+                            format: i16) -> BitmapsNewResult {
+    let empty = BitmapsNewResult { valid: false, bitmap: bitmaps_empty_data() }
+    if !bitmaps_valid_width(width) || !bitmaps_format_valid(format) ||
+        (width.to_i32() & (width.to_i32() - 1)) != 0 {
+        return empty
+    }
+    let flags = bitmaps_new_flags(BITMAPS_TYPE_CUBE_MAP, width, width, 1,
+        format)
+    if flags == 0 { return empty }
+    BitmapsNewResult {
+        valid: true,
+        bitmap: BitmapsData {
+            signature: BITMAPS_SIGNATURE, width: width, height: width,
+            depth: 1, type: BITMAPS_TYPE_CUBE_MAP, format: format,
+            flags: flags, registration_x: 0, registration_y: 0,
+            mipmap_count: mipmap_count, mipmap_pad: 0, pixels_offset: 0,
+            pixels_size: 0, tag_index: 0, cache_block_index: 0,
+            hardware_format: 0, base_address: 0,
+        },
+    }
+}
+
+// bitmap_2d_mipmap_offset: the byte offset of a 2D mipmap's first texel from
+// the base address (the 2D address at x=0, y=0; MCC reads pixels this way
+// when base_address cannot name them).
+pub fn bitmaps_2d_mipmap_offset(bitmap: BitmapsData, mipmap_index: i16) -> i64 {
+    if bitmap.type != BITMAPS_TYPE_2D || bitmap.width <= 0 ||
+        bitmap.height <= 0 || bitmap.mipmap_count < 0 ||
+        mipmap_index < 0 || mipmap_index > bitmap.mipmap_count {
+        return -1
+    }
+    bitmaps_2d_address_offset(bitmap.width, bitmap.height, bitmap.format,
+        bitmap.flags, bitmap.mipmap_count, 0, 0, mipmap_index)
+}
+
+// bitmap_2d_get_pixel: samples the A8R8G8B8 texel at normalized (x, y) and
+// LOD, mirroring bitmap_2d_sample_address, then decodes DXT1/3/5 blocks
+// through the render BC decoder or unpacks the stored texel. The pixel bytes
+// at bitmap.base_address are supplied by the caller; compressed and swizzled
+// layouts are handled by the sample address. Returns invalid for a missing or
+// short pixel buffer, a linear bitmap or an unsupported compressed format.
+pub fn bitmaps_2d_get_pixel(bitmap: BitmapsData, pixels: [u8],
+                            point_x: f32, point_y: f32,
+                            lod: f32) -> BitmapsPixelResult {
+    let invalid = BitmapsPixelResult { valid: false, pixel: 0 }
+    if bitmap.type != BITMAPS_TYPE_2D ||
+        (bitmap.flags & BITMAPS_FLAG_LINEAR) != 0 ||
+        !point_x.is_finite() || !point_y.is_finite() ||
+        !lod.is_finite() || lod < 0.0 || lod > 1.0 {
+        return invalid
+    }
+    let sample = bitmaps_2d_sample_address(bitmap.width, bitmap.height,
+        bitmap.format, bitmap.flags, bitmap.mipmap_count, point_x, point_y, lod)
+    if !sample.valid || pixels.len() == 0 {
+        return invalid
+    }
+    let compressed = (bitmap.flags & BITMAPS_FLAG_COMPRESSED) != 0
+    if compressed {
+        let block_bytes: u64 = if bitmap.format == BITMAPS_FORMAT_DXT1 {
+            8
+        } else if bitmap.format == BITMAPS_FORMAT_DXT3 ||
+            bitmap.format == BITMAPS_FORMAT_DXT5 {
+            16
+        } else {
+            return invalid
+        }
+        let block_offset = sample.byte_offset.to_u64()
+        if block_offset > pixels.len() ||
+            pixels.len() - block_offset < block_bytes {
+            return invalid
+        }
+        let block = pixels[block_offset..block_offset + block_bytes]
+        let decoded: [u8; 64] = [0; 64]
+        let decoded_ok = if bitmap.format == BITMAPS_FORMAT_DXT1 {
+            chupa.render.bc_decode(chupa.render.BcFormat.Bc1, 4, 4, 1, block,
+                mut decoded)
+        } else if bitmap.format == BITMAPS_FORMAT_DXT3 {
+            chupa.render.bc_decode(chupa.render.BcFormat.Bc2, 4, 4, 1, block,
+                mut decoded)
+        } else {
+            chupa.render.bc_decode(chupa.render.BcFormat.Bc3, 4, 4, 1, block,
+                mut decoded)
+        }
+        if !decoded_ok { return invalid }
+        let local_x = (sample.x & 3).to_u64()
+        let local_y = (sample.y & 3).to_u64()
+        let at = (local_y * 4 + local_x) * 4
+        let pixel = decoded[at].to_u32() |
+            (decoded[at + 1].to_u32() << 8) |
+            (decoded[at + 2].to_u32() << 16) |
+            (decoded[at + 3].to_u32() << 24)
+        return BitmapsPixelResult { valid: true, pixel: pixel }
+    }
+    let bpp = bitmaps_format_bits_per_pixel(bitmap.format)
+    if bpp <= 0 { return invalid }
+    let bytes_per_pixel = (bpp / 8).to_i64()
+    if bytes_per_pixel < 1 { return invalid }
+    let offset = sample.byte_offset
+    if offset < 0 || offset.to_u64() > pixels.len() ||
+        pixels.len() - offset.to_u64() < bytes_per_pixel.to_u64() {
+        return invalid
+    }
+    let at = offset.to_u64()
+    let raw = if bytes_per_pixel == 4 {
+        pixels[at].to_u32() | (pixels[at + 1].to_u32() << 8) |
+            (pixels[at + 2].to_u32() << 16) | (pixels[at + 3].to_u32() << 24)
+    } else if bytes_per_pixel == 2 {
+        pixels[at].to_u32() | (pixels[at + 1].to_u32() << 8)
+    } else {
+        pixels[at].to_u32()
+    }
+    BitmapsPixelResult {
+        valid: true,
+        pixel: bitmaps_format_to_a8r8g8b8(bitmap.format, raw),
+    }
+}
+
+fn bitmaps_slice_bytes(bitmap: BitmapsData, width: i32, height: i32,
+                       depth: i32) -> i64 {
+    let bpp = bitmaps_format_bits_per_pixel(bitmap.format)
+    if bpp <= 0 { return -1 }
+    width.to_i64() * height.to_i64() * depth.to_i64() * bpp.to_i64() / 8
+}
+
+// bitmap_3d_slice_extract: copies one z-slice of a 3D bitmap at mipmap_index
+// into a caller-owned slice buffer. Swizzled and compressed 3D layouts are
+// host boundaries in the C (its slice bitmap contract requires unpadded
+// dimensions).
+pub fn bitmaps_3d_slice_extract(bitmap: BitmapsData, pixels: [u8],
+                                mipmap_index: i16, slice_index: i16,
+                                mut slice: [u8]) -> bool {
+    if bitmap.type != BITMAPS_TYPE_3D || bitmap.width <= 0 ||
+        bitmap.height <= 0 || bitmap.depth <= 0 ||
+        (bitmap.flags & (BITMAPS_FLAG_SWIZZLED | BITMAPS_FLAG_COMPRESSED)) != 0 ||
+        mipmap_index < 0 || mipmap_index > bitmap.mipmap_count ||
+        slice_index < 0 || slice_index >= bitmap.depth {
+        return false
+    }
+    let width = bitmaps_mipmap_dimension(bitmap.width, mipmap_index, false)
+    let height = bitmaps_mipmap_dimension(bitmap.height, mipmap_index, false)
+    let bytes = bitmaps_slice_bytes(bitmap, width.to_i32(), height.to_i32(), 1)
+    if bytes <= 0 { return false }
+    let offset = bitmaps_3d_address_offset(bitmap.width, bitmap.height,
+        bitmap.depth, bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0,
+        slice_index, mipmap_index)
+    if offset < 0 || slice.len() < bytes.to_u64() ||
+        offset.to_u64() > pixels.len() ||
+        pixels.len() - offset.to_u64() < bytes.to_u64() {
+        return false
+    }
+    let index: u64 = 0
+    while index < bytes.to_u64() {
+        slice[index] = pixels[offset.to_u64() + index]
+        index += 1
+    }
+    true
+}
+
+// bitmap_3d_slice_insert: copies a caller-owned slice into one z-slice of a
+// 3D bitmap's pixel buffer.
+pub fn bitmaps_3d_slice_insert(bitmap: BitmapsData, mut pixels: [u8],
+                                mipmap_index: i16, slice_index: i16,
+                                slice: [u8]) -> bool {
+    if bitmap.type != BITMAPS_TYPE_3D || bitmap.width <= 0 ||
+        bitmap.height <= 0 || bitmap.depth <= 0 ||
+        (bitmap.flags & (BITMAPS_FLAG_SWIZZLED | BITMAPS_FLAG_COMPRESSED)) != 0 ||
+        mipmap_index < 0 || mipmap_index > bitmap.mipmap_count ||
+        slice_index < 0 || slice_index >= bitmap.depth {
+        return false
+    }
+    let width = bitmaps_mipmap_dimension(bitmap.width, mipmap_index, false)
+    let height = bitmaps_mipmap_dimension(bitmap.height, mipmap_index, false)
+    let bytes = bitmaps_slice_bytes(bitmap, width.to_i32(), height.to_i32(), 1)
+    if bytes <= 0 { return false }
+    let offset = bitmaps_3d_address_offset(bitmap.width, bitmap.height,
+        bitmap.depth, bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0,
+        slice_index, mipmap_index)
+    if offset < 0 || slice.len() < bytes.to_u64() ||
+        offset.to_u64() > pixels.len() ||
+        pixels.len() - offset.to_u64() < bytes.to_u64() {
+        return false
+    }
+    let index: u64 = 0
+    while index < bytes.to_u64() {
+        pixels[offset.to_u64() + index] = slice[index]
+        index += 1
+    }
+    true
+}
+
+// bitmap_cube_map_face_extract / bitmap_cube_map_face_insert: the six-face
+// counterparts of the 3D slice copy.
+pub fn bitmaps_cube_map_face_extract(bitmap: BitmapsData, pixels: [u8],
+                                     mipmap_index: i16, face_index: i16,
+                                     mut face: [u8]) -> bool {
+    if bitmap.type != BITMAPS_TYPE_CUBE_MAP || bitmap.width <= 0 ||
+        bitmap.height <= 0 || bitmap.depth <= 0 ||
+        (bitmap.flags & (BITMAPS_FLAG_SWIZZLED | BITMAPS_FLAG_COMPRESSED)) != 0 ||
+        mipmap_index < 0 || mipmap_index > bitmap.mipmap_count ||
+        face_index < 0 || face_index >= BITMAPS_CUBE_FACES {
+        return false
+    }
+    let width = bitmaps_mipmap_dimension(bitmap.width, mipmap_index, false)
+    let height = bitmaps_mipmap_dimension(bitmap.height, mipmap_index, false)
+    let bytes = bitmaps_slice_bytes(bitmap, width.to_i32(), height.to_i32(), 1)
+    if bytes <= 0 { return false }
+    let offset = bitmaps_cube_map_address_offset(bitmap.width, bitmap.height,
+        bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0, face_index,
+        mipmap_index)
+    if offset < 0 || face.len() < bytes.to_u64() ||
+        offset.to_u64() > pixels.len() ||
+        pixels.len() - offset.to_u64() < bytes.to_u64() {
+        return false
+    }
+    let index: u64 = 0
+    while index < bytes.to_u64() {
+        face[index] = pixels[offset.to_u64() + index]
+        index += 1
+    }
+    true
+}
+
+pub fn bitmaps_cube_map_face_insert(bitmap: BitmapsData, mut pixels: [u8],
+                                    mipmap_index: i16, face_index: i16,
+                                    face: [u8]) -> bool {
+    if bitmap.type != BITMAPS_TYPE_CUBE_MAP || bitmap.width <= 0 ||
+        bitmap.height <= 0 || bitmap.depth <= 0 ||
+        (bitmap.flags & (BITMAPS_FLAG_SWIZZLED | BITMAPS_FLAG_COMPRESSED)) != 0 ||
+        mipmap_index < 0 || mipmap_index > bitmap.mipmap_count ||
+        face_index < 0 || face_index >= BITMAPS_CUBE_FACES {
+        return false
+    }
+    let width = bitmaps_mipmap_dimension(bitmap.width, mipmap_index, false)
+    let height = bitmaps_mipmap_dimension(bitmap.height, mipmap_index, false)
+    let bytes = bitmaps_slice_bytes(bitmap, width.to_i32(), height.to_i32(), 1)
+    if bytes <= 0 { return false }
+    let offset = bitmaps_cube_map_address_offset(bitmap.width, bitmap.height,
+        bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0, face_index,
+        mipmap_index)
+    if offset < 0 || face.len() < bytes.to_u64() ||
+        offset.to_u64() > pixels.len() ||
+        pixels.len() - offset.to_u64() < bytes.to_u64() {
+        return false
+    }
+    let index: u64 = 0
+    while index < bytes.to_u64() {
+        pixels[offset.to_u64() + index] = face[index]
+        index += 1
+    }
+    true
+}
+
+// real_argb_channel_clamped: a channel past 0 to 1 or NaN is held to [0, 1]
+// (NaN as 0), used when a map is not the Xbox's.
+pub fn bitmaps_real_argb_channel_clamped(value: f32) -> f32 {
+    if !(value > 0.0) { 0.0 }
+    else if value < 1.0 { value }
+    else { 1.0 }
+}
+
+// real_argb_color_out_of_range: reports whether an out-of-range ARGB color
+// is clamped (the map is not the Xbox's) and returns the held values; on the
+// Xbox's maps the values pass through unchanged. The once-per-run report and
+// its caller addresses stay host logging.
+pub fn bitmaps_real_argb_color_out_of_range(alpha: f32, red: f32,
+                                            green: f32, blue: f32,
+                                            clamp: bool)
+    -> BitmapsColorRangeResult {
+    if clamp {
+        BitmapsColorRangeResult {
+            clamped: true,
+            alpha: bitmaps_real_argb_channel_clamped(alpha),
+            red: bitmaps_real_argb_channel_clamped(red),
+            green: bitmaps_real_argb_channel_clamped(green),
+            blue: bitmaps_real_argb_channel_clamped(blue),
+        }
+    } else {
+        BitmapsColorRangeResult {
+            clamped: false, alpha: alpha, red: red, green: green, blue: blue,
+        }
+    }
+}
+
+// real_alpha_out_of_range: an alpha past 0 to 1, drawn as 1 or 0; the first
+// report is host logging.
+pub fn bitmaps_real_alpha_out_of_range(alpha: f32) -> f32 {
+    if alpha > 1.0 { 1.0 } else { 0.0 }
+}
+
+pub fn bitmaps_real_argb_color_valid(alpha: f32, red: f32, green: f32,
+                                     blue: f32) -> bool {
+    alpha.is_finite() && red.is_finite() && green.is_finite() &&
+        blue.is_finite() && alpha >= 0.0 && alpha <= 1.0 &&
+        red >= 0.0 && red <= 1.0 && green >= 0.0 && green <= 1.0 &&
+        blue >= 0.0 && blue <= 1.0
+}
+
+pub fn bitmaps_mipmap_dimension(base: i16, mipmap_index: i16,
+                                compressed: bool) -> i16 {
+    if base <= 0 || mipmap_index < 0 { return 0 }
+    let width: i32 = if mipmap_index >= 30 {
+        1
+    } else {
+        base.to_i32() >> mipmap_index.to_i32()
+    }
+    let clamped = if width < 1 { 1 } else { width }
+    let padded = if compressed { clamped + ((4 - (clamped & 3)) & 3) } else { clamped }
+    padded.to_i16()
+}
+
+pub fn bitmaps_mipmap_depth(base: i16, mipmap_index: i16) -> i16 {
+    if base <= 0 || mipmap_index < 0 { return 0 }
+    let value: i32 = if mipmap_index >= 30 {
+        1
+    } else {
+        base.to_i32() >> mipmap_index.to_i32()
+    }
+    (if value < 1 { 1 } else { value }).to_i16()
+}
+
+pub fn bitmaps_max_mipmap_count(width: i16, height: i16, depth: i16,
+                                flags: u16) -> i16 {
+    if (flags & BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) == 0 { return 0 }
+    let maximum = bitmaps_max_u16(width.to_u16(),
+        bitmaps_max_u16(height.to_u16(), depth.to_u16()))
+    bitmaps_floor_log2(maximum.to_u32())
+}
+
+pub fn bitmaps_mipmap_pixel_count(width: i16, height: i16, depth: i16,
+                                  bitmap_type: i16, flags: u16,
+                                  mipmap_index: i16) -> i64 {
+    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
+    let w = bitmaps_mipmap_dimension(width, mipmap_index, compressed)
+    let h = bitmaps_mipmap_dimension(height, mipmap_index, compressed)
+    let d = bitmaps_mipmap_depth(depth, mipmap_index)
+    let mut_count = w.to_i64() * h.to_i64() * d.to_i64()
+    if bitmap_type == BITMAPS_TYPE_CUBE_MAP { mut_count *= 6 }
+    mut_count
+}
+
+pub fn bitmaps_mipmap_pixel_data_size(width: i16, height: i16, depth: i16,
+                                      bitmap_type: i16, format: i16,
+                                      flags: u16, mipmap_index: i16) -> i64 {
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if bpp <= 0 { return 0 }
+    bitmaps_mipmap_pixel_count(width, height, depth, bitmap_type, flags,
+        mipmap_index) * bpp.to_i64() / 8
+}
+
+pub fn bitmaps_get_pixel_count(width: i16, height: i16, depth: i16,
+                               bitmap_type: i16, flags: u16,
+                               mipmap_count: i16) -> i64 {
+    if mipmap_count < 0 { return 0 }
+    let total: i64 = 0
+    let mipmap_index: i16 = 0
+    while mipmap_index <= mipmap_count {
+        total += bitmaps_mipmap_pixel_count(width, height, depth, bitmap_type,
+            flags, mipmap_index)
+        mipmap_index += 1
+    }
+    total
+}
+
+pub fn bitmaps_get_pixel_data_size(width: i16, height: i16, depth: i16,
+                                   bitmap_type: i16, format: i16, flags: u16,
+                                   mipmap_count: i16) -> i64 {
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if bpp <= 0 { return 0 }
+    bitmaps_get_pixel_count(width, height, depth, bitmap_type, flags,
+        mipmap_count) * bpp.to_i64() / 8
+}
+
+pub fn bitmaps_mipmap_row_pitch(width: i16, format: i16, flags: u16,
+                                mipmap_index: i16) -> i32 {
+    if (flags & BITMAPS_FLAG_COMPRESSED) != 0 ||
+        (flags & BITMAPS_FLAG_SWIZZLED) != 0 {
+        return -1
+    }
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if bpp <= 0 || mipmap_index < 0 { return -1 }
+    let mip_width = bitmaps_mipmap_dimension(width, mipmap_index, false)
+    if mip_width <= 0 { return -1 }
+    (mip_width.to_i32() * bpp.to_i32()) / 8
+}
+
+pub fn bitmaps_round_to_i32(value: f32) -> i32 {
+    if !value.is_finite() { return 0 }
+    let floored = std.f32.floor(value)
+    let floor_i = floored.to_i32()
+    let fraction = value - floored
+    if fraction > 0.5 { floor_i + 1 }
+    else if fraction < 0.5 { floor_i }
+    else if (floor_i & 1) == 0 { floor_i }
+    else { floor_i + 1 }
+}
+
+pub fn bitmaps_swizzle_vector2d(dimension_x: i16, dimension_y: i16,
+                                x: i16, y: i16) -> [i32; 2] {
+    let log2_x = bitmaps_floor_log2(dimension_x.to_u32()).to_i32()
+    let log2_y = bitmaps_floor_log2(dimension_y.to_u32()).to_i32()
+    let minimum_log2 = if log2_x <= log2_y { log2_x } else { log2_y }
+    let mask: i32 = (1 << minimum_log2) - 1
+    let mut_swizzled_x: i32 = 0
+    let mut_swizzled_y: i32 = 0
+    if mask <= 63 {
+        let mx = x.to_i32() & mask
+        let my = y.to_i32() & mask
+        mut_swizzled_x = BITMAPS_SWIZZLE_TABLE[mx.to_u64()].to_i32()
+        mut_swizzled_y = 2 * BITMAPS_SWIZZLE_TABLE[my.to_u64()].to_i32()
+    } else {
+        let upper_mask = mask >> 6
+        if upper_mask > 63 { return [0, 0] }
+        let upper_x = (x.to_i32() >> 6) & upper_mask
+        let upper_y = (y.to_i32() >> 6) & upper_mask
+        mut_swizzled_x = (BITMAPS_SWIZZLE_TABLE[upper_x.to_u64()].to_i32() << 12) |
+            BITMAPS_SWIZZLE_TABLE[(x.to_i32() & 63).to_u64()].to_i32()
+        mut_swizzled_y = 2 * ((BITMAPS_SWIZZLE_TABLE[upper_y.to_u64()].to_i32() << 12) |
+            BITMAPS_SWIZZLE_TABLE[(y.to_i32() & 63).to_u64()].to_i32())
+    }
+    if log2_x > minimum_log2 {
+        mut_swizzled_x = mut_swizzled_x |
+            ((x.to_i32() >> minimum_log2) << (2 * minimum_log2))
+    } else if log2_y > minimum_log2 {
+        mut_swizzled_y = mut_swizzled_y |
+            ((y.to_i32() >> minimum_log2) << (2 * minimum_log2))
+    }
+    [mut_swizzled_x, mut_swizzled_y]
+}
+
+fn bitmaps_address_bpp(format: i16) -> i32 {
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if bpp <= 0 { -1 } else { bpp.to_i32() }
+}
+
+fn bitmaps_mip_dimension_raw(base: i16, minimum: i16, mipmap_index: i16) -> i32 {
+    let value: i32 = if mipmap_index >= 30 {
+        minimum.to_i32()
+    } else {
+        base.to_i32() >> mipmap_index.to_i32()
+    }
+    if value < minimum.to_i32() { minimum.to_i32() } else { value }
+}
+
+pub fn bitmaps_2d_address_offset(width: i16, height: i16, format: i16,
+                                 flags: u16, mipmap_count: i16,
+                                 x: i16, y: i16, mipmap_index: i16) -> i64 {
+    let bpp = bitmaps_address_bpp(format)
+    if bpp <= 0 || width <= 0 || height <= 0 || mipmap_count < 0 ||
+        mipmap_index < 0 || mipmap_index > mipmap_count ||
+        x < 0 || x >= width || y < 0 || y >= height {
+        return -1
+    }
+    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
+    let swizzled = (flags & BITMAPS_FLAG_SWIZZLED) != 0
+    if (compressed || swizzled) && (x != 0 || y != 0) { return -1 }
+    let minimum: i16 = if compressed { 4 } else { 1 }
+    let mut_offset: i64 = 0
+    let current_width: i32 = width.to_i32()
+    let current_height: i32 = height.to_i32()
+    let mut_width = current_width
+    let mut_height = current_height
+    let index: i16 = 0
+    while index < mipmap_index {
+        mut_offset += mut_width.to_i64() * mut_height.to_i64()
+        mut_width = bitmaps_mip_dimension_raw(width, minimum, index + 1)
+        mut_height = bitmaps_mip_dimension_raw(height, minimum, index + 1)
+        index += 1
+    }
+    (mut_offset + mut_width.to_i64() * y.to_i64() + x.to_i64()) *
+        bpp.to_i64() / 8
+}
+
+pub fn bitmaps_3d_address_offset(width: i16, height: i16, depth: i16,
+                                 format: i16, flags: u16, mipmap_count: i16,
+                                 x: i16, y: i16, z: i16,
+                                 mipmap_index: i16) -> i64 {
+    let bpp = bitmaps_address_bpp(format)
+    if bpp <= 0 || width <= 0 || height <= 0 || depth <= 0 ||
+        mipmap_count < 0 || mipmap_index < 0 || mipmap_index > mipmap_count ||
+        x < 0 || x >= width || y < 0 || y >= height || z < 0 || z >= depth {
+        return -1
+    }
+    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
+    let swizzled = (flags & BITMAPS_FLAG_SWIZZLED) != 0
+    if (compressed || swizzled) && (x != 0 || y != 0 || z != 0) { return -1 }
+    let minimum: i16 = if compressed { 4 } else { 1 }
+    let mut_offset: i64 = 0
+    let mut_width = width.to_i32()
+    let mut_height = height.to_i32()
+    let mut_depth = depth.to_i32()
+    let index: i16 = 0
+    while index < mipmap_index {
+        mut_offset += mut_width.to_i64() * mut_height.to_i64() *
+            mut_depth.to_i64()
+        mut_width = bitmaps_mip_dimension_raw(width, minimum, index + 1)
+        mut_height = bitmaps_mip_dimension_raw(height, minimum, index + 1)
+        mut_depth = bitmaps_mip_dimension_raw(depth, 1, index + 1)
+        index += 1
+    }
+    let position = (mut_height.to_i64() * z.to_i64() + y.to_i64()) *
+        mut_width.to_i64() + x.to_i64()
+    (mut_offset + position) * bpp.to_i64() / 8
+}
+
+pub fn bitmaps_cube_map_address_offset(width: i16, height: i16, format: i16,
+                                       flags: u16, mipmap_count: i16,
+                                       x: i16, y: i16, face_index: i16,
+                                       mipmap_index: i16) -> i64 {
+    let bpp = bitmaps_address_bpp(format)
+    if bpp <= 0 || width <= 0 || height <= 0 || mipmap_count < 0 ||
+        mipmap_index < 0 || mipmap_index > mipmap_count ||
+        x < 0 || x >= width || y < 0 || y >= height ||
+        face_index < 0 || face_index >= BITMAPS_CUBE_FACES {
+        return -1
+    }
+    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
+    let swizzled = (flags & BITMAPS_FLAG_SWIZZLED) != 0
+    if (compressed || swizzled) && (x != 0 || y != 0) { return -1 }
+    let minimum: i16 = if compressed { 4 } else { 1 }
+    let mut_offset: i64 = 0
+    let mut_width = width.to_i32()
+    let index: i16 = 0
+    while index < mipmap_index {
+        mut_offset += mut_width.to_i64() * mut_width.to_i64() * 6
+        mut_width = bitmaps_mip_dimension_raw(width, minimum, index + 1)
+        index += 1
+    }
+    let position = (face_index.to_i64() * mut_width.to_i64() + y.to_i64()) *
+        mut_width.to_i64() + x.to_i64()
+    (mut_offset + position) * bpp.to_i64() / 8
+}
+
+pub fn bitmaps_mipmap_address_offset(bitmap: BitmapsData,
+                                     mipmap_index: i16) -> i64 {
+    if bitmap.type == BITMAPS_TYPE_2D {
+        bitmaps_2d_address_offset(bitmap.width, bitmap.height, bitmap.format,
+            bitmap.flags, bitmap.mipmap_count, 0, 0, mipmap_index)
+    } else if bitmap.type == BITMAPS_TYPE_3D {
+        bitmaps_3d_address_offset(bitmap.width, bitmap.height, bitmap.depth,
+            bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0, 0,
+            mipmap_index)
+    } else if bitmap.type == BITMAPS_TYPE_CUBE_MAP {
+        bitmaps_cube_map_address_offset(bitmap.width, bitmap.height,
+            bitmap.format, bitmap.flags, bitmap.mipmap_count, 0, 0, 0,
+            mipmap_index)
+    } else {
+        -1
+    }
+}
+
+fn bitmaps_wrap_sample(value: i32, dimension: i16) -> i16 {
+    if dimension <= 0 { return 0 }
+    let dim = dimension.to_i32()
+    let wrapped = ((value % dim) + dim) % dim
+    wrapped.to_i16()
+}
+
+pub fn bitmaps_2d_sample_address(width: i16, height: i16, format: i16,
+                                 flags: u16, mipmap_count: i16,
+                                 point_x: f32, point_y: f32,
+                                 lod: f32) -> BitmapsSampleAddress {
+    let invalid = BitmapsSampleAddress {
+        valid: false, mipmap_index: 0, width: 0, height: 0, x: 0, y: 0,
+        pixel_index: -1, byte_offset: -1,
+    }
+    let bpp = bitmaps_format_bits_per_pixel(format)
+    if width <= 0 || height <= 0 || bpp <= 0 || mipmap_count < 0 ||
+        !lod.is_finite() || lod < 0.0 || lod > 1.0 ||
+        !point_x.is_finite() || !point_y.is_finite() {
+        return invalid
+    }
+    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
+    let swizzled = (flags & BITMAPS_FLAG_SWIZZLED) != 0
+    let mut_mipmap_index: i16 = 0
+    if lod < 1.0 && mipmap_count > 0 {
+        let raw_index = bitmaps_round_to_i32(
+            (1.0 - lod) * mipmap_count.to_f32())
+        mut_mipmap_index = if raw_index < 0 {
+            0
+        } else if raw_index > mipmap_count.to_i32() {
+            mipmap_count
+        } else {
+            raw_index.to_i16()
+        }
+    }
+    let mip_width = bitmaps_mipmap_dimension(width, mut_mipmap_index, compressed)
+    let mip_height = bitmaps_mipmap_dimension(height, mut_mipmap_index, compressed)
+    if mip_width <= 0 || mip_height <= 0 { return invalid }
+    let raw_x = bitmaps_round_to_i32(
+        mip_width.to_f32() * point_x - 0.5)
+    let raw_y = bitmaps_round_to_i32(
+        mip_height.to_f32() * point_y - 0.5)
+    let sample_x = bitmaps_wrap_sample(raw_x, mip_width)
+    let sample_y = bitmaps_wrap_sample(raw_y, mip_height)
+    let mip_size = bitmaps_mipmap_pixel_data_size(width, height, 1,
+        BITMAPS_TYPE_2D, format, flags, mut_mipmap_index)
+    if mip_size <= 0 { return invalid }
+    let mipmap_base = bitmaps_2d_address_offset(width, height, format, flags,
+        mipmap_count, 0, 0, mut_mipmap_index)
+    if mipmap_base < 0 { return invalid }
+    let mut_pixel_index: i64 = -1
+    let mut_relative_byte_offset: i64 = -1
+    if compressed {
+        let bytes_per_block = BITMAPS_S3TC_BLOCK_PIXELS.to_i64() *
+            bpp.to_i64() / 8
+        let block_x = sample_x.to_i64() / 4
+        let block_y = sample_y.to_i64() / 4
+        mut_relative_byte_offset =
+            (block_y * mip_width.to_i64() / 4 + block_x) * bytes_per_block
+        if mut_relative_byte_offset < 0 ||
+            mut_relative_byte_offset + bytes_per_block > mip_size {
+            return invalid
+        }
+    } else {
+        if swizzled {
+            let swizzled_xy = bitmaps_swizzle_vector2d(mip_width, mip_height,
+                sample_x, sample_y)
+            mut_pixel_index = (swizzled_xy[0] | swizzled_xy[1]).to_i64()
+        } else {
+            mut_pixel_index = sample_y.to_i64() * mip_width.to_i64() +
+                sample_x.to_i64()
+        }
+        mut_relative_byte_offset = mut_pixel_index * bpp.to_i64() / 8
+        let pixel_count = mip_width.to_i64() * mip_height.to_i64()
+        if mut_pixel_index < 0 || mut_pixel_index >= pixel_count ||
+            mut_relative_byte_offset < 0 || mut_relative_byte_offset >= mip_size {
+            return invalid
+        }
+    }
+    let mut_byte_offset = mipmap_base + mut_relative_byte_offset
+    BitmapsSampleAddress {
+        valid: true,
+        mipmap_index: mut_mipmap_index,
+        width: mip_width,
+        height: mip_height,
+        x: sample_x,
+        y: sample_y,
+        pixel_index: mut_pixel_index,
+        byte_offset: mut_byte_offset,
+    }
+}
+
+pub fn bitmaps_format_to_a8r8g8b8(format: i16, pixel: u32) -> u32 {
+    if format == BITMAPS_FORMAT_R5G6B5 {
+        let red5 = (pixel >> 11) & 0x1F
+        let green6 = (pixel >> 5) & 0x3F
+        let blue5 = pixel & 0x1F
+        0xFF000000u32 |
+            (((red5 << 3) | (red5 >> 2)) << 16) |
+            (((green6 << 2) | (green6 >> 4)) << 8) |
+            ((blue5 << 3) | (blue5 >> 2))
+    } else if format == BITMAPS_FORMAT_A1R5G5B5 {
+        let alpha = (pixel >> 15) & 0x1
+        let red5 = (pixel >> 10) & 0x1F
+        let green5 = (pixel >> 5) & 0x1F
+        let blue5 = pixel & 0x1F
+        ((alpha * 0xFF) << 24) |
+            (((red5 << 3) | (red5 >> 2)) << 16) |
+            (((green5 << 3) | (green5 >> 2)) << 8) |
+            ((blue5 << 3) | (blue5 >> 2))
+    } else if format == BITMAPS_FORMAT_A4R4G4B4 {
+        let alpha4 = (pixel >> 12) & 0xF
+        let red4 = (pixel >> 8) & 0xF
+        let green4 = (pixel >> 4) & 0xF
+        let blue4 = pixel & 0xF
+        (((alpha4 << 4) | alpha4) << 24) |
+            (((red4 << 4) | red4) << 16) |
+            (((green4 << 4) | green4) << 8) |
+            ((blue4 << 4) | blue4)
+    } else if format == BITMAPS_FORMAT_X8R8G8B8 ||
+        format == BITMAPS_FORMAT_A8R8G8B8 {
+        pixel
+    } else if format == BITMAPS_FORMAT_A8 {
+        (pixel & 0xFF) << 24
+    } else if format == BITMAPS_FORMAT_Y8 {
+        let intensity = pixel & 0xFF
+        0xFF000000u32 | (intensity << 16) | (intensity << 8) | intensity
+    } else if format == BITMAPS_FORMAT_AY8 {
+        let intensity = pixel & 0xFF
+        (intensity << 24) | (intensity << 16) | (intensity << 8) | intensity
+    } else if format == BITMAPS_FORMAT_A8Y8 {
+        let intensity = pixel & 0xFF
+        let alpha = (pixel >> 8) & 0xFF
+        (alpha << 24) | (intensity << 16) | (intensity << 8) | intensity
+    } else if format == BITMAPS_FORMAT_P8_BUMP {
+        BITMAPS_GLOBAL_VECTOR_PALETTE[(pixel & 0xFF).to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn bitmaps_pack_r5g6b5(pixel: u32) -> u16 {
+    (((((pixel >> 16) & 0xFF) >> 3) << 11) |
+        ((((pixel >> 8) & 0xFF) >> 2) << 5) |
+        ((pixel & 0xFF) >> 3)).to_u16()
+}
+
+pub fn bitmaps_pack_a1r5g5b5(pixel: u32) -> u16 {
+    ((if (pixel >> 24) != 0 { 0x8000u32 } else { 0u32 }) |
+        ((((pixel >> 16) & 0xFF) >> 3) << 10) |
+        ((((pixel >> 8) & 0xFF) >> 3) << 5) |
+        ((pixel & 0xFF) >> 3)).to_u16()
+}
+
+pub fn bitmaps_pack_a4r4g4b4(pixel: u32) -> u16 {
+    (((pixel >> 24) >> 4) << 12 |
+        ((((pixel >> 16) & 0xFF) >> 4) << 8) |
+        ((((pixel >> 8) & 0xFF) >> 4) << 4) |
+        ((pixel & 0xFF) >> 4)).to_u16()
+}
+
+pub fn bitmaps_pack_x8r8g8b8(pixel: u32) -> u32 {
+    pixel | 0xFF000000u32
+}
+
+fn bitmaps_abs_i32(value: i32) -> i32 {
+    if value < 0 { -value } else { value }
+}
+
+pub fn bitmaps_palette_find_closest_match(palette: [u32], color: u32) -> u8 {
+    if (color & 0xFF000000u32) <= 0x80000000u32 {
+        return 255u8
+    }
+    let mut_closest: i32 = -1
+    let mut_distance: i32 = 0
+    let palette_index: i32 = 0
+    while palette_index < BITMAPS_PALETTE_ENTRIES.to_i32() {
+        if palette_index.to_u64() >= palette.len() { break }
+        let entry = palette[palette_index.to_u64()]
+        if entry == 0 { break }
+        let red_delta = bitmaps_abs_i32(
+            ((entry >> 16) & 0xFF).to_i32() - ((color >> 16) & 0xFF).to_i32())
+        let green_delta = bitmaps_abs_i32(
+            ((entry >> 8) & 0xFF).to_i32() - ((color >> 8) & 0xFF).to_i32())
+        let blue_delta = bitmaps_abs_i32(
+            (entry & 0xFF).to_i32() - (color & 0xFF).to_i32())
+        let distance = red_delta * red_delta + green_delta * green_delta +
+            blue_delta * blue_delta
+        if palette_index == 0 || distance < mut_distance {
+            mut_distance = distance
+            mut_closest = palette_index
+        }
+        palette_index += 1
+    }
+    if mut_closest < 0 { 255u8 } else { mut_closest.to_u8() }
+}
+
+fn bitmaps_clamp_unit(value: f32) -> f32 {
+    if !(value > 0.0) { 0.0 }
+    else if value < 1.0 { value }
+    else { 1.0 }
+}
+
+pub fn bitmaps_real_alpha_to_pixel32(alpha: f32) -> u32 {
+    let clamped = if alpha >= 0.0 && alpha <= 1.0 { alpha } else if alpha > 1.0 { 1.0 } else { 0.0 }
+    (bitmaps_round_to_i32(clamped * 255.0).to_u32()) << 24
+}
+
+pub fn bitmaps_real_rgb_to_pixel32(red: f32, green: f32, blue: f32) -> u32 {
+    let r = bitmaps_round_to_i32(red * 255.0).to_u32() & 0xFF
+    let g = bitmaps_round_to_i32(green * 255.0).to_u32() & 0xFF
+    let b = bitmaps_round_to_i32(blue * 255.0).to_u32() & 0xFF
+    (r << 16) | (g << 8) | b
+}
+
+pub fn bitmaps_real_argb_to_pixel32(alpha: f32, red: f32, green: f32,
+                                    blue: f32, clamp: bool) -> u32 {
+    let a = if clamp { bitmaps_clamp_unit(alpha) } else { alpha }
+    let r = if clamp { bitmaps_clamp_unit(red) } else { red }
+    let g = if clamp { bitmaps_clamp_unit(green) } else { green }
+    let b = if clamp { bitmaps_clamp_unit(blue) } else { blue }
+    (bitmaps_round_to_i32(a * 255.0).to_u32() << 24) |
+        ((bitmaps_round_to_i32(r * 255.0).to_u32() & 0xFF) << 16) |
+        ((bitmaps_round_to_i32(g * 255.0).to_u32() & 0xFF) << 8) |
+        (bitmaps_round_to_i32(b * 255.0).to_u32() & 0xFF)
+}
+
+test "bitmap constructors set fields and flags" {
+    let two_d = bitmaps_2d_new(8, 4, 2, BITMAPS_FORMAT_DXT1)
+    assert two_d.valid
+    assert two_d.bitmap.signature == BITMAPS_SIGNATURE
+    assert two_d.bitmap.width == 8 && two_d.bitmap.height == 4
+    assert two_d.bitmap.depth == 1 && two_d.bitmap.type == BITMAPS_TYPE_2D
+    assert two_d.bitmap.format == BITMAPS_FORMAT_DXT1
+    assert two_d.bitmap.mipmap_count == 2
+    assert two_d.bitmap.base_address == 0
+    assert two_d.bitmap.flags == (BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        BITMAPS_FLAG_COMPRESSED | BITMAPS_FLAG_ALLOCATED)
+    assert !bitmaps_2d_new(0, 4, 0, BITMAPS_FORMAT_A8).valid
+    assert !bitmaps_2d_new(8, 4, 0, 99).valid
+    let three_d = bitmaps_3d_new(8, 8, 4, 1, BITMAPS_FORMAT_A8R8G8B8)
+    assert three_d.valid && three_d.bitmap.depth == 4
+    assert three_d.bitmap.type == BITMAPS_TYPE_3D
+    assert three_d.bitmap.flags == (BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        BITMAPS_FLAG_ALLOCATED)
+    assert !bitmaps_3d_new(8, 8, 0, 0, BITMAPS_FORMAT_A8R8G8B8).valid
+    let non_pow2 = bitmaps_3d_new(8, 8, 3, 0, BITMAPS_FORMAT_A8R8G8B8)
+    assert non_pow2.valid && (non_pow2.bitmap.flags &
+        BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) == 0
+    let cube = bitmaps_cube_map_new(16, 2, BITMAPS_FORMAT_A8R8G8B8)
+    assert cube.valid && cube.bitmap.height == 16
+    assert cube.bitmap.type == BITMAPS_TYPE_CUBE_MAP
+    assert !bitmaps_cube_map_new(12, 0, BITMAPS_FORMAT_A8R8G8B8).valid
+}
+
+test "bitmap mipmap offset and 2d get pixel" {
+    let bitmap = bitmaps_2d_new(4, 4, 2, BITMAPS_FORMAT_A8R8G8B8).bitmap
+    let pixels: [u8; 84] = [0; 84]
+    // first texel red, the 2x2 mip at 64: its first texel green.
+    pixels[0] = 0x00; pixels[1] = 0x00; pixels[2] = 0xFF; pixels[3] = 0xFF
+    pixels[64] = 0x00; pixels[65] = 0xFF; pixels[66] = 0x00; pixels[67] = 0xFF
+    assert bitmaps_2d_mipmap_offset(bitmap, 0) == 0
+    assert bitmaps_2d_mipmap_offset(bitmap, 1) == 64
+    assert bitmaps_2d_mipmap_offset(bitmap, 2) == 80
+    assert bitmaps_2d_mipmap_offset(bitmap, 3) == -1
+    let p = bitmaps_2d_get_pixel(bitmap, pixels, 0.0, 0.0, 1.0)
+    assert p.valid && p.pixel == 0xFFFF0000
+    let coarse = bitmaps_2d_get_pixel(bitmap, pixels, 0.0, 0.0, 0.5)
+    assert coarse.valid && coarse.pixel == 0xFF00FF00
+    let tiny = bitmaps_2d_get_pixel(bitmap, pixels, 0.0, 0.0, 0.0)
+    assert tiny.valid && tiny.pixel == 0
+    assert !bitmaps_2d_get_pixel(bitmap, pixels, 0.0, 0.0, 2.0).valid
+    let empty: [u8; 0] = []
+    assert !bitmaps_2d_get_pixel(bitmap, empty, 0.0, 0.0, 1.0).valid
+    // DXT1: one 8-byte block (color0=red, color1=blue, all indices 0).
+    let dxt = bitmaps_2d_new(4, 4, 0, BITMAPS_FORMAT_DXT1).bitmap
+    let block: [u8; 8] = [0x00, 0xF8, 0x1F, 0x00, 0, 0, 0, 0]
+    let color = bitmaps_2d_get_pixel(dxt, block, 0.5, 0.5, 1.0)
+    assert color.valid && color.pixel == 0xFFFF0000
+    let short_block: [u8; 4] = [0; 4]
+    assert !bitmaps_2d_get_pixel(dxt, short_block, 0.5, 0.5, 1.0).valid
+}
+
+test "bitmap 3d slice and cube face copy helpers" {
+    let volume = bitmaps_3d_new(4, 4, 2, 0, BITMAPS_FORMAT_A8R8G8B8).bitmap
+    let pixels: [u8; 128] = [0; 128]
+    let index: u64 = 0
+    while index < 128 {
+        pixels[index] = (index & 255).to_u8()
+        index += 1
+    }
+    let slice: [u8; 64] = [0; 64]
+    assert bitmaps_3d_slice_extract(volume, pixels, 0, 1, mut slice)
+    assert slice[0] == 64 && slice[63] == 127
+    let written: [u8; 128] = [0; 128]
+    assert bitmaps_3d_slice_insert(volume, mut written, 0, 0, slice)
+    assert written[0] == 64 && written[63] == 127
+    assert !bitmaps_3d_slice_extract(volume, pixels, 0, 2, mut slice)
+    let cube = bitmaps_cube_map_new(4, 0, BITMAPS_FORMAT_A8R8G8B8).bitmap
+    let cube_pixels: [u8; 384] = [0; 384]
+    let face: [u8; 64] = [0; 64]
+    assert bitmaps_cube_map_face_extract(cube, cube_pixels, 0, 5, mut face)
+    let out_pixels: [u8; 384] = [0; 384]
+    assert bitmaps_cube_map_face_insert(cube, mut out_pixels, 0, 0, face)
+    assert !bitmaps_cube_map_face_extract(cube, cube_pixels, 0, 6, mut face)
+}
+
+test "bitmap out of range color clamping" {
+    assert bitmaps_real_argb_channel_clamped(-0.5) == 0.0
+    assert bitmaps_real_argb_channel_clamped(0.25) == 0.25
+    assert bitmaps_real_argb_channel_clamped(2.0) == 1.0
+    let nan: f32 = 0.0 / 0.0
+    assert bitmaps_real_argb_channel_clamped(nan) == 0.0
+    let held = bitmaps_real_argb_color_out_of_range(2.0, -1.0, 0.5, 1.0, true)
+    assert held.clamped && held.alpha == 1.0 && held.red == 0.0
+    assert held.green == 0.5 && held.blue == 1.0
+    let raw = bitmaps_real_argb_color_out_of_range(2.0, -1.0, 0.5, 1.0, false)
+    assert !raw.clamped && raw.alpha == 2.0 && raw.red == -1.0
+    assert bitmaps_real_alpha_out_of_range(1.5) == 1.0
+    assert bitmaps_real_alpha_out_of_range(0.5) == 0.0
+    assert bitmaps_real_argb_color_valid(0.5, 0.0, 1.0, 0.25)
+    assert !bitmaps_real_argb_color_valid(1.5, 0.0, 0.0, 0.0)
+}
+
+test "bitmap format metadata and bounds" {
+    assert bitmaps_type_get_string(BITMAPS_TYPE_2D) == "2d texture"
+    assert bitmaps_type_get_string(BITMAPS_TYPE_CUBE_MAP) == "cube map"
+    assert bitmaps_type_get_string(3) == ""
+    assert bitmaps_format_get_string(BITMAPS_FORMAT_A8R8G8B8) ==
+        "true-color with alpha"
+    assert bitmaps_format_bits_per_pixel(BITMAPS_FORMAT_DXT1) == 4
+    assert bitmaps_format_bits_per_pixel(BITMAPS_FORMAT_A8R8G8B8) == 32
+    assert bitmaps_format_bits_per_pixel(BITMAPS_FORMAT_UNUSED1) == 0
+    assert bitmaps_format_is_compressed(BITMAPS_FORMAT_DXT5)
+    assert !bitmaps_format_is_compressed(BITMAPS_FORMAT_A8R8G8B8)
+    assert bitmaps_format_is_palettized(BITMAPS_FORMAT_P8_BUMP)
+    assert bitmaps_valid_width(30000)
+    assert !bitmaps_valid_width(30001) && !bitmaps_valid_width(0)
+    assert bitmaps_valid_depth(1, BITMAPS_TYPE_2D)
+    assert !bitmaps_valid_depth(2, BITMAPS_TYPE_2D)
+    assert bitmaps_valid_depth(256, BITMAPS_TYPE_3D)
+    assert !bitmaps_valid_depth(257, BITMAPS_TYPE_3D)
+    assert bitmaps_floor_log2(0) == 0
+    assert bitmaps_floor_log2(1) == 0
+    assert bitmaps_floor_log2(8) == 3
+    assert bitmaps_floor_log2(9) == 3
+    assert bitmaps_ceiling_log2(8) == 3
+    assert bitmaps_ceiling_log2(9) == 4
+    assert bitmaps_ceiling_power2(6) == 8
+    assert bitmaps_ceiling_power2(8) == 8
+}
+
+test "bitmap verify checks signature flags and mip bounds" {
+    let base = BitmapsData {
+        signature: BITMAPS_SIGNATURE, width: 8, height: 4, depth: 1,
+        type: BITMAPS_TYPE_2D, format: BITMAPS_FORMAT_A8R8G8B8,
+        flags: BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+            BITMAPS_FLAG_ALLOCATED,
+        registration_x: 0, registration_y: 0, mipmap_count: 3,
+        mipmap_pad: 0, pixels_offset: 0, pixels_size: 0, tag_index: 0,
+        cache_block_index: 0, hardware_format: 0, base_address: 0,
+    }
+    assert bitmaps_verify(base, false)
+    assert !bitmaps_verify(base, true)
+    let import = BitmapsData {
+        signature: BITMAPS_SIGNATURE, width: 8, height: 4, depth: 1,
+        type: BITMAPS_TYPE_2D, format: BITMAPS_FORMAT_A8R8G8B8,
+        flags: 0, registration_x: 0, registration_y: 0, mipmap_count: 0,
+        mipmap_pad: 0, pixels_offset: 0, pixels_size: 0, tag_index: 0,
+        cache_block_index: 0, hardware_format: 0, base_address: 1,
+    }
+    assert bitmaps_verify(import, true)
+    let bad_sig = BitmapsData { ..base }
+    bad_sig.signature = 0
+    assert !bitmaps_verify(bad_sig, false)
+    let bad_flag = BitmapsData { ..base }
+    bad_flag.flags = 0x100
+    assert !bitmaps_verify(bad_flag, false)
+    let too_many_mips = BitmapsData { ..base }
+    too_many_mips.mipmap_count = 4
+    assert !bitmaps_verify(too_many_mips, false)
+    let bad_depth = BitmapsData { ..base }
+    bad_depth.depth = 2
+    assert !bitmaps_verify(bad_depth, false)
+}
+
+test "bitmap mip dimensions counts sizes and row pitch" {
+    assert bitmaps_mipmap_dimension(8, 0, false) == 8
+    assert bitmaps_mipmap_dimension(8, 1, false) == 4
+    assert bitmaps_mipmap_dimension(8, 4, false) == 1
+    assert bitmaps_mipmap_dimension(5, 0, true) == 8
+    assert bitmaps_mipmap_dimension(5, 1, true) == 4
+    assert bitmaps_mipmap_depth(8, 0) == 8
+    assert bitmaps_mipmap_depth(8, 4) == 1
+    assert bitmaps_max_mipmap_count(8, 4, 1,
+        BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) == 3
+    assert bitmaps_max_mipmap_count(8, 4, 1, 0) == 0
+    let flags = BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS
+    assert bitmaps_mipmap_pixel_count(4, 4, 1, BITMAPS_TYPE_2D, flags, 0) == 16
+    assert bitmaps_mipmap_pixel_count(4, 4, 1, BITMAPS_TYPE_2D, flags, 1) == 4
+    assert bitmaps_mipmap_pixel_count(4, 4, 1, BITMAPS_TYPE_2D, flags, 2) == 1
+    assert bitmaps_get_pixel_count(4, 4, 1, BITMAPS_TYPE_2D, flags, 2) == 21
+    assert bitmaps_get_pixel_data_size(4, 4, 1, BITMAPS_TYPE_2D,
+        BITMAPS_FORMAT_A8R8G8B8, flags, 2) == 84
+    let cube = bitmaps_mipmap_pixel_count(4, 4, 1, BITMAPS_TYPE_CUBE_MAP,
+        flags, 0)
+    assert cube == 96
+    let compressed_flags = BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS |
+        BITMAPS_FLAG_COMPRESSED
+    assert bitmaps_mipmap_pixel_data_size(8, 8, 1, BITMAPS_TYPE_2D,
+        BITMAPS_FORMAT_DXT1, compressed_flags, 0) == 32
+    assert bitmaps_mipmap_row_pitch(8, BITMAPS_FORMAT_A8R8G8B8, flags, 0) == 32
+    assert bitmaps_mipmap_row_pitch(8, BITMAPS_FORMAT_R5G6B5, flags, 1) == 8
+    assert bitmaps_mipmap_row_pitch(8, BITMAPS_FORMAT_DXT1,
+        compressed_flags, 0) == -1
+}
+
+test "bitmap address offsets cover 2d 3d and cube maps" {
+    let flags = BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS
+    assert bitmaps_2d_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8, flags,
+        2, 1, 1, 0) == 20
+    assert bitmaps_2d_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8, flags,
+        2, 0, 0, 1) == 64
+    assert bitmaps_2d_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8, flags,
+        2, 0, 0, 2) == 80
+    assert bitmaps_2d_address_offset(4, 4, BITMAPS_FORMAT_R5G6B5, flags,
+        2, 1, 1, 0) == 10
+    assert bitmaps_2d_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8, flags,
+        2, 4, 0, 0) == -1
+    let compressed_flags = flags | BITMAPS_FLAG_COMPRESSED
+    assert bitmaps_2d_address_offset(8, 8, BITMAPS_FORMAT_DXT1,
+        compressed_flags, 1, 0, 0, 1) == 32
+    assert bitmaps_2d_address_offset(8, 8, BITMAPS_FORMAT_DXT1,
+        compressed_flags, 1, 1, 0, 0) == -1
+    assert bitmaps_3d_address_offset(4, 4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 1, 0, 0, 1, 0) == 64
+    assert bitmaps_3d_address_offset(4, 4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 1, 0, 0, 0, 1) == (4 * 4 * 4) * 4
+    assert bitmaps_cube_map_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 1, 0, 0, 1, 0) == 64
+    assert bitmaps_cube_map_address_offset(4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 1, 0, 0, 0, 1) == (4 * 4 * 6) * 4
+    let bitmap = BitmapsData {
+        signature: BITMAPS_SIGNATURE, width: 4, height: 4, depth: 1,
+        type: BITMAPS_TYPE_2D, format: BITMAPS_FORMAT_A8R8G8B8,
+        flags: flags | BITMAPS_FLAG_ALLOCATED, registration_x: 0,
+        registration_y: 0, mipmap_count: 2, mipmap_pad: 0, pixels_offset: 0,
+        pixels_size: 84, tag_index: 0, cache_block_index: 0,
+        hardware_format: 0, base_address: 1,
+    }
+    assert bitmaps_mipmap_address_offset(bitmap, 2) == 80
+    assert bitmaps_mipmap_address_offset(bitmap, 3) == -1
+}
+
+test "bitmap swizzle and 2d sample addressing" {
+    let swizzled = bitmaps_swizzle_vector2d(4, 4, 1, 1)
+    assert swizzled[0] == 1 && swizzled[1] == 2
+    let wide = bitmaps_swizzle_vector2d(8, 4, 5, 2)
+    assert wide[0] == 17 && wide[1] == 8
+    let flags = BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS
+    let sample = bitmaps_2d_sample_address(4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 2, 0.375, 0.375, 1.0)
+    assert sample.valid && sample.mipmap_index == 0
+    assert sample.x == 1 && sample.y == 1
+    assert sample.pixel_index == 5 && sample.byte_offset == 20
+    let coarse = bitmaps_2d_sample_address(4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 2, 0.0, 0.0, 0.0)
+    assert coarse.valid && coarse.mipmap_index == 2
+    assert coarse.width == 1 && coarse.height == 1
+    assert coarse.x == 0 && coarse.y == 0 && coarse.byte_offset == 80
+    let block = bitmaps_2d_sample_address(8, 8, BITMAPS_FORMAT_DXT1,
+        flags | BITMAPS_FLAG_COMPRESSED, 1, 0.6, 0.1, 1.0)
+    assert block.valid && block.width == 8 && block.height == 8
+    assert block.x == 4 && block.y == 0
+    assert block.byte_offset == 8
+    assert !bitmaps_2d_sample_address(4, 4, BITMAPS_FORMAT_A8R8G8B8,
+        flags, 2, 0.0, 0.0, 1.5).valid
+}
+
+test "bitmap format unpack and color packing" {
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_A8R8G8B8,
+        0x12345678) == 0x12345678
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_R5G6B5,
+        0xF800) == 0xFFFF0000
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_A1R5G5B5,
+        0x8000) == 0xFF000000
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_A4R4G4B4,
+        0xFABC) == 0xFFAABBCC
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_A8, 0x80) ==
+        0x80000000
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_Y8, 0x80) ==
+        0xFF808080
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_AY8, 0x80) ==
+        0x80808080
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_A8Y8, 0x4080) ==
+        0x40808080
+    assert bitmaps_format_to_a8r8g8b8(BITMAPS_FORMAT_P8_BUMP,
+        0) == BITMAPS_GLOBAL_VECTOR_PALETTE[0]
+    assert bitmaps_pack_r5g6b5(0xFFFF0000) == 0xF800
+    assert bitmaps_pack_a1r5g5b5(0x80000000) == 0x8000
+    assert bitmaps_pack_a4r4g4b4(0xFFAABBCC) == 0xFABC
+    assert bitmaps_pack_x8r8g8b8(0x00123456) == 0xFF123456
+}
+
+test "bitmap palette matching and inline color packing" {
+    let palette: [u32; 4] = [0xFFFF0000, 0xFF00FF00, 0x00000000, 0]
+    assert bitmaps_palette_find_closest_match(palette, 0x8000F000) == 255
+    assert bitmaps_palette_find_closest_match(palette, 0x8100F000) == 1
+    assert bitmaps_palette_find_closest_match(palette, 0xFFF00000) == 0
+    let empty: [u32; 1] = [0]
+    assert bitmaps_palette_find_closest_match(empty, 0xFF000000) == 255
+    assert bitmaps_real_alpha_to_pixel32(1.0) == 0xFF000000
+    assert bitmaps_real_alpha_to_pixel32(0.0) == 0
+    assert bitmaps_real_alpha_to_pixel32(2.0) == 0xFF000000
+    assert bitmaps_real_rgb_to_pixel32(1.0, 0.0, 0.0) == 0x00FF0000
+    assert bitmaps_real_argb_to_pixel32(1.0, 1.0, 0.5, 0.0, true) ==
+        0xFFFF8000
+    assert bitmaps_real_argb_to_pixel32(2.0, -1.0, 0.5, 0.0, true) ==
+        0xFF008000
+}

@@ -38,11 +38,11 @@ class BloodContrailDefinitionsTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo_blood',
-            '-I', 'games/halo/tags', '-I', 'games/halo/gameplay/objects',
-            '-I', 'games/halo/gameplay', '-I', 'games/halo/physics',
-            '-I', 'games/halo/maps/scenario', '-I', 'games/halo/effects',
-            '-I', 'games/halo/sound', '-I', 'engine',
+            '-I', 'source/math', '-I', 'source', '-I', 'source_blood',
+            '-I', 'source/tag_files', '-I', 'source/objects',
+            '-I', 'source', '-I', 'source/physics',
+            '-I', 'source/scenario', '-I', 'source/effects',
+            '-I', 'source/sound', '-I', 'engine',
         ]
         ref_obj = self.root / 'contrail_definitions_ref.o'
         ref_defs = [
@@ -50,12 +50,12 @@ class BloodContrailDefinitionsTest(unittest.TestCase):
         ]
         subprocess.run([
             self.cc, *common, *ref_defs, '-c',
-            'games/halo/effects/contrail_definitions.c', '-o', str(ref_obj),
+            'source/effects/contrail_definitions.c', '-o', str(ref_obj),
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'contrail_definitions_adapter.o'
         subprocess.run([
             self.cc, *common, '-c',
-            'games/halo_blood/adapters/effects/contrail_definitions.c',
+            'source_blood/adapters/effects/contrail_definitions.c',
             '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'contrail-definitions-differential'

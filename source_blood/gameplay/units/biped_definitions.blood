@@ -1,0 +1,104 @@
+namespace chupa.halo
+
+// Biped definition constants and flag/function-mode policy (port of
+// source/units/biped_definitions.h). biped_definitions.c has no
+// symbols; tag loading and definition storage remain adapter boundaries.
+
+pub const BIPED_DEFS_TAG: u32 = 0x62697064
+pub const BIPED_DEFS_VERSION: i32 = 3
+
+pub const BIPED_DEFS_FLAG_TURNS_WITHOUT_ANIMATING: u32 = 1u32 << 0
+pub const BIPED_DEFS_FLAG_USES_PLAYER_PHYSICS: u32 = 1u32 << 1
+pub const BIPED_DEFS_FLAG_FLYING: u32 = 1u32 << 2
+pub const BIPED_DEFS_FLAG_PILL_CENTERED_AT_ORIGIN: u32 = 1u32 << 3
+pub const BIPED_DEFS_FLAG_SPHERICAL: u32 = 1u32 << 4
+pub const BIPED_DEFS_FLAG_PASSES_THROUGH_BIPEDS: u32 = 1u32 << 5
+pub const BIPED_DEFS_FLAG_CLIMBS_ANYTHING: u32 = 1u32 << 6
+pub const BIPED_DEFS_FLAG_IMMUNE_TO_FALLING_DAMAGE: u32 = 1u32 << 7
+pub const BIPED_DEFS_FLAG_ROTATE_WHILE_AIRBORNE: u32 = 1u32 << 8
+pub const BIPED_DEFS_FLAG_USES_LIMP_BODY_PHYSICS: u32 = 1u32 << 9
+pub const BIPED_DEFS_FLAG_HAS_NO_DYING_AIRBORNE: u32 = 1u32 << 10
+pub const BIPED_DEFS_FLAG_RANDOM_SPEED_INCREASE: u32 = 1u32 << 11
+pub const BIPED_DEFS_FLAG_USES_OLD_PLAYER_PHYSICS: u32 = 1u32 << 12
+pub const BIPED_DEFS_FLAG_COUNT: u32 = 13
+
+// _biped_function_none and _biped_function_flying_speed.
+pub const BIPED_DEFS_FUNCTION_NONE: i16 = 0
+pub const BIPED_DEFS_FUNCTION_FLYING_SPEED: i16 = 1
+pub const BIPED_DEFS_FUNCTION_COUNT: i16 = 2
+
+@repr(C) @derive(Copy)
+pub struct BipedDefinitionProperties {
+    flags: u32,
+    function_modes: [i16; 4],
+}
+
+pub fn biped_definition_properties_empty() -> BipedDefinitionProperties {
+    BipedDefinitionProperties {
+        flags: 0,
+        function_modes: [BIPED_DEFS_FUNCTION_NONE; 4],
+    }
+}
+
+pub fn biped_definition_flag_set(flags: u32, flag: u32) -> bool {
+    (flags & flag) != 0
+}
+
+pub fn biped_definition_uses_player_physics(flags: u32) -> bool {
+    biped_definition_flag_set(flags, BIPED_DEFS_FLAG_USES_PLAYER_PHYSICS)
+}
+
+pub fn biped_definition_is_flying(flags: u32) -> bool {
+    biped_definition_flag_set(flags, BIPED_DEFS_FLAG_FLYING)
+}
+
+pub fn biped_definition_uses_limp_body_physics(flags: u32) -> bool {
+    biped_definition_flag_set(flags, BIPED_DEFS_FLAG_USES_LIMP_BODY_PHYSICS)
+}
+
+pub fn biped_definition_function_valid(function_mode: i16) -> bool {
+    function_mode >= BIPED_DEFS_FUNCTION_NONE &&
+        function_mode < BIPED_DEFS_FUNCTION_COUNT
+}
+
+pub fn biped_definition_function_mode(
+    properties: BipedDefinitionProperties, function_index: i16) -> i16 {
+    if function_index < 0 || function_index >= 4 {
+        return BIPED_DEFS_FUNCTION_NONE
+    }
+    properties.function_modes[function_index.to_u64()]
+}
+
+test "biped definition flags and function modes match the header" {
+    assert BIPED_DEFS_TAG == 0x62697064
+    assert BIPED_DEFS_VERSION == 3
+    assert BIPED_DEFS_FLAG_USES_PLAYER_PHYSICS == 2
+    assert BIPED_DEFS_FLAG_USES_LIMP_BODY_PHYSICS == 512
+    assert BIPED_DEFS_FLAG_USES_OLD_PLAYER_PHYSICS == 4096
+    let properties = BipedDefinitionProperties {
+        flags: BIPED_DEFS_FLAG_USES_PLAYER_PHYSICS |
+            BIPED_DEFS_FLAG_FLYING |
+            BIPED_DEFS_FLAG_USES_LIMP_BODY_PHYSICS,
+        function_modes: [
+            BIPED_DEFS_FUNCTION_FLYING_SPEED,
+            BIPED_DEFS_FUNCTION_NONE,
+            BIPED_DEFS_FUNCTION_NONE,
+            BIPED_DEFS_FUNCTION_NONE,
+        ],
+    }
+    assert biped_definition_uses_player_physics(properties.flags)
+    assert biped_definition_is_flying(properties.flags)
+    assert biped_definition_uses_limp_body_physics(properties.flags)
+    assert !biped_definition_uses_player_physics(0)
+    assert !biped_definition_is_flying(BIPED_DEFS_FLAG_SPHERICAL)
+    assert biped_definition_function_valid(BIPED_DEFS_FUNCTION_NONE)
+    assert biped_definition_function_valid(BIPED_DEFS_FUNCTION_FLYING_SPEED)
+    assert !biped_definition_function_valid(BIPED_DEFS_FUNCTION_COUNT)
+    assert !biped_definition_function_valid(-1)
+    assert biped_definition_function_mode(properties, 0) ==
+        BIPED_DEFS_FUNCTION_FLYING_SPEED
+    assert biped_definition_function_mode(properties, -1) ==
+        BIPED_DEFS_FUNCTION_NONE
+    assert biped_definition_function_mode(properties, 4) ==
+        BIPED_DEFS_FUNCTION_NONE
+}

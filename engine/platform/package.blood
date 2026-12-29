@@ -15,8 +15,11 @@ Package {
         "chupa_host_glb_stb_measure",
         "chupa_host_glb_stb_decode_into",
         "chupa_host_glb_ktx2_decode",
+        "chupa_host_glb_pack_cube", "chupa_host_glb_decode_level", "chupa_host_scene_trace",
+        "chupa_host_glb_copy_into",
         "chupa_host_glb_ktx2_release",
         "chupa_blood_glb_memory_images",
+        "chupa_blood_glb_memory_cscene",
         "chupa_blood_glb_free_scene",
         "chupa_blood_glb_free_motion",
     ] }

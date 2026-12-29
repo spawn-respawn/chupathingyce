@@ -1,7 +1,7 @@
 #ifndef CHUPA_HALO_OBJECT_STORE_H
 #define CHUPA_HALO_OBJECT_STORE_H
 
-#include "../../../games/halo/state/object_store.h"
+#include "../../../source/game/state/object_store.h"
 
 /* Prototype only. The header handle also owns its block; no back-pointer.
  * Payloads are pointer-free bytes, NOT legacy object_datum images. */

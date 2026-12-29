@@ -85,7 +85,7 @@ class ConsolePort:
         self.name = self.root.name
 
     def game_path(self, *parts: Any) -> Path:
-        """a path in the game (the game's own spelling: "games/halo/gameplay/game.c")"""
+        """a path in the game (the game's own spelling: "source/game/game.c")"""
         return self.game.joinpath(*parts)
 
     def path(self, *parts: Any) -> Path:
@@ -106,7 +106,7 @@ class ConsolePort:
 
     def game_relative(self, path: Path) -> str:
         """a game path's own spelling, without the game's directory
-        ("games/halo/gameplay/game.c"), for tests against the game's layout"""
+        ("source/game/game.c"), for tests against the game's layout"""
         return Path(os.path.relpath(path, self.game)).as_posix()
 
     def load_port_config(self) -> Dict[str, Any]:
@@ -209,8 +209,8 @@ def console_defines(sln: Any) -> List[str]:
         # compiled them out, but for the memory checks (cseries.h)
         *(["-DHALO_CONSOLE_NO_DEBUG_ASSERTS"] if getattr(sln, "console_no_debug_asserts", False) else []),
         # --console-checkpoint-trace: a test build's trace of checkpoints'
-        # waits and of one script into the log (games/halo/main/main.c,
-        # games/halo/campaign/hs/hs_runtime.c)
+        # waits and of one script into the log (source/main/main.c,
+        # source/hs/hs_runtime.c)
         *(["-DHALO_CONSOLE_CHECKPOINT_TRACE"] if getattr(sln, "console_checkpoint_trace", False) else []),
         # --console-players: the players the network tables hold
         f"-DHALO_CONSOLE_PLAYERS={int(getattr(sln, 'console_players', 16) or 16)}",

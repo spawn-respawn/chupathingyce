@@ -1,0 +1,282 @@
+namespace chupa.halo
+
+// Server message handling policy (port of
+// source/networking/network_server_message_handler.c).
+// Sockets, message codecs, per-message game mutations and logging stay host
+// boundaries; name cleaning/matching, advertisement flags, join-word
+// refusal, error-text sanitization and log throttles are pure here.
+
+pub const NETWORK_GAME_SERVER_ADVERTISEMENT_INTERVAL_MS: u32 = 250
+pub const NETWORK_GAME_SERVER_PING_REPLY_INTERVAL_MS: u32 = 250
+pub const NETWORK_GAME_SERVER_MAXIMUM_PING_REPLY_ADDRESSES: i32 = 32
+pub const NETWORK_GAME_SERVER_MAXIMUM_MACHINE_NAME_LENGTH: i32 = 32
+pub const NETWORK_GAME_SERVER_MAXIMUM_MESSAGE_SIZE: i32 = 0x1000
+
+pub const GAME_ADVERTISEMENT_OPEN_BIT: i32 = 1
+pub const GAME_ADVERTISEMENT_HAS_TEAMS_BIT: i32 = 2
+pub const GAME_ADVERTISEMENT_ODDBALL_VARIANT_BIT: i32 = 3
+pub const GAME_ADVERTISEMENT_SHADOWRUN_ASSAULT_BIT: i32 = 4
+pub const GAME_ADVERTISEMENT_SHADOWRUN_REVERSED_BIT: i32 = 5
+
+pub const SERVER_TRANSPORT_ERROR_TEXT_LENGTH: i32 = 64
+
+@repr(C) @derive(Copy)
+pub struct ServerJoinWordState {
+    refused: bool,
+    host_takes_features: bool,
+    word_valid: bool,
+    word_taken: bool,
+}
+
+pub fn network_game_server_join_word_dropped(state: ServerJoinWordState)
+    -> bool {
+    if !state.refused { return false }
+    if !state.host_takes_features { return true }
+    !state.word_valid || !state.word_taken
+}
+
+// transport_error_message_text: printable ASCII only, NUL-terminated.
+pub fn network_game_server_transport_error_text(error_message: [u8],
+                                                mut text: [u8]) -> i32 {
+    if text.len() == 0 { return 0 }
+    let mut_index: i32 = 0
+    while mut_index < SERVER_TRANSPORT_ERROR_TEXT_LENGTH &&
+        mut_index.to_u64() < error_message.len() &&
+        error_message[mut_index.to_u64()] != 0 &&
+        mut_index < text.len().to_i32() - 1 {
+        let character = error_message[mut_index.to_u64()]
+        text[mut_index.to_u64()] = if character >= 0x20 && character < 0x7f {
+            character
+        } else { 63 }
+        mut_index += 1
+    }
+    text[mut_index.to_u64()] = 0
+    mut_index
+}
+
+// network_game_server_clean_name: strips control/invalid characters the
+// same simple policy the port's player_name_clean allows (printable ASCII
+// and space); empty becomes default_name. Returns whether text remained or
+// default was applied (TRUE when non-empty result).
+pub fn network_game_server_clean_name(name: [u16; 32],
+                                      default_name: [u16; 8])
+    -> [u16; 32] {
+    let result: [u16; 32] = [0; 32]
+    let mut_written: u64 = 0
+    let mut_index: u64 = 0
+    while mut_index < 32 && name[mut_index] != 0 && mut_written < 31 {
+        let character = name[mut_index]
+        if (character >= 32 && character <= 126) || character >= 128 {
+            result[mut_written] = character
+            mut_written += 1
+        }
+        mut_index += 1
+    }
+    while mut_written > 0 && result[mut_written - 1] == 32 {
+        mut_written -= 1
+    }
+    result[mut_written] = 0
+    if mut_written == 0 {
+        let mut_default: u64 = 0
+        while mut_default < 8 && default_name[mut_default] != 0 &&
+            mut_default < 31 {
+            result[mut_default] = default_name[mut_default]
+            mut_default += 1
+        }
+        result[mut_default] = 0
+    }
+    result
+}
+
+pub fn network_game_server_name_character(character: u16) -> u8 {
+    let ascii: u8 = if character < 128 { character.to_u8() } else { 63 }
+    if ascii >= 65 && ascii <= 90 { ascii + 32 } else { ascii }
+}
+
+// names as the ban command reads them, ASCII lower case.
+pub fn network_game_server_name_text(name: [u16; 12], mut text: [u8]) -> i32 {
+    let mut_index: u64 = 0
+    let mut_written: i32 = 0
+    while mut_index < 12 && name[mut_index] != 0 &&
+        mut_written < text.len().to_i32() - 1 {
+        text[mut_written.to_u64()] =
+            network_game_server_name_character(name[mut_index])
+        mut_written += 1
+        mut_index += 1
+    }
+    if text.len() > 0 {
+        text[mut_written.to_u64()] = 0
+    }
+    mut_written
+}
+
+pub fn network_game_server_name_begins_with(name: [u8], text: [u8]) -> bool {
+    if name.len() < text.len() { return false }
+    let mut_index: u64 = 0
+    while mut_index < text.len() {
+        let mut_a = name[mut_index]
+        let mut_b = text[mut_index]
+        if mut_a >= 65 && mut_a <= 90 { mut_a += 32 }
+        if mut_b >= 65 && mut_b <= 90 { mut_b += 32 }
+        if mut_a == 0 || mut_a != mut_b { return false }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn network_game_server_player_name_taken(
+    names: [[u16; 12]], name: [u16; 12], own_index: i32,
+    valid: [bool]) -> bool {
+    let mut_index: i32 = 0
+    while mut_index < names.len().to_i32() {
+        let at = mut_index.to_u64()
+        if at < valid.len() && mut_index != own_index && valid[at] {
+            let mut_character: u64 = 0
+            while mut_character < 12 {
+                let a = if mut_character < name.len() {
+                    name[mut_character]
+                } else { 0 }
+                let b = names[at][mut_character]
+                if a == 0 || b == 0 {
+                    if a == 0 && b == 0 { return true }
+                    break
+                }
+                if network_game_server_name_character(a) !=
+                    network_game_server_name_character(b) {
+                    break
+                }
+                mut_character += 1
+            }
+        }
+        mut_index += 1
+    }
+    false
+}
+
+pub fn network_game_server_advertisement_flags(open: bool, has_teams: bool,
+                                               oddball_variant: bool,
+                                               shadowrun_assault: bool,
+                                               shadowrun_reversed: bool)
+    -> u32 {
+    let mut_flags: u32 = 0
+    if open { mut_flags |= 1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32() }
+    if has_teams {
+        mut_flags |= 1u32 << GAME_ADVERTISEMENT_HAS_TEAMS_BIT.to_u32()
+    }
+    if oddball_variant {
+        mut_flags |= 1u32 << GAME_ADVERTISEMENT_ODDBALL_VARIANT_BIT.to_u32()
+    }
+    if shadowrun_assault {
+        mut_flags |= 1u32 << GAME_ADVERTISEMENT_SHADOWRUN_ASSAULT_BIT.to_u32()
+    }
+    if shadowrun_reversed {
+        mut_flags |= 1u32 << GAME_ADVERTISEMENT_SHADOWRUN_REVERSED_BIT.to_u32()
+    }
+    mut_flags
+}
+
+@repr(C) @derive(Copy)
+pub struct ServerDatagramLogState {
+    last_time: u32,
+    left_out_count: i32,
+}
+
+pub fn network_game_server_datagram_log_state_new()
+    -> ServerDatagramLogState {
+    ServerDatagramLogState { last_time: 0, left_out_count: 0 }
+}
+
+// network_game_server_datagram_event_logged: at most one line a second,
+// returns (logged, flushed_left_out).
+pub fn network_game_server_datagram_event_logged(
+    mut state: ServerDatagramLogState, now: u32) -> (bool, i32) {
+    if state.last_time != 0 &&
+        now.wrapping_sub(state.last_time) <
+            NETWORK_GAME_SERVER_ADVERTISEMENT_INTERVAL_MS * 4 {
+        state.left_out_count += 1
+        return (false, 0)
+    }
+    let flushed = state.left_out_count
+    state.left_out_count = 0
+    state.last_time = if now == 0 { 1 } else { now }
+    (true, flushed)
+}
+
+pub fn network_game_server_ping_reply_allowed(last_reply_time: u32,
+                                              now: u32) -> bool {
+    now.wrapping_sub(last_reply_time) >=
+        NETWORK_GAME_SERVER_PING_REPLY_INTERVAL_MS
+}
+
+pub fn network_game_server_advertisement_due(last_time: u32, now: u32)
+    -> bool {
+    now.wrapping_sub(last_time) >=
+        NETWORK_GAME_SERVER_ADVERTISEMENT_INTERVAL_MS
+}
+
+test "server message names cleaning and match" {
+    let default_name: [u16; 8] = [80, 108, 97, 121, 101, 114, 0, 0]
+    let blank: [u16; 32] = [0; 32]
+    let cleaned = network_game_server_clean_name(blank, default_name)
+    assert cleaned[0] == 80 && cleaned[5] == 114 && cleaned[6] == 0
+    let raw: [u16; 32] = [65, 1, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let cleaned2 = network_game_server_clean_name(raw, default_name)
+    assert cleaned2[0] == 65 && cleaned2[1] == 66 && cleaned2[2] == 0
+    let spaced: [u16; 32] = [65, 32, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert network_game_server_clean_name(spaced, default_name)[1] == 0
+    assert network_game_server_name_character(65) == 97
+    assert network_game_server_name_character(200) == 63
+    let text: [u8; 16] = [0; 16]
+    let name: [u16; 12] = [65, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert network_game_server_name_text(name, mut text) == 2
+    assert text[0] == 97 && text[1] == 98 && text[2] == 0
+    assert network_game_server_name_begins_with(b"Player Two", b"player")
+    assert !network_game_server_name_begins_with(b"Pla", b"player")
+    let names: [[u16; 12]; 2] = [
+        [80, 108, 97, 121, 101, 114, 0, 0, 0, 0, 0, 0],
+        [80, 76, 65, 89, 69, 82, 0, 0, 0, 0, 0, 0],
+    ]
+    let valid: [bool; 2] = [true, true]
+    assert !network_game_server_player_name_taken(names, name, 0, valid)
+    assert !network_game_server_player_name_taken(names, name, 1, valid)
+}
+
+test "server message advertisement logs and join word" {
+    let state = ServerJoinWordState {
+        refused: true, host_takes_features: false, word_valid: false,
+        word_taken: false,
+    }
+    assert network_game_server_join_word_dropped(state)
+    state.host_takes_features = true
+    assert network_game_server_join_word_dropped(state)
+    state.word_valid = true
+    state.word_taken = true
+    assert !network_game_server_join_word_dropped(state)
+    state.refused = false
+    assert !network_game_server_join_word_dropped(state)
+    let flags = network_game_server_advertisement_flags(true, true, false,
+        true, false)
+    assert (flags & (1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32())) != 0
+    assert (flags & (1u32 << GAME_ADVERTISEMENT_HAS_TEAMS_BIT.to_u32())) != 0
+    assert (flags & (1u32 << GAME_ADVERTISEMENT_ODDBALL_VARIANT_BIT.to_u32()))
+        == 0
+    assert (flags & (1u32 << GAME_ADVERTISEMENT_SHADOWRUN_ASSAULT_BIT.to_u32()))
+        != 0
+    let text: [u8; 8] = [0; 8]
+    let error: [u8; 4] = [65, 1, 66, 0]
+    assert network_game_server_transport_error_text(error, mut text) == 3
+    assert text[0] == 65 && text[1] == 63 && text[2] == 66 && text[3] == 0
+    let log_state = network_game_server_datagram_log_state_new()
+    let (logged, flushed) = network_game_server_datagram_event_logged(
+        mut log_state, 100)
+    assert logged && flushed == 0 && log_state.last_time == 100
+    let (logged2, _) = network_game_server_datagram_event_logged(
+        mut log_state, 200)
+    assert !logged2 && log_state.left_out_count == 1
+    assert network_game_server_ping_reply_allowed(100, 350)
+    assert !network_game_server_ping_reply_allowed(100, 349)
+    assert network_game_server_advertisement_due(100, 350)
+    assert !network_game_server_advertisement_due(100, 349)
+}

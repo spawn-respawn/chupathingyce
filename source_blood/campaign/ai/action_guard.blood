@@ -1,0 +1,469 @@
+namespace chupa.halo
+
+// Halo campaign guard action (port of source/ai/action_guard.c).
+// Guard setup location modes, post-combat radii, cower thresholds and stop
+// checks are pure here.
+
+pub const AI_ACTION_GUARD_LOCATION_NONE: i32 = 0
+pub const AI_ACTION_GUARD_LOCATION_DIRECTION: i32 = 1
+pub const AI_ACTION_GUARD_LOCATION_POINT: i32 = 2
+pub const AI_ACTION_GUARD_LOCATION_FIRING_POSITION: i32 = 3
+
+pub const AI_ACTION_GUARD_CROUCH_WHEN_INACTIVE_BIT: u32 = 1 << 6
+pub const AI_ACTION_GUARD_CROUCH_WHEN_UNCOVERED_BIT: u32 = 1 << 7
+pub const AI_ACTION_GUARD_CROUCH_WHEN_COWERING_BIT: u32 = 1 << 23
+
+pub const AI_ACTION_GUARD_POST_COMBAT_WAIT_TICKS: i32 = 120
+pub const AI_ACTION_GUARD_POST_COMBAT_LOOK_TICKS: i32 = 120
+
+pub const AI_ACTION_GUARD_POSTCOMBAT_NONE: i32 = 0
+pub const AI_ACTION_GUARD_POSTCOMBAT_RUN_TO: i32 = 6
+pub const AI_ACTION_GUARD_POSTCOMBAT_CHECK_ENEMY: i32 = 7
+pub const AI_ACTION_GUARD_POSTCOMBAT_CHECK_FRIEND: i32 = 8
+pub const AI_ACTION_GUARD_POSTCOMBAT_SHOOT_CORPSE: i32 = 9
+
+@repr(C) @derive(Copy)
+pub struct AiActionGuardState {
+    wait_ticks: i32,
+    look_ticks: i32,
+    guard_location_type: i32,
+    has_guard_direction: bool,
+    aim_in_guard_direction: bool,
+    post_combat: bool,
+    find_new_guard_position: bool,
+    cower: bool,
+    cower_from_retreat: bool,
+    cower_panicked: bool,
+    cower_ticks: i32,
+    shout_about_dead_friend: bool,
+    guard_point_radius: f32,
+    guard_look_until_reached_point: bool,
+    guard_look_prop_index: i32,
+    guard_firing_position_index: i32,
+    shout_dead_friend_prop_index: i32,
+    post_combat_shooting: bool,
+    path_begun: bool,
+}
+
+pub fn ai_action_guard_empty_state() -> AiActionGuardState {
+    AiActionGuardState {
+        wait_ticks: 0,
+        look_ticks: 0,
+        guard_location_type: 0,
+        has_guard_direction: false,
+        aim_in_guard_direction: false,
+        post_combat: false,
+        find_new_guard_position: false,
+        cower: false,
+        cower_from_retreat: false,
+        cower_panicked: false,
+        cower_ticks: 0,
+        shout_about_dead_friend: false,
+        guard_point_radius: 0.0,
+        guard_look_until_reached_point: false,
+        guard_look_prop_index: -1,
+        guard_firing_position_index: -1,
+        shout_dead_friend_prop_index: -1,
+        post_combat_shooting: false,
+        path_begun: false,
+    }
+}
+
+// action_guard_setup_current_position.
+pub fn ai_action_guard_setup_current_position(has_facing: bool)
+    -> AiActionGuardState {
+    let state = ai_action_guard_empty_state()
+    let mut_state = state
+    mut_state.guard_location_type = 1
+    mut_state.has_guard_direction = has_facing
+    mut_state.guard_look_prop_index = -1
+    mut_state
+}
+
+// action_guard_setup_find_position.
+pub fn ai_action_guard_setup_find_position(vehicle_passenger: bool,
+                                           swarm: bool, wait_ticks: i32)
+    -> AiActionGuardState {
+    let state = ai_action_guard_empty_state()
+    let mut_state = state
+    mut_state.guard_look_prop_index = -1
+    if !vehicle_passenger && !swarm {
+        mut_state.wait_ticks = wait_ticks
+        if wait_ticks == 0 {
+            mut_state.find_new_guard_position = true
+            mut_state.guard_location_type = 0
+        } else {
+            mut_state.guard_location_type = 1
+            mut_state.has_guard_direction = true
+        }
+    } else {
+        mut_state.guard_location_type = 1
+    }
+    mut_state
+}
+
+// action_guard_setup_postcombat radius by post-combat behavior type.
+pub fn ai_action_guard_postcombat_radius(postcombat_type: i32) -> f32 {
+    if postcombat_type == AI_ACTION_GUARD_POSTCOMBAT_RUN_TO { 2.0 }
+    else if postcombat_type == AI_ACTION_GUARD_POSTCOMBAT_CHECK_ENEMY ||
+        postcombat_type == AI_ACTION_GUARD_POSTCOMBAT_CHECK_FRIEND { 1.0 }
+    else if postcombat_type == AI_ACTION_GUARD_POSTCOMBAT_SHOOT_CORPSE { 1.5 }
+    else { 0.0 }
+}
+
+// action_guard_setup_postcombat eligibility and initial state.
+pub fn ai_action_guard_setup_postcombat(vehicle_driver_type: i32,
+                                        vehicle_passenger: bool, swarm: bool,
+                                        postcombat_prop_present: bool,
+                                        postcombat_type: i32)
+    -> (bool, AiActionGuardState) {
+    let state = ai_action_guard_empty_state()
+    let mut_state = state
+    mut_state.wait_ticks = AI_ACTION_GUARD_POST_COMBAT_WAIT_TICKS
+    mut_state.guard_location_type = 1
+    mut_state.post_combat = true
+    mut_state.guard_look_prop_index = -1
+    let mut_result = true
+    if vehicle_driver_type == 4 {
+        mut_result = false
+    } else if !vehicle_passenger && !swarm && postcombat_prop_present {
+        mut_state.look_ticks = AI_ACTION_GUARD_POST_COMBAT_LOOK_TICKS
+        mut_state.guard_look_until_reached_point = true
+        mut_state.guard_look_prop_index = 0
+        let radius = ai_action_guard_postcombat_radius(postcombat_type)
+        if radius > 0.0 {
+            mut_state.guard_point_radius = radius
+            mut_state.guard_location_type = 2
+        }
+    }
+    (mut_result, mut_state)
+}
+
+// action_guard_modify_color class: 0 not cower, 1 retreat cower, 2 panicked,
+// 3 plain cower.
+pub fn ai_action_guard_color_class(state: AiActionGuardState) -> i32 {
+    if !state.cower { 0 }
+    else if state.cower_from_retreat { 1 }
+    else if state.cower_panicked { 2 }
+    else { 3 }
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActionGuardControl {
+    look_priority: i32,
+    look_direction_type: i32,
+    idle_look_type: i32,
+    stationary_crouch: bool,
+    moving_crouch: bool,
+    panicked: bool,
+    dive_into_cover: bool,
+    emerge_from_cover: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct AiActionGuardCombatTransitionInput {
+    vehicle_passenger: bool,
+    swarm: bool,
+    guard_at_point: bool,
+    nearby_firing_positions: bool,
+    wait_ticks: i32,
+    has_guard_vector: bool,
+    guard_vector_valid: bool,
+    combat_transition_type: i32,
+    prop_present: bool,
+    prop_look_timer: i32,
+    prop_look_while_moving: bool,
+    guard_point_radius: f32,
+}
+
+// action_guard_setup_from_combat_transition.
+pub fn ai_action_guard_setup_from_combat_transition(
+    input: AiActionGuardCombatTransitionInput) -> AiActionGuardState {
+    let mut_state = ai_action_guard_empty_state()
+    mut_state.wait_ticks = input.wait_ticks
+    if !input.vehicle_passenger && !input.swarm {
+        if input.guard_at_point && input.nearby_firing_positions {
+            mut_state.guard_location_type = 2
+            mut_state.guard_point_radius = input.guard_point_radius
+        } else if input.wait_ticks > 0 {
+            mut_state.guard_location_type = 1
+            mut_state.has_guard_direction = input.has_guard_vector &&
+                input.guard_vector_valid
+            mut_state.aim_in_guard_direction = false
+        } else {
+            mut_state.guard_location_type = 0
+            mut_state.find_new_guard_position = true
+        }
+    } else {
+        mut_state.guard_location_type = 1
+    }
+    if input.combat_transition_type == 2 {
+        mut_state.shout_about_dead_friend = true
+    }
+    if input.prop_present {
+        mut_state.guard_look_prop_index = 0
+        mut_state.look_ticks = input.prop_look_timer
+        mut_state.guard_look_until_reached_point = input.prop_look_while_moving
+    }
+    mut_state
+}
+
+// action_guard_setup_from_fleeing.
+pub fn ai_action_guard_setup_from_fleeing(
+    vehicle_passenger: bool, swarm: bool, panic_type: i32,
+    cower_retreat_timer: i32, cower_ticks_panicked: i32,
+    cower_ticks_hide: i32, flee_firing_position_present: bool,
+    has_approach_point: bool, approach_direction_valid: bool)
+    -> AiActionGuardState {
+    let mut_state = ai_action_guard_empty_state()
+    if !vehicle_passenger && !swarm {
+        mut_state.wait_ticks = 0
+        mut_state.cower = true
+        mut_state.cower_ticks = 0
+        mut_state.cower_panicked = panic_type > 0
+        mut_state.cower_from_retreat = cower_retreat_timer > 0 &&
+            !mut_state.cower_panicked
+        if !mut_state.cower_from_retreat {
+            mut_state.cower_ticks = if mut_state.cower_panicked {
+                cower_ticks_panicked
+            } else {
+                cower_ticks_hide
+            }
+        }
+        if !flee_firing_position_present {
+            mut_state.find_new_guard_position = true
+            mut_state.guard_location_type = 0
+        } else {
+            mut_state.find_new_guard_position = false
+            mut_state.guard_location_type = 3
+            mut_state.guard_firing_position_index = 0
+            if has_approach_point && approach_direction_valid {
+                mut_state.has_guard_direction = true
+                mut_state.aim_in_guard_direction = true
+            }
+        }
+    } else {
+        mut_state.guard_location_type = 1
+    }
+    mut_state.guard_look_prop_index = -1
+    mut_state
+}
+
+// action_guard_control: crouch selection, path look priority and idle look.
+pub fn ai_action_guard_control(state: AiActionGuardState,
+                               combat_status: i32, has_target: bool,
+                               guard_crouch_when_inactive: bool,
+                               guard_crouch_when_cowering: bool,
+                               guard_crouch_when_uncovered: bool,
+                               post_combat_shooting: bool)
+    -> AiActionGuardControl {
+    let mut_control = AiActionGuardControl {
+        look_priority: 0,
+        look_direction_type: 0,
+        idle_look_type: if combat_status >= 4 { 4 } else { 2 },
+        stationary_crouch: false,
+        moving_crouch: false,
+        panicked: false,
+        dive_into_cover: false,
+        emerge_from_cover: false,
+    }
+    if guard_crouch_when_inactive && combat_status == 0 {
+        mut_control.stationary_crouch = true
+        mut_control.moving_crouch = true
+    } else if state.cower {
+        if state.cower_from_retreat {
+            mut_control.stationary_crouch = guard_crouch_when_cowering
+        } else {
+            mut_control.stationary_crouch = true
+        }
+    } else {
+        mut_control.stationary_crouch = guard_crouch_when_uncovered &&
+            combat_status > 0
+    }
+    if post_combat_shooting {
+        mut_control.look_priority = 7
+        mut_control.look_direction_type = 2
+    } else if state.guard_look_prop_index != -1 {
+        mut_control.look_priority = 5
+        mut_control.look_direction_type = 2
+    } else if state.has_guard_direction {
+        mut_control.look_priority = if state.aim_in_guard_direction { 5 } else { 3 }
+        mut_control.look_direction_type = 3
+    } else if combat_status > 0 && has_target {
+        mut_control.look_priority = 3
+        mut_control.look_direction_type = 2
+    }
+    mut_control
+}
+
+// action_guard_update timer/cower state machine.
+pub fn ai_action_guard_update(state_in: AiActionGuardState,
+                              dormant: bool, moving: bool,
+                              vehicle_passenger: bool, swarm: bool,
+                              cower_retreat_timer: i32)
+    -> (AiActionGuardState, bool) {
+    // returns (state, cower_finished)
+    let state = state_in
+    let mut_cower_finished = false
+    if !dormant && moving && state.wait_ticks > 0 {
+        state.wait_ticks -= 1
+        if state.wait_ticks == 0 && !vehicle_passenger && !swarm {
+            if state.post_combat {
+                state.post_combat = false
+                state.post_combat_shooting = false
+                state.guard_look_prop_index = -1
+            }
+            state.find_new_guard_position = true
+        }
+    }
+    if state.look_ticks > 0 &&
+        (!state.guard_look_until_reached_point || moving) {
+        state.look_ticks -= 1
+        if state.look_ticks == 0 { state.guard_look_prop_index = -1 }
+    }
+    if state.path_begun && moving {
+        if state.cower_from_retreat {
+            state.cower_from_retreat = cower_retreat_timer > 0
+            mut_cower_finished = !state.cower_from_retreat
+        } else if state.cower_ticks > 0 {
+            state.cower_ticks -= 1
+            mut_cower_finished = state.cower_ticks == 0
+        }
+        if mut_cower_finished {
+            state.cower = false
+            state.cower_panicked = false
+            state.cower_from_retreat = false
+            state.cower_ticks = 0
+            state.guard_firing_position_index = -1
+            if vehicle_passenger {
+                state.guard_location_type = 1
+            } else {
+                state.guard_location_type = 0
+                state.find_new_guard_position = true
+            }
+        }
+    }
+    (state, mut_cower_finished)
+}
+
+test "action guard setup and post-combat radii" {
+    let current = ai_action_guard_setup_current_position(true)
+    assert current.guard_location_type == 1
+    assert current.has_guard_direction
+    assert current.guard_look_prop_index == -1
+    let find = ai_action_guard_setup_find_position(false, false, 0)
+    assert find.find_new_guard_position
+    assert find.guard_location_type == 0
+    let wait = ai_action_guard_setup_find_position(false, false, 30)
+    assert wait.wait_ticks == 30
+    assert !wait.find_new_guard_position
+    assert wait.guard_location_type == 1
+    assert ai_action_guard_setup_find_position(false, false, 30)
+        .has_guard_direction
+    let passenger = ai_action_guard_setup_find_position(true, false, 0)
+    assert !passenger.find_new_guard_position
+    assert passenger.guard_location_type == 1
+    assert ai_action_guard_postcombat_radius(6) == 2.0
+    assert ai_action_guard_postcombat_radius(7) == 1.0
+    assert ai_action_guard_postcombat_radius(8) == 1.0
+    assert ai_action_guard_postcombat_radius(9) == 1.5
+    assert ai_action_guard_postcombat_radius(0) == 0.0
+    let post = ai_action_guard_setup_postcombat(0, false, false, true, 9)
+    assert post.0
+    assert post.1.post_combat
+    assert post.1.wait_ticks == 120
+    assert post.1.look_ticks == 120
+    assert post.1.guard_location_type == 2
+    assert post.1.guard_point_radius == 1.5
+    assert post.1.guard_look_until_reached_point
+    assert !ai_action_guard_setup_postcombat(4, false, false, true, 9).0
+    let no_point = ai_action_guard_setup_postcombat(0, false, false, true, 0)
+    assert no_point.1.guard_location_type == 1
+    assert no_point.1.guard_point_radius == 0.0
+    let no_prop = ai_action_guard_setup_postcombat(0, false, false, false, 9)
+    assert no_prop.0
+    assert !no_prop.1.guard_look_until_reached_point
+    let color = ai_action_guard_empty_state()
+    assert ai_action_guard_color_class(color) == 0
+    assert ai_action_guard_color_class(
+        AiActionGuardState { cower: true, cower_from_retreat: true, ..color }) == 1
+    assert ai_action_guard_color_class(
+        AiActionGuardState { cower: true, cower_panicked: true, ..color }) == 2
+    assert ai_action_guard_color_class(
+        AiActionGuardState { cower: true, ..color }) == 3
+}
+
+test "action guard transition setup update and control" {
+    let base_transition = AiActionGuardCombatTransitionInput {
+        vehicle_passenger: false, swarm: false, guard_at_point: false,
+        nearby_firing_positions: false, wait_ticks: 0,
+        has_guard_vector: false, guard_vector_valid: false,
+        combat_transition_type: 0, prop_present: false,
+        prop_look_timer: 0, prop_look_while_moving: false,
+        guard_point_radius: 0.0,
+    }
+    let transition = ai_action_guard_setup_from_combat_transition(
+        AiActionGuardCombatTransitionInput {
+            wait_ticks: 30, has_guard_vector: true, guard_vector_valid: true,
+            combat_transition_type: 2, prop_present: true,
+            prop_look_timer: 40, prop_look_while_moving: true,
+            ..base_transition,
+        })
+    assert transition.guard_location_type == 1
+    assert transition.has_guard_direction
+    assert !transition.aim_in_guard_direction
+    assert transition.shout_about_dead_friend
+    assert transition.guard_look_prop_index == 0
+    assert transition.look_ticks == 40
+    assert transition.guard_look_until_reached_point
+    let point = ai_action_guard_setup_from_combat_transition(
+        AiActionGuardCombatTransitionInput {
+            guard_at_point: true, nearby_firing_positions: true,
+            guard_point_radius: 2.5, ..base_transition,
+        })
+    assert point.guard_location_type == 2
+    assert point.guard_point_radius == 2.5
+    let fled = ai_action_guard_setup_from_fleeing(
+        false, false, 3, 0, 90, 60, true, true, true)
+    assert fled.cower && fled.cower_panicked
+    assert !fled.cower_from_retreat
+    assert fled.cower_ticks == 90
+    assert fled.guard_location_type == 3
+    assert fled.guard_firing_position_index == 0
+    assert fled.aim_in_guard_direction
+    let hide = ai_action_guard_setup_from_fleeing(
+        false, false, 0, 0, 90, 60, false, false, false)
+    assert hide.cower && !hide.cower_panicked && hide.cower_ticks == 60
+    assert hide.find_new_guard_position && hide.guard_location_type == 0
+    let retreat = ai_action_guard_setup_from_fleeing(
+        false, false, 0, 10, 90, 60, true, false, false)
+    assert retreat.cower_from_retreat && retreat.cower_ticks == 0
+    let state = ai_action_guard_empty_state()
+    let control = ai_action_guard_control(state, 0, false, true, false, false, false)
+    assert control.stationary_crouch && control.moving_crouch
+    assert control.idle_look_type == 2
+    let uncovered = ai_action_guard_control(
+        AiActionGuardState { has_guard_direction: true,
+            aim_in_guard_direction: true, ..state },
+        4, true, false, false, true, false)
+    assert uncovered.stationary_crouch
+    assert uncovered.look_priority == 5
+    assert uncovered.look_direction_type == 3
+    assert uncovered.idle_look_type == 4
+    let shooting = ai_action_guard_control(state, 4, true, false, false, false, true)
+    assert shooting.look_priority == 7 && shooting.look_direction_type == 2
+    let updating = AiActionGuardState {
+        wait_ticks: 1, look_ticks: 1, cower: true, cower_ticks: 1,
+        path_begun: true, post_combat: true, post_combat_shooting: true,
+        guard_look_prop_index: 2, ..state,
+    }
+    let updated = ai_action_guard_update(updating, false, true, false, false, 0)
+    assert updated.0.wait_ticks == 0
+    assert updated.0.look_ticks == 0
+    assert updated.0.guard_look_prop_index == -1
+    assert !updated.0.post_combat
+    assert updated.1
+    assert !updated.0.cower
+    assert updated.0.find_new_guard_position
+    assert updated.0.guard_location_type == 0
+}

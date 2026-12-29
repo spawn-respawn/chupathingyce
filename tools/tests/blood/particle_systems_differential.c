@@ -25,7 +25,7 @@
 #include "saved games/game_state.h"
 #include "scenario/scenario.h"
 #include "state/map_arrays.h"
-#include "../../../games/halo_blood/effects/particle_systems_abi.h"
+#include "../../../source_blood/effects/particle_systems_abi.h"
 
 #undef memset
 #undef memcpy

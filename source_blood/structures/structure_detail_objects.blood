@@ -1,0 +1,506 @@
+namespace chupa.halo
+
+// Structure detail object offset/visibility policy (port of
+// source/structures/structure_detail_objects.c). Renderer submission stays
+// the platform renderer bridge.
+
+pub const MAXIMUM_DETAIL_OBJECTS_PER_STRUCTURE: u32 = 32768
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectState {
+    offset: f32,
+    visible_count: i32,
+    initialized: u8,
+    pad: [u8; 3],
+}
+
+pub fn detail_object_state_empty() -> DetailObjectState {
+    DetailObjectState { offset: 0.0, visible_count: 0, initialized: 0, pad: [0, 0, 0] }
+}
+
+pub fn detail_object_offset(mut state: DetailObjectState, offset: f32) {
+    if std.f32.is_finite(offset) { state.offset = offset }
+}
+
+pub fn detail_objects_visible_count(
+    object_positions: [CameraPoint3], camera: CameraPoint3,
+    max_distance: f32) -> i32 {
+    let count: i32 = 0
+    let maximum = max_distance * max_distance
+    let i: u64 = 0
+    while i < object_positions.len() {
+        let p = object_positions[i]
+        let dx = p.x - camera.x
+        let dy = p.y - camera.y
+        let dz = p.z - camera.z
+        if dx * dx + dy * dy + dz * dz <= maximum { count += 1 }
+        i += 1
+    }
+    count
+}
+
+test "detail object offset and range filter" {
+    let state = detail_object_state_empty()
+    detail_object_offset(mut state, 1.5)
+    let positions: [CameraPoint3; 2] = [cam_point3(0.0, 0.0, 0.0),
+        cam_point3(10.0, 0.0, 0.0)]
+    assert state.offset == 1.5
+    assert detail_objects_visible_count(positions, cam_zero_point(), 5.0) == 1
+}
+
+// ---------------------------------------------------------------------------
+// Full structure_detail_objects.c policy. Host boundaries: local-player/render
+// state, scenario detail-object collection palette, tag block storage,
+// rasterizer_detail_objects_* vertex rebuild/draw and render_debug_point/box
+// submission. Cell search, counts, selection, z-vector math and debug
+// positions/clipping are pure here.
+
+pub const DETAIL_OBJECT_CELL_SIZE: f32 = 8.0
+pub const DETAIL_OBJECT_LAYER_COUNT: i32 = 32
+pub const DETAIL_OBJECT_CELLS_PER_LAYER: i32 = 27
+pub const DETAIL_OBJECT_CELL_DIMENSION: i32 = 32
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectCellCoordinate {
+    x: i16,
+    y: i16,
+    z: i16,
+    initialized: u8,
+    pad: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectCellDefinition {
+    cell_x: i16,
+    cell_y: i16,
+    cell_z: i16,
+    offset_z: i16,
+    valid_layers: u32,
+    start_index: i32,
+    count_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectZReference {
+    value: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectSelectedCell {
+    layer_index: i16,
+    pad: i16,
+    cell_z: f32,
+    first_detail_object_index: i32,
+    detail_object_count: i32,
+    z_reference: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectSelectedLayer {
+    layer_index: i16,
+    cell_count: i16,
+    collection_definition_index: i16,
+    pad: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectRuntimeData {
+    cell_coordinate: DetailObjectCellCoordinate,
+    default_z_reference: [f32; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectOffsetState {
+    fudge_vector: u8,
+    pad: [u8; 3],
+    fudge_offset: f32,
+    final_offset: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DetailObjectSelection {
+    coordinate: DetailObjectCellCoordinate,
+    visible_layer_flags: u32,
+    layer_count: i32,
+    cell_count: i32,
+    updated: u8,
+    pad: [u8; 3],
+}
+
+pub fn detail_object_cell_coordinate_empty() -> DetailObjectCellCoordinate {
+    DetailObjectCellCoordinate { x: 0, y: 0, z: 0, initialized: 0, pad: 0 }
+}
+
+pub fn detail_object_runtime_data_empty() -> DetailObjectRuntimeData {
+    DetailObjectRuntimeData {
+        cell_coordinate: detail_object_cell_coordinate_empty(),
+        default_z_reference: [0.0, 0.0, 1.0, 0.0],
+    }
+}
+
+pub fn detail_object_offset_state_empty() -> DetailObjectOffsetState {
+    DetailObjectOffsetState { fudge_vector: 0, pad: [0, 0, 0], fudge_offset: 0.0, final_offset: 0.0 }
+}
+
+pub fn detail_object_selection_empty() -> DetailObjectSelection {
+    DetailObjectSelection {
+        coordinate: detail_object_cell_coordinate_empty(),
+        visible_layer_flags: 0, layer_count: 0, cell_count: 0, updated: 0,
+        pad: [0, 0, 0],
+    }
+}
+
+// structure_detail_objects_dispose_from_old_map / _dispose are empty C hooks;
+// they stay explicit lifecycle boundaries.
+pub fn structure_detail_objects_dispose_from_old_map(
+    data: DetailObjectRuntimeData) {
+    let _ = data
+}
+
+pub fn structure_detail_objects_dispose(data: DetailObjectRuntimeData) {
+    let _ = data
+}
+
+// structure_detail_objects_initialize / _flush / _initialize_for_new_map
+pub fn structure_detail_objects_initialize(
+    mut data: DetailObjectRuntimeData) {
+    data.default_z_reference = [0.0, 0.0, 1.0, 0.0]
+}
+
+pub fn structure_detail_objects_flush(mut data: DetailObjectRuntimeData) {
+    data.cell_coordinate.initialized = 0
+}
+
+pub fn structure_detail_objects_initialize_for_new_map(
+    mut data: DetailObjectRuntimeData) {
+    data.cell_coordinate = detail_object_cell_coordinate_empty()
+    data.default_z_reference = [0.0, 0.0, 1.0, 0.0]
+}
+
+// detail_object_offset: the C final/fudge offset pair.
+pub fn detail_object_apply_offset(mut state: DetailObjectOffsetState,
+                                  offset: f32) {
+    state.final_offset = offset
+    state.fudge_vector = 1
+    state.fudge_offset = offset - state.fudge_offset
+}
+
+pub fn detail_object_clear_fudge(mut state: DetailObjectOffsetState) {
+    state.fudge_vector = 0
+    state.fudge_offset = state.final_offset
+}
+
+pub fn detail_object_calculate_world_from_cell_index_and_offset(
+    cell_index: f32, offset: f32) -> f32 {
+    (offset * (1.0 / 255.0) + cell_index) * DETAIL_OBJECT_CELL_SIZE
+}
+
+fn detail_object_key_compare_cells_lower_bound(
+    key: DetailObjectCellCoordinate,
+    cell: DetailObjectCellDefinition) -> bool {
+    cell.cell_x < key.x || (cell.cell_x == key.x &&
+        (cell.cell_y < key.y || (cell.cell_y == key.y &&
+            cell.cell_z < key.z)))
+}
+
+fn detail_object_key_compare_cells_upper_bound(
+    key: DetailObjectCellCoordinate,
+    cell: DetailObjectCellDefinition) -> bool {
+    cell.cell_x > key.x || (cell.cell_x == key.x &&
+        (cell.cell_y > key.y || (cell.cell_y == key.y &&
+            cell.cell_z > key.z)))
+}
+
+pub fn detail_object_get_lower_bound_cell(
+    cells: [DetailObjectCellDefinition], key: DetailObjectCellCoordinate) -> i32 {
+    let begin: i32 = 0
+    let count = cells.len().to_i32()
+    while count > 0 {
+        let half = count / 2
+        let middle = begin + half
+        if detail_object_key_compare_cells_lower_bound(key,
+                cells[middle.to_u64()]) {
+            begin = middle + 1
+            count -= half + 1
+        } else {
+            count = half
+        }
+    }
+    begin
+}
+
+pub fn detail_object_get_upper_bound_cell(
+    cells: [DetailObjectCellDefinition], key: DetailObjectCellCoordinate) -> i32 {
+    let begin: i32 = 0
+    let count = cells.len().to_i32()
+    while count > 0 {
+        let half = count / 2
+        let middle = begin + half
+        if !detail_object_key_compare_cells_upper_bound(key,
+                cells[middle.to_u64()]) {
+            begin = middle + 1
+            count -= half + 1
+        } else {
+            count = half
+        }
+    }
+    begin
+}
+
+pub fn detail_object_dot_product4d(a: [f32; 4], b: [f32; 4]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+}
+
+// structure_detail_objects_port_count
+pub fn structure_detail_objects_port_count(
+    counts: [u16], detail_object_count_total: i32, count_index: i32,
+    first_detail_object_index: i32) -> (bool, i32) {
+    if count_index >= 0 && count_index.to_u64() < counts.len() {
+        let count = counts[count_index.to_u64()].to_i32()
+        if first_detail_object_index >= 0 &&
+            first_detail_object_index <= detail_object_count_total &&
+            count <= detail_object_count_total - first_detail_object_index {
+            return (true, count)
+        }
+    }
+    (false, 0)
+}
+
+// structure_render_detail_objects cell/layer selection. The host supplies the
+// camera, the bsp detail-object blocks and scenario collection palette count;
+// it performs the rasterizer rebuild/draw when updated is non-zero.
+pub fn structure_detail_objects_build_selection(
+    camera_position: CameraPoint3, force_refresh: bool,
+    cells: [DetailObjectCellDefinition], counts: [u16],
+    total_detail_objects: i32, z_reference_vectors: [DetailObjectZReference],
+    scenario_collection_count: i32, mut data: DetailObjectRuntimeData,
+    mut layers: [DetailObjectSelectedLayer],
+    mut selected_cells: [DetailObjectSelectedCell]) -> DetailObjectSelection {
+    let selection = detail_object_selection_empty()
+    let camera_cell = DetailObjectCellCoordinate {
+        x: (camera_position.x * 0.125 - 0.5).to_i16(),
+        y: (camera_position.y * 0.125 - 0.5).to_i16(),
+        z: (camera_position.z * 0.125 - 0.5).to_i16(),
+        initialized: 1,
+        pad: 0,
+    }
+    let changed = camera_cell.x != data.cell_coordinate.x ||
+        camera_cell.y != data.cell_coordinate.y ||
+        camera_cell.z != data.cell_coordinate.z ||
+        data.cell_coordinate.initialized == 0 || force_refresh
+    if !changed { return selection }
+    selection.updated = 1
+    selection.coordinate = camera_cell
+    data.cell_coordinate = camera_cell
+    let layer_cell_counts: [i16; 32] = [0; 32]
+    let visible_layer_flags = 0u32
+    let cell_total = cells.len().to_i32()
+    if cell_total == 0 {
+        // C skips the search but still flushes view data and rebuilds empty.
+        return selection
+    }
+    let x_delta: i16 = -1
+    while x_delta <= 1 {
+        let y_delta: i16 = -1
+        while y_delta <= 1 {
+            let key = DetailObjectCellCoordinate {
+                x: camera_cell.x - x_delta,
+                y: camera_cell.y - y_delta,
+                z: camera_cell.z,
+                initialized: 1, pad: 0,
+            }
+            let lower_key = DetailObjectCellCoordinate {
+                x: key.x, y: key.y, z: key.z - 1, initialized: 1, pad: 0,
+            }
+            let lower = detail_object_get_lower_bound_cell(cells, lower_key)
+            let upper_key = DetailObjectCellCoordinate {
+                x: key.x, y: key.y, z: key.z + 2, initialized: 1, pad: 0,
+            }
+            let upper = detail_object_get_upper_bound_cell(cells, upper_key) - 1
+            if lower >= 0 && lower < cell_total && upper >= 0 &&
+                upper < cell_total &&
+                cells[lower.to_u64()].cell_x == key.x &&
+                cells[lower.to_u64()].cell_y == key.y &&
+                cells[upper.to_u64()].cell_x == key.x &&
+                cells[upper.to_u64()].cell_y == key.y {
+                let cell_index = lower
+                while cell_index <= upper {
+                    let cell = cells[cell_index.to_u64()]
+                    let z_delta = camera_cell.z - cell.cell_z
+                    if z_delta >= -1 && z_delta <= 1 {
+                        let first_detail_object_index = 0
+                        let count_index = 0
+                        let layer_index: i32 = 0
+                        while layer_index < DETAIL_OBJECT_LAYER_COUNT {
+                            if (cell.valid_layers &
+                                    (1u32 << layer_index.to_u32())) != 0 {
+                                let cell_count_index =
+                                    cell.count_index + count_index
+                                let count_ok = structure_detail_objects_port_count(
+                                    counts, total_detail_objects,
+                                    cell_count_index,
+                                    cell.start_index +
+                                        first_detail_object_index)
+                                let detail_object_count = if count_ok.0 {
+                                    count_ok.1
+                                } else { 0 }
+                                if layer_cell_counts[layer_index.to_u64()] <
+                                        DETAIL_OBJECT_CELLS_PER_LAYER.to_i16() &&
+                                    selection.cell_count.to_u64() <
+                                        selected_cells.len() {
+                                    let z_reference = if
+                                        z_reference_vectors.len() > 0 &&
+                                        cell_count_index >= 0 &&
+                                        cell_count_index.to_u64() <
+                                            z_reference_vectors.len() {
+                                        z_reference_vectors[
+                                            cell_count_index.to_u64()].value
+                                    } else {
+                                        data.default_z_reference
+                                    }
+                                    selected_cells[
+                                        selection.cell_count.to_u64()] =
+                                        DetailObjectSelectedCell {
+                                            layer_index: layer_index.to_i16(),
+                                            pad: 0,
+                                            cell_z: cell.offset_z.to_f32() *
+                                                (1.0 / 255.0) +
+                                                cell.cell_z.to_f32(),
+                                            first_detail_object_index:
+                                                cell.start_index +
+                                                    first_detail_object_index,
+                                            detail_object_count:
+                                                detail_object_count,
+                                            z_reference: z_reference,
+                                        }
+                                    selection.cell_count += 1
+                                    layer_cell_counts[layer_index.to_u64()] += 1
+                                }
+                                visible_layer_flags |= 1u32 <<
+                                    layer_index.to_u32()
+                                first_detail_object_index +=
+                                    detail_object_count
+                                count_index += 1
+                            }
+                            layer_index += 1
+                        }
+                    }
+                    cell_index += 1
+                }
+            }
+            y_delta += 1
+        }
+        x_delta += 1
+    }
+    selection.visible_layer_flags = visible_layer_flags
+    let layer_index: i32 = 0
+    while layer_index < DETAIL_OBJECT_LAYER_COUNT {
+        if (visible_layer_flags & (1u32 << layer_index.to_u32())) != 0 &&
+            layer_cell_counts[layer_index.to_u64()] > 0 &&
+            layer_index < scenario_collection_count &&
+            selection.layer_count.to_u64() < layers.len() {
+            layers[selection.layer_count.to_u64()] = DetailObjectSelectedLayer {
+                layer_index: layer_index.to_i16(),
+                cell_count: layer_cell_counts[layer_index.to_u64()],
+                collection_definition_index: layer_index.to_i16(),
+                pad: 0,
+            }
+            selection.layer_count += 1
+        }
+        layer_index += 1
+    }
+    selection
+}
+
+// render_debug_detail_objects position/fudge/clipping policy.
+pub fn detail_object_debug_position_xy(
+    cell_x: i16, cell_y: i16, cell: DetailObjectSelectedCell,
+    position_bytes: [u8; 3], mut offset_state: DetailObjectOffsetState)
+    -> (CameraPoint3, bool) {
+    let z_reference = cell.z_reference
+    if offset_state.fudge_vector != 0 {
+        z_reference[3] += offset_state.fudge_offset * 0.125
+    }
+    let position = cam_point3(
+        detail_object_calculate_world_from_cell_index_and_offset(
+            cell_x.to_f32(), position_bytes[0].to_f32()),
+        detail_object_calculate_world_from_cell_index_and_offset(
+            cell_y.to_f32(), position_bytes[1].to_f32()),
+        ((position_bytes[0].to_f32() * z_reference[0] +
+          position_bytes[1].to_f32() * z_reference[1] +
+          position_bytes[2].to_f32() * z_reference[2]) * (1.0 / 255.0) +
+          z_reference[3] + cell.cell_z) * DETAIL_OBJECT_CELL_SIZE)
+    let clipped = position.z > (cell.cell_z + 1.0) * DETAIL_OBJECT_CELL_SIZE ||
+        position.z < cell.cell_z * DETAIL_OBJECT_CELL_SIZE
+    (position, clipped)
+}
+
+test "detail object runtime lifecycle and offset fudge" {
+    let data = detail_object_runtime_data_empty()
+    structure_detail_objects_initialize(mut data)
+    assert data.default_z_reference[2] == 1.0
+    structure_detail_objects_flush(mut data)
+    let offset = detail_object_offset_state_empty()
+    detail_object_apply_offset(mut offset, 2.0)
+    assert offset.fudge_vector == 1 && offset.final_offset == 2.0
+    assert offset.fudge_offset == 2.0
+    detail_object_apply_offset(mut offset, 3.0)
+    assert offset.fudge_offset == 1.0
+    detail_object_clear_fudge(mut offset)
+    assert offset.fudge_vector == 0 && offset.fudge_offset == 3.0
+    assert detail_object_dot_product4d([1.0, 2.0, 3.0, 4.0],
+        [5.0, 6.0, 7.0, 8.0]) == 70.0
+    assert detail_object_calculate_world_from_cell_index_and_offset(1.0,
+        255.0) == 16.0
+}
+
+test "detail object cell bounds and counts" {
+    let cells: [DetailObjectCellDefinition; 3] = [
+        DetailObjectCellDefinition { cell_x: 0, cell_y: 0, cell_z: -1, offset_z: 0, valid_layers: 0, start_index: 0, count_index: 0 },
+        DetailObjectCellDefinition { cell_x: 0, cell_y: 0, cell_z: 0, offset_z: 128, valid_layers: 3, start_index: 0, count_index: 0 },
+        DetailObjectCellDefinition { cell_x: 0, cell_y: 0, cell_z: 1, offset_z: 0, valid_layers: 0, start_index: 0, count_index: 0 },
+    ]
+    let key = DetailObjectCellCoordinate { x: 0, y: 0, z: 0, initialized: 1, pad: 0 }
+    assert detail_object_get_lower_bound_cell(cells, key) == 1
+    let upper_key = DetailObjectCellCoordinate { x: 0, y: 0, z: 2, initialized: 1, pad: 0 }
+    assert detail_object_get_upper_bound_cell(cells, upper_key) == 3
+    let counts: [u16; 2] = [3, 1]
+    let (ok, count) = structure_detail_objects_port_count(counts, 4, 0, 0)
+    assert ok && count == 3
+    let (bad, zero) = structure_detail_objects_port_count(counts, 3, 1, 3)
+    assert !bad && zero == 0
+}
+
+test "detail object selection and debug position" {
+    let data = detail_object_runtime_data_empty()
+    let cells: [DetailObjectCellDefinition; 1] = [
+        DetailObjectCellDefinition { cell_x: 0, cell_y: 0, cell_z: 0, offset_z: 0, valid_layers: 1, start_index: 0, count_index: 0 },
+    ]
+    let counts: [u16; 1] = [2]
+    let zrefs: [DetailObjectZReference; 1] = [
+        DetailObjectZReference { value: [0.0, 0.0, 1.0, 0.0] },
+    ]
+    let layers: [DetailObjectSelectedLayer; 4] = [DetailObjectSelectedLayer { layer_index: 0, cell_count: 0, collection_definition_index: 0, pad: 0 }; 4]
+    let selected: [DetailObjectSelectedCell; 8] = [DetailObjectSelectedCell { layer_index: 0, pad: 0, cell_z: 0.0, first_detail_object_index: 0, detail_object_count: 0, z_reference: [0.0; 4] }; 8]
+    let selection = structure_detail_objects_build_selection(
+        cam_point3(4.0, 4.0, 4.0), false, cells, counts, 2, zrefs, 1,
+        mut data, mut layers, mut selected)
+    assert selection.updated == 1 && selection.cell_count == 1
+    assert selection.layer_count == 1 && layers[0].cell_count == 1
+    assert selected[0].detail_object_count == 2 && selected[0].cell_z == 0.0
+    assert selected[0].z_reference[2] == 1.0
+    let offset_state = detail_object_offset_state_empty()
+    let (point, clipped) = detail_object_debug_position_xy(0, 0, selected[0],
+        [0, 0, 255], mut offset_state)
+    assert point.x == 0.0 && std.f32.abs(point.z - 8.0) < 0.0001
+    assert !clipped
+    let (_, clipped_low) = detail_object_debug_position_xy(0, 0, selected[0],
+        [0, 0, 0], mut offset_state)
+    let data2 = detail_object_runtime_data_empty()
+    let selection_cached = structure_detail_objects_build_selection(
+        cam_point3(4.0, 4.0, 4.0), false, cells, counts, 2, zrefs, 1,
+        mut data2, mut layers, mut selected)
+    // data2 is fresh, so this rebuilds; a second call with the same state
+    // returns the cached (not updated) result.
+    assert selection_cached.updated == 1
+}

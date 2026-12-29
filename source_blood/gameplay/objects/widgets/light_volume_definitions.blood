@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// source/objects/widgets/light_volume_definitions.c has no
+// symbols and light_volume_definitions.h declares no constants or types.
+// Light volume records and behavior live in light_volumes.blood.

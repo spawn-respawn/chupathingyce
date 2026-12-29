@@ -1,0 +1,1102 @@
+namespace chupa.halo
+
+// Editor flying/orbiting camera state and updates (port of
+// source/camera/editor_flying_camera.c and editor_flying_camera.h).
+// Render-global camera data, unit focus positions and scripted-camera calls
+// are explicit inputs; the returned EditorCameraScriptRequest is applied by
+// the adapter (scripted_camera_set_camera_point_relative).
+
+pub const CAMERA_EDITOR_FLYING_SPEED_STEPS: [i32; 5] = [1, 5, 20, 40, 60]
+pub const CAMERA_EDITOR_FLYING_SPEED_STEP_COUNT: u32 = 5
+pub const CAMERA_EDITOR_FLYING_MODE_FLYING: i16 = 0
+pub const CAMERA_EDITOR_FLYING_MODE_ORBITING: i16 = 1
+pub const CAMERA_EDITOR_FLYING_MODES: i16 = 2
+pub const CAMERA_EDITOR_FLYING_PERSISTED_FLYING: u64 = 0
+pub const CAMERA_EDITOR_FLYING_PERSISTED_ORBITING: u64 = 1
+pub const CAMERA_EDITOR_FLYING_RESULT_FOV: f32 = 1.2217305
+pub const CAMERA_EDITOR_FLYING_FOV_RADIANS: f32 = 1.2217305898666382
+pub const CAMERA_EDITOR_FLYING_TIMER: f32 = 0.3
+pub const CAMERA_EDITOR_FLYING_PITCH_LIMIT: f32 = 1.56765485
+pub const CAMERA_EDITOR_FLYING_VALID_BIT: i32 = 1
+pub const CAMERA_EDITOR_FLYING_FORCE_TIME_BIT: i32 = 8
+pub const CAM_EDITOR_ORBITING_FOV: f32 = 1.2217305898666382
+pub const CAM_EDITOR_ORBITING_TIMER: f32 = 0.5
+pub const CAM_EDITOR_ORBITING_DEFAULT_DISTANCE: f32 = 1.0
+pub const CAM_EDITOR_ORBITING_PITCH_LIMIT: f32 = 1.2566371
+pub const CAM_EDITOR_ORBITING_MIN_HEIGHT: f32 = 0.6
+pub const CAM_EDITOR_ORBITING_WHEEL_DIVISOR: f32 = 3.0
+pub const CAM_EDITOR_VALID_WORLD_LIMIT: f32 = 5000.0
+pub const CAM_EDITOR_VALID_DEPTH_MIN: f32 = 0.0
+pub const CAM_EDITOR_VALID_FOV_MIN: f32 = 0.001
+pub const CAM_EDITOR_VALID_FOV_MAX: f32 = 1.5707963705062866
+pub const CAM_EDITOR_VALID_TIMER_MIN: f32 = 0.0
+pub const CAM_EDITOR_VALID_TIMER_MAX: f32 = 3600.0
+pub const CAM_EDITOR_REAL_MATCH_EPSILON: f32 = 0.001
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraFocus {
+    position: CameraPoint3,
+    angles: CameraEuler2,
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraPersisted {
+    camera_data: FlyingCamera,
+    saved: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraState {
+    speed: f32,
+    unit_focus: i32,
+    focus_position: CameraPoint3,
+    focus_angles: CameraEuler2,
+    unit_offset: CameraVector3,
+    persisted: [EditorCameraPersisted; 2],
+    speed_step: u32,
+    is_scripted: u8,
+    use_roll: u8,
+    initialized: u8,
+    camera_attached: u8,
+    camera_mode: i16,
+    local_player_index: i16,
+    last_scripted: u8,
+    reset_all: u8,
+    pad: [u8; 2],
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraNewInput {
+    has_starting_location: u8,
+    pad: [u8; 3],
+    starting_position: CameraPoint3,
+    starting_facing: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorRenderCamera {
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraUpdateInput {
+    render: EditorRenderCamera,
+    camera_info_unit_index: i32,
+    camera_info_position: CameraPoint3,
+    unit_velocity: CameraVector3,
+    unit_focus_valid: u8,
+    pad: [u8; 3],
+    unit_focus_position: CameraPoint3,
+}
+
+@repr(C) @derive(Copy)
+pub struct EditorCameraScriptRequest {
+    active: u8,
+    pad: [u8; 3],
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    field_of_view: f32,
+    transition_time: u16,
+    relative_object_index: i32,
+}
+
+pub fn editor_camera_state_empty() -> EditorCameraState {
+    EditorCameraState {
+        speed: 1.0, unit_focus: -1, focus_position: cam_zero_point(),
+        focus_angles: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        unit_offset: cam_zero_vector(),
+        persisted: [
+            EditorCameraPersisted { camera_data: flying_camera_empty(), saved: 0, pad: [0, 0, 0] },
+            EditorCameraPersisted { camera_data: flying_camera_empty(), saved: 0, pad: [0, 0, 0] },
+        ],
+        speed_step: 0, is_scripted: 0, use_roll: 0, initialized: 0,
+        camera_attached: 0, camera_mode: CAMERA_EDITOR_FLYING_MODE_FLYING,
+        local_player_index: 0, last_scripted: 0, reset_all: 0, pad: [0, 0],
+    }
+}
+
+pub fn editor_camera_new_input_empty() -> EditorCameraNewInput {
+    EditorCameraNewInput {
+        has_starting_location: 0, pad: [0, 0, 0],
+        starting_position: cam_zero_point(), starting_facing: 0.0,
+    }
+}
+
+pub fn editor_render_camera_empty() -> EditorRenderCamera {
+    EditorRenderCamera {
+        position: cam_zero_point(), forward: cam_zero_vector(),
+        up: cam_vector3(0.0, 1.0, 0.0),
+    }
+}
+
+pub fn editor_camera_update_input_empty() -> EditorCameraUpdateInput {
+    EditorCameraUpdateInput {
+        render: editor_render_camera_empty(),
+        camera_info_unit_index: -1, camera_info_position: cam_zero_point(),
+        unit_velocity: cam_zero_vector(), unit_focus_valid: 0,
+        pad: [0, 0, 0], unit_focus_position: cam_zero_point(),
+    }
+}
+
+pub fn editor_camera_script_request_empty() -> EditorCameraScriptRequest {
+    EditorCameraScriptRequest {
+        active: 0, pad: [0, 0, 0], position: cam_zero_point(),
+        forward: cam_zero_vector(), up: cam_zero_vector(),
+        field_of_view: 0.0, transition_time: 0, relative_object_index: -1,
+    }
+}
+
+fn editor_valid_real(value: f32) -> bool {
+    std.f32.is_finite(value)
+}
+
+fn editor_valid_realcmp(a: f32, b: f32) -> bool {
+    let difference = a - b
+    editor_valid_real(difference) &&
+        std.f32.abs(difference) < CAM_EDITOR_REAL_MATCH_EPSILON
+}
+
+fn editor_valid_normal3d(v: CameraVector3) -> bool {
+    editor_valid_realcmp(cam_vec_magnitude_squared(v), 1.0)
+}
+
+fn editor_valid_vector3d(v: CameraVector3) -> bool {
+    editor_valid_real(v.i) && editor_valid_real(v.j) &&
+        editor_valid_real(v.k)
+}
+
+fn editor_valid_axes2(forward: CameraVector3, up: CameraVector3) -> bool {
+    editor_valid_normal3d(forward) && editor_valid_normal3d(up) &&
+        editor_valid_realcmp(cam_vec_dot(forward, up), 0.0)
+}
+
+fn editor_camera_command_valid(result: CameraCommand) -> bool {
+    if (result.flags & CAMERA_EDITOR_FLYING_VALID_BIT) == 0 {
+        return true
+    }
+    editor_valid_axes2(result.forward, result.up) &&
+        editor_valid_real(result.position.x) &&
+        result.position.x >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.position.x <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.position.y) &&
+        result.position.y >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.position.y <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.position.z) &&
+        result.position.z >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.position.z <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.offset.i) &&
+        result.offset.i >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.offset.i <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.offset.j) &&
+        result.offset.j >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.offset.j <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.offset.k) &&
+        result.offset.k >= -CAM_EDITOR_VALID_WORLD_LIMIT &&
+        result.offset.k <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_vector3d(result.velocity) &&
+        editor_valid_real(result.depth) &&
+        result.depth >= CAM_EDITOR_VALID_DEPTH_MIN &&
+        result.depth <= CAM_EDITOR_VALID_WORLD_LIMIT &&
+        editor_valid_real(result.field_of_view) &&
+        result.field_of_view >= CAM_EDITOR_VALID_FOV_MIN &&
+        result.field_of_view <= CAM_EDITOR_VALID_FOV_MAX &&
+        editor_valid_real(result.timer) &&
+        result.timer >= CAM_EDITOR_VALID_TIMER_MIN &&
+        result.timer <= CAM_EDITOR_VALID_TIMER_MAX
+}
+
+fn editor_translate_orbiting_to_flying(mut state: EditorCameraState,
+                                       mut camera: FlyingCamera,
+                                       render: EditorRenderCamera,
+                                       unit_focus_position: CameraPoint3) {
+    state.persisted[CAMERA_EDITOR_FLYING_PERSISTED_ORBITING].camera_data = camera
+    state.persisted[CAMERA_EDITOR_FLYING_PERSISTED_ORBITING].saved = 1
+    camera.position = render.position
+    camera.facing = cam_euler2_from_vector3d(render.forward)
+    if state.camera_attached != 0 {
+        if state.unit_focus != -1 {
+            let offset = cam_vector_from_points3d(unit_focus_position,
+                camera.position)
+            state.unit_offset = offset
+        } else {
+            state.unit_offset = cam_zero_vector()
+        }
+    }
+}
+
+fn editor_translate_flying_to_orbiting(mut state: EditorCameraState,
+                                       mut camera: FlyingCamera,
+                                       render: EditorRenderCamera) {
+    state.persisted[CAMERA_EDITOR_FLYING_PERSISTED_FLYING].camera_data = camera
+    if state.persisted[CAMERA_EDITOR_FLYING_PERSISTED_ORBITING].saved != 0 {
+        camera = state.persisted[CAMERA_EDITOR_FLYING_PERSISTED_ORBITING].camera_data
+    } else {
+        camera.position.x = 0.0
+        camera.position.y = CAM_EDITOR_ORBITING_DEFAULT_DISTANCE
+        camera.position.z = 0.0
+        camera.facing = cam_euler2_from_vector3d(render.forward)
+    }
+}
+
+pub fn editor_camera_new(mut state: EditorCameraState, mut camera: FlyingCamera,
+                         local_player_index: i16, input: EditorCameraNewInput,
+                         render: EditorRenderCamera,
+                         unit_focus_position: CameraPoint3) {
+    if state.initialized == 0 {
+        if input.has_starting_location != 0 {
+            state.focus_position = input.starting_position
+            state.focus_angles.yaw = input.starting_facing
+        } else {
+            state.focus_position = cam_zero_point()
+            state.focus_angles = CameraEuler2 { yaw: 0.0, pitch: 0.0 }
+        }
+    }
+    state.initialized = 1
+    let forward = cam_vector3d_from_euler2(state.focus_angles)
+    flying_camera_new_from_point_and_vector(mut camera, state.focus_position,
+        forward)
+    state.local_player_index = local_player_index
+    if local_player_index == 0 { state.camera_attached = 1 }
+    if state.camera_mode != 0 {
+        if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_flying_to_orbiting(mut state, mut camera, render)
+        }
+    }
+    let _ = unit_focus_position
+}
+
+pub fn editor_camera_get_focus(state: EditorCameraState) -> EditorCameraFocus {
+    EditorCameraFocus {
+        position: state.focus_position, angles: state.focus_angles,
+    }
+}
+
+pub fn editor_camera_set_focus(mut state: EditorCameraState,
+                               focus: EditorCameraFocus) {
+    state.focus_position = focus.position
+    state.focus_angles = focus.angles
+}
+
+pub fn editor_camera_move_to_point(mut camera: FlyingCamera,
+                                   point: CameraPoint3) {
+    let forward = cam_vector3d_from_euler2(camera.facing)
+    camera.position.x = point.x - forward.i * 2.5
+    camera.position.y = point.y - forward.j * 2.5
+    camera.position.z = point.z - forward.k * 2.5
+}
+
+pub fn editor_camera_set_position(mut state: EditorCameraState,
+                                  mut camera: FlyingCamera,
+                                  point: CameraPoint3,
+                                  angles: CameraEuler2) {
+    if state.camera_attached == 0 {
+        state.focus_position = point
+        state.focus_angles = angles
+        state.initialized = 1
+    } else {
+        camera.position = point
+        camera.facing.yaw = angles.yaw
+        camera.facing.pitch = angles.pitch
+    }
+}
+
+pub fn editor_camera_set_position_and_roll(mut state: EditorCameraState,
+                                           mut camera: FlyingCamera,
+                                           point: CameraPoint3,
+                                           angles: CameraEuler3) {
+    if state.camera_attached == 0 {
+        state.focus_position = point
+        state.focus_angles.yaw = angles.yaw
+        state.focus_angles.pitch = angles.pitch
+        state.initialized = 1
+    } else {
+        camera.position = point
+        let matrix = cam_matrix4x3_rotation_from_angles(angles)
+        camera.facing = cam_euler2_from_vector3d(matrix.forward)
+        let forward = cam_vector3d_from_euler2(camera.facing)
+        let hack_angles = camera.facing
+        hack_angles.pitch += CAM_PI / 2.0
+        let (up, _) = cam_vec_normalize(
+            cam_vector3d_from_euler2(hack_angles))
+        let (norm_forward, _) = cam_vec_normalize(forward)
+        let left = cam_vec_cross(up, norm_forward)
+        let (_, _) = cam_vec_normalize(left)
+        let diff_raw = cam_vec_cross(up, matrix.up)
+        let (diff, _) = cam_vec_normalize(diff_raw)
+        camera.roll = cam_angle_between_vectors3d(up, matrix.up) *
+            cam_vec_dot(norm_forward, diff)
+        if state.unit_focus != -1 {
+            state.unit_offset = CameraVector3 {
+                i: point.x, j: point.y, k: point.z,
+            }
+        }
+    }
+    state.reset_all = 1
+}
+
+pub fn editor_camera_set_unit_focus(mut state: EditorCameraState,
+                                    mut camera: FlyingCamera,
+                                    unit_index: i32,
+                                    unit_position: CameraPoint3) {
+    state.unit_focus = unit_index
+    if state.camera_attached == 0 { return }
+    if unit_index != -1 {
+        state.unit_offset = cam_vector_from_points3d(unit_position,
+            camera.position)
+    } else {
+        state.unit_offset = cam_zero_vector()
+    }
+}
+
+pub fn editor_camera_bump_speed(mut state: EditorCameraState) {
+    state.speed_step = (state.speed_step + 1) %
+        CAMERA_EDITOR_FLYING_SPEED_STEP_COUNT
+    state.speed = CAMERA_EDITOR_FLYING_SPEED_STEPS[
+        state.speed_step.to_u64()].to_f32()
+}
+
+pub fn editor_camera_get_speed(state: EditorCameraState) -> i32 {
+    state.speed.to_i32()
+}
+
+pub fn editor_camera_use_roll(mut state: EditorCameraState,
+                              mut camera: FlyingCamera, new_use_roll: u8) -> u8 {
+    let previous = state.use_roll
+    state.use_roll = new_use_roll
+    if new_use_roll == 0 && state.camera_attached != 0 {
+        camera.roll = 0.0
+    }
+    previous
+}
+
+pub fn editor_camera_get_unit_focus(state: EditorCameraState) -> i32 {
+    state.unit_focus
+}
+
+pub fn editor_camera_get_mode(state: EditorCameraState) -> i16 {
+    state.camera_mode
+}
+
+pub fn editor_camera_get_scripted(state: EditorCameraState) -> u8 {
+    state.is_scripted
+}
+
+pub fn editor_camera_get_field_of_view(state: EditorCameraState) -> f32 {
+    if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_FLYING ||
+        state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+        CAMERA_EDITOR_FLYING_FOV_RADIANS
+    } else { 0.0 }
+}
+
+pub fn editor_camera_set_mode(mut state: EditorCameraState,
+                              mut camera: FlyingCamera, mode: i16,
+                              render: EditorRenderCamera,
+                              unit_focus_position: CameraPoint3) {
+    if state.camera_attached != 0 && state.camera_mode != mode {
+        if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_orbiting_to_flying(mut state, mut camera, render,
+                unit_focus_position)
+        }
+        if mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_flying_to_orbiting(mut state, mut camera, render)
+        }
+    }
+    state.camera_mode = mode
+}
+
+fn editor_camera_flying_update(mut state: EditorCameraState,
+                               mut camera: FlyingCamera,
+                               controls: FlyingCameraAction,
+                               input: EditorCameraUpdateInput,
+                               mut result: CameraCommand) {
+    if controls.active != 0 {
+        camera.facing.yaw += controls.facing_delta.yaw
+        camera.facing.pitch = cam_pin(
+            camera.facing.pitch + controls.facing_delta.pitch,
+            -CAMERA_EDITOR_FLYING_PITCH_LIMIT,
+            CAMERA_EDITOR_FLYING_PITCH_LIMIT)
+        if state.use_roll != 0 {
+            camera.roll += controls.facing_delta.roll
+        } else {
+            camera.roll = 0.0
+        }
+    }
+    result.timer = CAMERA_EDITOR_FLYING_TIMER
+    result.forward = cam_vector3d_from_euler2(camera.facing)
+    let right = CameraVector3 {
+        i: result.forward.j, j: -result.forward.i, k: 0.0,
+    }
+    let (right_norm, right_mag) = cam_vec_normalize(right)
+    let right_fixed = if right_mag == 0.0 {
+        CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }
+    } else { right_norm }
+    result.up = cam_vec_cross(right_fixed, result.forward)
+    result.up = cam_rotate_vector_about_axis(result.up, result.forward,
+        cam_sin(camera.roll), cam_cos(camera.roll))
+    let cosine_yaw = cam_cos(camera.facing.yaw)
+    let sine_yaw = cam_sin(camera.facing.yaw)
+    let translation = CameraVector3 {
+        i: cosine_yaw * controls.translation.i -
+            sine_yaw * controls.translation.j,
+        j: cosine_yaw * controls.translation.j +
+            sine_yaw * controls.translation.i,
+        k: controls.translation.k,
+    }
+    let scaled = cam_vec_scale(translation, state.speed)
+    let position = cam_point_from_line3d(camera.position, scaled, 1.0)
+    let resolved = if state.unit_focus != -1 &&
+        input.unit_focus_valid != 0 {
+        let offset = cam_vec_add(state.unit_offset, scaled)
+        state.unit_offset = offset
+        cam_point_from_line3d(input.unit_focus_position, offset, 1.0)
+    } else {
+        position
+    }
+    camera.position = resolved
+    result.position = resolved
+    result.offset = cam_zero_vector()
+    result.depth = 0.0
+    result.field_of_view = CAMERA_EDITOR_FLYING_RESULT_FOV
+    result.flags = CAMERA_EDITOR_FLYING_VALID_BIT
+}
+
+fn editor_camera_orbiting_update(mut camera: FlyingCamera,
+                                 controls: FlyingCameraAction,
+                                 input: EditorCameraUpdateInput,
+                                 mut result: CameraCommand) -> u8 {
+    let inhibit: u8 = 0
+    result.position = input.camera_info_position
+    if controls.active != 0 {
+        camera.facing.yaw += controls.facing_delta.yaw
+        camera.facing.pitch = cam_pin(
+            camera.facing.pitch + controls.facing_delta.pitch,
+            -CAM_EDITOR_ORBITING_PITCH_LIMIT,
+            CAM_EDITOR_ORBITING_PITCH_LIMIT)
+        inhibit = 1
+    }
+    camera.position.y = cam_max(camera.position.y -
+        controls.wheel_delta / CAM_EDITOR_ORBITING_WHEEL_DIVISOR,
+        CAM_EDITOR_ORBITING_MIN_HEIGHT)
+    if input.camera_info_unit_index != -1 {
+        result.forward = cam_vector3d_from_euler2(camera.facing)
+        result.up = cam_observer_up_from_forward(result.forward)
+        result.velocity = input.unit_velocity
+        result.flags = CAMERA_EDITOR_FLYING_VALID_BIT
+    }
+    result.offset = cam_zero_vector()
+    result.depth = camera.position.y
+    result.field_of_view = CAM_EDITOR_ORBITING_FOV
+    result.timer = CAM_EDITOR_ORBITING_TIMER
+    inhibit
+}
+
+fn editor_camera_values_equal(a: FlyingCamera, b: FlyingCamera) -> bool {
+    a.position.x == b.position.x && a.position.y == b.position.y &&
+        a.position.z == b.position.z && a.facing.yaw == b.facing.yaw &&
+        a.facing.pitch == b.facing.pitch && a.roll == b.roll &&
+        a.field_of_view == b.field_of_view
+}
+
+// Returns a bit mask: bit 0 delegates to scripted_camera_update (inactive
+// scripted mode); bit 1 requests director_inhibit_input; bits 2-3 hold the
+// invalid-command code (1 flying update, 2 orbiting update).
+pub fn editor_camera_update(mut state: EditorCameraState,
+                            mut camera: FlyingCamera,
+                            controls: FlyingCameraAction,
+                            input: EditorCameraUpdateInput,
+                            mut result: CameraCommand,
+                            mut attached_camera: FlyingCamera) -> u8 {
+    let attached_aliases_camera = state.camera_attached != 0 &&
+        editor_camera_values_equal(camera, attached_camera)
+    if state.is_scripted != 0 {
+        if controls.active == 0 {
+            return 1
+        }
+        if state.camera_attached != 0 {
+            attached_camera.position = input.render.position
+            attached_camera.facing =
+                cam_euler2_from_vector3d(input.render.forward)
+        }
+        editor_camera_set_unit_focus(mut state, mut attached_camera,
+            state.unit_focus, input.unit_focus_position)
+        if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_flying_to_orbiting(mut state, mut attached_camera,
+                input.render)
+        }
+        if attached_aliases_camera {
+            camera = attached_camera
+        }
+    }
+    let inhibit: u8 = if state.camera_mode ==
+        CAMERA_EDITOR_FLYING_MODE_ORBITING {
+        editor_camera_orbiting_update(mut camera, controls, input,
+            mut result)
+    } else {
+        editor_camera_flying_update(mut state, mut camera, controls, input,
+            mut result)
+        0
+    }
+    if attached_aliases_camera {
+        // C's editor_camera pointer aliases the update camera when the
+        // caller passes the attached camera; the C shim passes the two
+        // structs separately, so mirror the result onto the attached copy.
+        attached_camera = camera
+    }
+    let invalid: u8 = if editor_camera_command_valid(result) {
+        0
+    } else if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+        2
+    } else {
+        1
+    }
+    if state.is_scripted != 0 {
+        result.flags |= CAMERA_EDITOR_FLYING_VALID_BIT |
+            CAMERA_EDITOR_FLYING_FORCE_TIME_BIT
+        result.timer = 0.0
+    }
+    inhibit * 2 + invalid * 4
+}
+
+pub fn editor_camera_set_scripted(mut state: EditorCameraState,
+                                  mut camera: FlyingCamera,
+                                  scripted: u8,
+                                  render: EditorRenderCamera,
+                                  unit_focus_valid: u8,
+                                  unit_focus_position: CameraPoint3) -> EditorCameraScriptRequest {
+    let request = editor_camera_script_request_empty()
+    if scripted != 0 {
+        if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_orbiting_to_flying(mut state, mut camera, render,
+                unit_focus_position)
+        }
+        let angles = cam_euler2_from_vector3d(render.forward)
+        editor_camera_set_position(mut state, mut camera, render.position,
+            angles)
+        if state.unit_focus != -1 {
+            request.position = CameraPoint3 {
+                x: state.unit_offset.i, y: state.unit_offset.j,
+                z: state.unit_offset.k,
+            }
+            request.relative_object_index = state.unit_focus
+        } else {
+            request.position = render.position
+            request.relative_object_index = -1
+        }
+        request.active = 1
+        request.forward = render.forward
+        request.up = render.up
+        request.field_of_view = CAMERA_EDITOR_FLYING_FOV_RADIANS
+        request.transition_time = 0
+    } else {
+        camera.position = render.position
+        camera.facing = cam_euler2_from_vector3d(render.forward)
+        editor_camera_set_unit_focus(mut state, mut camera, state.unit_focus,
+            unit_focus_position)
+        if state.camera_mode == CAMERA_EDITOR_FLYING_MODE_ORBITING {
+            editor_translate_flying_to_orbiting(mut state, mut camera, render)
+        }
+    }
+    state.last_scripted = state.is_scripted
+    state.is_scripted = scripted
+    let _ = unit_focus_valid
+    request
+}
+
+@export("chupa_blood_halo_editor_camera_new")
+pub fn ffi_editor_camera_new(mut state: [EditorCameraState],
+                             mut camera: [FlyingCamera],
+                             local_player_index: i16,
+                             input: [EditorCameraNewInput],
+                             render: [EditorRenderCamera],
+                             unit_focus_position: [CameraPoint3]) {
+    if state.len() == 0 || camera.len() == 0 || input.len() == 0 ||
+        render.len() == 0 || unit_focus_position.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    editor_camera_new(mut state_value, mut camera_value, local_player_index,
+        input[0], render[0], unit_focus_position[0])
+    state[0] = state_value
+    camera[0] = camera_value
+}
+
+@export("chupa_blood_halo_editor_camera_get_focus")
+pub fn ffi_editor_camera_get_focus(state: [EditorCameraState],
+                                   mut focus: [EditorCameraFocus]) {
+    if state.len() == 0 || focus.len() == 0 { return }
+    focus[0] = editor_camera_get_focus(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_set_focus")
+pub fn ffi_editor_camera_set_focus(mut state: [EditorCameraState],
+                                   focus: [EditorCameraFocus]) {
+    if state.len() == 0 || focus.len() == 0 { return }
+    let value = state[0]
+    editor_camera_set_focus(mut value, focus[0])
+    state[0] = value
+}
+
+@export("chupa_blood_halo_editor_camera_move_to_point")
+pub fn ffi_editor_camera_move_to_point(mut camera: [FlyingCamera],
+                                       point: [CameraPoint3]) {
+    if camera.len() == 0 || point.len() == 0 { return }
+    let value = camera[0]
+    editor_camera_move_to_point(mut value, point[0])
+    camera[0] = value
+}
+
+@export("chupa_blood_halo_editor_camera_set_position")
+pub fn ffi_editor_camera_set_position(mut state: [EditorCameraState],
+                                      mut camera: [FlyingCamera],
+                                      point: [CameraPoint3],
+                                      angles: [CameraEuler2]) {
+    if state.len() == 0 || camera.len() == 0 || point.len() == 0 ||
+        angles.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    editor_camera_set_position(mut state_value, mut camera_value, point[0],
+        angles[0])
+    state[0] = state_value
+    camera[0] = camera_value
+}
+
+@export("chupa_blood_halo_editor_camera_set_position_and_roll")
+pub fn ffi_editor_camera_set_position_and_roll(mut state: [EditorCameraState],
+                                               mut camera: [FlyingCamera],
+                                               point: [CameraPoint3],
+                                               angles: [CameraEuler3]) {
+    if state.len() == 0 || camera.len() == 0 || point.len() == 0 ||
+        angles.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    editor_camera_set_position_and_roll(mut state_value, mut camera_value,
+        point[0], angles[0])
+    state[0] = state_value
+    camera[0] = camera_value
+}
+
+@export("chupa_blood_halo_editor_camera_set_unit_focus")
+pub fn ffi_editor_camera_set_unit_focus(mut state: [EditorCameraState],
+                                        mut camera: [FlyingCamera],
+                                        unit_index: i32,
+                                        unit_position: [CameraPoint3]) {
+    if state.len() == 0 || camera.len() == 0 || unit_position.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    editor_camera_set_unit_focus(mut state_value, mut camera_value, unit_index,
+        unit_position[0])
+    state[0] = state_value
+    camera[0] = camera_value
+}
+
+@export("chupa_blood_halo_editor_camera_bump_speed")
+pub fn ffi_editor_camera_bump_speed(mut state: [EditorCameraState]) {
+    if state.len() == 0 { return }
+    let value = state[0]
+    editor_camera_bump_speed(mut value)
+    state[0] = value
+}
+
+@export("chupa_blood_halo_editor_camera_use_roll")
+pub fn ffi_editor_camera_use_roll(mut state: [EditorCameraState],
+                                  mut camera: [FlyingCamera],
+                                  new_use_roll: u8) -> u8 {
+    if state.len() == 0 || camera.len() == 0 { return 0 }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    let result = editor_camera_use_roll(mut state_value, mut camera_value,
+        new_use_roll)
+    state[0] = state_value
+    camera[0] = camera_value
+    result
+}
+
+@export("chupa_blood_halo_editor_camera_get_speed")
+pub fn ffi_editor_camera_get_speed(state: [EditorCameraState]) -> i32 {
+    if state.len() == 0 { return 0 }
+    editor_camera_get_speed(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_get_unit_focus")
+pub fn ffi_editor_camera_get_unit_focus(state: [EditorCameraState]) -> i32 {
+    if state.len() == 0 { return -1 }
+    editor_camera_get_unit_focus(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_get_mode")
+pub fn ffi_editor_camera_get_mode(state: [EditorCameraState]) -> i16 {
+    if state.len() == 0 { return 0 }
+    editor_camera_get_mode(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_get_scripted")
+pub fn ffi_editor_camera_get_scripted(state: [EditorCameraState]) -> u8 {
+    if state.len() == 0 { return 0 }
+    editor_camera_get_scripted(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_get_field_of_view")
+pub fn ffi_editor_camera_get_field_of_view(state: [EditorCameraState]) -> f32 {
+    if state.len() == 0 { return 0.0 }
+    editor_camera_get_field_of_view(state[0])
+}
+
+@export("chupa_blood_halo_editor_camera_set_mode")
+pub fn ffi_editor_camera_set_mode(mut state: [EditorCameraState],
+                                  mut camera: [FlyingCamera], mode: i16,
+                                  render: [EditorRenderCamera],
+                                  unit_focus_position: [CameraPoint3]) {
+    if state.len() == 0 || camera.len() == 0 || render.len() == 0 ||
+        unit_focus_position.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    editor_camera_set_mode(mut state_value, mut camera_value, mode, render[0],
+        unit_focus_position[0])
+    state[0] = state_value
+    camera[0] = camera_value
+}
+
+@export("chupa_blood_halo_editor_camera_update")
+pub fn ffi_editor_camera_update(mut state: [EditorCameraState],
+                                mut camera: [FlyingCamera],
+                                controls: [FlyingCameraAction],
+                                input: [EditorCameraUpdateInput],
+                                mut result: [CameraCommand],
+                                mut attached_camera: [FlyingCamera]) -> u8 {
+    if state.len() == 0 || camera.len() == 0 || controls.len() == 0 ||
+        input.len() == 0 || result.len() == 0 || attached_camera.len() == 0 {
+        return 0
+    }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    let result_value = result[0]
+    let attached_value = attached_camera[0]
+    let status = editor_camera_update(mut state_value, mut camera_value,
+        controls[0], input[0], mut result_value, mut attached_value)
+    state[0] = state_value
+    camera[0] = camera_value
+    result[0] = result_value
+    attached_camera[0] = attached_value
+    status
+}
+
+@export("chupa_blood_halo_editor_camera_set_scripted")
+pub fn ffi_editor_camera_set_scripted(
+    mut state: [EditorCameraState], mut camera: [FlyingCamera], scripted: u8,
+    render: [EditorRenderCamera], unit_focus_valid: u8,
+    unit_focus_position: [CameraPoint3],
+    mut request: [EditorCameraScriptRequest]) {
+    if state.len() == 0 || camera.len() == 0 || render.len() == 0 ||
+        unit_focus_position.len() == 0 || request.len() == 0 { return }
+    let state_value = state[0]
+    let camera_value = camera[0]
+    let value = editor_camera_set_scripted(mut state_value, mut camera_value,
+        scripted, render[0], unit_focus_valid, unit_focus_position[0])
+    state[0] = state_value
+    camera[0] = camera_value
+    request[0] = value
+}
+
+test "editor camera flying and orbiting modes update and translate" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(10.0, 20.0, 30.0)
+    input.starting_facing = 0.5
+    let render = editor_render_camera_empty()
+    render.position = cam_point3(0.0, 0.0, 0.0)
+    render.forward = cam_vector3(0.0, 0.0, 1.0)
+    editor_camera_new(mut state, mut camera, 0, input, render, cam_zero_point())
+    assert state.initialized == 1 && state.camera_attached == 1
+    assert camera.position.x == 10.0 && camera.position.y == 20.0
+    assert editor_camera_get_speed(state) == 1
+    editor_camera_bump_speed(mut state)
+    assert editor_camera_get_speed(state) == 5
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.translation = cam_vector3(1.0, 0.0, 0.0)
+    let update_input = editor_camera_update_input_empty()
+    update_input.render = render
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = flying_camera_empty()
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut attached) == 0
+    assert result.flags == 1 && result.field_of_view == 1.2217305
+    assert result.timer == 0.3
+    editor_camera_set_mode(mut state, mut camera,
+        CAMERA_EDITOR_FLYING_MODE_ORBITING, render, cam_zero_point())
+    assert state.camera_mode == 1
+    let call = editor_camera_set_scripted(mut state, mut camera, 1, render, 0,
+        cam_zero_point())
+    assert call.active == 1 && call.relative_object_index == -1
+    assert call.position.x == 0.0 && call.forward.k == 1.0
+    assert state.is_scripted == 1
+    assert editor_camera_get_field_of_view(state) ==
+        CAMERA_EDITOR_FLYING_FOV_RADIANS
+}
+
+test "editor camera tracks unit offset and clamped updates" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(1.0, 2.0, 3.0)
+    let render = editor_render_camera_empty()
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    editor_camera_set_unit_focus(mut state, mut camera, 7,
+        cam_point3(4.0, 5.0, 6.0))
+    assert editor_camera_get_unit_focus(state) == 7
+    assert state.unit_offset.i == -3.0 && state.unit_offset.j == -3.0 &&
+        state.unit_offset.k == -3.0
+    editor_camera_use_roll(mut state, mut camera, 1)
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.facing_delta.pitch = 10.0
+    controls.facing_delta.roll = 0.5
+    controls.translation = cam_vector3(1.0, 2.0, 3.0)
+    let update_input = editor_camera_update_input_empty()
+    update_input.unit_focus_valid = 1
+    update_input.unit_focus_position = cam_point3(4.0, 5.0, 6.0)
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = flying_camera_empty()
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut attached) == 0
+    assert camera.facing.pitch == CAMERA_EDITOR_FLYING_PITCH_LIMIT
+    assert camera.roll == 0.5
+    assert state.unit_offset.i == -2.0
+    assert state.unit_offset.j == -1.0
+    assert state.unit_offset.k == 0.0
+    assert result.position.x == 4.0 + state.unit_offset.i
+    assert result.position.y == 5.0 + state.unit_offset.j
+    assert result.position.z == 6.0 + state.unit_offset.k
+    assert result.field_of_view == CAMERA_EDITOR_FLYING_RESULT_FOV
+    let inactive = flying_camera_action_empty()
+    let inactive_attached = flying_camera_empty()
+    assert editor_camera_update(mut state, mut camera, inactive, update_input,
+        mut result, mut inactive_attached) == 0
+    assert result.timer == CAMERA_EDITOR_FLYING_TIMER
+}
+
+test "editor camera mode switches persist orbiting camera" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(2.0, 3.0, 4.0)
+    let render = editor_render_camera_empty()
+    render.position = cam_point3(10.0, 11.0, 12.0)
+    render.forward = cam_vector3(1.0, 0.0, 0.0)
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    editor_camera_set_mode(mut state, mut camera,
+        CAMERA_EDITOR_FLYING_MODE_ORBITING, render, cam_zero_point())
+    assert camera.position.x == 0.0 && camera.position.y == 1.0 &&
+        camera.position.z == 0.0
+    assert state.camera_mode == 1
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.wheel_delta = 30.0
+    let update_input = editor_camera_update_input_empty()
+    update_input.camera_info_unit_index = -1
+    update_input.camera_info_position = cam_point3(5.0, 6.0, 7.0)
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = flying_camera_empty()
+    let status = editor_camera_update(mut state, mut camera, controls,
+        update_input, mut result, mut attached)
+    assert status == 2
+    assert camera.position.y == CAM_EDITOR_ORBITING_MIN_HEIGHT
+    assert result.position.x == 5.0 && result.depth == 0.6
+    assert result.field_of_view == CAM_EDITOR_ORBITING_FOV
+    assert result.timer == CAM_EDITOR_ORBITING_TIMER
+    editor_camera_set_mode(mut state, mut camera,
+        CAMERA_EDITOR_FLYING_MODE_FLYING, render, cam_zero_point())
+    assert camera.position.x == 10.0 && camera.position.y == 11.0
+    assert state.unit_offset.i == 0.0
+    editor_camera_set_mode(mut state, mut camera,
+        CAMERA_EDITOR_FLYING_MODE_ORBITING, render, cam_zero_point())
+    assert camera.position.y == 0.6
+}
+
+test "editor camera validation reports invalid flying and orbiting commands" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    let render = editor_render_camera_empty()
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    camera.position.x = 5000.0
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.translation.i = 10.0
+    let update_input = editor_camera_update_input_empty()
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = flying_camera_empty()
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut attached) == 4
+    editor_camera_set_mode(mut state, mut camera,
+        CAMERA_EDITOR_FLYING_MODE_ORBITING, render, cam_zero_point())
+    result.flags = 1
+    result.forward = cam_vector3(1.0, 0.0, 0.0)
+    result.up = cam_vector3(0.0, 1.0, 0.0)
+    result.velocity = cam_vector3(std.f32.NAN, 0.0, 0.0)
+    update_input.camera_info_unit_index = -1
+    let orbit_attached = flying_camera_empty()
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut orbit_attached) == 10
+}
+
+test "editor camera scripted mode builds relative request" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    let render = editor_render_camera_empty()
+    render.position = cam_point3(1.0, 2.0, 3.0)
+    render.forward = cam_vector3(0.0, 1.0, 0.0)
+    render.up = cam_vector3(0.0, 0.0, 1.0)
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    editor_camera_set_unit_focus(mut state, mut camera, 9,
+        cam_point3(4.0, 5.0, 6.0))
+    let request = editor_camera_set_scripted(mut state, mut camera, 1, render,
+        1, cam_point3(4.0, 5.0, 6.0))
+    assert request.active == 1
+    assert request.relative_object_index == 9
+    assert request.position.x == -4.0 && request.position.y == -5.0 &&
+        request.position.z == -6.0
+    assert request.forward.j == 1.0 && request.up.k == 1.0
+    assert request.field_of_view == CAMERA_EDITOR_FLYING_FOV_RADIANS
+    assert state.is_scripted == 1
+    let controls = flying_camera_action_empty()
+    controls.active = 0
+    let result = CameraCommand {
+        flags: 7, position: cam_point3(9.0, 9.0, 9.0),
+        offset: cam_zero_vector(), depth: 2.0, field_of_view: 0.5,
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 1.0, 0.0), velocity: cam_zero_vector(),
+        timer: 4.0,
+    }
+    let update_input = editor_camera_update_input_empty()
+    update_input.render = render
+    let attached = flying_camera_empty()
+    let status = editor_camera_update(mut state, mut camera, controls,
+        update_input, mut result, mut attached)
+    assert status == 1
+    assert result.flags == 7 && result.timer == 4.0
+}
+
+test "editor camera update mirrors aliased attached camera" {
+    let state = editor_camera_state_empty()
+    let camera = flying_camera_empty()
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(1.0, 2.0, 3.0)
+    let render = editor_render_camera_empty()
+    render.forward = cam_vector3(1.0, 0.0, 0.0)
+    editor_camera_new(mut state, mut camera, 0, input, render,
+        cam_zero_point())
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.facing_delta.yaw = 0.5
+    controls.translation = cam_vector3(1.0, 0.0, 0.0)
+    let update_input = editor_camera_update_input_empty()
+    let result = CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 0.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }
+    let attached = camera
+    assert editor_camera_update(mut state, mut camera, controls, update_input,
+        mut result, mut attached) == 0
+    assert std.f32.abs(camera.facing.yaw - 0.5) < 0.000001
+    assert attached.position.x == camera.position.x &&
+        attached.position.y == camera.position.y &&
+        attached.position.z == camera.position.z
+    assert attached.facing.yaw == camera.facing.yaw &&
+        attached.facing.pitch == camera.facing.pitch
+    assert attached.roll == camera.roll &&
+        attached.field_of_view == camera.field_of_view
+
+    // A distinct update camera leaves the attached camera untouched.
+    let state_two = editor_camera_state_empty()
+    let camera_two = flying_camera_empty()
+    editor_camera_new(mut state_two, mut camera_two, 0, input, render,
+        cam_zero_point())
+    let update_camera = camera_two
+    update_camera.position = cam_point3(4.0, 5.0, 6.0)
+    let attached_two = flying_camera_empty()
+    attached_two.position = cam_point3(9.0, 9.0, 9.0)
+    let result_two = result
+    assert editor_camera_update(mut state_two, mut update_camera, controls,
+        update_input, mut result_two, mut attached_two) == 0
+    assert attached_two.position.x == 9.0 &&
+        attached_two.position.y == 9.0 && attached_two.position.z == 9.0
+    assert std.f32.abs(update_camera.facing.yaw - 0.5) < 0.000001
+}
+
+test "editor camera ABI wrappers preserve arrays and host state" {
+    let states: [EditorCameraState; 1] = [editor_camera_state_empty()]
+    let cameras: [FlyingCamera; 1] = [flying_camera_empty()]
+    let input = editor_camera_new_input_empty()
+    input.has_starting_location = 1
+    input.starting_position = cam_point3(4.0, 5.0, 6.0)
+    let inputs: [EditorCameraNewInput; 1] = [input]
+    let renders: [EditorRenderCamera; 1] = [editor_render_camera_empty()]
+    let focus_positions: [CameraPoint3; 1] = [cam_zero_point()]
+    ffi_editor_camera_new(mut states, mut cameras, 0, inputs, renders,
+        focus_positions)
+    assert states[0].initialized == 1 && states[0].camera_attached == 1
+    assert cameras[0].position.x == 4.0 && cameras[0].position.y == 5.0
+    assert cameras[0].position.z == 6.0
+    let controls = flying_camera_action_empty()
+    controls.active = 1
+    controls.facing_delta.yaw = 0.25
+    controls.translation = cam_vector3(1.0, 0.0, 0.0)
+    let actions: [FlyingCameraAction; 1] = [controls]
+    let update_inputs: [EditorCameraUpdateInput; 1] = [
+        editor_camera_update_input_empty()]
+    let results: [CameraCommand; 1] = [CameraCommand {
+        flags: 0, position: cam_zero_point(), offset: cam_zero_vector(),
+        depth: 1.0, field_of_view: 0.0, forward: cam_zero_vector(),
+        up: cam_zero_vector(), velocity: cam_zero_vector(), timer: 0.0,
+    }]
+    let attached: [FlyingCamera; 1] = [flying_camera_empty()]
+    let status = ffi_editor_camera_update(mut states, mut cameras, actions,
+        update_inputs, mut results, mut attached)
+    assert status == 0
+    assert results[0].timer == 0.3 && results[0].depth == 0.0
+    assert results[0].flags == 1
+    assert std.f32.abs(cameras[0].facing.yaw - 0.25) < 0.000001
+    let focus: [EditorCameraFocus; 1] = [EditorCameraFocus {
+        position: cam_zero_point(),
+        angles: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+    }]
+    ffi_editor_camera_get_focus(states, mut focus)
+    assert focus[0].position.x == 4.0
+    let empty_states: [EditorCameraState; 0] = []
+    let empty_cameras: [FlyingCamera; 0] = []
+    ffi_editor_camera_update(mut empty_states, mut empty_cameras, actions,
+        update_inputs, mut results, mut attached)
+    ffi_editor_camera_new(mut empty_states, mut empty_cameras, 0, inputs,
+        renders, focus_positions)
+}

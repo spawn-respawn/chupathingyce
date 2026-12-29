@@ -31,7 +31,7 @@ class BloodTagSchemaCallbacksTest(unittest.TestCase):
 
         # Compile a test-only export in the tags package to reach the checks pass
         # without exposing validator internals in the production ABI.
-        halo = ROOT / 'games/halo_blood'
+        halo = ROOT / 'source_blood'
         package = shutil.copytree(halo / 'tags', work / 'tags')
         shutil.copyfile(PROBES / 'tag_schema_callbacks.blood.in', package / 'probe.blood')
         (work / 'workspace.blood').write_text('Workspace { members: ["tags"] }')
@@ -60,12 +60,12 @@ class BloodTagSchemaCallbacksTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-DHALO_CUSTOM_EDITION', '-DBUILDING_CSERIES',
             '-Wno-everything', '-include', prefix, '-include', 'port/linux/include/halo_linux_prefix.h',
             '-Iport/linux/include', '-Iport/linux/game', '-Isource', '-Isource/cseries', '-Isource/math',
-            '-Igames/halo', '-Igames/halo/tags', '-Igames/halo/tags/schema', '-Igames/halo/gameplay',
-            '-Igames/halo/gameplay/objects', '-Igames/halo/physics', '-Igames/halo/maps',
-            '-Igames/halo/maps/scenario', '-Igames/halo/campaign', '-Iengine',
+            '-Isource', '-Isource/tag_files', '-Iport/linux/game', '-Isource',
+            '-Isource/objects', '-Isource/physics', '-Isource/scenario',
+            '-Isource/scenario', '-Isource', '-Iengine',
             '-fvisibility=hidden', '-dynamiclib', '-Wl,-dead_strip', '-Wl,-u,_schema_blood',
             PROBES / 'tag_schema_callbacks.c',
-            *(f'games/halo/tags/schema/tag_schema_{name}.c' for name in sources),
+            *(f'port/linux/game/tag_schema_{name}.c' for name in sources),
             archive, '-o', library,
         ], cwd=ROOT, check=True, timeout=60)
         cls.lib = ctypes.CDLL(str(library))

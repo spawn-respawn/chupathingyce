@@ -347,8 +347,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if live:
             # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
             for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                             "engine/platform/metal_renderer.m", "games/halo/assets/media/modern_media.c",
-                             "games/halo/assets/media/media_catalog.c"):
+                             "engine/platform/metal_renderer.m", "port/linux/game/modern_media.c",
+                             "port/linux/game/media_catalog.c"):
                 source = Path(filename)
                 obj = arch_obj_dir / "live" / source.with_suffix(".o")
                 flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
@@ -403,10 +403,10 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             variants.remove(unit.source.name)
             original = arch_obj_dir / unit.source.with_suffix(".o")
             obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
-            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo/state"
+            flags = f"{unit.cflags} -DCHUPA_SHELL -Isource/game/state"
             if unit.source.name in {"cache_files.c", "cache_files_windows.c", "xbox_files.c",
                                     "ui_map_list.c", "game_engine.c"}:
-                flags += " -Igames/halo_chupa"
+                flags += " -Isource_blood/halo_chupa"
             if unit.source.name == "shell_xbox.c":
                 flags += " -Dmain=halo_shell_main"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
@@ -416,15 +416,15 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         host_units = [
-            *(Path("games/halo_chupa") / f"{name}.c" for name in
+            *(Path("source_blood/halo_chupa") / f"{name}.c" for name in
               ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
-            Path("games/halo/assets/media/v5/bitmap_catalog.c"),
-            Path("games/halo/assets/media/v5/blood_texture.c"),
-            Path("games/halo/assets/media/v5/blood_glb.c"),
-            Path("games/halo/assets/media/v5/blood_objects.c"),
-            Path("games/halo/assets/media/v5/sample_catalog.c"),
-            *([] if live else [Path("games/halo/assets/media/media_catalog.c")]),
-            *(Path("games/halo/state") / f"{name}.c" for name in
+            Path("port/linux/game/v5/bitmap_catalog.c"),
+            Path("port/linux/game/v5/blood_texture.c"),
+            Path("port/linux/game/v5/blood_glb.c"),
+            Path("port/linux/game/v5/blood_objects.c"),
+            Path("port/linux/game/v5/sample_catalog.c"),
+            *([] if live else [Path("port/linux/game/media_catalog.c")]),
+            *(Path("source/game/state") / f"{name}.c" for name in
               ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
         ]
         for source in host_units:

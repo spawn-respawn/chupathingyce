@@ -1,0 +1,292 @@
+namespace chupa.halo
+
+// UI widget tree policy (port of source/interface/ui_widget.c and ui_widget.h):
+// child counting/lookup, recursive visibility, topmost parent, child index,
+// cumulative alpha, ARGB modulation, icon remapping, name tails and screen
+// history. Widget memory pools, tags/definitions, event dispatch, rendering,
+// sound, pointer and host screens stay host adapter boundaries.
+
+pub const UI_WIDGET_NONE: i32 = -1
+pub const UI_WIDGET_ERROR_UNKNOWN: i32 = 0
+pub const UI_WIDGET_ERROR_COUNT: i32 = 42
+
+pub const UI_WIDGET_ICON_LEFT_STICK: i16 = 16
+pub const UI_WIDGET_ICON_RIGHT_STICK: i16 = 17
+pub const UI_WIDGET_ICON_MOVE: i16 = 30
+pub const UI_WIDGET_ICON_LOOK: i16 = 31
+pub const UI_WIDGET_ICON_COUNT: i16 = 40
+
+// The game's icon names (ui_widget.c's icon_names).
+pub const UI_WIDGET_ICON_NAMES: [str; 40] = [
+    "a-button", "b-button", "x-button", "y-button", "black-button",
+    "white-button", "left-trigger", "right-trigger", "dpad-up",
+    "dpad-down", "dpad-left", "dpad-right", "start-button",
+    "back-button", "left-thumb", "right-thumb", "left-stick",
+    "right-stick", "action", "throw-grenade", "primary-trigger",
+    "integrated-light", "jump", "use-equipment", "rotate-weapons",
+    "rotate-grenades", "crouch", "zoom", "accept", "back", "move",
+    "look", "custom-1", "custom-2", "custom-3", "custom-4", "custom-5",
+    "custom-6", "custom-7", "custom-8",
+]
+
+pub const UI_WIDGET_HISTORY_MAXIMUM: i32 = 16
+
+@derive(Copy)
+pub struct UiWidgetNode {
+    parent: i32,
+    first_child: i32,
+    next_sibling: i32,
+    visible: bool,
+    alpha: f32,
+}
+
+@derive(Copy)
+pub struct UiWidgetHistory {
+    screens: [i32; 16],
+    count: i32,
+}
+
+pub fn ui_widget_node_new() -> UiWidgetNode {
+    UiWidgetNode {
+        parent: -1, first_child: -1, next_sibling: -1, visible: true,
+        alpha: 1.0,
+    }
+}
+
+pub fn ui_widget_history_new() -> UiWidgetHistory {
+    UiWidgetHistory { screens: [0; 16], count: 0 }
+}
+
+pub fn ui_widget_count_children(nodes: [UiWidgetNode], widget: i32)
+    -> i32 {
+    if widget < 0 || widget.to_u64() >= nodes.len() { return 0 }
+    let mut_count: i32 = 0
+    let mut_child = nodes[widget.to_u64()].first_child
+    while mut_child >= 0 && mut_child.to_u64() < nodes.len() {
+        mut_count += 1
+        mut_child = nodes[mut_child.to_u64()].next_sibling
+    }
+    mut_count
+}
+
+pub fn ui_widget_nth_child(nodes: [UiWidgetNode], widget: i32, n: i32)
+    -> i32 {
+    if widget < 0 || widget.to_u64() >= nodes.len() || n < 0 {
+        return -1
+    }
+    let mut_child = nodes[widget.to_u64()].first_child
+    let mut_index: i32 = 0
+    while mut_child >= 0 && mut_child.to_u64() < nodes.len() &&
+        mut_index < n {
+        mut_child = nodes[mut_child.to_u64()].next_sibling
+        mut_index += 1
+    }
+    mut_child
+}
+
+pub fn ui_widget_set_visibility_recursive(mut nodes: [UiWidgetNode],
+                                          widget: i32, visible: bool) {
+    if widget < 0 || widget.to_u64() >= nodes.len() { return }
+    nodes[widget.to_u64()].visible = visible
+    let mut_child = nodes[widget.to_u64()].first_child
+    while mut_child >= 0 && mut_child.to_u64() < nodes.len() {
+        let next = nodes[mut_child.to_u64()].next_sibling
+        ui_widget_set_visibility_recursive(mut nodes, mut_child, visible)
+        mut_child = next
+    }
+}
+
+pub fn ui_widget_topmost_parent(nodes: [UiWidgetNode], widget: i32) -> i32 {
+    if widget < 0 || widget.to_u64() >= nodes.len() { return -1 }
+    let mut_widget = widget
+    while nodes[mut_widget.to_u64()].parent >= 0 &&
+        nodes[mut_widget.to_u64()].parent.to_u64() < nodes.len() {
+        mut_widget = nodes[mut_widget.to_u64()].parent
+    }
+    mut_widget
+}
+
+pub fn ui_widget_child_index_from_parent(nodes: [UiWidgetNode], widget: i32)
+    -> i32 {
+    if widget < 0 || widget.to_u64() >= nodes.len() { return -1 }
+    let parent = nodes[widget.to_u64()].parent
+    if parent < 0 || parent.to_u64() >= nodes.len() { return -1 }
+    let mut_child = nodes[parent.to_u64()].first_child
+    let mut_index: i32 = 0
+    while mut_child >= 0 && mut_child.to_u64() < nodes.len() {
+        if mut_child == widget { return mut_index }
+        mut_child = nodes[mut_child.to_u64()].next_sibling
+        mut_index += 1
+    }
+    -1
+}
+
+pub fn ui_widget_cumulative_alpha(nodes: [UiWidgetNode], widget: i32)
+    -> f32 {
+    if widget < 0 || widget.to_u64() >= nodes.len() { return 0.0 }
+    let mut_alpha = nodes[widget.to_u64()].alpha
+    let mut_widget = widget
+    while nodes[mut_widget.to_u64()].parent >= 0 &&
+        nodes[mut_widget.to_u64()].parent.to_u64() < nodes.len() {
+        mut_widget = nodes[mut_widget.to_u64()].parent
+        mut_alpha *= nodes[mut_widget.to_u64()].alpha
+    }
+    mut_alpha
+}
+
+// modulate_pixel32_by_real_alpha: alpha byte times alpha, truncated, white
+// RGB preserved.
+pub fn ui_widget_modulate_pixel32_by_real_alpha(argb: u32, alpha: f32)
+    -> u32 {
+    let modulated = ((argb >> 24).to_f32() * alpha).to_i32()
+    (modulated.to_u32() << 24) | (argb & 0x00FFFFFFu32)
+}
+
+// widget_name_last_part: ASCII after the last backslash, or full name.
+pub fn ui_widget_name_last_part(name: str, mut out: [u8]) -> u64 {
+    if out.len() == 0 { return 0 }
+    let mut_start: u64 = 0
+    let index: u64 = 0
+    while index < name.len() {
+        if name.byte(index) == 92 { mut_start = index + 1 }
+        index += 1
+    }
+    let mut_length: u64 = 0
+    while mut_start + mut_length < name.len() &&
+        mut_length + 1 < out.len() {
+        out[mut_length] = name.byte(mut_start + mut_length)
+        mut_length += 1
+    }
+    out[mut_length] = 0
+    mut_length
+}
+
+pub fn ui_widget_icon_type(name: str) -> i16 {
+    let index: u64 = 0
+    while index < UI_WIDGET_ICON_NAMES.len() {
+        let candidate = UI_WIDGET_ICON_NAMES[index]
+        if candidate.len() == name.len() {
+            let mut_same = true
+            let mut_char: u64 = 0
+            while mut_char < name.len() && mut_same {
+                if candidate.byte(mut_char) != name.byte(mut_char) {
+                    mut_same = false
+                }
+                mut_char += 1
+            }
+            if mut_same { return index.to_i16() }
+        }
+        index += 1
+    }
+    UI_WIDGET_NONE.to_i16()
+}
+
+// remap_sticks_for_local_player: southpaw swaps the stick icons and the
+// move/look action icons.
+pub fn ui_widget_remap_sticks(icon: i16, flip: bool) -> i16 {
+    if !flip { return icon }
+    if icon == UI_WIDGET_ICON_LEFT_STICK || icon == UI_WIDGET_ICON_MOVE {
+        UI_WIDGET_ICON_RIGHT_STICK
+    } else if icon == UI_WIDGET_ICON_RIGHT_STICK ||
+        icon == UI_WIDGET_ICON_LOOK {
+        UI_WIDGET_ICON_LEFT_STICK
+    } else { icon }
+}
+
+pub fn ui_widget_history_push(mut history: UiWidgetHistory, screen: i32)
+    -> bool {
+    if screen == -1 || history.count >= UI_WIDGET_HISTORY_MAXIMUM {
+        return false
+    }
+    history.screens[history.count.to_u64()] = screen
+    history.count += 1
+    true
+}
+
+pub fn ui_widget_history_pop(mut history: UiWidgetHistory) -> i32 {
+    if history.count <= 0 { return -1 }
+    history.count -= 1
+    history.screens[history.count.to_u64()]
+}
+
+pub fn ui_widget_history_bottom(history: UiWidgetHistory) -> i32 {
+    if history.count <= 0 { -1 } else { history.screens[0] }
+}
+
+pub fn ui_widget_history_top(history: UiWidgetHistory) -> i32 {
+    if history.count <= 0 { -1 } else {
+        history.screens[(history.count - 1).to_u64()]
+    }
+}
+
+pub fn ui_widget_history_drop_top(mut history: UiWidgetHistory, screen: i32)
+    -> bool {
+    if screen == -1 || history.count < 2 { return false }
+    if history.screens[(history.count - 1).to_u64()] != screen {
+        return false
+    }
+    history.count -= 1
+    true
+}
+
+test "ui widget tree alpha and modulation" {
+    let nodes: [UiWidgetNode; 5] = [ui_widget_node_new(); 5]
+    nodes[0].alpha = 0.5
+    nodes[0].first_child = 1
+    nodes[0].visible = true
+    nodes[1].parent = 0
+    nodes[1].next_sibling = 2
+    nodes[1].alpha = 0.5
+    nodes[2].parent = 0
+    nodes[2].first_child = 3
+    nodes[2].alpha = 1.0
+    nodes[3].parent = 2
+    nodes[3].alpha = 0.8
+    nodes[4].parent = 1
+    nodes[4].alpha = 1.0
+    assert ui_widget_count_children(nodes, 0) == 2
+    assert ui_widget_count_children(nodes, 2) == 1
+    assert ui_widget_count_children(nodes, 4) == 0
+    assert ui_widget_nth_child(nodes, 0, 0) == 1
+    assert ui_widget_nth_child(nodes, 0, 1) == 2
+    assert ui_widget_nth_child(nodes, 0, 2) == -1
+    assert ui_widget_topmost_parent(nodes, 3) == 0
+    assert ui_widget_topmost_parent(nodes, 4) == 0
+    assert ui_widget_child_index_from_parent(nodes, 2) == 1
+    assert ui_widget_child_index_from_parent(nodes, 4) == -1
+    assert std.f32.abs(ui_widget_cumulative_alpha(nodes, 3) - 0.4) < 0.01
+    ui_widget_set_visibility_recursive(mut nodes, 0, false)
+    assert !nodes[0].visible && !nodes[3].visible
+    assert ui_widget_modulate_pixel32_by_real_alpha(0xFF112233, 0.5) ==
+        0x7F112233
+    assert ui_widget_modulate_pixel32_by_real_alpha(0xFF112233, 1.0) ==
+        0xFF112233
+}
+
+test "ui widget icons names and history" {
+    assert UI_WIDGET_ICON_NAMES.len() == 40
+    assert ui_widget_icon_type("left-stick") == UI_WIDGET_ICON_LEFT_STICK
+    assert ui_widget_icon_type("custom-8") == 39
+    assert ui_widget_icon_type("nope") == -1
+    assert ui_widget_remap_sticks(UI_WIDGET_ICON_LEFT_STICK, true) ==
+        UI_WIDGET_ICON_RIGHT_STICK
+    assert ui_widget_remap_sticks(UI_WIDGET_ICON_LOOK, true) ==
+        UI_WIDGET_ICON_LEFT_STICK
+    assert ui_widget_remap_sticks(3, true) == 3
+    assert ui_widget_remap_sticks(UI_WIDGET_ICON_MOVE, false) ==
+        UI_WIDGET_ICON_MOVE
+    let out: [u8; 32] = [0; 32]
+    assert ui_widget_name_last_part("ui\\shell\\main_menu", mut out) == 9
+    assert out[0] == 109 && out[8] == 117
+    let history = ui_widget_history_new()
+    assert ui_widget_history_push(mut history, 10)
+    assert ui_widget_history_push(mut history, 20)
+    assert ui_widget_history_push(mut history, 30)
+    assert ui_widget_history_bottom(history) == 10
+    assert ui_widget_history_top(history) == 30
+    assert !ui_widget_history_drop_top(mut history, 20)
+    assert ui_widget_history_drop_top(mut history, 30)
+    assert ui_widget_history_top(history) == 20
+    assert ui_widget_history_pop(mut history) == 20
+    assert ui_widget_history_top(history) == 10
+}

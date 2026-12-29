@@ -47,7 +47,7 @@ build/chupa
 
 Only run the import once per level, into a fresh level directory. The native C importer decompresses local Xbox v5 sources, extracts the bitmap, sound, structure and tag banks, and rewrites resource offsets. The shell verifies each bank against its SHA-256 index before loading. The 220-byte `index` has a fixed little-endian layout, independent of host C struct packing: `CHB1`, 32-byte name, 32-byte build, 32-bit type and checksum, four 32-bit lengths, then four SHA-256 digests (pixels, samples, structures, tags). The tags themselves retain the original game's Xbox layout and require its ABI adapter. This is not the portable GLB catalog.
 
-After bank verification, `games/halo/assets/media/v5/bitmap_catalog.c` decodes the v5 bitmap groups
+After bank verification, `port/linux/game/v5/bitmap_catalog.c` decodes the v5 bitmap groups
 into level-local, pointer-free records. `chupa_bitmap_info(tag_slot, image, &info)`
 returns dimensions, v5 format and flags, mip count and a byte range relative to
 `pixels`. `chupa_bitmap_read(tag_slot, image, buffer, capacity)` copies a complete

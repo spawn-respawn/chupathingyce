@@ -1,0 +1,230 @@
+namespace chupa.halo.runtime
+
+pub fn debug_mark(name: str, n: u64) needs { std.sys.Stdio } {
+    let _ = try { std.sys.Stdio.write_out(std.bytes.of_str("debug: ${name} ${n}\n"))? }
+        catch { std.sys.IoError { .. } => { } }
+}
+
+// Consume a retail Xbox v5 map directly: unpack/tag validation already live in
+// sound_map.blood, then assemble the same pixel and structure banks the
+// importer would create, in Blood memory. No per-map converted files needed.
+struct RawWorldAssets {
+    geometry: Vec<u8>,
+    collision: Vec<u8>,
+}
+
+fn rm_put32(mut data: Vec<u8>, at: u64, value: u32) {
+    data[at] = value.to_u8()
+    data[at + 1] = (value >> 8).to_u8()
+    data[at + 2] = (value >> 16).to_u8()
+    data[at + 3] = (value >> 24).to_u8()
+}
+
+fn rm_offset(tags: [u8], base: u32, address: u32, length: u64) -> u64 {
+    if address < base { return 0xffffffffffffffff }
+    let offset = (address - base).to_u64()
+    if offset + length > tags.len() { return 0xffffffffffffffff }
+    offset
+}
+
+fn rm_copy(mut out: Vec<u8>, source: [u8], at: u64, length: u64) -> bool {
+    if at + length > source.len() { return false }
+    let i: u64 = 0
+    while i < length {
+        out.push(source[at + i])
+        i += 1
+    }
+    true
+}
+
+// Extract every bitmap image payload in tag/image order and patch the tag copy
+// to bank_base + cursor, matching the importer's pointer-free bank convention.
+fn rm_pixels(raw: [u8], mut tags: Vec<u8>, base: u32, mut pixels: Vec<u8>) -> bool {
+    let count = u32_le(tags, 12).to_u64()
+    let i: u64 = 0
+    while i < count {
+        let entry = 36 + i * 32
+        if tags[entry] == 109 && tags[entry + 1] == 116 &&
+            tags[entry + 2] == 105 && tags[entry + 3] == 98 {
+            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 108)
+            if root == 0xffffffffffffffff { return false }
+            let n = u32_le(tags, root + 96).to_u64()
+            let items = rm_offset(tags, base, u32_le(tags, root + 100), n * 48)
+            if n != 0 && items == 0xffffffffffffffff { return false }
+            let j: u64 = 0
+            while j < n {
+                let item = items + j * 48
+                let length = u32_le(tags, item + 28).to_u64()
+                if length != 0 {
+                    let stored = u32_le(tags, item + 24).to_u64()
+                    if stored + length > raw.len() || pixels.len() > 0x40000000 ||
+                        length > 0x11600000 - 2048 - pixels.len() { return false }
+                    if !rm_copy(mut pixels, raw, stored, length) { return false }
+                    rm_put32(mut tags, item + 24, 2048 + pixels.len().to_u32() - length.to_u32())
+                }
+                j += 1
+            }
+        }
+        i += 1
+    }
+    true
+}
+
+// Find the scenario player start and select the first structure section that
+// actually contains ground beneath it. Campaign maps with multiple BSPs do not
+// always begin at reference zero.
+fn rm_start_point(tags: [u8], base: u32) -> (f64, f64, f64) {
+    let count = u32_le(tags, 12).to_u64()
+    let i: u64 = 0
+    while i < count {
+        let entry = 36 + i * 32
+        if tags[entry] == 114 && tags[entry + 1] == 110 &&
+            tags[entry + 2] == 99 && tags[entry + 3] == 115 {
+            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 1456)
+            if root == 0xffffffffffffffff { return (0.0, 0.0, 0.0) }
+            let players = u32_le(tags, root + 852).to_u64()
+            if players == 0 { return (0.0, 0.0, 0.0) }
+            let ptr = rm_offset(tags, base, u32_le(tags, root + 856), players * 52)
+            if ptr == 0xffffffffffffffff { return (0.0, 0.0, 0.0) }
+            return (read_f32(tags, ptr).to_f64(), read_f32(tags, ptr + 4).to_f64(),
+                read_f32(tags, ptr + 8).to_f64())
+        }
+        i += 1
+    }
+    (0.0, 0.0, 0.0)
+}
+
+fn rm_catalog_collision(tags: [u8], structures: [u8]) -> Vec<u8> {
+    let empty = Vec.new<u8>()
+    let none: [u8; 0] = []
+    let size = chupa.halo_banks.bsp_catalog(tags, structures, 2048, mut none)
+    if size == 0 || size > 0x10000000 { return empty }
+    let catalog = Vec.with_capacity<u8>(size)
+    let i: u64 = 0
+    while i < size { catalog.push(0); i += 1 }
+    if chupa.halo_banks.bsp_catalog(tags, structures, 2048,
+        mut catalog.view_of_mut()) != size { return empty }
+    return rm_pick(catalog.view_of())
+}
+
+fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
+                       mut structures: Vec<u8>) -> bool {
+    let count = u32_le(tags, 12).to_u64()
+    let (sx, sy, sz) = rm_start_point(tags, base)
+    let mut_index: u64 = 0
+    let found = false
+    let i: u64 = 0
+    while i < count {
+        let entry = 36 + i * 32
+        if tags[entry] == 114 && tags[entry + 1] == 110 &&
+            tags[entry + 2] == 99 && tags[entry + 3] == 115 {
+            let root = rm_offset(tags, base, u32_le(tags, entry + 20), 1456)
+            if root == 0xffffffffffffffff { return false }
+            let refs_count = u32_le(tags, root + 1444).to_u64()
+            if refs_count == 0 { return false }
+            let refs = rm_offset(tags, base, u32_le(tags, root + 1448), refs_count * 32)
+            if refs == 0xffffffffffffffff { return false }
+            let refs_address = u32_le(tags, root + 1448)
+            let candidate: u64 = 0
+            while candidate < refs_count {
+                let ref = refs + candidate * 32
+                let off = u32_le(tags, ref).to_u64()
+                let size = u32_le(tags, ref + 4).to_u64()
+                if size != 0 && off + size <= raw.len() && size <= 0x10000000 {
+                    structures.clear()
+                    if rm_copy(mut structures, raw, off, size) {
+                        rm_put32(mut tags, ref, 2048)
+                        rm_put32(mut tags, root + 1444, 1)
+                        rm_put32(mut tags, root + 1448, refs_address + candidate.to_u32() * 32)
+                        let collision = rm_catalog_collision(tags.view_of(), structures.view_of())
+                        if collision.len() != 0 {
+                            if !found {
+                                mut_index = candidate
+                                let from = chupa.physics.BspPoint { x: sx, y: sy, z: sz + 1.0 }
+                                let down = chupa.physics.BspPoint { x: 0.0, y: 0.0, z: -1.0 }
+                                let hit = chupa.physics.raycast_valid(collision.view_of(),
+                                    from, down, 500.0)
+                                if hit.ok && hit.hit.hit {
+                                    // Leave the candidate copied and tags pointing at it.
+                                    return true
+                                }
+                            }
+                        }
+                    }
+                }
+                candidate += 1
+            }
+            if refs_count != 0 {
+                let ref = refs + mut_index * 32
+                let off = u32_le(tags, ref).to_u64()
+                let size = u32_le(tags, ref + 4).to_u64()
+                structures.clear()
+                if size == 0 || off + size > raw.len() || !rm_copy(mut structures, raw, off, size) {
+                    return false
+                }
+                rm_put32(mut tags, ref, 2048)
+                rm_put32(mut tags, root + 1444, 1)
+                rm_put32(mut tags, root + 1448, refs_address + mut_index.to_u32() * 32)
+                return true
+            }
+            return false
+        }
+        i += 1
+    }
+    false
+}
+
+fn rm_pick(catalog: [u8]) -> Vec<u8> {
+    let empty = Vec.new<u8>()
+    if catalog.len() < 56 { return empty }
+    let count = u32_le(catalog, 0)
+    if count == 0 || count > 16 { return empty }
+    let bytes = u32_le(catalog, 12).to_u64()
+    let payload = 8 + count.to_u64() * 48
+    if bytes == 0 || payload + bytes > catalog.len() { return empty }
+    let out = Vec.with_capacity<u8>(bytes)
+    let i: u64 = 0
+    while i < bytes { out.push(catalog[payload + i]) ; i += 1 }
+    out
+}
+
+fn load_raw_world_assets(bank: SoundBank, map_path: str) -> RawWorldAssets
+    needs { std.sys.Fs, std.sys.Stdio, chupa.halo_banks.ScnHost } {
+    let empty = RawWorldAssets { geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
+    let raw = bank.data.view_of()
+    let tag_start = bank.tags - 36
+    if bank.tags < 36 || tag_start >= bank.tag_end || bank.tag_end > raw.len() { return empty }
+    let tag_len = bank.tag_end - tag_start
+    let tags = Vec.with_capacity<u8>(tag_len)
+    if !rm_copy(mut tags, raw, tag_start, tag_len) { return empty }
+    let base = if tag_len >= 36 { u32_le(tags, 0) - 36 } else { return empty }
+    let pixels = Vec.with_capacity<u8>(0x40000000)
+    chupa.halo.runtime.debug_mark("pixels", 0)
+    if !rm_pixels(raw, mut tags, base, mut pixels) { return empty }
+    chupa.halo.runtime.debug_mark("pixels_done", pixels.len())
+    let structures = Vec.with_capacity<u8>(0x10000000)
+    if !rm_select_structure(raw, mut tags, base, mut structures) { return empty }
+    chupa.halo.runtime.debug_mark("structures_done", structures.len())
+    let tags_view = tags.view_of()
+    let pixels_view = pixels.view_of()
+    let structures_view = structures.view_of()
+    let none: [u8; 0] = []
+    chupa.halo.runtime.debug_mark("scene_measure", structures_view.len())
+    let scene_size = chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
+        structures_view, 2048, mut none)
+    chupa.halo.runtime.debug_mark("scene_measure_done", scene_size)
+    if scene_size == 0 || scene_size > 0x20000000 { return empty }
+    let geometry = std.Vec.zeroed_u8(scene_size)
+    debug_mark("alloc_done", geometry.len())
+    let written = chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
+        structures_view, 2048, mut geometry.view_of_mut())
+    debug_mark("write_return", written)
+    if written != scene_size { return empty }
+    chupa.halo.runtime.debug_mark("scene_write_done", geometry.len())
+    chupa.halo.runtime.debug_mark("collision_start", 0)
+    let collision = rm_catalog_collision(tags_view, structures_view)
+    chupa.halo.runtime.debug_mark("collision_done", collision.len())
+    if collision.len() == 0 { return empty }
+    let _ = map_path
+    RawWorldAssets { geometry: geometry, collision: collision }
+}

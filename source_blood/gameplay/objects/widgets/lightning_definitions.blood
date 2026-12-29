@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// source/objects/widgets/lightning_definitions.c has no symbols
+// and lightning_definitions.h declares no constants or types. Lightning
+// shape policy lives in lightning.blood.

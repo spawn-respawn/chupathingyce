@@ -1,6 +1,0 @@
-namespace chupa.halo
-
-// Empty by source construction: games/halo/multiplayer/saved films/
-// saved_films.c contains no symbols. Saved-film recording and playback
-// remain host/file boundaries until a non-empty reference implementation
-// exists.

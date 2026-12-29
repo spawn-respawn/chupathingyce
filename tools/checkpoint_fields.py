@@ -27,7 +27,7 @@ WIDTH = {'char': 1, 'byte': 1, 'boolean': 1, 'short': 2, 'word': 2,
 
 
 def layout(provider):
-    obj = f'build/macos/obj/chupa/games/halo/{provider}.o'
+    obj = f'build/macos/obj/chupa/source/{provider}.o'
     command = subprocess.check_output(['ninja', '-t', 'commands', '-s', obj], cwd=ROOT, text=True)
     flags = shlex.split(command)
     # Strip output and dependency options; audit must not change Ninja objects.

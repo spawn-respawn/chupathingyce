@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// source/objects/widgets/cellular_automata.c has no symbols and
+// its header is empty; this module is an intentional no-op correspondence.

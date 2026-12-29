@@ -1,0 +1,42 @@
+namespace chupa.halo
+
+// Stub game-engine policy (port of source/game/game_engine_stub.c).
+// The C engine has no behaviour: every callback is a no-op except
+// initialize_for_new_map and allow_pick_up, which return TRUE. Slot presence
+// matches the 32-entry callback table.
+
+pub const GAME_ENGINE_TYPE_STUB: i32 = 7
+pub const NUMBER_OF_STUB_GAME_ENGINE_CALLBACKS: i32 = 32
+
+pub fn game_engine_stub_name() -> str {
+    "stub"
+}
+
+pub fn game_engine_stub_type() -> i32 {
+    GAME_ENGINE_TYPE_STUB
+}
+
+// Callback slots present in the C stub_engine table; indices follow
+// game_engine.h's callback order.
+pub fn game_engine_stub_callbacks_present() -> [bool; 32] {
+    [
+        true, true, true, true, true, true, true, true,
+        true, true, true, false, false, false, false, true,
+        false, false, false, false, true, true, true, false,
+        false, false, false, false, false, false, false, false,
+    ]
+}
+
+pub fn game_engine_stub_initialize_for_new_map() -> bool { true }
+pub fn game_engine_stub_allow_pick_up() -> bool { true }
+
+test "stub engine identity and callback layout" {
+    assert game_engine_stub_name() == "stub"
+    assert game_engine_stub_type() == GAME_ENGINE_TYPE_STUB
+    assert game_engine_stub_initialize_for_new_map()
+    assert game_engine_stub_allow_pick_up()
+    let present = game_engine_stub_callbacks_present()
+    assert present.len() == 32
+    assert present[0] && present[15] && present[22]
+    assert !present[12] && !present[31]
+}

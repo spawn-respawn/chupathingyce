@@ -48,7 +48,7 @@ class BloodGameLoopTest(unittest.TestCase):
             reference('engine/physics/bsp_query.c', 'bsp', bsp_aliases),
             reference('engine/physics/walker.c', 'walker',
                       ['-Dwalker_step=ref_walker_step']),
-            reference('games/halo/main/preview/encounter.c', 'encounter', [
+            reference('source/main/preview/encounter.c', 'encounter', [
                 *bsp_aliases,
                 '-Dencounter_step=ref_encounter_step',
                 '-Dencounter_blocks=ref_encounter_blocks',
@@ -72,7 +72,7 @@ class BloodGameLoopTest(unittest.TestCase):
         subprocess.run([self.cc, '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
                         '-DCHUPA_BLOOD_PHYSICS', '-DCHUPA_BLOOD_SIMULATION',
                         '-Iengine', 'tools/tests/encounter.c',
-                        'games/halo/main/preview/encounter.c',
+                        'source/main/preview/encounter.c',
                         'engine/physics/bsp_query.c', str(ARCHIVE), '-lm',
                         '-o', str(binary)], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(binary)], input=bytes(test_bsp_motion.ramp(0)),

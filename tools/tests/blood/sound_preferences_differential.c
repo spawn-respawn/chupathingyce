@@ -17,7 +17,7 @@
 #error "sound_preferences differential targets the compiled HALO_CUSTOM_EDITION configuration"
 #endif
 #include "sound_preferences.h"
-#include "../../../games/halo_blood/sound/sound_preferences_abi.h"
+#include "../../../source_blood/sound/sound_preferences_abi.h"
 
 #undef memset
 #undef memcpy

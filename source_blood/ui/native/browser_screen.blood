@@ -1,0 +1,127 @@
+namespace chupa.halo
+
+// Online Games screen view policy (port of
+// port/linux/game/browser_screen.c): the four view tabs, view cycling,
+// key lookup, screen filters and campaign level names. Network game lists,
+// map files/families, join/retry/download flows, input and rendering stay
+// host adapter boundaries.
+
+pub const BROWSER_VIEW_ALL: i16 = 0
+pub const BROWSER_VIEW_PUBLIC: i16 = 1
+pub const BROWSER_VIEW_CHUPATHINGY: i16 = 2
+pub const BROWSER_VIEW_OPENCE: i16 = 3
+pub const BROWSER_NUMBER_OF_VIEWS: i16 = 4
+
+pub const BROWSER_VIEW_NAMES: [str; 4] = [
+    "ALL", "CHUPATHINGY + PUBLIC", "CHUPATHINGY", "LEGACY",
+]
+pub const BROWSER_VIEW_KEYS: [str; 4] = [
+    "all", "public", "chupathingy", "opence",
+]
+
+pub const BROWSER_CAMPAIGN_NAMES: [str; 10] = [
+    "The Pillar of Autumn", "Halo", "The Truth and Reconciliation",
+    "The Silent Cartographer", "Assault on the Control Room",
+    "343 Guilty Spark", "The Library", "Two Betrayals", "Keyes", "The Maw",
+]
+
+@derive(Copy)
+pub struct BrowserGameFlags {
+    opence_server: bool,
+    chupathingy_hosted: bool,
+}
+
+pub fn browser_view_clamped(view: i16) -> i16 {
+    let mut_view = view
+    if mut_view < 0 { mut_view = 0 }
+    if mut_view >= BROWSER_NUMBER_OF_VIEWS {
+        mut_view = BROWSER_NUMBER_OF_VIEWS - 1
+    }
+    mut_view
+}
+
+pub fn browser_view_name(view: i16) -> str {
+    BROWSER_VIEW_NAMES[browser_view_clamped(view).to_u64()]
+}
+
+pub fn browser_view_key(view: i16) -> str {
+    BROWSER_VIEW_KEYS[browser_view_clamped(view).to_u64()]
+}
+
+pub fn browser_view_cycle(view: i16, step: i16) -> i16 {
+    ((browser_view_clamped(view).to_i32() + step.to_i32() +
+        BROWSER_NUMBER_OF_VIEWS.to_i32()) %
+        BROWSER_NUMBER_OF_VIEWS.to_i32()).to_i16()
+}
+
+pub fn browser_view_from_key(key: str) -> i16 {
+    let index: u64 = 0
+    while index < BROWSER_VIEW_KEYS.len() {
+        let candidate = BROWSER_VIEW_KEYS[index]
+        let mut_same = candidate.len() == key.len()
+        let mut_at: u64 = 0
+        while mut_same && mut_at < key.len() {
+            if candidate.byte(mut_at) != key.byte(mut_at) { mut_same = false }
+            mut_at += 1
+        }
+        if mut_same { return index.to_i16() }
+        index += 1
+    }
+    BROWSER_VIEW_ALL
+}
+
+// View filters: ALL shows every game; PUBLIC excludes OpenCE dedicated
+// servers; CHUPATHINGY shows Chupathingy-hosted games and non-legacy ones;
+// LEGACY shows OpenCE servers alone.
+pub fn browser_view_game_visible(view: i16, flags: BrowserGameFlags)
+    -> bool {
+    let view_kind = browser_view_clamped(view)
+    if view_kind == BROWSER_VIEW_ALL { true }
+    else if view_kind == BROWSER_VIEW_PUBLIC { !flags.opence_server }
+    else if view_kind == BROWSER_VIEW_CHUPATHINGY {
+        !flags.opence_server || flags.chupathingy_hosted
+    } else {
+        flags.opence_server
+    }
+}
+
+pub fn browser_view_allows_legacy(view: i16) -> bool {
+    let view_kind = browser_view_clamped(view)
+    view_kind == BROWSER_VIEW_ALL || view_kind == BROWSER_VIEW_OPENCE
+}
+
+pub fn browser_campaign_name(level_index: i32) -> str {
+    if level_index < 0 || level_index >= 10 { "" }
+    else { BROWSER_CAMPAIGN_NAMES[level_index.to_u64()] }
+}
+
+test "browser screen views and filters" {
+    assert BROWSER_VIEW_NAMES.len() == 4
+    assert browser_view_name(-1) == "ALL"
+    assert browser_view_name(99) == "LEGACY"
+    assert browser_view_key(BROWSER_VIEW_CHUPATHINGY) == "chupathingy"
+    assert browser_view_cycle(BROWSER_VIEW_OPENCE, 1) == BROWSER_VIEW_ALL
+    assert browser_view_cycle(BROWSER_VIEW_ALL, -1) ==
+        BROWSER_VIEW_OPENCE
+    assert browser_view_from_key("public") == BROWSER_VIEW_PUBLIC
+    assert browser_view_from_key("unknown") == BROWSER_VIEW_ALL
+    let open_ce = BrowserGameFlags {
+        opence_server: true, chupathingy_hosted: false,
+    }
+    let chupa = BrowserGameFlags {
+        opence_server: false, chupathingy_hosted: true,
+    }
+    assert browser_view_game_visible(BROWSER_VIEW_ALL, open_ce)
+    assert !browser_view_game_visible(BROWSER_VIEW_PUBLIC, open_ce)
+    assert browser_view_game_visible(BROWSER_VIEW_PUBLIC, chupa)
+    assert browser_view_game_visible(BROWSER_VIEW_CHUPATHINGY, chupa)
+    assert !browser_view_game_visible(BROWSER_VIEW_CHUPATHINGY, open_ce)
+    assert browser_view_game_visible(BROWSER_VIEW_OPENCE, open_ce)
+    assert !browser_view_game_visible(BROWSER_VIEW_OPENCE, chupa)
+    assert browser_view_allows_legacy(BROWSER_VIEW_ALL)
+    assert !browser_view_allows_legacy(BROWSER_VIEW_PUBLIC)
+    assert browser_view_allows_legacy(BROWSER_VIEW_OPENCE)
+    assert browser_campaign_name(0) == "The Pillar of Autumn"
+    assert browser_campaign_name(9) == "The Maw"
+    assert browser_campaign_name(10) == ""
+}

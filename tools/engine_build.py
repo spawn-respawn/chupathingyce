@@ -85,7 +85,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         description="ENGINE AR $out",
     )
 
-    banks = Path("games/halo/assets/media/v5")
+    banks = Path("source_blood/assets/media/v5")
     blood_archives = []
     blood_headers = []
     if with_blood:
@@ -116,7 +116,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                 implicit=[Path("tools/blood_build.py"), Path("workspace.blood")])
         blood_headers = [header]
         # Halo game policy is a separate consumer archive, never engine inputs.
-        multiplayer = Path("games/halo/multiplayer")
+        multiplayer = Path("source/game")
         if (multiplayer / "package.blood").is_file():
             package_archive(n, name="chupa.game_engine", package=multiplayer,
                             output=output / "libchupa_halo_blood.a",
@@ -126,7 +126,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         if (banks / "package.blood").is_file():
             n.rule(name="blood_shell", command="$python tools/blood_build.py combined $out $in",
                    description="BLOOD shell $out", pool="console")
-            shell_sources = sorted(p for folder in (banks, Path("games/halo_chupa"))
+            shell_sources = sorted(p for folder in (banks, Path("source_blood/halo_chupa"))
                                    for p in folder.glob("*.blood") if p.is_file())
             # The shell stages one combined package, so the engine facade's
             # generated ABI wrappers must not duplicate the subpackage exports.
@@ -179,7 +179,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
             n.build(outputs=build_dir / "chupa-import", rule="chupa_import_cc", inputs=inputs,
                     variables={"import_flags": "-DCHUPA_BLOOD_IMPORT -mmacosx-version-min=15.0" if with_blood else ""})
             n.build(outputs="chupa-import", rule="phony", inputs=build_dir / "chupa-import")
-    if Path("games/halo/main/preview/main.c").is_file():
+    if Path("source/main/preview/main.c").is_file():
         if sys.platform == "darwin":
             for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
                 if (prefix / "include/SDL3/SDL.h").is_file():
@@ -211,8 +211,8 @@ def generate_world_build(n, build_dir, archive, blood_archives=()):
     # Strict host entry point: no LP64 game units, shell, tags, SDL or renderer.
     # Share only the portable catalog and SHA objects with the query probe.
     native = [output / "world_catalog.o", output / "content_sha256.o"]
-    for source in ("tools/native_world/native_main.c", "games/halo/assets/media/media_catalog.c",
-                   "games/halo/assets/media/modern_media.c", "games/halo/main/preview/encounter.c",
+    for source in ("tools/native_world/native_main.c", "port/linux/game/media_catalog.c",
+                   "port/linux/game/modern_media.c", "source/main/preview/encounter.c",
                    "engine/platform/glb.c", "engine/platform/glb_motion.c"):
         obj = output / Path(source).with_suffix(".o").name
         includes = "-Iport/third_party/stb" if source.endswith("/glb.c") else ""
@@ -282,14 +282,14 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
     bindings = output / 'halo_bindings.c'
     n.rule(name='halo_bindings', command='$python $in $out', description='HALO CONTROLS $out')
     n.build(outputs=bindings, rule='halo_bindings', inputs=['tools/halo_bindings.py',
-            'port/linux/src/xinput_sdl.c', 'port/linux/src/port_config.c', 'games/halo/ui/native/menu_functions.c'])
+            'port/linux/src/xinput_sdl.c', 'port/linux/src/port_config.c', 'port/linux/game/menu_functions.c'])
     n.build(outputs=output / 'halo_bindings.o', rule='preview_cc', inputs=bindings,
             variables={'preview_flags': '-Iport/linux/src'})
     objects.append(output / 'halo_bindings.o')
     objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o',
                                                                     'media_catalog.o', 'modern_media.o'))
-    sources.extend(["games/halo/main/preview/world.c", "games/halo/main/preview/encounter.c",
-                    "games/halo/main/preview/controls.c", "games/halo/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
+    sources.extend(["source/main/preview/world.c", "source/main/preview/encounter.c",
+                    "source/main/preview/controls.c", "source/main/preview/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
@@ -309,8 +309,8 @@ def generate_preview_build(n, build_dir, archive, launcher, prefix, vulkan=False
         objects.append(obj)
     from .version import commit, version
     watermark = shlex.quote(f'-DCHUPA_BUILD="{version()} ({commit()[:7]})"')
-    frontend = output / "games/halo/main/preview/main.o"
-    n.build(outputs=frontend, rule="preview_cc", inputs="games/halo/main/preview/main.c",
+    frontend = output / "source/main/preview/main.o"
+    n.build(outputs=frontend, rule="preview_cc", inputs="source/main/preview/main.c",
             variables={"preview_flags": f"-Iport/third_party/stb {watermark}"})
     app = build_dir / "chupa-preview"
     n.build(outputs=app, rule="preview_link", inputs=[frontend, *objects, archive])

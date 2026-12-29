@@ -1,0 +1,446 @@
+namespace chupa.halo
+
+// Tactical map-anchor policy (port of
+// source/features/bots/map_anchors.c and map_anchors.h). Scenario tag
+// blocks, walkable-surface projection, logging and the JSON dump file stay
+// adapter boundaries; this module owns anchor collection, finite filtering,
+// placement updates, team-base lookup, display names and JSON escaping.
+
+pub const MAP_ANCHORS_MAXIMUM: u32 = 512
+pub const MAP_ANCHORS_PLACED_PER_TICK: i32 = 16
+pub const MAP_ANCHORS_GROUND_DEPTH: f32 = 3.0
+pub const MAP_ANCHORS_NONE: i32 = -1
+pub const MAP_ANCHORS_NO_POLYGON: u32 = 0xffffffff
+
+pub const MAP_ANCHOR_STARTING_LOCATION: i16 = 0
+pub const MAP_ANCHOR_NETGAME_FLAG: i16 = 1
+pub const MAP_ANCHOR_NETGAME_EQUIPMENT: i16 = 2
+
+pub const MAP_ANCHOR_FLAG_CTF_FLAG: i16 = 0
+pub const MAP_ANCHOR_FLAG_CTF_VEHICLE: i16 = 1
+pub const MAP_ANCHOR_FLAG_ODDBALL_BALL_SPAWN: i16 = 2
+pub const MAP_ANCHOR_FLAG_RACE_TRACK: i16 = 3
+pub const MAP_ANCHOR_FLAG_RACE_VEHICLE: i16 = 4
+pub const MAP_ANCHOR_FLAG_VEGAS_BANK: i16 = 5
+pub const MAP_ANCHOR_FLAG_TELEPORTER_SOURCE: i16 = 6
+pub const MAP_ANCHOR_FLAG_TELEPORTER_TARGET: i16 = 7
+pub const MAP_ANCHOR_FLAG_HILL: i16 = 8
+
+@repr(C) @derive(Copy)
+pub struct MapAnchor {
+    kind: i16,
+    type: i16,
+    team_index: i16,
+    spawn_time: i16,
+    game_types: [i16; 4],
+    position: [f32; 3],
+    facing: f32,
+    tag_index: i32,
+    polygon: u32,
+    component: u32,
+    ground: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct MapAnchorStart {
+    team_index: i16,
+    game_types: [i16; 4],
+    position: [f32; 3],
+    facing: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapAnchorFlag {
+    flag_type: i16,
+    team_index: i16,
+    position: [f32; 3],
+    facing: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapAnchorEquipment {
+    team_index: i16,
+    spawn_time: i16,
+    game_type: [i16; 4],
+    position: [f32; 3],
+    facing: f32,
+    item_collection_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct MapAnchorPlacement {
+    found: bool,
+    polygon: u32,
+    component: u32,
+    ground: [f32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct MapAnchorBaseResult {
+    found: bool,
+    position: [f32; 3],
+}
+
+fn map_anchor_empty() -> MapAnchor {
+    MapAnchor {
+        kind: 0, type: MAP_ANCHORS_NONE.to_i16(), team_index: 0,
+        spawn_time: 0, game_types: [0, 0, 0, 0],
+        position: [0.0, 0.0, 0.0], facing: 0.0,
+        tag_index: MAP_ANCHORS_NONE, polygon: MAP_ANCHORS_NO_POLYGON,
+        component: MAP_ANCHORS_NO_POLYGON, ground: [0.0, 0.0, 0.0],
+    }
+}
+
+pub fn map_anchor_valid_point(position: [f32; 3]) -> bool {
+    position[0].is_finite() && position[1].is_finite() &&
+        position[2].is_finite()
+}
+
+pub fn map_anchors_team_base(flags: [MapAnchorFlag], team_index: i32)
+    -> MapAnchorBaseResult {
+    let result = MapAnchorBaseResult {
+        found: false, position: [0.0, 0.0, 0.0],
+    }
+    if team_index < 0 { return result }
+    let index: u64 = 0
+    while index < flags.len() {
+        let flag = flags[index]
+        if flag.flag_type.to_i32() == MAP_ANCHOR_FLAG_CTF_FLAG.to_i32() &&
+            flag.team_index.to_i32() == team_index &&
+            map_anchor_valid_point(flag.position) {
+            return MapAnchorBaseResult { found: true, position: flag.position }
+        }
+        index += 1
+    }
+    result
+}
+
+// map_anchors_add: invalid positions are dropped; a full table keeps the
+// earlier anchors and returns the unchanged count.
+pub fn map_anchors_add(mut anchors: [MapAnchor], count: i32,
+                       anchor: MapAnchor) -> i32 {
+    if !map_anchor_valid_point(anchor.position) { return count }
+    if count < 0 || count.to_u32() >= MAP_ANCHORS_MAXIMUM ||
+        count.to_u64() >= anchors.len() {
+        return count
+    }
+    let stored = MapAnchor {
+        kind: anchor.kind, type: anchor.type, team_index: anchor.team_index,
+        spawn_time: anchor.spawn_time, game_types: anchor.game_types,
+        position: anchor.position, facing: anchor.facing,
+        tag_index: anchor.tag_index,
+        polygon: MAP_ANCHORS_NO_POLYGON,
+        component: MAP_ANCHORS_NO_POLYGON, ground: [0.0, 0.0, 0.0],
+    }
+    anchors[count.to_u64()] = stored
+    count + 1
+}
+
+// map_anchors_collect over scenario blocks in players, netgame flags and
+// equipment order.
+pub fn map_anchors_collect(starts: [MapAnchorStart],
+                           flags: [MapAnchorFlag],
+                           equipment: [MapAnchorEquipment],
+                           mut anchors: [MapAnchor]) -> i32 {
+    let mut_count: i32 = 0
+    let index: u64 = 0
+    while index < starts.len() {
+        let start = starts[index]
+        let anchor = MapAnchor {
+            kind: MAP_ANCHOR_STARTING_LOCATION,
+            type: MAP_ANCHORS_NONE.to_i16(),
+            team_index: start.team_index,
+            spawn_time: 0,
+            game_types: start.game_types,
+            position: start.position,
+            facing: start.facing,
+            tag_index: MAP_ANCHORS_NONE,
+            polygon: MAP_ANCHORS_NO_POLYGON,
+            component: MAP_ANCHORS_NO_POLYGON,
+            ground: [0.0, 0.0, 0.0],
+        }
+        mut_count = map_anchors_add(mut anchors, mut_count, anchor)
+        index += 1
+    }
+    index = 0
+    while index < flags.len() {
+        let flag = flags[index]
+        let anchor = MapAnchor {
+            kind: MAP_ANCHOR_NETGAME_FLAG,
+            type: flag.flag_type,
+            team_index: flag.team_index,
+            spawn_time: 0,
+            game_types: [0, 0, 0, 0],
+            position: flag.position,
+            facing: flag.facing,
+            tag_index: MAP_ANCHORS_NONE,
+            polygon: MAP_ANCHORS_NO_POLYGON,
+            component: MAP_ANCHORS_NO_POLYGON,
+            ground: [0.0, 0.0, 0.0],
+        }
+        mut_count = map_anchors_add(mut anchors, mut_count, anchor)
+        index += 1
+    }
+    index = 0
+    while index < equipment.len() {
+        let item = equipment[index]
+        let anchor = MapAnchor {
+            kind: MAP_ANCHOR_NETGAME_EQUIPMENT,
+            type: MAP_ANCHORS_NONE.to_i16(),
+            team_index: item.team_index,
+            spawn_time: item.spawn_time,
+            game_types: item.game_type,
+            position: item.position,
+            facing: item.facing,
+            tag_index: item.item_collection_index,
+            polygon: MAP_ANCHORS_NO_POLYGON,
+            component: MAP_ANCHORS_NO_POLYGON,
+            ground: [0.0, 0.0, 0.0],
+        }
+        mut_count = map_anchors_add(mut anchors, mut_count, anchor)
+        index += 1
+    }
+    mut_count
+}
+
+// Placement pass matching map_anchors_update's 16-per-tick budget; the
+// adapter supplies one projection result per already-collected anchor.
+pub fn map_anchors_place_batch(mut anchors: [MapAnchor], placed_start: i32,
+                               count: i32, budget: i32,
+                               projections: [MapAnchorPlacement]) -> i32 {
+    if placed_start < 0 || count < 0 || count.to_u32() > MAP_ANCHORS_MAXIMUM ||
+        placed_start > count { return placed_start }
+    let mut_placed = placed_start
+    let mut_budget = 0
+    while mut_budget < budget && mut_placed < count &&
+        mut_placed.to_u64() < anchors.len() {
+        let at = mut_placed.to_u64()
+        if at < projections.len() {
+            let projection = projections[at]
+            anchors[at].polygon = if projection.found {
+                projection.polygon
+            } else {
+                MAP_ANCHORS_NO_POLYGON
+            }
+            anchors[at].component = if projection.found {
+                projection.component
+            } else {
+                MAP_ANCHORS_NO_POLYGON
+            }
+            anchors[at].ground = projection.ground
+        } else {
+            anchors[at].polygon = MAP_ANCHORS_NO_POLYGON
+            anchors[at].component = MAP_ANCHORS_NO_POLYGON
+        }
+        mut_placed += 1
+        mut_budget += 1
+    }
+    mut_placed
+}
+
+pub fn map_anchor_flag_name(flag_type: i32) -> [u8] {
+    match flag_type {
+        0 => b"ctf_flag",
+        1 => b"ctf_vehicle",
+        2 => b"oddball_ball_spawn",
+        3 => b"race_track",
+        4 => b"race_vehicle",
+        5 => b"vegas_bank",
+        6 => b"teleporter_source",
+        7 => b"teleporter_target",
+        8 => b"hill",
+        _ => b"netgame_flag",
+    }
+}
+
+pub fn map_anchor_kind_name(anchor: MapAnchor) -> [u8] {
+    if anchor.kind == MAP_ANCHOR_STARTING_LOCATION {
+        b"starting_location"
+    } else if anchor.kind == MAP_ANCHOR_NETGAME_EQUIPMENT {
+        b"equipment"
+    } else if anchor.type >= 0 && anchor.type <= MAP_ANCHOR_FLAG_HILL {
+        map_anchor_flag_name(anchor.type.to_i32())
+    } else {
+        b"netgame_flag"
+    }
+}
+
+fn map_anchor_hex_digit(value: u8) -> u8 {
+    if value < 10 { 48 + value } else { 87 + value }
+}
+
+// map_anchors_write_json_string body without the surrounding quotes: escapes
+// quote/backslash, and writes bytes below 0x20 or >= 0x7f as \u00xx.
+pub fn map_anchor_json_escape(text: [u8], mut out: [u8]) -> i32 {
+    let written: u64 = 0
+    let index: u64 = 0
+    while index < text.len() && index < 256 && text[index] != 0 {
+        let byte = text[index]
+        if byte == 34 || byte == 92 { // '"' or '\'
+            if written + 2 > out.len() { return -1 }
+            out[written] = 92
+            out[written + 1] = byte
+            written += 2
+        } else if byte < 0x20 || byte >= 0x7f {
+            if written + 6 > out.len() { return -1 }
+            out[written] = 92
+            out[written + 1] = 117 // 'u'
+            out[written + 2] = 48
+            out[written + 3] = 48
+            out[written + 4] = map_anchor_hex_digit(byte >> 4)
+            out[written + 5] = map_anchor_hex_digit(byte & 15)
+            written += 6
+        } else {
+            if written + 1 > out.len() { return -1 }
+            out[written] = byte
+            written += 1
+        }
+        index += 1
+    }
+    written.to_i32()
+}
+
+// A new resource revision (or no collection yet) re-runs map_anchors_collect.
+pub fn map_anchors_needs_collect(collected: bool,
+                                 collected_revision: u64,
+                                 resource_revision: u64) -> bool {
+    !collected || collected_revision != resource_revision
+}
+
+// map_anchors_report's summary count: anchors on walkable polygons.
+pub fn map_anchors_walkable_count(anchors: [MapAnchor], count: i32) -> i32 {
+    let placed: i32 = 0
+    let limit = if count < 0 { 0 }
+        else if count.to_u64() > anchors.len() { anchors.len().to_i32() }
+        else { count }
+    let index: i32 = 0
+    while index < limit {
+        if anchors[index.to_u64()].polygon != MAP_ANCHORS_NO_POLYGON {
+            placed += 1
+        }
+        index += 1
+    }
+    placed
+}
+
+// map_anchors_update reports once every collected anchor has been placed.
+pub fn map_anchors_report_due(reported: bool, placed: i32,
+                              count: i32) -> bool {
+    !reported && placed == count
+}
+
+// Diagnostic filename must be non-empty, under 512 bytes and end in .json.
+pub fn map_anchors_dump_path_valid(path: [u8]) -> bool {
+    let length = path.len()
+    if length == 0 || length >= 512 || length < 5 { return false }
+    path[length - 5] == 46 && path[length - 4] == 106 &&
+        path[length - 3] == 115 && path[length - 2] == 111 &&
+        path[length - 1] == 110
+}
+
+test "map anchors collect, filter, place and resolve team base" {
+    let starts: [MapAnchorStart; 2] = [
+        MapAnchorStart {
+            team_index: 0, game_types: [1, 2, 3, 4],
+            position: [1.0, 2.0, 3.0], facing: 0.5,
+        },
+        MapAnchorStart {
+            team_index: 1, game_types: [0, 0, 0, 0],
+            position: [std.f32.from_bits(0x7fc00000), 0.0, 0.0], facing: 0.0,
+        },
+    ]
+    let flags: [MapAnchorFlag; 2] = [
+        MapAnchorFlag {
+            flag_type: MAP_ANCHOR_FLAG_CTF_FLAG, team_index: 0,
+            position: [10.0, 0.0, 5.0], facing: 0.0,
+        },
+        MapAnchorFlag {
+            flag_type: MAP_ANCHOR_FLAG_CTF_FLAG, team_index: 1,
+            position: [90.0, 0.0, 5.0], facing: 0.0,
+        },
+    ]
+    let equipment: [MapAnchorEquipment; 1] = [MapAnchorEquipment {
+        team_index: -1, spawn_time: 15, game_type: [1, 1, 1, 1],
+        position: [20.0, 4.0, 5.0], facing: 1.0, item_collection_index: 77,
+    }]
+    let anchors: [MapAnchor; 512] = [map_anchor_empty(); 512]
+    let count = map_anchors_collect(starts, flags, equipment, mut anchors)
+    assert count == 4 // one start dropped for non-finite position
+    assert anchors[0].kind == MAP_ANCHOR_STARTING_LOCATION
+    assert anchors[0].position[0] == 1.0 && anchors[0].facing == 0.5
+    assert anchors[0].game_types[0] == 1 && anchors[0].tag_index == -1
+    assert anchors[1].kind == MAP_ANCHOR_NETGAME_FLAG &&
+        anchors[1].type == MAP_ANCHOR_FLAG_CTF_FLAG
+    assert anchors[3].kind == MAP_ANCHOR_NETGAME_EQUIPMENT
+    assert anchors[3].spawn_time == 15 && anchors[3].tag_index == 77
+    assert anchors[3].polygon == MAP_ANCHORS_NO_POLYGON
+    let base = map_anchors_team_base(flags, 1)
+    assert base.found && base.position[0] == 90.0
+    assert !map_anchors_team_base(flags, 2).found
+    assert map_anchor_kind_name(anchors[0]) == b"starting_location"
+    assert map_anchor_kind_name(anchors[1]) == b"ctf_flag"
+    assert map_anchor_kind_name(anchors[3]) == b"equipment"
+    let unknown = MapAnchor {
+        kind: MAP_ANCHOR_NETGAME_FLAG, type: 99,
+        team_index: 0, spawn_time: 0, game_types: [0; 4],
+        position: [0.0, 0.0, 0.0], facing: 0.0,
+        tag_index: -1, polygon: 0, component: 0, ground: [0.0, 0.0, 0.0],
+    }
+    assert map_anchor_kind_name(unknown) == b"netgame_flag"
+    let projections: [MapAnchorPlacement; 4] = [
+        MapAnchorPlacement { found: true, polygon: 3, component: 1, ground: [1.0, 2.0, 3.0] },
+        MapAnchorPlacement { found: false, polygon: 0, component: 0, ground: [0.0, 0.0, 0.0] },
+        MapAnchorPlacement { found: true, polygon: 5, component: 2, ground: [10.0, 0.0, 5.0] },
+        MapAnchorPlacement { found: false, polygon: 0, component: 0, ground: [0.0, 0.0, 0.0] },
+    ]
+    let placed = map_anchors_place_batch(mut anchors, 0, count, 16, projections)
+    assert placed == 4
+    assert anchors[0].polygon == 3 && anchors[0].component == 1
+    assert anchors[1].polygon == MAP_ANCHORS_NO_POLYGON
+    assert anchors[2].polygon == 5 && anchors[2].component == 2
+    assert map_anchors_place_batch(mut anchors, 0, count, 1, projections) == 1
+    assert map_anchors_place_batch(mut anchors, 4, count, 16, projections) == 4
+}
+
+test "map anchor json escaping and dump name validation" {
+    let text = b"a\"b\\c\n\x7f"
+    let out: [u8; 64] = [0; 64]
+    let length = map_anchor_json_escape(text, mut out)
+    assert length > 0
+    assert out[0] == 97 && out[1] == 92 && out[2] == 34
+    assert out[3] == 98 && out[4] == 92 && out[5] == 92 && out[6] == 99
+    assert out[7] == 92 && out[8] == 117 && out[9] == 48 && out[10] == 48 &&
+        out[11] == 48 && out[12] == 97
+    assert out[13] == 92 && out[14] == 117 && out[15] == 48 && out[16] == 48 &&
+        out[17] == 55 && out[18] == 102
+    assert length == 19
+    let small: [u8; 2] = [0; 2]
+    assert map_anchor_json_escape(b"abc", mut small) == -1
+    assert map_anchors_dump_path_valid(b"anchors.json")
+    assert !map_anchors_dump_path_valid(b"anchors.map")
+    assert map_anchors_dump_path_valid(b"a.json")
+    assert !map_anchors_dump_path_valid(b"json")
+    let empty: [u8; 0] = []
+    assert !map_anchors_dump_path_valid(empty)
+}
+
+test "map anchor update collection and report policy" {
+    assert map_anchors_needs_collect(false, 0, 7)
+    assert !map_anchors_needs_collect(true, 7, 7)
+    assert map_anchors_needs_collect(true, 6, 7)
+    let anchors: [MapAnchor; 2] = [
+        MapAnchor {
+            kind: MAP_ANCHOR_STARTING_LOCATION, type: -1, team_index: 0,
+            spawn_time: 0, game_types: [0; 4], position: [0.0, 0.0, 0.0],
+            facing: 0.0, tag_index: -1, polygon: 4, component: 1,
+            ground: [0.0, 0.0, 0.0],
+        },
+        map_anchor_empty(),
+    ]
+    assert map_anchors_walkable_count(anchors, 2) == 1
+    assert map_anchors_walkable_count(anchors, 0) == 0
+    assert map_anchors_walkable_count(anchors, -1) == 0
+    assert map_anchors_report_due(false, 2, 2)
+    assert !map_anchors_report_due(true, 2, 2)
+    assert !map_anchors_report_due(false, 1, 2)
+}

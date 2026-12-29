@@ -2,7 +2,7 @@
 #define CHUPA_WORLD_CHECKPOINT_H
 
 #include "object_store.h"
-#include "../../../games/halo/gameplay/devices/device_group_store.h"
+#include "../../../source/devices/device_group_store.h"
 #include "../../../engine/state/registry.h"
 
 /* Native pilot, deliberately separate from the fixed legacy image. Initialize

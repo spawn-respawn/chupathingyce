@@ -1,0 +1,3239 @@
+namespace chupa.halo
+
+// DirectSound Xbox platform policy (port of
+// source/sound/sound_dsound_xbox.c and sound_dsound.h). DirectSound
+// devices, stream handles, mixbin calls, deferred commits, callbacks,
+// tag-cache pointers and hardware voice status are explicit host adapter
+// boundaries. This module owns gain/volume/frequency/angle conversion,
+// wave-format and mixbin selection, I3DL2 source/listener properties,
+// deferred-setting update gates, packet chunking, channel/voice remapping and
+// the pause/callback/queue state rules.
+
+pub const SOUND_DSOUND_NUMBER_OF_SOUND_SAMPLE_RATES: u32 = 2
+pub const SOUND_DSOUND_MAXIMUM_SOUND_CHANNELS: u32 = 256
+pub const SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES: u32 = 8
+pub const SOUND_DSOUND_MAXIMUM_SOUND_PACKETS: u32 = 4
+pub const SOUND_DSOUND_MAXIMUM_SOUND_PACKET_SIZE: i32 = 8192
+pub const SOUND_DSOUND_MAXIMUM_COMPRESSED_SOUND_PACKET_SIZE: i32 = 2304
+pub const SOUND_DSOUND_COMPRESSED_BLOCK_SIZE: i32 = 36
+pub const SOUND_DSOUND_COMPRESSED_SAMPLES_PER_BLOCK: i32 = 64
+pub const SOUND_DSOUND_MAXIMUM_MIXBINS: u32 = 8
+
+pub const SOUND_DSOUND_SAMPLE_RATES: [u32; 2] = [22050, 44100]
+
+pub const SOUND_DSOUND_DSBVOLUME_MIN: i32 = -10000
+pub const SOUND_DSOUND_DSBVOLUME_MAX: i32 = 0
+pub const SOUND_DSOUND_DSBFREQUENCY_MIN: i32 = 188
+pub const SOUND_DSOUND_DSBFREQUENCY_MAX: i32 = 191983
+pub const SOUND_DSOUND_RADIANS_TO_DEGREES: f32 = 57.29578
+pub const SOUND_DSOUND_DIRECT_PATH_GAIN: f32 = 0.25
+pub const SOUND_DSOUND_DISTANCE_FACTOR: f32 = 3.048
+pub const SOUND_DSOUND_ROLLOFF_FACTOR: f32 = 1.0
+pub const SOUND_DSOUND_PAUSE_FADE_STEP: f32 = 0.15
+pub const SOUND_DSOUND_POSITION_EPSILON: f32 = 0.05
+pub const SOUND_DSOUND_VELOCITY_EPSILON: f32 = 0.01
+pub const SOUND_DSOUND_GAIN_EPSILON: f32 = 0.001
+pub const SOUND_DSOUND_OCCLUSION_EPSILON: f32 = 0.001
+pub const SOUND_DSOUND_CONE_ANGLE_EPSILON: f32 = 0.034906585
+
+pub const SOUND_DSOUND_CHANNEL_STATE_IDLE: i16 = 0
+pub const SOUND_DSOUND_CHANNEL_STATE_PLAYING: i16 = 1
+pub const SOUND_DSOUND_CHANNEL_STATE_QUEUED: i16 = 2
+
+pub const SOUND_DSOUND_CHANNEL_FLAG_3D: i16 = 1
+pub const SOUND_DSOUND_CHANNEL_FLAG_STEREO: i16 = 2
+pub const SOUND_DSOUND_CHANNEL_FLAG_44K: i16 = 4
+pub const SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED: i16 = 8
+
+pub const SOUND_DSOUND_WAVE_FORMAT_PCM: u16 = 1
+pub const SOUND_DSOUND_WAVE_FORMAT_XBOX_ADPCM: u16 = 0x69
+
+pub const SOUND_DSOUND_DSMIXBIN_FRONT_LEFT: u32 = 0x00000001
+pub const SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT: u32 = 0x00000002
+pub const SOUND_DSOUND_DSMIXBIN_FRONT_CENTER: u32 = 0x00000004
+pub const SOUND_DSOUND_DSMIXBIN_BACK_LEFT: u32 = 0x00000010
+pub const SOUND_DSOUND_DSMIXBIN_BACK_RIGHT: u32 = 0x00000020
+pub const SOUND_DSOUND_DSMIXBIN_FXSEND_0: u32 = 0x00000800
+pub const SOUND_DSOUND_DSMIXBIN_FXSEND_1: u32 = 0x00001000
+
+pub const SOUND_DSOUND_XMEDIAPACKET_STATUS_SUCCESS: u32 = 0x00000000
+pub const SOUND_DSOUND_XMEDIAPACKET_STATUS_PENDING: u32 = 0x8000000a
+pub const SOUND_DSOUND_XMEDIAPACKET_STATUS_FLUSHED: u32 = 0x80004004
+pub const SOUND_DSOUND_XMEDIAPACKET_STATUS_FAILURE: u32 = 0x80004005
+pub const SOUND_DSOUND_XMO_STATUSF_ACCEPT_INPUT_DATA: u32 = 0x00000001
+
+pub const SOUND_DSOUND_CALLBACK_ACTION_COMPLETE: i16 = 0
+pub const SOUND_DSOUND_CALLBACK_ACTION_FAILURE: i16 = 1
+pub const SOUND_DSOUND_CALLBACK_ACTION_PENDING: i16 = 2
+pub const SOUND_DSOUND_CALLBACK_ACTION_UNDEFINED: i16 = 3
+
+pub const SOUND_DSOUND_DS_OK: u32 = 0x00000000
+pub const SOUND_DSOUND_DSERR_GENERIC: u32 = 0x80004005
+pub const SOUND_DSOUND_DSERR_UNSUPPORTED: u32 = 0x80004001
+pub const SOUND_DSOUND_DSERR_OUTOFMEMORY: u32 = 0x8007000e
+pub const SOUND_DSOUND_DSERR_NOAGGREGATION: u32 = 0x80040110
+pub const SOUND_DSOUND_DSERR_CONTROLUNAVAIL: u32 = 0x8878001e
+pub const SOUND_DSOUND_DSERR_INVALIDCALL: u32 = 0x88780032
+pub const SOUND_DSOUND_DSERR_NODRIVER: u32 = 0x88780078
+
+pub const SOUND_DSOUND_XBOX_SOUND_LOG_LINES: i32 = 24
+pub const SOUND_DSOUND_XBOX_SOUND_STREAMING_PACKETS: i32 = 6
+
+pub const SOUND_DSOUND_I3DL2_DEFAULT_OCCLUSION_LF_RATIO: f32 = 0.2
+pub const SOUND_DSOUND_I3DL2_REFLECTIONS_BASE: i32 = 1000
+pub const SOUND_DSOUND_I3DL2_REVERB_BASE: i32 = 2000
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundPoint3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundVector3 {
+    i: f32,
+    j: f32,
+    k: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelLocation {
+    position: SndDsoundPoint3,
+    forward: SndDsoundVector3,
+    translational_velocity: SndDsoundVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundVirtualChannel {
+    channel_index: i16,
+    type_index: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelState {
+    state: i16,
+    virtual_channel_index: i16,
+    spatialized: bool,
+    attenuate_direct_path: bool,
+    stopping: bool,
+    packet_count: i32,
+    type_flags: i16,
+    gain: f32,
+    pitch: f32,
+    occlusion: f32,
+    obstruction: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    cone_outside_gain: f32,
+    cone_inside_angle: f32,
+    cone_outside_angle: f32,
+    reverb_attenuation: f32,
+    sample_offset: i32,
+    position: SndDsoundPoint3,
+    forward: SndDsoundVector3,
+    translational_velocity: SndDsoundVector3,
+    has_playing_permutation: bool,
+    has_queued_permutation: bool,
+    stream_voice_stopped: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundListenerState {
+    position: SndDsoundPoint3,
+    forward: SndDsoundVector3,
+    up: SndDsoundVector3,
+    velocity: SndDsoundVector3,
+    environment: SoundEnvironmentDefinition,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundListenerUpdateFlags {
+    position: bool,
+    orientation: bool,
+    velocity: bool,
+    environment: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelLocationUpdateFlags {
+    mode: bool,
+    position: bool,
+    orientation: bool,
+    velocity: bool,
+    i3dl2: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelProperties {
+    minimum_distance: f32,
+    maximum_distance: f32,
+    pitch: f32,
+    gain: f32,
+    cone_inside_angle: f32,
+    cone_outside_angle: f32,
+    cone_outside_gain: f32,
+    reverb_attenuation: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelPropertyUpdateFlags {
+    gain: bool,
+    pitch: bool,
+    maximum_distance: bool,
+    minimum_distance: bool,
+    cone_angles: bool,
+    cone_outside_gain: bool,
+    reverb_attenuation: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundWaveFormat {
+    format_tag: u16,
+    bits_per_sample: u16,
+    channels: u16,
+    block_align: u16,
+    samples_per_sec: u32,
+    avg_bytes_per_sec: u32,
+    cb_size: u16,
+    samples_per_block: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundMixbinConfig {
+    mixbins: u32,
+    volumes: [i32; 8],
+    volume_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundI3dl2Source {
+    direct_level: i32,
+    direct_hf_level: i32,
+    room_rolloff_factor: f32,
+    room_level: i32,
+    room_hf_level: i32,
+    obstruction_hf_level: i32,
+    obstruction_lf_ratio: f32,
+    occlusion_hf_level: i32,
+    occlusion_lf_ratio: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundI3dl2Listener {
+    room_level: i32,
+    room_hf_level: i32,
+    room_rolloff_factor: f32,
+    decay_time: f32,
+    decay_hf_ratio: f32,
+    reflections_level: i32,
+    reflections_delay: f32,
+    reverb_level: i32,
+    reverb_delay: f32,
+    diffusion: f32,
+    density: f32,
+    hf_reference: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundPacketPlan {
+    packet_size: i32,
+    new_sample_offset: i32,
+    promote_queued: bool,
+    new_has_playing: bool,
+    new_has_queued: bool,
+    new_state: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundQueueTransition {
+    new_state: i16,
+    start_sound: bool,
+    queue_sound: bool,
+    reset_channel: bool,
+    refill: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundCallbackResult {
+    channel: SndDsoundChannelState,
+    unlock_packet: bool,
+    refill: bool,
+    packet_count_went_negative: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelStopResult {
+    channel: SndDsoundChannelState,
+    stop_stream: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelBadResult {
+    was_bad: bool,
+    queued_bad: bool,
+    channel: SndDsoundChannelState,
+}
+
+pub fn snd_dsound_channel_state_empty() -> SndDsoundChannelState {
+    SndDsoundChannelState {
+        state: SOUND_DSOUND_CHANNEL_STATE_IDLE,
+        virtual_channel_index: -1,
+        spatialized: false,
+        attenuate_direct_path: false,
+        stopping: false,
+        packet_count: 0,
+        type_flags: SOUND_DSOUND_CHANNEL_FLAG_3D |
+            SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED,
+        gain: 0.0,
+        pitch: 0.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
+        minimum_distance: 1.0,
+        maximum_distance: 1.0,
+        cone_outside_gain: 0.0,
+        cone_inside_angle: 0.0,
+        cone_outside_angle: 0.0,
+        reverb_attenuation: 0.0,
+        sample_offset: 0,
+        position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        forward: SndDsoundVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        translational_velocity: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        has_playing_permutation: false,
+        has_queued_permutation: false,
+        stream_voice_stopped: false,
+    }
+}
+
+pub fn snd_dsound_channel_initial(type_flags: i16) -> SndDsoundChannelState {
+    let channel = snd_dsound_channel_state_empty()
+    channel.type_flags = type_flags
+    channel.virtual_channel_index = -1
+    channel.stopping = false
+    channel
+}
+
+pub fn snd_dsound_listener_state_empty() -> SndDsoundListenerState {
+    SndDsoundListenerState {
+        position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        forward: SndDsoundVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: SndDsoundVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        velocity: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        environment: sound_environment_default(),
+    }
+}
+
+pub fn snd_dsound_channel_properties_empty()
+    -> SndDsoundChannelProperties {
+    SndDsoundChannelProperties {
+        minimum_distance: 0.0,
+        maximum_distance: 0.0,
+        pitch: 0.0,
+        gain: 0.0,
+        cone_inside_angle: 0.0,
+        cone_outside_angle: 0.0,
+        cone_outside_gain: 0.0,
+        reverb_attenuation: 0.0,
+    }
+}
+
+pub fn snd_dsound_samples_per_second(sample_rate: i16) -> u32 {
+    if sample_rate >= 0 &&
+        sample_rate.to_u32() < SOUND_DSOUND_NUMBER_OF_SOUND_SAMPLE_RATES {
+        return SOUND_DSOUND_SAMPLE_RATES[sample_rate.to_u64()]
+    }
+    0
+}
+
+// Base-10 logarithm from an f32 input in f64, matching C's
+// 2000.0*log10((double)(float)gain). The mantissa series converges quickly
+// on [1, 2) and is accurate enough that truncation matches libm.
+fn snd_dsound_log10(value: f32) -> f64 {
+    let bits = std.f32.to_bits(value)
+    let exponent = ((bits >> 23) & 0xff).to_i32() - 127
+    let mantissa_bits = (bits & 0x007fffff) | 0x3f800000
+    let mantissa = std.f32.from_bits(mantissa_bits).to_f64()
+    let y = (mantissa - 1.0) / (mantissa + 1.0)
+    let y2 = y * y
+    let series = 1.0 + y2 / 3.0 + (y2 * y2) / 5.0 +
+        (y2 * y2 * y2) / 7.0 + (y2 * y2 * y2 * y2) / 9.0 +
+        (y2 * y2 * y2 * y2 * y2) / 11.0
+    let ln_mantissa = 2.0 * y * series
+    let ln = exponent.to_f64() * 0.6931471805599453 + ln_mantissa
+    ln / 2.302585092994046
+}
+
+pub fn snd_dsound_volume_from_gain(gain: f32,
+                                   maximum_volume: i32) -> i32 {
+    if gain <= 0.0 { return SOUND_DSOUND_DSBVOLUME_MIN }
+    let attenuation = (2000.0 * snd_dsound_log10(gain) +
+        maximum_volume.to_f64()).to_i32()
+    if attenuation < SOUND_DSOUND_DSBVOLUME_MIN {
+        SOUND_DSOUND_DSBVOLUME_MIN
+    } else if attenuation > maximum_volume {
+        maximum_volume
+    } else { attenuation }
+}
+
+pub fn snd_dsound_frequency_from_pitch(
+    samples_per_second: i32, pitch: f32) -> i32 {
+    let frequency = samples_per_second.to_f32() * pitch
+    let clamped = if frequency < SOUND_DSOUND_DSBFREQUENCY_MIN.to_f32() {
+        SOUND_DSOUND_DSBFREQUENCY_MIN.to_f32()
+    } else if frequency > SOUND_DSOUND_DSBFREQUENCY_MAX.to_f32() {
+        SOUND_DSOUND_DSBFREQUENCY_MAX.to_f32()
+    } else { frequency }
+    clamped.to_i32()
+}
+
+pub fn snd_dsound_angle_from_angle(angle: f32) -> i32 {
+    (angle * SOUND_DSOUND_RADIANS_TO_DEGREES).to_i32()
+}
+
+pub fn snd_dsound_occlusion_from_occlusion(occlusion: f32) -> i32 {
+    snd_dsound_volume_from_gain(1.0 - occlusion, 0)
+}
+
+pub fn snd_dsound_obstruction_from_obstruction(obstruction: f32) -> i32 {
+    snd_dsound_volume_from_gain(1.0 - obstruction, 0)
+}
+
+pub fn snd_dsound_channel_wave_format(
+    type_flags: i16) -> SndDsoundWaveFormat {
+    let stereo =
+        (type_flags & SOUND_DSOUND_CHANNEL_FLAG_STEREO) != 0
+    let is_44k =
+        (type_flags & SOUND_DSOUND_CHANNEL_FLAG_44K) != 0
+    let compressed =
+        (type_flags & SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED) != 0
+    let sample_rate_index: i16 = if is_44k { 1 } else { 0 }
+    let sample_rate = snd_dsound_samples_per_second(sample_rate_index)
+    let channels: u16 = if stereo { 2 } else { 1 }
+    if !compressed {
+        let block_align = 2u16 * channels
+        SndDsoundWaveFormat {
+            format_tag: SOUND_DSOUND_WAVE_FORMAT_PCM,
+            bits_per_sample: 16,
+            channels: channels,
+            block_align: block_align,
+            samples_per_sec: sample_rate,
+            avg_bytes_per_sec: sample_rate * block_align.to_u32(),
+            cb_size: 0,
+            samples_per_block: 0,
+        }
+    } else {
+        let block_align =
+            (SOUND_DSOUND_COMPRESSED_BLOCK_SIZE.to_u16()) * channels
+        let samples_per_block =
+            SOUND_DSOUND_COMPRESSED_SAMPLES_PER_BLOCK.to_u32()
+        SndDsoundWaveFormat {
+            format_tag: SOUND_DSOUND_WAVE_FORMAT_XBOX_ADPCM,
+            bits_per_sample: 4,
+            channels: channels,
+            block_align: block_align,
+            samples_per_sec: sample_rate,
+            avg_bytes_per_sec:
+                sample_rate / samples_per_block * block_align.to_u32(),
+            cb_size: 2,
+            samples_per_block: samples_per_block.to_u16(),
+        }
+    }
+}
+
+pub fn snd_dsound_mixbin_policy(
+    stereo: bool, ac3_enabled: bool) -> SndDsoundMixbinConfig {
+    let config = SndDsoundMixbinConfig {
+        mixbins: 0,
+        volumes: [0; 8],
+        volume_count: 0,
+    }
+    if ac3_enabled {
+        if !stereo {
+            config.mixbins = SOUND_DSOUND_DSMIXBIN_FRONT_LEFT |
+                SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT |
+                SOUND_DSOUND_DSMIXBIN_FRONT_CENTER
+            config.volumes[0] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volumes[1] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volumes[2] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volume_count = 3
+        } else {
+            config.mixbins = SOUND_DSOUND_DSMIXBIN_FRONT_LEFT |
+                SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT |
+                SOUND_DSOUND_DSMIXBIN_BACK_LEFT |
+                SOUND_DSOUND_DSMIXBIN_BACK_RIGHT |
+                SOUND_DSOUND_DSMIXBIN_FXSEND_0 |
+                SOUND_DSOUND_DSMIXBIN_FXSEND_1
+            config.volumes[0] = snd_dsound_volume_from_gain(1.0, 0)
+            config.volumes[1] = snd_dsound_volume_from_gain(1.0, 0)
+            config.volumes[2] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volumes[3] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volumes[4] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volumes[5] = snd_dsound_volume_from_gain(0.5, 0)
+            config.volume_count = 6
+        }
+    } else if !stereo {
+        config.mixbins = SOUND_DSOUND_DSMIXBIN_FRONT_LEFT |
+            SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT
+        config.volumes[0] = snd_dsound_volume_from_gain(0.5, 0)
+        config.volumes[1] = snd_dsound_volume_from_gain(0.5, 0)
+        config.volume_count = 2
+    }
+    config
+}
+
+pub fn snd_dsound_i3dl2_source_properties(
+    spatialized: bool,
+    attenuate_direct_path: bool,
+    obstruction: f32,
+    occlusion: f32,
+    reverb_attenuation: f32,
+    direct_path_gain: f32) -> SndDsoundI3dl2Source {
+    let i3dl2 = SndDsoundI3dl2Source {
+        direct_level: 0,
+        direct_hf_level: 0,
+        room_rolloff_factor: 0.0,
+        room_level: 0,
+        room_hf_level: 0,
+        obstruction_hf_level: 0,
+        obstruction_lf_ratio: 0.0,
+        occlusion_hf_level: 0,
+        occlusion_lf_ratio: SOUND_DSOUND_I3DL2_DEFAULT_OCCLUSION_LF_RATIO,
+    }
+    if spatialized {
+        let room_gain = 1.0 - reverb_attenuation
+        let mut_room_gain = room_gain
+        if attenuate_direct_path {
+            i3dl2.direct_hf_level =
+                snd_dsound_volume_from_gain(direct_path_gain, 0)
+            i3dl2.direct_level =
+                snd_dsound_volume_from_gain(direct_path_gain, 0)
+        } else {
+            mut_room_gain *= 0.5
+        }
+        i3dl2.room_level =
+            snd_dsound_volume_from_gain(mut_room_gain, 0)
+        i3dl2.room_hf_level = i3dl2.room_level
+        i3dl2.obstruction_hf_level =
+            snd_dsound_obstruction_from_obstruction(obstruction)
+        i3dl2.occlusion_hf_level =
+            snd_dsound_occlusion_from_occlusion(occlusion)
+    } else {
+        i3dl2.room_level = SOUND_DSOUND_DSBVOLUME_MIN
+        i3dl2.room_hf_level = SOUND_DSOUND_DSBVOLUME_MIN
+        i3dl2.obstruction_hf_level = 0
+        i3dl2.occlusion_hf_level = 0
+    }
+    i3dl2
+}
+
+pub fn snd_dsound_environment_to_i3dl2(
+    environment: SoundEnvironmentDefinition) -> SndDsoundI3dl2Listener {
+    SndDsoundI3dl2Listener {
+        room_level: snd_dsound_volume_from_gain(
+            environment.room_intensity, 0),
+        room_hf_level: snd_dsound_volume_from_gain(
+            environment.room_intensity_hf, 0),
+        room_rolloff_factor: environment.room_rolloff,
+        decay_time: environment.decay_time,
+        decay_hf_ratio: environment.decay_hf_ratio,
+        reflections_level: snd_dsound_volume_from_gain(
+            environment.reflections_intensity,
+            SOUND_DSOUND_I3DL2_REFLECTIONS_BASE),
+        reflections_delay: environment.reflections_delay,
+        reverb_level: snd_dsound_volume_from_gain(
+            environment.reverb_intensity,
+            SOUND_DSOUND_I3DL2_REVERB_BASE),
+        reverb_delay: environment.reverb_delay,
+        diffusion: environment.diffusion * 100.0,
+        density: environment.density * 100.0,
+        hf_reference: environment.hf_reference,
+    }
+}
+
+fn snd_dsound_real_close(a: f32, b: f32, epsilon: f32) -> bool {
+    std.f32.abs(a - b) < epsilon
+}
+
+fn snd_dsound_environment_equal(
+    a: SoundEnvironmentDefinition, b: SoundEnvironmentDefinition) -> bool {
+    if a.unknown != b.unknown || a.priority != b.priority ||
+        a.unused0 != b.unused0 ||
+        std.f32.to_bits(a.room_intensity) !=
+            std.f32.to_bits(b.room_intensity) ||
+        std.f32.to_bits(a.room_intensity_hf) !=
+            std.f32.to_bits(b.room_intensity_hf) ||
+        std.f32.to_bits(a.room_rolloff) !=
+            std.f32.to_bits(b.room_rolloff) ||
+        std.f32.to_bits(a.decay_time) !=
+            std.f32.to_bits(b.decay_time) ||
+        std.f32.to_bits(a.decay_hf_ratio) !=
+            std.f32.to_bits(b.decay_hf_ratio) ||
+        std.f32.to_bits(a.reflections_intensity) !=
+            std.f32.to_bits(b.reflections_intensity) ||
+        std.f32.to_bits(a.reflections_delay) !=
+            std.f32.to_bits(b.reflections_delay) ||
+        std.f32.to_bits(a.reverb_intensity) !=
+            std.f32.to_bits(b.reverb_intensity) ||
+        std.f32.to_bits(a.reverb_delay) !=
+            std.f32.to_bits(b.reverb_delay) ||
+        std.f32.to_bits(a.diffusion) != std.f32.to_bits(b.diffusion) ||
+        std.f32.to_bits(a.density) != std.f32.to_bits(b.density) ||
+        std.f32.to_bits(a.hf_reference) !=
+            std.f32.to_bits(b.hf_reference) {
+        return false
+    }
+    let index: u64 = 0
+    while index < 16 {
+        if a.unused1[index] != b.unused1[index] { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn snd_dsound_listener_update_flags(
+    old: SndDsoundListenerState,
+    new_position: SndDsoundPoint3,
+    new_forward: SndDsoundVector3,
+    new_up: SndDsoundVector3,
+    new_velocity: SndDsoundVector3,
+    new_environment: SoundEnvironmentDefinition,
+    initialized: bool) -> SndDsoundListenerUpdateFlags {
+    let e = SOUND_DSOUND_POSITION_EPSILON
+    let ve = SOUND_DSOUND_VELOCITY_EPSILON
+    SndDsoundListenerUpdateFlags {
+        position: !initialized ||
+            !snd_dsound_real_close(
+                new_position.x, old.position.x, e) ||
+            !snd_dsound_real_close(
+                new_position.y, old.position.y, e) ||
+            !snd_dsound_real_close(
+                new_position.z, old.position.z, e),
+        orientation: !initialized ||
+            !snd_dsound_real_close(
+                new_forward.i, old.forward.i, e) ||
+            !snd_dsound_real_close(
+                new_forward.j, old.forward.j, e) ||
+            !snd_dsound_real_close(
+                new_forward.k, old.forward.k, e) ||
+            !snd_dsound_real_close(new_up.i, old.up.i, e) ||
+            !snd_dsound_real_close(new_up.j, old.up.j, e) ||
+            !snd_dsound_real_close(new_up.k, old.up.k, e),
+        velocity: !initialized ||
+            !snd_dsound_real_close(
+                new_velocity.i, old.velocity.i, ve) ||
+            !snd_dsound_real_close(
+                new_velocity.j, old.velocity.j, ve) ||
+            !snd_dsound_real_close(
+                new_velocity.k, old.velocity.k, ve),
+        environment: !initialized ||
+            !snd_dsound_environment_equal(
+                new_environment, old.environment),
+    }
+}
+
+pub fn snd_dsound_channel_location_update_flags(
+    old: SndDsoundChannelState,
+    spatialized: bool,
+    location: SndDsoundChannelLocation,
+    occlusion: f32,
+    obstruction: f32,
+    attenuate_direct_path: bool,
+    initialized: bool) -> SndDsoundChannelLocationUpdateFlags {
+    let e = SOUND_DSOUND_POSITION_EPSILON
+    let ve = SOUND_DSOUND_VELOCITY_EPSILON
+    let oe = SOUND_DSOUND_OCCLUSION_EPSILON
+    let mode = old.spatialized != spatialized || !initialized
+    let position = !initialized ||
+        !snd_dsound_real_close(
+            location.position.x, old.position.x, e) ||
+        !snd_dsound_real_close(
+            location.position.y, old.position.y, e) ||
+        !snd_dsound_real_close(
+            location.position.z, old.position.z, e)
+    let orientation = !initialized ||
+        !snd_dsound_real_close(
+            location.forward.i, old.forward.i, e) ||
+        !snd_dsound_real_close(
+            location.forward.j, old.forward.j, e) ||
+        !snd_dsound_real_close(
+            location.forward.k, old.forward.k, e)
+    let velocity = !initialized ||
+        !snd_dsound_real_close(
+            location.translational_velocity.i,
+            old.translational_velocity.i, ve) ||
+        !snd_dsound_real_close(
+            location.translational_velocity.j,
+            old.translational_velocity.j, ve) ||
+        !snd_dsound_real_close(
+            location.translational_velocity.k,
+            old.translational_velocity.k, ve)
+    SndDsoundChannelLocationUpdateFlags {
+        mode: mode,
+        position: position,
+        orientation: orientation,
+        velocity: velocity,
+        i3dl2: !initialized ||
+            !snd_dsound_real_close(occlusion, old.occlusion, oe) ||
+            !snd_dsound_real_close(obstruction, old.obstruction, oe) ||
+            old.attenuate_direct_path != attenuate_direct_path ||
+            mode,
+    }
+}
+
+pub fn snd_dsound_channel_property_update_flags(
+    old: SndDsoundChannelState,
+    new_properties: SndDsoundChannelProperties,
+    pause_gain: f32,
+    gain_only: bool,
+    initialized: bool) -> SndDsoundChannelPropertyUpdateFlags {
+    let prop_gain = cam_pin(new_properties.gain, 0.0, 1.0)
+    let effective_gain = pause_gain * prop_gain
+    let gain = !initialized || !snd_dsound_real_close(
+        effective_gain, old.gain, SOUND_DSOUND_GAIN_EPSILON)
+    if gain_only {
+        return SndDsoundChannelPropertyUpdateFlags {
+            gain: gain,
+            pitch: false,
+            maximum_distance: false,
+            minimum_distance: false,
+            cone_angles: false,
+            cone_outside_gain: false,
+            reverb_attenuation: false,
+        }
+    }
+    let pitch = !initialized || !snd_dsound_real_close(
+        new_properties.pitch, old.pitch, SOUND_DSOUND_GAIN_EPSILON)
+    if (old.type_flags & SOUND_DSOUND_CHANNEL_FLAG_3D) == 0 {
+        return SndDsoundChannelPropertyUpdateFlags {
+            gain: gain,
+            pitch: pitch,
+            maximum_distance: false,
+            minimum_distance: false,
+            cone_angles: false,
+            cone_outside_gain: false,
+            reverb_attenuation: false,
+        }
+    }
+    SndDsoundChannelPropertyUpdateFlags {
+        gain: gain,
+        pitch: pitch,
+        maximum_distance: !initialized || !snd_dsound_real_close(
+            new_properties.maximum_distance, old.maximum_distance,
+            SOUND_DSOUND_POSITION_EPSILON),
+        minimum_distance: !initialized || !snd_dsound_real_close(
+            new_properties.minimum_distance, old.minimum_distance,
+            SOUND_DSOUND_POSITION_EPSILON),
+        cone_angles: !initialized ||
+            !snd_dsound_real_close(
+                new_properties.cone_inside_angle, old.cone_inside_angle,
+                SOUND_DSOUND_CONE_ANGLE_EPSILON) ||
+            !snd_dsound_real_close(
+                new_properties.cone_outside_angle, old.cone_outside_angle,
+                SOUND_DSOUND_CONE_ANGLE_EPSILON),
+        cone_outside_gain: !initialized || !snd_dsound_real_close(
+            new_properties.cone_outside_gain, old.cone_outside_gain,
+            SOUND_DSOUND_GAIN_EPSILON),
+        reverb_attenuation: !initialized || !snd_dsound_real_close(
+            new_properties.reverb_attenuation, old.reverb_attenuation,
+            SOUND_DSOUND_GAIN_EPSILON),
+    }
+}
+
+pub fn snd_dsound_pause_gain_step(paused: bool, pause_gain: f32) -> f32 {
+    if paused {
+        if pause_gain != 0.0 {
+            let next = pause_gain - SOUND_DSOUND_PAUSE_FADE_STEP
+            if next > 0.0 { next } else { 0.0 }
+        } else { pause_gain }
+    } else if pause_gain != 1.0 {
+        let next = pause_gain + SOUND_DSOUND_PAUSE_FADE_STEP
+        if next < 1.0 { next } else { 1.0 }
+    } else { pause_gain }
+}
+
+pub fn snd_dsound_pause_resume_sample_offset(
+    sample_offset: i32, type_flags: i16) -> i32 {
+    let rate = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_44K) != 0 {
+        2.0
+    } else { 1.0 }
+    let stereo = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_STEREO) != 0 {
+        2.0
+    } else { 1.0 }
+    let packet_size = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED) != 0 {
+        SOUND_DSOUND_MAXIMUM_COMPRESSED_SOUND_PACKET_SIZE.to_f32()
+    } else { SOUND_DSOUND_MAXIMUM_SOUND_PACKET_SIZE.to_f32() }
+    let adjusted = sample_offset.to_f32() - rate * stereo * packet_size *
+        SOUND_DSOUND_MAXIMUM_SOUND_PACKETS.to_f32()
+    let truncated = adjusted.to_i32()
+    if truncated < 0 { 0 } else { truncated }
+}
+
+pub fn snd_dsound_channel_stop_policy(
+    channel: SndDsoundChannelState) -> SndDsoundChannelStopResult {
+    let updated = channel
+    updated.has_playing_permutation = false
+    updated.has_queued_permutation = false
+    let should_stop = channel.state != SOUND_DSOUND_CHANNEL_STATE_IDLE ||
+        channel.packet_count != 0
+    if should_stop {
+        updated.stopping = true
+        updated.state = SOUND_DSOUND_CHANNEL_STATE_IDLE
+    }
+    SndDsoundChannelStopResult {
+        channel: updated,
+        stop_stream: should_stop,
+    }
+}
+
+pub fn snd_dsound_channel_queue_sound_transition(
+    current_state: i16) -> SndDsoundQueueTransition {
+    if current_state == SOUND_DSOUND_CHANNEL_STATE_IDLE {
+        SndDsoundQueueTransition {
+            new_state: SOUND_DSOUND_CHANNEL_STATE_PLAYING,
+            start_sound: true,
+            queue_sound: false,
+            reset_channel: true,
+            refill: true,
+        }
+    } else if current_state == SOUND_DSOUND_CHANNEL_STATE_PLAYING ||
+        current_state == SOUND_DSOUND_CHANNEL_STATE_QUEUED {
+        SndDsoundQueueTransition {
+            new_state: SOUND_DSOUND_CHANNEL_STATE_QUEUED,
+            start_sound: false,
+            queue_sound: true,
+            reset_channel: false,
+            refill: false,
+        }
+    } else {
+        SndDsoundQueueTransition {
+            new_state: current_state,
+            start_sound: false,
+            queue_sound: false,
+            reset_channel: false,
+            refill: false,
+        }
+    }
+}
+
+pub fn snd_dsound_callback_status_action(status: u32) -> i16 {
+    if status == SOUND_DSOUND_XMEDIAPACKET_STATUS_SUCCESS ||
+        status == SOUND_DSOUND_XMEDIAPACKET_STATUS_FLUSHED {
+        SOUND_DSOUND_CALLBACK_ACTION_COMPLETE
+    } else if status == SOUND_DSOUND_XMEDIAPACKET_STATUS_FAILURE {
+        SOUND_DSOUND_CALLBACK_ACTION_FAILURE
+    } else if status == SOUND_DSOUND_XMEDIAPACKET_STATUS_PENDING {
+        SOUND_DSOUND_CALLBACK_ACTION_PENDING
+    } else {
+        SOUND_DSOUND_CALLBACK_ACTION_UNDEFINED
+    }
+}
+
+pub fn snd_dsound_channel_callback_complete(
+    channel: SndDsoundChannelState,
+    flushed: bool,
+    paused: bool) -> SndDsoundCallbackResult {
+    let updated = channel
+    updated.packet_count -= 1
+    let negative = updated.packet_count < 0
+    let mut_refill = false
+    if !paused && !updated.stopping {
+        if updated.packet_count == 0 {
+            updated.state = SOUND_DSOUND_CHANNEL_STATE_IDLE
+        } else if !flushed {
+            mut_refill = true
+        }
+    }
+    SndDsoundCallbackResult {
+        channel: updated,
+        unlock_packet: true,
+        refill: mut_refill,
+        packet_count_went_negative: negative,
+    }
+}
+
+pub fn snd_dsound_cache_range_valid(
+    has_cache: bool,
+    cache_base_offset: i64,
+    sound_cache_size: u32,
+    sample_size: i32,
+    sample_offset: i32) -> bool {
+    if !has_cache || cache_base_offset < 0 { return false }
+    if sample_size < 0 || sample_size.to_u32() > sound_cache_size {
+        return false
+    }
+    let end = sound_cache_size.to_i64() - sample_size.to_i64()
+    if cache_base_offset > end { return false }
+    sample_offset >= 0 && sample_offset <= sample_size
+}
+
+pub fn snd_dsound_channel_packet_plan(
+    remaining_size: i32,
+    sample_offset: i32,
+    type_flags: i16,
+    has_queued: bool,
+    state: i16) -> SndDsoundPacketPlan {
+    let rate = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_44K) != 0 {
+        2
+    } else { 1 }
+    let stereo = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_STEREO) != 0 {
+        2
+    } else { 1 }
+    let packet_base = if (type_flags & SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED) != 0 {
+        SOUND_DSOUND_MAXIMUM_COMPRESSED_SOUND_PACKET_SIZE
+    } else { SOUND_DSOUND_MAXIMUM_SOUND_PACKET_SIZE }
+    let limit = rate * stereo * packet_base
+    let plan = SndDsoundPacketPlan {
+        packet_size: 0,
+        new_sample_offset: sample_offset,
+        promote_queued: false,
+        new_has_playing: true,
+        new_has_queued: has_queued,
+        new_state: state,
+    }
+    if remaining_size <= limit {
+        if sample_offset != 0 {
+            plan.promote_queued = true
+            plan.packet_size = remaining_size
+            plan.new_sample_offset = 0
+            plan.new_has_playing = has_queued
+            plan.new_has_queued = false
+            if state == SOUND_DSOUND_CHANNEL_STATE_QUEUED {
+                plan.new_state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
+            }
+        } else {
+            let block_size = SOUND_DSOUND_COMPRESSED_BLOCK_SIZE *
+                (if stereo == 2 { 2 } else { 1 })
+            let units = remaining_size / block_size / 2
+            let clamped_units = if units > 1 { units } else { 1 }
+            let offset = clamped_units * block_size
+            plan.new_sample_offset = if offset < remaining_size {
+                offset
+            } else { remaining_size }
+            plan.packet_size = plan.new_sample_offset
+        }
+    } else {
+        plan.packet_size = limit
+        plan.new_sample_offset = sample_offset + limit
+    }
+    plan
+}
+
+pub fn snd_dsound_channel_fill_should_queue(
+    packet_count: i32,
+    has_playing: bool,
+    stream_status_bits: u32) -> bool {
+    packet_count < SOUND_DSOUND_MAXIMUM_SOUND_PACKETS.to_i32() &&
+        has_playing &&
+        (stream_status_bits & SOUND_DSOUND_XMO_STATUSF_ACCEPT_INPUT_DATA) != 0
+}
+
+pub fn snd_dsound_virtual_channel_remap(
+    type_index: i16,
+    type_first_channel_indices: [i16],
+    channels: [SndDsoundChannelState],
+    actual_channel_count: i32) -> i16 {
+    if type_index < 0 ||
+        type_index.to_u32() >= SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES {
+        return -1
+    }
+    let type_flags =
+        SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[type_index.to_u64()]
+    let channel_index: i16 = type_first_channel_indices[type_index.to_u64()]
+    while channel_index >= 0 &&
+        channel_index.to_i32() < actual_channel_count &&
+        channel_index.to_u64() < channels.len() {
+        let channel = channels[channel_index.to_u64()]
+        if channel.type_flags != type_flags {
+            break
+        }
+        let stopped = channel.stopping && channel.stream_voice_stopped
+        if channel.virtual_channel_index == -1 &&
+            (!channel.stopping || stopped) {
+            return channel_index
+        }
+        channel_index += 1
+    }
+    -1
+}
+
+pub fn snd_dsound_virtual_channel_touch(
+    vchannel: SndDsoundVirtualChannel,
+    type_first_channel_indices: [i16],
+    channels: [SndDsoundChannelState],
+    actual_channel_count: i32) -> (i16, SndDsoundVirtualChannel) {
+    let updated = vchannel
+    if updated.channel_index == -1 {
+        updated.channel_index = snd_dsound_virtual_channel_remap(
+            updated.type_index, type_first_channel_indices, channels,
+            actual_channel_count)
+    }
+    (updated.channel_index, updated)
+}
+
+pub fn snd_dsound_channel_stopped(
+    channel: SndDsoundChannelState,
+    voice_status: u32) -> (bool, SndDsoundChannelState) {
+    let updated = channel
+    let finished = voice_status == 0
+    if finished && updated.stopping {
+        updated.stopping = false
+    }
+    (finished, updated)
+}
+
+pub fn snd_dsound_permutation_in_tags(
+    has_cache: bool,
+    cache_size: u32,
+    permutation_offset: i64,
+    permutation_size: u32) -> bool {
+    has_cache && permutation_offset >= 0 &&
+        cache_size >= permutation_size &&
+        permutation_offset.to_u64() <=
+            (cache_size - permutation_size).to_u64()
+}
+
+pub fn snd_dsound_channel_bad(
+    channel: SndDsoundChannelState,
+    playing_permutation_valid: bool,
+    queued_permutation_valid: bool) -> SndDsoundChannelBadResult {
+    let updated = channel
+    let result = SndDsoundChannelBadResult {
+        was_bad: false,
+        queued_bad: false,
+        channel: channel,
+    }
+    if channel.has_playing_permutation && !playing_permutation_valid {
+        result.was_bad = true
+        result.queued_bad = false
+    } else if channel.has_queued_permutation && !queued_permutation_valid {
+        result.was_bad = true
+        result.queued_bad = true
+    } else {
+        return result
+    }
+    updated.has_playing_permutation = false
+    updated.has_queued_permutation = false
+    updated.sample_offset = 0
+    if updated.packet_count == 0 {
+        updated.state = SOUND_DSOUND_CHANNEL_STATE_IDLE
+    }
+    result.channel = updated
+    result
+}
+
+pub fn snd_dsound_error_result_name(result: u32) -> str {
+    if result == SOUND_DSOUND_DSERR_NOAGGREGATION { "DSERR_NOAGGREGATION" }
+    else if result == SOUND_DSOUND_DSERR_GENERIC { "DSERR_GENERIC" }
+    else if result == SOUND_DSOUND_DSERR_UNSUPPORTED { "DSERR_UNSUPPORTED" }
+    else if result == SOUND_DSOUND_DSERR_OUTOFMEMORY { "DSERR_OUTOFMEMORY" }
+    else if result == SOUND_DSOUND_DSERR_NODRIVER { "DSERR_NODRIVER" }
+    else if result == SOUND_DSOUND_DSERR_INVALIDCALL { "DSERR_INVALIDCALL" }
+    else if result == SOUND_DSOUND_DSERR_CONTROLUNAVAIL {
+        "DSERR_CONTROLUNAVAIL"
+    } else { "<unknown error>" }
+}
+
+test "dsound sample formats, frequencies and gains" {
+    assert snd_dsound_samples_per_second(0) == 22050
+    assert snd_dsound_samples_per_second(1) == 44100
+    assert snd_dsound_samples_per_second(2) == 0
+
+    assert snd_dsound_volume_from_gain(0.0, 0) == -10000
+    assert snd_dsound_volume_from_gain(1.0, 0) == 0
+    assert snd_dsound_volume_from_gain(0.5, 0) == -602
+    assert snd_dsound_volume_from_gain(0.25, 0) == -1204
+    assert snd_dsound_volume_from_gain(0.1, 0) == -1999
+    assert snd_dsound_volume_from_gain(0.01, 0) == -4000
+    assert snd_dsound_volume_from_gain(0.000001, 0) == -10000
+    assert snd_dsound_volume_from_gain(1.0, 2000) == 2000
+    assert snd_dsound_volume_from_gain(0.5, 1000) == 397
+    assert snd_dsound_volume_from_gain(0.0, 1000) == -10000
+
+    assert snd_dsound_frequency_from_pitch(22050, 1.0) == 22050
+    assert snd_dsound_frequency_from_pitch(44100, 2.0) == 88200
+    assert snd_dsound_frequency_from_pitch(22050, 0.0) == 188
+    assert snd_dsound_frequency_from_pitch(44100, 1000.0) == 191983
+    assert snd_dsound_angle_from_angle(1.0) == 57
+    assert snd_dsound_occlusion_from_occlusion(0.5) == -602
+    assert snd_dsound_obstruction_from_obstruction(1.0) == -10000
+    assert snd_dsound_error_result_name(
+        SOUND_DSOUND_DSERR_NODRIVER) == "DSERR_NODRIVER"
+    assert snd_dsound_error_result_name(123) == "<unknown error>"
+}
+
+test "dsound wave formats and mixbin selection" {
+    let pcm_22k_mono = snd_dsound_channel_wave_format(0)
+    assert pcm_22k_mono.format_tag == SOUND_DSOUND_WAVE_FORMAT_PCM
+    assert pcm_22k_mono.bits_per_sample == 16
+    assert pcm_22k_mono.channels == 1
+    assert pcm_22k_mono.block_align == 2
+    assert pcm_22k_mono.samples_per_sec == 22050
+    assert pcm_22k_mono.avg_bytes_per_sec == 44100
+    assert pcm_22k_mono.cb_size == 0
+
+    let pcm_44k_stereo = snd_dsound_channel_wave_format(
+        SOUND_DSOUND_CHANNEL_FLAG_STEREO | SOUND_DSOUND_CHANNEL_FLAG_44K)
+    assert pcm_44k_stereo.channels == 2
+    assert pcm_44k_stereo.block_align == 4
+    assert pcm_44k_stereo.samples_per_sec == 44100
+    assert pcm_44k_stereo.avg_bytes_per_sec == 176400
+
+    let adpcm_22k_mono = snd_dsound_channel_wave_format(
+        SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED)
+    assert adpcm_22k_mono.format_tag == SOUND_DSOUND_WAVE_FORMAT_XBOX_ADPCM
+    assert adpcm_22k_mono.bits_per_sample == 4
+    assert adpcm_22k_mono.channels == 1
+    assert adpcm_22k_mono.block_align == 36
+    assert adpcm_22k_mono.samples_per_sec == 22050
+    assert adpcm_22k_mono.avg_bytes_per_sec == 12384
+    assert adpcm_22k_mono.cb_size == 2
+    assert adpcm_22k_mono.samples_per_block == 64
+
+    let adpcm_44k_stereo = snd_dsound_channel_wave_format(
+        SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED |
+            SOUND_DSOUND_CHANNEL_FLAG_STEREO |
+            SOUND_DSOUND_CHANNEL_FLAG_44K)
+    assert adpcm_44k_stereo.channels == 2
+    assert adpcm_44k_stereo.block_align == 72
+    assert adpcm_44k_stereo.avg_bytes_per_sec == 49608
+
+    let ac3_mono = snd_dsound_mixbin_policy(false, true)
+    assert ac3_mono.mixbins == 0x7
+    assert ac3_mono.volume_count == 3
+    assert ac3_mono.volumes[0] == -602
+    let ac3_stereo = snd_dsound_mixbin_policy(true, true)
+    assert ac3_stereo.mixbins == 0x1833
+    assert ac3_stereo.volume_count == 6
+    assert ac3_stereo.volumes[0] == 0
+    assert ac3_stereo.volumes[2] == -602
+    let stereo_no_ac3 = snd_dsound_mixbin_policy(true, false)
+    assert stereo_no_ac3.mixbins == 0
+    let mono_no_ac3 = snd_dsound_mixbin_policy(false, false)
+    assert mono_no_ac3.mixbins == 0x3
+    assert mono_no_ac3.volume_count == 2
+    assert mono_no_ac3.volumes[0] == -602
+}
+
+test "dsound I3DL2 source and listener properties" {
+    let clear = snd_dsound_i3dl2_source_properties(
+        true, true, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+    assert clear.direct_level == -1204
+    assert clear.direct_hf_level == -1204
+    assert clear.room_level == 0
+    assert clear.room_hf_level == 0
+    assert clear.obstruction_hf_level == 0
+    assert clear.occlusion_hf_level == 0
+    assert clear.obstruction_lf_ratio == 0.0
+    assert clear.occlusion_lf_ratio == 0.2
+
+    let halo = snd_dsound_i3dl2_source_properties(
+        true, false, 1.0, 0.5, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+    assert halo.direct_level == 0
+    assert halo.room_level == -602
+    assert halo.room_hf_level == -602
+    assert halo.obstruction_hf_level == -10000
+    assert halo.occlusion_hf_level == -602
+
+    let non_spatial = snd_dsound_i3dl2_source_properties(
+        false, false, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+    assert non_spatial.room_level == -10000
+    assert non_spatial.room_hf_level == -10000
+    assert non_spatial.obstruction_hf_level == 0
+    assert non_spatial.occlusion_hf_level == 0
+
+    let environment = SoundEnvironmentDefinition {
+        unknown: 0,
+        priority: 0,
+        unused0: 0,
+        room_intensity: 1.0,
+        room_intensity_hf: 0.5,
+        room_rolloff: 0.75,
+        decay_time: 1.5,
+        decay_hf_ratio: 0.4,
+        reflections_intensity: 1.0,
+        reflections_delay: 0.02,
+        reverb_intensity: 1.0,
+        reverb_delay: 0.04,
+        diffusion: 1.0,
+        density: 0.5,
+        hf_reference: 5000.0,
+        unused1: [0; 16],
+    }
+    let listener = snd_dsound_environment_to_i3dl2(environment)
+    assert listener.room_level == 0
+    assert listener.room_hf_level == -602
+    assert listener.room_rolloff_factor == 0.75
+    assert listener.decay_time == 1.5
+    assert listener.decay_hf_ratio == 0.4
+    assert listener.reflections_level == 1000
+    assert listener.reflections_delay == 0.02
+    assert listener.reverb_level == 2000
+    assert listener.reverb_delay == 0.04
+    assert listener.diffusion == 100.0
+    assert listener.density == 50.0
+    assert listener.hf_reference == 5000.0
+
+    let default_env = snd_dsound_environment_to_i3dl2(
+        sound_environment_default())
+    assert default_env.room_level == -10000
+    assert default_env.reflections_level == -10000
+    assert default_env.diffusion == 100.0
+}
+
+test "dsound deferred update gates" {
+    let listener = snd_dsound_listener_state_empty()
+    let env = sound_environment_default()
+    let unchanged = snd_dsound_listener_update_flags(
+        listener, listener.position, listener.forward, listener.up,
+        listener.velocity, env, true)
+    assert !unchanged.position && !unchanged.orientation &&
+        !unchanged.velocity && !unchanged.environment
+    let initial = snd_dsound_listener_update_flags(
+        listener, listener.position, listener.forward, listener.up,
+        listener.velocity, env, false)
+    assert initial.position && initial.orientation &&
+        initial.velocity && initial.environment
+    let moved = snd_dsound_listener_update_flags(
+        listener, SndDsoundPoint3 { x: 0.06, y: 0.0, z: 0.0 },
+        SndDsoundVector3 { i: 0.04, j: 0.99, k: 0.0 },
+        listener.up,
+        SndDsoundVector3 { i: 0.02, j: 0.0, k: 0.0 },
+        env, true)
+    assert moved.position && !moved.orientation &&
+        moved.velocity && !moved.environment
+    let changed_env = env
+    changed_env.room_rolloff = 0.5
+    assert snd_dsound_listener_update_flags(
+        listener, listener.position, listener.forward, listener.up,
+        listener.velocity, changed_env, true).environment
+
+    let channel = snd_dsound_channel_state_empty()
+    let location = SndDsoundChannelLocation {
+        position: SndDsoundPoint3 { x: 1.0, y: 2.0, z: 3.0 },
+        forward: SndDsoundVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        translational_velocity: SndDsoundVector3 { i: 4.0, j: 0.0, k: 0.0 },
+    }
+    let all = snd_dsound_channel_location_update_flags(
+        channel, true, location, 0.2, 0.3, true, false)
+    assert all.mode && all.position && all.orientation &&
+        all.velocity && all.i3dl2
+    let applied = channel
+    applied.spatialized = true
+    applied.position = location.position
+    applied.forward = location.forward
+    applied.translational_velocity = location.translational_velocity
+    applied.occlusion = 0.2
+    applied.obstruction = 0.3
+    applied.attenuate_direct_path = true
+    let same = snd_dsound_channel_location_update_flags(
+        applied, true, location, 0.2, 0.3, true, true)
+    assert !same.mode && !same.position && !same.orientation &&
+        !same.velocity && !same.i3dl2
+    let small_move = SndDsoundChannelLocation {
+        position: SndDsoundPoint3 { x: 1.02, y: 2.0, z: 3.0 },
+        forward: location.forward,
+        translational_velocity: location.translational_velocity,
+    }
+    let no_flags = snd_dsound_channel_location_update_flags(
+        applied, true, small_move, 0.2005, 0.3, true, true)
+    assert !no_flags.mode && !no_flags.position &&
+        !no_flags.orientation && !no_flags.velocity &&
+        !no_flags.i3dl2
+    let flags = snd_dsound_channel_location_update_flags(
+        applied, false, small_move, 0.202, 0.3, false, true)
+    assert flags.mode && !flags.position && flags.i3dl2
+    assert !flags.orientation && !flags.velocity
+
+    let props = snd_dsound_channel_properties_empty()
+    props.minimum_distance = 2.0
+    props.maximum_distance = 40.0
+    props.pitch = 1.0
+    props.gain = 0.5
+    props.cone_inside_angle = 1.0
+    props.cone_outside_angle = 2.0
+    props.cone_outside_gain = 0.25
+    props.reverb_attenuation = 0.3
+    let prop_channel = snd_dsound_channel_state_empty()
+    prop_channel.minimum_distance = 2.0
+    prop_channel.maximum_distance = 40.0
+    prop_channel.pitch = 1.0
+    prop_channel.gain = 0.5
+    prop_channel.cone_inside_angle = 1.0
+    prop_channel.cone_outside_angle = 2.0
+    prop_channel.cone_outside_gain = 0.25
+    prop_channel.reverb_attenuation = 0.3
+    let prop_unchanged = snd_dsound_channel_property_update_flags(
+        prop_channel, props, 1.0, false, true)
+    assert !prop_unchanged.gain && !prop_unchanged.pitch &&
+        !prop_unchanged.maximum_distance &&
+        !prop_unchanged.minimum_distance &&
+        !prop_unchanged.cone_angles &&
+        !prop_unchanged.cone_outside_gain &&
+        !prop_unchanged.reverb_attenuation
+    props.gain = 0.6
+    props.pitch = 1.1
+    props.cone_inside_angle = 1.05
+    let prop_changed = snd_dsound_channel_property_update_flags(
+        prop_channel, props, 1.0, false, true)
+    assert prop_changed.gain && prop_changed.pitch
+    assert prop_changed.cone_angles && !prop_changed.maximum_distance
+    let gain_only = snd_dsound_channel_property_update_flags(
+        prop_channel, props, 1.0, true, true)
+    assert gain_only.gain && !gain_only.pitch && !gain_only.cone_angles
+    let non_3d = snd_dsound_channel_state_empty()
+    non_3d.type_flags = SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED
+    let non_3d_flags = snd_dsound_channel_property_update_flags(
+        non_3d, props, 1.0, false, false)
+    assert non_3d_flags.gain && non_3d_flags.pitch
+    assert !non_3d_flags.maximum_distance &&
+        !non_3d_flags.cone_angles && !non_3d_flags.reverb_attenuation
+    let paused_gain = snd_dsound_channel_property_update_flags(
+        prop_channel, props, 0.5, false, true)
+    assert paused_gain.gain
+}
+
+test "dsound pause, queue and callback state policies" {
+    let paused = snd_dsound_pause_gain_step(true, 1.0)
+    assert paused > 0.849 && paused < 0.851
+    let paused2 = snd_dsound_pause_gain_step(true, 0.1)
+    assert paused2 == 0.0
+    let paused3 = snd_dsound_pause_gain_step(true, 0.0)
+    assert paused3 == 0.0
+    let resumed = snd_dsound_pause_gain_step(false, 0.0)
+    assert resumed > 0.149 && resumed < 0.151
+    let resumed2 = snd_dsound_pause_gain_step(false, 0.95)
+    assert resumed2 == 1.0
+    let resumed3 = snd_dsound_pause_gain_step(false, 1.0)
+    assert resumed3 == 1.0
+
+    assert snd_dsound_pause_resume_sample_offset(100000, 0) == 67232
+    assert snd_dsound_pause_resume_sample_offset(1000, 0) == 0
+    assert snd_dsound_pause_resume_sample_offset(
+        100000, SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED |
+            SOUND_DSOUND_CHANNEL_FLAG_STEREO |
+            SOUND_DSOUND_CHANNEL_FLAG_44K) == 63136
+
+    let idle = snd_dsound_channel_queue_sound_transition(0)
+    assert idle.new_state == 1 && idle.start_sound && idle.reset_channel &&
+        idle.refill && !idle.queue_sound
+    let playing = snd_dsound_channel_queue_sound_transition(1)
+    assert playing.new_state == 2 && playing.queue_sound &&
+        !playing.start_sound && !playing.refill
+    let queued = snd_dsound_channel_queue_sound_transition(2)
+    assert queued.new_state == 2 && queued.queue_sound
+    let bogus = snd_dsound_channel_queue_sound_transition(9)
+    assert bogus.new_state == 9 && !bogus.queue_sound
+
+    let channel = snd_dsound_channel_state_empty()
+    channel.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
+    channel.packet_count = 2
+    channel.has_playing_permutation = true
+    let stopped = snd_dsound_channel_stop_policy(channel)
+    assert stopped.stop_stream
+    assert stopped.channel.stopping
+    assert stopped.channel.state == SOUND_DSOUND_CHANNEL_STATE_IDLE
+    assert !stopped.channel.has_playing_permutation &&
+        !stopped.channel.has_queued_permutation
+    let idle_stop = snd_dsound_channel_stop_policy(
+        snd_dsound_channel_state_empty())
+    assert !idle_stop.stop_stream && !idle_stop.channel.stopping
+
+    assert snd_dsound_callback_status_action(
+        SOUND_DSOUND_XMEDIAPACKET_STATUS_SUCCESS) ==
+        SOUND_DSOUND_CALLBACK_ACTION_COMPLETE
+    assert snd_dsound_callback_status_action(
+        SOUND_DSOUND_XMEDIAPACKET_STATUS_FLUSHED) ==
+        SOUND_DSOUND_CALLBACK_ACTION_COMPLETE
+    assert snd_dsound_callback_status_action(
+        SOUND_DSOUND_XMEDIAPACKET_STATUS_FAILURE) ==
+        SOUND_DSOUND_CALLBACK_ACTION_FAILURE
+    assert snd_dsound_callback_status_action(
+        SOUND_DSOUND_XMEDIAPACKET_STATUS_PENDING) ==
+        SOUND_DSOUND_CALLBACK_ACTION_PENDING
+    assert snd_dsound_callback_status_action(7) ==
+        SOUND_DSOUND_CALLBACK_ACTION_UNDEFINED
+
+    let playing2 = snd_dsound_channel_state_empty()
+    playing2.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
+    playing2.packet_count = 2
+    let refill = snd_dsound_channel_callback_complete(
+        playing2, false, false)
+    assert refill.unlock_packet && refill.refill
+    assert refill.channel.packet_count == 1
+    assert refill.channel.state == SOUND_DSOUND_CHANNEL_STATE_PLAYING
+    let flushed = snd_dsound_channel_callback_complete(
+        playing2, true, false)
+    assert flushed.unlock_packet && !flushed.refill
+    let last = snd_dsound_channel_state_empty()
+    last.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
+    last.packet_count = 1
+    let completed = snd_dsound_channel_callback_complete(
+        last, false, false)
+    assert completed.channel.packet_count == 0
+    assert completed.channel.state == SOUND_DSOUND_CHANNEL_STATE_IDLE
+    assert !completed.refill
+    let paused_callback = snd_dsound_channel_callback_complete(
+        playing2, false, true)
+    assert !paused_callback.refill
+    let negative = snd_dsound_channel_callback_complete(
+        snd_dsound_channel_state_empty(), false, false)
+    assert negative.packet_count_went_negative
+}
+
+test "dsound packet planning, cache range and virtual remap" {
+    assert snd_dsound_cache_range_valid(true, 0, 0x400000, 1000, 0)
+    assert snd_dsound_cache_range_valid(
+        true, 0x3fffff, 0x400000, 1, 1)
+    assert !snd_dsound_cache_range_valid(false, 0, 0x400000, 1000, 0)
+    assert !snd_dsound_cache_range_valid(true, 0, 0x400000, -1, 0)
+    assert !snd_dsound_cache_range_valid(true, 0x400000, 0x400000, 1, 0)
+    assert !snd_dsound_cache_range_valid(
+        true, 0, 0x400000, 1000, 1001)
+
+    let long_pcm = snd_dsound_channel_packet_plan(
+        9000, 0, 0, false, SOUND_DSOUND_CHANNEL_STATE_PLAYING)
+    assert long_pcm.packet_size == 8192
+    assert long_pcm.new_sample_offset == 8192
+    assert !long_pcm.promote_queued
+
+    let short_pcm = snd_dsound_channel_packet_plan(
+        8000, 0, 0, false, SOUND_DSOUND_CHANNEL_STATE_PLAYING)
+    assert short_pcm.packet_size == 3996
+    assert short_pcm.new_sample_offset == 3996
+
+    let stereo_pcm = snd_dsound_channel_packet_plan(
+        8000, 0, SOUND_DSOUND_CHANNEL_FLAG_STEREO,
+        false, SOUND_DSOUND_CHANNEL_STATE_PLAYING)
+    assert stereo_pcm.packet_size == 3960
+    assert stereo_pcm.new_sample_offset == 3960
+
+    let compressed = snd_dsound_channel_packet_plan(
+        5000, 0, SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED |
+            SOUND_DSOUND_CHANNEL_FLAG_44K,
+        false, SOUND_DSOUND_CHANNEL_STATE_PLAYING)
+    assert compressed.packet_size == 4608
+    assert compressed.new_sample_offset == 4608
+
+    let queued_promote = snd_dsound_channel_packet_plan(
+        1000, 500, 0, true, SOUND_DSOUND_CHANNEL_STATE_QUEUED)
+    assert queued_promote.promote_queued
+    assert queued_promote.packet_size == 1000
+    assert queued_promote.new_sample_offset == 0
+    assert queued_promote.new_has_playing
+    assert !queued_promote.new_has_queued
+    assert queued_promote.new_state == SOUND_DSOUND_CHANNEL_STATE_PLAYING
+
+    assert snd_dsound_channel_fill_should_queue(0, true, 1)
+    assert !snd_dsound_channel_fill_should_queue(4, true, 1)
+    assert !snd_dsound_channel_fill_should_queue(0, false, 1)
+    assert !snd_dsound_channel_fill_should_queue(0, true, 0)
+
+    let channels = [snd_dsound_channel_initial(
+        SOUND_DSOUND_CHANNEL_FLAG_3D); 4]
+    let firsts: [i16; 8] = [0, 0, 0, 0, 0, 0, 0, 0]
+    channels[0].type_flags = SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[0]
+    channels[0].virtual_channel_index = 3
+    channels[1].type_flags = SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[0]
+    channels[1].virtual_channel_index = -1
+    let remapped = snd_dsound_virtual_channel_remap(
+        0, firsts, channels, 4)
+    assert remapped == 1
+    channels[1].stopping = true
+    channels[1].stream_voice_stopped = false
+    assert snd_dsound_virtual_channel_remap(0, firsts, channels, 4) == -1
+    channels[1].stream_voice_stopped = true
+    assert snd_dsound_virtual_channel_remap(0, firsts, channels, 4) == 1
+    let mapped = SndDsoundVirtualChannel {
+        channel_index: 5, type_index: 0,
+    }
+    let touched = snd_dsound_virtual_channel_touch(
+        mapped, firsts, channels, 4)
+    assert touched.0 == 5 && touched.1.channel_index == 5
+    let unmapped = SndDsoundVirtualChannel {
+        channel_index: -1, type_index: 0,
+    }
+    let remapped_touch = snd_dsound_virtual_channel_touch(
+        unmapped, firsts, channels, 4)
+    assert remapped_touch.0 == 1 && remapped_touch.1.channel_index == 1
+
+    let stopped = snd_dsound_channel_stopped(channels[1], 0)
+    assert stopped.0 && !stopped.1.stopping
+    let busy = snd_dsound_channel_stopped(channels[1], 1)
+    assert !busy.0 && busy.1.stopping
+
+    assert snd_dsound_permutation_in_tags(true, 1000, 0, 64)
+    assert snd_dsound_permutation_in_tags(true, 1000, 936, 64)
+    assert !snd_dsound_permutation_in_tags(true, 1000, 937, 64)
+    assert !snd_dsound_permutation_in_tags(false, 1000, 0, 64)
+    assert !snd_dsound_permutation_in_tags(true, 40, 0, 64)
+
+    let bad_channel = snd_dsound_channel_state_empty()
+    bad_channel.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
+    bad_channel.has_playing_permutation = true
+    bad_channel.has_queued_permutation = true
+    bad_channel.sample_offset = 100
+    let playing_bad = snd_dsound_channel_bad(
+        bad_channel, false, true)
+    assert playing_bad.was_bad && !playing_bad.queued_bad
+    assert !playing_bad.channel.has_playing_permutation &&
+        !playing_bad.channel.has_queued_permutation
+    assert playing_bad.channel.sample_offset == 0
+    assert playing_bad.channel.state == SOUND_DSOUND_CHANNEL_STATE_IDLE
+    let queued_bad = snd_dsound_channel_bad(
+        bad_channel, true, false)
+    assert queued_bad.was_bad && queued_bad.queued_bad
+    let valid = snd_dsound_channel_bad(
+        bad_channel, true, true)
+    assert !valid.was_bad && valid.channel.has_playing_permutation
+}
+
+
+// ---------------------------------------------------------------------------
+// Full DirectSound Xbox host state machine. The original C unit keeps
+// dsound_globals, direct-sound stream pointers, sound_cache and tag cache
+// accesses, the DirectSound and audio-probe calls. Blood owns the device,
+// virtual channel, actual channel, listener, pause, packet and callback policy
+// and calls the explicit host ABI below for every platform operation.
+
+pub const SOUND_DSOUND_DS3DMODE_NORMAL: u32 = 0
+pub const SOUND_DSOUND_DS3DMODE_DISABLE: u32 = 2
+pub const SOUND_DSOUND_DS3D_IMMEDIATE: u32 = 0
+pub const SOUND_DSOUND_DS3D_DEFERRED: u32 = 1
+pub const SOUND_DSOUND_DSSTREAMCAPS_CTRL3D: u32 = 0x00000010
+pub const SOUND_DSOUND_DSBPLAY_LOOPING: u32 = 0x00000001
+pub const SOUND_DSOUND_DSMIXBIN_XTLK_BACK_LEFT: u32 = 0x00000100
+pub const SOUND_DSOUND_DSMIXBIN_XTLK_BACK_RIGHT: u32 = 0x00000200
+pub const SOUND_DSOUND_DSMIXBIN_I3DL2: u32 = 0x00000400
+pub const SOUND_DSOUND_DSMIXBIN_SPEAKER_MASK: u32 = 0x0000003f
+pub const SOUND_DSOUND_DSMIXBIN_XTLK_MASK: u32 = 0x000003c0
+pub const SOUND_DSOUND_DSMIXBIN_FXSEND_MASK: u32 = 0x7ffff800
+pub const SOUND_DSOUND_DSMIXBIN_HEADROOM_MASK: u32 = 0x7fffffff
+pub const SOUND_DSOUND_INANITY_MIXBIN_MASK: u32 = 0x00001f00
+pub const SOUND_DSOUND_DSSPEAKER_ENABLE_AC3: u32 = 0x00010000
+pub const SOUND_DSOUND_NONE: i16 = -1
+pub const SOUND_DSOUND_GLOBALS_BYTES: u64 = 34016
+pub const SOUND_DSOUND_CHANNEL_BYTES: u64 = 128
+pub const SOUND_DSOUND_VIRTUAL_CHANNEL_BYTES: u64 = 4
+pub const SOUND_DSOUND_INANITY_SAMPLE_COUNT: u64 = 16
+pub const SOUND_DSOUND_MAXIMUM_ERROR_MESSAGE_LENGTH: u32 = 4096
+pub const SOUND_DSOUND_MAXIMUM_ERROR_STRING_LENGTH: u32 = 256
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannel {
+    state: i16,
+    virtual_channel_index: i16,
+    spatialized: bool,
+    attenuate_direct_path: bool,
+    stopping: bool,
+    reserved007: u8,
+    packet_count: i16,
+    reserved00a: [u8; 2],
+    position: SndDsoundPoint3,
+    forward: SndDsoundVector3,
+    translational_velocity: SndDsoundVector3,
+    reserved030: [u8; 8],
+    type_flags: i16,
+    reserved03a: [u8; 2],
+    gain: f32,
+    pitch: f32,
+    occlusion: f32,
+    obstruction: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    cone_outside_gain: f32,
+    cone_inside_angle: f32,
+    cone_outside_angle: f32,
+    reverb_attenuation: f32,
+    sample_offset: i32,
+    playing_permutation: u64,
+    queued_permutation: u64,
+    stream: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundDscaps {
+    dw_free_2d_buffers: u32,
+    dw_free_3d_buffers: u32,
+    dw_free_buffer_sges: u32,
+    dw_memory_allocated: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundGlobals {
+    initialized: bool,
+    virtual_channel_count: i16,
+    virtual_channels: [SndDsoundVirtualChannel; 256],
+    actual_channel_count: i16,
+    reserved406: [u8; 2],
+    channels: [SndDsoundChannel; 256],
+    type_first_channel_index: [i16; 8],
+    listener_position: SndDsoundPoint3,
+    listener_forward: SndDsoundVector3,
+    listener_up: SndDsoundVector3,
+    listener_velocity: SndDsoundVector3,
+    reserved7840: [u8; 4],
+    listener_environment: SoundEnvironmentDefinition,
+    caps: SndDsoundDscaps,
+    direct_sound: u64,
+    inanity_buffer: u64,
+    inanity_samples: [i16; 16],
+    paused: bool,
+    reserved78c5: [u8; 3],
+    pause_gain: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundListenerProperties {
+    position: SndDsoundPoint3,
+    forward: SndDsoundVector3,
+    up: SndDsoundVector3,
+    velocity: SndDsoundVector3,
+    environment: SoundEnvironmentDefinition,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundInitInput {
+    preferences: SoundPreferences,
+    initial_forward: SndDsoundVector3,
+    initial_up: SndDsoundVector3,
+    environment: SoundEnvironmentDefinition,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundHandleResult {
+    handle: u64,
+    result: i32,
+    pad: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundCapsResult {
+    caps: SndDsoundDscaps,
+    result: i32,
+    pad: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundStreamStatus {
+    result: i32,
+    status: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundPermutationInfo {
+    resolved_address: u64,
+    name: [u8; 32],
+    cache_base_address: u32,
+    samples_size: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundAudioProbeEnvironment {
+    room: i32,
+    room_hf: i32,
+    room_rolloff_factor: f32,
+    decay_time: f32,
+    decay_hf_ratio: f32,
+    reflections: i32,
+    reflections_delay: f32,
+    reverb: i32,
+    reverb_delay: f32,
+    diffusion: f32,
+    density: f32,
+    hf_reference: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundBufferDesc {
+    flags: u32,
+    buffer_bytes: u32,
+    format: SndDsoundWaveFormat,
+    mixbin_mask: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundStreamDesc {
+    flags: u32,
+    max_attached_packets: u32,
+    format: SndDsoundWaveFormat,
+    pad: u32,
+    context: u64,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundVirtualTouchResult {
+    channel_index: i16,
+    channel: SndDsoundVirtualChannel,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndDsoundChannelStoppedResult {
+    finished: bool,
+    channel: SndDsoundChannelState,
+}
+
+extern service DsoundHost {
+    fn direct_sound_create(mut out: [SndDsoundHandleResult]) =
+        "chupa_host_halo_sound_dsound_direct_sound_create";
+    fn direct_sound_get_caps(device: u64, mut out: [SndDsoundCapsResult]) =
+        "chupa_host_halo_sound_dsound_direct_sound_get_caps";
+    fn direct_sound_set_distance_factor(device: u64, factor: f32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_distance_factor";
+    fn direct_sound_set_rolloff_factor(device: u64, factor: f32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_rolloff_factor";
+    fn direct_sound_download_effects_image(device: u64) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_download_effects_image";
+    fn direct_sound_set_mixbin_headroom(device: u64, mask: u32, headroom: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_mixbin_headroom";
+    fn direct_sound_use_full_hrtf() =
+        "chupa_host_halo_sound_dsound_direct_sound_use_full_hrtf";
+    fn direct_sound_set_position(device: u64, x: f32, y: f32, z: f32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_position";
+    fn direct_sound_set_orientation(device: u64, fx: f32, fy: f32, fz: f32,
+                                    ux: f32, uy: f32, uz: f32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_orientation";
+    fn direct_sound_set_velocity(device: u64, x: f32, y: f32, z: f32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_velocity";
+    fn direct_sound_set_i3dl2_listener(device: u64, listener: [SndDsoundI3dl2Listener],
+                                        apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_set_i3dl2_listener";
+    fn direct_sound_do_work() =
+        "chupa_host_halo_sound_dsound_direct_sound_do_work";
+    fn direct_sound_commit_deferred_settings(device: u64) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_commit_deferred_settings";
+    fn direct_sound_get_speaker_config(device: u64) -> u32 =
+        "chupa_host_halo_sound_dsound_direct_sound_get_speaker_config";
+    fn direct_sound_create_sound_buffer(device: u64, desc: [SndDsoundBufferDesc],
+                                        mut out: [SndDsoundHandleResult]) =
+        "chupa_host_halo_sound_dsound_direct_sound_create_sound_buffer";
+    fn direct_sound_buffer_set_data(buffer: u64, mut state: [SndDsoundGlobals]) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_buffer_set_data";
+    fn direct_sound_buffer_play(buffer: u64, flags: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_buffer_play";
+    fn direct_sound_buffer_release(buffer: u64) -> u32 =
+        "chupa_host_halo_sound_dsound_direct_sound_buffer_release";
+    fn direct_sound_release(device: u64) -> u32 =
+        "chupa_host_halo_sound_dsound_direct_sound_release";
+    fn direct_sound_create_sound_stream(device: u64, desc: [SndDsoundStreamDesc],
+                                        mut out: [SndDsoundHandleResult]) =
+        "chupa_host_halo_sound_dsound_direct_sound_create_sound_stream";
+    fn direct_sound_stream_process(stream: u64, buffer: u64, size: u32,
+                                    context: u64) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_process";
+    fn direct_sound_stream_get_status(stream: u64, mut out: [SndDsoundStreamStatus]) =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_get_status";
+    fn direct_sound_stream_flush(stream: u64) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_flush";
+    fn direct_sound_stream_release(stream: u64) -> u32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_release";
+    fn direct_sound_stop_stream(stream: u64) =
+        "chupa_host_halo_sound_dsound_direct_sound_stop_stream";
+    fn direct_sound_stream_get_voice_status(stream: u64) -> u32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_get_voice_status";
+    fn direct_sound_stream_set_mode(stream: u64, mode: u32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_mode";
+    fn direct_sound_stream_set_position(stream: u64, x: f32, y: f32, z: f32,
+                                        apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_position";
+    fn direct_sound_stream_set_cone_orientation(stream: u64, i: f32, j: f32, k: f32,
+                                                apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_cone_orientation";
+    fn direct_sound_stream_set_velocity(stream: u64, i: f32, j: f32, k: f32,
+                                        apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_velocity";
+    fn direct_sound_stream_set_volume(stream: u64, volume: i32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_volume";
+    fn direct_sound_stream_set_frequency(stream: u64, frequency: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_frequency";
+    fn direct_sound_stream_set_max_distance(stream: u64, distance: f32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_max_distance";
+    fn direct_sound_stream_set_min_distance(stream: u64, distance: f32, apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_min_distance";
+    fn direct_sound_stream_set_cone_angles(stream: u64, inside: u32, outside: u32,
+                                            apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_cone_angles";
+    fn direct_sound_stream_set_cone_outside_volume(stream: u64, volume: i32,
+                                                    apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_cone_outside_volume";
+    fn direct_sound_stream_set_i3dl2_source(stream: u64,
+                                             source: [SndDsoundI3dl2Source],
+                                             apply: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_i3dl2_source";
+    fn direct_sound_stream_set_mix_bins(stream: u64, mixbins: u32) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_mix_bins";
+    fn direct_sound_stream_set_mix_bin_volumes(stream: u64, mixbins: u32,
+                                                volumes: [i32]) -> i32 =
+        "chupa_host_halo_sound_dsound_direct_sound_stream_set_mix_bin_volumes";
+    fn read_permutation(permutation: u64, mut out: [SndDsoundPermutationInfo]) =
+        "chupa_host_halo_sound_dsound_read_permutation";
+    fn sound_cache_base() -> u64 =
+        "chupa_host_halo_sound_dsound_sound_cache_base";
+    fn sound_cache_size() -> u32 =
+        "chupa_host_halo_sound_dsound_sound_cache_size";
+    fn sound_cache_lock(permutation: u64) =
+        "chupa_host_halo_sound_dsound_sound_cache_lock";
+    fn sound_cache_unlock(permutation: u64) =
+        "chupa_host_halo_sound_dsound_sound_cache_unlock";
+    fn audio_probe_environment_changed(environment: [SndDsoundAudioProbeEnvironment]) =
+        "chupa_host_halo_sound_dsound_audio_probe_environment_changed";
+    fn audio_probe_sound_started(channel: i16, type_flags: i16,
+                                  permutation: u64, bytes: i32, gain: f32,
+                                  obstruction: f32, occlusion: f32,
+                                  spatialized: bool) =
+        "chupa_host_halo_sound_dsound_audio_probe_sound_started";
+    fn dsound_error(result: i32, message: [u8]) =
+        "chupa_host_halo_sound_dsound_dsound_error";
+    fn interrupt_error(result_present: bool, result: i32, message: [u8]) =
+        "chupa_host_halo_sound_dsound_interrupt_error";
+    fn flush_interrupt_errors() =
+        "chupa_host_halo_sound_dsound_flush_interrupt_errors";
+    fn log_plain_error(message: [u8]) =
+        "chupa_host_halo_sound_dsound_log_plain_error";
+    fn warn_no_channels(channel_type: i16) =
+        "chupa_host_halo_sound_dsound_warn_no_channels";
+    fn render_debug_channels(state: [SndDsoundGlobals]) =
+        "chupa_host_halo_sound_dsound_render_debug_channels";
+    fn debug_channels_enabled() -> bool =
+        "chupa_host_halo_sound_dsound_debug_channels_enabled";
+}
+
+
+fn snd_dsound_channel_state_from_raw(ch: SndDsoundChannel) -> SndDsoundChannelState {
+    SndDsoundChannelState {
+        state: ch.state,
+        virtual_channel_index: ch.virtual_channel_index,
+        spatialized: ch.spatialized,
+        attenuate_direct_path: ch.attenuate_direct_path,
+        stopping: ch.stopping,
+        packet_count: ch.packet_count.to_i32(),
+        type_flags: ch.type_flags,
+        gain: ch.gain,
+        pitch: ch.pitch,
+        occlusion: ch.occlusion,
+        obstruction: ch.obstruction,
+        minimum_distance: ch.minimum_distance,
+        maximum_distance: ch.maximum_distance,
+        cone_outside_gain: ch.cone_outside_gain,
+        cone_inside_angle: ch.cone_inside_angle,
+        cone_outside_angle: ch.cone_outside_angle,
+        reverb_attenuation: ch.reverb_attenuation,
+        sample_offset: ch.sample_offset,
+        position: ch.position,
+        forward: ch.forward,
+        translational_velocity: ch.translational_velocity,
+        has_playing_permutation: ch.playing_permutation != 0,
+        has_queued_permutation: ch.queued_permutation != 0,
+        stream_voice_stopped: false,
+    }
+}
+
+fn snd_dsound_listener_state_from_globals(
+    state: [SndDsoundGlobals]) -> SndDsoundListenerState {
+    SndDsoundListenerState {
+        position: state[0].listener_position,
+        forward: state[0].listener_forward,
+        up: state[0].listener_up,
+        velocity: state[0].listener_velocity,
+        environment: state[0].listener_environment,
+    }
+}
+
+fn snd_dsound_audio_probe_from_listener(
+    listener: SndDsoundI3dl2Listener) -> SndDsoundAudioProbeEnvironment {
+    SndDsoundAudioProbeEnvironment {
+        room: listener.room_level,
+        room_hf: listener.room_hf_level,
+        room_rolloff_factor: listener.room_rolloff_factor,
+        decay_time: listener.decay_time,
+        decay_hf_ratio: listener.decay_hf_ratio,
+        reflections: listener.reflections_level,
+        reflections_delay: listener.reflections_delay,
+        reverb: listener.reverb_level,
+        reverb_delay: listener.reverb_delay,
+        diffusion: listener.diffusion,
+        density: listener.density,
+        hf_reference: listener.hf_reference,
+    }
+}
+
+
+
+fn snd_dsound_channel_index_valid(state: [SndDsoundGlobals],
+                                  channel_index: i32) -> bool {
+    channel_index >= 0 &&
+        channel_index < SOUND_DSOUND_MAXIMUM_SOUND_CHANNELS.to_i32() &&
+        channel_index < state[0].actual_channel_count.to_i32()
+}
+
+fn snd_dsound_virtual_index_valid(state: [SndDsoundGlobals],
+                                  virtual_index: i32) -> bool {
+    virtual_index >= 0 &&
+        virtual_index < 256 &&
+        virtual_index < state[0].virtual_channel_count.to_i32()
+}
+
+fn snd_dsound_channel_empty() -> SndDsoundChannel {
+    SndDsoundChannel {
+        state: SOUND_DSOUND_CHANNEL_STATE_IDLE,
+        virtual_channel_index: SOUND_DSOUND_NONE,
+        spatialized: false,
+        attenuate_direct_path: false,
+        stopping: false,
+        reserved007: 0,
+        packet_count: 0,
+        reserved00a: [0; 2],
+        position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        forward: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        translational_velocity: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        reserved030: [0; 8],
+        type_flags: 0,
+        reserved03a: [0; 2],
+        gain: 0.0,
+        pitch: 0.0,
+        occlusion: 0.0,
+        obstruction: 0.0,
+        minimum_distance: 0.0,
+        maximum_distance: 0.0,
+        cone_outside_gain: 0.0,
+        cone_inside_angle: 0.0,
+        cone_outside_angle: 0.0,
+        reverb_attenuation: 0.0,
+        sample_offset: 0,
+        playing_permutation: 0,
+        queued_permutation: 0,
+        stream: 0,
+    }
+}
+
+fn snd_dsound_virtual_channel_empty() -> SndDsoundVirtualChannel {
+    SndDsoundVirtualChannel { channel_index: SOUND_DSOUND_NONE, type_index: 0 }
+}
+
+pub fn snd_dsound_globals_empty() -> SndDsoundGlobals {
+    SndDsoundGlobals {
+        initialized: false,
+        virtual_channel_count: 0,
+        virtual_channels: [snd_dsound_virtual_channel_empty(); 256],
+        actual_channel_count: 0,
+        reserved406: [0; 2],
+        channels: [snd_dsound_channel_empty(); 256],
+        type_first_channel_index: [0; 8],
+        listener_position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        listener_forward: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        listener_up: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        listener_velocity: SndDsoundVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        reserved7840: [0; 4],
+        listener_environment: sound_environment_default(),
+        caps: SndDsoundDscaps {
+            dw_free_2d_buffers: 0,
+            dw_free_3d_buffers: 0,
+            dw_free_buffer_sges: 0,
+            dw_memory_allocated: 0,
+        },
+        direct_sound: 0,
+        inanity_buffer: 0,
+        inanity_samples: [0; 16],
+        paused: false,
+        reserved78c5: [0; 3],
+        pause_gain: 0.0,
+    }
+}
+
+fn snd_dsound_per_error_message(message: [u8]) needs { DsoundHost } {
+    DsoundHost.dsound_error(0, message)
+}
+
+fn snd_dsound_copy_message(mut out: [u8], at: u64, text: [u8]) -> u64 {
+    let mut_index: u64 = 0
+    while mut_index < text.len() && at + mut_index < out.len() {
+        out[at + mut_index] = text[mut_index]
+        mut_index += 1
+    }
+    at + mut_index
+}
+
+fn snd_dsound_outside_cache_message(mut out: [u8], name: [u8],
+                                    cache_base: u32) -> u64 {
+    let mut_at = snd_dsound_copy_message(mut out, 0,
+        b"trying to queue sound ")
+    let mut_index: u64 = 0
+    while mut_index < 32 && mut_index < name.len() &&
+        name[mut_index] != 0 {
+        if mut_at < out.len() {
+            out[mut_at] = name[mut_index]
+            mut_at += 1
+        }
+        mut_index += 1
+    }
+    mut_at = snd_dsound_copy_message(mut out, mut_at,
+        b" but it's outside the valid range. (")
+    let signed = std.u32.cast_signed(cache_base).to_i64()
+    let negative = signed < 0
+    let mut_value = if negative { -signed } else { signed }
+    let digits: [u8; 16] = [0; 16]
+    let mut_digit_count: u64 = 0
+    if mut_value == 0 {
+        digits[0] = 48
+        mut_digit_count = 1
+    } else {
+        let mut_remaining = mut_value
+        while mut_remaining > 0 {
+            digits[mut_digit_count] = (48 + (mut_remaining % 10)).to_u8()
+            mut_remaining /= 10
+            mut_digit_count += 1
+        }
+    }
+    if negative && mut_at < out.len() {
+        out[mut_at] = 45
+        mut_at += 1
+    }
+    while mut_digit_count > 0 {
+        mut_digit_count -= 1
+        if mut_at < out.len() {
+            out[mut_at] = digits[mut_digit_count]
+            mut_at += 1
+        }
+    }
+    if mut_at < out.len() {
+        out[mut_at] = 41
+        mut_at += 1
+    }
+    mut_at
+}
+
+fn snd_dsound_channel_stopped_impl(mut state: [SndDsoundGlobals],
+                                   index: i32) -> bool needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return false }
+    let idx = index.to_u64()
+    let stream = state[0].channels[idx].stream
+    let finished = DsoundHost.direct_sound_stream_get_voice_status(stream) == 0
+    if finished {
+        let _ = DsoundHost.direct_sound_stream_flush(stream)
+        state[0].channels[idx].stopping = false
+    }
+    finished
+}
+
+fn snd_dsound_channel_set_i3dl2_properties_impl(
+    mut state: [SndDsoundGlobals], index: i32) needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return }
+    let idx = index.to_u64()
+    let channel = state[0].channels[idx]
+    let source = snd_dsound_i3dl2_source_properties(channel.spatialized,
+        channel.attenuate_direct_path, channel.obstruction, channel.occlusion,
+        channel.reverb_attenuation, SOUND_DSOUND_DIRECT_PATH_GAIN)
+    let sources: [SndDsoundI3dl2Source; 1] = [source]
+    let _ = DsoundHost.direct_sound_stream_set_i3dl2_source(
+        channel.stream, sources, SOUND_DSOUND_DS3D_DEFERRED)
+}
+
+fn snd_dsound_channel_set_location_impl(
+    mut state: [SndDsoundGlobals], channel_index: i32, spatialized: bool,
+    location: SndDsoundChannelLocation, occlusion: f32, obstruction: f32,
+    attenuate_direct_path: bool) needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, channel_index) { return }
+    let idx = channel_index.to_u64()
+    let old = snd_dsound_channel_state_from_raw(state[0].channels[idx])
+    let flags = snd_dsound_channel_location_update_flags(old, spatialized,
+        location, occlusion, obstruction, attenuate_direct_path,
+        state[0].initialized)
+    if flags.mode {
+        let mode = if spatialized {
+            SOUND_DSOUND_DS3DMODE_NORMAL
+        } else { SOUND_DSOUND_DS3DMODE_DISABLE }
+        let result = DsoundHost.direct_sound_stream_set_mode(
+            state[0].channels[idx].stream, mode, SOUND_DSOUND_DS3D_DEFERRED)
+        state[0].channels[idx].spatialized = spatialized
+        if result < 0 {
+            DsoundHost.dsound_error(result, b"couldn't set channel spatialization.")
+        }
+    }
+    if flags.position {
+        let result = DsoundHost.direct_sound_stream_set_position(
+            state[0].channels[idx].stream, location.position.x,
+            location.position.z, location.position.y,
+            SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result, b"couldn't set channel position.")
+        }
+        state[0].channels[idx].position = location.position
+    }
+    if flags.orientation {
+        let result = DsoundHost.direct_sound_stream_set_cone_orientation(
+            state[0].channels[idx].stream, location.forward.i,
+            location.forward.k, location.forward.j,
+            SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result, b"couldn't set channel orientation.")
+        }
+        state[0].channels[idx].forward = location.forward
+    }
+    if flags.velocity {
+        let result = DsoundHost.direct_sound_stream_set_velocity(
+            state[0].channels[idx].stream,
+            location.translational_velocity.i,
+            location.translational_velocity.k,
+            location.translational_velocity.j,
+            SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result, b"couldn't set channel velocity.")
+        }
+        state[0].channels[idx].translational_velocity =
+            location.translational_velocity
+    }
+    if flags.i3dl2 {
+        state[0].channels[idx].occlusion = occlusion
+        state[0].channels[idx].obstruction = obstruction
+        state[0].channels[idx].attenuate_direct_path = attenuate_direct_path
+        snd_dsound_channel_set_i3dl2_properties_impl(mut state, channel_index)
+    }
+}
+
+fn snd_dsound_channel_set_properties_impl(
+    mut state: [SndDsoundGlobals], channel_index: i32,
+    properties: SndDsoundChannelProperties, gain_only: bool)
+    needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, channel_index) { return }
+    let idx = channel_index.to_u64()
+    let old = snd_dsound_channel_state_from_raw(state[0].channels[idx])
+    let pause_gain = state[0].pause_gain
+    let flags = snd_dsound_channel_property_update_flags(old, properties,
+        pause_gain, gain_only, state[0].initialized)
+    let prop_gain = cam_pin(properties.gain, 0.0, 1.0)
+    let gain = pause_gain * prop_gain
+    if flags.gain {
+        let result = DsoundHost.direct_sound_stream_set_volume(
+            state[0].channels[idx].stream,
+            snd_dsound_volume_from_gain(gain, 0))
+        if result < 0 {
+            DsoundHost.dsound_error(result, b"couldn't set channel volume.")
+        }
+        state[0].channels[idx].gain = gain
+    }
+    if !gain_only {
+        if flags.pitch {
+            let sample_rate = snd_dsound_samples_per_second(
+                if (state[0].channels[idx].type_flags &
+                    SOUND_DSOUND_CHANNEL_FLAG_44K) != 0 { 1 } else { 0 })
+            let frequency = snd_dsound_frequency_from_pitch(
+                sample_rate.to_i32(), properties.pitch)
+            let result = DsoundHost.direct_sound_stream_set_frequency(
+                state[0].channels[idx].stream, frequency.to_u32())
+            if result < 0 {
+                DsoundHost.dsound_error(result, b"couldn't set channel pitch.")
+            }
+            state[0].channels[idx].pitch = properties.pitch
+        }
+        if (state[0].channels[idx].type_flags &
+            SOUND_DSOUND_CHANNEL_FLAG_3D) != 0 {
+            if flags.maximum_distance {
+                let result = DsoundHost.direct_sound_stream_set_max_distance(
+                    state[0].channels[idx].stream,
+                    properties.maximum_distance, SOUND_DSOUND_DS3D_DEFERRED)
+                if result < 0 {
+                    DsoundHost.dsound_error(result,
+                        b"couldn't set channel max distance.")
+                }
+                state[0].channels[idx].maximum_distance =
+                    properties.maximum_distance
+            }
+            if flags.minimum_distance {
+                let result = DsoundHost.direct_sound_stream_set_min_distance(
+                    state[0].channels[idx].stream,
+                    properties.minimum_distance, SOUND_DSOUND_DS3D_DEFERRED)
+                if result < 0 {
+                    DsoundHost.dsound_error(result,
+                        b"couldn't set channel min distance.")
+                }
+                state[0].channels[idx].minimum_distance =
+                    properties.minimum_distance
+            }
+            if flags.cone_angles {
+                let inside = snd_dsound_angle_from_angle(
+                    properties.cone_inside_angle).to_u32()
+                let outside = snd_dsound_angle_from_angle(
+                    properties.cone_outside_angle).to_u32()
+                let result = DsoundHost.direct_sound_stream_set_cone_angles(
+                    state[0].channels[idx].stream, inside, outside,
+                    SOUND_DSOUND_DS3D_IMMEDIATE)
+                if result < 0 {
+                    DsoundHost.dsound_error(result,
+                        b"couldn't set channel cone angles.")
+                }
+                state[0].channels[idx].cone_inside_angle =
+                    properties.cone_inside_angle
+                state[0].channels[idx].cone_outside_angle =
+                    properties.cone_outside_angle
+            }
+            if flags.cone_outside_gain {
+                let result = DsoundHost.direct_sound_stream_set_cone_outside_volume(
+                    state[0].channels[idx].stream,
+                    snd_dsound_volume_from_gain(properties.cone_outside_gain, 0),
+                    SOUND_DSOUND_DS3D_DEFERRED)
+                if result < 0 {
+                    DsoundHost.dsound_error(result,
+                        b"couldn't set channel cone volume.")
+                }
+                state[0].channels[idx].cone_outside_gain =
+                    properties.cone_outside_gain
+            }
+            if flags.reverb_attenuation {
+                state[0].channels[idx].reverb_attenuation =
+                    properties.reverb_attenuation
+                snd_dsound_channel_set_i3dl2_properties_impl(mut state,
+                    channel_index)
+            }
+        }
+    }
+}
+
+fn snd_dsound_channel_stop_impl(mut state: [SndDsoundGlobals],
+                                index: i32) needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return }
+    let idx = index.to_u64()
+    state[0].channels[idx].playing_permutation = 0
+    state[0].channels[idx].queued_permutation = 0
+    if state[0].channels[idx].state != SOUND_DSOUND_CHANNEL_STATE_IDLE ||
+        state[0].channels[idx].packet_count != 0 {
+        state[0].channels[idx].stopping = true
+        DsoundHost.direct_sound_stop_stream(state[0].channels[idx].stream)
+        state[0].channels[idx].state = SOUND_DSOUND_CHANNEL_STATE_IDLE
+    }
+}
+
+fn snd_dsound_channel_queue_packet_impl(mut state: [SndDsoundGlobals],
+                                        index: i32) -> bool
+    needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return false }
+    let idx = index.to_u64()
+    let playing = state[0].channels[idx].playing_permutation
+    if playing != 0 {
+        let info_out: [SndDsoundPermutationInfo; 1] =
+            [SndDsoundPermutationInfo {
+                resolved_address: 0,
+                name: [0; 32],
+                cache_base_address: 0,
+                samples_size: 0,
+            }]
+        DsoundHost.read_permutation(playing, mut info_out)
+        let info = info_out[0]
+        if info.cache_base_address != 0 {
+            let cache_size = DsoundHost.sound_cache_size()
+            let mut_in_range = false
+            let first_base = DsoundHost.sound_cache_base()
+            if info.resolved_address >= first_base {
+                if info.samples_size >= 0 &&
+                    info.samples_size.to_u32() <= cache_size {
+                    let second_base = DsoundHost.sound_cache_base()
+                    let difference = (info.resolved_address.wrapping_sub(
+                        second_base) & 0xffffffff).to_u32()
+                    let maximum = cache_size - info.samples_size.to_u32()
+                    let sample_offset = state[0].channels[idx].sample_offset
+                    if difference <= maximum && sample_offset >= 0 &&
+                        sample_offset <= info.samples_size {
+                        mut_in_range = true
+                    }
+                }
+            }
+            if mut_in_range {
+                let sample_offset = state[0].channels[idx].sample_offset
+                let remaining_size = info.samples_size - sample_offset
+                let packet_buffer = info.resolved_address +
+                    sample_offset.to_u64()
+                let type_flags = state[0].channels[idx].type_flags
+                let has_queued = state[0].channels[idx].queued_permutation != 0
+                let channel_state = state[0].channels[idx].state
+                let plan = snd_dsound_channel_packet_plan(remaining_size,
+                    sample_offset, type_flags, has_queued, channel_state)
+                state[0].channels[idx].packet_count += 1
+                if plan.promote_queued {
+                    state[0].channels[idx].playing_permutation =
+                        state[0].channels[idx].queued_permutation
+                    state[0].channels[idx].queued_permutation = 0
+                    state[0].channels[idx].sample_offset = 0
+                    if state[0].channels[idx].state ==
+                        SOUND_DSOUND_CHANNEL_STATE_QUEUED {
+                        state[0].channels[idx].state =
+                            SOUND_DSOUND_CHANNEL_STATE_PLAYING
+                    }
+                } else {
+                    state[0].channels[idx].sample_offset =
+                        plan.new_sample_offset
+                }
+                if plan.packet_size != 0 {
+                    let result = DsoundHost.direct_sound_stream_process(
+                        state[0].channels[idx].stream, packet_buffer,
+                        plan.packet_size.to_u32(), playing)
+                    if result >= 0 {
+                        DsoundHost.sound_cache_lock(playing)
+                        return true
+                    } else {
+                        DsoundHost.interrupt_error(true, result,
+                            b"couldn't queue sound packet.")
+                    }
+                }
+                return false
+            } else {
+                let message: [u8; 256] = [0; 256]
+                let length = snd_dsound_outside_cache_message(mut message,
+                    info.name, info.cache_base_address)
+                DsoundHost.interrupt_error(false, 0, message[0..length])
+            }
+        } else {
+            DsoundHost.interrupt_error(false, 0,
+                b"trying to queue sound but samples is null.")
+        }
+    } else {
+        DsoundHost.interrupt_error(false, 0,
+            b"trying to queue sound but sound is null.")
+    }
+    false
+}
+
+fn snd_dsound_channel_fill_impl(mut state: [SndDsoundGlobals],
+                                index: i32) needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return }
+    let idx = index.to_u64()
+    while state[0].channels[idx].packet_count.to_i32() <
+        SOUND_DSOUND_MAXIMUM_SOUND_PACKETS.to_i32() &&
+        state[0].channels[idx].playing_permutation != 0 {
+        let status_out: [SndDsoundStreamStatus; 1] =
+            [SndDsoundStreamStatus { result: 0, status: 0 }]
+        DsoundHost.direct_sound_stream_get_status(
+            state[0].channels[idx].stream, mut status_out)
+        if status_out[0].result < 0 {
+            DsoundHost.interrupt_error(true, status_out[0].result,
+                b"couldn't get channel status.")
+            break
+        }
+        if (status_out[0].status & 1) == 0 { break }
+        if !snd_dsound_channel_queue_packet_impl(mut state, index) {
+            break
+        }
+    }
+}
+
+fn snd_dsound_channel_queue_sound_impl(mut state: [SndDsoundGlobals],
+                                       index: i32, permutation: u64)
+    needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, index) { return }
+    let idx = index.to_u64()
+    let transition = snd_dsound_channel_queue_sound_transition(
+        state[0].channels[idx].state)
+    if transition.start_sound {
+        state[0].channels[idx].state = transition.new_state
+        state[0].channels[idx].playing_permutation = permutation
+        state[0].channels[idx].queued_permutation = 0
+        state[0].channels[idx].sample_offset = 0
+        state[0].channels[idx].packet_count = 0
+        let info_out: [SndDsoundPermutationInfo; 1] =
+            [SndDsoundPermutationInfo {
+                resolved_address: 0,
+                name: [0; 32],
+                cache_base_address: 0,
+                samples_size: 0,
+            }]
+        DsoundHost.read_permutation(permutation, mut info_out)
+        DsoundHost.audio_probe_sound_started(index.to_i16(),
+            state[0].channels[idx].type_flags, permutation,
+            info_out[0].samples_size, state[0].channels[idx].gain,
+            state[0].channels[idx].obstruction,
+            state[0].channels[idx].occlusion,
+            state[0].channels[idx].spatialized)
+        let result = DsoundHost.direct_sound_commit_deferred_settings(
+            state[0].direct_sound)
+        if result < 0 {
+            DsoundHost.dsound_error(result,
+                b"couldn't commit deferred settings.")
+        }
+        snd_dsound_channel_fill_impl(mut state, index)
+    } else if transition.queue_sound {
+        state[0].channels[idx].queued_permutation = permutation
+        state[0].channels[idx].state = transition.new_state
+    }
+}
+
+fn snd_dsound_virtual_remap_impl(mut state: [SndDsoundGlobals],
+                                 virtual_channel_index: i32)
+    needs { DsoundHost } {
+    if !snd_dsound_virtual_index_valid(state, virtual_channel_index) {
+        return
+    }
+    let vindex = virtual_channel_index.to_u64()
+    let type_index = state[0].virtual_channels[vindex].type_index.to_i32()
+    if type_index < 0 ||
+        type_index >= SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES.to_i32() {
+        return
+    }
+    let type_flags = SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[
+        type_index.to_u64()]
+    let mut_channel_index =
+        state[0].type_first_channel_index[type_index.to_u64()]
+    while state[0].virtual_channels[vindex].channel_index ==
+        SOUND_DSOUND_NONE &&
+        mut_channel_index.to_i32() <
+            state[0].actual_channel_count.to_i32() {
+        if mut_channel_index.to_i32() >= 0 &&
+            mut_channel_index.to_i32() < 256 {
+            let cindex = mut_channel_index.to_i32()
+            let cidx = cindex.to_u64()
+            if state[0].channels[cidx].type_flags != type_flags { break }
+            let available = state[0].channels[cidx].virtual_channel_index ==
+                SOUND_DSOUND_NONE &&
+                (!state[0].channels[cidx].stopping ||
+                 snd_dsound_channel_stopped_impl(mut state, cindex))
+            if available {
+                state[0].virtual_channels[vindex].channel_index =
+                    mut_channel_index
+            }
+        }
+        mut_channel_index += 1
+    }
+    let mapped = state[0].virtual_channels[vindex].channel_index
+    if mapped != SOUND_DSOUND_NONE {
+        let cidx = mapped.to_u64()
+        if cidx < 256 {
+            state[0].channels[cidx].virtual_channel_index =
+                virtual_channel_index.to_i16()
+        }
+    } else {
+        DsoundHost.warn_no_channels(type_index.to_i16())
+    }
+}
+
+fn snd_dsound_virtual_touch_impl(mut state: [SndDsoundGlobals],
+                                 virtual_channel_index: i32) -> i16
+    needs { DsoundHost } {
+    if !snd_dsound_virtual_index_valid(state, virtual_channel_index) {
+        return SOUND_DSOUND_NONE
+    }
+    let vindex = virtual_channel_index.to_u64()
+    if state[0].virtual_channels[vindex].channel_index == SOUND_DSOUND_NONE {
+        snd_dsound_virtual_remap_impl(mut state, virtual_channel_index)
+    }
+    state[0].virtual_channels[vindex].channel_index
+}
+
+fn snd_dsound_virtual_get_state_impl(state: [SndDsoundGlobals],
+                                     virtual_channel_index: i32) -> i16 {
+    if !snd_dsound_virtual_index_valid(state, virtual_channel_index) {
+        return SOUND_DSOUND_CHANNEL_STATE_IDLE
+    }
+    let vindex = virtual_channel_index.to_u64()
+    let channel_index = state[0].virtual_channels[vindex].channel_index
+    if channel_index != SOUND_DSOUND_NONE &&
+        snd_dsound_channel_index_valid(state, channel_index.to_i32()) {
+        state[0].channels[channel_index.to_u64()].state
+    } else {
+        SOUND_DSOUND_CHANNEL_STATE_IDLE
+    }
+}
+
+fn snd_dsound_virtual_stop_impl(mut state: [SndDsoundGlobals],
+                                virtual_channel_index: i32)
+    needs { DsoundHost } {
+    if !snd_dsound_virtual_index_valid(state, virtual_channel_index) {
+        return
+    }
+    let vindex = virtual_channel_index.to_u64()
+    let channel_index = state[0].virtual_channels[vindex].channel_index
+    if channel_index != SOUND_DSOUND_NONE {
+        let cindex = channel_index.to_i32()
+        snd_dsound_channel_stop_impl(mut state, cindex)
+        if snd_dsound_channel_index_valid(state, cindex) {
+            state[0].channels[cindex.to_u64()].virtual_channel_index =
+                SOUND_DSOUND_NONE
+        }
+        state[0].virtual_channels[vindex].channel_index = SOUND_DSOUND_NONE
+    }
+}
+
+fn snd_dsound_virtual_queue_sound_impl(mut state: [SndDsoundGlobals],
+                                       virtual_channel_index: i32,
+                                       permutation: u64) needs { DsoundHost } {
+    let channel_index = snd_dsound_virtual_touch_impl(mut state,
+        virtual_channel_index)
+    if channel_index != SOUND_DSOUND_NONE {
+        snd_dsound_channel_queue_sound_impl(mut state,
+            channel_index.to_i32(), permutation)
+    }
+}
+
+fn snd_dsound_virtual_set_location_impl(
+    mut state: [SndDsoundGlobals], virtual_channel_index: i32,
+    spatialized: bool, location: SndDsoundChannelLocation, occlusion: f32,
+    obstruction: f32, attenuate_direct_path: bool) needs { DsoundHost } {
+    let channel_index = snd_dsound_virtual_touch_impl(mut state,
+        virtual_channel_index)
+    if channel_index != SOUND_DSOUND_NONE {
+        snd_dsound_channel_set_location_impl(mut state,
+            channel_index.to_i32(), spatialized, location, occlusion,
+            obstruction, attenuate_direct_path)
+    }
+}
+
+fn snd_dsound_virtual_set_properties_impl(
+    mut state: [SndDsoundGlobals], virtual_channel_index: i32,
+    properties: SndDsoundChannelProperties, gain_only: bool)
+    needs { DsoundHost } {
+    let channel_index = snd_dsound_virtual_touch_impl(mut state,
+        virtual_channel_index)
+    if channel_index != SOUND_DSOUND_NONE {
+        snd_dsound_channel_set_properties_impl(mut state,
+            channel_index.to_i32(), properties, gain_only)
+    }
+}
+
+fn snd_dsound_set_i3dl2_listener_impl(mut state: [SndDsoundGlobals],
+                                      environment: SoundEnvironmentDefinition)
+    needs { DsoundHost } {
+    let listener = snd_dsound_environment_to_i3dl2(environment)
+    let listeners: [SndDsoundI3dl2Listener; 1] = [listener]
+    let _ = DsoundHost.direct_sound_set_i3dl2_listener(
+        state[0].direct_sound, listeners, SOUND_DSOUND_DS3D_DEFERRED)
+    let probe = snd_dsound_audio_probe_from_listener(listener)
+    let probes: [SndDsoundAudioProbeEnvironment; 1] = [probe]
+    DsoundHost.audio_probe_environment_changed(probes)
+}
+
+fn snd_dsound_set_listener_properties_impl(
+    mut state: [SndDsoundGlobals], properties: SndDsoundListenerProperties)
+    needs { DsoundHost } {
+    let old = snd_dsound_listener_state_from_globals(state)
+    let flags = snd_dsound_listener_update_flags(old, properties.position,
+        properties.forward, properties.up, properties.velocity,
+        properties.environment, state[0].initialized)
+    if flags.position {
+        let result = DsoundHost.direct_sound_set_position(
+            state[0].direct_sound, properties.position.x,
+            properties.position.z, properties.position.y,
+            SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result,
+                b"couldn't set listener position.")
+        }
+        state[0].listener_position = properties.position
+    }
+    if flags.orientation {
+        let result = DsoundHost.direct_sound_set_orientation(
+            state[0].direct_sound, properties.forward.i,
+            properties.forward.k, properties.forward.j, properties.up.i,
+            properties.up.k, properties.up.j, SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result,
+                b"couldn't set listener orientation.")
+        }
+        state[0].listener_forward = properties.forward
+        state[0].listener_up = properties.up
+    }
+    if flags.velocity {
+        let result = DsoundHost.direct_sound_set_velocity(
+            state[0].direct_sound, properties.velocity.i,
+            properties.velocity.k, properties.velocity.j,
+            SOUND_DSOUND_DS3D_DEFERRED)
+        if result < 0 {
+            DsoundHost.dsound_error(result,
+                b"couldn't set listener velocity.")
+        }
+        state[0].listener_velocity = properties.velocity
+    }
+    if flags.environment {
+        state[0].listener_environment = properties.environment
+        snd_dsound_set_i3dl2_listener_impl(mut state, properties.environment)
+    }
+}
+
+fn snd_dsound_virtual_channel_new_impl(mut state: [SndDsoundGlobals],
+                                       virtual_channel_index: i32,
+                                       type_index: i32) -> bool {
+    if virtual_channel_index < 0 || virtual_channel_index >= 256 {
+        return true
+    }
+    state[0].virtual_channels[virtual_channel_index.to_u64()].type_index =
+        type_index.to_i16()
+    state[0].virtual_channels[virtual_channel_index.to_u64()].channel_index =
+        SOUND_DSOUND_NONE
+    true
+}
+
+fn snd_dsound_fix_rear_speakers_impl(mut state: [SndDsoundGlobals]) -> bool
+    needs { DsoundHost } {
+    let format = snd_dsound_channel_wave_format(0)
+    let desc: [SndDsoundBufferDesc; 1] = [SndDsoundBufferDesc {
+        flags: 0,
+        buffer_bytes: 32,
+        format: format,
+        mixbin_mask: SOUND_DSOUND_INANITY_MIXBIN_MASK,
+    }]
+    let out: [SndDsoundHandleResult; 1] = [SndDsoundHandleResult {
+        handle: state[0].inanity_buffer,
+        result: 0,
+        pad: 0,
+    }]
+    DsoundHost.direct_sound_create_sound_buffer(state[0].direct_sound,
+        desc, mut out)
+    state[0].inanity_buffer = out[0].handle
+    if out[0].result >= 0 {
+        let _ = DsoundHost.direct_sound_buffer_set_data(
+            state[0].inanity_buffer, mut state)
+        let result = DsoundHost.direct_sound_buffer_play(
+            state[0].inanity_buffer, SOUND_DSOUND_DSBPLAY_LOOPING)
+        if result >= 0 {
+            return true
+        }
+        DsoundHost.dsound_error(result,
+            b"failed to start the inanity channel.")
+        return false
+    }
+    DsoundHost.dsound_error(out[0].result,
+        b"failed to create the inanity channel.")
+    false
+}
+
+fn snd_dsound_initialize_channel_impl(
+    mut state: [SndDsoundGlobals], channel_index: i32, type_flags: i16,
+    initial_forward: SndDsoundVector3) -> bool needs { DsoundHost } {
+    if !snd_dsound_channel_index_valid(state, channel_index) { return false }
+    let idx = channel_index.to_u64()
+    state[0].channels[idx].type_flags = type_flags
+    state[0].channels[idx].virtual_channel_index = SOUND_DSOUND_NONE
+    state[0].channels[idx].stopping = false
+    state[0].channels[idx].playing_permutation = 0
+    state[0].channels[idx].queued_permutation = 0
+    let wave_format = snd_dsound_channel_wave_format(type_flags)
+    let is_3d = (type_flags & SOUND_DSOUND_CHANNEL_FLAG_3D) != 0
+    let desc: [SndDsoundStreamDesc; 1] = [SndDsoundStreamDesc {
+        flags: if is_3d { SOUND_DSOUND_DSSTREAMCAPS_CTRL3D } else { 0 },
+        max_attached_packets: SOUND_DSOUND_MAXIMUM_SOUND_PACKETS,
+        format: wave_format,
+        pad: 0,
+        context: channel_index.to_u64(),
+    }]
+    let out: [SndDsoundHandleResult; 1] = [SndDsoundHandleResult {
+        handle: state[0].channels[idx].stream,
+        result: 0,
+        pad: 0,
+    }]
+    DsoundHost.direct_sound_create_sound_stream(state[0].direct_sound,
+        desc, mut out)
+    state[0].channels[idx].stream = out[0].handle
+    let mut_success = false
+    if out[0].result >= 0 {
+        if is_3d {
+            let location = SndDsoundChannelLocation {
+                position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+                forward: initial_forward,
+                translational_velocity: SndDsoundVector3 {
+                    i: 0.0, j: 0.0, k: 0.0,
+                },
+            }
+            snd_dsound_channel_set_location_impl(mut state, channel_index,
+                false, location, 0.0, 0.0, false)
+        } else {
+            let speaker_config = DsoundHost.direct_sound_get_speaker_config(
+                state[0].direct_sound)
+            let stereo = (type_flags & SOUND_DSOUND_CHANNEL_FLAG_STEREO) != 0
+            let ac3 = (speaker_config & SOUND_DSOUND_DSSPEAKER_ENABLE_AC3) != 0
+            let config = snd_dsound_mixbin_policy(stereo, ac3)
+            if config.mixbins != 0 {
+                let _ = DsoundHost.direct_sound_stream_set_mix_bins(
+                    state[0].channels[idx].stream, config.mixbins)
+                let _ = DsoundHost.direct_sound_stream_set_mix_bin_volumes(
+                    state[0].channels[idx].stream, config.mixbins,
+                    config.volumes)
+            }
+        }
+        mut_success = true
+        let mut_properties = snd_dsound_channel_properties_empty()
+        mut_properties.minimum_distance = 1.0
+        mut_properties.maximum_distance = 1.0
+        snd_dsound_channel_set_properties_impl(mut state, channel_index,
+            mut_properties, false)
+    } else {
+        DsoundHost.dsound_error(out[0].result,
+            b"couldn't create sound stream.")
+    }
+    mut_success
+}
+
+fn snd_dsound_dispose_impl(mut state: [SndDsoundGlobals]) needs { DsoundHost } {
+    let mut_index: i32 = 0
+    while mut_index < state[0].actual_channel_count.to_i32() && mut_index < 256 {
+        let idx = mut_index.to_u64()
+        if state[0].channels[idx].stream != 0 {
+            let _ = DsoundHost.direct_sound_stream_release(
+                state[0].channels[idx].stream)
+        }
+        mut_index += 1
+    }
+    if state[0].inanity_buffer != 0 {
+        let _ = DsoundHost.direct_sound_buffer_release(
+            state[0].inanity_buffer)
+    }
+    state[0].actual_channel_count = 0
+    state[0].virtual_channel_count = 0
+    if state[0].direct_sound != 0 {
+        let _ = DsoundHost.direct_sound_release(state[0].direct_sound)
+        state[0].direct_sound = 0
+    }
+    state[0].initialized = false
+}
+
+fn snd_dsound_initialize_impl(mut state: [SndDsoundGlobals],
+                              input: SndDsoundInitInput) -> bool
+    needs { DsoundHost } {
+    state[0].initialized = false
+    state[0].paused = false
+    state[0].pause_gain = 1.0
+    state[0].inanity_buffer = 0
+    let create_out: [SndDsoundHandleResult; 1] = [SndDsoundHandleResult {
+        handle: state[0].direct_sound,
+        result: 0,
+        pad: 0,
+    }]
+    DsoundHost.direct_sound_create(mut create_out)
+    state[0].direct_sound = create_out[0].handle
+    let mut_success = false
+    if create_out[0].result >= 0 {
+        let caps_out: [SndDsoundCapsResult; 1] = [SndDsoundCapsResult {
+            caps: SndDsoundDscaps {
+                dw_free_2d_buffers: 0,
+                dw_free_3d_buffers: 0,
+                dw_free_buffer_sges: 0,
+                dw_memory_allocated: 0,
+            },
+            result: 0,
+            pad: 0,
+        }]
+        DsoundHost.direct_sound_get_caps(state[0].direct_sound, mut caps_out)
+        if caps_out[0].result >= 0 {
+            state[0].caps = caps_out[0].caps
+            let result = DsoundHost.direct_sound_set_distance_factor(
+                state[0].direct_sound, SOUND_DSOUND_DISTANCE_FACTOR)
+            if result >= 0 {
+                let result = DsoundHost.direct_sound_set_rolloff_factor(
+                    state[0].direct_sound, SOUND_DSOUND_ROLLOFF_FACTOR)
+                if result >= 0 {
+                    let listener_properties = SndDsoundListenerProperties {
+                        position: SndDsoundPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+                        forward: input.initial_forward,
+                        up: input.initial_up,
+                        velocity: SndDsoundVector3 {
+                            i: 0.0, j: 0.0, k: 0.0,
+                        },
+                        environment: input.environment,
+                    }
+                    let image_result = DsoundHost.direct_sound_download_effects_image(
+                        state[0].direct_sound)
+                    if image_result < 0 {
+                        DsoundHost.dsound_error(image_result,
+                            b"could not download effects image.")
+                    }
+                    let _ = DsoundHost.direct_sound_set_mixbin_headroom(
+                        state[0].direct_sound,
+                        SOUND_DSOUND_DSMIXBIN_HEADROOM_MASK, 0)
+                    DsoundHost.direct_sound_use_full_hrtf()
+                    snd_dsound_set_listener_properties_impl(mut state,
+                        listener_properties)
+                    mut_success = true
+                    let mut_virtual_index: i32 = 0
+                    let mut_type_index: i32 = 0
+                    while mut_type_index <
+                        SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES.to_i32() {
+                        let count = input.preferences.virtual_channel_counts[
+                            mut_type_index.to_u64()].to_i32()
+                        let mut_index: i32 = 0
+                        while mut_index < count {
+                            state[0].virtual_channel_count =
+                                (state[0].virtual_channel_count.to_i32() +
+                                 1).to_i16()
+                            mut_success = mut_success &&
+                                snd_dsound_virtual_channel_new_impl(
+                                    mut state, mut_virtual_index,
+                                    mut_type_index)
+                            mut_virtual_index += 1
+                            mut_index += 1
+                        }
+                        mut_type_index += 1
+                    }
+                    let mut_channel_index: i32 = 0
+                    let mut_type_index2: i32 = 0
+                    while mut_type_index2 <
+                        SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES.to_i32() {
+                        state[0].type_first_channel_index[
+                            mut_type_index2.to_u64()] =
+                            mut_channel_index.to_i16()
+                        let count = input.preferences.actual_channel_counts[
+                            mut_type_index2.to_u64()].to_i32()
+                        let mut_index: i32 = 0
+                        while mut_index < count {
+                            state[0].actual_channel_count =
+                                (state[0].actual_channel_count.to_i32() +
+                                 1).to_i16()
+                            mut_success = mut_success &&
+                                snd_dsound_initialize_channel_impl(
+                                    mut state, mut_channel_index,
+                                    SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[
+                                        mut_type_index2.to_u64()],
+                                    input.initial_forward)
+                            mut_channel_index += 1
+                            mut_index += 1
+                        }
+                        mut_type_index2 += 1
+                    }
+                    mut_success = mut_success &&
+                        snd_dsound_fix_rear_speakers_impl(mut state)
+                } else {
+                    DsoundHost.dsound_error(result,
+                        b"could not adjust rolloff factor")
+                }
+            } else {
+                DsoundHost.dsound_error(result,
+                    b"could not adjust distance factor")
+            }
+        } else {
+            DsoundHost.dsound_error(caps_out[0].result,
+                b"could not get caps for sound card?")
+        }
+    } else {
+        DsoundHost.dsound_error(create_out[0].result,
+            b"could not create direct sound object")
+    }
+    if mut_success {
+        state[0].initialized = true
+    } else {
+        snd_dsound_dispose_impl(mut state)
+    }
+    mut_success
+}
+
+fn snd_dsound_flush_impl(mut state: [SndDsoundGlobals]) needs { DsoundHost } {
+    let mut_index: i32 = 0
+    while mut_index < state[0].actual_channel_count.to_i32() && mut_index < 256 {
+        let idx = mut_index.to_u64()
+        if state[0].channels[idx].stopping {
+            while !snd_dsound_channel_stopped_impl(mut state, mut_index) {}
+        }
+        if state[0].channels[idx].packet_count != 0 {
+            DsoundHost.log_plain_error(
+                b"DirectSound: you're screwed if you try to save and quit -- the devil.")
+            state[0].channels[idx].packet_count = 0
+        }
+        state[0].channels[idx].queued_permutation = 0
+        mut_index += 1
+    }
+}
+
+fn snd_dsound_end_scene_impl(mut state: [SndDsoundGlobals]) needs { DsoundHost } {
+    let result = DsoundHost.direct_sound_commit_deferred_settings(
+        state[0].direct_sound)
+    if result < 0 {
+        DsoundHost.dsound_error(result, b"couldn't commit deferred settings.")
+    }
+    if state[0].paused {
+        if state[0].pause_gain != 0.0 {
+            let next_gain = snd_dsound_pause_gain_step(true,
+                state[0].pause_gain)
+            state[0].pause_gain = next_gain
+            let mut_index: i32 = 0
+            while mut_index < state[0].actual_channel_count.to_i32() &&
+                mut_index < 256 {
+                let idx = mut_index.to_u64()
+                if state[0].channels[idx].state !=
+                    SOUND_DSOUND_CHANNEL_STATE_IDLE {
+                    let _ = DsoundHost.direct_sound_stream_set_volume(
+                        state[0].channels[idx].stream,
+                        snd_dsound_volume_from_gain(
+                            next_gain * state[0].channels[idx].gain, 0))
+                }
+                mut_index += 1
+            }
+        }
+    } else if state[0].pause_gain != 1.0 {
+        state[0].pause_gain = snd_dsound_pause_gain_step(false,
+            state[0].pause_gain)
+    }
+    if DsoundHost.debug_channels_enabled() {
+        DsoundHost.render_debug_channels(state)
+    }
+}
+
+fn snd_dsound_set_paused_impl(mut state: [SndDsoundGlobals], paused: bool)
+    needs { DsoundHost } {
+    if paused {
+        let mut_index: i32 = 0
+        while mut_index < state[0].actual_channel_count.to_i32() &&
+            mut_index < 256 {
+            let idx = mut_index.to_u64()
+            if state[0].channels[idx].stopping {
+                while !snd_dsound_channel_stopped_impl(mut state, mut_index) {}
+            }
+            mut_index += 1
+        }
+    } else {
+        let mut_index: i32 = 0
+        while mut_index < state[0].actual_channel_count.to_i32() &&
+            mut_index < 256 {
+            let idx = mut_index.to_u64()
+            if state[0].channels[idx].state !=
+                SOUND_DSOUND_CHANNEL_STATE_IDLE {
+                let _ = DsoundHost.direct_sound_stream_flush(
+                    state[0].channels[idx].stream)
+                let sample_offset = snd_dsound_pause_resume_sample_offset(
+                    state[0].channels[idx].sample_offset,
+                    state[0].channels[idx].type_flags)
+                state[0].channels[idx].sample_offset = sample_offset
+                state[0].channels[idx].gain = 0.0
+            }
+            mut_index += 1
+        }
+        DsoundHost.direct_sound_do_work()
+        let mut_index2: i32 = 0
+        while mut_index2 < state[0].actual_channel_count.to_i32() &&
+            mut_index2 < 256 {
+            let idx = mut_index2.to_u64()
+            if state[0].channels[idx].packet_count != 0 {
+                DsoundHost.log_plain_error(
+                    b"DirectSound: you're screwed if you try to save and quit -- the devil.")
+                state[0].channels[idx].packet_count = 0
+            }
+            if state[0].channels[idx].state !=
+                SOUND_DSOUND_CHANNEL_STATE_IDLE {
+                snd_dsound_channel_fill_impl(mut state, mut_index2)
+            }
+            mut_index2 += 1
+        }
+    }
+    state[0].paused = paused
+}
+
+fn snd_dsound_channel_callback_impl(mut state: [SndDsoundGlobals],
+                                    channel_index: i32, packet_context: u64,
+                                    status: u32) needs { DsoundHost } {
+    if snd_dsound_channel_index_valid(state, channel_index) {
+        let idx = channel_index.to_u64()
+        let action = snd_dsound_callback_status_action(status)
+        if action == SOUND_DSOUND_CALLBACK_ACTION_COMPLETE {
+            DsoundHost.sound_cache_unlock(packet_context)
+            state[0].channels[idx].packet_count -= 1
+            if !state[0].paused && !state[0].channels[idx].stopping {
+                if state[0].channels[idx].packet_count == 0 {
+                    state[0].channels[idx].state =
+                        SOUND_DSOUND_CHANNEL_STATE_IDLE
+                } else if status !=
+                    SOUND_DSOUND_XMEDIAPACKET_STATUS_FLUSHED {
+                    snd_dsound_channel_fill_impl(mut state, channel_index)
+                }
+            }
+        } else if action == SOUND_DSOUND_CALLBACK_ACTION_FAILURE {
+            DsoundHost.interrupt_error(false, 0, b"status is failure.")
+        } else if action == SOUND_DSOUND_CALLBACK_ACTION_PENDING {
+            DsoundHost.interrupt_error(false, 0, b"status is pending.")
+        } else {
+            DsoundHost.interrupt_error(false, 0, b"status is undefined.")
+        }
+    } else {
+        DsoundHost.interrupt_error(false, 0,
+            b"trying to queue sound to invalid channel.")
+    }
+}
+
+
+fn snd_dsound_begin_scene_impl() needs { DsoundHost } {
+    DsoundHost.direct_sound_do_work()
+    DsoundHost.flush_interrupt_errors()
+}
+
+fn snd_dsound_get_impl(state: [SndDsoundGlobals]) -> u64 {
+    if state.len() == 0 || !state[0].initialized { return 0 }
+    state[0].direct_sound
+}
+
+// ---------------------------------------------------------------------------
+// C ABI bridge for source_blood/adapters/sound/sound_dsound_xbox.c. The
+// state slices are the exact struct dsound_globals layout; every device,
+// buffer, stream, sound-cache, audio-probe and error call goes through the
+// DsoundHost service implemented by the C shim.
+
+@export("chupa_blood_halo_sound_dsound_get")
+pub fn ffi_sound_dsound_get(state: [SndDsoundGlobals]) -> u64 {
+    snd_dsound_get_impl(state)
+}
+
+@export("chupa_blood_halo_sound_dsound_initialize")
+pub fn ffi_sound_dsound_initialize(mut state: [SndDsoundGlobals],
+                                   input: [SndDsoundInitInput]) -> bool
+    needs { DsoundHost } {
+    if state.len() == 0 || input.len() == 0 { return false }
+    snd_dsound_initialize_impl(mut state, input[0])
+}
+
+@export("chupa_blood_halo_sound_dsound_dispose")
+pub fn ffi_sound_dsound_dispose(mut state: [SndDsoundGlobals])
+    needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_dispose_impl(mut state)
+}
+
+@export("chupa_blood_halo_sound_dsound_set_listener_properties")
+pub fn ffi_sound_dsound_set_listener_properties(
+    mut state: [SndDsoundGlobals],
+    properties: [SndDsoundListenerProperties]) needs { DsoundHost } {
+    if state.len() == 0 || properties.len() == 0 { return }
+    snd_dsound_set_listener_properties_impl(mut state, properties[0])
+}
+
+@export("chupa_blood_halo_sound_dsound_begin_scene")
+pub fn ffi_sound_dsound_begin_scene() needs { DsoundHost } {
+    snd_dsound_begin_scene_impl()
+}
+
+@export("chupa_blood_halo_sound_dsound_end_scene")
+pub fn ffi_sound_dsound_end_scene(mut state: [SndDsoundGlobals])
+    needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_end_scene_impl(mut state)
+}
+
+@export("chupa_blood_halo_sound_dsound_queue_sound")
+pub fn ffi_sound_dsound_queue_sound(mut state: [SndDsoundGlobals],
+                                    virtual_channel_index: i16,
+                                    permutation: u64) needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_virtual_queue_sound_impl(mut state,
+        virtual_channel_index.to_i32(), permutation)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_update")
+pub fn ffi_sound_dsound_channel_update(channel_index: i16) {
+    let _ = channel_index
+}
+
+@export("chupa_blood_halo_sound_dsound_stop_channel")
+pub fn ffi_sound_dsound_stop_channel(mut state: [SndDsoundGlobals],
+                                     virtual_channel_index: i16)
+    needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_virtual_stop_impl(mut state, virtual_channel_index.to_i32())
+}
+
+@export("chupa_blood_halo_sound_dsound_get_channel_state")
+pub fn ffi_sound_dsound_get_channel_state(state: [SndDsoundGlobals],
+                                          virtual_channel_index: i16) -> i16 {
+    snd_dsound_virtual_get_state_impl(state, virtual_channel_index.to_i32())
+}
+
+@export("chupa_blood_halo_sound_dsound_set_paused")
+pub fn ffi_sound_dsound_set_paused(mut state: [SndDsoundGlobals],
+                                   paused: bool) needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_set_paused_impl(mut state, paused)
+}
+
+@export("chupa_blood_halo_sound_dsound_flush")
+pub fn ffi_sound_dsound_flush(mut state: [SndDsoundGlobals])
+    needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_flush_impl(mut state)
+}
+
+@export("chupa_blood_halo_sound_dsound_set_channel_location")
+pub fn ffi_sound_dsound_set_channel_location(
+    mut state: [SndDsoundGlobals], virtual_channel_index: i16,
+    spatialized: bool, location: [SndDsoundChannelLocation], occlusion: f32,
+    obstruction: f32, attenuate_direct_path: bool)
+    needs { DsoundHost } {
+    if state.len() == 0 || location.len() == 0 { return }
+    snd_dsound_virtual_set_location_impl(mut state,
+        virtual_channel_index.to_i32(), spatialized, location[0], occlusion,
+        obstruction, attenuate_direct_path)
+}
+
+@export("chupa_blood_halo_sound_dsound_set_channel_properties")
+pub fn ffi_sound_dsound_set_channel_properties(
+    mut state: [SndDsoundGlobals], virtual_channel_index: i16,
+    properties: [SndDsoundChannelProperties], gain_only: bool)
+    needs { DsoundHost } {
+    if state.len() == 0 || properties.len() == 0 { return }
+    snd_dsound_virtual_set_properties_impl(mut state,
+        virtual_channel_index.to_i32(), properties[0], gain_only)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_callback")
+pub fn ffi_sound_dsound_channel_callback(mut state: [SndDsoundGlobals],
+                                         channel_index: i16,
+                                         packet_context: u64, status: u32)
+    needs { DsoundHost } {
+    if state.len() == 0 { return }
+    snd_dsound_channel_callback_impl(mut state, channel_index.to_i32(),
+        packet_context, status)
+}
+
+@export("chupa_blood_halo_sound_dsound_samples_per_second")
+pub fn ffi_sound_dsound_samples_per_second(sample_rate: i16) -> u32 {
+    snd_dsound_samples_per_second(sample_rate)
+}
+
+@export("chupa_blood_halo_sound_dsound_frequency_from_pitch")
+pub fn ffi_sound_dsound_frequency_from_pitch(samples_per_second: i32,
+                                             pitch: f32) -> i32 {
+    snd_dsound_frequency_from_pitch(samples_per_second, pitch)
+}
+
+@export("chupa_blood_halo_sound_dsound_angle_from_angle")
+pub fn ffi_sound_dsound_angle_from_angle(angle: f32) -> i32 {
+    snd_dsound_angle_from_angle(angle)
+}
+
+@export("chupa_blood_halo_sound_dsound_occlusion_from_occlusion")
+pub fn ffi_sound_dsound_occlusion_from_occlusion(occlusion: f32) -> i32 {
+    snd_dsound_occlusion_from_occlusion(occlusion)
+}
+
+@export("chupa_blood_halo_sound_dsound_obstruction_from_obstruction")
+pub fn ffi_sound_dsound_obstruction_from_obstruction(
+    obstruction: f32) -> i32 {
+    snd_dsound_obstruction_from_obstruction(obstruction)
+}
+
+@export("chupa_blood_halo_sound_dsound_volume_from_gain")
+pub fn ffi_sound_dsound_volume_from_gain(gain: f32,
+                                         maximum_volume: i32) -> i32 {
+    snd_dsound_volume_from_gain(gain, maximum_volume)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_wave_format")
+pub fn ffi_sound_dsound_channel_wave_format(
+    type_flags: i16) -> SndDsoundWaveFormat {
+    snd_dsound_channel_wave_format(type_flags)
+}
+
+@export("chupa_blood_halo_sound_dsound_mixbin_policy")
+pub fn ffi_sound_dsound_mixbin_policy(stereo: bool,
+                                      ac3_enabled: bool) -> SndDsoundMixbinConfig {
+    snd_dsound_mixbin_policy(stereo, ac3_enabled)
+}
+
+@export("chupa_blood_halo_sound_dsound_i3dl2_source_properties")
+pub fn ffi_sound_dsound_i3dl2_source_properties(
+    spatialized: bool, attenuate_direct_path: bool, obstruction: f32,
+    occlusion: f32, reverb_attenuation: f32, direct_path_gain: f32)
+    -> SndDsoundI3dl2Source {
+    snd_dsound_i3dl2_source_properties(spatialized, attenuate_direct_path,
+        obstruction, occlusion, reverb_attenuation, direct_path_gain)
+}
+
+@export("chupa_blood_halo_sound_dsound_environment_to_i3dl2")
+pub fn ffi_sound_dsound_environment_to_i3dl2(
+    environment: [SoundEnvironmentDefinition]) -> SndDsoundI3dl2Listener {
+    if environment.len() == 0 {
+        return snd_dsound_environment_to_i3dl2(sound_environment_default())
+    }
+    snd_dsound_environment_to_i3dl2(environment[0])
+}
+
+@export("chupa_blood_halo_sound_dsound_pause_gain_step")
+pub fn ffi_sound_dsound_pause_gain_step(paused: bool,
+                                        pause_gain: f32) -> f32 {
+    snd_dsound_pause_gain_step(paused, pause_gain)
+}
+
+@export("chupa_blood_halo_sound_dsound_pause_resume_sample_offset")
+pub fn ffi_sound_dsound_pause_resume_sample_offset(
+    sample_offset: i32, type_flags: i16) -> i32 {
+    snd_dsound_pause_resume_sample_offset(sample_offset, type_flags)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_queue_sound_transition")
+pub fn ffi_sound_dsound_channel_queue_sound_transition(
+    current_state: i16) -> SndDsoundQueueTransition {
+    snd_dsound_channel_queue_sound_transition(current_state)
+}
+
+@export("chupa_blood_halo_sound_dsound_callback_status_action")
+pub fn ffi_sound_dsound_callback_status_action(status: u32) -> i16 {
+    snd_dsound_callback_status_action(status)
+}
+
+@export("chupa_blood_halo_sound_dsound_cache_range_valid")
+pub fn ffi_sound_dsound_cache_range_valid(
+    has_cache: bool, cache_base_offset: i64, sound_cache_size: u32,
+    sample_size: i32, sample_offset: i32) -> bool {
+    snd_dsound_cache_range_valid(has_cache, cache_base_offset,
+        sound_cache_size, sample_size, sample_offset)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_fill_should_queue")
+pub fn ffi_sound_dsound_channel_fill_should_queue(
+    packet_count: i32, has_playing: bool, stream_status_bits: u32) -> bool {
+    snd_dsound_channel_fill_should_queue(packet_count, has_playing,
+        stream_status_bits)
+}
+
+@export("chupa_blood_halo_sound_dsound_permutation_in_tags")
+pub fn ffi_sound_dsound_permutation_in_tags(
+    has_cache: bool, cache_size: u32, permutation_offset: i64,
+    permutation_size: u32) -> bool {
+    snd_dsound_permutation_in_tags(has_cache, cache_size,
+        permutation_offset, permutation_size)
+}
+
+@export("chupa_blood_halo_sound_dsound_channel_packet_plan")
+pub fn ffi_sound_dsound_channel_packet_plan(
+    remaining_size: i32, sample_offset: i32, type_flags: i16,
+    has_queued: bool, state: i16) -> SndDsoundPacketPlan {
+    snd_dsound_channel_packet_plan(remaining_size, sample_offset,
+        type_flags, has_queued, state)
+}
+
+test "dsound globals and listener state layout defaults" {
+    let globals = snd_dsound_globals_empty()
+    assert !globals.initialized
+    assert globals.virtual_channel_count == 0
+    assert globals.actual_channel_count == 0
+    assert globals.direct_sound == 0
+    assert globals.inanity_buffer == 0
+    assert !globals.paused && globals.pause_gain == 0.0
+    assert globals.channels[0].state == SOUND_DSOUND_CHANNEL_STATE_IDLE
+    assert globals.channels[0].virtual_channel_index == SOUND_DSOUND_NONE
+    assert globals.virtual_channels[0].channel_index == SOUND_DSOUND_NONE
+    assert SOUND_DSOUND_GLOBALS_BYTES == 34016
+    assert SOUND_DSOUND_CHANNEL_BYTES == 128
+    assert SOUND_DSOUND_NUMBER_OF_SOUND_CHANNEL_TYPES == 8
+    assert SOUND_DSOUND_DSMIXBIN_HEADROOM_MASK == 0x7fffffff
+    assert SOUND_DSOUND_INANITY_MIXBIN_MASK == 0x1f00
+}
+
+test "dsound state conversation and dynamic error text" {
+    let mut_state = snd_dsound_globals_empty()
+    mut_state.initialized = true
+    mut_state.direct_sound = 0x1234
+    assert snd_dsound_get_impl([mut_state]) == 0x1234
+    mut_state.initialized = false
+    assert snd_dsound_get_impl([mut_state]) == 0
+    let channel = snd_dsound_channel_empty()
+    channel.gain = 0.5
+    channel.playing_permutation = 9
+    let logical = snd_dsound_channel_state_from_raw(channel)
+    assert logical.gain == 0.5 && logical.has_playing_permutation
+    assert !logical.has_queued_permutation
+    let text: [u8; 256] = [0; 256]
+    let name: [u8; 32] = [
+        115, 111, 117, 110, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]
+    let length = snd_dsound_outside_cache_message(mut text, name, 0xffffffff)
+    let expected = b"trying to queue sound sound but it's outside the valid range. (-1)"
+    assert length == expected.len()
+    let i: u64 = 0
+    while i < length {
+        assert text[i] == expected[i]
+        i += 1
+    }
+    let env_a = sound_environment_default()
+    let env_b = sound_environment_default()
+    assert snd_dsound_environment_equal(env_a, env_b)
+    let env_c = sound_environment_default()
+    env_c.decay_time = -0.0
+    assert !snd_dsound_environment_equal(env_a, env_c)
+}

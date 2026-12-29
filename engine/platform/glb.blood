@@ -8,6 +8,8 @@ extern service GlbHost {
     fn ktx2_decode(token: u64, image: u32, bytes: [u8], mut meta: [u64]) -> bool =
         "chupa_host_glb_ktx2_decode";
     fn ktx2_release(ptr: u64) = "chupa_host_glb_ktx2_release";
+    fn copy_into(dest: u64, source: [u8], from: u64, length: u64) -> bool =
+        "chupa_host_glb_copy_into";
 }
 
 @repr(C) @derive(Copy)

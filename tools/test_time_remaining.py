@@ -1,5 +1,5 @@
 """Halo PC's countdown of a time limit's end in the HUD's messages
-(games/halo/multiplayer/game_engine.c, game_engine_update_time_remaining).
+(source/game/game_engine.c, game_engine_update_time_remaining).
 
 The seconds that get a line (game_engine_time_remaining_shown_at, built
 alone): 20:00, 15:00, 10:00, each minute from 5:00 to 1:00, :30, then :05
@@ -39,7 +39,7 @@ int main(void)
 
 
 def engine():
-    return (ROOT / "games/halo/multiplayer/game_engine.c").read_text(encoding="latin-1")
+    return (ROOT / "source/game/game_engine.c").read_text(encoding="latin-1")
 
 
 def function(name):

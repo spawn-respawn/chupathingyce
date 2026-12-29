@@ -5,8 +5,8 @@
 #include <string.h>
 
 #include "../../../engine/memory/arena.h"
-#include "../../../games/halo_blood/state/state_clock_abi.h"
-#include "../../../games/halo/state/simulation_clock.h"
+#include "../../../source_blood/state/state_clock_abi.h"
+#include "../../../source/game/state/simulation_clock.h"
 
 struct clock_align_probe { char byte; struct chupa_halo_state_clock value; };
 typedef char clock_size_check[sizeof(struct chupa_halo_state_clock) == 24 ? 1 : -1];

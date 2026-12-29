@@ -1,0 +1,363 @@
+namespace chupa.halo
+
+// First-person weapon state/animation selection, message mapping and
+// transition guards (port of source/interface/first_person_weapons.c and
+// first_person_weapons.h). Weapon/unit datums, animation graphs, rendering,
+// interpolation and sound playback stay host adapter boundaries.
+
+pub const FP_WEAPON_NONE: i32 = -1
+pub const FP_WEAPON_MAXIMUM_NODES_PER_ANIMATION: i32 = 64
+pub const FP_WEAPON_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const FP_WEAPON_RELOAD_SETTLE_TICKS: i32 = 44
+pub const FP_WEAPON_FIRING_PUSH_BACK_VELOCITY: f32 = 0.05
+
+// first_person_weapon_message (weapons.h).
+pub const FP_MESSAGE_PRIMARY_FIRE: i16 = 0
+pub const FP_MESSAGE_SECONDARY_FIRE: i16 = 1
+pub const FP_MESSAGE_PRIMARY_MISFIRE: i16 = 2
+pub const FP_MESSAGE_SECONDARY_MISFIRE: i16 = 3
+pub const FP_MESSAGE_MELEE: i16 = 4
+pub const FP_MESSAGE_LIGHT_ON: i16 = 5
+pub const FP_MESSAGE_LIGHT_OFF: i16 = 6
+pub const FP_MESSAGE_SHOTGUN_ENTER_RELOAD: i16 = 7
+pub const FP_MESSAGE_SHOTGUN_EXIT_RELOAD: i16 = 8
+pub const FP_MESSAGE_RELOAD_WHILE_EMPTY: i16 = 9
+pub const FP_MESSAGE_RELOAD_WHILE_FULL: i16 = 10
+pub const FP_MESSAGE_PUT_AWAY: i16 = 11
+pub const FP_MESSAGE_READY: i16 = 12
+pub const FP_MESSAGE_DROP: i16 = 13
+pub const FP_MESSAGE_CHARGED: i16 = 14
+pub const FP_MESSAGE_OVERHEATING: i16 = 15
+pub const FP_MESSAGE_OVERHEATING_SUPER_RECOIL: i16 = 16
+pub const FP_MESSAGE_THROW_GRENADE: i16 = 17
+pub const NUMBER_OF_FIRST_PERSON_WEAPON_MESSAGES: i16 = 18
+
+// first_person_weapon_state
+pub const FP_STATE_IDLE: i16 = 0
+pub const FP_STATE_OVERHEATING: i16 = 1
+pub const FP_STATE_OVERHEATING_AGAIN: i16 = 2
+pub const FP_STATE_OVERHEATED: i16 = 3
+pub const FP_STATE_CHARGED: i16 = 4
+pub const FP_STATE_POSING: i16 = 5
+pub const FP_STATE_PRIMARY_FIRE: i16 = 6
+pub const FP_STATE_SECONDARY_FIRE: i16 = 7
+pub const FP_STATE_PRIMARY_MISFIRE: i16 = 8
+pub const FP_STATE_SECONDARY_MISFIRE: i16 = 9
+pub const FP_STATE_MELEE: i16 = 10
+pub const FP_STATE_LIGHT_ON: i16 = 11
+pub const FP_STATE_LIGHT_OFF: i16 = 12
+pub const FP_STATE_RELOAD_WHILE_EMPTY: i16 = 13
+pub const FP_STATE_RELOAD_WHILE_FULL: i16 = 14
+pub const FP_STATE_SHOTGUN_ENTER_RELOAD: i16 = 15
+pub const FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY: i16 = 16
+pub const FP_STATE_SHOTGUN_EXIT_RELOAD_FULL: i16 = 17
+pub const FP_STATE_PUT_AWAY: i16 = 18
+pub const FP_STATE_READY: i16 = 19
+pub const FP_STATE_THROW_GRENADE: i16 = 20
+pub const FP_STATE_THROW_GRENADE_OVERHEATED: i16 = 21
+pub const FP_STATE_OVERHEATED_EXIT: i16 = 22
+pub const FP_STATE_OVERHEATING_SUPER_RECOIL: i16 = 23
+pub const NUMBER_OF_FIRST_PERSON_WEAPON_STATES: i16 = 24
+
+// first_person_weapon_animation
+pub const FP_ANIM_IDLE: i16 = 0
+pub const FP_ANIM_POSING: i16 = 1
+pub const FP_ANIM_PRIMARY_FIRE: i16 = 2
+pub const FP_ANIM_MOVING: i16 = 3
+pub const FP_ANIM_OVERLAYS: i16 = 4
+pub const FP_ANIM_LIGHT_ON: i16 = 5
+pub const FP_ANIM_LIGHT_OFF: i16 = 6
+pub const FP_ANIM_RELOAD_WHILE_EMPTY: i16 = 7
+pub const FP_ANIM_RELOAD_WHILE_FULL: i16 = 8
+pub const FP_ANIM_OVERHEATED: i16 = 9
+pub const FP_ANIM_READY: i16 = 10
+pub const FP_ANIM_PUT_AWAY: i16 = 11
+pub const FP_ANIM_OVERCHARGED: i16 = 12
+pub const FP_ANIM_MELEE: i16 = 13
+pub const FP_ANIM_SECONDARY_FIRE: i16 = 14
+pub const FP_ANIM_OVERCHARGED_JITTER: i16 = 15
+pub const FP_ANIM_THROW_GRENADE: i16 = 16
+pub const FP_ANIM_AMMUNITION: i16 = 17
+pub const FP_ANIM_PRIMARY_MISFIRE: i16 = 18
+pub const FP_ANIM_SECONDARY_MISFIRE: i16 = 19
+pub const FP_ANIM_THROW_GRENADE_OVERHEATED: i16 = 20
+pub const FP_ANIM_OVERHEATING: i16 = 21
+pub const FP_ANIM_OVERHEATING_AGAIN: i16 = 22
+pub const FP_ANIM_SHOTGUN_ENTER: i16 = 23
+pub const FP_ANIM_SHOTGUN_EXIT_EMPTY: i16 = 24
+pub const FP_ANIM_SHOTGUN_EXIT_FULL: i16 = 25
+pub const FP_ANIM_OVERHEATED_EXIT: i16 = 26
+pub const FP_ANIM_OVERHEATED_SUPERCHARGE_ENTER: i16 = 27
+pub const NUMBER_OF_FIRST_PERSON_WEAPON_ANIMATIONS: i16 = 28
+
+pub const FP_WEAPON_TYPE_UNDEFINED: i16 = 0
+pub const FP_WEAPON_TYPE_SHOTGUN: i16 = 1
+pub const FP_WEAPON_TYPE_NEEDLER: i16 = 2
+pub const FP_WEAPON_TYPE_PLASMA_PISTOL: i16 = 3
+pub const FP_WEAPON_TYPE_PLASMA_RIFLE: i16 = 4
+
+pub const SHOTGUN_RELOAD_TYPE_FIRST_ROUND: i16 = 0
+pub const SHOTGUN_RELOAD_TYPE_LAST_ROUND: i16 = 1
+pub const SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND: i16 = 2
+
+// first_person_weapon_state_from_weapon_message. Only messages that change
+// the state return a state; drop/reload-shotgun messages return NONE.
+pub fn first_person_weapon_state_from_message(message_type: i16) -> i32 {
+    if message_type == FP_MESSAGE_PRIMARY_FIRE { FP_STATE_PRIMARY_FIRE.to_i32() }
+    else if message_type == FP_MESSAGE_SECONDARY_FIRE {
+        FP_STATE_SECONDARY_FIRE.to_i32() }
+    else if message_type == FP_MESSAGE_PRIMARY_MISFIRE {
+        FP_STATE_PRIMARY_MISFIRE.to_i32() }
+    else if message_type == FP_MESSAGE_SECONDARY_MISFIRE {
+        FP_STATE_SECONDARY_MISFIRE.to_i32() }
+    else if message_type == FP_MESSAGE_MELEE { FP_STATE_MELEE.to_i32() }
+    else if message_type == FP_MESSAGE_LIGHT_ON { FP_STATE_LIGHT_ON.to_i32() }
+    else if message_type == FP_MESSAGE_LIGHT_OFF { FP_STATE_LIGHT_OFF.to_i32() }
+    else if message_type == FP_MESSAGE_RELOAD_WHILE_EMPTY {
+        FP_STATE_RELOAD_WHILE_EMPTY.to_i32() }
+    else if message_type == FP_MESSAGE_RELOAD_WHILE_FULL {
+        FP_STATE_RELOAD_WHILE_FULL.to_i32() }
+    else if message_type == FP_MESSAGE_PUT_AWAY { FP_STATE_PUT_AWAY.to_i32() }
+    else if message_type == FP_MESSAGE_READY { FP_STATE_READY.to_i32() }
+    else if message_type == FP_MESSAGE_CHARGED { FP_STATE_CHARGED.to_i32() }
+    else if message_type == FP_MESSAGE_OVERHEATING {
+        FP_STATE_OVERHEATING.to_i32() }
+    else if message_type == FP_MESSAGE_THROW_GRENADE {
+        FP_STATE_THROW_GRENADE.to_i32() }
+    else if message_type == FP_MESSAGE_OVERHEATING_SUPER_RECOIL {
+        FP_STATE_OVERHEATING_SUPER_RECOIL.to_i32() }
+    else { FP_WEAPON_NONE }
+}
+
+// first_person_animation_type_from_weapon_state.
+pub fn first_person_animation_type_from_weapon_state(state: i16) -> i32 {
+    if state == FP_STATE_IDLE { FP_ANIM_IDLE.to_i32() }
+    else if state == FP_STATE_OVERHEATING { FP_ANIM_OVERHEATING.to_i32() }
+    else if state == FP_STATE_OVERHEATING_AGAIN {
+        FP_ANIM_OVERHEATING_AGAIN.to_i32() }
+    else if state == FP_STATE_OVERHEATED { FP_ANIM_OVERHEATED.to_i32() }
+    else if state == FP_STATE_CHARGED { FP_ANIM_OVERCHARGED.to_i32() }
+    else if state == FP_STATE_POSING { FP_ANIM_POSING.to_i32() }
+    else if state == FP_STATE_PRIMARY_FIRE { FP_ANIM_PRIMARY_FIRE.to_i32() }
+    else if state == FP_STATE_SECONDARY_FIRE {
+        FP_ANIM_SECONDARY_FIRE.to_i32() }
+    else if state == FP_STATE_PRIMARY_MISFIRE {
+        FP_ANIM_PRIMARY_MISFIRE.to_i32() }
+    else if state == FP_STATE_SECONDARY_MISFIRE {
+        FP_ANIM_SECONDARY_MISFIRE.to_i32() }
+    else if state == FP_STATE_MELEE { FP_ANIM_MELEE.to_i32() }
+    else if state == FP_STATE_LIGHT_ON { FP_ANIM_LIGHT_ON.to_i32() }
+    else if state == FP_STATE_LIGHT_OFF { FP_ANIM_LIGHT_OFF.to_i32() }
+    else if state == FP_STATE_RELOAD_WHILE_EMPTY {
+        FP_ANIM_RELOAD_WHILE_EMPTY.to_i32() }
+    else if state == FP_STATE_RELOAD_WHILE_FULL {
+        FP_ANIM_RELOAD_WHILE_FULL.to_i32() }
+    else if state == FP_STATE_SHOTGUN_ENTER_RELOAD {
+        FP_ANIM_SHOTGUN_ENTER.to_i32() }
+    else if state == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY {
+        FP_ANIM_SHOTGUN_EXIT_EMPTY.to_i32() }
+    else if state == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL {
+        FP_ANIM_SHOTGUN_EXIT_FULL.to_i32() }
+    else if state == FP_STATE_PUT_AWAY { FP_ANIM_PUT_AWAY.to_i32() }
+    else if state == FP_STATE_READY { FP_ANIM_READY.to_i32() }
+    else if state == FP_STATE_THROW_GRENADE {
+        FP_ANIM_THROW_GRENADE.to_i32() }
+    else if state == FP_STATE_THROW_GRENADE_OVERHEATED {
+        FP_ANIM_THROW_GRENADE_OVERHEATED.to_i32() }
+    else if state == FP_STATE_OVERHEATING_SUPER_RECOIL {
+        FP_ANIM_OVERHEATED_SUPERCHARGE_ENTER.to_i32() }
+    else if state == FP_STATE_OVERHEATED_EXIT {
+        FP_ANIM_OVERHEATED_EXIT.to_i32() }
+    else { FP_WEAPON_NONE }
+}
+
+// first_person_weapon_next_state's transition table. Returns the new state
+// or NONE when the animation should hold (put_away).
+pub fn first_person_weapon_next_state(state: i16, weapon_is_shotgun: bool,
+                                      shotgun_reload_type: i16,
+                                      shotgun_empty: bool) -> i32 {
+    if state == FP_STATE_IDLE || state == FP_STATE_POSING ||
+        state == FP_STATE_PRIMARY_FIRE ||
+        state == FP_STATE_SECONDARY_FIRE ||
+        state == FP_STATE_PRIMARY_MISFIRE ||
+        state == FP_STATE_SECONDARY_MISFIRE ||
+        state == FP_STATE_MELEE || state == FP_STATE_LIGHT_OFF ||
+        state == FP_STATE_LIGHT_ON ||
+        state == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY ||
+        state == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL ||
+        state == FP_STATE_READY || state == FP_STATE_THROW_GRENADE ||
+        state == FP_STATE_OVERHEATED_EXIT {
+        FP_STATE_IDLE.to_i32()
+    } else if state == FP_STATE_OVERHEATING ||
+        state == FP_STATE_OVERHEATING_AGAIN ||
+        state == FP_STATE_THROW_GRENADE_OVERHEATED ||
+        state == FP_STATE_OVERHEATING_SUPER_RECOIL {
+        FP_STATE_OVERHEATED.to_i32()
+    } else if state == FP_STATE_PUT_AWAY {
+        FP_WEAPON_NONE
+    } else if state == FP_STATE_SHOTGUN_ENTER_RELOAD {
+        if weapon_is_shotgun &&
+            shotgun_reload_type == SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND
+        {
+            if shotgun_empty {
+                FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
+            } else {
+                FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+            }
+        } else { FP_STATE_IDLE.to_i32() }
+    } else if state == FP_STATE_RELOAD_WHILE_EMPTY ||
+        state == FP_STATE_RELOAD_WHILE_FULL {
+        if !weapon_is_shotgun || shotgun_reload_type == 0 {
+            FP_STATE_IDLE.to_i32()
+        } else if shotgun_empty {
+            FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
+        } else {
+            FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+        }
+    } else { FP_WEAPON_NONE }
+}
+
+// first_person_weapon_set_state's guards and overheat remapping. Returns
+// the accepted state or NONE.
+pub fn first_person_weapon_set_state_transition(current_state: i16,
+                                                requested_state: i16,
+                                                weapon_overheated: bool,
+                                                weapon_is_plasma_pistol: bool)
+    -> i32 {
+    let mut_state = requested_state
+    if weapon_overheated {
+        if mut_state == FP_STATE_READY {
+            mut_state = FP_STATE_OVERHEATING_AGAIN
+        } else if mut_state == FP_STATE_THROW_GRENADE {
+            mut_state = FP_STATE_THROW_GRENADE_OVERHEATED
+        }
+    }
+    if mut_state == FP_STATE_READY && current_state == FP_STATE_READY {
+        return FP_WEAPON_NONE
+    }
+    if (mut_state == FP_STATE_LIGHT_OFF ||
+        mut_state == FP_STATE_LIGHT_ON) &&
+        current_state != FP_STATE_IDLE &&
+        current_state != FP_STATE_POSING {
+        return FP_WEAPON_NONE
+    }
+    if (mut_state == FP_STATE_PRIMARY_FIRE ||
+        mut_state == FP_STATE_SECONDARY_FIRE ||
+        mut_state == FP_STATE_PRIMARY_MISFIRE ||
+        mut_state == FP_STATE_SECONDARY_MISFIRE) &&
+        !(current_state == FP_STATE_IDLE ||
+            current_state == FP_STATE_POSING ||
+            current_state == FP_STATE_PRIMARY_FIRE ||
+            current_state == FP_STATE_CHARGED ||
+            current_state == FP_STATE_SHOTGUN_ENTER_RELOAD ||
+            current_state == FP_STATE_OVERHEATED_EXIT ||
+            current_state == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY ||
+            current_state == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL ||
+            current_state == FP_STATE_RELOAD_WHILE_EMPTY ||
+            current_state == FP_STATE_RELOAD_WHILE_FULL) {
+        return FP_WEAPON_NONE
+    }
+    if weapon_is_plasma_pistol &&
+        mut_state == FP_STATE_OVERHEATED && !weapon_overheated {
+        mut_state = FP_STATE_IDLE
+    }
+    mut_state.to_i32()
+}
+
+// Interpolation frame count chosen for a state transition.
+pub fn first_person_weapon_interpolation_frames(
+    new_state: i16, previous_state: i16, weapon_is_shotgun: bool) -> i32 {
+    if weapon_is_shotgun &&
+        previous_state == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY {
+        return 0
+    }
+    if new_state == FP_STATE_OVERHEATED ||
+        new_state == FP_STATE_MELEE || new_state == FP_STATE_READY {
+        0
+    } else if new_state == FP_STATE_PRIMARY_FIRE ||
+        new_state == FP_STATE_SECONDARY_FIRE ||
+        new_state == FP_STATE_PRIMARY_MISFIRE ||
+        new_state == FP_STATE_SECONDARY_MISFIRE {
+        3
+    } else { 6 }
+}
+
+// first_person_weapon_animation_fits: node count within graph count and the
+// 64-node cap.
+pub fn first_person_weapon_animation_fits(animation_node_count: i32,
+                                           graph_node_count: i32) -> bool {
+    animation_node_count >= 0 &&
+        animation_node_count <= graph_node_count &&
+        animation_node_count <= FP_WEAPON_MAXIMUM_NODES_PER_ANIMATION
+}
+
+pub fn first_person_weapon_strip_weapon_index(weapon_index: i32) -> i32 {
+    if weapon_index == FP_WEAPON_NONE { FP_WEAPON_NONE } else { weapon_index }
+}
+
+test "first person weapon message state animation map" {
+    assert first_person_weapon_state_from_message(FP_MESSAGE_PRIMARY_FIRE) == FP_STATE_PRIMARY_FIRE.to_i32()
+    assert first_person_weapon_state_from_message(FP_MESSAGE_RELOAD_WHILE_EMPTY)
+        == FP_STATE_RELOAD_WHILE_EMPTY.to_i32()
+    assert first_person_weapon_state_from_message(FP_MESSAGE_DROP) == -1
+    assert first_person_weapon_state_from_message(FP_MESSAGE_SHOTGUN_ENTER_RELOAD)
+        == -1
+    assert first_person_weapon_state_from_message(FP_MESSAGE_THROW_GRENADE) == FP_STATE_THROW_GRENADE.to_i32()
+    assert first_person_animation_type_from_weapon_state(FP_STATE_IDLE) == FP_ANIM_IDLE.to_i32()
+    assert first_person_animation_type_from_weapon_state(FP_STATE_CHARGED) == FP_ANIM_OVERCHARGED.to_i32()
+    assert first_person_animation_type_from_weapon_state(FP_STATE_SHOTGUN_ENTER_RELOAD)
+        == FP_ANIM_SHOTGUN_ENTER.to_i32()
+    assert first_person_animation_type_from_weapon_state(FP_STATE_OVERHEATED_EXIT)
+        == FP_ANIM_OVERHEATED_EXIT.to_i32()
+    assert first_person_animation_type_from_weapon_state(FP_STATE_OVERHEATING_SUPER_RECOIL)
+        == FP_ANIM_OVERHEATED_SUPERCHARGE_ENTER.to_i32()
+    assert first_person_animation_type_from_weapon_state(99) == -1
+}
+
+test "first person weapon next state and transition guards" {
+    assert first_person_weapon_next_state(FP_STATE_IDLE, false, 0, false) == FP_STATE_IDLE.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_OVERHEATING, false, 0,
+        false) == FP_STATE_OVERHEATED.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_PUT_AWAY, false, 0,
+        false) == -1
+    assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
+        true, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND, true) == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
+        true, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND, false) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
+        true, SHOTGUN_RELOAD_TYPE_FIRST_ROUND, true) == FP_STATE_IDLE.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_RELOAD_WHILE_EMPTY,
+        false, 0, false) == FP_STATE_IDLE.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_RELOAD_WHILE_EMPTY,
+        true, SHOTGUN_RELOAD_TYPE_LAST_ROUND, false) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_READY, false, false) == FP_STATE_READY.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_READY,
+        FP_STATE_READY, false, false) == -1
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_READY, true, false) == FP_STATE_OVERHEATING_AGAIN.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_THROW_GRENADE, true, false) == FP_STATE_THROW_GRENADE_OVERHEATED.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_PRIMARY_FIRE,
+        FP_STATE_LIGHT_ON, false, false) == -1
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_LIGHT_ON, false, false) == FP_STATE_LIGHT_ON.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_MELEE,
+        FP_STATE_PRIMARY_FIRE, false, false) == -1
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_OVERHEATED, false, true) == FP_STATE_IDLE.to_i32()
+    assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
+        FP_STATE_OVERHEATED, true, true) == FP_STATE_OVERHEATED.to_i32()
+    assert first_person_weapon_interpolation_frames(FP_STATE_PRIMARY_FIRE,
+        FP_STATE_IDLE, false) == 3
+    assert first_person_weapon_interpolation_frames(FP_STATE_MELEE,
+        FP_STATE_IDLE, false) == 0
+    assert first_person_weapon_interpolation_frames(FP_STATE_READY,
+        FP_STATE_IDLE, false) == 0
+    assert first_person_weapon_interpolation_frames(FP_STATE_READY,
+        FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY, true) == 0
+    assert first_person_weapon_animation_fits(32, 32)
+    assert !first_person_weapon_animation_fits(33, 32)
+    assert !first_person_weapon_animation_fits(65, 70)
+    assert !first_person_weapon_animation_fits(-1, 10)
+}

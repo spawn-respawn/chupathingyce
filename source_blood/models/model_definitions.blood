@@ -1,0 +1,155 @@
+namespace chupa.halo
+
+// Model tag definitions (port of source/models/model_definitions.h and
+// model_definitions.c). The C source file has no functions; this module owns
+// the model tag constants, block/record layouts and empty constructors used
+// by the models and animation policy modules. The tag lookup
+// (model_definition_get) remains a host/tag-runtime boundary.
+
+pub const MODEL_DEFINITIONS_MODELS_GROUP_TAG: u32 = 0x6d6f6465
+pub const MODEL_DEFINITIONS_MODELS_GROUP_VERSION: u32 = 4
+pub const MODEL_DEFINITIONS_MAXIMUM_MARKERS_PER_MODEL: u32 = 256
+pub const MODEL_DEFINITIONS_MAXIMUM_INSTANCES_PER_MODEL_MARKER: u32 = 32
+pub const MODEL_DEFINITIONS_MAXIMUM_GEOMETRIES_PER_MODEL: u32 = 256
+pub const MODEL_DEFINITIONS_MAXIMUM_PARTS_PER_MODEL_GEOMETRY: u32 = 32
+pub const MODEL_DEFINITIONS_MAXIMUM_VERTICES_PER_MODEL_GEOMETRY_PART: u32 = 65535
+pub const MODEL_DEFINITIONS_MAXIMUM_TRIANGLES_PER_MODEL_GEOMETRY_PART: u32 = 65535
+pub const MODEL_DEFINITIONS_MAXIMUM_NODES_PER_MODEL_GEOMETRY_PART: u32 = 22
+pub const MODEL_DEFINITIONS_PADDED_MAXIMUM_NODES_PER_MODEL_GEOMETRY_PART: u32 = 24
+pub const MODEL_DEFINITIONS_MAXIMUM_REGIONS_PER_MODEL: u32 = 32
+pub const MODEL_DEFINITIONS_MAXIMUM_PERMUTATIONS_PER_MODEL_REGION: u32 = 32
+pub const MODEL_DEFINITIONS_MAXIMUM_MARKERS_PER_MODEL_REGION_PERMUTATION: u32 = 64
+pub const MODEL_DEFINITIONS_MAXIMUM_NODES_PER_MODEL: u32 = 64
+pub const MODEL_DEFINITIONS_MAXIMUM_SHADERS_PER_MODEL: u32 = 32
+pub const MODEL_DEFINITIONS_MAXIMUM_FUNCTION_VALUES_PER_MODEL: u32 = 4
+pub const MODEL_DEFINITIONS_MAXIMUM_CHANGE_COLORS_PER_MODEL: u32 = 4
+pub const MODEL_DEFINITIONS_NUMBER_OF_REGION_PERMUTATION_FLAGS: u32 = 1
+pub const MODEL_DEFINITIONS_REGION_PERMUTATION_CANNOT_BE_CHOSEN_RANDOMLY_BIT: u32 = 0
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModelMarkerInstance {
+    region_index: u8,
+    permutation_index: u8,
+    node_index: u8,
+    pad: u8,
+    translation: CameraPoint3,
+    rotation: CameraQuaternion,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModelMarker {
+    name: [u8; 32],
+    unused: [i32; 5],
+    instance_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModelNode {
+    name: [u8; 32],
+    next_sibling_node_index: i16,
+    first_child_node_index: i16,
+    parent_node_index: i16,
+    pad: u16,
+    default_translation: CameraPoint3,
+    default_rotation: CameraQuaternion,
+    node_distance_from_parent: f32,
+    unused: [i32; 8],
+    runtime_default_inverse_matrix: CameraMatrix4x3,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModelRegionPermutation {
+    name: [u8; 32],
+    flags: i32,
+    variant_number: i16,
+    pad: u16,
+    unused: [i32; 6],
+    geometry_indices: [i16; 5],
+    pad2: u16,
+    marker_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModelRegion {
+    name: [u8; 32],
+    unused: [i32; 8],
+    permutation_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ModelDefinitionsModel {
+    flags: u32,
+    node_list_checksum: u32,
+    detail_cutoff_pixels: [f32; 5],
+    node_counts: [i16; 5],
+    pad: u16,
+    unused1: [i32; 2],
+    base_map_scale: [f32; 2],
+    unused2: [i32; 29],
+    marker_count: i32,
+    node_count: i32,
+    region_count: i32,
+    geometry_count: i32,
+    shader_count: i32,
+}
+
+pub fn model_definitions_marker_instance_empty()
+    -> ModelDefinitionsModelMarkerInstance {
+    ModelDefinitionsModelMarkerInstance {
+        region_index: 0, permutation_index: 0, node_index: 0, pad: 0,
+        translation: cam_zero_point(),
+        rotation: models_identity_quaternion(),
+    }
+}
+
+pub fn model_definitions_node_empty() -> ModelDefinitionsModelNode {
+    let identity = models_identity_quaternion()
+    ModelDefinitionsModelNode {
+        name: [0; 32],
+        next_sibling_node_index: -1, first_child_node_index: -1,
+        parent_node_index: -1, pad: 0,
+        default_translation: cam_zero_point(),
+        default_rotation: identity,
+        node_distance_from_parent: 0.0,
+        unused: [0; 8],
+        runtime_default_inverse_matrix: models_matrix4x3_from_point_and_quaternion(
+            cam_zero_point(), identity),
+    }
+}
+
+pub fn model_definitions_region_permutation_empty()
+    -> ModelDefinitionsModelRegionPermutation {
+    ModelDefinitionsModelRegionPermutation {
+        name: [0; 32], flags: 0, variant_number: 0, pad: 0,
+        unused: [0; 6], geometry_indices: [-1; 5], pad2: 0,
+        marker_count: 0,
+    }
+}
+
+pub fn model_definitions_region_empty() -> ModelDefinitionsModelRegion {
+    ModelDefinitionsModelRegion {
+        name: [0; 32], unused: [0; 8], permutation_count: 0,
+    }
+}
+
+pub fn model_definitions_model_empty() -> ModelDefinitionsModel {
+    ModelDefinitionsModel {
+        flags: 0, node_list_checksum: 0,
+        detail_cutoff_pixels: [0.0; 5], node_counts: [0; 5], pad: 0,
+        unused1: [0; 2], base_map_scale: [1.0, 1.0], unused2: [0; 29],
+        marker_count: 0, node_count: 0, region_count: 0,
+        geometry_count: 0, shader_count: 0,
+    }
+}
+
+test "model definitions empty records hold expected defaults" {
+    let model = model_definitions_model_empty()
+    assert model.node_list_checksum == 0
+    assert model.detail_cutoff_pixels[4] == 0.0
+    assert model.base_map_scale[0] == 1.0
+    let node = model_definitions_node_empty()
+    assert node.parent_node_index == -1 && node.default_translation.x == 0.0
+    let permutation = model_definitions_region_permutation_empty()
+    assert permutation.geometry_indices[0] == -1
+    assert MODEL_DEFINITIONS_MAXIMUM_NODES_PER_MODEL == 64
+}

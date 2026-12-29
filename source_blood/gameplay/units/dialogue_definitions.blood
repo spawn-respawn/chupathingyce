@@ -1,0 +1,164 @@
+namespace chupa.halo
+
+// Dialogue vocalization tables (generated from source/units/dialogue_definitions.c).
+// Names are flattened [full, abbreviated] pairs per type.
+pub const DIALOGUE_VOCALIZATION_TYPE_COUNT: i16 = 209
+pub const DIALOGUE_VOCALIZATION_NAMES: [str; 418] = [
+    "idle noncombat", "idle noncom", "idle combat", "idle combat", "idle flee", "idle flee",
+    "unused", "unused", "unused", "unused", "unused", "unused", "pain body minor", "p b minor",
+    "pain body major", "p b major", "pain shield", "p shield", "pain falling", "p fall",
+    "scream fear", "scream fear", "scream pain", "scream pain", "maimed limb", "maim limb",
+    "maimed head", "maim head", "death quiet", "d quiet", "death violent", "d viol",
+    "death falling", "d fall", "death agonizing", "d agony", "death instant", "d inst",
+    "death flying", "d flying", "unused", "unused", "damaged friend", "s fri",
+    "damaged friend player", "s playr", "damaged enemy", "s enemy", "damaged enemy cm", "s en cm",
+    "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused", "hurt friend",
+    "h fri", "hurt friend re", "h fri re", "hurt friend player", "h playr", "hurt enemy",
+    "h enemy", "hurt enemy re", "h en re", "hurt enemy cm", "h en cm", "hurt enemy bullet",
+    "h en bull", "hurt enemy needler", "h en need", "hurt enemy plasma", "h en plas",
+    "hurt enemy sniper", "h en snipe", "hurt enemy grenade", "h en gren", "hurt enemy explosion",
+    "h en expl", "hurt enemy melee", "h en melee", "hurt enemy flame", "h en flame",
+    "hurt enemy shotgun", "h en shotg", "hurt enemy vehicle", "h en veh",
+    "hurt enemy mountedweapon", "h en mount", "unused", "unused", "unused", "unused", "unused",
+    "unused", "killed friend", "k fri", "killed friend cm", "k fri cm", "killed friend player",
+    "k playr", "killed friend player cm", "k playr cm", "killed enemy", "k enemy",
+    "killed enemy cm", "k en cm", "killed enemy player", "k en play", "killed enemy player cm",
+    "k en play cm", "killed enemy covenant", "k cov", "killed enemy covenant cm", "k cov cm",
+    "killed enemy floodcombat", "k flood", "killed enemy floodcombat cm", "k flood cm",
+    "killed enemy floodcarrier", "k carrier", "killed enemy floodcarrier cm", "k carrier cm",
+    "killed enemy sentinel", "k sent", "killed enemy sentinel cm", "k sent cm",
+    "killed enemy bullet", "k en bull", "killed enemy needler", "k en need", "killed enemy plasma",
+    "k en plas", "killed enemy sniper", "k en snipe", "killed enemy grenade", "k en gren",
+    "killed enemy explosion", "k en expl", "killed enemy melee", "k en melee",
+    "killed enemy flame", "k en flame", "killed enemy shotgun", "k en shotg",
+    "killed enemy vehicle", "k en veh", "killed enemy mountedweapon", "k en mount",
+    "killing spree", "k spree", "unused", "unused", "unused", "unused", "unused", "unused",
+    "player kill cm", "pk cm", "player kill bullet cm", "pk bull cm", "player kill needler cm",
+    "pk need cm", "player kill plasma cm", "pk plas cm", "player kill sniper cm", "pk snipe cm",
+    "anyone kill grenade cm", "pk gren cm", "player kill explosion cm", "pk expl cm",
+    "player kill melee cm", "pk melee cm", "player kill flame cm", "pk flame cm",
+    "player kill shotgun cm", "pk shotg cm", "player kill vehicle cm", "pk veh cm",
+    "player kill mountedweapon cm", "pk mount cm", "player killing spree cm", "pk spree cm",
+    "unused", "unused", "unused", "unused", "unused", "unused", "friend died", "d fri",
+    "friend player died", "d playr", "friend killed by friend", "d b fri",
+    "friend killed by friendly player", "d b playr", "friend killed by enemy", "d b enemy",
+    "friend killed by enemy player", "d b en playr", "friend killed by covenant", "d b cov",
+    "friend killed by flood", "d b flood", "friend killed by sentinel", "d b sent",
+    "friend betrayed", "d betray", "unused", "unused", "unused", "unused", "new combat alone",
+    "en new", "new enemy recent combat", "en recent", "old enemy sighted", "en search",
+    "unexpected enemy", "en unex", "dead friend found", "deadbody", "alliance broken",
+    "ally broken", "alliance reformed", "ally reform", "grenade throwing", "gre throw",
+    "grenade startle", "gre start", "grenade sighted", "gre sight", "grenade danger enemy",
+    "gre enemy", "grenade danger self", "gre self", "grenade danger friend", "gre friend",
+    "unused", "unused", "unused", "unused", "new combat group re", "en group re",
+    "nea combat nearby re", "en nearby re", "alert friend", "al nonc", "alert friend re",
+    "al nonc re", "alert lost contact", "al lostcom", "alert lost contact re", "al lost re",
+    "blocked", "blocked", "blocked re", "blocked re", "search start", "sea start", "search query",
+    "sea query", "search query re", "sea query re", "search report", "sea report",
+    "search abandon", "sea aband", "search group abandon", "sea g-aband", "uncover start",
+    "unc start", "uncover start re", "unc start re", "advance", "advance", "advance re",
+    "advance re", "retreat", "retreat", "retreat re", "retreat re", "cover", "cover", "unused",
+    "unused", "unused", "unused", "unused", "unused", "unused", "unused", "sighted friend player",
+    "friend play", "shooting", "shoot", "shooting vehicle", "shoot veh", "shooting berserk",
+    "shoot brs", "shooting group", "shoot grp", "shooting traitor", "shoot trai", "taunt", "taunt",
+    "taunt re", "taunt re", "flee", "flee", "flee re", "flee re", "flee leader died", "flee ldr",
+    "attempted flee", "a-flee", "attempted flee re", "a-flee re", "lost contact", "lostcont",
+    "hiding finished", "hid finish", "vehicle entry", "veh entry", "vehicle exit", "veh exit",
+    "vehicle woohoo", "veh yeah", "vehicle scared", "veh scare", "vehicle collision",
+    "veh collide", "partially sighted", "part sight", "nothing there", "part nothn", "pleading",
+    "pleading", "unused", "unused", "unused", "unused", "unused", "unused", "unused", "unused",
+    "unused", "unused", "unused", "unused", "surprise", "surpr", "berserk", "bersk",
+    "melee attack", "melee", "dive", "dive", "uncover leap", "unc leap", "leap attack", "leap att",
+    "resurrection", "resurrect", "unused", "unused", "unused", "unused", "unused", "unused",
+    "unused", "unused", "celebration", "celeb", "check body enemy", "check en",
+    "check body friend", "check fri", "shooting dead enemy", "sh corps",
+    "shooting dead enemy player", "sh corps ply", "unused", "unused", "unused", "unused", "unused",
+    "unused", "unused", "unused", "alone", "alone", "unscathed", "unscathed", "seriously wounded",
+    "wounded", "seriously wounded re", "wounded re", "massacre", "massacre", "massacre re",
+    "massacre re", "rout", "rout", "rout re", "rout re", "unused", "unused", "unused", "unused",
+    "unused", "unused", "unused", "unused",
+]
+pub const DIALOGUE_VOCALIZATION_LOOKUP: [i16; 209] = [
+    1, -1, -1, -1, -1, -1, -1, 6, 6, 6, -1, 10, -1, 12, 15, -1, 14, 15, 14, 15, -1, -1, 21, -1, -1,
+    -1, -1, -1, -1, -1, -1, 29, -1, -1, -1, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, -1, -1, -1,
+    -1, -1, 49, -1, -1, -1, 53, 54, 53, 54, 53, 54, 53, 54, 53, 54, 53, 53, 53, 53, 53, 53, 53, 53,
+    53, 53, 53, -1, -1, -1, -1, -1, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 93, 94, 95, -1,
+    96, 96, 98, 96, 100, 100, 100, 100, -1, -1, -1, 108, 109, 108, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 53, 112,
+    154, 191, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0,
+]
+
+pub fn dialogue_vocalization_valid(vocalization_type: i16) -> bool {
+    vocalization_type >= 0 &&
+        vocalization_type < DIALOGUE_VOCALIZATION_TYPE_COUNT
+}
+
+pub fn dialogue_get_vocalization_name(vocalization_type: i16,
+                                      abbreviated: bool) -> str {
+    if !dialogue_vocalization_valid(vocalization_type) { return "<error>" }
+    let column = if abbreviated { 1 } else { 0 }
+    DIALOGUE_VOCALIZATION_NAMES[
+        (vocalization_type.to_u32() * 2 + column).to_u64()]
+}
+
+pub fn dialogue_get_vocalization_type_by_name(name: str) -> i16 {
+    let index: i16 = 0
+    while index < DIALOGUE_VOCALIZATION_TYPE_COUNT {
+        if DIALOGUE_VOCALIZATION_NAMES[
+            (index.to_u32() * 2).to_u64()] == name {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+// Recursive vocalization fallback used by unit_test_speech: follows the
+// lookup table until a real sound or NONE is reached.
+pub fn dialogue_vocalization_resolve(vocalization_type: i16,
+                                     sound_definition_index: i32,
+                                     allow_recursive_lookup: bool,
+                                     has_sound_for: (i16) -> (i32))
+    -> (i16, i32) {
+    let mut_type = vocalization_type
+    let mut_sound = sound_definition_index
+    let iterations: u32 = 0
+    while mut_sound == -1 &&
+        mut_type != -1 && allow_recursive_lookup &&
+        iterations < 32 {
+        if !dialogue_vocalization_valid(mut_type) { break }
+        mut_sound = has_sound_for(mut_type)
+        if mut_sound != -1 { break }
+        mut_type = DIALOGUE_VOCALIZATION_LOOKUP[mut_type.to_u64()]
+        iterations += 1
+    }
+    (mut_type, mut_sound)
+}
+
+test "dialogue vocalization names round-trip" {
+    assert DIALOGUE_VOCALIZATION_TYPE_COUNT == 209
+    assert DIALOGUE_VOCALIZATION_NAMES.len() == 418
+    assert DIALOGUE_VOCALIZATION_LOOKUP.len() == 209
+    assert dialogue_get_vocalization_name(0, false) == "idle noncombat"
+    assert dialogue_get_vocalization_name(0, true) == "idle noncom"
+    assert dialogue_get_vocalization_name(209, false) == "<error>"
+    assert dialogue_get_vocalization_type_by_name("idle noncombat") == 0
+    assert dialogue_get_vocalization_type_by_name("death violent") == 15
+    assert dialogue_get_vocalization_type_by_name("missing") == -1
+    assert DIALOGUE_VOCALIZATION_LOOKUP[0] == 1
+    assert DIALOGUE_VOCALIZATION_LOOKUP[208] == 0
+}
+
+test "dialogue vocalization recursive lookup falls back" {
+    let result = dialogue_vocalization_resolve(6, -1, true,
+        { (t: i16) -> i32 => if t == 6 { 0 } else { -1 } })
+    assert result.0 == 6 && result.1 == 0
+    let fallback = dialogue_vocalization_resolve(0, -1, true,
+        { (t: i16) -> i32 => if t == 1 { 77 } else { -1 } })
+    assert fallback.0 == 1 && fallback.1 == 77
+    let stopped = dialogue_vocalization_resolve(6, -1, false,
+        { (t: i16) -> i32 => -1 })
+    assert stopped.0 == 6 && stopped.1 == -1
+}

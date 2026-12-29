@@ -38,13 +38,13 @@ class BloodSoundImportTest(unittest.TestCase):
             '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'games/halo', '-I', 'engine',
+            '-I', 'source', '-I', 'engine',
         ]
         objects = []
         for source in [
-            'games/halo/sound/sound_import/sound_import.c',
-            'games/halo/sound/sound_import/sound_wave.c',
-            'games/halo/sound/sound_import/sound_aiff.c',
+            'source/sound/sound_import/sound_import.c',
+            'source/sound/sound_import/sound_wave.c',
+            'source/sound/sound_import/sound_aiff.c',
             'source/memory/byte_swapping.c',
         ]:
             obj = self.root / (Path(source).stem + '.o')

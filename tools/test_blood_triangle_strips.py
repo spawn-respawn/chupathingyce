@@ -38,8 +38,8 @@ class BloodTriangleStripsTest(unittest.TestCase):
             '-D__STRICT_ANSI__', '-DHALO_CONSOLE_NO_DEBUG_ASSERTS', '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'games/halo', '-I', 'games/halo/render',
-            '-c', 'games/halo/render/triangle_strips.c', '-o', str(reference),
+            '-I', 'source', '-I', 'source/render',
+            '-c', 'source/render/triangle_strips.c', '-o', str(reference),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'triangle-strips-differential'
         subprocess.run([

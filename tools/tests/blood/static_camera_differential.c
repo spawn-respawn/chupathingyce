@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../../games/halo_blood/camera/static_camera_abi.h"
-#include "../../../games/halo/camera/static_camera.h"
+#include "../../../source_blood/camera/static_camera_abi.h"
+#include "../../../source/camera/static_camera.h"
 
 /* cseries.h replaces assert with match_assert; restore an assertion that
  * aborts in both the direct and adapter harnesses. */

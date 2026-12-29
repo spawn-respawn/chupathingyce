@@ -154,12 +154,12 @@ class BloodV5MediaTest(unittest.TestCase):
             return obj
 
         compile_source('tools/tests/blood/v5_media_pipeline.c')
-        compile_source('games/halo/assets/media/v5/bitmap_catalog.c', '-DCHUPA_BLOOD_BITMAPS')
-        compile_source('games/halo/assets/media/v5/bitmap_catalog.c',
+        compile_source('port/linux/game/v5/bitmap_catalog.c', '-DCHUPA_BLOOD_BITMAPS')
+        compile_source('port/linux/game/v5/bitmap_catalog.c',
                        '-Dbitmap_catalog_open=reference_bitmap_catalog_open')
-        compile_source('games/halo/assets/media/v5/blood_texture.c', '-DCHUPA_BLOOD_BITMAPS')
-        for source in ('games/halo/assets/media/media_catalog.c',
-                       'games/halo/assets/media/modern_media.c',
+        compile_source('port/linux/game/v5/blood_texture.c', '-DCHUPA_BLOOD_BITMAPS')
+        for source in ('port/linux/game/media_catalog.c',
+                       'port/linux/game/modern_media.c',
                        'engine/assets/media.c', 'engine/assets/asset_source.c'):
             compile_source(source)
         subprocess.run([cc, '-o', str(cls.probe), *map(str, objs), str(ARCHIVE), '-lm'],

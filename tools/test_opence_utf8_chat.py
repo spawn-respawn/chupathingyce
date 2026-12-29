@@ -1,5 +1,5 @@
 """OpenCE's UTF-8 text chat (their network version 45), bridged both ways
-(port/linux/src/delta_chat_bridge.h, games/halo/ui/native/chat.c).
+(port/linux/src/delta_chat_bridge.h, port/linux/game/chat.c).
 
 A line's 64-byte text field holds UTF-8 to a machine that takes it: a client
 that offered join bit 14, a host whose chat settings set flag 0x08 (ours

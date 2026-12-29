@@ -1,6 +1,0 @@
-namespace chupa.halo
-
-// games/halo/assets/bitmaps/bitmap_compress.c has no symbols (empty unit).
-// Compression policy lives in engine/render/texel_decode.blood and
-// games/halo_blood/assets/bitmaps/bitmaps_quantitize.blood; this module records that the C
-// translation unit has no recovered logic to port.

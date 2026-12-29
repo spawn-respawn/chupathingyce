@@ -43,11 +43,11 @@ class BloodBoredCameraTest(unittest.TestCase):
             '-I', 'port/linux/include', '-I', 'port/include/xdk',
             '-I', 'source', '-I', 'source/cseries', '-I', 'source/math',
             '-I', 'source/units',
-            '-I', 'games/halo', '-I', 'games/halo_blood',
-            '-I', 'games/halo/tags', '-I', 'games/halo/camera',
-            '-I', 'games/halo/gameplay', '-I', 'games/halo/gameplay/objects',
-            '-I', 'games/halo/gameplay/units', '-I', 'games/halo/campaign',
-            '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario',
+            '-I', 'source', '-I', 'source_blood',
+            '-I', 'source/tag_files', '-I', 'source/camera',
+            '-I', 'source', '-I', 'source/objects',
+            '-I', 'source/units', '-I', 'source',
+            '-I', 'source/physics', '-I', 'source/scenario',
             '-I', 'engine',
         ]
         ref_defs = [
@@ -59,12 +59,12 @@ class BloodBoredCameraTest(unittest.TestCase):
         ref_obj = self.root / 'bored_camera_ref.o'
         subprocess.run([
             self.cc, *common, *ref_defs, '-c',
-            'games/halo/camera/bored_camera.c', '-o', str(ref_obj),
+            'source/camera/bored_camera.c', '-o', str(ref_obj),
         ], cwd=ROOT, check=True, timeout=60)
         adapter_obj = self.root / 'bored_camera_adapter.o'
         subprocess.run([
             self.cc, *common, '-c',
-            'games/halo_blood/adapters/camera/bored_camera.c', '-o', str(adapter_obj),
+            'source_blood/adapters/camera/bored_camera.c', '-o', str(adapter_obj),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'bored-camera-differential'
         subprocess.run([

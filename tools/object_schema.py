@@ -1,7 +1,7 @@
 """Generate the compact Blood v5 object-schema descriptor table.
 
 Development helper; consumes reclaimer descriptors from the configured Python
-environment and writes games/halo/assets/media/v5/object_schema.inc.
+environment and writes port/linux/game/v5/object_schema.inc.
 """
 import struct
 import sys
@@ -173,6 +173,6 @@ def emit_c(data):
 
 if __name__ == '__main__':
     data = generate()
-    target = ROOT / 'games/halo/assets/media/v5/object_schema.inc'
+    target = ROOT / 'port/linux/game/v5/object_schema.inc'
     target.write_text(emit_c(data))
     print(f'{len(data)} bytes -> {target.relative_to(ROOT)}')

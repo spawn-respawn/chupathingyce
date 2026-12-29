@@ -16,5 +16,5 @@ service. C game modules are linked in as ABI connectors (`GameModule` +
   package by `python3 tools/engine_header.py --output build/engine/chupa_engine.h`
   (also built by `ninja engine` with `--with-blood`).
 
-`games/halo_blood/app` depends on `chupa.app` and launches a Blood `main`, using
+`source_blood/app` depends on `chupa.app` and launches a Blood `main`, using
 `AppHost` and `AppClock` while platform backends stay C/Objective-C.

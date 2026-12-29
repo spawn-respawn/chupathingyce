@@ -1,4 +1,4 @@
-#include "../games/halo/features/bots/bot_ballistics.h"
+#include "../source/features/bots/bot_ballistics.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

@@ -1,0 +1,2129 @@
+namespace chupa.halo
+
+// Halo script compiler policy (port of source/hs/hs_compile.c
+// and hs.h). Type/function/enum tables, literal parsing, comment/whitespace
+// skipping, primitive tokenization, expression-tree tokenization, string
+// constant storage and the compile-time argument/type rules are pure here.
+// Scenario blocks, syntax datums, tag tables and the parser callbacks stay
+// behind explicit caller-owned arrays and adapters.
+
+// hs_type enum order from hs.h.
+pub const HS_COMPILE_TYPE_UNPARSED: i32 = 0
+pub const HS_COMPILE_TYPE_SPECIAL_FORM: i32 = 1
+pub const HS_COMPILE_TYPE_FUNCTION_NAME: i32 = 2
+pub const HS_COMPILE_TYPE_PASSTHROUGH: i32 = 3
+pub const HS_COMPILE_TYPE_VOID: i32 = 4
+pub const HS_COMPILE_TYPE_BOOLEAN: i32 = 5
+pub const HS_COMPILE_TYPE_REAL: i32 = 6
+pub const HS_COMPILE_TYPE_SHORT_INTEGER: i32 = 7
+pub const HS_COMPILE_TYPE_LONG_INTEGER: i32 = 8
+pub const HS_COMPILE_TYPE_STRING: i32 = 9
+pub const HS_COMPILE_TYPE_SCRIPT: i32 = 10
+pub const HS_COMPILE_TYPE_TRIGGER_VOLUME: i32 = 11
+pub const HS_COMPILE_TYPE_CUTSCENE_FLAG: i32 = 12
+pub const HS_COMPILE_TYPE_CUTSCENE_CAMERA_POINT: i32 = 13
+pub const HS_COMPILE_TYPE_CUTSCENE_TITLE: i32 = 14
+pub const HS_COMPILE_TYPE_CUTSCENE_RECORDING: i32 = 15
+pub const HS_COMPILE_TYPE_DEVICE_GROUP: i32 = 16
+pub const HS_COMPILE_TYPE_AI: i32 = 17
+pub const HS_COMPILE_TYPE_AI_COMMAND_LIST: i32 = 18
+pub const HS_COMPILE_TYPE_STARTING_PROFILE: i32 = 19
+pub const HS_COMPILE_TYPE_CONVERSATION: i32 = 20
+pub const HS_COMPILE_TYPE_NAVPOINT: i32 = 21
+pub const HS_COMPILE_TYPE_HUD_MESSAGE: i32 = 22
+pub const HS_COMPILE_TYPE_OBJECT_LIST: i32 = 23
+pub const HS_COMPILE_TYPE_SOUND: i32 = 24
+pub const HS_COMPILE_TYPE_EFFECT: i32 = 25
+pub const HS_COMPILE_TYPE_DAMAGE: i32 = 26
+pub const HS_COMPILE_TYPE_LOOPING_SOUND: i32 = 27
+pub const HS_COMPILE_TYPE_ANIMATION_GRAPH: i32 = 28
+pub const HS_COMPILE_TYPE_ACTOR_VARIANT: i32 = 29
+pub const HS_COMPILE_TYPE_DAMAGE_EFFECT: i32 = 30
+pub const HS_COMPILE_TYPE_OBJECT_DEFINITION: i32 = 31
+pub const HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY: i32 = 32
+pub const HS_COMPILE_TYPE_ENUM_TEAM: i32 = 33
+pub const HS_COMPILE_TYPE_ENUM_AI_DEFAULT_STATE: i32 = 34
+pub const HS_COMPILE_TYPE_ENUM_ACTOR_TYPE: i32 = 35
+pub const HS_COMPILE_TYPE_ENUM_HUD_CORNER: i32 = 36
+pub const HS_COMPILE_TYPE_OBJECT: i32 = 37
+pub const HS_COMPILE_TYPE_UNIT: i32 = 38
+pub const HS_COMPILE_TYPE_VEHICLE: i32 = 39
+pub const HS_COMPILE_TYPE_WEAPON: i32 = 40
+pub const HS_COMPILE_TYPE_DEVICE: i32 = 41
+pub const HS_COMPILE_TYPE_SCENERY: i32 = 42
+pub const HS_COMPILE_TYPE_OBJECT_NAME: i32 = 43
+pub const HS_COMPILE_TYPE_UNIT_NAME: i32 = 44
+pub const HS_COMPILE_TYPE_VEHICLE_NAME: i32 = 45
+pub const HS_COMPILE_TYPE_WEAPON_NAME: i32 = 46
+pub const HS_COMPILE_TYPE_DEVICE_NAME: i32 = 47
+pub const HS_COMPILE_TYPE_SCENERY_NAME: i32 = 48
+pub const HS_COMPILE_TYPE_COUNT: i32 = 49
+
+pub const HS_COMPILE_OBJECT_TYPE_COUNT: i32 = 6
+
+pub const HS_COMPILE_SCRIPT_STARTUP: i32 = 0
+pub const HS_COMPILE_SCRIPT_DORMANT: i32 = 1
+pub const HS_COMPILE_SCRIPT_CONTINUOUS: i32 = 2
+pub const HS_COMPILE_SCRIPT_STATIC: i32 = 3
+pub const HS_COMPILE_SCRIPT_STUB: i32 = 4
+pub const HS_COMPILE_SCRIPT_TYPE_COUNT: i32 = 5
+
+// hs_function_index enum (the functions the compiler names explicitly).
+pub const HS_COMPILE_FUNCTION_BEGIN: i32 = 0
+pub const HS_COMPILE_FUNCTION_BEGIN_RANDOM: i32 = 1
+pub const HS_COMPILE_FUNCTION_IF: i32 = 2
+pub const HS_COMPILE_FUNCTION_COND: i32 = 3
+pub const HS_COMPILE_FUNCTION_SET: i32 = 4
+pub const HS_COMPILE_FUNCTION_AND: i32 = 5
+pub const HS_COMPILE_FUNCTION_OR: i32 = 6
+pub const HS_COMPILE_FUNCTION_PLUS: i32 = 7
+pub const HS_COMPILE_FUNCTION_MINUS: i32 = 8
+pub const HS_COMPILE_FUNCTION_TIMES: i32 = 9
+pub const HS_COMPILE_FUNCTION_DIVIDE: i32 = 10
+pub const HS_COMPILE_FUNCTION_MIN: i32 = 11
+pub const HS_COMPILE_FUNCTION_MAX: i32 = 12
+pub const HS_COMPILE_FUNCTION_EQUAL: i32 = 13
+pub const HS_COMPILE_FUNCTION_NOT_EQUAL: i32 = 14
+pub const HS_COMPILE_FUNCTION_GT: i32 = 15
+pub const HS_COMPILE_FUNCTION_LT: i32 = 16
+pub const HS_COMPILE_FUNCTION_GTE: i32 = 17
+pub const HS_COMPILE_FUNCTION_LTE: i32 = 18
+pub const HS_COMPILE_FUNCTION_SLEEP: i32 = 19
+pub const HS_COMPILE_FUNCTION_SLEEP_UNTIL: i32 = 20
+pub const HS_COMPILE_FUNCTION_WAKE: i32 = 21
+pub const HS_COMPILE_FUNCTION_INSPECT: i32 = 22
+pub const HS_COMPILE_FUNCTION_OBJECT_TO_UNIT: i32 = 23
+pub const HS_COMPILE_FUNCTION_DEBUG_STRING_FIRST: i32 = 24
+pub const HS_COMPILE_FUNCTION_AI_DEBUG_COMMUNICATION_SUPPRESS: i32 = 24
+pub const HS_COMPILE_FUNCTION_AI_DEBUG_COMMUNICATION_IGNORE: i32 = 25
+pub const HS_COMPILE_FUNCTION_AI_DEBUG_COMMUNICATION_FOCUS: i32 = 26
+pub const HS_COMPILE_FUNCTION_DEBUG_STRING_LAST: i32 = 26
+
+pub const HS_COMPILE_MAXIMUM_BEGIN_RANDOM_ARGUMENTS: i32 = 32
+pub const HS_COMPILE_MAXIMUM_DYNAMIC_SOURCE_BYTES: i32 = 0x400
+pub const HS_COMPILE_MAXIMUM_SOURCE_FILE_BYTES: i32 = 0x40000
+pub const HS_COMPILE_TAG_STRING_LENGTH: i32 = 31
+
+pub const HS_COMPILE_SCENARIO_CUTSCENE_FLAG_SIZE: i32 = 0x5C
+pub const HS_COMPILE_SCENARIO_CUTSCENE_TITLE_SIZE: i32 = 0x60
+pub const HS_COMPILE_SCENARIO_RECORDED_ANIMATION_SIZE: i32 = 0x40
+pub const HS_COMPILE_SCENARIO_DEVICE_GROUP_SIZE: i32 = 0x34
+pub const HS_COMPILE_SCENARIO_AI_COMMAND_LIST_SIZE: i32 = 0x60
+pub const HS_COMPILE_SCENARIO_CONVERSATION_SIZE: i32 = 0x74
+pub const HS_COMPILE_HUD_WAYPOINT_ARROW_SIZE: i32 = 0x68
+pub const HS_COMPILE_HUD_MESSAGE_DEFINITION_SIZE: i32 = 0x40
+
+// hs_syntax_node flag bits from hs_compile.c.
+pub const HS_COMPILE_FLAG_PRIMITIVE: i32 = 1 << 0
+pub const HS_COMPILE_FLAG_SCRIPT: i32 = 1 << 1
+pub const HS_COMPILE_FLAG_VARIABLE: i32 = 1 << 2
+pub const HS_COMPILE_FLAG_PERMANENT: i32 = 1 << 3
+pub const HS_COMPILE_FLAG_FAILED: i32 = 1 << 15
+
+pub const HS_COMPILE_TOKENIZER_NORMAL: i32 = 0
+pub const HS_COMPILE_TOKENIZER_LINE_COMMENT: i32 = 1
+pub const HS_COMPILE_TOKENIZER_BLOCK_COMMENT: i32 = 2
+pub const HS_COMPILE_TOKENIZER_DONE: i32 = 3
+
+// Primitive parser dispatch kinds (hs_type_primitive_parsers).
+pub const HS_COMPILE_PARSER_NONE: i32 = 0
+pub const HS_COMPILE_PARSER_BOOLEAN: i32 = 1
+pub const HS_COMPILE_PARSER_REAL: i32 = 2
+pub const HS_COMPILE_PARSER_INTEGER: i32 = 3
+pub const HS_COMPILE_PARSER_STRING: i32 = 4
+pub const HS_COMPILE_PARSER_SCRIPT: i32 = 5
+pub const HS_COMPILE_PARSER_TRIGGER_VOLUME: i32 = 6
+pub const HS_COMPILE_PARSER_CUTSCENE_FLAG: i32 = 7
+pub const HS_COMPILE_PARSER_CUTSCENE_CAMERA_POINT: i32 = 8
+pub const HS_COMPILE_PARSER_CUTSCENE_TITLE: i32 = 9
+pub const HS_COMPILE_PARSER_CUTSCENE_RECORDING: i32 = 10
+pub const HS_COMPILE_PARSER_DEVICE_GROUP: i32 = 11
+pub const HS_COMPILE_PARSER_AI: i32 = 12
+pub const HS_COMPILE_PARSER_AI_COMMAND_LIST: i32 = 13
+pub const HS_COMPILE_PARSER_STARTING_PROFILE: i32 = 14
+pub const HS_COMPILE_PARSER_CONVERSATION: i32 = 15
+pub const HS_COMPILE_PARSER_NAVPOINT: i32 = 16
+pub const HS_COMPILE_PARSER_HUD_MESSAGE: i32 = 17
+pub const HS_COMPILE_PARSER_OBJECT_LIST: i32 = 18
+pub const HS_COMPILE_PARSER_TAG_REFERENCE: i32 = 19
+pub const HS_COMPILE_PARSER_ENUM: i32 = 20
+pub const HS_COMPILE_PARSER_OBJECT: i32 = 21
+pub const HS_COMPILE_PARSER_OBJECT_NAME: i32 = 22
+
+// Compile error codes (hs_compile_globals.error strings).
+pub const HS_COMPILE_ERROR_NONE: i32 = 0
+pub const HS_COMPILE_ERROR_UNTERMINATED_COMMENT: i32 = 1
+pub const HS_COMPILE_ERROR_UNTERMINATED_QUOTED: i32 = 2
+pub const HS_COMPILE_ERROR_UNMATCHED_LEFT_PARENTHESIS: i32 = 3
+pub const HS_COMPILE_ERROR_EMPTY_EXPRESSION: i32 = 4
+pub const HS_COMPILE_ERROR_NO_SYNTAX_NODE: i32 = 5
+pub const HS_COMPILE_ERROR_NOT_VALID_VARIABLE: i32 = 6
+pub const HS_COMPILE_ERROR_EXPECTED_TYPE: i32 = 7
+pub const HS_COMPILE_ERROR_EXPECTED_BOOLEAN: i32 = 8
+pub const HS_COMPILE_ERROR_INVALID_REAL: i32 = 9
+pub const HS_COMPILE_ERROR_INVALID_INTEGER: i32 = 10
+pub const HS_COMPILE_ERROR_SHORT_RANGE: i32 = 11
+pub const HS_COMPILE_ERROR_INVALID_SCRIPT_NAME: i32 = 12
+pub const HS_COMPILE_ERROR_INVALID_ENUM_NAME: i32 = 13
+pub const HS_COMPILE_ERROR_INVALID_SCENARIO_NAME: i32 = 14
+pub const HS_COMPILE_ERROR_INVALID_AI_NAME: i32 = 15
+pub const HS_COMPILE_ERROR_INVALID_OBJECT_NAME: i32 = 16
+pub const HS_COMPILE_ERROR_OBJECT_TYPE: i32 = 17
+pub const HS_COMPILE_ERROR_INVALID_TYPE: i32 = 18
+pub const HS_COMPILE_ERROR_DUPLICATE_GLOBAL: i32 = 19
+pub const HS_COMPILE_ERROR_INVALID_GLOBAL_NAME: i32 = 20
+pub const HS_COMPILE_ERROR_INVALID_GLOBAL_FORM: i32 = 21
+pub const HS_COMPILE_ERROR_BAD_SCRIPT_TYPE: i32 = 22
+pub const HS_COMPILE_ERROR_INVALID_RETURN_TYPE: i32 = 23
+pub const HS_COMPILE_ERROR_INVALID_SCRIPT_NAME_LENGTH: i32 = 24
+pub const HS_COMPILE_ERROR_SCRIPT_OVERRIDE: i32 = 25
+pub const HS_COMPILE_ERROR_INVALID_SCRIPT_FORM: i32 = 26
+pub const HS_COMPILE_ERROR_EXPECTED_SPECIAL_FORM: i32 = 27
+pub const HS_COMPILE_ERROR_STATIC_SCRIPT: i32 = 28
+pub const HS_COMPILE_ERROR_EXPECTED_SCRIPT_OR_GLOBAL: i32 = 29
+pub const HS_COMPILE_ERROR_DISALLOW_BLOCK: i32 = 30
+pub const HS_COMPILE_ERROR_DISALLOW_SET: i32 = 31
+pub const HS_COMPILE_ERROR_BAD_COND_PAIR: i32 = 32
+pub const HS_COMPILE_ERROR_COND_NEEDS_RESULT: i32 = 33
+pub const HS_COMPILE_ERROR_EXPECTED_COND_PAIR: i32 = 34
+pub const HS_COMPILE_ERROR_ARGUMENT_COUNT: i32 = 35
+pub const HS_COMPILE_ERROR_BAD_CONDITION: i32 = 36
+pub const HS_COMPILE_ERROR_BAD_VALUE_TYPE: i32 = 37
+pub const HS_COMPILE_ERROR_BAD_SET_TARGET: i32 = 38
+pub const HS_COMPILE_ERROR_BAD_ARITHMETIC_COUNT: i32 = 39
+pub const HS_COMPILE_ERROR_TOO_FEW_ARGUMENTS: i32 = 40
+pub const HS_COMPILE_ERROR_BAD_SLEEP: i32 = 41
+pub const HS_COMPILE_ERROR_BAD_SLEEP_UNTIL: i32 = 42
+pub const HS_COMPILE_ERROR_STATIC_CANNOT_WAKE: i32 = 43
+pub const HS_COMPILE_ERROR_TAG_REFERENCE_MISSING: i32 = 44
+pub const HS_COMPILE_ERROR_BAD_SOURCE_OFFSET: i32 = 45
+pub const HS_COMPILE_ERROR_STRING_BUFFER_FULL: i32 = 46
+pub const HS_COMPILE_ERROR_PASSTHROUGH_MISMATCH: i32 = 47
+
+// hs_type_names and hs_script_type_names from hs.c.
+pub const HS_COMPILE_TYPE_NAMES: [str; 49] = [
+    "unparsed", "special form", "function name", "passthrough", "void",
+    "boolean", "real", "short", "long", "string", "script",
+    "trigger_volume", "cutscene_flag", "cutscene_camera_point",
+    "cutscene_title", "cutscene_recording", "device_group", "ai",
+    "ai_command_list", "starting_profile", "conversation", "navpoint",
+    "hud_message", "object_list", "sound", "effect", "damage",
+    "looping_sound", "animation_graph", "actor_variant", "damage_effect",
+    "object_definition", "game_difficulty", "team", "ai_default_state",
+    "actor_type", "hud_corner", "object", "unit", "vehicle", "weapon",
+    "device", "scenery", "object_name", "unit_name", "vehicle_name",
+    "weapon_name", "device_name", "scenery_name",
+]
+
+pub const HS_COMPILE_SCRIPT_TYPE_NAMES: [str; 5] = [
+    "startup", "dormant", "continuous", "static", "stub",
+]
+
+// The named functions of hs_function_index (hs.h). The full game function
+// table lives in hs.c and stays outside this compiler-policy port.
+pub const HS_COMPILE_CORE_FUNCTION_NAMES: [str; 27] = [
+    "begin", "begin_random", "if", "cond", "set", "and", "or", "+", "-",
+    "*", "/", "min", "max", "=", "!=", ">", "<", ">=", "<=", "sleep",
+    "sleep_until", "wake", "inspect", "unit",
+    "ai_debug_communication_suppress",
+    "ai_debug_communication_ignore",
+    "ai_debug_communication_focus",
+]
+
+// hs_type_sizes from hs.c: byte size of each script value in its 32-bit slot.
+pub const HS_COMPILE_TYPE_SIZES: [i32; 49] = [
+    0, 0, 0, 0, 0, 1, 4, 2, 4, 4, 4, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 2, 2, 4,
+    4, 4, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 2, 2, 2, 2,
+    2, 2,
+]
+
+// hs_object_type_masks from hs.c (object, unit, vehicle, weapon, device,
+// scenery and their matching object_name classes in the same order).
+pub const HS_COMPILE_OBJECT_TYPE_MASKS: [u32; 6] = [
+    0xFFFF, 0x0003, 0x0002, 0x0004, 0x0380, 0x0040,
+]
+
+// hs_tag_reference_type_group_tags for sound..object_definition.
+pub const HS_COMPILE_TAG_REFERENCE_GROUP_TAGS: [u32; 8] = [
+    0x736e6421, 0x65666665, 0x6a707421, 0x6c736e64,
+    0x616e7472, 0x61637476, 0x6a707421, 0x6f626a65,
+]
+
+pub const HS_COMPILE_ENUM_GAME_DIFFICULTY_NAMES: [str; 4] = [
+    "easy", "normal", "hard", "impossible",
+]
+pub const HS_COMPILE_ENUM_TEAM_NAMES: [str; 10] = [
+    "default", "player", "human", "covenant", "flood", "sentinel",
+    "unused6", "unused7", "unused8", "unused9",
+]
+pub const HS_COMPILE_ENUM_AI_DEFAULT_STATE_NAMES: [str; 12] = [
+    "none", "sleep", "alert", "move_repeat", "move_loop",
+    "move_loop_back_and_forth", "move_loop_random", "move_random", "guard",
+    "guard_at_position", "search", "flee",
+]
+pub const HS_COMPILE_ENUM_ACTOR_TYPE_NAMES: [str; 16] = [
+    "elite", "jackal", "grunt", "hunter", "engineer", "assassin", "player",
+    "marine", "crew", "combat_form", "infection_form", "carrier_form",
+    "monitor", "sentinel", "none", "mounted_weapon",
+]
+pub const HS_COMPILE_ENUM_HUD_CORNER_NAMES: [str; 5] = [
+    "top_left", "top_right", "bottom_left", "bottom_right", "center",
+]
+
+@repr(C) @derive(Copy)
+pub struct HsCompileSyntaxNode {
+    datum_header: i16,
+    index: i16,
+    type_id: i16,
+    flags: i16,
+    next_node_index: i32,
+    source_offset: i32,
+    data: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileSkipResult {
+    ok: bool,
+    cursor: i64,
+    error: i32,
+    error_offset: i64,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileToken {
+    ok: bool,
+    is_quoted: bool,
+    text_start: i64,
+    text_end: i64,
+    source_offset: i64,
+    next_cursor: i64,
+    error: i32,
+    error_offset: i64,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileTreeState {
+    cursor: i64,
+    source_length: i64,
+    node_count: i32,
+    ok: bool,
+    error: i32,
+    error_offset: i64,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileBoolResult {
+    ok: bool,
+    value: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileParseCheck {
+    ok: bool,
+    result_type: i32,
+    error: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileStringResult {
+    ok: bool,
+    offset: u32,
+    next_offset: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsCompileTagReferenceResult {
+    ok: bool,
+    index: i32,
+    error: i32,
+}
+
+fn hs_compile_lower_byte(byte: u8) -> u8 {
+    if byte >= 65 && byte <= 90 { byte + 32 } else { byte }
+}
+
+fn hs_compile_ascii_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        if hs_compile_lower_byte(a.byte(index)) !=
+            hs_compile_lower_byte(b.byte(index)) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+fn hs_compile_source_end(source: [u8]) -> i64 {
+    let index: i64 = 0
+    while index < source.len().to_i64() {
+        if source[index.to_u64()] == 0 { return index }
+        index += 1
+    }
+    source.len().to_i64()
+}
+
+fn hs_compile_character_in_list(byte: u8, count: i32, list: [u8]) -> bool {
+    let index: i32 = 0
+    while index < count && index.to_u64() < list.len() {
+        if byte == list[index.to_u64()] { return true }
+        index += 1
+    }
+    false
+}
+
+fn hs_compile_is_whitespace(byte: u8) -> bool {
+    byte == 32 || byte == 9
+}
+
+fn hs_compile_is_eol(byte: u8) -> bool {
+    byte == 10 || byte == 13
+}
+
+pub fn hs_compile_error_message(error: i32) -> str {
+    if error == HS_COMPILE_ERROR_UNTERMINATED_COMMENT {
+        "unterminated comment."
+    } else if error == HS_COMPILE_ERROR_UNTERMINATED_QUOTED {
+        "this quoted constant is unterminated."
+    } else if error == HS_COMPILE_ERROR_UNMATCHED_LEFT_PARENTHESIS {
+        "this left parenthesis is unmatched."
+    } else if error == HS_COMPILE_ERROR_EMPTY_EXPRESSION {
+        "this expression is empty."
+    } else if error == HS_COMPILE_ERROR_NO_SYNTAX_NODE {
+        "i couldn't allocate a syntax node."
+    } else if error == HS_COMPILE_ERROR_NOT_VALID_VARIABLE {
+        "this is not a valid variable name."
+    } else if error == HS_COMPILE_ERROR_EXPECTED_BOOLEAN {
+        "i expected \"true\" or \"false\"."
+    } else if error == HS_COMPILE_ERROR_INVALID_REAL {
+        "this is not a valid real number."
+    } else if error == HS_COMPILE_ERROR_INVALID_INTEGER {
+        "this is not a valid integer."
+    } else if error == HS_COMPILE_ERROR_SHORT_RANGE {
+        "shorts must be in the range [-32767, 32768]."
+    } else if error == HS_COMPILE_ERROR_INVALID_SCRIPT_NAME {
+        "this is not a valid script name."
+    } else if error == HS_COMPILE_ERROR_INVALID_ENUM_NAME {
+        "this is not a valid enum name."
+    } else if error == HS_COMPILE_ERROR_INVALID_AI_NAME {
+        "this is not a valid ai encounter or squad."
+    } else if error == HS_COMPILE_ERROR_INVALID_OBJECT_NAME {
+        "this is not a valid object name."
+    } else if error == HS_COMPILE_ERROR_INVALID_TYPE {
+        "this is not a valid type."
+    } else if error == HS_COMPILE_ERROR_DUPLICATE_GLOBAL {
+        "there is already a variable by this name."
+    } else if error == HS_COMPILE_ERROR_INVALID_GLOBAL_NAME {
+        "i expected a global variable name less than 32 characters."
+    } else if error == HS_COMPILE_ERROR_INVALID_GLOBAL_FORM {
+        "i expected (global<type> <name> <initial value>)"
+    } else if error == HS_COMPILE_ERROR_BAD_SCRIPT_TYPE {
+        "script type must be \"startup\", \"dormant\", \"continuous\", or \"static\"."
+    } else if error == HS_COMPILE_ERROR_INVALID_RETURN_TYPE {
+        "this is not a valid return type."
+    } else if error == HS_COMPILE_ERROR_INVALID_SCRIPT_NAME_LENGTH {
+        "i expected a script name less than 32 characters."
+    } else if error == HS_COMPILE_ERROR_SCRIPT_OVERRIDE {
+        "only static scripts of the same type can override stub scripts."
+    } else if error == HS_COMPILE_ERROR_INVALID_SCRIPT_FORM {
+        "i expected (script <type> <name> <expression(s)>)"
+    } else if error == HS_COMPILE_ERROR_EXPECTED_SPECIAL_FORM {
+        "i expected \"script\" or \"global\"."
+    } else if error == HS_COMPILE_ERROR_STATIC_SCRIPT {
+        "this is not a static script."
+    } else if error == HS_COMPILE_ERROR_EXPECTED_SCRIPT_OR_GLOBAL {
+        "i expected \"script\" or \"global\"."
+    } else if error == HS_COMPILE_ERROR_DISALLOW_BLOCK {
+        "it is illegal to block in this context."
+    } else if error == HS_COMPILE_ERROR_DISALLOW_SET {
+        "it is illegal to set the value of variables in this context."
+    } else if error == HS_COMPILE_ERROR_COND_NEEDS_RESULT {
+        "this argument to cond needs a result."
+    } else if error == HS_COMPILE_ERROR_EXPECTED_COND_PAIR {
+        "this argument to cond should be a condition/result pair"
+    } else if error == HS_COMPILE_ERROR_ARGUMENT_COUNT {
+        "the call requires exactly the declared number of arguments."
+    } else if error == HS_COMPILE_ERROR_BAD_CONDITION {
+        "i expected (if <condition> <then> [<else>])."
+    } else if error == HS_COMPILE_ERROR_BAD_VALUE_TYPE {
+        "this value is not of the expected type."
+    } else if error == HS_COMPILE_ERROR_BAD_SET_TARGET {
+        "this is not a valid global variable."
+    } else if error == HS_COMPILE_ERROR_BAD_ARITHMETIC_COUNT {
+        "the arithmetic call has the wrong number of arguments."
+    } else if error == HS_COMPILE_ERROR_TOO_FEW_ARGUMENTS {
+        "the call requires at least 2 arguments."
+    } else if error == HS_COMPILE_ERROR_BAD_SLEEP {
+        "the sleep call requires a time and, optionally, a script name."
+    } else if error == HS_COMPILE_ERROR_BAD_SLEEP_UNTIL {
+        "the sleep_until call requires a condition and, optionally, a period."
+    } else if error == HS_COMPILE_ERROR_STATIC_CANNOT_WAKE {
+        "this static script cannot be awakened."
+    } else if error == HS_COMPILE_ERROR_TAG_REFERENCE_MISSING {
+        "this is not a tag this map's scripts use."
+    } else if error == HS_COMPILE_ERROR_BAD_SOURCE_OFFSET {
+        "bad source offset (you need to recompile.)"
+    } else if error == HS_COMPILE_ERROR_STRING_BUFFER_FULL {
+        "ran out of script string constant memory"
+    } else if error == HS_COMPILE_ERROR_PASSTHROUGH_MISMATCH {
+        "a value is not of the type it is returned as (you need to recompile scripts.)"
+    } else {
+        ""
+    }
+}
+
+pub fn hs_compile_type_name(type_id: i32) -> str {
+    if type_id >= 0 && type_id < HS_COMPILE_TYPE_COUNT {
+        HS_COMPILE_TYPE_NAMES[type_id.to_u64()]
+    } else {
+        "<invalid>"
+    }
+}
+
+pub fn hs_compile_script_type_name(script_type: i32) -> str {
+    if script_type >= 0 && script_type < HS_COMPILE_SCRIPT_TYPE_COUNT {
+        HS_COMPILE_SCRIPT_TYPE_NAMES[script_type.to_u64()]
+    } else {
+        "<invalid>"
+    }
+}
+
+pub fn hs_compile_type_valid(type_id: i32) -> bool {
+    type_id >= HS_COMPILE_TYPE_VOID && type_id < HS_COMPILE_TYPE_COUNT
+}
+
+pub fn hs_compile_type_is_tag_reference(type_id: i32) -> bool {
+    type_id >= HS_COMPILE_TYPE_SOUND &&
+        type_id <= HS_COMPILE_TYPE_OBJECT_DEFINITION
+}
+
+pub fn hs_compile_type_is_enum(type_id: i32) -> bool {
+    type_id >= HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY &&
+        type_id <= HS_COMPILE_TYPE_ENUM_HUD_CORNER
+}
+
+pub fn hs_compile_type_is_object(type_id: i32) -> bool {
+    type_id >= HS_COMPILE_TYPE_OBJECT &&
+        type_id < HS_COMPILE_TYPE_OBJECT + HS_COMPILE_OBJECT_TYPE_COUNT
+}
+
+pub fn hs_compile_type_is_object_name(type_id: i32) -> bool {
+    type_id >= HS_COMPILE_TYPE_OBJECT_NAME &&
+        type_id < HS_COMPILE_TYPE_OBJECT_NAME + HS_COMPILE_OBJECT_TYPE_COUNT
+}
+
+pub fn hs_compile_type_primitive_parser(type_id: i32) -> i32 {
+    if type_id == HS_COMPILE_TYPE_BOOLEAN {
+        HS_COMPILE_PARSER_BOOLEAN
+    } else if type_id == HS_COMPILE_TYPE_REAL {
+        HS_COMPILE_PARSER_REAL
+    } else if type_id == HS_COMPILE_TYPE_SHORT_INTEGER ||
+        type_id == HS_COMPILE_TYPE_LONG_INTEGER {
+        HS_COMPILE_PARSER_INTEGER
+    } else if type_id == HS_COMPILE_TYPE_STRING {
+        HS_COMPILE_PARSER_STRING
+    } else if type_id == HS_COMPILE_TYPE_SCRIPT {
+        HS_COMPILE_PARSER_SCRIPT
+    } else if type_id == HS_COMPILE_TYPE_TRIGGER_VOLUME {
+        HS_COMPILE_PARSER_TRIGGER_VOLUME
+    } else if type_id == HS_COMPILE_TYPE_CUTSCENE_FLAG {
+        HS_COMPILE_PARSER_CUTSCENE_FLAG
+    } else if type_id == HS_COMPILE_TYPE_CUTSCENE_CAMERA_POINT {
+        HS_COMPILE_PARSER_CUTSCENE_CAMERA_POINT
+    } else if type_id == HS_COMPILE_TYPE_CUTSCENE_TITLE {
+        HS_COMPILE_PARSER_CUTSCENE_TITLE
+    } else if type_id == HS_COMPILE_TYPE_CUTSCENE_RECORDING {
+        HS_COMPILE_PARSER_CUTSCENE_RECORDING
+    } else if type_id == HS_COMPILE_TYPE_DEVICE_GROUP {
+        HS_COMPILE_PARSER_DEVICE_GROUP
+    } else if type_id == HS_COMPILE_TYPE_AI {
+        HS_COMPILE_PARSER_AI
+    } else if type_id == HS_COMPILE_TYPE_AI_COMMAND_LIST {
+        HS_COMPILE_PARSER_AI_COMMAND_LIST
+    } else if type_id == HS_COMPILE_TYPE_STARTING_PROFILE {
+        HS_COMPILE_PARSER_STARTING_PROFILE
+    } else if type_id == HS_COMPILE_TYPE_CONVERSATION {
+        HS_COMPILE_PARSER_CONVERSATION
+    } else if type_id == HS_COMPILE_TYPE_NAVPOINT {
+        HS_COMPILE_PARSER_NAVPOINT
+    } else if type_id == HS_COMPILE_TYPE_HUD_MESSAGE {
+        HS_COMPILE_PARSER_HUD_MESSAGE
+    } else if type_id == HS_COMPILE_TYPE_OBJECT_LIST {
+        HS_COMPILE_PARSER_OBJECT_LIST
+    } else if hs_compile_type_is_tag_reference(type_id) {
+        HS_COMPILE_PARSER_TAG_REFERENCE
+    } else if hs_compile_type_is_enum(type_id) {
+        HS_COMPILE_PARSER_ENUM
+    } else if hs_compile_type_is_object(type_id) {
+        HS_COMPILE_PARSER_OBJECT
+    } else if hs_compile_type_is_object_name(type_id) {
+        HS_COMPILE_PARSER_OBJECT_NAME
+    } else {
+        HS_COMPILE_PARSER_NONE
+    }
+}
+
+pub fn hs_compile_tag_reference_group_tag(type_id: i32) -> u32 {
+    if hs_compile_type_is_tag_reference(type_id) {
+        HS_COMPILE_TAG_REFERENCE_GROUP_TAGS[
+            (type_id - HS_COMPILE_TYPE_SOUND).to_u64()]
+    } else {
+        0
+    }
+}
+
+pub fn hs_compile_type_by_name(name: str) -> i32 {
+    let index: i32 = 0
+    while index < HS_COMPILE_TYPE_COUNT {
+        if name == HS_COMPILE_TYPE_NAMES[index.to_u64()] { return index }
+        index += 1
+    }
+    -1
+}
+
+pub fn hs_compile_script_type_by_name(name: str) -> i32 {
+    let index: i32 = 0
+    while index < HS_COMPILE_SCRIPT_TYPE_COUNT {
+        if name == HS_COMPILE_SCRIPT_TYPE_NAMES[index.to_u64()] {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn hs_compile_core_function_index(name: str) -> i32 {
+    let index: i32 = 0
+    while index < 27 {
+        if hs_compile_ascii_equal(
+            name, HS_COMPILE_CORE_FUNCTION_NAMES[index.to_u64()]) {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn hs_compile_enum_count(type_id: i32) -> i32 {
+    if type_id == HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY {
+        4
+    } else if type_id == HS_COMPILE_TYPE_ENUM_TEAM {
+        10
+    } else if type_id == HS_COMPILE_TYPE_ENUM_AI_DEFAULT_STATE {
+        12
+    } else if type_id == HS_COMPILE_TYPE_ENUM_ACTOR_TYPE {
+        16
+    } else if type_id == HS_COMPILE_TYPE_ENUM_HUD_CORNER {
+        5
+    } else {
+        0
+    }
+}
+
+pub fn hs_compile_enum_name(type_id: i32, index: i32) -> str {
+    if index < 0 || index >= hs_compile_enum_count(type_id) {
+        return "<invalid>"
+    }
+    if type_id == HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY {
+        HS_COMPILE_ENUM_GAME_DIFFICULTY_NAMES[index.to_u64()]
+    } else if type_id == HS_COMPILE_TYPE_ENUM_TEAM {
+        HS_COMPILE_ENUM_TEAM_NAMES[index.to_u64()]
+    } else if type_id == HS_COMPILE_TYPE_ENUM_AI_DEFAULT_STATE {
+        HS_COMPILE_ENUM_AI_DEFAULT_STATE_NAMES[index.to_u64()]
+    } else if type_id == HS_COMPILE_TYPE_ENUM_ACTOR_TYPE {
+        HS_COMPILE_ENUM_ACTOR_TYPE_NAMES[index.to_u64()]
+    } else if type_id == HS_COMPILE_TYPE_ENUM_HUD_CORNER {
+        HS_COMPILE_ENUM_HUD_CORNER_NAMES[index.to_u64()]
+    } else {
+        "<invalid>"
+    }
+}
+
+// hs_parse_enum: case-insensitive match, first index or NONE.
+pub fn hs_compile_parse_enum(type_id: i32, name: str) -> i32 {
+    let count = hs_compile_enum_count(type_id)
+    let index: i32 = 0
+    while index < count {
+        if hs_compile_ascii_equal(name, hs_compile_enum_name(type_id, index)) {
+            return index
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn hs_compile_parse_boolean(name: str) -> HsCompileBoolResult {
+    if name == "false" || name == "off" || name == "0" {
+        HsCompileBoolResult { ok: true, value: false }
+    } else if name == "true" || name == "on" || name == "1" {
+        HsCompileBoolResult { ok: true, value: true }
+    } else {
+        HsCompileBoolResult { ok: false, value: false }
+    }
+}
+
+// hs_parse_real validation loop: optional leading '-', digits and at most one
+// '.', any other character is an error. Empty and "-" are accepted as 0.0 by
+// the reference validator.
+pub fn hs_compile_real_valid(name: str) -> bool {
+    let mut_index: u64 = 0
+    let length = name.len()
+    if length > 0 && name.byte(0) == 45 { mut_index = 1 }
+    let mut_decimal = false
+    while mut_index < length {
+        let byte = name.byte(mut_index)
+        if !(byte >= 48 && byte <= 57) {
+            if mut_decimal || byte != 46 { return false }
+            mut_decimal = true
+        }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn hs_compile_real_parse(name: str) -> f32 {
+    let length = name.len()
+    let mut_index: u64 = 0
+    let mut_negative = false
+    if length > 0 && name.byte(0) == 45 {
+        mut_negative = true
+        mut_index = 1
+    }
+    let mut_value: f64 = 0.0
+    let mut_seen_decimal = false
+    let mut_divisor: f64 = 1.0
+    while mut_index < length {
+        let byte = name.byte(mut_index)
+        if byte >= 48 && byte <= 57 {
+            let digit = (byte - 48).to_f64()
+            if mut_seen_decimal {
+                mut_divisor *= 10.0
+                mut_value += digit / mut_divisor
+            } else {
+                mut_value = mut_value * 10.0 + digit
+            }
+        } else if byte == 46 {
+            mut_seen_decimal = true
+        }
+        mut_index += 1
+    }
+    if mut_negative { mut_value = -mut_value }
+    mut_value.to_f32()
+}
+
+pub fn hs_compile_integer_valid(name: str) -> bool {
+    let mut_index: u64 = 0
+    let length = name.len()
+    if length > 0 && name.byte(0) == 45 { mut_index = 1 }
+    while mut_index < length {
+        let byte = name.byte(mut_index)
+        if !(byte >= 48 && byte <= 57) { return false }
+        mut_index += 1
+    }
+    true
+}
+
+pub fn hs_compile_integer_parse(name: str) -> i32 {
+    let length = name.len()
+    let mut_index: u64 = 0
+    let mut_negative = false
+    if length > 0 && name.byte(0) == 45 {
+        mut_negative = true
+        mut_index = 1
+    }
+    let mut_value: i64 = 0
+    while mut_index < length {
+        let byte = name.byte(mut_index)
+        if byte >= 48 && byte <= 57 {
+            mut_value = mut_value * 10 + (byte - 48).to_i64()
+        }
+        mut_index += 1
+    }
+    if mut_negative { mut_value = -mut_value }
+    mut_value.to_i32()
+}
+
+pub fn hs_compile_integer_fits_short(value: i32) -> bool {
+    value <= 32767 && value >= -32768
+}
+
+pub fn hs_compile_object_type_matches(name_type: i32,
+                                       runtime_object_type: i32) -> bool {
+    if !hs_compile_type_is_object_name(name_type) ||
+        runtime_object_type < 0 || runtime_object_type >= 16 {
+        return false
+    }
+    let mask = HS_COMPILE_OBJECT_TYPE_MASKS[
+        (name_type - HS_COMPILE_TYPE_OBJECT_NAME).to_u64()]
+    (mask & (1u32 << runtime_object_type.to_u32())) != 0
+}
+
+// skip_whitespace: spaces/tabs/CR/LF, ';' line comments and ';* ... *;'
+// block comments. Mirrors the reference state machine.
+pub fn hs_compile_skip_whitespace(source: [u8], cursor: i64) -> HsCompileSkipResult {
+    hs_compile_skip_whitespace_length(
+        source, cursor, hs_compile_source_end(source))
+}
+
+fn hs_compile_skip_whitespace_length(source: [u8], cursor: i64,
+                                     length: i64) -> HsCompileSkipResult {
+    let mut_state: i32 = HS_COMPILE_TOKENIZER_NORMAL
+    let mut_position = cursor
+    while mut_state != HS_COMPILE_TOKENIZER_DONE {
+        if mut_state == HS_COMPILE_TOKENIZER_NORMAL {
+            let character = if mut_position < length {
+                source[mut_position.to_u64()]
+            } else { 0 }
+            if character == 59 { // ';'
+                mut_position += 1
+                mut_state = HS_COMPILE_TOKENIZER_LINE_COMMENT
+                if mut_position < length && source[mut_position.to_u64()] == 42 {
+                    mut_state = HS_COMPILE_TOKENIZER_BLOCK_COMMENT
+                    mut_position += 1
+                }
+            } else if hs_compile_is_whitespace(character) ||
+                hs_compile_is_eol(character) {
+                mut_position += 1
+            } else {
+                return HsCompileSkipResult {
+                    ok: true, cursor: mut_position,
+                    error: HS_COMPILE_ERROR_NONE, error_offset: -1,
+                }
+            }
+        } else if mut_state == HS_COMPILE_TOKENIZER_LINE_COMMENT {
+            if mut_position >= length {
+                return HsCompileSkipResult {
+                    ok: true, cursor: mut_position,
+                    error: HS_COMPILE_ERROR_NONE, error_offset: -1,
+                }
+            }
+            if hs_compile_is_eol(source[mut_position.to_u64()]) {
+                mut_state = HS_COMPILE_TOKENIZER_NORMAL
+            }
+            mut_position += 1
+        } else if mut_state == HS_COMPILE_TOKENIZER_BLOCK_COMMENT {
+            if mut_position >= length {
+                return HsCompileSkipResult {
+                    ok: false, cursor: mut_position,
+                    error: HS_COMPILE_ERROR_UNTERMINATED_COMMENT, error_offset: -1,
+                }
+            }
+            if source[mut_position.to_u64()] == 42 &&
+                mut_position + 1 < length &&
+                source[(mut_position + 1).to_u64()] == 59 {
+                mut_state = HS_COMPILE_TOKENIZER_NORMAL
+                mut_position += 2
+            } else {
+                mut_position += 1
+            }
+        }
+    }
+    HsCompileSkipResult {
+        ok: true, cursor: mut_position,
+        error: HS_COMPILE_ERROR_NONE, error_offset: -1,
+    }
+}
+
+// hs_tokenize_primitive: lowercases the source suffix from source_offset to
+// the end (strlwr), and scans a quoted constant or an unquoted token that
+// ends at whitespace, CR/LF, ')' or ';'.
+pub fn hs_compile_tokenize_primitive(mut source: [u8],
+                                     cursor: i64) -> HsCompileToken {
+    hs_compile_tokenize_primitive_length(
+        mut source, cursor, hs_compile_source_end(source))
+}
+
+fn hs_compile_tokenize_primitive_length(mut source: [u8], cursor: i64,
+                                        length: i64) -> HsCompileToken {
+    if cursor >= length {
+        return HsCompileToken {
+            ok: false, is_quoted: false, text_start: cursor, text_end: cursor,
+            source_offset: cursor, next_cursor: cursor,
+            error: HS_COMPILE_ERROR_EMPTY_EXPRESSION, error_offset: cursor,
+        }
+    }
+    let token_start = cursor
+    let mut_text_start = cursor
+    let mut_text_end = cursor
+    let mut_next = cursor
+    let mut_quoted = false
+    let mut_error = HS_COMPILE_ERROR_NONE
+    let mut_error_offset: i64 = -1
+    if source[token_start.to_u64()] == 34 { // '"'
+        mut_quoted = true
+        mut_next = token_start + 1
+        mut_text_start = mut_next
+        while mut_next < length && source[mut_next.to_u64()] != 34 {
+            mut_next += 1
+        }
+        if mut_next >= length {
+            mut_error = HS_COMPILE_ERROR_UNTERMINATED_QUOTED
+            mut_error_offset = mut_text_start - 1
+            mut_text_end = mut_next
+        } else {
+            mut_text_end = mut_next
+            source[mut_next.to_u64()] = 0
+            mut_next += 1
+        }
+    } else {
+        while mut_next < length {
+            let character = source[mut_next.to_u64()]
+            if character == 41 || character == 59 || // ')' ';'
+                hs_compile_is_whitespace(character) ||
+                hs_compile_is_eol(character) {
+                break
+            }
+            mut_next += 1
+        }
+        mut_text_end = mut_next
+    }
+    // strlwr(compiled_source + expression->source_offset)
+    let mut_lower = mut_text_start
+    while mut_lower < length {
+        let byte = source[mut_lower.to_u64()]
+        if byte >= 65 && byte <= 90 {
+            source[mut_lower.to_u64()] = byte + 32
+        }
+        mut_lower += 1
+    }
+    HsCompileToken {
+        ok: mut_error == HS_COMPILE_ERROR_NONE,
+        is_quoted: mut_quoted,
+        text_start: mut_text_start,
+        text_end: mut_text_end,
+        source_offset: mut_text_start,
+        next_cursor: mut_next,
+        error: mut_error,
+        error_offset: mut_error_offset,
+    }
+}
+
+// hs_tokenize (the recursive syntax-node builder). Writes nodes into the
+// caller-owned array and advances state.cursor; returns the new node index
+// or NONE. A primitive node records its token range through source_offset
+// and its lexeme remains in source (lowercased).
+pub fn hs_compile_tokenize_tree(mut source: [u8], mut state: HsCompileTreeState,
+                                mut nodes: [HsCompileSyntaxNode]) -> i32 {
+    if !state.ok { return -1 }
+    if state.node_count.to_u64() >= nodes.len() {
+        state.ok = false
+        state.error = HS_COMPILE_ERROR_NO_SYNTAX_NODE
+        state.error_offset = state.cursor
+        return -1
+    }
+    let node_index = state.node_count
+    state.node_count += 1
+    if state.source_length < 0 {
+        state.source_length = hs_compile_source_end(source)
+    }
+    let length = state.source_length
+    if state.cursor >= length {
+        state.ok = false
+        state.error = HS_COMPILE_ERROR_EMPTY_EXPRESSION
+        state.error_offset = state.cursor
+        return -1
+    }
+    let mut_node = HsCompileSyntaxNode {
+        datum_header: 0, index: 0, type_id: HS_COMPILE_TYPE_UNPARSED.to_i16(),
+        flags: 0, next_node_index: -1, source_offset: 0, data: 0,
+    }
+    if source[state.cursor.to_u64()] != 40 { // '('
+        let token = hs_compile_tokenize_primitive_length(
+            mut source, state.cursor, length)
+        if !token.ok {
+            state.ok = false
+            state.error = token.error
+            state.error_offset = token.error_offset
+            return -1
+        }
+        mut_node.flags = HS_COMPILE_FLAG_PRIMITIVE.to_i16()
+        mut_node.source_offset = token.source_offset.to_i32()
+        state.cursor = token.next_cursor
+        nodes[node_index.to_u64()] = mut_node
+        return node_index
+    }
+    mut_node.source_offset = state.cursor.to_i32()
+    state.cursor += 1
+    let mut_last_child: i32 = -1
+    let mut_had_child = false
+    while state.ok {
+        let before_skip = state.cursor
+        let skipped = hs_compile_skip_whitespace_length(
+            source, state.cursor, length)
+        if !skipped.ok {
+            state.ok = false
+            state.error = skipped.error
+            state.error_offset = skipped.error_offset
+            break
+        }
+        state.cursor = skipped.cursor
+        if state.cursor != before_skip && before_skip < length {
+            source[before_skip.to_u64()] = 0
+        }
+        if state.cursor >= length {
+            state.ok = false
+            state.error = HS_COMPILE_ERROR_UNMATCHED_LEFT_PARENTHESIS
+            state.error_offset = mut_node.source_offset.to_i64()
+            break
+        }
+        if source[state.cursor.to_u64()] == 41 { // ')'
+            source[state.cursor.to_u64()] = 0
+            state.cursor += 1
+            break
+        }
+        let child = hs_compile_tokenize_tree(mut source, mut state, mut nodes)
+        if !state.ok { break }
+        if child >= 0 {
+            if mut_had_child {
+                let mut_last = nodes[mut_last_child.to_u64()]
+                mut_last.next_node_index = child
+                nodes[mut_last_child.to_u64()] = mut_last
+            } else {
+                mut_node.data = child
+                mut_had_child = true
+            }
+            mut_last_child = child
+        }
+    }
+    if state.ok && !mut_had_child {
+        state.ok = false
+        state.error = HS_COMPILE_ERROR_EMPTY_EXPRESSION
+        state.error_offset = mut_node.source_offset.to_i64()
+    }
+    nodes[node_index.to_u64()] = mut_node
+    if !state.ok { -1 } else { node_index }
+}
+
+pub fn hs_compile_tree_state_empty() -> HsCompileTreeState {
+    HsCompileTreeState {
+        cursor: 0, source_length: -1, node_count: 0, ok: true,
+        error: HS_COMPILE_ERROR_NONE, error_offset: -1,
+    }
+}
+
+// hs_find_string_constant: searches NUL-separated strings in the buffer.
+pub fn hs_compile_find_string_constant(buffer: [u8], offset: u32,
+                                       value: str) -> i32 {
+    let mut_at: u64 = 0
+    let limit = offset.to_u64()
+    while mut_at < limit {
+        let existing_start = mut_at
+        while mut_at < limit && buffer[mut_at] != 0 { mut_at += 1 }
+        let existing_len = mut_at - existing_start
+        if existing_len == value.len() {
+            let mut_same = true
+            let mut_index: u64 = 0
+            while mut_index < existing_len {
+                if buffer[existing_start + mut_index] != value.byte(mut_index) {
+                    mut_same = false
+                    break
+                }
+                mut_index += 1
+            }
+            if mut_same { return existing_start.to_i32() }
+        }
+        if mut_at < limit { mut_at += 1 }
+    }
+    -1
+}
+
+// hs_concatenate_string_constant: deduplicates existing strings, else appends
+// the string and its NUL when strlen+1 < remaining buffer size (the
+// reference's strict comparison).
+pub fn hs_compile_concatenate_string_constant(mut buffer: [u8], offset: u32,
+                                              value: str) -> HsCompileStringResult {
+    let existing = hs_compile_find_string_constant(buffer, offset, value)
+    if existing >= 0 {
+        return HsCompileStringResult {
+            ok: true, offset: existing.to_u32(), next_offset: offset,
+        }
+    }
+    let string_size = value.len() + 1
+    let remaining = buffer.len() - offset.to_u64()
+    if string_size < remaining {
+        let mut_at = offset.to_u64()
+        let mut_index: u64 = 0
+        while mut_index < value.len() {
+            buffer[mut_at + mut_index] = value.byte(mut_index)
+            mut_index += 1
+        }
+        buffer[mut_at + value.len()] = 0
+        HsCompileStringResult {
+            ok: true,
+            offset: offset,
+            next_offset: (offset.to_u64() + string_size).to_u32(),
+        }
+    } else {
+        HsCompileStringResult {
+            ok: false, offset: 0, next_offset: offset,
+        }
+    }
+}
+
+pub fn hs_compile_verify_source_offset(source_size: i32, offset: i32) -> bool {
+    offset >= 0 && offset < source_size
+}
+
+// hs_parse_tag_reference with caller-supplied scenario references.
+pub fn hs_compile_parse_tag_reference(
+    type_id: i32, name: str, reference_names: [str],
+    reference_group_tags: [u32], reference_indices: [i32],
+    compiling_scenario: bool) -> HsCompileTagReferenceResult {
+    let required_group = hs_compile_tag_reference_group_tag(type_id)
+    let count = reference_names.len()
+    if reference_group_tags.len() < count ||
+        reference_indices.len() < count ||
+        !hs_compile_type_is_tag_reference(type_id) {
+        return HsCompileTagReferenceResult {
+            ok: false, index: -1,
+            error: HS_COMPILE_ERROR_TAG_REFERENCE_MISSING,
+        }
+    }
+    let mut_found = false
+    let mut_index: i32 = -1
+    let mut_at: u64 = 0
+    while mut_at < count {
+        if reference_names[mut_at] == name &&
+            reference_group_tags[mut_at] == required_group {
+            mut_index = reference_indices[mut_at]
+            mut_found = true
+            break
+        }
+        mut_at += 1
+    }
+    if !compiling_scenario && (!mut_found || mut_index == -1) {
+        return HsCompileTagReferenceResult {
+            ok: false, index: -1,
+            error: HS_COMPILE_ERROR_TAG_REFERENCE_MISSING,
+        }
+    }
+    if !mut_found { mut_index = -1 }
+    HsCompileTagReferenceResult {
+        ok: true, index: mut_index, error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+// hs_parse_call_predicate result: function index or script index.
+@repr(C) @derive(Copy)
+pub struct HsCompileCallable {
+    index: i32,
+    is_script: bool,
+}
+
+pub fn hs_compile_resolve_callable(name: str,
+                                   function_names: [str],
+                                   script_names: [str]) -> HsCompileCallable {
+    let mut_index: i32 = 0
+    let mut_at: u64 = 0
+    while mut_at < function_names.len() {
+        if function_names[mut_at] == name {
+            return HsCompileCallable { index: mut_index, is_script: false }
+        }
+        mut_index += 1
+        mut_at += 1
+    }
+    mut_index = 0
+    mut_at = 0
+    while mut_at < script_names.len() {
+        if script_names[mut_at] == name {
+            return HsCompileCallable { index: mut_index, is_script: true }
+        }
+        mut_index += 1
+        mut_at += 1
+    }
+    HsCompileCallable { index: -1, is_script: false }
+}
+
+// hs_parse_begin / hs_parse_begin_random policy over already-parsed
+// argument types. The reference rejects an empty block and more than 32
+// begin_random arguments.
+pub fn hs_compile_parse_begin_check(function_index: i32,
+                                    argument_types: [i32],
+                                    result_type_in: i32) -> HsCompileParseCheck {
+    if function_index != HS_COMPILE_FUNCTION_BEGIN &&
+        function_index != HS_COMPILE_FUNCTION_BEGIN_RANDOM {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0, error: HS_COMPILE_ERROR_INVALID_TYPE,
+        }
+    }
+    let count = argument_types.len().to_i32()
+    if count < 1 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    if function_index == HS_COMPILE_FUNCTION_BEGIN_RANDOM &&
+        count > HS_COMPILE_MAXIMUM_BEGIN_RANDOM_ARGUMENTS {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    let mut_result_type = result_type_in
+    if function_index == HS_COMPILE_FUNCTION_BEGIN {
+        let mut_index: i64 = 0
+        while mut_index < count.to_i64() - 1 {
+            if argument_types[mut_index.to_u64()] != HS_COMPILE_TYPE_VOID {
+                return HsCompileParseCheck {
+                    ok: false, result_type: 0,
+                    error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+                }
+            }
+            mut_index += 1
+        }
+        let last_type = argument_types[(count - 1).to_u64()]
+        if mut_result_type == 0 {
+            mut_result_type = last_type
+        } else if last_type != mut_result_type {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+            }
+        }
+    } else {
+        if mut_result_type == 0 {
+            mut_result_type = argument_types[0]
+        }
+        let mut_index: u64 = 0
+        while mut_index < argument_types.len() {
+            if argument_types[mut_index] != mut_result_type {
+                return HsCompileParseCheck {
+                    ok: false, result_type: 0,
+                    error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+                }
+            }
+            mut_index += 1
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: mut_result_type,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_if_check(result_type_in: i32, condition_type: i32,
+                                 then_type: i32, has_else: bool,
+                                 else_type: i32) -> HsCompileParseCheck {
+    if condition_type != HS_COMPILE_TYPE_BOOLEAN {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_CONDITION,
+        }
+    }
+    let mut_result_type = result_type_in
+    if mut_result_type == 0 {
+        if then_type != 0 && hs_compile_type_valid(then_type) {
+            mut_result_type = then_type
+        } else if has_else && else_type != 0 &&
+            hs_compile_type_valid(else_type) {
+            mut_result_type = else_type
+        } else {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_CONDITION,
+            }
+        }
+    }
+    if then_type != mut_result_type ||
+        (has_else && else_type != mut_result_type) {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: mut_result_type,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_set_check(global_type: i32, expression_type: i32,
+                                  value_type: i32) -> HsCompileParseCheck {
+    if !hs_compile_type_valid(global_type) {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SET_TARGET,
+        }
+    }
+    let mut_result_type = expression_type
+    if expression_type != 0 &&
+        !hs_can_cast(global_type, expression_type) {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+    if mut_result_type == 0 { mut_result_type = global_type }
+    if value_type != global_type {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: mut_result_type,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_logical_check(function_index: i32,
+                                      argument_types: [i32]) -> HsCompileParseCheck {
+    if function_index != HS_COMPILE_FUNCTION_AND &&
+        function_index != HS_COMPILE_FUNCTION_OR {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0, error: HS_COMPILE_ERROR_INVALID_TYPE,
+        }
+    }
+    if argument_types.len() < 2 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_TOO_FEW_ARGUMENTS,
+        }
+    }
+    let mut_at: u64 = 0
+    while mut_at < argument_types.len() {
+        if argument_types[mut_at] != HS_COMPILE_TYPE_BOOLEAN {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+            }
+        }
+        mut_at += 1
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_BOOLEAN,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_arithmetic_check(
+    function_index: i32, argument_types: [i32]) -> HsCompileParseCheck {
+    if function_index < HS_COMPILE_FUNCTION_PLUS ||
+        function_index > HS_COMPILE_FUNCTION_MAX {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0, error: HS_COMPILE_ERROR_INVALID_TYPE,
+        }
+    }
+    let count = argument_types.len()
+    if count < 2 ||
+        (function_index == HS_COMPILE_FUNCTION_DIVIDE && count > 2) {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_ARITHMETIC_COUNT,
+        }
+    }
+    let mut_at: u64 = 0
+    while mut_at < count {
+        if argument_types[mut_at] != HS_COMPILE_TYPE_REAL {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+            }
+        }
+        mut_at += 1
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_REAL,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_equality_check(
+    function_index: i32, argument_types: [i32]) -> HsCompileParseCheck {
+    if function_index != HS_COMPILE_FUNCTION_EQUAL &&
+        function_index != HS_COMPILE_FUNCTION_NOT_EQUAL {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0, error: HS_COMPILE_ERROR_INVALID_TYPE,
+        }
+    }
+    if argument_types.len() != 2 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    let first = argument_types[0]
+    let second = argument_types[1]
+    if first == second || (first == HS_COMPILE_TYPE_REAL &&
+        second == HS_COMPILE_TYPE_REAL) {
+        HsCompileParseCheck {
+            ok: true, result_type: HS_COMPILE_TYPE_BOOLEAN,
+            error: HS_COMPILE_ERROR_NONE,
+        }
+    } else {
+        HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+}
+
+pub fn hs_compile_parse_inequality_check(
+    function_index: i32, argument_types: [i32]) -> HsCompileParseCheck {
+    if function_index < HS_COMPILE_FUNCTION_GT ||
+        function_index > HS_COMPILE_FUNCTION_LTE {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0, error: HS_COMPILE_ERROR_INVALID_TYPE,
+        }
+    }
+    if argument_types.len() != 2 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    let first = argument_types[0]
+    let second = argument_types[1]
+    let comparable = hs_compile_type_is_enum(first) ||
+        (first >= HS_COMPILE_TYPE_REAL &&
+        first <= HS_COMPILE_TYPE_LONG_INTEGER)
+    if !comparable || first != second {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_BOOLEAN,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_sleep_check(
+    argument_types: [i32]) -> HsCompileParseCheck {
+    let count = argument_types.len()
+    if count < 1 || count > 2 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP,
+        }
+    }
+    if argument_types[0] != HS_COMPILE_TYPE_SHORT_INTEGER {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP,
+        }
+    }
+    if count == 2 &&
+        argument_types[1] != HS_COMPILE_TYPE_SCRIPT {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_VOID,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_sleep_until_check(
+    argument_types: [i32]) -> HsCompileParseCheck {
+    let count = argument_types.len()
+    if count < 1 || count > 3 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP_UNTIL,
+        }
+    }
+    if argument_types[0] != HS_COMPILE_TYPE_BOOLEAN {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP_UNTIL,
+        }
+    }
+    if count >= 2 &&
+        argument_types[1] != HS_COMPILE_TYPE_SHORT_INTEGER {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP_UNTIL,
+        }
+    }
+    if count >= 3 &&
+        argument_types[2] != HS_COMPILE_TYPE_LONG_INTEGER {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_SLEEP_UNTIL,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_VOID,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_wake_check(
+    argument_types: [i32], script_type: i32) -> HsCompileParseCheck {
+    if argument_types.len() != 1 ||
+        argument_types[0] != HS_COMPILE_TYPE_SCRIPT {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    if script_type == HS_COMPILE_SCRIPT_STATIC ||
+        script_type == HS_COMPILE_SCRIPT_STUB {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_STATIC_CANNOT_WAKE,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_VOID,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_inspect_check(
+    argument_types: [i32]) -> HsCompileParseCheck {
+    if argument_types.len() != 1 {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_VOID,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_object_cast_up_check(
+    argument_types: [i32]) -> HsCompileParseCheck {
+    if argument_types.len() != 1 ||
+        argument_types[0] != HS_COMPILE_TYPE_OBJECT {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+        }
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_UNIT,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_debug_string_check(
+    argument_types: [i32]) -> HsCompileParseCheck {
+    let mut_at: u64 = 0
+    while mut_at < argument_types.len() {
+        if argument_types[mut_at] != HS_COMPILE_TYPE_STRING {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+            }
+        }
+        mut_at += 1
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: HS_COMPILE_TYPE_VOID,
+        error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+pub fn hs_compile_parse_macro_arguments(
+    parameter_types: [i32], argument_types: [i32]) -> HsCompileParseCheck {
+    if parameter_types.len() != argument_types.len() {
+        return HsCompileParseCheck {
+            ok: false, result_type: 0,
+            error: HS_COMPILE_ERROR_ARGUMENT_COUNT,
+        }
+    }
+    let mut_at: u64 = 0
+    while mut_at < parameter_types.len() {
+        if parameter_types[mut_at] != argument_types[mut_at] {
+            return HsCompileParseCheck {
+                ok: false, result_type: 0,
+                error: HS_COMPILE_ERROR_BAD_VALUE_TYPE,
+            }
+        }
+        mut_at += 1
+    }
+    HsCompileParseCheck {
+        ok: true, result_type: 0, error: HS_COMPILE_ERROR_NONE,
+    }
+}
+
+// cond argument classification: a clause must be a nonprimitive expression
+// with a result after its condition.
+pub fn hs_compile_validate_cond_argument(is_primitive: bool,
+                                         has_result: bool) -> i32 {
+    if is_primitive { HS_COMPILE_ERROR_EXPECTED_COND_PAIR }
+    else if !has_result { HS_COMPILE_ERROR_COND_NEEDS_RESULT }
+    else { HS_COMPILE_ERROR_NONE }
+}
+
+// hs_postprocess_passthrough_arguments policy over parsed argument types.
+pub fn hs_compile_passthrough_arguments_valid(
+    function_index: i32, node_type: i32, argument_types: [i32],
+    first_is_primitive: bool, first_is_variable: bool) -> bool {
+    if function_index == HS_COMPILE_FUNCTION_BEGIN {
+        let count = argument_types.len()
+        let mut_at: u64 = 0
+        while mut_at < count {
+            let expected = if mut_at == count - 1 {
+                node_type
+            } else {
+                HS_COMPILE_TYPE_VOID
+            }
+            if argument_types[mut_at] != expected { return false }
+            mut_at += 1
+        }
+        true
+    } else if function_index == HS_COMPILE_FUNCTION_BEGIN_RANDOM {
+        let mut_at: u64 = 0
+        while mut_at < argument_types.len() {
+            if argument_types[mut_at] != node_type { return false }
+            mut_at += 1
+        }
+        true
+    } else if function_index == HS_COMPILE_FUNCTION_IF {
+        if argument_types.len() == 0 ||
+            argument_types[0] != HS_COMPILE_TYPE_BOOLEAN {
+            return false
+        }
+        let mut_at: u64 = 1
+        while mut_at < argument_types.len() {
+            if argument_types[mut_at] != node_type { return false }
+            mut_at += 1
+        }
+        true
+    } else if function_index == HS_COMPILE_FUNCTION_SET {
+        if argument_types.len() != 2 || !first_is_primitive ||
+            !first_is_variable || !hs_compile_type_valid(argument_types[0]) ||
+            !hs_can_cast(argument_types[0], node_type) ||
+            argument_types[1] != argument_types[0] {
+            return false
+        }
+        true
+    } else {
+        let mut_at: u64 = 0
+        while mut_at < argument_types.len() {
+            if argument_types[mut_at] != node_type { return false }
+            mut_at += 1
+        }
+        true
+    }
+}
+
+// Script declaration override rules (hs_add_script).
+// 0 = add new, 1 = replace stub with static, 2 = ignore stub after static,
+// -1 = error.
+pub fn hs_compile_script_override_policy(
+    exists: bool, existing_type: i32, existing_return_type: i32,
+    new_type: i32, new_return_type: i32) -> i32 {
+    if !exists { return 0 }
+    if existing_type == HS_COMPILE_SCRIPT_STUB &&
+        existing_return_type == new_return_type &&
+        new_type == HS_COMPILE_SCRIPT_STATIC {
+        return 1
+    }
+    if existing_type == HS_COMPILE_SCRIPT_STATIC &&
+        existing_return_type == new_return_type &&
+        new_type == HS_COMPILE_SCRIPT_STUB {
+        return 2
+    }
+    -1
+}
+
+pub fn hs_compile_global_name_valid(name: str) -> bool {
+    name.len() > 0 &&
+        name.len() <= HS_COMPILE_TAG_STRING_LENGTH.to_u64()
+}
+
+pub fn hs_compile_script_name_valid(name: str) -> bool {
+    name.len() > 0 &&
+        name.len() <= HS_COMPILE_TAG_STRING_LENGTH.to_u64()
+}
+
+pub fn hs_compile_syntax_node_empty() -> HsCompileSyntaxNode {
+    HsCompileSyntaxNode {
+        datum_header: 0, index: 0,
+        type_id: HS_COMPILE_TYPE_UNPARSED.to_i16(), flags: 0,
+        next_node_index: -1, source_offset: 0, data: 0,
+    }
+}
+
+pub fn hs_compile_syntax_node_is_primitive(node: HsCompileSyntaxNode) -> bool {
+    (node.flags & HS_COMPILE_FLAG_PRIMITIVE.to_i16()) != 0
+}
+
+pub fn hs_compile_syntax_node_boolean(node: HsCompileSyntaxNode) -> bool {
+    (node.data & 0xff) != 0
+}
+
+pub fn hs_compile_syntax_node_short(node: HsCompileSyntaxNode) -> i16 {
+    let value = node.data & 0xffff
+    if value >= 0x8000 {
+        (value - 0x10000).to_i16()
+    } else {
+        value.to_i16()
+    }
+}
+
+pub fn hs_compile_syntax_node_real(node: HsCompileSyntaxNode) -> f32 {
+    std.f32.from_bits(node.data.to_u32())
+}
+
+// hs_parse_variable type resolution: when the expression already has a type,
+// the global's type must be castable to it.
+pub fn hs_compile_parse_variable_type(expression_type: i32,
+                                      global_type: i32,
+                                      can_cast_global: bool)
+    -> (bool, i32) {
+    // returns (valid, assigned_type)
+    if global_type == -1 { return (false, expression_type) }
+    if expression_type != 0 && !can_cast_global {
+        return (false, expression_type)
+    }
+    if expression_type == 0 { (true, global_type) }
+    else { (true, expression_type) }
+}
+
+// hs_add_global shape/name/duplicate validation.
+// error codes: 0 ok, 1 bad shape, 2 invalid type, 3 bad name length,
+// 4 duplicate name.
+pub fn hs_compile_add_global_check(shape_valid: bool, type_valid: bool,
+                                   name_length: i32, name_exists: bool) -> i32 {
+    if !shape_valid { 1 }
+    else if !type_valid { 2 }
+    else if name_length <= 0 || name_length > 31 { 3 }
+    else if name_exists { 4 }
+    else { 0 }
+}
+
+// hs_add_script static/stub return type requirement and name validation.
+pub fn hs_compile_add_script_check(script_type_valid: bool,
+                                   static_or_stub: bool,
+                                   return_type_valid: bool,
+                                   name_length: i32,
+                                   name_exists: bool) -> i32 {
+    // 0 ok, 1 invalid script type, 2 missing return type, 3 bad name,
+    // 4 duplicate name
+    if !script_type_valid { 1 }
+    else if static_or_stub && !return_type_valid { 2 }
+    else if name_length <= 0 || name_length > 31 { 3 }
+    else if name_exists { 4 }
+    else { 0 }
+}
+
+// hs_parse_script successful name lookup.
+pub fn hs_compile_parse_script_index(script_index: i32) -> (bool, i32) {
+    if script_index != -1 { (true, script_index) } else { (false, -1) }
+}
+
+// hs_stubbs_type_to_halo mapping from hs_compile.c.
+pub fn hs_compile_stubbs_type_to_halo(type_id: i32) -> i32 {
+    if type_id <= HS_COMPILE_TYPE_OBJECT_DEFINITION { type_id }
+    else if type_id == HS_COMPILE_TYPE_OBJECT_DEFINITION + 1 {
+        HS_COMPILE_TYPE_STRING
+    } else if type_id <= HS_COMPILE_TYPE_ENUM_HUD_CORNER + 1 {
+        type_id - 1
+    } else if type_id == HS_COMPILE_TYPE_ENUM_HUD_CORNER + 2 {
+        HS_COMPILE_TYPE_STRING
+    } else if type_id - 2 <= HS_COMPILE_TYPE_SCENERY_NAME {
+        type_id - 2
+    } else {
+        HS_COMPILE_TYPE_VOID
+    }
+}
+
+// hs_concatenate_string_constant capacity check.
+pub fn hs_compile_string_fits(string_length: i32, buffer_size: i32) -> bool {
+    string_length > 0 && string_length + 1 < buffer_size
+}
+
+test "hs compile type and function tables" {
+    assert HS_COMPILE_TYPE_COUNT == 49
+    assert HS_COMPILE_TYPE_NAMES.len() == 49
+    assert HS_COMPILE_TYPE_SIZES.len() == 49
+    assert HS_COMPILE_SCRIPT_TYPE_NAMES.len() == 5
+    assert HS_COMPILE_CORE_FUNCTION_NAMES.len() == 27
+    assert hs_compile_type_name(0) == "unparsed"
+    assert hs_compile_type_name(5) == "boolean"
+    assert hs_compile_type_name(41) == "device"
+    assert hs_compile_type_name(48) == "scenery_name"
+    assert hs_compile_type_name(49) == "<invalid>"
+    assert hs_compile_script_type_name(3) == "static"
+    assert hs_compile_script_type_name(5) == "<invalid>"
+    assert hs_compile_type_by_name("object_list") == 23
+    assert hs_compile_type_by_name("scenery_name") == 48
+    assert hs_compile_type_by_name("nope") == -1
+    assert hs_compile_script_type_by_name("dormant") == 1
+    assert hs_compile_script_type_by_name("stub") == 4
+    assert hs_compile_core_function_index("begin_random") == 1
+    assert hs_compile_core_function_index("SLEEP_UNTIL") == 20
+    assert hs_compile_core_function_index("unit") == 23
+    assert hs_compile_core_function_index("missing") == -1
+    assert hs_compile_type_valid(HS_COMPILE_TYPE_VOID)
+    assert !hs_compile_type_valid(HS_COMPILE_TYPE_PASSTHROUGH)
+    assert hs_compile_type_is_tag_reference(HS_COMPILE_TYPE_SOUND)
+    assert hs_compile_type_is_tag_reference(HS_COMPILE_TYPE_OBJECT_DEFINITION)
+    assert !hs_compile_type_is_tag_reference(HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY)
+    assert hs_compile_type_is_enum(32) && hs_compile_type_is_enum(36)
+    assert !hs_compile_type_is_enum(37)
+    assert hs_compile_type_is_object(37) && hs_compile_type_is_object(42)
+    assert hs_compile_type_is_object_name(43) &&
+        hs_compile_type_is_object_name(48)
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_BOOLEAN) ==
+        HS_COMPILE_PARSER_BOOLEAN
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_SHORT_INTEGER) ==
+        HS_COMPILE_PARSER_INTEGER
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_SOUND) ==
+        HS_COMPILE_PARSER_TAG_REFERENCE
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_ENUM_TEAM) ==
+        HS_COMPILE_PARSER_ENUM
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_OBJECT) ==
+        HS_COMPILE_PARSER_OBJECT
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_OBJECT_NAME) ==
+        HS_COMPILE_PARSER_OBJECT_NAME
+    assert hs_compile_type_primitive_parser(HS_COMPILE_TYPE_VOID) ==
+        HS_COMPILE_PARSER_NONE
+    assert HS_COMPILE_TYPE_SIZES[5] == 1
+    assert HS_COMPILE_TYPE_SIZES[6] == 4
+    assert HS_COMPILE_TYPE_SIZES[7] == 2
+    assert HS_COMPILE_TYPE_SIZES[8] == 4
+}
+
+test "hs compile enum and literal parsing" {
+    assert hs_compile_enum_count(HS_COMPILE_TYPE_ENUM_TEAM) == 10
+    assert hs_compile_enum_name(HS_COMPILE_TYPE_ENUM_TEAM, 9) == "unused9"
+    assert hs_compile_parse_enum(HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY,
+        "Impossible") == 3
+    assert hs_compile_parse_enum(HS_COMPILE_TYPE_ENUM_AI_DEFAULT_STATE,
+        "guard_at_position") == 9
+    assert hs_compile_parse_enum(HS_COMPILE_TYPE_ENUM_TEAM, "nope") == -1
+    assert hs_compile_parse_boolean("true").ok &&
+        hs_compile_parse_boolean("on").value
+    assert hs_compile_parse_boolean("off").ok &&
+        !hs_compile_parse_boolean("off").value
+    assert !hs_compile_parse_boolean("maybe").ok
+    assert hs_compile_real_valid("-12.5") && hs_compile_real_valid(".5")
+    assert hs_compile_real_valid("1.")
+    assert hs_compile_real_valid("-") && hs_compile_real_valid("")
+    assert !hs_compile_real_valid("1.2.3") && !hs_compile_real_valid("a")
+    assert std.f32.abs(hs_compile_real_parse("-12.5") - -12.5) < 0.0001
+    assert std.f32.abs(hs_compile_real_parse("3.25") - 3.25) < 0.0001
+    assert hs_compile_integer_valid("-123")
+    assert !hs_compile_integer_valid("12a")
+    assert hs_compile_integer_parse("-123") == -123
+    assert hs_compile_integer_parse("32767") == 32767
+    assert hs_compile_integer_fits_short(32767)
+    assert hs_compile_integer_fits_short(-32768)
+    assert !hs_compile_integer_fits_short(32768)
+    assert !hs_compile_integer_fits_short(-32769)
+    assert hs_compile_object_type_matches(HS_COMPILE_TYPE_OBJECT_NAME, 5)
+    assert hs_compile_object_type_matches(HS_COMPILE_TYPE_UNIT_NAME, 1)
+    assert hs_compile_object_type_matches(HS_COMPILE_TYPE_UNIT_NAME, 0)
+    assert !hs_compile_object_type_matches(HS_COMPILE_TYPE_SCENERY_NAME, 0)
+    assert hs_compile_object_type_matches(HS_COMPILE_TYPE_SCENERY_NAME, 6)
+    assert hs_compile_tag_reference_group_tag(HS_COMPILE_TYPE_SOUND) ==
+        0x736e6421
+    assert hs_compile_tag_reference_group_tag(HS_COMPILE_TYPE_DAMAGE) ==
+        0x6a707421
+    assert hs_compile_tag_reference_group_tag(HS_COMPILE_TYPE_OBJECT_DEFINITION) ==
+        0x6f626a65
+}
+
+test "hs compile whitespace and primitive tokenizer" {
+    let source: [u8; 128] = [0; 128]
+    let text = "; line comment\n  \t;* block *;ABC)"
+    let index: u64 = 0
+    while index < text.len() {
+        source[index] = text.byte(index)
+        index += 1
+    }
+    let skipped = hs_compile_skip_whitespace(source, 0)
+    assert skipped.ok
+    assert skipped.cursor == 29
+    let token = hs_compile_tokenize_primitive(mut source, skipped.cursor)
+    assert token.ok && !token.is_quoted
+    assert token.text_start == 29 && token.text_end == 32
+    assert source[29] == 97 && source[30] == 98 && source[31] == 99
+    assert token.next_cursor == 32
+    let after = hs_compile_skip_whitespace(source, token.next_cursor)
+    assert after.ok && after.cursor == 32
+    let quote_source: [u8; 64] = [0; 64]
+    let quoted = "  \"Hello World\" next"
+    let q: u64 = 0
+    while q < quoted.len() {
+        quote_source[q] = quoted.byte(q)
+        q += 1
+    }
+    let qstart = hs_compile_skip_whitespace(quote_source, 0)
+    assert qstart.ok && qstart.cursor == 2
+    let qtoken = hs_compile_tokenize_primitive(mut quote_source, qstart.cursor)
+    assert qtoken.ok && qtoken.is_quoted
+    assert qtoken.text_start == 3 && qtoken.text_end == 14
+    assert qtoken.next_cursor == 15
+    assert quote_source[3] == 104 && quote_source[13] == 100
+    assert quote_source[14] == 0
+    let bad_source: [u8; 64] = [0; 64]
+    let bad = ";* never closed"
+    let b: u64 = 0
+    while b < bad.len() {
+        bad_source[b] = bad.byte(b)
+        b += 1
+    }
+    let bad_skip = hs_compile_skip_whitespace(bad_source, 0)
+    assert !bad_skip.ok &&
+        bad_skip.error == HS_COMPILE_ERROR_UNTERMINATED_COMMENT
+    let unterm: [u8; 32] = [0; 32]
+    unterm[0] = 34
+    unterm[1] = 123
+    let utoken = hs_compile_tokenize_primitive(mut unterm, 0)
+    assert !utoken.ok &&
+        utoken.error == HS_COMPILE_ERROR_UNTERMINATED_QUOTED
+    assert utoken.error_offset == 0
+}
+
+test "hs compile expression tree tokenization" {
+    let source: [u8; 128] = [0; 128]
+    let text = "(begin (set foo 12.5) \"Hi\")"
+    let index: u64 = 0
+    while index < text.len() {
+        source[index] = text.byte(index)
+        index += 1
+    }
+    let state = hs_compile_tree_state_empty()
+    let nodes: [HsCompileSyntaxNode; 16] = [hs_compile_syntax_node_empty(); 16]
+    let root = hs_compile_tokenize_tree(mut source, mut state, mut nodes)
+    assert root == 0 && state.ok
+    assert state.node_count == 7
+    assert nodes[0].data == 1 && nodes[1].next_node_index == 2
+    assert hs_compile_syntax_node_is_primitive(nodes[1])
+    assert hs_compile_syntax_node_is_primitive(nodes[3])
+    assert nodes[2].type_id == HS_COMPILE_TYPE_UNPARSED.to_i16()
+    assert nodes[4].flags == HS_COMPILE_FLAG_PRIMITIVE.to_i16()
+    assert source[1] == 98 && source[8] == 115 // "begin"/"set" lowered
+    assert source[23] == 104 && source[24] == 105 // "Hi" lowered
+    let bad: [u8; 32] = [0; 32]
+    bad[0] = 40
+    bad[1] = 41
+    let st = hs_compile_tree_state_empty()
+    let ns: [HsCompileSyntaxNode; 4] = [hs_compile_syntax_node_empty(); 4]
+    let bad_root = hs_compile_tokenize_tree(mut bad, mut st, mut ns)
+    assert bad_root == -1 && !st.ok &&
+        st.error == HS_COMPILE_ERROR_EMPTY_EXPRESSION
+    let unmatched: [u8; 16] = [0; 16]
+    unmatched[0] = 40
+    let st2 = hs_compile_tree_state_empty()
+    let ns2: [HsCompileSyntaxNode; 4] = [hs_compile_syntax_node_empty(); 4]
+    let unmatched_root = hs_compile_tokenize_tree(mut unmatched, mut st2, mut ns2)
+    assert unmatched_root == -1 && !st2.ok &&
+        st2.error == HS_COMPILE_ERROR_UNMATCHED_LEFT_PARENTHESIS
+}
+
+test "hs compile string constants and tag references" {
+    let buffer: [u8; 32] = [0; 32]
+    let first = hs_compile_concatenate_string_constant(mut buffer, 0, "alpha")
+    assert first.ok && first.offset == 0 && first.next_offset == 6
+    let second = hs_compile_concatenate_string_constant(
+        mut buffer, first.next_offset, "beta")
+    assert second.ok && second.offset == 6 && second.next_offset == 11
+    let again = hs_compile_concatenate_string_constant(
+        mut buffer, second.next_offset, "alpha")
+    assert again.ok && again.offset == 0 && again.next_offset == 11
+    assert hs_compile_find_string_constant(buffer, 11, "beta") == 6
+    assert hs_compile_find_string_constant(buffer, 11, "gamma") == -1
+    let tiny: [u8; 4] = [0; 4]
+    let overflow = hs_compile_concatenate_string_constant(mut tiny, 0, "abc")
+    assert !overflow.ok
+    let refs: [str; 2] = ["weapons\\frag grenade\\explosion", "unloaded"]
+    let groups: [u32; 2] = [0x6a707421, 0x6a707421]
+    let indices: [i32; 2] = [7, -1]
+    let ok = hs_compile_parse_tag_reference(
+        HS_COMPILE_TYPE_DAMAGE, refs[0], refs, groups, indices, false)
+    assert ok.ok && ok.index == 7
+    let missing = hs_compile_parse_tag_reference(
+        HS_COMPILE_TYPE_DAMAGE, "weapons\\plasma", refs, groups, indices, false)
+    assert !missing.ok &&
+        missing.error == HS_COMPILE_ERROR_TAG_REFERENCE_MISSING
+    let scenario = hs_compile_parse_tag_reference(
+        HS_COMPILE_TYPE_DAMAGE, "weapons\\plasma", refs, groups, indices, true)
+    assert scenario.ok && scenario.index == -1
+    let unloaded = hs_compile_parse_tag_reference(
+        HS_COMPILE_TYPE_DAMAGE, "unloaded", refs, groups, indices, false)
+    assert !unloaded.ok
+    let wrong_group = hs_compile_parse_tag_reference(
+        HS_COMPILE_TYPE_SOUND, refs[0], refs, groups, indices, false)
+    assert !wrong_group.ok
+    let _ = hs_compile_verify_source_offset(10, 9)
+    assert hs_compile_verify_source_offset(10, 9)
+    assert !hs_compile_verify_source_offset(10, 10)
+}
+
+test "hs compile parser argument and type policies" {
+    let begin_types: [i32; 2] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL,
+    ]
+    assert !hs_compile_parse_begin_check(
+        HS_COMPILE_FUNCTION_BEGIN, begin_types, 0).ok
+    let begin_ok: [i32; 3] = [
+        HS_COMPILE_TYPE_VOID, HS_COMPILE_TYPE_VOID,
+        HS_COMPILE_TYPE_STRING,
+    ]
+    let begin = hs_compile_parse_begin_check(
+        HS_COMPILE_FUNCTION_BEGIN, begin_ok, 0)
+    assert begin.ok && begin.result_type == HS_COMPILE_TYPE_STRING
+    let random_bad: [i32; 2] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL,
+    ]
+    assert !hs_compile_parse_begin_check(
+        HS_COMPILE_FUNCTION_BEGIN_RANDOM, random_bad, 0).ok
+    let random_ok: [i32; 2] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_BOOLEAN,
+    ]
+    assert hs_compile_parse_begin_check(
+        HS_COMPILE_FUNCTION_BEGIN_RANDOM, random_ok, 0).ok
+    let if_ok = hs_compile_parse_if_check(0, HS_COMPILE_TYPE_BOOLEAN,
+        HS_COMPILE_TYPE_REAL, true, HS_COMPILE_TYPE_REAL)
+    assert if_ok.ok && if_ok.result_type == HS_COMPILE_TYPE_REAL
+    assert !hs_compile_parse_if_check(0, HS_COMPILE_TYPE_REAL,
+        HS_COMPILE_TYPE_REAL, false, 0).ok
+    assert !hs_compile_parse_if_check(HS_COMPILE_TYPE_REAL,
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_SHORT_INTEGER, false, 0).ok
+    let set_ok = hs_compile_parse_set_check(
+        HS_COMPILE_TYPE_BOOLEAN, 0, HS_COMPILE_TYPE_BOOLEAN)
+    assert set_ok.ok && set_ok.result_type == HS_COMPILE_TYPE_BOOLEAN
+    assert !hs_compile_parse_set_check(
+        HS_COMPILE_TYPE_BOOLEAN, 0, HS_COMPILE_TYPE_REAL).ok
+    assert !hs_compile_parse_set_check(
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_STRING,
+        HS_COMPILE_TYPE_BOOLEAN).ok
+    let logical: [i32; 2] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_BOOLEAN,
+    ]
+    assert hs_compile_parse_logical_check(
+        HS_COMPILE_FUNCTION_AND, logical).ok
+    assert !hs_compile_parse_logical_check(
+        HS_COMPILE_FUNCTION_AND, random_bad).ok
+    let one_bool: [i32; 1] = [HS_COMPILE_TYPE_BOOLEAN]
+    assert !hs_compile_parse_logical_check(
+        HS_COMPILE_FUNCTION_OR, one_bool).ok
+    let arithmetic: [i32; 3] = [
+        HS_COMPILE_TYPE_REAL, HS_COMPILE_TYPE_REAL, HS_COMPILE_TYPE_REAL,
+    ]
+    assert hs_compile_parse_arithmetic_check(
+        HS_COMPILE_FUNCTION_PLUS, arithmetic).ok
+    assert !hs_compile_parse_arithmetic_check(
+        HS_COMPILE_FUNCTION_DIVIDE, arithmetic).ok
+    assert !hs_compile_parse_arithmetic_check(
+        HS_COMPILE_FUNCTION_TIMES, random_ok).ok
+    let equal_types: [i32; 2] = [
+        HS_COMPILE_TYPE_SHORT_INTEGER, HS_COMPILE_TYPE_SHORT_INTEGER,
+    ]
+    assert hs_compile_parse_equality_check(
+        HS_COMPILE_FUNCTION_EQUAL, equal_types).ok
+    assert !hs_compile_parse_equality_check(
+        HS_COMPILE_FUNCTION_EQUAL, random_bad).ok
+    let enum_types: [i32; 2] = [
+        HS_COMPILE_TYPE_ENUM_TEAM, HS_COMPILE_TYPE_ENUM_TEAM,
+    ]
+    assert hs_compile_parse_inequality_check(
+        HS_COMPILE_FUNCTION_LT, enum_types).ok
+    assert !hs_compile_parse_inequality_check(
+        HS_COMPILE_FUNCTION_LT, logical).ok
+    let sleep_ok: [i32; 2] = [
+        HS_COMPILE_TYPE_SHORT_INTEGER, HS_COMPILE_TYPE_SCRIPT,
+    ]
+    assert hs_compile_parse_sleep_check(sleep_ok).ok
+    assert !hs_compile_parse_sleep_check(one_bool).ok
+    let until_ok: [i32; 3] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_SHORT_INTEGER,
+        HS_COMPILE_TYPE_LONG_INTEGER,
+    ]
+    assert hs_compile_parse_sleep_until_check(until_ok).ok
+    assert !hs_compile_parse_sleep_until_check(logical).ok
+    let script_arg: [i32; 1] = [HS_COMPILE_TYPE_SCRIPT]
+    assert hs_compile_parse_wake_check(
+        script_arg, HS_COMPILE_SCRIPT_CONTINUOUS).ok
+    assert !hs_compile_parse_wake_check(
+        script_arg, HS_COMPILE_SCRIPT_STATIC).ok
+    assert hs_compile_parse_inspect_check(one_bool).ok
+    let object_arg: [i32; 1] = [HS_COMPILE_TYPE_OBJECT]
+    assert hs_compile_parse_object_cast_up_check(object_arg).ok
+    let strings: [i32; 2] = [HS_COMPILE_TYPE_STRING, HS_COMPILE_TYPE_STRING]
+    assert hs_compile_parse_debug_string_check(strings).ok
+    assert !hs_compile_parse_debug_string_check(logical).ok
+    let params: [i32; 2] = [
+        HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL,
+    ]
+    assert hs_compile_parse_macro_arguments(params, random_bad).ok
+    assert !hs_compile_parse_macro_arguments(params, logical).ok
+    assert hs_compile_validate_cond_argument(false, true) ==
+        HS_COMPILE_ERROR_NONE
+    assert hs_compile_validate_cond_argument(true, true) ==
+        HS_COMPILE_ERROR_EXPECTED_COND_PAIR
+    assert hs_compile_validate_cond_argument(false, false) ==
+        HS_COMPILE_ERROR_COND_NEEDS_RESULT
+    let begin_pass: [i32; 2] = [
+        HS_COMPILE_TYPE_VOID, HS_COMPILE_TYPE_REAL,
+    ]
+    assert hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_BEGIN, HS_COMPILE_TYPE_REAL, begin_pass,
+        false, false)
+    assert !hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_BEGIN, HS_COMPILE_TYPE_REAL, logical,
+        false, false)
+    assert hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_IF, HS_COMPILE_TYPE_REAL,
+        [HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL], false, false)
+    assert !hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_IF, HS_COMPILE_TYPE_REAL, equal_types,
+        false, false)
+    assert hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_SET, HS_COMPILE_TYPE_SHORT_INTEGER,
+        equal_types, true, true)
+    assert !hs_compile_passthrough_arguments_valid(
+        HS_COMPILE_FUNCTION_SET, HS_COMPILE_TYPE_SHORT_INTEGER,
+        equal_types, false, true)
+    assert hs_compile_script_override_policy(
+        false, 0, 0, HS_COMPILE_SCRIPT_STATIC, HS_COMPILE_TYPE_VOID) == 0
+    assert hs_compile_script_override_policy(
+        true, HS_COMPILE_SCRIPT_STUB, HS_COMPILE_TYPE_VOID,
+        HS_COMPILE_SCRIPT_STATIC, HS_COMPILE_TYPE_VOID) == 1
+    assert hs_compile_script_override_policy(
+        true, HS_COMPILE_SCRIPT_STATIC, HS_COMPILE_TYPE_VOID,
+        HS_COMPILE_SCRIPT_STUB, HS_COMPILE_TYPE_VOID) == 2
+    assert hs_compile_script_override_policy(
+        true, HS_COMPILE_SCRIPT_DORMANT, HS_COMPILE_TYPE_VOID,
+        HS_COMPILE_SCRIPT_STATIC, HS_COMPILE_TYPE_VOID) == -1
+    assert hs_compile_global_name_valid("foo") &&
+        !hs_compile_global_name_valid("")
+    assert hs_compile_script_name_valid("mission_start")
+}
+
+test "hs compile variable global script and stubbs policy" {
+    assert hs_compile_parse_variable_type(0, 5, false) == (true, 5)
+    assert hs_compile_parse_variable_type(6, 6, true) == (true, 6)
+    assert hs_compile_parse_variable_type(6, 5, false) == (false, 6)
+    assert hs_compile_parse_variable_type(6, -1, false) == (false, 6)
+    assert hs_compile_add_global_check(true, true, 5, false) == 0
+    assert hs_compile_add_global_check(false, true, 5, false) == 1
+    assert hs_compile_add_global_check(true, false, 5, false) == 2
+    assert hs_compile_add_global_check(true, true, 0, false) == 3
+    assert hs_compile_add_global_check(true, true, 32, false) == 3
+    assert hs_compile_add_global_check(true, true, 5, true) == 4
+    assert hs_compile_add_script_check(true, false, false, 5, false) == 0
+    assert hs_compile_add_script_check(false, false, false, 5, false) == 1
+    assert hs_compile_add_script_check(true, true, false, 5, false) == 2
+    assert hs_compile_add_script_check(true, true, true, 0, false) == 3
+    assert hs_compile_add_script_check(true, true, true, 5, true) == 4
+    assert hs_compile_parse_script_index(4) == (true, 4)
+    assert hs_compile_parse_script_index(-1) == (false, -1)
+    assert hs_compile_stubbs_type_to_halo(30) == 30
+    assert hs_compile_stubbs_type_to_halo(31) == 31
+    assert hs_compile_stubbs_type_to_halo(32) == HS_COMPILE_TYPE_STRING
+    assert hs_compile_stubbs_type_to_halo(HS_COMPILE_TYPE_ENUM_HUD_CORNER + 1) ==
+        HS_COMPILE_TYPE_ENUM_HUD_CORNER
+    assert hs_compile_stubbs_type_to_halo(HS_COMPILE_TYPE_ENUM_HUD_CORNER + 2) ==
+        HS_COMPILE_TYPE_STRING
+    assert hs_compile_stubbs_type_to_halo(48) == 46
+    assert hs_compile_stubbs_type_to_halo(54) == HS_COMPILE_TYPE_VOID
+    assert hs_compile_string_fits(4, 10)
+    assert !hs_compile_string_fits(9, 10)
+    assert !hs_compile_string_fits(0, 10)
+}

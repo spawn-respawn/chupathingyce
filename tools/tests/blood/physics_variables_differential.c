@@ -5,8 +5,8 @@
 #include <stdlib.h>
 
 #include "cseries.h"
-#include "../../../games/halo_blood/physics/physics_variables_abi.h"
-#include "../../../games/halo/physics/physics_variables.h"
+#include "../../../source_blood/physics/physics_variables_abi.h"
+#include "../../../source/physics/physics_variables.h"
 
 #undef assert
 #define assert(expr) do { if (!(expr)) abort(); } while (0)

@@ -1,0 +1,297 @@
+namespace chupa.halo
+
+// Ping meter display policy (port of port/linux/game/latency_meter.c):
+// bar count/color thresholds, own/host ping selection, connection-silence
+// tracking and the clipped "Ping"/"Max ping" text values. Config/system
+// clock/network pings, font lookup and rasterizer drawing are host adapter
+// boundaries.
+
+pub const LATENCY_GOOD_MILLISECONDS: i32 = 80
+pub const LATENCY_FAIR_MILLISECONDS: i32 = 150
+pub const LATENCY_POOR_MILLISECONDS: i32 = 250
+pub const LATENCY_BARS: i32 = 4
+pub const LATENCY_SILENT_MILLISECONDS: i32 = 2000
+pub const LATENCY_STALL_MILLISECONDS: u32 = 500
+pub const LATENCY_MAXIMUM_MILLISECONDS: i32 = 9999
+pub const LATENCY_RIGHT_MARGIN: i32 = 12
+pub const LATENCY_BAR_WIDTH: i32 = 4
+pub const LATENCY_BAR_GAP: i32 = 1
+pub const LATENCY_TEXT_GAP: i32 = 4
+pub const LATENCY_TOP_FRACTION: f32 = 0.15
+pub const LATENCY_TICKS_PER_SECOND: f32 = 30.0
+pub const LATENCY_NONE: i32 = -1
+
+pub const LATENCY_MODE_NONE: i32 = 0
+pub const LATENCY_MODE_MAX_PING: i32 = 1
+pub const LATENCY_MODE_CONNECTION_PROBLEM: i32 = 2
+pub const LATENCY_MODE_PING: i32 = 3
+
+@derive(Copy)
+pub struct LatencyColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@derive(Copy)
+pub struct LatencyBars {
+    bars: i16,
+    color: LatencyColor,
+}
+
+@derive(Copy)
+pub struct LatencyListenState {
+    listening: bool,
+    stalled: bool,
+    since: u32,
+    last_frame: u32,
+}
+
+@derive(Copy)
+pub struct LatencyDisplay {
+    mode: i32,
+    ping: i32,
+    bars: i16,
+    color: LatencyColor,
+    connection_problem: bool,
+}
+
+pub fn latency_listen_new() -> LatencyListenState {
+    LatencyListenState {
+        listening: false, stalled: false, since: 0, last_frame: 0,
+    }
+}
+
+fn latency_color_new(alpha: f32, red: f32, green: f32, blue: f32)
+    -> LatencyColor {
+    LatencyColor { alpha: alpha, red: red, green: green, blue: blue }
+}
+
+// latency_bars: four green bars under 80 ms, three yellow under 150, two
+// red under 250 and one red from there.
+pub fn latency_bars(milliseconds: i32) -> LatencyBars {
+    if milliseconds < LATENCY_GOOD_MILLISECONDS {
+        LatencyBars { bars: 4,
+            color: latency_color_new(1.0, 0.35, 1.0, 0.35) }
+    } else if milliseconds < LATENCY_FAIR_MILLISECONDS {
+        LatencyBars { bars: 3,
+            color: latency_color_new(1.0, 1.0, 0.85, 0.25) }
+    } else {
+        LatencyBars {
+            bars: if milliseconds < LATENCY_POOR_MILLISECONDS { 2 } else { 1 },
+            color: latency_color_new(1.0, 1.0, 0.3, 0.3),
+        }
+    }
+}
+
+fn latency_clamp01(value: f32) -> f32 {
+    if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+}
+
+fn latency_channel_byte(value: f32) -> u32 {
+    (latency_clamp01(value) * 255.0 + 0.5).to_i32().to_u32() & 0xffu32
+}
+
+// latency_pixel: ARGB from the color's clamped channels.
+pub fn latency_pixel(color: LatencyColor) -> u32 {
+    (latency_channel_byte(color.alpha) << 24) |
+        (latency_channel_byte(color.red) << 16) |
+        (latency_channel_byte(color.green) << 8) |
+        latency_channel_byte(color.blue)
+}
+
+// latency_meter_shown: only when enabled, in a network client or server
+// game in progress, off the main menu and postgame.
+pub fn latency_meter_shown(enabled: bool, network_client: bool,
+                           network_server: bool, game_in_progress: bool,
+                           main_menu_active: bool,
+                           postgame_showing: bool) -> bool {
+    enabled && (network_client || network_server) && game_in_progress &&
+        !main_menu_active && !postgame_showing
+}
+
+// latency_own_ping: the host-reported ping when known, else the locally
+// timed round trip in milliseconds, else NONE.
+pub fn latency_own_ping(reported_ping: i32, round_trip_ticks: f32) -> i32 {
+    if reported_ping != LATENCY_NONE { return reported_ping }
+    if round_trip_ticks > 0.0 {
+        return (round_trip_ticks * 1000.0 / LATENCY_TICKS_PER_SECOND + 0.5)
+            .to_i32()
+    }
+    LATENCY_NONE
+}
+
+// latency_host_silent_milliseconds: tracks listening/stall restarts and
+// returns the shorter of the connection's and game messages' silence,
+// clamped to the listening duration; NONE when not silence-known.
+pub fn latency_host_silent_milliseconds(mut state: LatencyListenState,
+                                        now_ms: u32,
+                                        network_silent_ms: i32,
+                                        messages_silent_ms: i32) -> i32 {
+    let stalled = state.listening &&
+        now_ms.wrapping_sub(state.last_frame) >
+            LATENCY_STALL_MILLISECONDS
+    if !state.listening || (stalled && !state.stalled) {
+        state.since = now_ms
+    }
+    state.stalled = stalled
+    state.listening = true
+    state.last_frame = now_ms
+    let mut_silent = network_silent_ms
+    if mut_silent != LATENCY_NONE && messages_silent_ms != LATENCY_NONE {
+        if messages_silent_ms < mut_silent { mut_silent = messages_silent_ms }
+    }
+    if mut_silent != LATENCY_NONE {
+        let listening_for = now_ms.wrapping_sub(state.since)
+        let capped = if listening_for > 3600000u32 { 3600000i32 } else {
+            listening_for.to_i32()
+        }
+        if capped < mut_silent { mut_silent = capped }
+    }
+    mut_silent
+}
+
+// latency_slowest_client_ping: the maximum ping among remote machine players
+// (a local player's ping is ignored), NONE when none is known.
+pub fn latency_slowest_client_ping(pings: [i32], remote_machine: [bool])
+    -> i32 {
+    let mut_slowest = LATENCY_NONE
+    let limit = if pings.len() < remote_machine.len() { pings.len() } else {
+        remote_machine.len()
+    }
+    let index: u64 = 0
+    while index < limit {
+        if remote_machine[index] && pings[index] != LATENCY_NONE &&
+            pings[index] > mut_slowest {
+            mut_slowest = pings[index]
+        }
+        index += 1
+    }
+    mut_slowest
+}
+
+pub fn latency_clamped_ping(ping: i32) -> i32 {
+    if ping > LATENCY_MAXIMUM_MILLISECONDS {
+        LATENCY_MAXIMUM_MILLISECONDS
+    } else { ping }
+}
+
+// latency_meter_draw's selection between the host's slowest ping, the
+// client connection problem, the client's ping (or "--") and nothing.
+pub fn latency_meter_display(is_server: bool, is_client: bool,
+                             slowest_client_ping: i32,
+                             own_ping: i32,
+                             host_silent_ms: i32,
+                             cinematic_in_progress: bool) -> LatencyDisplay {
+    let none = LatencyDisplay {
+        mode: LATENCY_MODE_NONE, ping: LATENCY_NONE, bars: 0,
+        color: latency_color_new(1.0, 0.0, 0.0, 0.0),
+        connection_problem: false,
+    }
+    if !is_server && !is_client { return none }
+    if is_client && host_silent_ms >= LATENCY_SILENT_MILLISECONDS {
+        return LatencyDisplay {
+            mode: LATENCY_MODE_CONNECTION_PROBLEM, ping: LATENCY_NONE,
+            bars: 0,
+            color: latency_color_new(1.0, 1.0, 0.3, 0.3),
+            connection_problem: true,
+        }
+    }
+    if cinematic_in_progress { return none }
+    if is_server {
+        if slowest_client_ping == LATENCY_NONE { return none }
+        let bars = latency_bars(slowest_client_ping)
+        LatencyDisplay {
+            mode: LATENCY_MODE_MAX_PING,
+            ping: latency_clamped_ping(slowest_client_ping),
+            bars: bars.bars, color: bars.color,
+            connection_problem: false,
+        }
+    } else {
+        if own_ping == LATENCY_NONE {
+            LatencyDisplay {
+                mode: LATENCY_MODE_PING, ping: LATENCY_NONE, bars: 0,
+                color: latency_color_new(1.0, 0.6, 0.6, 0.6),
+                connection_problem: false,
+            }
+        } else {
+            let bars = latency_bars(own_ping)
+            LatencyDisplay {
+                mode: LATENCY_MODE_PING,
+                ping: latency_clamped_ping(own_ping), bars: bars.bars,
+                color: bars.color, connection_problem: false,
+            }
+        }
+    }
+}
+
+test "latency bars colors and pixel conversion" {
+    let good = latency_bars(79)
+    assert good.bars == 4 && good.color.green == 1.0 &&
+        good.color.red == 0.35
+    assert latency_bars(80).bars == 3
+    assert latency_bars(149).bars == 3
+    assert latency_bars(150).bars == 2
+    assert latency_bars(249).bars == 2
+    assert latency_bars(250).bars == 1
+    assert latency_bars(1000).color.red == 1.0
+    let pixel = latency_pixel(
+        latency_color_new(1.0, 0.0, 0.5, 1.0))
+    assert pixel == 0xFF0080FF
+    assert latency_pixel(latency_color_new(2.0, -1.0, 0.0, 0.0)) ==
+        0xFF000000
+}
+
+test "latency shown own ping and slowest client" {
+    assert latency_meter_shown(true, true, false, true, false, false)
+    assert latency_meter_shown(true, false, true, true, false, false)
+    assert !latency_meter_shown(false, true, false, true, false, false)
+    assert !latency_meter_shown(true, true, false, false, false, false)
+    assert !latency_meter_shown(true, true, false, true, true, false)
+    assert !latency_meter_shown(true, true, false, true, false, true)
+    assert latency_own_ping(45, 0.0) == 45
+    assert latency_own_ping(-1, 1.5) == 50
+    assert latency_own_ping(-1, 0.0) == -1
+    let pings: [i32; 4] = [12, 90, -1, 40]
+    let remote: [bool; 4] = [false, true, true, true]
+    assert latency_slowest_client_ping(pings, remote) == 90
+    assert latency_slowest_client_ping(pings, [false; 4]) == -1
+    assert latency_clamped_ping(20000) == 9999
+    assert latency_clamped_ping(45) == 45
+}
+
+test "latency host silence tracker and display modes" {
+    let state = latency_listen_new()
+    let first = latency_host_silent_milliseconds(mut state, 1000, 100, 400)
+    assert first == 0 && state.listening && state.since == 1000
+    let second = latency_host_silent_milliseconds(mut state, 1200, 300, 500)
+    assert second == 200 && !state.stalled
+    // A stall restarts the listening window once.
+    let stalled = latency_host_silent_milliseconds(mut state, 2000, 300, 500)
+    assert state.stalled && state.since == 2000 && stalled == 0
+    let resumed = latency_host_silent_milliseconds(mut state, 2050, 300, 500)
+    assert !state.stalled && resumed == 50
+    // Once the stall clears, the listening window keeps running.
+    let steady = latency_host_silent_milliseconds(mut state, 2200, 300, 500)
+    assert steady == 200 && state.since == 2000 && !state.stalled
+    let again = latency_host_silent_milliseconds(mut state, 2700, 300, 500)
+    assert again == 300 && state.since == 2000
+    assert latency_host_silent_milliseconds(mut state, 2800, -1, -1) == -1
+    let server = latency_meter_display(true, false, 90, -1, -1, false)
+    assert server.mode == LATENCY_MODE_MAX_PING && server.ping == 90 &&
+        server.bars == 3
+    assert latency_meter_display(true, false, -1, -1, -1, false).mode ==
+        LATENCY_MODE_NONE
+    let client = latency_meter_display(false, true, -1, 45, 100, false)
+    assert client.mode == LATENCY_MODE_PING && client.ping == 45 &&
+        client.color.green == 1.0
+    let noping = latency_meter_display(false, true, -1, -1, 100, false)
+    assert noping.mode == LATENCY_MODE_PING && noping.ping == -1 &&
+        noping.bars == 0
+    let problem = latency_meter_display(false, true, -1, 45, 2500, true)
+    assert problem.mode == LATENCY_MODE_CONNECTION_PROBLEM &&
+        problem.connection_problem
+    assert latency_meter_display(false, true, -1, 45, 100, true).mode ==
+        LATENCY_MODE_NONE
+}

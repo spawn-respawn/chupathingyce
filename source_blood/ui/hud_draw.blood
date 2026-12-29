@@ -1,0 +1,499 @@
+namespace chupa.halo
+
+// HUD placement geometry, safe-zone margins, flash color calculation and
+// pixel helpers (port of source/interface/hud_draw.c and hud_draw.h). Bitmap
+// lookup, texture cache, rasterizer draws and config file reads stay host
+// adapter boundaries.
+
+pub const HUD_DRAW_FLASHING_BIT: i16 = 0
+pub const HUD_DRAW_DISABLED_BIT: i16 = 1
+pub const HUD_DRAW_IN_MULTIPLAYER_BIT: i16 = 2
+pub const NUMBER_OF_HUD_DRAW_FLAGS: i16 = 3
+pub const HUD_FLASH_REVERSE_COLORS_BIT: i16 = 0
+pub const HUD_ANCHOR_RIGHT_BIT: i16 = 0
+pub const HUD_ANCHOR_BOTTOM_BIT: i16 = 1
+
+pub const HUD_SAFE_ZONE_XBOX_COLUMNS: i16 = 48
+pub const HUD_SAFE_ZONE_XBOX_LINES: i16 = 36
+pub const HUD_SAFE_ZONE_PC_MARGIN: i16 = 8
+pub const HUD_SAFE_ZONE_SCREEN_COLUMNS: i32 = 640
+pub const HUD_SAFE_ZONE_SCREEN_LINES: i32 = 480
+
+pub const HUD_SAFE_ZONE_XBOX: i16 = 0
+pub const HUD_SAFE_ZONE_PC: i16 = 1
+pub const HUD_SAFE_ZONE_AUTO: i16 = 2
+pub const HUD_SAFE_ZONE_CUSTOM: i16 = 3
+
+pub const HUD_TICKS_PER_SECOND: f32 = 30.0
+pub const HUD_DRAW_NONE: i32 = -1
+
+@repr(C) @derive(Copy)
+pub struct HudRealArgbColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@derive(Copy)
+pub struct HudSafeZoneConfig {
+    mode: i16,
+    columns: i16,
+    lines: i16,
+}
+
+@derive(Copy)
+pub struct HudDrawRect {
+    x0: i16,
+    y0: i16,
+    x1: i16,
+    y1: i16,
+}
+
+@derive(Copy)
+pub struct HudDrawPoint {
+    x: i16,
+    y: i16,
+}
+
+@derive(Copy)
+pub struct HudNumberElementDefinition {
+    placement: HudPlacement,
+    colors: HudColorDefinition,
+    digits: i8,
+    number_flags: u8,
+    fractional_digits: i8,
+    pad: u8,
+    unused: [i32; 3],
+}
+
+@derive(Copy)
+pub struct HudNumberDefinition {
+    character_width: i8,
+    screen_width: i8,
+    x_offset: i8,
+    y_offset: i8,
+    decimal_point_width: i8,
+    colon_width: i8,
+    pad: i16,
+    unused: [i32; 19],
+}
+
+@derive(Copy)
+pub struct HudRasterizerMeterParameters {
+    gradient_min_color: u32,
+    gradient_max_color: u32,
+    background_color: u32,
+    flash_color: u32,
+    flash_color_is_negative: bool,
+    tint_mode_2: bool,
+    port_minimum_alpha: u8,
+    pad13: u8,
+    tint_color: u32,
+    gradient: f32,
+}
+
+@derive(Copy)
+pub struct HudWeaponMagazineState {
+    reloading: bool,
+    can_fire: bool,
+    rounds_loaded: i16,
+    rounds_loaded_maximum: i16,
+    rounds_remaining: i16,
+    rounds_remaining_maximum: i16,
+}
+
+@derive(Copy)
+pub struct HudWeaponInterfaceState {
+    heat: f32,
+    age: f32,
+    overheated: bool,
+    pad09: u8,
+    magazine_count: i16,
+    magazines: [HudWeaponMagazineState; 2],
+}
+
+pub fn hud_draw_argb_white() -> HudRealArgbColor {
+    HudRealArgbColor { alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0 }
+}
+
+pub fn hud_draw_safe_zone_new() -> HudSafeZoneConfig {
+    HudSafeZoneConfig {
+        mode: HUD_SAFE_ZONE_XBOX,
+        columns: HUD_SAFE_ZONE_XBOX_COLUMNS,
+        lines: HUD_SAFE_ZONE_XBOX_LINES,
+    }
+}
+
+pub fn hud_draw_rect_new() -> HudDrawRect {
+    HudDrawRect { x0: 0, y0: 0, x1: 0, y1: 0 }
+}
+
+pub fn hud_draw_point_new() -> HudDrawPoint {
+    HudDrawPoint { x: 0, y: 0 }
+}
+
+pub fn hud_draw_number_definition_new() -> HudNumberDefinition {
+    HudNumberDefinition {
+        character_width: 0, screen_width: 0, x_offset: 0, y_offset: 0,
+        decimal_point_width: 0, colon_width: 0, pad: 0,
+        unused: [0; 19],
+    }
+}
+
+pub fn hud_draw_number_element_new() -> HudNumberElementDefinition {
+    HudNumberElementDefinition {
+        placement: hud_placement_new(),
+        colors: hud_color_definition_new(),
+        digits: 0, number_flags: 0, fractional_digits: 0, pad: 0,
+        unused: [0; 3],
+    }
+}
+
+// hud_globals_get_scale: the port draws the HUD at 1.0.
+pub fn hud_globals_get_scale(in_multiplayer: bool) -> f32 {
+    let _ = in_multiplayer
+    1.0
+}
+
+// hud_bitmap_group_scale: CE maps may force high-res scale and/or half
+// scale; each halves the bitmap group's size.
+pub fn hud_bitmap_group_scale(force_high_resolution: bool,
+                              half_scale: bool) -> f32 {
+    let mut_scale: f32 = 1.0
+    if force_high_resolution { mut_scale *= 0.5 }
+    if half_scale { mut_scale *= 0.5 }
+    mut_scale
+}
+
+fn hud_draw_clamp01(value: f32) -> f32 {
+    if value < 0.0 { 0.0 } else if value > 1.0 { 1.0 } else { value }
+}
+
+fn hud_draw_channel_byte(value: f32) -> u32 {
+    (hud_draw_clamp01(value) * 255.0 + 0.5).to_i32().to_u32() & 0xffu32
+}
+
+pub fn hud_draw_argb_to_pixel32(color: HudRealArgbColor) -> u32 {
+    (hud_draw_channel_byte(color.alpha) << 24) |
+        (hud_draw_channel_byte(color.red) << 16) |
+        (hud_draw_channel_byte(color.green) << 8) |
+        hud_draw_channel_byte(color.blue)
+}
+
+pub fn hud_draw_pixel32_to_argb(pixel: u32) -> HudRealArgbColor {
+    HudRealArgbColor {
+        alpha: ((pixel >> 24) & 255).to_f32() / 255.0,
+        red: ((pixel >> 16) & 255).to_f32() / 255.0,
+        green: ((pixel >> 8) & 255).to_f32() / 255.0,
+        blue: (pixel & 255).to_f32() / 255.0,
+    }
+}
+
+// real_alpha_intensity_to_pixel32: white with `intensity` in RGB and
+// `alpha` in alpha.
+pub fn real_alpha_intensity_to_pixel32(alpha: f32, intensity: f32) -> u32 {
+    hud_draw_argb_to_pixel32(HudRealArgbColor {
+        alpha: alpha, red: intensity, green: intensity, blue: intensity,
+    })
+}
+
+// get_flash_duration: flash period in ticks (30 per second).
+pub fn hud_draw_flash_duration(flash_period: f32) -> i32 {
+    (flash_period * HUD_TICKS_PER_SECOND).to_i32()
+}
+
+// get_flash_color: number_of_flashes cycles of delay+length; during the
+// length window the color eases between base and flash with a raised
+// cosine, reversed when the reverse flag is set. reference_value 0 picks
+// the initial color.
+pub fn hud_draw_get_flash_color(hud_color: HudColorDefinition,
+                                ticks_since_reference: f32,
+                                reference_value: i32) -> u32 {
+    let flash_period = hud_color.flash_period
+    let base = hud_draw_pixel32_to_argb(hud_color.color)
+    let flash = hud_draw_pixel32_to_argb(hud_color.flash_color)
+    let reverse = (hud_color.flash_flags.to_u32() &
+        (1u32 << HUD_FLASH_REVERSE_COLORS_BIT.to_u32())) != 0
+    if flash_period <= 0.0 {
+        return hud_color.color
+    }
+    let elapsed = ticks_since_reference / HUD_TICKS_PER_SECOND
+    let phase = elapsed - std.f32.floor(elapsed / flash_period) * flash_period
+    let window = hud_color.flash_delay + hud_color.flash_length
+    if phase < hud_color.number_of_flashes.to_f32() * window && window > 0.0 {
+        let cycle_phase = phase - std.f32.floor(phase / window) * window
+        if reference_value == 0 {
+            hud_draw_argb_to_pixel32(if reverse { base } else { flash })
+        } else if cycle_phase < hud_color.flash_length &&
+            hud_color.flash_length > 0.0 {
+            let cosine = std.f32.cos(cycle_phase / hud_color.flash_length *
+                6.283)
+            let fraction = std.f32.sqrt(hud_draw_clamp01(
+                1.0 - (cosine + 1.0) * 0.5))
+            if reverse {
+                hud_draw_interpolate_argb(flash, base, fraction)
+            } else {
+                hud_draw_interpolate_argb(base, flash, fraction)
+            }
+        } else {
+            hud_draw_argb_to_pixel32(if reverse { flash } else { base })
+        }
+    } else {
+        hud_draw_argb_to_pixel32(base)
+    }
+}
+
+fn hud_draw_interpolate_channel(from: f32, to: f32, fraction: f32) -> f32 {
+    from + (to - from) * fraction
+}
+
+pub fn hud_draw_interpolate_argb(from: HudRealArgbColor,
+                                 to: HudRealArgbColor, fraction: f32)
+    -> u32 {
+    hud_draw_argb_to_pixel32(HudRealArgbColor {
+        alpha: hud_draw_interpolate_channel(from.alpha, to.alpha, fraction),
+        red: hud_draw_interpolate_channel(from.red, to.red, fraction),
+        green: hud_draw_interpolate_channel(from.green, to.green, fraction),
+        blue: hud_draw_interpolate_channel(from.blue, to.blue, fraction),
+    })
+}
+
+// hud_safe_zone_margins: "pc" or "auto" in split screen uses 8; custom
+// clamps to [8,48] x [8,36]; default is the Xbox's 48x36.
+pub fn hud_safe_zone_margins(mode: i16, custom_columns: i16,
+                             custom_lines: i16, window_count: i32)
+    -> (i16, i16) {
+    if mode == HUD_SAFE_ZONE_PC ||
+        (mode == HUD_SAFE_ZONE_AUTO && window_count > 1) {
+        (HUD_SAFE_ZONE_PC_MARGIN, HUD_SAFE_ZONE_PC_MARGIN)
+    } else if mode == HUD_SAFE_ZONE_CUSTOM {
+        let mut_columns = custom_columns
+        if mut_columns < HUD_SAFE_ZONE_PC_MARGIN {
+            mut_columns = HUD_SAFE_ZONE_PC_MARGIN
+        }
+        if mut_columns > HUD_SAFE_ZONE_XBOX_COLUMNS {
+            mut_columns = HUD_SAFE_ZONE_XBOX_COLUMNS
+        }
+        let mut_lines = custom_lines
+        if mut_lines < HUD_SAFE_ZONE_PC_MARGIN {
+            mut_lines = HUD_SAFE_ZONE_PC_MARGIN
+        }
+        if mut_lines > HUD_SAFE_ZONE_XBOX_LINES {
+            mut_lines = HUD_SAFE_ZONE_XBOX_LINES
+        }
+        (mut_columns, mut_lines)
+    } else {
+        (HUD_SAFE_ZONE_XBOX_COLUMNS, HUD_SAFE_ZONE_XBOX_LINES)
+    }
+}
+
+fn hud_safe_zone_digit(text: str, row: u64) -> (i32, u64) {
+    let mut_value: i32 = 0
+    let mut_row = row
+    while mut_row < text.len() {
+        let byte = text.byte(mut_row).to_u32()
+        if byte < 48 || byte > 57 { break }
+        mut_value = mut_value * 10 + (byte - 48).to_i32()
+        mut_row += 1
+    }
+    (mut_value, mut_row)
+}
+
+// display.hud_safe_zone text -> mode and clamped custom margins.
+pub fn hud_safe_zone_parse(text: str) -> HudSafeZoneConfig {
+    if text == "pc" {
+        HudSafeZoneConfig { mode: HUD_SAFE_ZONE_PC,
+            columns: HUD_SAFE_ZONE_PC_MARGIN,
+            lines: HUD_SAFE_ZONE_PC_MARGIN }
+    } else if text == "auto" {
+        HudSafeZoneConfig { mode: HUD_SAFE_ZONE_AUTO,
+            columns: HUD_SAFE_ZONE_XBOX_COLUMNS,
+            lines: HUD_SAFE_ZONE_XBOX_LINES }
+    } else {
+        let mut_at: u64 = 0
+        while mut_at < text.len() && text.byte(mut_at) == 32 { mut_at += 1 }
+        let first = hud_safe_zone_digit(text, mut_at)
+        let mut_row = first.1
+        let mut_sep = mut_row
+        while mut_sep < text.len() &&
+            (text.byte(mut_sep) == 32 || text.byte(mut_sep) == 44) {
+            mut_sep += 1
+        }
+        if mut_sep > mut_row && mut_sep < text.len() {
+            let second = hud_safe_zone_digit(text, mut_sep)
+            if second.1 > mut_sep {
+                let clamped = hud_safe_zone_margins(HUD_SAFE_ZONE_CUSTOM,
+                    first.0.to_i16(), second.0.to_i16(), 1)
+                return HudSafeZoneConfig {
+                    mode: HUD_SAFE_ZONE_CUSTOM,
+                    columns: clamped.0, lines: clamped.1,
+                }
+            }
+        }
+        hud_draw_safe_zone_new()
+    }
+}
+
+// hud_safe_zone_bounds: the viewport inset by scaled safe-zone margins, or
+// the window itself for the Xbox margins.
+pub fn hud_safe_zone_bounds(window: HudDrawRect, viewport: HudDrawRect,
+                            screen_width: i32, screen_height: i32,
+                            columns: i16, lines: i16) -> HudDrawRect {
+    if columns == HUD_SAFE_ZONE_XBOX_COLUMNS &&
+        lines == HUD_SAFE_ZONE_XBOX_LINES {
+        return window
+    }
+    let scaled_columns = (columns.to_i32() * screen_width /
+        HUD_SAFE_ZONE_SCREEN_COLUMNS).to_i16()
+    let scaled_lines = (lines.to_i32() * screen_height /
+        HUD_SAFE_ZONE_SCREEN_LINES).to_i16()
+    HudDrawRect {
+        x0: viewport.x0 + scaled_columns,
+        x1: viewport.x1 - scaled_columns,
+        y0: viewport.y0 + scaled_lines,
+        y1: viewport.y1 - scaled_lines,
+    }
+}
+
+// hud_safe_zone_centers_windows: non-Xbox margins move the view's middle.
+pub fn hud_safe_zone_centers_windows(columns: i16, lines: i16) -> bool {
+    columns != HUD_SAFE_ZONE_XBOX_COLUMNS ||
+        lines != HUD_SAFE_ZONE_XBOX_LINES
+}
+
+// hud_calculate_point: placement of a HUD element at its anchor within the
+// safe zone (corners) or window center, plus the bitmap registration
+// offset. `has_bitmap` selects the bitmap's registration/center adjustment.
+pub fn hud_draw_calculate_point(
+    absolute_corner: i16, offset_x: i16, offset_y: i16, in_multiplayer: bool,
+    override_scale: f32, safe_bounds: HudDrawRect, viewport: HudDrawRect,
+    window: HudDrawRect, has_bitmap: bool, bitmap_width: i32,
+    bitmap_height: i32, registration_x: i32, registration_y: i32)
+    -> HudDrawPoint {
+    let scale = if in_multiplayer && override_scale != 0.0 {
+        override_scale
+    } else {
+        hud_globals_get_scale(in_multiplayer)
+    }
+    let mut_x: f32 = 0.0
+    let mut_y: f32 = 0.0
+    let corner = absolute_corner
+    if corner < HUD_ANCHOR_CENTER {
+        let right = (corner & (1 << HUD_ANCHOR_RIGHT_BIT)) != 0
+        let bottom = (corner & (1 << HUD_ANCHOR_BOTTOM_BIT)) != 0
+        let edge_x = if right { safe_bounds.x1 } else { safe_bounds.x0 }
+        let edge_y = if bottom { safe_bounds.y1 } else { safe_bounds.y0 }
+        mut_x = offset_x.to_f32() * (if right { -1.0 } else { 1.0 }) * scale +
+            edge_x.to_f32() - viewport.x0.to_f32()
+        mut_y = offset_y.to_f32() * (if bottom { -1.0 } else { 1.0 }) * scale +
+            edge_y.to_f32() - viewport.y0.to_f32()
+    } else {
+        let window_center_x = (window.x1 + window.x0) / 2
+        let window_center_y = (window.y1 + window.y0) / 2
+        mut_x = window_center_x.to_f32() - viewport.x0.to_f32() +
+            offset_x.to_f32() * scale
+        mut_y = window_center_y.to_f32() - viewport.y0.to_f32() +
+            offset_y.to_f32() * scale
+    }
+    if has_bitmap {
+        if corner == HUD_ANCHOR_TOP_LEFT {
+            mut_x += registration_x.to_f32() * scale
+            mut_y += registration_y.to_f32() * scale
+        } else if corner == HUD_ANCHOR_TOP_RIGHT {
+            mut_x += (registration_x - bitmap_width).to_f32() * scale
+            mut_y += registration_y.to_f32() * scale
+        } else if corner == HUD_ANCHOR_BOTTOM_LEFT {
+            mut_x += registration_x.to_f32() * scale
+            mut_y += (registration_y - bitmap_height).to_f32() * scale
+        } else if corner == HUD_ANCHOR_BOTTOM_RIGHT {
+            mut_x += (registration_x - bitmap_width).to_f32() * scale
+            mut_y += (registration_y - bitmap_height).to_f32() * scale
+        } else if corner == HUD_ANCHOR_CENTER {
+            mut_x += (registration_x + bitmap_width / 2).to_f32() * scale
+            mut_y += (registration_y + bitmap_width / 2).to_f32() * scale
+        }
+    }
+    HudDrawPoint { x: mut_x.to_i16(), y: mut_y.to_i16() }
+}
+
+// hud_draw_static_element's color choice.
+pub fn hud_draw_color_for_flags(colors: HudColorDefinition, draw_flags: u16,
+                                flash_ticks: f32, reference_time: i32)
+    -> u32 {
+    if (draw_flags.to_u32() & (1u32 << HUD_DRAW_DISABLED_BIT.to_u32())) != 0
+    {
+        colors.disabled_color
+    } else if (draw_flags.to_u32() &
+        (1u32 << HUD_DRAW_FLASHING_BIT.to_u32())) != 0 {
+        hud_draw_get_flash_color(colors, flash_ticks, reference_time)
+    } else {
+        colors.color
+    }
+}
+
+test "hud draw safe zone parsing and margins" {
+    let xbox = hud_safe_zone_parse("xbox")
+    assert xbox.mode == HUD_SAFE_ZONE_XBOX && xbox.columns == 48 &&
+        xbox.lines == 36
+    assert hud_safe_zone_parse("pc").mode == HUD_SAFE_ZONE_PC
+    assert hud_safe_zone_parse("auto").mode == HUD_SAFE_ZONE_AUTO
+    let custom = hud_safe_zone_parse("24 18")
+    assert custom.mode == HUD_SAFE_ZONE_CUSTOM && custom.columns == 24 &&
+        custom.lines == 18
+    let clamped = hud_safe_zone_parse("99,1")
+    assert clamped.columns == 48 && clamped.lines == 8
+    let bad = hud_safe_zone_parse("nonsense")
+    assert bad.mode == HUD_SAFE_ZONE_XBOX
+    assert hud_safe_zone_margins(HUD_SAFE_ZONE_AUTO, 48, 36, 1) ==
+        (48, 36)
+    assert hud_safe_zone_margins(HUD_SAFE_ZONE_AUTO, 48, 36, 2) == (8, 8)
+    assert hud_safe_zone_margins(HUD_SAFE_ZONE_CUSTOM, 100, 2, 1) ==
+        (48, 8)
+    assert hud_safe_zone_centers_windows(48, 36) == false
+    assert hud_safe_zone_centers_windows(8, 8)
+    let window = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let same = hud_safe_zone_bounds(window, viewport, 640, 480, 48, 36)
+    assert same.x0 == 0
+    let inset = hud_safe_zone_bounds(window, viewport, 1280, 960, 8, 8)
+    assert inset.x0 == 16 && inset.x1 == 624 && inset.y0 == 16 &&
+        inset.y1 == 464
+}
+
+test "hud draw placement flash and pixel helpers" {
+    let window = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
+    let top_left = hud_draw_calculate_point(0, 10, 20, true, 0.0, safe,
+        viewport, window, true, 100, 50, 5, 7)
+    assert top_left.x == 48 + 10 + 5 && top_left.y == 36 + 20 + 7
+    let top_right = hud_draw_calculate_point(1, 10, 20, false, 0.0, safe,
+        viewport, window, true, 100, 50, 5, 7)
+    assert top_right.x == 592 - 10 + (5 - 100)
+    assert top_right.y == 36 + 20 + 7
+    let center = hud_draw_calculate_point(4, 0, 0, false, 0.0, safe,
+        viewport, window, false, 0, 0, 0, 0)
+    assert center.x == 320 && center.y == 240
+    assert real_alpha_intensity_to_pixel32(1.0, 1.0) == 0xFFFFFFFF
+    assert real_alpha_intensity_to_pixel32(0.0, 0.0) == 0x00000000
+    let color = hud_color_definition_new()
+    assert hud_draw_flash_duration(1.0) == 30
+    // No flash window is active for number_of_flashes 0: base color.
+    assert hud_draw_get_flash_color(color, 0.0, 0) == color.color
+    let flashing = HudColorDefinition {
+        color: 0xFF000000, flash_color: 0xFFFFFFFF, flash_period: 2.0,
+        flash_delay: 0.5, number_of_flashes: 1, flash_flags: 0,
+        flash_length: 1.0, disabled_color: 0xFF112233,
+        custom_up_ticks: 0, custom_fade_ticks: 0,
+    }
+    // reference_value 0 before the end of the first window picks flash.
+    assert hud_draw_get_flash_color(flashing, 0.0, 0) == 0xFFFFFFFF
+    // Past the window the base color returns.
+    assert hud_draw_get_flash_color(flashing, 50.0, 0) == 0xFF000000
+    let flags = hud_color_definition_new()
+    flags.color = 0xFF010203
+    flags.disabled_color = 0xFF040506
+    assert hud_draw_color_for_flags(flags, 2, 0.0, 0) == 0xFF040506
+    assert hud_draw_color_for_flags(flags, 0, 0.0, 0) == 0xFF010203
+}

@@ -38,10 +38,10 @@ class BloodEditorFlyingCameraTest(unittest.TestCase):
             '-Wno-everything',
             '-include', 'port/linux/include/halo_linux_prefix.h',
             '-I', 'port/linux/include', '-I', 'source', '-I', 'source/cseries',
-            '-I', 'source/math', '-I', 'games/halo', '-I', 'games/halo/camera',
-            '-I', 'games/halo_blood', '-I', 'games/halo/tags',
-            '-I', 'games/halo/gameplay/objects', '-I', 'games/halo/gameplay',
-            '-I', 'games/halo/physics', '-I', 'games/halo/maps/scenario',
+            '-I', 'source/math', '-I', 'source', '-I', 'source/camera',
+            '-I', 'source_blood', '-I', 'source/tag_files',
+            '-I', 'source/objects', '-I', 'source',
+            '-I', 'source/physics', '-I', 'source/scenario',
             '-I', 'engine',
         ]
         reference = self.root / 'editor_flying_camera_ref.o'
@@ -69,12 +69,12 @@ class BloodEditorFlyingCameraTest(unittest.TestCase):
         ]
         subprocess.run([
             self.cc, *common, *reference_defines, '-c',
-            'games/halo/camera/editor_flying_camera.c', '-o', str(reference),
+            'source/camera/editor_flying_camera.c', '-o', str(reference),
         ], cwd=ROOT, check=True, timeout=60)
         adapter = self.root / 'editor_flying_camera_adapter.o'
         subprocess.run([
             self.cc, *common, '-c',
-            'games/halo_blood/adapters/camera/editor_flying_camera.c',
+            'source_blood/adapters/camera/editor_flying_camera.c',
             '-o', str(adapter),
         ], cwd=ROOT, check=True, timeout=60)
         binary = self.root / 'editor-flying-camera-differential'

@@ -1,0 +1,1384 @@
+namespace chupa.halo
+
+// Console command policy (port of source/main/console.c and console.h).
+// History storage and editing, command classification, completion prefix
+// matching, init.txt line splitting and the controller close/suppress rule
+// are pure over caller-owned buffers. The terminal editor, script compiler,
+// file system, SDL input and controller rumble/console draw stay host
+// adapter boundaries.
+
+pub const MAIN_CONSOLE_MAXIMUM_PREVIOUS_COMMANDS: u32 = 64
+pub const MAIN_CONSOLE_COMMAND_SLOT_BYTES: u32 = 255
+pub const MAIN_CONSOLE_COMMAND_MAX_LENGTH: u32 = 254
+pub const MAIN_CONSOLE_RESULT_BYTES: u32 = 256
+pub const MAIN_CONSOLE_OUTPUT_BUFFER_BYTES: u32 = 1024
+pub const MAIN_CONSOLE_OUTPUT_MAX_LENGTH: u32 = 255
+pub const MAIN_CONSOLE_INIT_LINE_BYTES: u32 = 200
+pub const MAIN_CONSOLE_HISTORY_FOLDER: i32 = 3
+pub const MAIN_CONSOLE_NONE: i16 = -1
+
+// Input key codes (source/input/input.h).
+pub const MAIN_CONSOLE_KEY_ESCAPE: i32 = 0
+pub const MAIN_CONSOLE_KEY_BACKQUOTE: i32 = 16
+pub const MAIN_CONSOLE_KEY_TAB: i32 = 30
+pub const MAIN_CONSOLE_KEY_RETURN: i32 = 56
+pub const MAIN_CONSOLE_KEY_UP_ARROW: i32 = 77
+pub const MAIN_CONSOLE_KEY_DOWN_ARROW: i32 = 78
+pub const MAIN_CONSOLE_KEY_KEYPAD_ENTER: i32 = 102
+
+// console_update key results.
+pub const MAIN_CONSOLE_KEY_RESULT_NONE: u32 = 0
+pub const MAIN_CONSOLE_KEY_RESULT_CLOSE: u32 = 1
+pub const MAIN_CONSOLE_KEY_RESULT_SUBMIT: u32 = 2
+pub const MAIN_CONSOLE_KEY_RESULT_COMPLETE: u32 = 3
+pub const MAIN_CONSOLE_KEY_RESULT_HISTORY: u32 = 4
+
+// Command routes returned by console_plan_command.
+pub const MAIN_CONSOLE_ROUTE_EVALUATE: u32 = 0
+pub const MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE: u32 = 1
+pub const MAIN_CONSOLE_ROUTE_SHELL_CLEAR: u32 = 2
+pub const MAIN_CONSOLE_ROUTE_SHELL_HELP: u32 = 3
+pub const MAIN_CONSOLE_ROUTE_HOST_PLAYER: u32 = 4
+pub const MAIN_CONSOLE_ROUTE_CONNECT: u32 = 5
+pub const MAIN_CONSOLE_ROUTE_RCON: u32 = 6
+pub const MAIN_CONSOLE_ROUTE_REPEAT_MISSING: u32 = 7
+pub const MAIN_CONSOLE_ROUTE_LUA_CLAIMED: u32 = 8
+
+pub const MAIN_CONSOLE_BUILTIN_NONE: u32 = 0
+pub const MAIN_CONSOLE_BUILTIN_CLEAR: u32 = 1
+pub const MAIN_CONSOLE_BUILTIN_HELP: u32 = 2
+
+pub const MAIN_CONSOLE_INIT_STATUS_EOF: u32 = 0
+pub const MAIN_CONSOLE_INIT_STATUS_LINE: u32 = 1
+
+@derive(Copy)
+pub struct ConsoleHistory {
+    commands: [[u8; 255]; 64],
+    lengths: [u16; 64],
+    count: i16,
+    newest: i16,
+    selected: i16,
+}
+
+@derive(Copy)
+pub struct ConsoleState {
+    active: bool,
+    available: bool,
+    result: [u8; 256],
+    result_length: u16,
+    close_pending: bool,
+    completion_direction: i16,
+}
+
+@derive(Copy)
+pub struct ConsoleInitLine {
+    status: u32,
+    too_long: bool,
+    length: u32,
+    next_position: u32,
+}
+
+@derive(Copy)
+pub struct ConsoleBuiltin {
+    kind: u32,
+    topic_offset: u64,
+}
+
+@derive(Copy)
+pub struct ConsoleConnectParse {
+    matched: bool,
+    has_arguments: bool,
+    length: u32,
+}
+
+@derive(Copy)
+pub struct ConsoleLinePlan {
+    route: u32,
+    pushed_history: bool,
+    echoed_length: u32,
+    repeated: bool,
+}
+
+pub fn console_history_new() -> ConsoleHistory {
+    ConsoleHistory {
+        commands: [[0; 255]; 64],
+        lengths: [0; 64],
+        count: 0,
+        newest: MAIN_CONSOLE_NONE,
+        selected: MAIN_CONSOLE_NONE,
+    }
+}
+
+pub fn console_state_new() -> ConsoleState {
+    ConsoleState {
+        active: false,
+        available: false,
+        result: [0; 256],
+        result_length: 0,
+        close_pending: false,
+        completion_direction: 1,
+    }
+}
+
+pub fn console_prompt() -> str {
+    "halo( "
+}
+
+pub fn console_startup_init_path(in_editor: bool) -> str {
+    if in_editor { "editor_d:\\init.txt" } else { "d:\\init.txt" }
+}
+
+pub fn console_init_command_text(line: [u8]) -> [u8] {
+    let index: u64 = 0
+    while index < line.len() {
+        if line[index] == 0 || line[index] == 9 {
+            return line[0..index]
+        }
+        index += 1
+    }
+    line
+}
+
+fn console_ascii_lower(value: u8) -> u8 {
+    if value >= 65 && value <= 90 { value + 32 } else { value }
+}
+
+fn console_text_length(text: [u8]) -> u64 {
+    let index: u64 = 0
+    while index < text.len() {
+        if text[index] == 0 { return index }
+        index += 1
+    }
+    index
+}
+
+fn console_char_at(text: [u8], index: u64) -> u8 {
+    if index < text.len() { text[index] } else { 0 }
+}
+
+fn console_history_store(mut history: ConsoleHistory, slot: u64,
+                         command: [u8]) {
+    let limit = command.len()
+    if limit > MAIN_CONSOLE_COMMAND_MAX_LENGTH.to_u64() {
+        limit = MAIN_CONSOLE_COMMAND_MAX_LENGTH.to_u64()
+    }
+    let index: u64 = 0
+    while index < limit {
+        history.commands[slot][index] = command[index]
+        index += 1
+    }
+    history.commands[slot][limit] = 0
+    history.lengths[slot] = limit.to_u16()
+    let clear = limit
+    while clear < MAIN_CONSOLE_COMMAND_SLOT_BYTES.to_u64() {
+        history.commands[slot][clear] = 0
+        clear += 1
+    }
+}
+
+fn console_history_entry_length(history: ConsoleHistory, age: i16) -> i16 {
+    if age < 0 || age >= history.count { return -1 }
+    age
+}
+
+fn console_history_slot(history: ConsoleHistory, age: i16) -> i16 {
+    let value = history.newest - age
+    if value < 0 {
+        value = value + MAIN_CONSOLE_MAXIMUM_PREVIOUS_COMMANDS.to_i16()
+    }
+    value
+}
+
+// The command typed `age` commands ago (0 the newest), returning its length
+// or -1 past the oldest. The caller's buffer receives a NUL-terminated copy.
+pub fn console_history_entry(history: ConsoleHistory, age: i16,
+                             mut out: [u8]) -> i32 {
+    if console_history_entry_length(history, age) < 0 { return -1 }
+    let slot = console_history_slot(history, age).to_u64()
+    let length = history.lengths[slot].to_u64()
+    let copied: u64 = 0
+    while copied < length && copied + 1 < out.len() {
+        out[copied] = history.commands[slot][copied]
+        copied += 1
+    }
+    if out.len() > 0 {
+        out[copied] = 0
+    }
+    copied.to_i32()
+}
+
+// Push a command, wrapping the ring and truncating to the slot width.
+pub fn console_history_push(mut history: ConsoleHistory,
+                            command: [u8]) -> i16 {
+    let next = history.newest + 1
+    if next >= MAIN_CONSOLE_MAXIMUM_PREVIOUS_COMMANDS.to_i16() {
+        next = 0
+    }
+    history.newest = next
+    console_history_store(mut history, next.to_u64(), command)
+    if history.count < MAIN_CONSOLE_MAXIMUM_PREVIOUS_COMMANDS.to_i16() {
+        history.count += 1
+    }
+    history.selected = MAIN_CONSOLE_NONE
+    next
+}
+
+// console_history_load's per-line rule: empty lines are skipped by the host.
+pub fn console_history_push_loaded(mut history: ConsoleHistory,
+                                   line: [u8]) -> bool {
+    let length = console_text_length(line)
+    if length == 0 { return false }
+    console_history_push(mut history, line[0..length])
+    true
+}
+
+// Arrow selection: +1 is Up (older, larger age), -1 is Down. Clamped to
+// [0, count-1], or NONE when history is empty or selection was NONE.
+pub fn console_history_step(history: ConsoleHistory, selected: i16,
+                            direction: i32) -> i16 {
+    let value = selected
+    if direction >= 0 {
+        value += 1
+    } else {
+        value -= 1
+    }
+    if value < 0 { value = 0 }
+    let newest_age = history.count - 1
+    if value > newest_age { value = newest_age }
+    if history.count <= 0 { return MAIN_CONSOLE_NONE }
+    value
+}
+
+pub fn console_history_selected(history: ConsoleHistory, selected: i16,
+                                mut out: [u8]) -> i32 {
+    if selected == MAIN_CONSOLE_NONE { return -1 }
+    console_history_entry(history, selected, mut out)
+}
+
+fn console_history_command_is(command: [u8], start: u64,
+                              name: str) -> bool {
+    let length = name.len()
+    let index: u64 = 0
+    while index < length {
+        let c = console_ascii_lower(console_char_at(command, start + index))
+        if c != console_ascii_lower(name.byte(index)) { return false }
+        index += 1
+    }
+    let next = console_char_at(command, start + length)
+    next == 0 || next == 32 || next == 9
+}
+
+pub fn console_history_command_is_name(command: [u8], name: str) -> bool {
+    console_history_command_is(command, 0, name)
+}
+
+// A command carrying a password (rcon's, sv_password's) stays out of the
+// saved history file.
+pub fn console_history_secret(command: [u8]) -> bool {
+    let start: u64 = 0
+    while start < command.len() {
+        let c = command[start]
+        if c != 32 && c != 9 && c != 40 { break }
+        start += 1
+    }
+    if console_history_command_is(command, start, "rcon") { return true }
+    if console_history_command_is(command, start, "sv_password") { return true }
+    if console_history_command_is(command, start, "sv_rcon_password") {
+        return true
+    }
+    false
+}
+
+// Whether a line is one of the host's player-name commands (hs.c reads them
+// as typed, brackets, parentheses and quotes kept).
+pub fn console_shell_host_command(command: [u8]) -> bool {
+    let start: u64 = 0
+    while start < command.len() {
+        let c = command[start]
+        if c != 32 && c != 40 { break }
+        start += 1
+    }
+    if console_shell_host_command_is(command, start, "ban") { return true }
+    if console_shell_host_command_is(command, start, "kick") { return true }
+    if console_shell_host_command_is(command, start, "bringto") { return true }
+    if console_shell_host_command_is(command, start,
+            "profile_reset_campaign") {
+        return true
+    }
+    false
+}
+
+fn console_shell_host_command_is(command: [u8], start: u64,
+                                 name: str) -> bool {
+    let length = name.len()
+    if start + length > command.len() { return false }
+    let index: u64 = 0
+    while index < length {
+        if command[start + index] != name.byte(index) { return false }
+        index += 1
+    }
+    let next = console_char_at(command, start + length)
+    next == 0 || next == 32
+}
+
+// Offset of the name after "ban " or "kick " (case-insensitive, skipping
+// spaces and opening quotes), or -1 when the line is not one.
+pub fn console_player_command_name_offset(command: [u8]) -> i32 {
+    let start: u64 = 0
+    while start < command.len() {
+        let c = command[start]
+        if c != 32 && c != 40 { break }
+        start += 1
+    }
+    if console_player_command_word(command, start, "ban") {
+        return console_player_command_name_start(command, start + 3).to_i32()
+    }
+    if console_player_command_word(command, start, "kick") {
+        return console_player_command_name_start(command, start + 4).to_i32()
+    }
+    -1
+}
+
+fn console_player_command_word(command: [u8], start: u64,
+                               word: str) -> bool {
+    if start + word.len() >= command.len() {
+        // still allow a trailing space at the last byte when in range
+        if start + word.len() != command.len() - 1 { return false }
+    }
+    let index: u64 = 0
+    while index < word.len() {
+        let c = console_ascii_lower(console_char_at(command, start + index))
+        if c != console_ascii_lower(word.byte(index)) { return false }
+        index += 1
+    }
+    console_char_at(command, start + word.len()) == 32
+}
+
+fn console_player_command_name_start(command: [u8], start: u64) -> u64 {
+    let at = start
+    while at < command.len() {
+        let c = command[at]
+        if c != 32 && c != 34 { break }
+        at += 1
+    }
+    at
+}
+
+// The token after the last space, '(', or '"'; the input start when there is
+// none. (C's strrchr arithmetic for an absent delimiter intends the start.)
+pub fn console_get_text_to_autocomplete_offset(result: [u8]) -> u64 {
+    let offset: u64 = 0
+    let index: u64 = 0
+    let length = console_text_length(result)
+    while index < length {
+        let c = result[index]
+        if c == 32 || c == 40 || c == 34 {
+            offset = index + 1
+        }
+        index += 1
+    }
+    offset
+}
+
+pub fn console_completion_direction(shift_down: bool) -> i16 {
+    if shift_down { -1 } else { 1 }
+}
+
+fn console_prefix_byte(text: [u8], index: i32) -> u8 {
+    if index < 0 || index.to_u64() >= text.len() { return 0 }
+    console_ascii_lower(text[index.to_u64()])
+}
+
+// One step of console_complete's shared-prefix scan: returns the last
+// character index all candidates share with the first.
+pub fn console_complete_similar_prefix(current_last: i32, candidate: [u8],
+                                       first: [u8]) -> i32 {
+    if current_last < 0 { return current_last }
+    if candidate.len() == 0 || first.len() == 0 { return -1 }
+    let size = if current_last < candidate.len().to_i32() - 1 {
+        current_last
+    } else {
+        candidate.len().to_i32() - 1
+    }
+    let mut_index: i32 = 0
+    if console_prefix_byte(candidate, 0) == console_prefix_byte(first, 0) {
+        loop {
+            if mut_index > size { break }
+            mut_index += 1
+            if console_prefix_byte(candidate, mut_index) !=
+                console_prefix_byte(first, mut_index) {
+                break
+            }
+        }
+    }
+    mut_index - 1
+}
+
+pub fn console_complete_common_prefix_length(items_data: [u8],
+                                             starts: [u32],
+                                             lengths: [u32],
+                                             count: u32) -> i32 {
+    if count == 0 || starts.len() < count.to_u64() ||
+        lengths.len() < count.to_u64() {
+        return -1
+    }
+    let first_len = lengths[0].to_u64()
+    let first_start = starts[0].to_u64()
+    if first_start + first_len > items_data.len() { return -1 }
+    let first = items_data[first_start..first_start + first_len]
+    let mut_last: i32 = first.len().to_i32() - 1
+    let index: u32 = 1
+    while index < count {
+        let start = starts[index.to_u64()].to_u64()
+        let len = lengths[index.to_u64()].to_u64()
+        if start + len > items_data.len() { return -1 }
+        mut_last = console_complete_similar_prefix(
+            mut_last, items_data[start..start + len], first)
+        index += 1
+    }
+    mut_last
+}
+
+pub fn console_complete_per_line(columns: i32, width: i32) -> i32 {
+    let safe_width = if width > 0 { width } else { 1 }
+    let per_line = columns / safe_width
+    if per_line < 1 { 1 } else { per_line }
+}
+
+pub fn console_complete_listed(count: i32, completion_wanted: bool) -> bool {
+    count > 1 && completion_wanted
+}
+
+pub fn console_complete_second_column(count: i32) -> bool {
+    count > 16
+}
+
+// `!!` is the command before, when the shell style is active.
+pub fn console_repeat_wanted(command: [u8]) -> bool {
+    let start: u64 = 0
+    while start < command.len() && command[start] == 32 { start += 1 }
+    let remaining = console_text_length(command) - start
+    remaining == 2 && console_char_at(command, start) == 33 &&
+        console_char_at(command, start + 1) == 33
+}
+
+pub fn console_connect_parse(command: [u8], mut out: [u8]) -> ConsoleConnectParse {
+    if out.len() > 0 { out[0] = 0 }
+    let start: u64 = 0
+    while start < command.len() {
+        let c = command[start]
+        if c != 32 && c != 40 { break }
+        start += 1
+    }
+    let length = console_text_length(command)
+    if start + 7 > length { return ConsoleConnectParse {
+        matched: false, has_arguments: false, length: 0,
+    } }
+    let word = b"connect"
+    let index: u64 = 0
+    while index < 7 {
+        if command[start + index] != word[index] {
+            return ConsoleConnectParse {
+                matched: false, has_arguments: false, length: 0,
+            }
+        }
+        index += 1
+    }
+    let next = console_char_at(command, start + 7)
+    if next != 0 && next != 32 && next != 9 {
+        return ConsoleConnectParse {
+            matched: false, has_arguments: false, length: 0,
+        }
+    }
+    let copy_from = start + 7
+    let mut_length: u64 = 0
+    while copy_from + mut_length < length &&
+        mut_length + 1 < out.len() {
+        out[mut_length] = command[copy_from + mut_length]
+        mut_length += 1
+    }
+    while mut_length > 0 &&
+        (out[mut_length - 1] == 41 || out[mut_length - 1] == 32) {
+        mut_length -= 1
+    }
+    if out.len() > 0 { out[mut_length] = 0 }
+    let mut_has = false
+    let check: u64 = 0
+    while check < mut_length {
+        if out[check] != 32 && out[check] != 9 {
+            mut_has = true
+            break
+        }
+        check += 1
+    }
+    ConsoleConnectParse {
+        matched: true, has_arguments: mut_has, length: mut_length.to_u32(),
+    }
+}
+
+pub fn console_is_rcon_command(command: [u8]) -> bool {
+    console_rcon_arguments_offset(command) >= 0
+}
+
+pub fn console_rcon_arguments_offset(command: [u8]) -> i64 {
+    let start: u64 = 0
+    while start < command.len() {
+        let c = command[start]
+        if c != 32 && c != 40 { break }
+        start += 1
+    }
+    let length = console_text_length(command)
+    if start + 4 > length { return -1 }
+    let word = b"rcon"
+    let index: u64 = 0
+    while index < 4 {
+        if command[start + index] != word[index] { return -1 }
+        index += 1
+    }
+    let next = console_char_at(command, start + 4)
+    if next != 0 && next != 32 && next != 9 { return -1 }
+    (start + 4).to_i64()
+}
+
+pub fn console_shell_builtin(command: [u8]) -> ConsoleBuiltin {
+    let start: u64 = 0
+    while start < command.len() && command[start] == 32 { start += 1 }
+    let length = console_text_length(command) - start
+    if length == 5 &&
+        console_char_at(command, start) == 99 &&
+        console_char_at(command, start + 1) == 108 &&
+        console_char_at(command, start + 2) == 101 &&
+        console_char_at(command, start + 3) == 97 &&
+        console_char_at(command, start + 4) == 114 {
+        return ConsoleBuiltin {
+            kind: MAIN_CONSOLE_BUILTIN_CLEAR, topic_offset: 0,
+        }
+    }
+    if console_shell_help_matches(command, start, length) {
+        return ConsoleBuiltin {
+            kind: MAIN_CONSOLE_BUILTIN_HELP, topic_offset: start + 4,
+        }
+    }
+    ConsoleBuiltin { kind: MAIN_CONSOLE_BUILTIN_NONE, topic_offset: 0 }
+}
+
+fn console_shell_help_matches(command: [u8], start: u64,
+                              length: u64) -> bool {
+    if length < 4 { return false }
+    if console_char_at(command, start) != 104 ||
+        console_char_at(command, start + 1) != 101 ||
+        console_char_at(command, start + 2) != 108 ||
+        console_char_at(command, start + 3) != 112 {
+        return false
+    }
+    length == 4 || console_char_at(command, start + 4) == 32
+}
+
+// console_process_command's pure ordering: `!!` expansion, connect, history
+// push, Lua command hook, rcon, shell builtins, host player commands, shell
+// translation and finally plain script evaluation.
+pub fn console_plan_command(mut history: ConsoleHistory, shell_style: bool,
+                            connect_enabled: bool, lua_claimed: bool,
+                            rcon_enabled: bool, command: [u8],
+                            mut expanded: [u8], mut echo: [u8]) -> ConsoleLinePlan {
+    let original_length = console_text_length(command)
+    if expanded.len() > 0 { expanded[0] = 0 }
+    if echo.len() > 0 { echo[0] = 0 }
+    if shell_style && console_repeat_wanted(command) {
+        let copied = console_history_entry(history, 0, mut expanded)
+        if copied < 0 {
+            console_copy_text(mut echo, command, original_length)
+            return ConsoleLinePlan {
+                route: MAIN_CONSOLE_ROUTE_REPEAT_MISSING,
+                pushed_history: false,
+                echoed_length: original_length.to_u32(), repeated: false,
+            }
+        }
+        let line = expanded[0..copied.to_u64()]
+        console_copy_text(mut echo, line, line.len())
+        console_history_push(mut history, line)
+        let route = console_route_line(line, shell_style, lua_claimed,
+            rcon_enabled)
+        return ConsoleLinePlan {
+            route: route, pushed_history: true,
+            echoed_length: copied.to_u32(), repeated: true,
+        }
+    }
+    if connect_enabled {
+        let parsed = console_connect_parse(command, mut expanded)
+        if parsed.matched {
+            if parsed.has_arguments {
+                console_copy_text(mut echo, b"connect ...", 11)
+            } else {
+                console_copy_text(mut echo, b"connect", 7)
+            }
+            return ConsoleLinePlan {
+                route: MAIN_CONSOLE_ROUTE_CONNECT,
+                pushed_history: false,
+                echoed_length: if parsed.has_arguments { 11 } else { 7 },
+                repeated: false,
+            }
+        }
+    }
+    let line = command[0..original_length]
+    console_history_push(mut history, line)
+    console_copy_text(mut echo, line, original_length)
+    ConsoleLinePlan {
+        route: console_route_line(line, shell_style, lua_claimed,
+            rcon_enabled),
+        pushed_history: true,
+        echoed_length: original_length.to_u32(),
+        repeated: false,
+    }
+}
+
+fn console_copy_text(mut out: [u8], text: [u8], length: u64) {
+    if out.len() == 0 { return }
+    let limit = out.len() - 1
+    let copied: u64 = 0
+    while copied < length && copied < limit {
+        out[copied] = text[copied]
+        copied += 1
+    }
+    out[copied] = 0
+}
+
+fn console_route_line(line: [u8], shell_style: bool, lua_claimed: bool,
+                      rcon_enabled: bool) -> u32 {
+    if lua_claimed { return MAIN_CONSOLE_ROUTE_LUA_CLAIMED }
+    if rcon_enabled && console_is_rcon_command(line) {
+        return MAIN_CONSOLE_ROUTE_RCON
+    }
+    if !shell_style { return MAIN_CONSOLE_ROUTE_EVALUATE }
+    let builtin = console_shell_builtin(line)
+    if builtin.kind == MAIN_CONSOLE_BUILTIN_CLEAR {
+        return MAIN_CONSOLE_ROUTE_SHELL_CLEAR
+    }
+    if builtin.kind == MAIN_CONSOLE_BUILTIN_HELP {
+        return MAIN_CONSOLE_ROUTE_SHELL_HELP
+    }
+    if console_shell_host_command(line) {
+        return MAIN_CONSOLE_ROUTE_HOST_PLAYER
+    }
+    MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE
+}
+
+// console_read_init_line over a caller-owned file image: returns one line
+// without its CR/LF (or lone CR), records a too-long line instead of
+// splitting it into two commands.
+pub fn console_read_init_line(data: [u8], position: u32,
+                              mut out: [u8]) -> ConsoleInitLine {
+    let at = position.to_u64()
+    if out.len() > 0 { out[0] = 0 }
+    if at >= data.len() {
+        return ConsoleInitLine {
+            status: MAIN_CONSOLE_INIT_STATUS_EOF, too_long: false,
+            length: 0, next_position: position,
+        }
+    }
+    let mut_length: u64 = 0
+    let too_long = false
+    let done = false
+    while at < data.len() && !done {
+        let c = data[at]
+        at += 1
+        if c == 10 || c == 13 {
+            if c == 13 && at < data.len() && data[at] == 10 {
+                at += 1
+            }
+            break
+        }
+        if mut_length + 1 < out.len() {
+            out[mut_length] = c
+            mut_length += 1
+        } else {
+            too_long = true
+        }
+    }
+    if out.len() > 0 { out[mut_length] = 0 }
+    ConsoleInitLine {
+        status: MAIN_CONSOLE_INIT_STATUS_LINE, too_long: too_long,
+        length: mut_length.to_u32(), next_position: at.to_u32(),
+    }
+}
+
+pub fn console_output_cut_length(length: u32) -> u32 {
+    if length > MAIN_CONSOLE_OUTPUT_MAX_LENGTH {
+        MAIN_CONSOLE_OUTPUT_MAX_LENGTH
+    } else {
+        length
+    }
+}
+
+pub fn console_warning_visible(command_running: bool, shows_serious: bool,
+                               shows_important: bool) -> bool {
+    if command_running { shows_serious } else { shows_important }
+}
+
+pub fn console_initialize(mut state: ConsoleState) {
+    state.result[0] = 0
+    state.result_length = 0
+    state.active = false
+    state.close_pending = false
+    state.completion_direction = 1
+}
+
+pub fn console_open(mut state: ConsoleState) -> bool {
+    if !state.active {
+        state.result[0] = 0
+        state.result_length = 0
+        state.active = true
+    }
+    state.active
+}
+
+pub fn console_close(mut state: ConsoleState) {
+    state.active = false
+}
+
+pub fn console_is_active(state: ConsoleState) -> bool {
+    state.active
+}
+
+pub fn console_clear_result(mut state: ConsoleState) {
+    state.result[0] = 0
+    state.result_length = 0
+}
+
+pub fn console_set_result(mut state: ConsoleState, text: [u8]) {
+    let length = console_text_length(text)
+    console_copy_text(mut state.result, text, length)
+    state.result_length = length.to_u16()
+}
+
+pub fn console_result(state: ConsoleState) -> [u8] {
+    state.result[0..state.result_length.to_u64()]
+}
+
+// console_input_update: while open, a gamepad B/Back marks close-pending
+// and closes on release (never on the press); controllers stay suppressed
+// for the whole time the console is open.
+pub fn console_input_update(mut state: ConsoleState, gamepad_present: bool,
+                            b_down: bool, back_down: bool) -> bool {
+    if !state.active {
+        state.close_pending = false
+        return false
+    }
+    if gamepad_present && (b_down || back_down) {
+        state.close_pending = true
+    } else if state.close_pending {
+        state.close_pending = false
+        console_close(mut state)
+    }
+    true
+}
+
+// One console key stroke while open. Return-field is submit when a command
+// is ready; the host runs console_plan_command and then console_clear_result.
+pub fn console_handle_key(mut state: ConsoleState,
+                          mut history: ConsoleHistory, key_code: i32,
+                          modifier_flags: u32) -> u32 {
+    if !state.active { return MAIN_CONSOLE_KEY_RESULT_NONE }
+    if key_code == MAIN_CONSOLE_KEY_BACKQUOTE ||
+        key_code == MAIN_CONSOLE_KEY_ESCAPE {
+        console_close(mut state)
+        return MAIN_CONSOLE_KEY_RESULT_CLOSE
+    }
+    if key_code == MAIN_CONSOLE_KEY_RETURN ||
+        key_code == MAIN_CONSOLE_KEY_KEYPAD_ENTER {
+        if state.result_length > 0 {
+            return MAIN_CONSOLE_KEY_RESULT_SUBMIT
+        }
+        console_close(mut state)
+        return MAIN_CONSOLE_KEY_RESULT_CLOSE
+    }
+    if key_code == MAIN_CONSOLE_KEY_TAB {
+        let shift = (modifier_flags & 1) != 0
+        state.completion_direction = console_completion_direction(shift)
+        return MAIN_CONSOLE_KEY_RESULT_COMPLETE
+    }
+    if key_code == MAIN_CONSOLE_KEY_UP_ARROW ||
+        key_code == MAIN_CONSOLE_KEY_DOWN_ARROW {
+        let direction = if key_code == MAIN_CONSOLE_KEY_UP_ARROW { 1 } else { -1 }
+        history.selected = console_history_step(
+            history, history.selected, direction)
+        if history.selected != MAIN_CONSOLE_NONE {
+            let out: [u8; 255] = [0; 255]
+            let copied = console_history_selected(
+                history, history.selected, mut out)
+            if copied >= 0 {
+                console_set_result(mut state, out[0..copied.to_u64()])
+            }
+        }
+        return MAIN_CONSOLE_KEY_RESULT_HISTORY
+    }
+    MAIN_CONSOLE_KEY_RESULT_NONE
+}
+
+
+// ---------- remaining console.c host-adapter policy ----------
+
+fn console_append_bytes(mut out: [u8], at: u64, bytes: [u8],
+                        length: u64) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < length && mut_at + 1 < out.len() {
+        out[mut_at] = bytes[index]
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn console_append_str(mut out: [u8], at: u64, text: str) -> u64 {
+    let mut_at = at
+    let index: u64 = 0
+    while index < text.len() && mut_at + 1 < out.len() {
+        out[mut_at] = text.byte(index)
+        mut_at += 1
+        index += 1
+    }
+    mut_at
+}
+
+fn console_finish(mut out: [u8], at: u64) -> u32 {
+    if out.len() > 0 && at < out.len() { out[at] = 0 }
+    at.to_u32()
+}
+
+pub fn console_initialize_for_new_map(mut state: ConsoleState) {
+    // console_initialize_for_new_map is a no-op in the reference.
+    let _ = state
+}
+
+pub fn console_dispose(mut state: ConsoleState) {
+    console_close(mut state)
+}
+
+// console_printf/console_warning cut formatted output at 255 bytes.
+pub fn console_formatted_length(length: u32) -> u32 {
+    console_output_cut_length(length)
+}
+
+// console_history_path: "<folder>/console_history.txt", empty without one.
+pub fn console_history_path(folder: [u8], mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let folder_length = console_text_length(folder)
+    if folder_length == 0 { return 0 }
+    let mut_at = console_append_bytes(mut out, 0, folder, folder_length)
+    mut_at = console_append_str(mut out, mut_at, "/console_history.txt")
+    console_finish(mut out, mut_at)
+}
+
+// console_history_save: oldest first, newline terminated, password-bearing
+// commands omitted. The host writes the returned text to console_history.txt.
+pub fn console_history_serialize(history: ConsoleHistory,
+                                 mut out: [u8]) -> u32 {
+    if out.len() == 0 { return 0 }
+    out[0] = 0
+    let mut_at: u64 = 0
+    let mut_age = history.count - 1
+    while mut_age >= 0 {
+        let entry: [u8; 255] = [0; 255]
+        let length = console_history_entry(history, mut_age, mut entry)
+        if length >= 0 {
+            let line = entry[0..length.to_u64()]
+            if !console_history_secret(line) {
+                mut_at = console_append_bytes(mut out, mut_at, line,
+                    length.to_u64())
+                if mut_at + 1 < out.len() {
+                    out[mut_at] = 10
+                    mut_at += 1
+                }
+            }
+        }
+        mut_age -= 1
+    }
+    console_finish(mut out, mut_at)
+}
+
+// console_history_load: lines from the saved history file, skipping empty
+// lines, resetting the selection to NONE.
+pub fn console_history_load_text(mut history: ConsoleHistory,
+                                 text: [u8]) -> u32 {
+    if text.len() == 0 { return 0 }
+    let mut_loaded: u32 = 0
+    let mut_position: u64 = 0
+    while mut_position < text.len() {
+        let line: [u8; 256] = [0; 256]
+        let mut_length: u64 = 0
+        let mut_done = false
+        while mut_position < text.len() && !mut_done {
+            let c = text[mut_position]
+            mut_position += 1
+            if c == 10 || c == 13 {
+                if c == 13 && mut_position < text.len() &&
+                    text[mut_position] == 10 {
+                    mut_position += 1
+                }
+                mut_done = true
+            } else if mut_length < 255 {
+                line[mut_length] = c
+                mut_length += 1
+            }
+        }
+        line[mut_length] = 0
+        if mut_length > 0 {
+            console_history_push_loaded(mut history, line[0..mut_length])
+            mut_loaded += 1
+        }
+    }
+    history.selected = MAIN_CONSOLE_NONE
+    mut_loaded
+}
+
+// console_shell_help's "help" listing: command names padded to the longest
+// plus two, `per_line` per output line.
+@derive(Copy)
+pub struct ConsoleHelpLayout {
+    count: u32,
+    width: u32,
+    per_line: u32,
+    length: u32,
+}
+
+pub fn console_shell_help_layout(items_data: [u8], starts: [u32],
+                                 lengths: [u32], count: u32,
+                                 columns: i32, mut out: [u8])
+                                 -> ConsoleHelpLayout {
+    let invalid = ConsoleHelpLayout {
+        count: 0, width: 0, per_line: 1, length: 0,
+    }
+    if count == 0 || starts.len() < count.to_u64() ||
+        lengths.len() < count.to_u64() {
+        return invalid
+    }
+    let mut_width: u32 = 0
+    let index: u32 = 0
+    while index < count {
+        let length = lengths[index.to_u64()]
+        if length > mut_width { mut_width = length }
+        index += 1
+    }
+    mut_width += 2
+    let safe_columns = if columns > 0 { columns } else { 0 }
+    let mut_per_line = safe_columns.to_u32() / mut_width
+    if mut_per_line < 1 { mut_per_line = 1 }
+    if out.len() == 0 {
+        return ConsoleHelpLayout {
+            count: count, width: mut_width, per_line: mut_per_line,
+            length: 0,
+        }
+    }
+    out[0] = 0
+    let mut_at: u64 = 0
+    let mut_on_line: u32 = 0
+    let mut_index: u32 = 0
+    while mut_index < count {
+        let start = starts[mut_index.to_u64()].to_u64()
+        let length = lengths[mut_index.to_u64()].to_u64()
+        if start + length > items_data.len() {
+            return ConsoleHelpLayout {
+                count: count, width: mut_width, per_line: mut_per_line,
+                length: mut_at.to_u32(),
+            }
+        }
+        if mut_at + 1 < out.len() {
+            mut_at = console_append_bytes(mut out, mut_at,
+                items_data[start..start + length], length)
+        }
+        let mut_pad = length.to_u32()
+        while mut_pad < mut_width && mut_at + 1 < out.len() {
+            out[mut_at] = 32
+            mut_at += 1
+            mut_pad += 1
+        }
+        mut_on_line += 1
+        if mut_on_line == mut_per_line && mut_index + 1 < count {
+            if mut_at + 1 < out.len() {
+                out[mut_at] = 10
+                mut_at += 1
+            }
+            mut_on_line = 0
+        }
+        mut_index += 1
+    }
+    let length = console_finish(mut out, mut_at)
+    ConsoleHelpLayout {
+        count: count, width: mut_width, per_line: mut_per_line,
+        length: length,
+    }
+}
+
+// console_complete's replacement of the token with the shared prefix, and
+// whether to list candidates instead of extending.
+pub fn console_complete_replacement_length(common_last: i32) -> u32 {
+    if common_last < 0 { 0 } else { (common_last + 1).to_u32() }
+}
+
+pub fn console_complete_should_show(listed: bool, token_length: u64,
+                                    common_last: i32) -> bool {
+    listed && token_length >= console_complete_replacement_length(
+        common_last).to_u64()
+}
+
+// console_complete's token copy with the buffer's room and new cursor.
+pub fn console_complete_apply_token(mut result: [u8], token_start: u64,
+                                    next: [u8]) -> u64 {
+    if result.len() == 0 || token_start >= result.len() {
+        return token_start
+    }
+    let room = result.len() - 1 - token_start
+    let length = console_text_length(next)
+    let count = if length < room { length } else { room }
+    let index: u64 = 0
+    while index < count {
+        result[token_start + index] = next[index]
+        index += 1
+    }
+    result[token_start + count] = 0
+    token_start + count
+}
+
+// console_update's open path: when closed and backquote is held, the host
+// opens the console (loading persistent history first).
+pub fn console_update_requests_open(state: ConsoleState,
+                                   backquote_down: bool) -> bool {
+    !state.active && backquote_down
+}
+
+// console_startup/console_execute_initial_commands' line plan: lines split
+// from the file are truncated at the first tab, `too_long` lines dropped,
+// and empty commands skipped by the host.
+pub fn console_initial_command_line(line: [u8], too_long: bool,
+                                    mut out: [u8]) -> bool {
+    if too_long || out.len() == 0 { return false }
+    out[0] = 0
+    let length = console_text_length(line)
+    let mut_at: u64 = 0
+    while mut_at < length && mut_at + 1 < out.len() &&
+        line[mut_at] != 9 && line[mut_at] != 0 {
+        out[mut_at] = line[mut_at]
+        mut_at += 1
+    }
+    console_finish(mut out, mut_at)
+    true
+}
+
+test "console history ring push entry and wrap" {
+    let history = console_history_new()
+    let out: [u8; 255] = [0; 255]
+    assert console_history_entry(history, 0, mut out) == -1
+    assert console_history_push(mut history, b"first") == 0
+    assert console_history_push(mut history, b"second") == 1
+    assert history.count == 2 && history.newest == 1
+    assert console_history_entry(history, 0, mut out) == 6
+    assert out[0] == 115 && out[1] == 101 && out[5] == 100
+    assert console_history_entry(history, 1, mut out) == 5
+    assert out[0] == 102 && out[4] == 116
+    assert console_history_entry(history, 2, mut out) == -1
+    let long: [u8; 300] = [65; 300]
+    let long_length: u32 = 254
+    console_history_push(mut history, long)
+    assert console_history_entry(history, 0, mut out) == long_length.to_i32()
+    assert out[long_length.to_u64()] == 0
+    let wrapped = console_history_new()
+    let i: u32 = 0
+    while i < 70 {
+        console_history_push(mut wrapped, b"x")
+        i += 1
+    }
+    assert wrapped.count == 64 && wrapped.newest == 5
+    assert console_history_entry(wrapped, 63, mut out) == 1
+    assert console_history_entry(wrapped, 64, mut out) == -1
+}
+
+test "console history selection moves and clamps" {
+    let history = console_history_new()
+    assert console_history_step(history, MAIN_CONSOLE_NONE, 1) == MAIN_CONSOLE_NONE
+    console_history_push(mut history, b"one")
+    console_history_push(mut history, b"two")
+    console_history_push(mut history, b"three")
+    let selected = console_history_step(history, MAIN_CONSOLE_NONE, 1)
+    assert selected == 0
+    assert console_history_step(history, selected, 1) == 1
+    assert console_history_step(history, 1, 1) == 2
+    assert console_history_step(history, 2, 1) == 2
+    assert console_history_step(history, 2, -1) == 1
+    let restored: [u8; 255] = [0; 255]
+    assert console_history_selected(history, 2, mut restored) == 3
+    assert restored[0] == 111 && restored[2] == 101
+}
+
+test "console secret and host command classification" {
+    assert console_history_secret(b"rcon secret cmd")
+    assert console_history_secret(b" (sv_password hello")
+    assert console_history_secret(b"\tSV_RCON_PASSWORD x")
+    assert !console_history_secret(b"rconx")
+    assert !console_history_secret(b"say rcon")
+    assert console_history_command_is_name(b"rvcon", "rcon") == false
+    assert console_shell_host_command(b"ban player one")
+    assert console_shell_host_command(b" (kick someone")
+    assert console_shell_host_command(b"bringto")
+    assert console_shell_host_command(b"profile_reset_campaign 2")
+    assert !console_shell_host_command(b"banana")
+    assert !console_shell_host_command(b"kick\tplayer")
+}
+
+test "console completion token and common prefix" {
+    assert console_get_text_to_autocomplete_offset(b"game_speed 2") == 11
+    assert console_get_text_to_autocomplete_offset(b"say \"hello") == 5
+    assert console_get_text_to_autocomplete_offset(b"(game_speed") == 1
+    assert console_get_text_to_autocomplete_offset(b"plain") == 0
+    assert console_completion_direction(true) == -1
+    assert console_completion_direction(false) == 1
+    let first = b"alpha"
+    assert console_complete_similar_prefix(32767, first, first) == 4
+    assert console_complete_similar_prefix(4, b"alpine", first) == 2
+    assert console_complete_similar_prefix(2, b"beta", first) == -1
+    assert console_complete_similar_prefix(2, b"alp", first) == 2
+    let items = b"alphaalpinealps"
+    let starts: [u32; 3] = [0, 5, 11]
+    let lengths: [u32; 3] = [5, 6, 4]
+    assert console_complete_common_prefix_length(items, starts, lengths, 3) == 2
+    assert console_complete_per_line(80, 10) == 8
+    assert console_complete_per_line(5, 10) == 1
+    assert console_complete_listed(2, true) && !console_complete_listed(1, true)
+    assert console_complete_second_column(17) &&
+        !console_complete_second_column(16)
+}
+
+test "console command plan routes repeat connect and shell builtins" {
+    let history = console_history_new()
+    let expanded: [u8; 256] = [0; 256]
+    let echo: [u8; 256] = [0; 256]
+    let missing = console_plan_command(mut history, true, true, false,
+        false, b"!!", mut expanded, mut echo)
+    assert missing.route == MAIN_CONSOLE_ROUTE_REPEAT_MISSING
+    assert !missing.pushed_history && echo[0] == 33 && echo[1] == 33
+    assert history.count == 0
+
+    let evaluate = console_plan_command(mut history, false, true, false,
+        false, b"game_speed 2", mut expanded, mut echo)
+    assert evaluate.route == MAIN_CONSOLE_ROUTE_EVALUATE
+    assert evaluate.pushed_history && echo[0] == 103
+    assert history.count == 1
+
+    let repeat = console_plan_command(mut history, true, true, false,
+        false, b"  !!", mut expanded, mut echo)
+    assert repeat.route == MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE
+    assert repeat.repeated && repeat.pushed_history
+    assert expanded[0] == 103 && echo[0] == 103
+    assert history.count == 2
+
+    let clear = console_plan_command(mut history, true, true, false, false,
+        b"clear", mut expanded, mut echo)
+    assert clear.route == MAIN_CONSOLE_ROUTE_SHELL_CLEAR
+    let help = console_plan_command(mut history, true, true, false, false,
+        b"help game_speed", mut expanded, mut echo)
+    assert help.route == MAIN_CONSOLE_ROUTE_SHELL_HELP
+    let builtin = console_shell_builtin(b"  help game_speed")
+    assert builtin.kind == MAIN_CONSOLE_BUILTIN_HELP &&
+        builtin.topic_offset == 6
+    let host = console_plan_command(mut history, true, true, false, false,
+        b"ban bob", mut expanded, mut echo)
+    assert host.route == MAIN_CONSOLE_ROUTE_HOST_PLAYER
+    let shell = console_plan_command(mut history, true, true, false, false,
+        b"sv_say hi", mut expanded, mut echo)
+    assert shell.route == MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE
+    let rcon = console_plan_command(mut history, true, true, false, true,
+        b"rcon pass cmd", mut expanded, mut echo)
+    assert rcon.route == MAIN_CONSOLE_ROUTE_RCON
+    let lua = console_plan_command(mut history, true, true, true, false,
+        b"hello", mut expanded, mut echo)
+    assert lua.route == MAIN_CONSOLE_ROUTE_LUA_CLAIMED
+}
+
+test "console connect parsing trims address arguments" {
+    let out: [u8; 64] = [0; 64]
+    let parsed = console_connect_parse(b"connect 1.2.3.4:1170", mut out)
+    assert parsed.matched && parsed.has_arguments && parsed.length == 13
+    assert out[0] == 32 && out[1] == 49 && out[12] == 48
+    let bare = console_connect_parse(b"connect", mut out)
+    assert bare.matched && !bare.has_arguments && bare.length == 0
+    let trailing = console_connect_parse(b"connect)", mut out)
+    assert !trailing.matched
+    let wrong = console_connect_parse(b"connectx 1", mut out)
+    assert !wrong.matched
+    assert console_is_rcon_command(b"rcon a b")
+    assert console_rcon_arguments_offset(b" (rcon a") == 6
+    assert !console_is_rcon_command(b"rconx")
+}
+
+test "console init lines split crlf lf and report too long" {
+    let data = b"map_name ui\r\n\tgame_speed 2\nextra\rlast"
+    let out: [u8; 16] = [0; 16]
+    let first = console_read_init_line(data, 0, mut out)
+    assert first.status == MAIN_CONSOLE_INIT_STATUS_LINE
+    assert first.length == 11 && out[0] == 109 && out[10] == 105
+    assert first.next_position == 13
+    let second = console_read_init_line(data, first.next_position, mut out)
+    assert second.length == 13 && out[0] == 9 && out[1] == 103
+    let command = console_init_command_text(out[0..second.length.to_u64()])
+    assert command.len() == 0
+    let third = console_read_init_line(data, second.next_position, mut out)
+    assert third.length == 5 && third.too_long == false
+    let fourth = console_read_init_line(data, third.next_position, mut out)
+    assert fourth.length == 4 && fourth.next_position == data.len().to_u32()
+    let eof = console_read_init_line(data, fourth.next_position, mut out)
+    assert eof.status == MAIN_CONSOLE_INIT_STATUS_EOF
+    let tiny: [u8; 5] = [0; 5]
+    let overflow = console_read_init_line(b"abcdefgh\nnext", 0, mut tiny)
+    assert overflow.too_long && overflow.length == 4
+    assert overflow.next_position == 9
+}
+
+test "console open keys and controller input policy" {
+    let state = console_state_new()
+    let history = console_history_new()
+    console_initialize(mut state)
+    assert !console_is_active(state)
+    assert console_open(mut state)
+    assert console_open(mut state)
+    console_set_result(mut state, b"game_speed 2")
+    assert console_result(state).len() == 12
+    assert console_handle_key(mut state, mut history,
+        MAIN_CONSOLE_KEY_TAB, 1) == MAIN_CONSOLE_KEY_RESULT_COMPLETE
+    assert state.completion_direction == -1
+    assert console_handle_key(mut state, mut history,
+        MAIN_CONSOLE_KEY_TAB, 0) == MAIN_CONSOLE_KEY_RESULT_COMPLETE
+    assert state.completion_direction == 1
+    assert console_handle_key(mut state, mut history,
+        MAIN_CONSOLE_KEY_RETURN, 0) == MAIN_CONSOLE_KEY_RESULT_SUBMIT
+    assert console_result(state).len() == 12
+    console_clear_result(mut state)
+    assert console_result(state).len() == 0
+    assert console_handle_key(mut state, mut history,
+        MAIN_CONSOLE_KEY_RETURN, 0) == MAIN_CONSOLE_KEY_RESULT_CLOSE
+    assert !console_is_active(state)
+    assert console_open(mut state)
+    assert console_handle_key(mut state, mut history,
+        MAIN_CONSOLE_KEY_ESCAPE, 0) == MAIN_CONSOLE_KEY_RESULT_CLOSE
+    assert !console_is_active(state)
+
+    // Controller B closes on release, never on the press, and suppresses.
+    assert console_open(mut state)
+    assert console_input_update(mut state, false, true, false)
+    assert state.active && !state.close_pending
+    assert console_input_update(mut state, true, true, false)
+    assert state.active && state.close_pending
+    assert console_input_update(mut state, true, false, false)
+    assert !state.active && !state.close_pending
+    assert !console_input_update(mut state, true, true, false)
+}
+
+test "console output cut and warning visibility" {
+    assert console_output_cut_length(10) == 10
+    assert console_output_cut_length(300) == MAIN_CONSOLE_OUTPUT_MAX_LENGTH
+    assert console_warning_visible(true, true, false)
+    assert !console_warning_visible(true, false, true)
+    assert console_warning_visible(false, false, true)
+    assert console_startup_init_path(false) == "d:\\init.txt"
+    assert console_startup_init_path(true) == "editor_d:\\init.txt"
+    assert console_prompt() == "halo( "
+}
+
+test "console history persistence and update policy" {
+    let history = console_history_new()
+    console_history_push(mut history, b"first")
+    console_history_push(mut history, b"rcon secret cmd")
+    console_history_push(mut history, b"sv_password hidden")
+    console_history_push(mut history, b"last")
+    let saved: [u8; 1024] = [0; 1024]
+    let saved_length = console_history_serialize(history, mut saved)
+    assert saved_length > 0
+    assert saved[0] == 102 && saved_length < 20
+    assert !console_history_results_contain(saved, saved_length, "rcon")
+    assert !console_history_results_contain(saved, saved_length, "hidden")
+    assert console_history_results_contain(saved, saved_length, "first")
+    assert console_history_results_contain(saved, saved_length, "last")
+
+    let loaded = console_history_new()
+    let count = console_history_load_text(mut loaded, saved[0..saved_length])
+    assert count == 2 && loaded.count == 2
+    let entry: [u8; 255] = [0; 255]
+    assert console_history_entry(loaded, 0, mut entry) == 4
+    assert entry[0] == 108 && entry[3] == 116
+    assert console_history_entry(loaded, 1, mut entry) == 5
+    assert entry[0] == 102 && loaded.selected == MAIN_CONSOLE_NONE
+    let more = console_history_load_text(mut loaded,
+        b"one\r\ntwo\n\nthree")
+    assert more == 3 && loaded.count == 5
+
+    let path: [u8; 128] = [0; 128]
+    assert console_history_path(b"save/private", mut path) == 32
+    assert path[0] == 115 && path[12] == 47 && path[13] == 99
+    let empty: [u8; 8] = [0; 8]
+    assert console_history_path(b"", mut empty) == 0 && empty[0] == 0
+    let state = console_state_new()
+    assert console_update_requests_open(state, true)
+    assert !console_update_requests_open(state, false)
+    console_open(mut state)
+    assert !console_update_requests_open(state, true)
+    console_dispose(mut state)
+    assert !state.active
+    console_initialize_for_new_map(mut state)
+    assert console_formatted_length(300) == MAIN_CONSOLE_OUTPUT_MAX_LENGTH
+    let command: [u8; 200] = [0; 200]
+    assert console_initial_command_line(b"game_speed\t2", false,
+        mut command)
+    assert command[0] == 103 && command[9] == 100 && command[10] == 0
+    assert !console_initial_command_line(b"x", true, mut command)
+}
+
+fn console_history_results_contain(data: [u8], length: u32,
+                                   part: str) -> bool {
+    if part.len() == 0 { return true }
+    if part.len() > length.to_u64() { return false }
+    let mut_index: u64 = 0
+    while mut_index + part.len() <= length.to_u64() {
+        let mut_offset: u64 = 0
+        while mut_offset < part.len() {
+            if data[mut_index + mut_offset] != part.byte(mut_offset) {
+                break
+            }
+            mut_offset += 1
+        }
+        if mut_offset == part.len() { return true }
+        mut_index += 1
+    }
+    false
+}
+
+test "console shell help layout and completion replacement" {
+    let items = b"a_long_namebb_shortcs"
+    let starts: [u32; 3] = [0, 11, 18]
+    let lengths: [u32; 3] = [11, 7, 1]
+    let out: [u8; 128] = [0; 128]
+    let layout = console_shell_help_layout(items, starts, lengths, 3, 40,
+        mut out)
+    assert layout.count == 3 && layout.width == 13 && layout.per_line == 3
+    assert layout.length > 0
+    assert out[0] == 97 && out[11] == 32 && out[12] == 32 &&
+        out[13] == 98
+    let narrow = console_shell_help_layout(items, starts, lengths, 3, 15,
+        mut out)
+    assert narrow.per_line == 1
+    assert out[13] == 10
+    let empty_layout = console_shell_help_layout(items, starts, lengths, 0,
+        40, mut out)
+    assert empty_layout.count == 0
+    assert console_complete_replacement_length(-1) == 0
+    assert console_complete_replacement_length(2) == 3
+    assert console_complete_should_show(true, 3, 2)
+    assert !console_complete_should_show(false, 3, 2)
+    assert !console_complete_should_show(true, 2, 2)
+    let result: [u8; 32] = [0; 32]
+    let length = console_complete_apply_token(mut result, 4, b"hello")
+    assert length == 9 && result[4] == 104 && result[8] == 111 &&
+        result[9] == 0
+    let cursor = console_complete_apply_token(mut result, 30,
+        b"toolongfortheroom")
+    assert cursor == 31 && result[31] == 0
+}

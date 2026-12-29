@@ -1,6 +1,6 @@
 /* A model with a forward parent reference and a graph with one clip. */
-#include "../../games/halo_chupa/model_catalog.h"
-#include "../../games/halo/assets/media/v5/banks.h"
+#include "../../port/linux/game/chupa/model_catalog.h"
+#include "../../port/linux/game/v5/banks.h"
 #include <assert.h>
 
 int main(void)

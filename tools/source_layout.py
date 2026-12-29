@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ENGINE_ROOT = Path("engine")
-HALO_ROOT = Path("games/halo")
+HALO_ROOT = Path("source")
 LEGACY_ROOT = Path("source")
 HALO_COMPAT_ROOT = HALO_ROOT / "compatibility"
 HALO_ARK_ROOT = HALO_COMPAT_ROOT / "ark"

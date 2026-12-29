@@ -1,5 +1,0 @@
-namespace chupa.halo
-
-// Empty by source construction: games/halo/multiplayer/game_engine_defend.c
-// contains no symbols. Defence game-engine callbacks remain unimplemented in
-// the reference and are therefore not invented here.

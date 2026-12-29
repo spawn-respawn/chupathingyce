@@ -1,0 +1,648 @@
+namespace chupa.halo
+
+// Vehicle type and flight/ground policy (port of
+// source/units/vehicles.c). Object/datum storage, physics
+// updates, markers and effects remain adapter boundaries.
+
+pub const VEHICLE_TYPE_HUMAN_TANK: i16 = 0
+pub const VEHICLE_TYPE_HUMAN_JEEP: i16 = 1
+pub const VEHICLE_TYPE_HUMAN_BOAT: i16 = 2
+pub const VEHICLE_TYPE_HUMAN_PLANE: i16 = 3
+pub const VEHICLE_TYPE_ALIEN_SCOUT: i16 = 4
+pub const VEHICLE_TYPE_ALIEN_FIGHTER: i16 = 5
+pub const VEHICLE_TYPE_TURRET: i16 = 6
+pub const VEHICLE_TYPE_COUNT: i16 = 7
+
+pub const VEHICLE_FLAG_BLURRED: u32 = 1
+pub const VEHICLE_FLAG_HOVERING: u32 = 2
+pub const VEHICLE_FLAG_CONTROL_CROUCH: u32 = 4
+pub const VEHICLE_FLAG_CONTROL_JUMP: u32 = 8
+pub const VEHICLE_FLAG_UPENDING: u32 = 16
+pub const VEHICLE_DEFINITION_CAUSES_COLLISION_DAMAGE: u32 = 128
+
+pub const VEHICLE_ANGULAR_ACCELERATION: f32 = 0.0139626344
+pub const VEHICLE_STOP_DAMPING: f32 = 0.835
+pub const VEHICLE_TICKS_PER_SECOND: f32 = 30.0
+
+@repr(C) @derive(Copy)
+pub struct VehicleAirborneState {
+    airborne_ticks: i16,
+    on_ground_ticks: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleStopStep {
+    velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+    stop_time: i16,
+    stopped: bool,
+}
+
+pub fn vehicle_supports_bot_driver(vehicle_type: i16) -> bool {
+    vehicle_type == VEHICLE_TYPE_HUMAN_TANK ||
+        vehicle_type == VEHICLE_TYPE_HUMAN_JEEP ||
+        vehicle_type == VEHICLE_TYPE_ALIEN_SCOUT
+}
+
+pub fn vehicle_is_fixed_turret(vehicle_type: i16) -> bool {
+    vehicle_type == VEHICLE_TYPE_TURRET
+}
+
+pub fn vehicle_causes_collision_damage(definition_flags: u32) -> bool {
+    (definition_flags & VEHICLE_DEFINITION_CAUSES_COLLISION_DAMAGE) != 0
+}
+
+pub fn vehicle_is_flipped(up_k: f32) -> bool {
+    up_k < 0.2
+}
+
+pub fn vehicle_is_hovering(flags: u32) -> bool {
+    (flags & VEHICLE_FLAG_HOVERING) != 0
+}
+
+pub fn vehicle_hover_set(flags: u32, hover: bool) -> u32 {
+    if hover { flags | VEHICLE_FLAG_HOVERING }
+    else { flags & (0xffffffffu32 ^ VEHICLE_FLAG_HOVERING) }
+}
+
+// compute_acceleration: gravity-aligned vector toward b, limited to a
+// speed depending on how aligned a is with the desired direction.
+pub fn vehicle_compute_acceleration(a: CameraVector3, b: CameraVector3,
+                                    maximum: f32, minimum: f32,
+                                    gravity: f32) -> CameraVector3 {
+    let result = CameraVector3 {
+        i: a.i - b.i, j: a.j - b.j, k: a.k - b.k + gravity,
+    }
+    let a_squared = cam_vec_magnitude_squared(a)
+    let result_squared = cam_vec_magnitude_squared(result)
+    let dot = cam_vec_dot(a, result)
+    let mut_max = maximum
+    if dot > 0.0001 && a_squared > 0.0 && result_squared > 0.0 {
+        mut_max = (maximum - minimum) *
+            ((dot * dot / result_squared) / a_squared) + minimum
+    } else {
+        mut_max = minimum
+    }
+    let magnitude = cam_vec_magnitude(result)
+    if magnitude > mut_max && mut_max > 0.0 {
+        cam_vec_scale(result, mut_max / magnitude)
+    } else { result }
+}
+
+// compute_airborne_ticks: flag bit 0x1 grounds and counts on-ground ticks;
+// flag bit 0x4 resets airborne without counting as ground. Otherwise the
+// vehicle is airborne and on_ground_ticks resets.
+pub fn vehicle_airborne_ticks_update(state: VehicleAirborneState,
+                                     mass_point_flags: [u8])
+    -> VehicleAirborneState {
+    let result = VehicleAirborneState {
+        airborne_ticks: state.airborne_ticks,
+        on_ground_ticks: state.on_ground_ticks,
+    }
+    if result.airborne_ticks < 255 { result.airborne_ticks += 1 }
+    let index: u64 = 0
+    while index < mass_point_flags.len() {
+        let flags = mass_point_flags[index].to_u32()
+        if (flags & 1) != 0 {
+            result.airborne_ticks = 0
+            if result.on_ground_ticks < 255 { result.on_ground_ticks += 1 }
+            return result
+        }
+        if (flags & 4) != 0 {
+            result.airborne_ticks = 0
+        }
+        index += 1
+    }
+    result.on_ground_ticks = 0
+    result
+}
+
+// slowly_stop_vehicle velocity damping: stop_time counts down; when it
+// reaches zero both velocities are zeroed.
+pub fn vehicle_stop_step(velocity: CameraVector3,
+                         angular_velocity: CameraVector3,
+                         stop_time: i16) -> VehicleStopStep {
+    let result = VehicleStopStep {
+        velocity: cam_vec_scale(velocity, VEHICLE_STOP_DAMPING),
+        angular_velocity: cam_vec_scale(angular_velocity, VEHICLE_STOP_DAMPING),
+        stop_time: stop_time - 1,
+        stopped: false,
+    }
+    if result.stop_time == 0 {
+        result.velocity = cam_zero_vector()
+        result.angular_velocity = cam_zero_vector()
+        result.stopped = true
+    }
+    result
+}
+
+// vehicle_mass_points_fit validates only counts; the caller reports the tag
+// error when false.
+pub fn vehicle_mass_points_fit(mass_point_count: i32,
+                               powered_mass_point_count: i32,
+                               maximum_mass_point_count: i32,
+                               maximum_powered_mass_point_count: i32) -> bool {
+    mass_point_count >= 0 &&
+        mass_point_count <= maximum_mass_point_count &&
+        powered_mass_point_count >= 0 &&
+        powered_mass_point_count <= maximum_powered_mass_point_count
+}
+
+pub const VEHICLE_FUNCTION_NONE: i16 = 0
+pub const VEHICLE_FUNCTION_SPEED_ABSOLUTE: i16 = 1
+pub const VEHICLE_FUNCTION_SPEED_FORWARD: i16 = 2
+pub const VEHICLE_FUNCTION_SPEED_REVERSE: i16 = 3
+pub const VEHICLE_FUNCTION_SLIDE_ABSOLUTE: i16 = 4
+pub const VEHICLE_FUNCTION_SLIDE_LEFT: i16 = 5
+pub const VEHICLE_FUNCTION_SLIDE_RIGHT: i16 = 6
+pub const VEHICLE_FUNCTION_SPEED_OR_SLIDE: i16 = 7
+pub const VEHICLE_FUNCTION_TURN_ABSOLUTE: i16 = 8
+pub const VEHICLE_FUNCTION_TURN_LEFT: i16 = 9
+pub const VEHICLE_FUNCTION_TURN_RIGHT: i16 = 10
+pub const VEHICLE_FUNCTION_FLAG2: i16 = 11
+pub const VEHICLE_FUNCTION_FLAG3: i16 = 12
+pub const VEHICLE_FUNCTION_VELOCITY_ABSOLUTE: i16 = 14
+pub const VEHICLE_FUNCTION_VELOCITY_MOVING: i16 = 15
+pub const VEHICLE_FUNCTION_VELOCITY_SLIDING: i16 = 16
+pub const VEHICLE_FUNCTION_VELOCITY_FORWARD: i16 = 17
+pub const VEHICLE_FUNCTION_VELOCITY_UP: i16 = 18
+pub const VEHICLE_FUNCTION_SPEED_MINUS_TURN: i16 = 22
+pub const VEHICLE_FUNCTION_SPEED_PLUS_TURN: i16 = 23
+pub const VEHICLE_FUNCTION_SIDESLIP: i16 = 32
+pub const VEHICLE_FUNCTION_THRUST: i16 = 34
+pub const VEHICLE_FUNCTION_HOVER: i16 = 33
+pub const VEHICLE_FUNCTION_SPEED_BLEND: i16 = 35
+pub const VEHICLE_FUNCTION_BOOST: i16 = 36
+pub const VEHICLE_OBJECT_FLAG_SLIDING: u32 = 1
+pub const VEHICLE_OBJECT_FLAG_MOVING_MASK: u32 = (1 << 2) | (1 << 3) | (1 << 4)
+
+@repr(C) @derive(Copy)
+pub struct VehicleFunctionContext {
+    speed: f32,
+    slide: f32,
+    turn: f32,
+    flags: u32,
+    object_flags: u32,
+    forward_speed_max: f32,
+    reverse_speed_max: f32,
+    left_slide_max: f32,
+    right_slide_max: f32,
+    left_turn_max: f32,
+    right_turn_max: f32,
+    translational_velocity: CameraVector3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    left_tread: f32,
+    right_tread: f32,
+    wheel: f32,
+    airborne_ticks: i16,
+    hover: f32,
+    thrust: f32,
+    wheel_circumference: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleMovingProximity {
+    moving: bool,
+    nearest_distance_squared: f32,
+}
+
+pub fn vehicle_place_policy(scenario_at_rest: bool, scenario_accelerates: bool,
+                            object_flags: u32, item_flags: u32,
+                            z: f32) -> (u32, u32, f32) {
+    let mut_object = object_flags | (if scenario_at_rest { 1 << 5 } else { 0 })
+        | (1 << 17)
+    let mut_item = item_flags |
+        (if !scenario_accelerates { 32 } else { 0 })
+    let new_z = z
+    let _ = new_z
+    (mut_object, mut_item, z)
+}
+
+pub fn vehicle_build_update_policy(has_parent: bool, body_exists: bool)
+    -> bool {
+    has_parent && body_exists
+}
+
+pub fn vehicle_parse_update_policy(has_parent: bool, body_exists: bool)
+    -> bool {
+    has_parent && body_exists
+}
+
+// vehicle_hover toggling: hovering flag and reset of the physics hover state
+// when turned off.
+pub fn vehicle_hover_policy(flags: u32, hover: bool) -> (u32, f32) {
+    if hover { (flags | VEHICLE_FLAG_HOVERING, 0.0) }
+    else { (flags & (0xffffffffu32 ^ VEHICLE_FLAG_HOVERING), 0.0) }
+}
+
+// vehicle_stuck: average the stuck mass-point positions in local space,
+// transform to world, and return normalized offset from the vehicle origin.
+pub fn vehicle_stuck_direction(stuck_flags: u32, local_positions: [CameraPoint3],
+                               world_positions: [CameraPoint3],
+                               origin: CameraPoint3) -> (bool, CameraVector3) {
+    let mut_count: i32 = 0
+    let mut_center = cam_zero_point()
+    let i: u64 = 0
+    while i < local_positions.len() && i < world_positions.len() {
+        if (stuck_flags & (1u32 << i.to_u32())) != 0 {
+            mut_center.x += world_positions[i].x
+            mut_center.y += world_positions[i].y
+            mut_center.z += world_positions[i].z
+            mut_count += 1
+        }
+        i += 1
+    }
+    if mut_count == 0 { return (false, cam_zero_vector()) }
+    let scale = 1.0 / mut_count.to_f32()
+    mut_center.x *= scale
+    mut_center.y *= scale
+    mut_center.z *= scale
+    let (direction, magnitude) = cam_vec_normalize(
+        cam_vector_from_points3d(origin, mut_center))
+    (magnitude != 0.0, direction)
+}
+
+// vehicle_export_function_values: one exported value for a mode.
+pub fn vehicle_function_value(mode: i16, ctx: VehicleFunctionContext) -> f32 {
+    if mode == VEHICLE_FUNCTION_NONE { return 0.0 }
+    let forward_speed = std.f32.abs(ctx.forward_speed_max)
+    let reverse_speed = std.f32.abs(ctx.reverse_speed_max)
+    let maximum_speed = cam_max(forward_speed, reverse_speed)
+    let left_slide = std.f32.abs(ctx.left_slide_max)
+    let right_slide = std.f32.abs(ctx.right_slide_max)
+    let maximum_slide = cam_max(left_slide, right_slide)
+    let left_turn = std.f32.abs(ctx.left_turn_max)
+    let right_turn = std.f32.abs(ctx.right_turn_max)
+    let maximum_turn = cam_max(left_turn, right_turn)
+    let speed_mag = cam_vec_magnitude(ctx.translational_velocity)
+    let mut_result = 0.0
+    if mode == VEHICLE_FUNCTION_SPEED_ABSOLUTE ||
+        mode == VEHICLE_FUNCTION_SPEED_FORWARD ||
+        mode == VEHICLE_FUNCTION_SPEED_REVERSE {
+        if maximum_speed != 0.0 {
+            if mode == VEHICLE_FUNCTION_SPEED_FORWARD {
+                mut_result = if ctx.speed < 0.0 { 0.0 }
+                    else if forward_speed != 0.0 { ctx.speed / forward_speed }
+                    else { 0.0 }
+            } else if mode == VEHICLE_FUNCTION_SPEED_REVERSE {
+                mut_result = if ctx.speed > 0.0 { 0.0 }
+                    else if reverse_speed != 0.0 {
+                        std.f32.abs(ctx.speed) / reverse_speed
+                    } else { 0.0 }
+            } else {
+                mut_result = std.f32.abs(ctx.speed) / maximum_speed
+            }
+        }
+    } else if mode == VEHICLE_FUNCTION_SLIDE_ABSOLUTE {
+        if maximum_slide != 0.0 {
+            mut_result = std.f32.abs(ctx.slide) / maximum_slide
+        }
+    } else if mode == VEHICLE_FUNCTION_SLIDE_LEFT {
+        if left_slide != 0.0 {
+            mut_result = std.f32.abs(ctx.slide) / left_slide
+        }
+    } else if mode == VEHICLE_FUNCTION_SLIDE_RIGHT {
+        if right_slide != 0.0 {
+            mut_result = std.f32.abs(ctx.slide) / right_slide
+        }
+    } else if mode == VEHICLE_FUNCTION_SPEED_OR_SLIDE {
+        let speed_f = if maximum_speed != 0.0 {
+            std.f32.abs(ctx.speed) / maximum_speed
+        } else { 0.0 }
+        let slide_f = if maximum_slide != 0.0 {
+            std.f32.abs(ctx.slide) / maximum_slide
+        } else { 0.0 }
+        mut_result = cam_max(speed_f, slide_f)
+    } else if mode == VEHICLE_FUNCTION_TURN_ABSOLUTE ||
+        mode == VEHICLE_FUNCTION_TURN_LEFT ||
+        mode == VEHICLE_FUNCTION_TURN_RIGHT {
+        if mode == VEHICLE_FUNCTION_TURN_LEFT {
+            if left_turn != 0.0 {
+                mut_result = std.f32.abs(ctx.turn) / left_turn
+            }
+        } else if mode == VEHICLE_FUNCTION_TURN_RIGHT {
+            if right_turn != 0.0 {
+                mut_result = std.f32.abs(ctx.turn) / right_turn
+            }
+        } else if maximum_turn != 0.0 {
+            mut_result = std.f32.abs(ctx.turn) / maximum_turn
+        }
+    } else if mode == VEHICLE_FUNCTION_FLAG2 {
+        mut_result = if (ctx.flags & 2) != 0 { 1.0 } else { 0.0 }
+    } else if mode == VEHICLE_FUNCTION_FLAG3 {
+        mut_result = if (ctx.flags & 4) != 0 { 1.0 } else { 0.0 }
+    } else if mode == VEHICLE_FUNCTION_VELOCITY_ABSOLUTE {
+        if maximum_speed != 0.0 {
+            mut_result = speed_mag / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_VELOCITY_MOVING {
+        if (ctx.object_flags & VEHICLE_OBJECT_FLAG_MOVING_MASK) != 0 &&
+            maximum_speed != 0.0 {
+            mut_result = speed_mag / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_VELOCITY_SLIDING {
+        if (ctx.object_flags & VEHICLE_OBJECT_FLAG_SLIDING) != 0 &&
+            maximum_speed != 0.0 {
+            mut_result = speed_mag / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_VELOCITY_FORWARD {
+        if maximum_speed != 0.0 {
+            mut_result = std.f32.abs(cam_vec_dot(ctx.translational_velocity,
+                ctx.forward)) / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_VELOCITY_UP {
+        if maximum_speed != 0.0 {
+            mut_result = std.f32.abs(cam_vec_dot(ctx.translational_velocity,
+                ctx.up)) / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_SPEED_MINUS_TURN {
+        if maximum_speed != 0.0 {
+            mut_result = std.f32.abs(ctx.speed - ctx.turn) / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_SPEED_PLUS_TURN {
+        if maximum_speed != 0.0 {
+            mut_result = std.f32.abs(ctx.turn + ctx.speed) / maximum_speed
+        }
+    } else if mode == VEHICLE_FUNCTION_SIDESLIP {
+        let along = cam_vec_scale(ctx.forward,
+            cam_vec_dot(ctx.translational_velocity, ctx.forward))
+        let across = CameraVector3 {
+            i: ctx.translational_velocity.i - along.i,
+            j: ctx.translational_velocity.j - along.j,
+            k: ctx.translational_velocity.k - along.k,
+        }
+        let value = cam_vec_magnitude(across) * (1.0 / 0.3)
+        mut_result = value * value
+    } else if mode == VEHICLE_FUNCTION_HOVER {
+        mut_result = ctx.hover
+    } else if mode == VEHICLE_FUNCTION_THRUST {
+        mut_result = ctx.thrust
+    } else if mode == VEHICLE_FUNCTION_SPEED_BLEND {
+        let mut_dot_speed = 0.0
+        let mut_forward = 0.0
+        if maximum_speed != 0.0 {
+            mut_dot_speed = std.f32.abs(cam_vec_dot(
+                ctx.translational_velocity, ctx.forward)) / maximum_speed
+        }
+        if forward_speed != 0.0 {
+            mut_forward = std.f32.abs(ctx.speed) / forward_speed
+        }
+        let blend = cam_pin((ctx.airborne_ticks.to_f32() * 0.2 + 1.0) * 0.5,
+            0.0, 1.0)
+        mut_result = mut_dot_speed * (1.0 - blend) + mut_forward * blend
+    } else if mode == VEHICLE_FUNCTION_BOOST {
+        if forward_speed != 0.0 {
+            let speed_ratio = speed_mag / forward_speed
+            mut_result = (speed_ratio * ctx.thrust - 0.05) / (0.9 - 0.05)
+        }
+    }
+    cam_pin(mut_result, 0.0, 1.0)
+}
+
+// vehicle_moving_near_unit/any_player: a vehicle within 10 units (squared
+// 100) moving at >= 1/30 unit per tick.
+pub fn vehicle_moving_near(unit_centers: [CameraPoint3],
+                           unit_parent_indices: [i32],
+                           vehicle_centers: [CameraPoint3],
+                           vehicle_parent_indices: [i32],
+                           vehicle_velocities: [CameraVector3],
+                           vehicle_indices: [i32]) -> VehicleMovingProximity {
+    let result = VehicleMovingProximity {
+        moving: false, nearest_distance_squared: 1e38,
+    }
+    let u: u64 = 0
+    while u < unit_centers.len() {
+        let unit_center = unit_centers[u]
+        let parent = if u < unit_parent_indices.len() {
+            unit_parent_indices[u]
+        } else { -1 }
+        let v: u64 = 0
+        while v < vehicle_centers.len() {
+            let vehicle_index = if v < vehicle_indices.len() {
+                vehicle_indices[v]
+            } else { -1 }
+            let vehicle_parent = if v < vehicle_parent_indices.len() {
+                vehicle_parent_indices[v]
+            } else { -1 }
+            let velocity = if v < vehicle_velocities.len() {
+                vehicle_velocities[v]
+            } else { cam_zero_vector() }
+            if parent <= 0 && parent != vehicle_index {
+                let dist_sq = vehicle_distance_squared(unit_center,
+                    vehicle_centers[v])
+                if dist_sq < 100.0 &&
+                    cam_vec_magnitude_squared(velocity) >=
+                        (1.0 / 30.0) * (1.0 / 30.0) {
+                    result.moving = true
+                    if dist_sq < result.nearest_distance_squared {
+                        result.nearest_distance_squared = dist_sq
+                    }
+                }
+            }
+            let _ = vehicle_parent
+            v += 1
+        }
+        u += 1
+    }
+    result
+}
+
+fn vehicle_distance_squared(a: CameraPoint3, b: CameraPoint3) -> f32 {
+    let dx = a.x - b.x
+    let dy = a.y - b.y
+    let dz = a.z - b.z
+    dx * dx + dy * dy + dz * dz
+}
+
+pub fn vehicle_hover_set_flags(flags: u32, hover: bool) -> u32 {
+    vehicle_hover_set(flags, hover)
+}
+
+// vehicle_preprocess_node_orientations values for its five animation tracks.
+pub fn vehicle_steering_animation_value(steering_max: f32,
+                                        turn: f32) -> f32 {
+    if steering_max == 0.0 { 0.0 } else { cam_pin(turn / steering_max, 0.0, 1.0) }
+}
+
+pub fn vehicle_speed_animation_value(speed: f32, forward_max: f32,
+                                     reverse_max: f32) -> f32 {
+    if speed < 0.0 {
+        if reverse_max != 0.0 { 0.5 - speed / reverse_max * 0.5 }
+        else { 0.5 }
+    } else if forward_max != 0.0 {
+        (speed / forward_max + 1.0) * 0.5
+    } else { 0.5 }
+}
+
+pub fn vehicle_tread_animation_position(tread: f32,
+                                        wheel_circumference: f32) -> f32 {
+    if wheel_circumference == 0.0 { 0.0 }
+    else { tread / wheel_circumference }
+}
+
+// update_human_plane physics: throttle squared, hover/thrust interpolation
+// and desired orientation from desired facing.
+pub fn vehicle_plane_physics_drive(speed: f32, forward_max: f32,
+                                   flag1: bool, flag2: bool, flag3: bool,
+                                   seat_power: f32, hover: f32) -> (f32, f32,
+                                   f32) {
+    if flag1 { return (0.0, hover, 0.0) }
+    let mut_throttle = if forward_max != 0.0 {
+        cam_pin(speed, 0.0, forward_max) / forward_max
+    } else { 0.0 }
+    mut_throttle = mut_throttle * mut_throttle
+    let mut_factor = if !flag2 {
+        if flag3 { 1.0 } else { 0.75 }
+    } else { 0.25 }
+    let target_hover = mut_factor * (1.0 - mut_throttle) * seat_power
+    let new_hover = hover + (target_hover - hover) * 0.05
+    let thrust = mut_throttle * seat_power
+    (mut_throttle, new_hover, thrust)
+}
+
+test "vehicle type predicates and hovering flags" {
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_HUMAN_TANK)
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_HUMAN_JEEP)
+    assert vehicle_supports_bot_driver(VEHICLE_TYPE_ALIEN_SCOUT)
+    assert !vehicle_supports_bot_driver(VEHICLE_TYPE_TURRET)
+    assert !vehicle_supports_bot_driver(VEHICLE_TYPE_ALIEN_FIGHTER)
+    assert vehicle_is_fixed_turret(VEHICLE_TYPE_TURRET)
+    assert !vehicle_is_fixed_turret(VEHICLE_TYPE_HUMAN_JEEP)
+    assert vehicle_causes_collision_damage(128)
+    assert !vehicle_causes_collision_damage(127)
+    assert vehicle_is_flipped(0.19)
+    assert !vehicle_is_flipped(0.2)
+    assert vehicle_is_hovering(VEHICLE_FLAG_HOVERING)
+    assert vehicle_hover_set(0, true) == VEHICLE_FLAG_HOVERING
+    assert vehicle_hover_set(VEHICLE_FLAG_HOVERING, false) == 0
+}
+
+test "vehicle airborne ticks follow mass point flags" {
+    let start = VehicleAirborneState {
+        airborne_ticks: 5, on_ground_ticks: 4,
+    }
+    let airborne = vehicle_airborne_ticks_update(start, [0, 0])
+    assert airborne.airborne_ticks == 6 && airborne.on_ground_ticks == 0
+    let grounded = vehicle_airborne_ticks_update(start, [0, 1, 0])
+    assert grounded.airborne_ticks == 0 && grounded.on_ground_ticks == 5
+    let hovering = vehicle_airborne_ticks_update(start, [4, 4])
+    assert hovering.airborne_ticks == 0 && hovering.on_ground_ticks == 0
+    let capped = VehicleAirborneState {
+        airborne_ticks: 255, on_ground_ticks: 255,
+    }
+    assert vehicle_airborne_ticks_update(capped, [1]).airborne_ticks == 0
+    assert vehicle_airborne_ticks_update(capped, [1]).on_ground_ticks == 255
+    assert vehicle_airborne_ticks_update(capped, [0]).airborne_ticks == 255
+}
+
+test "vehicle acceleration direction, gravity and speed limit" {
+    let a = cam_vector3(1.0, 0.0, 0.0)
+    let b = cam_vector3(0.0, 0.0, 0.0)
+    // Moving toward target with gravity pulling k negative.
+    let accel = vehicle_compute_acceleration(a, b, 10.0, 2.0, -1.0)
+    assert accel.i == 1.0 && accel.k == -1.0
+    // Limit caps the magnitude at minimum when not aligned.
+    let backward = vehicle_compute_acceleration(cam_vector3(-1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 0.5, 0.5, -0.2)
+    assert cam_vec_magnitude(backward) <= 0.5 + 0.0001
+    // Zero input vector keeps desired direction limited to maximum.
+    let zero = vehicle_compute_acceleration(cam_vector3(0.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 3.0, 1.0, -1.0)
+    assert std.f32.abs(zero.k + 1.0) < 0.0001
+    // Speed cap applied when result exceeds maximum.
+    let fast = vehicle_compute_acceleration(cam_vector3(10.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 0.0), 2.0, 1.0, 0.0)
+    assert cam_vec_magnitude(fast) <= 2.0 + 0.0001
+}
+
+test "vehicle stop damping and mass point fit" {
+    let step = vehicle_stop_step(cam_vector3(10.0, 0.0, 0.0),
+        cam_vector3(0.0, 5.0, 0.0), 2)
+    assert std.f32.abs(step.velocity.i - 8.35) < 0.001
+    assert std.f32.abs(step.angular_velocity.j - 4.175) < 0.001
+    assert step.stop_time == 1 && !step.stopped
+    let last = vehicle_stop_step(step.velocity, step.angular_velocity,
+        step.stop_time)
+    assert last.stop_time == 0 && last.stopped
+    assert last.velocity.i == 0.0 && last.angular_velocity.j == 0.0
+    assert vehicle_mass_points_fit(4, 2, 32, 32)
+    assert !vehicle_mass_points_fit(33, 2, 32, 32)
+    assert !vehicle_mass_points_fit(-1, 0, 32, 32)
+    assert !vehicle_mass_points_fit(0, 33, 32, 32)
+}
+
+test "vehicle functions, stuck direction and proximity" {
+    let ctx = VehicleFunctionContext {
+        speed: 5.0, slide: 1.0, turn: 2.0, flags: 2, object_flags: 1,
+        forward_speed_max: 10.0, reverse_speed_max: 5.0, left_slide_max: 2.0,
+        right_slide_max: 4.0, left_turn_max: 2.0, right_turn_max: 4.0,
+        translational_velocity: cam_vector3(5.0, 0.0, 0.0),
+        forward: cam_vector3(1.0, 0.0, 0.0), up: cam_vector3(0.0, 0.0, 1.0),
+        left_tread: 3.0, right_tread: 6.0, wheel: 4.0, airborne_ticks: 0,
+        hover: 0.4, thrust: 0.5, wheel_circumference: 2.0,
+    }
+    assert vehicle_function_value(VEHICLE_FUNCTION_SPEED_ABSOLUTE, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_SPEED_FORWARD, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_SPEED_REVERSE, ctx) == 0.0
+    assert vehicle_function_value(VEHICLE_FUNCTION_SLIDE_ABSOLUTE, ctx) ==
+        0.25
+    assert vehicle_function_value(VEHICLE_FUNCTION_SLIDE_LEFT, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_SLIDE_RIGHT, ctx) == 0.25
+    assert vehicle_function_value(VEHICLE_FUNCTION_TURN_ABSOLUTE, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_TURN_LEFT, ctx) == 1.0
+    assert vehicle_function_value(VEHICLE_FUNCTION_TURN_RIGHT, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_FLAG2, ctx) == 1.0
+    assert vehicle_function_value(VEHICLE_FUNCTION_FLAG3, ctx) == 0.0
+    assert vehicle_function_value(VEHICLE_FUNCTION_VELOCITY_ABSOLUTE, ctx) ==
+        0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_VELOCITY_MOVING, ctx) ==
+        0.0
+    assert vehicle_function_value(VEHICLE_FUNCTION_VELOCITY_SLIDING, ctx) ==
+        0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_VELOCITY_FORWARD, ctx) ==
+        0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_SPEED_MINUS_TURN, ctx) ==
+        0.3
+    assert vehicle_function_value(VEHICLE_FUNCTION_HOVER, ctx) == 0.4
+    assert vehicle_function_value(VEHICLE_FUNCTION_THRUST, ctx) == 0.5
+    assert vehicle_function_value(VEHICLE_FUNCTION_NONE, ctx) == 0.0
+    let stuck = vehicle_stuck_direction(1, [cam_point3(0.0, 0.0, 0.0)],
+        [cam_point3(3.0, 0.0, 0.0)], cam_point3(0.0, 0.0, 0.0))
+    assert stuck.0 && stuck.1.i == 1.0
+    assert !vehicle_stuck_direction(0, [cam_point3(0.0, 0.0, 0.0)],
+        [cam_point3(3.0, 0.0, 0.0)], cam_point3(0.0, 0.0, 0.0)).0
+    let near = vehicle_moving_near([cam_point3(0.0, 0.0, 0.0)], [0],
+        [cam_point3(5.0, 0.0, 0.0)], [0], [cam_vector3(1.0, 0.0, 0.0)],
+        [7])
+    assert near.moving && near.nearest_distance_squared == 25.0
+    let far = vehicle_moving_near([cam_point3(0.0, 0.0, 0.0)], [0],
+        [cam_point3(11.0, 0.0, 0.0)], [0], [cam_vector3(1.0, 0.0, 0.0)],
+        [7])
+    assert !far.moving
+    let slow = vehicle_moving_near([cam_point3(0.0, 0.0, 0.0)], [0],
+        [cam_point3(1.0, 0.0, 0.0)], [0], [cam_vector3(0.0, 0.0, 0.0)],
+        [7])
+    assert !slow.moving
+    assert vehicle_place_policy(true, false, 0, 0, 1.0).0 == ((1 << 5) | (1 << 17))
+    assert vehicle_build_update_policy(true, true)
+    assert !vehicle_build_update_policy(false, true)
+    assert vehicle_parse_update_policy(true, false) == false
+    let hover = vehicle_hover_policy(0, true)
+    assert (hover.0 & VEHICLE_FLAG_HOVERING) != 0
+    let no_hover = vehicle_hover_policy(hover.0, false)
+    assert (no_hover.0 & VEHICLE_FLAG_HOVERING) == 0
+    assert std.f32.abs(vehicle_steering_animation_value(4.0, 2.0) - 0.5) <
+        0.001
+    assert std.f32.abs(vehicle_speed_animation_value(5.0, 10.0, 5.0) - 0.75) <
+        0.001
+    assert vehicle_speed_animation_value(-2.5, 10.0, 5.0) == 0.75
+    assert vehicle_tread_animation_position(3.0, 2.0) == 1.5
+    assert vehicle_tread_animation_position(3.0, 0.0) == 0.0
+    let plane = vehicle_plane_physics_drive(5.0, 10.0, false, false, false,
+        1.0, 0.5)
+    assert std.f32.abs(plane.0 - 0.25) < 0.001
+    assert plane.2 == 0.25 && plane.1 > 0.5
+    assert vehicle_plane_physics_drive(5.0, 10.0, true, false, false, 1.0,
+        0.5) == (0.0, 0.5, 0.0)
+}

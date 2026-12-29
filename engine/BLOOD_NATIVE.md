@@ -1,14 +1,14 @@
 # Blood-native executable
 
-[Runtime architecture, subsystem audit and acceptance gates](../games/halo_blood/RUNTIME.md)
+[Runtime architecture, subsystem audit and acceptance gates](../source_blood/RUNTIME.md)
 supersede the adapter migration plan.
 
-The native Blood application entry point is `games/halo_blood/app`, package
+The native Blood application entry point is `source_blood/app`, package
 `chupa_native`, entry `chupa.native.main`. It builds directly from the Blood
 workspace without `configure.py` or Ninja:
 
 ```sh
-blood build games/halo_blood/app -o build/chupa-native
+blood build source_blood/app -o build/chupa-native
 ./build/chupa-native build/bg-demo/standalone
 # With a local Xbox v5 map, use the native sound tag reader:
 ./build/chupa-native build/bg-demo/standalone --sound-map build/bg-demo/input/bloodgulch.map
@@ -33,7 +33,7 @@ tick delivers typed effects; each presentation frame appends short PCM blocks
 without clearing the device stream. `engine/app/host.blood` declares the host
 boundary.
 
-Under `games/halo_blood/`, `app/main.blood` owns arguments and startup;
+Under `source_blood/`, `app/main.blood` owns arguments and startup;
 `app/frame_loop.blood` drives the clock, device queues, rendering and shutdown.
 Both modes use `runtime/world.blood` for validated resources and
 `runtime/simulation.blood` for tick and event delivery. The runtime owns
@@ -55,7 +55,7 @@ the `chupa.halo` compatibility package.
   wrapper that marshals into one exported Blood bridge symbol,
   `chupa_host_render_policy`; no C submission-policy implementation remains in the
   native build.
-- `games/halo_blood/app/platform_host.m` is only an OS/device bridge: SDL window
+- `source_blood/app/platform_host.m` is only an OS/device bridge: SDL window
   and relative mouse, input polling, SDL audio device/streams and timing. It
   calls the existing Metal backend (`engine/platform/metal_renderer.m`) through
   package-local translation units (`host_sdl.c`, `host_renderer.m`,
@@ -106,7 +106,7 @@ configure-generated object in the native executable.
 
 ```sh
 blood check
-blood build games/halo_blood/app -o build/chupa-native
+blood build source_blood/app -o build/chupa-native
 ./build/chupa-native --smoke
 ./build/chupa-native --hidden --frames 2 --capture /tmp/native.bmp build/bg-demo/standalone
 blood test --release

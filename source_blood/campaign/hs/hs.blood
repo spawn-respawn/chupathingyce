@@ -1,0 +1,3396 @@
+namespace chupa.halo
+
+// Halo campaign script (HS) core policy (port of
+// source/hs/hs.c, plus the pure pieces declared by hs.h and the
+// scenario definition helpers hs.c uses). Type/object/function tables, name
+// lookup, script-node refusal and expression walking, map-script function
+// checks, syntax-data validation, script-name/list string scanning, command
+// rewrite policy, argument-slot access and pure script operator helpers are
+// implemented here over caller-supplied script/node/function/global tables.
+//
+// Host adapter boundaries:
+// - tag cache contents, big-endian host byte-swapping, scenario pointer/data
+//   mutation and block resizing;
+// - the actual function/global tables, external-global backing addresses and
+//   settable/denied policy for external globals;
+// - MCC script hooks (MCC calls are supplied as function definitions with
+//   mcc_override set and validated generically here; the MCC campaign
+//   special cases and parameter nodes remain with the compatibility adapter);
+// - script compilation/evaluation, thread scheduling, world/object/AI/tag
+//   mutations, console/network/player-file effects and source-file I/O.
+
+// ---- hs.h hs_type enumeration ----
+
+pub const HS_CORE_TYPE_UNPARSED: i32 = 0
+pub const HS_CORE_TYPE_SPECIAL_FORM: i32 = 1
+pub const HS_CORE_TYPE_FUNCTION_NAME: i32 = 2
+pub const HS_CORE_TYPE_PASSTHROUGH: i32 = 3
+pub const HS_CORE_TYPE_VOID: i32 = 4
+pub const HS_CORE_TYPE_BOOLEAN: i32 = 5
+pub const HS_CORE_TYPE_REAL: i32 = 6
+pub const HS_CORE_TYPE_SHORT_INTEGER: i32 = 7
+pub const HS_CORE_TYPE_LONG_INTEGER: i32 = 8
+pub const HS_CORE_TYPE_STRING: i32 = 9
+pub const HS_CORE_TYPE_SCRIPT: i32 = 10
+pub const HS_CORE_TYPE_TRIGGER_VOLUME: i32 = 11
+pub const HS_CORE_TYPE_CUTSCENE_FLAG: i32 = 12
+pub const HS_CORE_TYPE_CUTSCENE_CAMERA_POINT: i32 = 13
+pub const HS_CORE_TYPE_CUTSCENE_TITLE: i32 = 14
+pub const HS_CORE_TYPE_CUTSCENE_RECORDING: i32 = 15
+pub const HS_CORE_TYPE_DEVICE_GROUP: i32 = 16
+pub const HS_CORE_TYPE_AI: i32 = 17
+pub const HS_CORE_TYPE_AI_COMMAND_LIST: i32 = 18
+pub const HS_CORE_TYPE_STARTING_PROFILE: i32 = 19
+pub const HS_CORE_TYPE_CONVERSATION: i32 = 20
+pub const HS_CORE_TYPE_NAVPOINT: i32 = 21
+pub const HS_CORE_TYPE_HUD_MESSAGE: i32 = 22
+pub const HS_CORE_TYPE_OBJECT_LIST: i32 = 23
+pub const HS_CORE_TYPE_SOUND: i32 = 24
+pub const HS_CORE_TYPE_EFFECT: i32 = 25
+pub const HS_CORE_TYPE_DAMAGE: i32 = 26
+pub const HS_CORE_TYPE_LOOPING_SOUND: i32 = 27
+pub const HS_CORE_TYPE_ANIMATION_GRAPH: i32 = 28
+pub const HS_CORE_TYPE_ACTOR_VARIANT: i32 = 29
+pub const HS_CORE_TYPE_DAMAGE_EFFECT: i32 = 30
+pub const HS_CORE_TYPE_OBJECT_DEFINITION: i32 = 31
+pub const HS_CORE_TYPE_ENUM_GAME_DIFFICULTY: i32 = 32
+pub const HS_CORE_TYPE_ENUM_TEAM: i32 = 33
+pub const HS_CORE_TYPE_ENUM_AI_DEFAULT_STATE: i32 = 34
+pub const HS_CORE_TYPE_ENUM_ACTOR_TYPE: i32 = 35
+pub const HS_CORE_TYPE_ENUM_HUD_CORNER: i32 = 36
+pub const HS_CORE_TYPE_OBJECT: i32 = 37
+pub const HS_CORE_TYPE_UNIT: i32 = 38
+pub const HS_CORE_TYPE_VEHICLE: i32 = 39
+pub const HS_CORE_TYPE_WEAPON: i32 = 40
+pub const HS_CORE_TYPE_DEVICE: i32 = 41
+pub const HS_CORE_TYPE_SCENERY: i32 = 42
+pub const HS_CORE_TYPE_OBJECT_NAME: i32 = 43
+pub const HS_CORE_TYPE_UNIT_NAME: i32 = 44
+pub const HS_CORE_TYPE_VEHICLE_NAME: i32 = 45
+pub const HS_CORE_TYPE_WEAPON_NAME: i32 = 46
+pub const HS_CORE_TYPE_DEVICE_NAME: i32 = 47
+pub const HS_CORE_TYPE_SCENERY_NAME: i32 = 48
+pub const HS_CORE_TYPE_COUNT: i32 = 49
+
+pub const HS_CORE_OBJECT_TYPE_COUNT: i32 = 6
+
+pub const HS_CORE_TYPE_NAMES: [str; 49] = [
+    "unparsed", "special form", "function name", "passthrough",
+    "void", "boolean", "real", "short", "long", "string", "script",
+    "trigger_volume", "cutscene_flag", "cutscene_camera_point",
+    "cutscene_title", "cutscene_recording", "device_group", "ai",
+    "ai_command_list", "starting_profile", "conversation", "navpoint",
+    "hud_message", "object_list", "sound", "effect", "damage",
+    "looping_sound", "animation_graph", "actor_variant", "damage_effect",
+    "object_definition", "game_difficulty", "team", "ai_default_state",
+    "actor_type", "hud_corner", "object", "unit", "vehicle", "weapon",
+    "device", "scenery", "object_name", "unit_name", "vehicle_name",
+    "weapon_name", "device_name", "scenery_name",
+]
+
+pub const HS_CORE_TYPE_SIZES: [i32; 49] = [
+    0, 0, 0, 0, 0, 1, 4, 2, 4, 4,
+    4, 2, 2, 2, 2, 2, 2, 4, 2, 2,
+    2, 2, 2, 4, 4, 4, 4, 4, 4, 4,
+    4, 4, 2, 2, 2, 2, 2, 4, 4, 4,
+    4, 4, 4, 2, 2, 2, 2, 2, 2,
+]
+
+// hs_object_type_masks: object subtype -> bitmask of accepted object types.
+pub const HS_CORE_OBJECT_TYPE_MASKS: [u16; 6] = [
+    0xffff, 0x0003, 0x0002, 0x0004, 0x0380, 0x0040,
+]
+
+// hs_tag_reference_type_group_tags: sound/effect/damage/looping-sound/
+// animation-graph/actor-variant/damage-effect/object-definition.
+pub const HS_CORE_TAG_REFERENCE_GROUP_TAGS: [u32; 8] = [
+    0x21646e73, 0x65666665, 0x2174706a, 0x646e736c,
+    0x72746e61, 0x76746361, 0x2174706a, 0x656a626f,
+]
+
+// ---- hs.h enum hs_function_index / special-form opcodes ----
+
+pub const HS_CORE_FUNCTION_BEGIN: i32 = 0
+pub const HS_CORE_FUNCTION_BEGIN_RANDOM: i32 = 1
+pub const HS_CORE_FUNCTION_IF: i32 = 2
+pub const HS_CORE_FUNCTION_COND: i32 = 3
+pub const HS_CORE_FUNCTION_SET: i32 = 4
+pub const HS_CORE_FUNCTION_AND: i32 = 5
+pub const HS_CORE_FUNCTION_OR: i32 = 6
+pub const HS_CORE_FUNCTION_PLUS: i32 = 7
+pub const HS_CORE_FUNCTION_MINUS: i32 = 8
+pub const HS_CORE_FUNCTION_TIMES: i32 = 9
+pub const HS_CORE_FUNCTION_DIVIDE: i32 = 10
+pub const HS_CORE_FUNCTION_MIN: i32 = 11
+pub const HS_CORE_FUNCTION_MAX: i32 = 12
+pub const HS_CORE_FUNCTION_EQUAL: i32 = 13
+pub const HS_CORE_FUNCTION_NOT_EQUAL: i32 = 14
+pub const HS_CORE_FUNCTION_GT: i32 = 15
+pub const HS_CORE_FUNCTION_LT: i32 = 16
+pub const HS_CORE_FUNCTION_GTE: i32 = 17
+pub const HS_CORE_FUNCTION_LTE: i32 = 18
+pub const HS_CORE_FUNCTION_SLEEP: i32 = 19
+pub const HS_CORE_FUNCTION_SLEEP_UNTIL: i32 = 20
+pub const HS_CORE_FUNCTION_WAKE: i32 = 21
+pub const HS_CORE_FUNCTION_INSPECT: i32 = 22
+pub const HS_CORE_FUNCTION_OBJECT_TO_UNIT: i32 = 23
+pub const HS_CORE_FUNCTION_DEBUG_STRING_FIRST: i32 = 24
+pub const HS_CORE_FUNCTION_AI_DEBUG_COMMUNICATION_SUPPRESS: i32 = 24
+pub const HS_CORE_FUNCTION_AI_DEBUG_COMMUNICATION_IGNORE: i32 = 25
+pub const HS_CORE_FUNCTION_AI_DEBUG_COMMUNICATION_FOCUS: i32 = 26
+pub const HS_CORE_FUNCTION_DEBUG_STRING_LAST: i32 = 26
+pub const HS_CORE_SPECIAL_FORM_ARGUMENT_COUNT: i32 = 27
+
+// hs_special_form_argument_counts; maximum -1 is NONE (no upper bound).
+pub const HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS: [HsSpecialFormArgumentCount; 27] = [
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // begin
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 32 }, // begin_random
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 3 }, // if
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // cond
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // set
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // and
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // or
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // +
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // -
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // *
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // /
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // min
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // max
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // =
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // !=
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // >
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // <
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // >=
+    HsSpecialFormArgumentCount { minimum: 2, maximum: 2 }, // <=
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 2 }, // sleep
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 3 }, // sleep_until
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 1 }, // wake
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 1 }, // inspect
+    HsSpecialFormArgumentCount { minimum: 1, maximum: 1 }, // unit
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // ai_debug_communication_suppress
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // ai_debug_communication_ignore
+    HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }, // ai_debug_communication_focus
+]
+
+// ---- syntax-node flags and refusal codes ----
+
+pub const HS_CORE_SYNTAX_NODE_PRIMITIVE: i32 = 1 << 0
+pub const HS_CORE_SYNTAX_NODE_SCRIPT: i32 = 1 << 1
+pub const HS_CORE_SYNTAX_NODE_VARIABLE: i32 = 1 << 2
+pub const HS_CORE_SYNTAX_NODE_PERMANENT: i32 = 1 << 3
+
+pub const HS_CORE_REFUSAL_NONE: i16 = 0
+pub const HS_CORE_REFUSAL_FUNCTION: i16 = 1
+pub const HS_CORE_REFUSAL_GLOBAL: i16 = 2
+pub const HS_CORE_REFUSAL_ARGUMENTS: i16 = 3
+pub const HS_CORE_REFUSAL_DAMAGED: i16 = 4
+pub const HS_CORE_REFUSAL_DOWNLOADED_FUNCTION: i16 = 5
+pub const HS_CORE_REFUSAL_DOWNLOADED_GLOBAL: i16 = 6
+
+// hs.c capacity/limits.
+pub const HS_CORE_NONE: i32 = -1
+pub const HS_CORE_MAXIMUM_SYNTAX_NODES_PER_SCENARIO: i32 = 19001
+pub const HS_CORE_OPENSAUCE_SYNTAX_NODES_PER_SCENARIO: i32 = 28501
+pub const HS_CORE_SYNTAX_NODES_CAPACITY: i32 = 28501
+pub const HS_CORE_SYNTAX_STAND_IN_NODES: i32 = 2048
+pub const HS_CORE_MAXIMUM_GLOBALS: i32 = 0x400
+pub const HS_CORE_MAXIMUM_SCRIPTS_PER_SCENARIO: i32 = 512
+pub const HS_CORE_SCRIPTS_LIMIT: i32 = 512
+pub const HS_CORE_MAXIMUM_FUNCTION_PARAMETERS: i32 = 32
+pub const HS_CORE_MAXIMUM_REBUILD_SOURCE_FILES: i32 = 8
+pub const HS_CORE_STRING_CONSTANTS_MINIMUM_BYTES: i32 = 0x400
+pub const HS_CORE_MAP_CORE_NAME_BYTES: i32 = 64
+pub const HS_CORE_STANDARD_GRAVITY: f32 = 0.0035651792
+pub const HS_CORE_COMMAND_BUFFER_BYTES: u64 = 1024
+pub const HS_CORE_COMMAND_IGNORED: i32 = 0
+pub const HS_CORE_COMMAND_AS_EXPRESSION: i32 = 1
+pub const HS_CORE_COMMAND_AS_SET: i32 = 2
+pub const HS_CORE_COMMAND_ALREADY_PARENTHESIZED: i32 = 3
+
+// hs_tokens_enumerate category bits and count.
+pub const HS_CORE_TOKEN_SPECIAL_FORMS: i32 = 1 << 0
+pub const HS_CORE_TOKEN_SCRIPT_TYPES: i32 = 1 << 1
+pub const HS_CORE_TOKEN_TYPES: i32 = 1 << 2
+pub const HS_CORE_TOKEN_FUNCTIONS: i32 = 1 << 3
+pub const HS_CORE_TOKEN_SCRIPTS: i32 = 1 << 4
+pub const HS_CORE_TOKEN_VARIABLES: i32 = 1 << 5
+pub const HS_CORE_TOKEN_AI: i32 = 1 << 6
+pub const HS_CORE_TOKEN_AI_COMMAND_LISTS: i32 = 1 << 7
+pub const HS_CORE_TOKEN_STARTING_PROFILES: i32 = 1 << 8
+pub const HS_CORE_TOKEN_CONVERSATIONS: i32 = 1 << 9
+pub const HS_CORE_TOKEN_OBJECT_NAMES: i32 = 1 << 10
+pub const HS_CORE_TOKEN_TRIGGER_VOLUMES: i32 = 1 << 11
+pub const HS_CORE_TOKEN_CUTSCENE_FLAGS: i32 = 1 << 12
+pub const HS_CORE_TOKEN_CUTSCENE_CAMERA_POINTS: i32 = 1 << 13
+pub const HS_CORE_TOKEN_CUTSCENE_TITLES: i32 = 1 << 14
+pub const HS_CORE_TOKEN_CUTSCENE_RECORDINGS: i32 = 1 << 15
+pub const HS_CORE_TOKEN_NAVPOINTS: i32 = 1 << 16
+pub const HS_CORE_TOKEN_HUD_MESSAGES: i32 = 1 << 17
+pub const HS_CORE_TOKEN_ENUMERATOR_COUNT: i32 = 18
+
+// hs_functions_denied_to_maps, hs_functions_denied_to_downloaded_maps and
+// hs_globals_denied_to_downloaded_maps.
+pub const HS_CORE_FUNCTIONS_DENIED_TO_MAPS: [str; 23] = [
+    "cond", "script_doc", "objects_dump_memory", "debug_memory",
+    "debug_memory_by_file", "debug_memory_for_file", "debug_tags",
+    "profile_dump", "radiosity_save", "script_recompile", "cheats_load",
+    "crash", "playback", "core_load_at_startup", "core_load_name_at_startup",
+    "delete_save_game_files", "profile_unlock_solo_levels",
+    "fast_setup_network_server", "network_game_start_now",
+    "xbox_set_machine_name", "mods_reload", "mods_enable", "mods_list",
+]
+pub const HS_CORE_FUNCTIONS_DENIED_TO_DOWNLOADED_MAPS: [str; 6] = [
+    "player0_look_invert_pitch", "sv_end_game", "sv_say",
+    "debug_camera_save", "core_save", "core_save_name",
+]
+pub const HS_CORE_GLOBALS_DENIED_TO_DOWNLOADED_MAPS: [str; 5] = [
+    "cheat_deathless_player", "rasterizer_near_clip_distance",
+    "rasterizer_far_clip_distance",
+    "rasterizer_first_person_weapon_near_clip_distance",
+    "rasterizer_first_person_weapon_far_clip_distance",
+]
+
+// hs_expression_changes_no_game allowed tokens.
+pub const HS_CORE_EXPRESSION_ALLOWED_NAMES: [str; 41] = [
+    "set", "cls", "help", "print", "script_doc",
+    "display_framerate", "framerate_throttle", "framerate_lock",
+    "rasterizer_fps_accumulate", "console_dump_to_file", "terminal_render",
+    "screenshot_size", "screenshot_count", "show_hud", "show_hud_help_text",
+    "show_hud_timer", "hud_show_crosshair", "hud_show_health",
+    "hud_show_motion_sensor", "hud_show_shield", "sound_enable",
+    "sound_set_gain", "controls_swapped", "controls_enable_crouch",
+    "controls_enable_doubled_spin", "controls_swap_doubled_spin_state",
+    "player0_look_yaw_rate", "player1_look_yaw_rate",
+    "player2_look_yaw_rate", "player3_look_yaw_rate",
+    "player0_look_pitch_rate", "player1_look_pitch_rate",
+    "player2_look_pitch_rate", "player3_look_pitch_rate",
+    "mods_reload", "mods_enable", "mods_list", "true", "false", "on", "off",
+]
+
+// ---- policy records ----
+
+pub struct HsSpecialFormArgumentCount {
+    minimum: i16,
+    maximum: i16,
+}
+
+pub struct HsFunctionDefinition {
+    return_type: i16,
+    flags: i16,
+    name: str,
+    is_macro: bool,
+    usage: str,
+    help: str,
+    parameter_count: i16,
+    parameter_types: [i16],
+    mcc_override: bool,
+}
+
+pub struct HsCoreExternalGlobal {
+    name: str,
+    type_id: i16,
+    settable_by_maps: bool,
+}
+
+pub struct HsGlobalInfo {
+    name: str,
+    type_id: i16,
+    initialization_expression_index: i32,
+}
+
+pub struct HsScriptInfo {
+    name: str,
+    script_type: i16,
+    return_type: i16,
+    root_expression_index: i32,
+}
+
+pub struct HsEvaluateByNameResult {
+    found: bool,
+    executed: bool,
+    root_expression_index: i32,
+}
+
+pub struct HsSyntaxEnvironment {
+    nodes: [HsSyntaxNode],
+    syntax_count: i32,
+    functions: [HsFunctionDefinition],
+    special_form_counts: [HsSpecialFormArgumentCount],
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo],
+    downloaded: bool,
+}
+
+pub struct HsRefusalResult {
+    refusal: i16,
+    name: str,
+}
+
+pub struct HsSkippedNodes {
+    count: i32,
+    first_refusal: i16,
+    first_name: str,
+    first_owner: str,
+    first_kind: str,
+}
+
+pub struct HsExpressionRefusalResult {
+    refusal: i16,
+    name: str,
+    skipped: HsSkippedNodes,
+}
+
+pub struct HsScenarioFunctionsCheckResult {
+    refused: bool,
+    linked_twice: bool,
+    disabled_script_count: i32,
+    disabled_global_count: i32,
+    have_first: bool,
+    first_refusal: i16,
+    first_name: str,
+    first_owner: str,
+    first_kind: str,
+    skipped: HsSkippedNodes,
+}
+
+pub struct HsScenarioCounts {
+    scripts_count: i32,
+    globals_count: i32,
+}
+
+pub struct HsScenarioPostprocessValidation {
+    globals_over_capacity: bool,
+    invalid_global_index: i32,
+    scripts_over_limit: bool,
+    scripts_disabled: bool,
+}
+
+pub struct HsScenarioHost {
+    mcc_syntax_valid: i32,
+    tag_cache_present: bool,
+    tag_cache_base: u32,
+    tag_cache_size: u32,
+    ce_tags: bool,
+    open_sauce_memory_upgrades: bool,
+    spv3_mode_active: bool,
+}
+
+pub struct HsScenarioSyntaxCheck {
+    problem: str,
+    header_repaired: bool,
+    repaired_header: HsDataArray,
+    uses_opensauce_nodes: bool,
+}
+
+pub struct HsScenarioMergeFile {
+    name: [u8; 32],
+    source_size: i32,
+    data: [u8],
+}
+
+pub struct HsScenarioMergeResult {
+    success: bool,
+    file_count: i32,
+    appended_count: i32,
+    scripts_cleared: bool,
+}
+
+// ---- small pure helpers ----
+
+pub fn hs_core_function_definition(
+    return_type: i16, name: str, parameter_types: [i16]
+) -> HsFunctionDefinition {
+    HsFunctionDefinition {
+        return_type: return_type,
+        flags: 0,
+        name: name.clone(),
+        is_macro: true,
+        usage: "",
+        help: "",
+        parameter_count: parameter_types.len().to_i16(),
+        parameter_types: parameter_types.clone(),
+        mcc_override: false,
+    }
+}
+
+pub fn hs_core_special_form_definition(
+    return_type: i16, name: str, parameter_types: [i16]
+) -> HsFunctionDefinition {
+    HsFunctionDefinition {
+        return_type: return_type,
+        flags: 0,
+        name: name.clone(),
+        is_macro: false,
+        usage: "",
+        help: "",
+        parameter_count: parameter_types.len().to_i16(),
+        parameter_types: parameter_types.clone(),
+        mcc_override: false,
+    }
+}
+
+pub fn hs_core_skipped_nodes_empty() -> HsSkippedNodes {
+    HsSkippedNodes {
+        count: 0,
+        first_refusal: HS_CORE_REFUSAL_NONE,
+        first_name: "",
+        first_owner: "",
+        first_kind: "",
+    }
+}
+
+pub fn hs_core_type_valid(type_id: i32) -> bool {
+    type_id >= HS_CORE_TYPE_VOID && type_id < HS_CORE_TYPE_COUNT
+}
+
+pub fn hs_core_type_is_tag_reference(type_id: i32) -> bool {
+    type_id >= HS_CORE_TYPE_SOUND &&
+        type_id <= HS_CORE_TYPE_OBJECT_DEFINITION
+}
+
+pub fn hs_core_type_is_enum(type_id: i32) -> bool {
+    type_id >= HS_CORE_TYPE_ENUM_GAME_DIFFICULTY &&
+        type_id <= HS_CORE_TYPE_ENUM_HUD_CORNER
+}
+
+pub fn hs_core_type_is_object_name(type_id: i32) -> bool {
+    type_id >= HS_CORE_TYPE_OBJECT_NAME &&
+        type_id <= HS_CORE_TYPE_SCENERY_NAME
+}
+
+pub fn hs_core_type_is_object(type_id: i32) -> bool {
+    type_id >= HS_CORE_TYPE_OBJECT && type_id <= HS_CORE_TYPE_SCENERY
+}
+
+pub fn hs_core_type_name(type_id: i32) -> str {
+    if type_id >= 0 && type_id < HS_CORE_TYPE_COUNT {
+        HS_CORE_TYPE_NAMES[type_id.to_u64()].clone()
+    } else {
+        "<invalid>"
+    }
+}
+
+pub fn hs_core_type_size(type_id: i32) -> i32 {
+    if type_id >= 0 && type_id < HS_CORE_TYPE_COUNT {
+        HS_CORE_TYPE_SIZES[type_id.to_u64()]
+    } else {
+        0
+    }
+}
+
+// hs_type_default_value for a slot, with the string address left to the host
+// (0 here). All reference-like defaults are NONE.
+pub fn hs_core_type_default_slot(type_id: i32) -> i32 {
+    if type_id == HS_CORE_TYPE_VOID || type_id == HS_CORE_TYPE_BOOLEAN ||
+        type_id == HS_CORE_TYPE_REAL || type_id == HS_CORE_TYPE_SHORT_INTEGER ||
+        type_id == HS_CORE_TYPE_LONG_INTEGER || type_id == HS_CORE_TYPE_STRING {
+        return 0
+    }
+    HS_CORE_NONE
+}
+
+pub fn hs_core_script_type_name(script_type: i32) -> str {
+    if script_type >= 0 && script_type < 5 {
+        HS_SCENARIO_SCRIPT_TYPE_NAMES[script_type.to_u64()].clone()
+    } else {
+        "<invalid>"
+    }
+}
+
+pub fn hs_core_special_form_argument_count(function_index: i32) -> HsSpecialFormArgumentCount {
+    if function_index >= 0 && function_index < HS_CORE_SPECIAL_FORM_ARGUMENT_COUNT {
+        HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS[function_index.to_u64()]
+    } else {
+        HsSpecialFormArgumentCount { minimum: 0, maximum: -1 }
+    }
+}
+
+pub fn hs_core_refusal_skippable(refusal: i16) -> bool {
+    refusal == HS_CORE_REFUSAL_FUNCTION ||
+        refusal == HS_CORE_REFUSAL_GLOBAL ||
+        refusal == HS_CORE_REFUSAL_DOWNLOADED_FUNCTION ||
+        refusal == HS_CORE_REFUSAL_DOWNLOADED_GLOBAL
+}
+
+fn hs_core_byte_lower(value: u8) -> u8 {
+    if value >= 65 && value <= 90 { value + 32 } else { value }
+}
+
+fn hs_core_byte_is_space(value: u8) -> bool {
+    value == 32 || (value >= 9 && value <= 13)
+}
+
+fn hs_core_byte_is_alnum(value: u8) -> bool {
+    (value >= 48 && value <= 57) || (value >= 65 && value <= 90) ||
+        (value >= 97 && value <= 122)
+}
+
+fn hs_core_string_equals(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let i: u64 = 0
+    while i < a.len() {
+        if a.byte(i) != b.byte(i) { return false }
+        i += 1
+    }
+    true
+}
+
+fn hs_core_string_equals_ci(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let i: u64 = 0
+    while i < a.len() {
+        if hs_core_byte_lower(a.byte(i)) != hs_core_byte_lower(b.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+fn hs_core_string_compare_ci(a: str, b: str) -> i32 {
+    let limit = if a.len() < b.len() { a.len() } else { b.len() }
+    let i: u64 = 0
+    while i < limit {
+        let left = hs_core_byte_lower(a.byte(i))
+        let right = hs_core_byte_lower(b.byte(i))
+        if left < right { return -1 }
+        if left > right { return 1 }
+        i += 1
+    }
+    if a.len() < b.len() { -1 }
+    else if a.len() > b.len() { 1 }
+    else { 0 }
+}
+
+fn hs_core_string_prefix_equal(a: str, b: str, count: u64) -> bool {
+    if a.len() < count || b.len() < count { return false }
+    let i: u64 = 0
+    while i < count {
+        if a.byte(i) != b.byte(i) { return false }
+        i += 1
+    }
+    true
+}
+
+fn hs_core_bytes_match_str_ci(bytes: [u8], length: u64, text: str) -> bool {
+    if length != text.len() { return false }
+    let i: u64 = 0
+    while i < length {
+        if hs_core_byte_lower(bytes[i]) != hs_core_byte_lower(text.byte(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+// ---- name policy ----
+
+pub fn hs_name_listed(name: str, list: [str]) -> bool {
+    if name.len() == 0 { return false }
+    let i: u64 = 0
+    while i < list.len() {
+        if hs_core_string_equals(name, list[i]) { return true }
+        i += 1
+    }
+    false
+}
+
+pub fn hs_name_listed_any_case(name: str, list: [str]) -> bool {
+    if name.len() == 0 { return false }
+    let i: u64 = 0
+    while i < list.len() {
+        if hs_core_string_equals_ci(name, list[i]) { return true }
+        i += 1
+    }
+    false
+}
+
+// hs_name_denied_to_map_scripts. external_global_denied stands in for
+// hs_external_global_name_denied_to_maps(name).
+pub fn hs_name_denied_to_map_scripts(
+    name: str, downloaded: bool, external_global_denied: bool
+) -> bool {
+    if name.len() == 0 || hs_core_string_equals_ci(name, "cond") {
+        return false
+    }
+    if hs_name_listed_any_case(name, HS_CORE_FUNCTIONS_DENIED_TO_MAPS) ||
+        external_global_denied {
+        return true
+    }
+    downloaded && (
+        hs_name_listed_any_case(
+            name, HS_CORE_FUNCTIONS_DENIED_TO_DOWNLOADED_MAPS) ||
+        hs_name_listed_any_case(
+            name, HS_CORE_GLOBALS_DENIED_TO_DOWNLOADED_MAPS))
+}
+
+pub fn hs_node_refusal_reason(refusal: i16, name: str) -> str {
+    if refusal == HS_CORE_REFUSAL_FUNCTION {
+        "calls ${name.clone()}, which a map's scripts may not"
+    } else if refusal == HS_CORE_REFUSAL_GLOBAL {
+        "sets ${name.clone()}, which a map's scripts may not"
+    } else if refusal == HS_CORE_REFUSAL_DOWNLOADED_FUNCTION {
+        "calls ${name.clone()}, which a downloaded map's scripts may not"
+    } else if refusal == HS_CORE_REFUSAL_DOWNLOADED_GLOBAL {
+        "sets ${name.clone()}, which a downloaded map's scripts may not"
+    } else if refusal == HS_CORE_REFUSAL_ARGUMENTS {
+        "calls ${name.clone()} with arguments it doesn't take"
+    } else {
+        "has a damaged script node"
+    }
+}
+
+// ---- lookup tables ----
+
+pub fn hs_find_function_by_name(
+    functions: [HsFunctionDefinition], name: str
+) -> i32 {
+    let i: u64 = 0
+    while i < functions.len() {
+        if hs_core_string_equals_ci(functions[i].name, name) {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    HS_CORE_NONE
+}
+
+pub fn hs_function_name_at(
+    functions: [HsFunctionDefinition], index: i32
+) -> str {
+    if index >= 0 && index.to_u64() < functions.len() {
+        functions[index.to_u64()].name.clone()
+    } else {
+        ""
+    }
+}
+
+pub fn hs_function_parameter_type(
+    function: HsFunctionDefinition, parameter_index: i32
+) -> i16 {
+    if parameter_index < 0 ||
+        parameter_index >= function.parameter_count.to_i32() ||
+        parameter_index.to_u64() >= function.parameter_types.len() {
+        return HS_CORE_TYPE_UNPARSED.to_i16()
+    }
+    function.parameter_types[parameter_index.to_u64()]
+}
+
+fn hs_core_out_append(mut out: [u8], length: u64, text: str) -> i64 {
+    if length + text.len() >= out.len() { return -1 }
+    let i: u64 = 0
+    while i < text.len() {
+        out[length + i] = text.byte(i)
+        i += 1
+    }
+    (length + text.len()).to_i64()
+}
+
+fn hs_core_out_append_byte(mut out: [u8], length: u64, byte: u8) -> i64 {
+    if length >= out.len() { return -1 }
+    out[length] = byte
+    (length + 1).to_i64()
+}
+
+// hs_get_function_parameters_string: "(name usage)" or
+// "(name <type> <type> ...)".
+pub fn hs_function_parameters_string(
+    function: HsFunctionDefinition, mut out: [u8]
+) -> i64 {
+    if out.len() == 0 { return -1 }
+    let mut_length: i64 = hs_core_out_append_byte(mut out, 0, 40) // '('
+    if mut_length < 0 { return -1 }
+    mut_length = hs_core_out_append(mut out, mut_length.to_u64(), function.name)
+    if mut_length < 0 { return -1 }
+    if function.usage.len() > 0 {
+        mut_length = hs_core_out_append_byte(mut out, mut_length.to_u64(), 32)
+        if mut_length < 0 { return -1 }
+        mut_length = hs_core_out_append(
+            mut out, mut_length.to_u64(), function.usage)
+        if mut_length < 0 { return -1 }
+    } else {
+        let parameter_index: i32 = 0
+        while parameter_index < function.parameter_count.to_i32() {
+            mut_length = hs_core_out_append_byte(
+                mut out, mut_length.to_u64(), 32)
+            if mut_length < 0 { return -1 }
+            mut_length = hs_core_out_append_byte(
+                mut out, mut_length.to_u64(), 60) // '<'
+            if mut_length < 0 { return -1 }
+            let type_name = hs_core_type_name(
+                hs_function_parameter_type(function, parameter_index).to_i32())
+            mut_length = hs_core_out_append(
+                mut out, mut_length.to_u64(), type_name)
+            if mut_length < 0 { return -1 }
+            mut_length = hs_core_out_append_byte(
+                mut out, mut_length.to_u64(), 62) // '>'
+            if mut_length < 0 { return -1 }
+            parameter_index += 1
+        }
+    }
+    mut_length = hs_core_out_append_byte(mut out, mut_length.to_u64(), 41) // ')'
+    if mut_length < 0 || mut_length.to_u64() >= out.len() { return -1 }
+    out[mut_length.to_u64()] = 0
+    mut_length
+}
+
+// hs_function_usage: the usage text without its surrounding parentheses,
+// truncating to out.len() - 1 and always NUL-terminating the last byte.
+pub fn hs_function_usage(
+    function: HsFunctionDefinition, mut usage: [u8]
+) -> bool {
+    if usage.len() == 0 { return false }
+    let result: [u8; 2048] = [0; 2048]
+    let length = hs_function_parameters_string(function, mut result)
+    if length < 2 { return false }
+    let text_length = (length - 2).to_u64()
+    let limit = usage.len() - 1
+    let count = if text_length < limit { text_length } else { limit }
+    let i: u64 = 0
+    while i < count {
+        usage[i] = result[i + 1]
+        i += 1
+    }
+    usage[count] = 0
+    usage[usage.len() - 1] = 0
+    true
+}
+
+pub fn hs_function_usage_by_name(
+    functions: [HsFunctionDefinition], name: str, mut usage: [u8]
+) -> bool {
+    let index = hs_find_function_by_name(functions, name)
+    if index == HS_CORE_NONE || usage.len() == 0 { return false }
+    hs_function_usage(functions[index.to_u64()], mut usage)
+}
+
+// hs_function_text_tail: how many values a function takes when its last
+// parameter is text and it has no fixed usage, else -1.
+pub fn hs_function_text_tail(function: HsFunctionDefinition) -> i32 {
+    if function.parameter_count < 1 || function.usage.len() > 0 {
+        return -1
+    }
+    let last = hs_function_parameter_type(
+        function, function.parameter_count.to_i32() - 1)
+    if last.to_i32() == HS_CORE_TYPE_STRING {
+        function.parameter_count.to_i32()
+    } else {
+        -1
+    }
+}
+
+pub fn hs_find_script_by_name(
+    scripts: [HsScriptInfo], name: str
+) -> i32 {
+    let i: u64 = 0
+    while i < scripts.len() {
+        if hs_core_string_equals(scripts[i].name, name) {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    HS_CORE_NONE
+}
+
+// hs_evaluate_by_name: whether a scenario script exists and would run; a
+// disabled script is found but not executed. The host runs the root thread.
+pub fn hs_evaluate_by_name(
+    scripts: [HsScriptInfo], disabled_scripts: [u8], name: str
+) -> HsEvaluateByNameResult {
+    let script_index = hs_find_script_by_name(scripts, name)
+    if script_index == HS_CORE_NONE {
+        return HsEvaluateByNameResult {
+            found: false, executed: false, root_expression_index: HS_CORE_NONE,
+        }
+    }
+    let script = scripts[script_index.to_u64()]
+    HsEvaluateByNameResult {
+        found: true,
+        executed: !hs_scenario_script_disabled(
+            disabled_scripts, script_index),
+        root_expression_index: script.root_expression_index,
+    }
+}
+
+pub fn hs_find_global_by_name(
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo], name: str
+) -> i32 {
+    let i: u64 = 0
+    while i < external_globals.len() {
+        if hs_core_string_equals_ci(external_globals[i].name, name) {
+            return 0x8000 | i.to_i32()
+        }
+        i += 1
+    }
+    i = 0
+    while i < globals.len() {
+        if hs_core_string_equals_ci(globals[i].name, name) {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    HS_CORE_NONE
+}
+
+pub fn hs_find_tag_reference_by_index(
+    references: [HsReference], tag_index: i32
+) -> i32 {
+    let i: u64 = 0
+    while i < references.len() {
+        if references[i].reference.index == tag_index {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    HS_CORE_NONE
+}
+
+fn hs_core_global_resolve(
+    designator: i32,
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo]
+) -> (bool, bool, i32) {
+    // (found, external, index)
+    let raw = designator.to_u32() & 0xffff
+    let index = (raw & 0x7fff).to_i32()
+    if (raw & 0x8000) != 0 {
+        if index >= 0 && index.to_u64() < external_globals.len() {
+            (true, true, index)
+        } else {
+            (false, true, index)
+        }
+    } else if index >= 0 && index.to_u64() < globals.len() {
+        (true, false, index)
+    } else {
+        (false, false, index)
+    }
+}
+
+pub fn hs_global_get_type(
+    designator: i32,
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo]
+) -> i16 {
+    let resolved = hs_core_global_resolve(
+        designator, external_globals, globals)
+    if !resolved.0 { return HS_CORE_TYPE_UNPARSED.to_i16() }
+    if resolved.1 {
+        external_globals[resolved.2.to_u64()].type_id
+    } else {
+        globals[resolved.2.to_u64()].type_id
+    }
+}
+
+pub fn hs_global_get_name(
+    designator: i32,
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo]
+) -> str {
+    let resolved = hs_core_global_resolve(
+        designator, external_globals, globals)
+    if !resolved.0 { return "" }
+    if resolved.1 {
+        external_globals[resolved.2.to_u64()].name.clone()
+    } else {
+        globals[resolved.2.to_u64()].name.clone()
+    }
+}
+
+pub fn hs_global_type_name(
+    designator: i32,
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo]
+) -> str {
+    let resolved = hs_core_global_resolve(
+        designator, external_globals, globals)
+    if !resolved.0 { return "" }
+    let type_id = if resolved.1 {
+        external_globals[resolved.2.to_u64()].type_id
+    } else {
+        globals[resolved.2.to_u64()].type_id
+    }
+    hs_core_type_name(type_id.to_i32())
+}
+
+pub fn hs_global_type_name_by_name(
+    external_globals: [HsCoreExternalGlobal],
+    globals: [HsGlobalInfo], name: str
+) -> str {
+    let designator = hs_find_global_by_name(
+        external_globals, globals, name)
+    if designator == HS_CORE_NONE { return "" }
+    hs_global_type_name(designator, external_globals, globals)
+}
+
+// hs_function_help: (found, help text, return type name).
+pub fn hs_function_help(
+    functions: [HsFunctionDefinition], name: str
+) -> (bool, str, str) {
+    let index = hs_find_function_by_name(functions, name)
+    if index == HS_CORE_NONE { return (false, "", "") }
+    let function = functions[index.to_u64()]
+    (true, function.help.clone(),
+        hs_core_type_name(function.return_type.to_i32()))
+}
+
+// ---- syntax-node lookup, refusal and expression walk ----
+
+pub fn hs_syntax_handle(slot: u32, identifier: u16) -> i32 {
+    ((identifier.to_u32() << 16) | (slot & 0xffff)).to_i32()
+}
+
+// hs_syntax_try_get: returns the absolute node slot, or -1 when the handle is
+// absent, out of the array count, or carries a mismatched datum identifier.
+pub fn hs_syntax_try_get(
+    nodes: [HsSyntaxNode], syntax_count: i32, expression_index: i32
+) -> i64 {
+    if expression_index == HS_CORE_NONE || syntax_count <= 0 { return -1 }
+    let raw = expression_index.to_u32()
+    let slot = raw & 0xffff
+    if slot >= syntax_count.to_u32() || slot >= nodes.len() {
+        return -1
+    }
+    let node = nodes[slot.to_u64()]
+    if node.datum_header == 0 { return -1 }
+    let identifier = raw >> 16
+    if identifier != 0 &&
+        node.datum_header.to_u16().to_u32() != identifier {
+        return -1
+    }
+    slot.to_i64()
+}
+
+pub fn hs_syntax_node_linked_twice(
+    nodes: [HsSyntaxNode], syntax_count: i32, mut marked: [u8],
+    expression_index: i32
+) -> bool {
+    if expression_index == HS_CORE_NONE { return false }
+    let slot = hs_syntax_try_get(nodes, syntax_count, expression_index)
+    if slot < 0 { return false }
+    let at = slot.to_u64()
+    if at >= marked.len() { return false }
+    let twice = marked[at] != 0
+    marked[at] = 1
+    twice
+}
+
+pub fn hs_root_type_valid(
+    env: HsSyntaxEnvironment, root_expression_index: i32, type_id: i16
+) -> bool {
+    if root_expression_index == HS_CORE_NONE { return true }
+    let slot = hs_syntax_try_get(
+        env.nodes, env.syntax_count, root_expression_index)
+    if slot < 0 { return true }
+    env.nodes[slot.to_u64()].type_id == type_id
+}
+
+pub fn hs_syntax_node_refusal(
+    env: HsSyntaxEnvironment, expression: HsSyntaxNode
+) -> HsRefusalResult {
+    let name = ""
+    if (expression.flags.to_i32() & HS_CORE_SYNTAX_NODE_PERMANENT) == 0 {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+        }
+    }
+    if expression.next_node_index != HS_CORE_NONE &&
+        hs_syntax_try_get(env.nodes, env.syntax_count,
+            expression.next_node_index) < 0 {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+        }
+    }
+    if (expression.flags.to_i32() & HS_CORE_SYNTAX_NODE_PRIMITIVE) != 0 {
+        return HsRefusalResult { refusal: HS_CORE_REFUSAL_NONE, name: name }
+    }
+    let predicate_slot = hs_syntax_try_get(
+        env.nodes, env.syntax_count, expression.data)
+    if predicate_slot < 0 {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+        }
+    }
+    let predicate = env.nodes[predicate_slot.to_u64()]
+    if (expression.flags.to_i32() & HS_CORE_SYNTAX_NODE_SCRIPT) != 0 ||
+        !hs_core_type_valid(expression.type_id.to_i32()) {
+        return HsRefusalResult { refusal: HS_CORE_REFUSAL_NONE, name: name }
+    }
+    let function_index = expression.index.to_i32()
+    if function_index < 0 ||
+        function_index.to_u64() >= env.functions.len() {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+        }
+    }
+    let function_slot = function_index.to_u64()
+    let function_name = env.functions[function_slot].name.clone()
+    if env.functions[function_slot].mcc_override {
+        if (expression.flags.to_i32() &
+            (HS_CORE_SYNTAX_NODE_PRIMITIVE | HS_CORE_SYNTAX_NODE_SCRIPT)) != 0 {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let expected_count = env.functions[function_slot].parameter_count.to_i32()
+        let parameter_types = env.functions[function_slot].parameter_types
+        let mut_argument_index = predicate.next_node_index
+        let mut_argument = 0
+        while mut_argument < expected_count {
+            let slot = hs_syntax_try_get(
+                env.nodes, env.syntax_count, mut_argument_index)
+            if slot < 0 || mut_argument.to_u64() >= parameter_types.len() {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            let argument = env.nodes[slot.to_u64()]
+            if argument.type_id != parameter_types[mut_argument.to_u64()] {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            mut_argument_index = argument.next_node_index
+            mut_argument += 1
+        }
+        if mut_argument_index != HS_CORE_NONE {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_NONE, name: function_name,
+        }
+    }
+    if hs_name_listed(function_name, HS_CORE_FUNCTIONS_DENIED_TO_MAPS) {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_FUNCTION, name: function_name,
+        }
+    }
+    if env.downloaded &&
+        hs_name_listed(
+            function_name, HS_CORE_FUNCTIONS_DENIED_TO_DOWNLOADED_MAPS) {
+        return HsRefusalResult {
+            refusal: HS_CORE_REFUSAL_DOWNLOADED_FUNCTION,
+            name: function_name,
+        }
+    }
+    let mut_minimum: i32 = 0
+    let mut_maximum: i32 = HS_CORE_NONE
+    if env.functions[function_slot].is_macro {
+        mut_minimum = env.functions[function_slot].parameter_count.to_i32()
+        mut_maximum = mut_minimum
+    } else if function_index < env.special_form_counts.len().to_i32() {
+        let counts = env.special_form_counts[function_slot]
+        mut_minimum = counts.minimum.to_i32()
+        mut_maximum = counts.maximum.to_i32()
+    }
+    let mut_first_argument_slot: i64 = -1
+    if mut_maximum != HS_CORE_NONE {
+        let mut_argument_index = predicate.next_node_index
+        let mut_argument_count = 0
+        while mut_argument_index != HS_CORE_NONE &&
+            mut_argument_count <= mut_maximum {
+            let slot = hs_syntax_try_get(
+                env.nodes, env.syntax_count, mut_argument_index)
+            if slot < 0 {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            let argument = env.nodes[slot.to_u64()]
+            if env.functions[function_slot].is_macro &&
+                mut_argument_count <
+                    env.functions[function_slot].parameter_count.to_i32() {
+                let parameter_types =
+                    env.functions[function_slot].parameter_types
+                if mut_argument_count.to_u64() >= parameter_types.len() ||
+                    argument.type_id !=
+                        parameter_types[mut_argument_count.to_u64()] {
+                    return HsRefusalResult {
+                        refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                    }
+                }
+            }
+            if mut_first_argument_slot < 0 {
+                mut_first_argument_slot = slot
+            }
+            mut_argument_count += 1
+            mut_argument_index = argument.next_node_index
+        }
+        if mut_argument_count < mut_minimum ||
+            mut_argument_count > mut_maximum {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_ARGUMENTS, name: function_name,
+            }
+        }
+    }
+    if function_index == HS_CORE_FUNCTION_SET {
+        if mut_first_argument_slot < 0 {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let first_argument =
+            env.nodes[mut_first_argument_slot.to_u64()]
+        // MCC parameter-node marker (mcc_parameter_set_valid): flags bit 4.
+        if (first_argument.flags.to_i32() & 0x10) != 0 {
+            let value_slot = hs_syntax_try_get(
+                env.nodes, env.syntax_count,
+                first_argument.next_node_index)
+            if value_slot < 0 ||
+                !hs_core_type_valid(first_argument.type_id.to_i32()) {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            let value = env.nodes[value_slot.to_u64()]
+            if value.type_id != first_argument.type_id {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_NONE, name: function_name,
+            }
+        }
+        let designator = hs_scenario_slot_short(first_argument.data)
+        if (first_argument.flags.to_i32() & HS_CORE_SYNTAX_NODE_PRIMITIVE) == 0 ||
+            (first_argument.flags.to_i32() & HS_CORE_SYNTAX_NODE_VARIABLE) == 0 ||
+            hs_global_get_type(
+                designator.to_i32(), env.external_globals,
+                env.globals).to_i32() == HS_CORE_TYPE_UNPARSED {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let value_slot = hs_syntax_try_get(
+            env.nodes, env.syntax_count, first_argument.next_node_index)
+        if value_slot < 0 {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let value = env.nodes[value_slot.to_u64()]
+        if value.type_id != hs_global_get_type(
+            designator.to_i32(), env.external_globals, env.globals) {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let raw_designator = designator.to_u16().to_u32()
+        if (raw_designator & 0x8000) != 0 {
+            let external_index = (raw_designator & 0x7fff).to_u64()
+            if external_index >= env.external_globals.len() {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+                }
+            }
+            let external = env.external_globals[external_index]
+            if !external.settable_by_maps {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_GLOBAL,
+                    name: external.name.clone(),
+                }
+            }
+            if env.downloaded && hs_name_listed(
+                external.name, HS_CORE_GLOBALS_DENIED_TO_DOWNLOADED_MAPS) {
+                return HsRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DOWNLOADED_GLOBAL,
+                    name: external.name.clone(),
+                }
+            }
+        }
+    } else if function_index == HS_CORE_FUNCTION_WAKE {
+        if mut_first_argument_slot < 0 {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+        let first_argument = env.nodes[mut_first_argument_slot.to_u64()]
+        if (first_argument.flags.to_i32() & HS_CORE_SYNTAX_NODE_PRIMITIVE) == 0 ||
+            first_argument.type_id.to_i32() != HS_CORE_TYPE_SCRIPT {
+            return HsRefusalResult {
+                refusal: HS_CORE_REFUSAL_DAMAGED, name: function_name,
+            }
+        }
+    }
+    HsRefusalResult { refusal: HS_CORE_REFUSAL_NONE, name: function_name }
+}
+
+// hs_expression_refusal: iterative stack walk. marked_nodes is cleared on
+// entry; skipped_nodes and skipped accumulate across calls. Returns a damaged
+// refusal when marked_nodes or stack cannot bound the walk.
+pub fn hs_expression_refusal(
+    env: HsSyntaxEnvironment, root_expression_index: i32,
+    owner: str, kind: str, skipped_in: HsSkippedNodes,
+    mut marked_nodes: [u8], mut skipped_nodes: [u8], mut stack: [i32]
+) -> HsExpressionRefusalResult {
+    let mut_i: u64 = 0
+    while mut_i < marked_nodes.len() {
+        marked_nodes[mut_i] = 0
+        mut_i += 1
+    }
+    let skip_count = skipped_in.count
+    let skip_first_refusal = skipped_in.first_refusal
+    let skip_first_name = skipped_in.first_name.clone()
+    let skip_first_owner = skipped_in.first_owner.clone()
+    let skip_first_kind = skipped_in.first_kind.clone()
+    let name = ""
+    if stack.len() == 0 {
+        return HsExpressionRefusalResult {
+            refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+            skipped: HsSkippedNodes {
+                count: skip_count,
+                first_refusal: skip_first_refusal,
+                first_name: skip_first_name,
+                first_owner: skip_first_owner,
+                first_kind: skip_first_kind,
+            },
+        }
+    }
+    let stack_count: i32 = 1
+    stack[0] = root_expression_index
+    while stack_count > 0 {
+        stack_count -= 1
+        let expression_index = stack[stack_count.to_u64()]
+        let expression_slot = hs_syntax_try_get(
+            env.nodes, env.syntax_count, expression_index)
+        if expression_slot < 0 { continue }
+        let expression = env.nodes[expression_slot.to_u64()]
+        let node_refusal = hs_syntax_node_refusal(env, expression)
+        if hs_core_refusal_skippable(node_refusal.refusal) {
+            let absolute = (expression_index.to_u32() & 0xffff).to_u64()
+            if absolute < skipped_nodes.len() {
+                skipped_nodes[absolute] = 1
+            }
+            if skip_count == 0 {
+                skip_first_refusal = node_refusal.refusal
+                skip_first_name = node_refusal.name.clone()
+                skip_first_owner = owner.clone()
+                skip_first_kind = kind.clone()
+            }
+            skip_count += 1
+            continue
+        }
+        if node_refusal.refusal != HS_CORE_REFUSAL_NONE {
+            return HsExpressionRefusalResult {
+                refusal: node_refusal.refusal,
+                name: node_refusal.name.clone(),
+                skipped: HsSkippedNodes {
+                    count: skip_count,
+                    first_refusal: skip_first_refusal,
+                    first_name: skip_first_name,
+                    first_owner: skip_first_owner,
+                    first_kind: skip_first_kind,
+                },
+            }
+        }
+        if (expression.flags.to_i32() & HS_CORE_SYNTAX_NODE_PRIMITIVE) != 0 {
+            continue
+        }
+        let mut_child_index = expression.data
+        while mut_child_index != HS_CORE_NONE {
+            let child_slot = hs_syntax_try_get(
+                env.nodes, env.syntax_count, mut_child_index)
+            if child_slot < 0 { break }
+            let child = env.nodes[child_slot.to_u64()]
+            let absolute = (mut_child_index.to_u32() & 0xffff).to_u64()
+            if absolute >= marked_nodes.len() || marked_nodes[absolute] != 0 {
+                return HsExpressionRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+                    skipped: HsSkippedNodes {
+                        count: skip_count,
+                        first_refusal: skip_first_refusal,
+                        first_name: skip_first_name,
+                        first_owner: skip_first_owner,
+                        first_kind: skip_first_kind,
+                    },
+                }
+            }
+            marked_nodes[absolute] = 1
+            if stack_count.to_u64() >= stack.len() {
+                return HsExpressionRefusalResult {
+                    refusal: HS_CORE_REFUSAL_DAMAGED, name: name,
+                    skipped: HsSkippedNodes {
+                        count: skip_count,
+                        first_refusal: skip_first_refusal,
+                        first_name: skip_first_name,
+                        first_owner: skip_first_owner,
+                        first_kind: skip_first_kind,
+                    },
+                }
+            }
+            stack[stack_count.to_u64()] = mut_child_index
+            stack_count += 1
+            mut_child_index = child.next_node_index
+        }
+    }
+    HsExpressionRefusalResult {
+        refusal: HS_CORE_REFUSAL_NONE, name: name,
+        skipped: HsSkippedNodes {
+            count: skip_count,
+            first_refusal: skip_first_refusal,
+            first_name: skip_first_name,
+            first_owner: skip_first_owner,
+            first_kind: skip_first_kind,
+        },
+    }
+}
+
+fn hs_core_array_clear(mut values: [u8]) {
+    let i: u64 = 0
+    while i < values.len() {
+        values[i] = 0
+        i += 1
+    }
+}
+
+// hs_scenario_functions_check: marks disabled scripts/globals and skipped
+// nodes. The arrays are cleared on entry; script/global indices follow the
+// supplied slices and nodes use their absolute data-array slots.
+pub fn hs_scenario_functions_check(
+    env: HsSyntaxEnvironment,
+    scripts: [HsScriptInfo], globals: [HsGlobalInfo],
+    mut disabled_scripts: [u8], mut disabled_globals: [u8],
+    mut skipped_nodes: [u8], mut marked_nodes: [u8], mut stack: [i32]
+) -> HsScenarioFunctionsCheckResult {
+    hs_core_array_clear(mut disabled_scripts)
+    hs_core_array_clear(mut disabled_globals)
+    hs_core_array_clear(mut skipped_nodes)
+    hs_core_array_clear(mut marked_nodes)
+    let mut_refused = false
+    let mut_linked_twice = false
+    let mut_index: i32 = 0
+    while mut_index < scripts.len().to_i32() {
+        let script = scripts[mut_index.to_u64()]
+        if hs_syntax_node_linked_twice(
+            env.nodes, env.syntax_count, mut marked_nodes,
+            script.root_expression_index) {
+            mut_linked_twice = true
+        }
+        if !hs_root_type_valid(
+            env, script.root_expression_index, script.return_type) {
+            mut_refused = true
+        }
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < globals.len().to_i32() {
+        let global = globals[mut_index.to_u64()]
+        if hs_syntax_node_linked_twice(
+            env.nodes, env.syntax_count, mut marked_nodes,
+            global.initialization_expression_index) {
+            mut_linked_twice = true
+        }
+        if !hs_root_type_valid(
+            env, global.initialization_expression_index, global.type_id) {
+            mut_refused = true
+        }
+        mut_index += 1
+    }
+    let mut_slot: i32 = 0
+    while mut_slot < env.syntax_count &&
+        mut_slot.to_u64() < env.nodes.len() {
+        let node = env.nodes[mut_slot.to_u64()]
+        if node.datum_header != 0 {
+            let node_refusal = hs_syntax_node_refusal(env, node)
+            if node_refusal.refusal != HS_CORE_REFUSAL_NONE {
+                mut_refused = true
+            }
+            if hs_syntax_node_linked_twice(
+                env.nodes, env.syntax_count, mut marked_nodes,
+                node.next_node_index) {
+                mut_linked_twice = true
+            }
+            if (node.flags.to_i32() &
+                HS_CORE_SYNTAX_NODE_PRIMITIVE) == 0 &&
+                hs_syntax_node_linked_twice(
+                    env.nodes, env.syntax_count, mut marked_nodes,
+                    node.data) {
+                mut_linked_twice = true
+            }
+        }
+        mut_slot += 1
+    }
+    let clean_skipped = hs_core_skipped_nodes_empty()
+    if !mut_refused && !mut_linked_twice {
+        return HsScenarioFunctionsCheckResult {
+            refused: false,
+            linked_twice: false,
+            disabled_script_count: 0,
+            disabled_global_count: 0,
+            have_first: false,
+            first_refusal: HS_CORE_REFUSAL_NONE,
+            first_name: "",
+            first_owner: "",
+            first_kind: "",
+            skipped: clean_skipped,
+        }
+    }
+    let mut_skipped = hs_core_skipped_nodes_empty()
+    let mut_have_first = false
+    let mut_first_refusal: i16 = HS_CORE_REFUSAL_NONE
+    let mut_first_name = ""
+    let mut_first_owner = ""
+    let mut_first_kind = ""
+    let mut_disabled_scripts: i32 = 0
+    let mut_disabled_globals: i32 = 0
+    mut_index = 0
+    while mut_index < scripts.len().to_i32() {
+        let script = scripts[mut_index.to_u64()]
+        let result = hs_expression_refusal(
+            env, script.root_expression_index, script.name, "script",
+            mut_skipped, mut marked_nodes, mut skipped_nodes, mut stack)
+        mut_skipped = result.skipped
+        let mut_refusal = result.refusal
+        let mut_name = result.name
+        if mut_refusal == HS_CORE_REFUSAL_NONE &&
+            !hs_root_type_valid(
+                env, script.root_expression_index, script.return_type) {
+            mut_refusal = HS_CORE_REFUSAL_DAMAGED
+            mut_name = ""
+        }
+        if mut_refusal != HS_CORE_REFUSAL_NONE {
+            if mut_index.to_u64() < disabled_scripts.len() {
+                disabled_scripts[mut_index.to_u64()] = 1
+            }
+            if !mut_have_first {
+                mut_have_first = true
+                mut_first_refusal = mut_refusal
+                mut_first_name = mut_name
+                mut_first_owner = script.name.clone()
+                mut_first_kind = "script"
+            }
+            mut_disabled_scripts += 1
+        }
+        mut_index += 1
+    }
+    mut_index = 0
+    while mut_index < globals.len().to_i32() {
+        let global = globals[mut_index.to_u64()]
+        let result = hs_expression_refusal(
+            env, global.initialization_expression_index, global.name,
+            "global", mut_skipped, mut marked_nodes, mut skipped_nodes,
+            mut stack)
+        mut_skipped = result.skipped
+        let mut_refusal = result.refusal
+        let mut_name = result.name
+        if mut_refusal == HS_CORE_REFUSAL_NONE &&
+            !hs_root_type_valid(
+                env, global.initialization_expression_index, global.type_id) {
+            mut_refusal = HS_CORE_REFUSAL_DAMAGED
+            mut_name = ""
+        }
+        if mut_refusal != HS_CORE_REFUSAL_NONE {
+            if mut_index.to_u64() < disabled_globals.len() {
+                disabled_globals[mut_index.to_u64()] = 1
+            }
+            if !mut_have_first {
+                mut_have_first = true
+                mut_first_refusal = mut_refusal
+                mut_first_name = mut_name
+                mut_first_owner = global.name.clone()
+                mut_first_kind = "global"
+            }
+            mut_disabled_globals += 1
+        }
+        mut_index += 1
+    }
+    HsScenarioFunctionsCheckResult {
+        refused: mut_refused,
+        linked_twice: mut_linked_twice,
+        disabled_script_count: mut_disabled_scripts,
+        disabled_global_count: mut_disabled_globals,
+        have_first: mut_have_first,
+        first_refusal: mut_first_refusal,
+        first_name: mut_first_name,
+        first_owner: mut_first_owner,
+        first_kind: mut_first_kind,
+        skipped: mut_skipped,
+    }
+}
+
+pub fn hs_scenario_script_disabled(
+    disabled_scripts: [u8], script_index: i32
+) -> bool {
+    script_index >= 0 && script_index < HS_CORE_SCRIPTS_LIMIT &&
+        script_index.to_u64() < disabled_scripts.len() &&
+        disabled_scripts[script_index.to_u64()] != 0
+}
+
+pub fn hs_scenario_global_initializer_disabled(
+    disabled_globals: [u8], global_index: i32
+) -> bool {
+    global_index >= 0 && global_index < HS_CORE_MAXIMUM_GLOBALS &&
+        global_index.to_u64() < disabled_globals.len() &&
+        disabled_globals[global_index.to_u64()] != 0
+}
+
+pub fn hs_scenario_node_skipped(
+    skipped_nodes: [u8], nodes: [HsSyntaxNode], syntax_count: i32,
+    expression_index: i32
+) -> bool {
+    let absolute = (expression_index.to_u32() & 0xffff).to_u64()
+    if expression_index == HS_CORE_NONE ||
+        absolute >= HS_CORE_SYNTAX_NODES_CAPACITY.to_u64() ||
+        absolute >= skipped_nodes.len() || skipped_nodes[absolute] == 0 {
+        return false
+    }
+    let slot = hs_syntax_try_get(nodes, syntax_count, expression_index)
+    if slot < 0 { return false }
+    let node = nodes[slot.to_u64()]
+    (node.flags.to_i32() & HS_CORE_SYNTAX_NODE_PERMANENT) != 0
+}
+
+// ---- scenario syntax-data validation ----
+
+pub fn hs_scenario_string_constants_valid(
+    string_constants: HsTagData, host: HsScenarioHost
+) -> bool {
+    if !host.tag_cache_present ||
+        string_constants.address == 0 ||
+        string_constants.size < HS_CORE_STRING_CONSTANTS_MINIMUM_BYTES {
+        return false
+    }
+    let size = string_constants.size.to_u64()
+    let cache_size = host.tag_cache_size.to_u64()
+    if size > cache_size { return false }
+    let base = host.tag_cache_base.to_u64()
+    let address = string_constants.address.to_u64()
+    address >= base && address <= base + cache_size - size
+}
+
+pub fn hs_scenario_syntax_data_check(
+    syntax_data: HsTagData, string_constants: HsTagData,
+    header: HsDataArray, host: HsScenarioHost
+) -> HsScenarioSyntaxCheck {
+    let standard_nodes = HS_CORE_MAXIMUM_SYNTAX_NODES_PER_SCENARIO
+    let opensauce_nodes = HS_CORE_OPENSAUCE_SYNTAX_NODES_PER_SCENARIO
+    let mut_maximum_nodes = standard_nodes
+    if HS_CORE_SYNTAX_NODES_CAPACITY == opensauce_nodes &&
+        (host.spv3_mode_active || host.open_sauce_memory_upgrades) &&
+        syntax_data.size == HS_SCENARIO_DATA_ARRAY_BYTES +
+            opensauce_nodes * HS_SCENARIO_SYNTAX_NODE_BYTES {
+        mut_maximum_nodes = opensauce_nodes
+    }
+    let syntax_size = HS_SCENARIO_DATA_ARRAY_BYTES +
+        mut_maximum_nodes * HS_SCENARIO_SYNTAX_NODE_BYTES
+    let mut_problem = ""
+    if host.mcc_syntax_valid >= 0 {
+        if host.mcc_syntax_valid == 0 {
+            mut_problem = "its MCC script syntax data is damaged"
+        }
+        return HsScenarioSyntaxCheck {
+            problem: mut_problem,
+            header_repaired: false,
+            repaired_header: header,
+            uses_opensauce_nodes: mut_maximum_nodes != standard_nodes,
+        }
+    }
+    let mut_repaired = false
+    let mut_header = header
+    if syntax_data.size != syntax_size {
+        mut_problem = "its size isn't a script node array's"
+    } else {
+        let cache_size = host.tag_cache_size.to_u64()
+        let base = host.tag_cache_base.to_u64()
+        let address = syntax_data.address.to_u64()
+        let inside = host.tag_cache_present && syntax_data.address != 0 &&
+            cache_size >= syntax_size.to_u64() &&
+            address >= base &&
+            address <= base + cache_size - syntax_size.to_u64()
+        if !inside {
+            mut_problem = "it isn't inside the map's tag data"
+        } else if host.ce_tags {
+            if header.signature != HS_SCENARIO_DATA_ARRAY_SIGNATURE ||
+                header.maximum_count.to_i32() != mut_maximum_nodes ||
+                header.size.to_i32() != HS_SCENARIO_SYNTAX_NODE_BYTES {
+                mut_problem = "its header isn't a script node array's"
+            } else if !hs_scenario_string_constants_valid(
+                string_constants, host) {
+                mut_problem = "its strings aren't inside the map's tag data"
+            }
+        } else if header.signature != HS_SCENARIO_DATA_ARRAY_SIGNATURE ||
+            header.maximum_count.to_i32() != standard_nodes ||
+            header.size.to_i32() != HS_SCENARIO_SYNTAX_NODE_BYTES {
+            mut_problem = "its header isn't a script node array's"
+        } else if header.count.to_i32() < 0 ||
+            header.count.to_i32() > header.maximum_count.to_i32() {
+            mut_problem = "its node count is out of range"
+        } else {
+            if !header.valid ||
+                header.actual_count.to_i32() < 0 ||
+                header.actual_count.to_i32() > header.count.to_i32() ||
+                header.first_free_absolute_index.to_i32() < 0 ||
+                header.first_free_absolute_index.to_i32() >
+                    header.maximum_count.to_i32() {
+                mut_repaired = true
+                mut_header.valid = true
+                if header.actual_count.to_i32() < 0 ||
+                    header.actual_count.to_i32() > header.count.to_i32() {
+                    mut_header.actual_count = header.count
+                }
+                if header.first_free_absolute_index.to_i32() < 0 ||
+                    header.first_free_absolute_index.to_i32() >
+                        header.maximum_count.to_i32() {
+                    mut_header.first_free_absolute_index = header.count
+                }
+            }
+            if !hs_scenario_string_constants_valid(string_constants, host) {
+                mut_problem = "its strings aren't inside the map's tag data"
+            }
+        }
+    }
+    HsScenarioSyntaxCheck {
+        problem: mut_problem,
+        header_repaired: mut_repaired,
+        repaired_header: mut_header,
+        uses_opensauce_nodes: mut_maximum_nodes != standard_nodes,
+    }
+}
+
+pub fn hs_scenario_syntax_data_valid(
+    syntax_data: HsTagData, string_constants: HsTagData,
+    header: HsDataArray, host: HsScenarioHost
+) -> bool {
+    hs_scenario_syntax_data_check(
+        syntax_data, string_constants, header, host).problem.len() == 0
+}
+
+// hs_scenario_syntax_data_problem: "" when sound, else the C diagnostic
+// string. The header repair is reported by hs_scenario_syntax_data_check.
+pub fn hs_scenario_syntax_data_problem(
+    syntax_data: HsTagData, string_constants: HsTagData,
+    header: HsDataArray, host: HsScenarioHost
+) -> str {
+    hs_scenario_syntax_data_check(
+        syntax_data, string_constants, header, host).problem
+}
+
+// hs_scenario_postprocess limit/type validation.
+pub fn hs_scenario_postprocess_validate(
+    scripts_count: i32, global_count: i32, global_types: [i16],
+    external_global_count: i32, opensauce_global_count: i32
+) -> HsScenarioPostprocessValidation {
+    let mut_over = false
+    let mut_invalid: i32 = -1
+    let mut_scripts_over = false
+    let mut_disabled = false
+    let capacity = HS_CORE_MAXIMUM_GLOBALS -
+        external_global_count - opensauce_global_count
+    if global_count < 0 || global_count > capacity {
+        mut_over = true
+        mut_disabled = true
+    } else {
+        let mut_index: i32 = 0
+        while mut_index < global_count {
+            let type_id = if mut_index.to_u64() < global_types.len() {
+                global_types[mut_index.to_u64()].to_i32()
+            } else {
+                HS_CORE_TYPE_UNPARSED
+            }
+            if !hs_core_type_valid(type_id) {
+                mut_invalid = mut_index
+                mut_disabled = true
+                break
+            }
+            mut_index += 1
+        }
+    }
+    if scripts_count < 0 || scripts_count > HS_CORE_SCRIPTS_LIMIT {
+        mut_scripts_over = true
+        mut_disabled = true
+    }
+    HsScenarioPostprocessValidation {
+        globals_over_capacity: mut_over,
+        invalid_global_index: mut_invalid,
+        scripts_over_limit: mut_scripts_over,
+        scripts_disabled: mut_disabled,
+    }
+}
+
+// hs_scenario_scripts_disable: clears both blocks for a map with unsound
+// script data.
+pub fn hs_scenario_scripts_disable(mut counts: HsScenarioCounts) {
+    counts.scripts_count = 0
+    counts.globals_count = 0
+}
+
+// hs_node_gc: deletes every live syntax node that is not permanent.
+pub fn hs_node_gc(mut nodes: [HsSyntaxNode], syntax_count: i32) -> i32 {
+    let mut_deleted: i32 = 0
+    let mut_slot: i32 = 0
+    while mut_slot < syntax_count && mut_slot.to_u64() < nodes.len() {
+        if nodes[mut_slot.to_u64()].datum_header != 0 &&
+            (nodes[mut_slot.to_u64()].flags.to_i32() &
+                HS_CORE_SYNTAX_NODE_PERMANENT) == 0 {
+            nodes[mut_slot.to_u64()].datum_header = 0
+            mut_deleted += 1
+        }
+        mut_slot += 1
+    }
+    mut_deleted
+}
+
+// hs_scenario_merge: merges source files by case-insensitive name, appending
+// new ones and copying their bytes into caller-owned target slots. Scripts
+// are always cleared by the C caller (scripts_cleared is true).
+pub fn hs_scenario_merge(
+    mut target_names: [u8], mut target_sizes: [i32], mut target_data: [u8],
+    target_data_stride: u64, target_count: i32,
+    source: [HsScenarioMergeFile]
+) -> HsScenarioMergeResult {
+    let name_capacity = target_names.len() / 32
+    let data_capacity = if target_data_stride == 0 {
+        name_capacity
+    } else {
+        target_data.len() / target_data_stride
+    }
+    let mut_capacity = if name_capacity < target_sizes.len() {
+        name_capacity
+    } else {
+        target_sizes.len()
+    }
+    if data_capacity < mut_capacity { mut_capacity = data_capacity }
+    if target_count < 0 || target_count.to_u64() > mut_capacity {
+        return HsScenarioMergeResult {
+            success: false, file_count: target_count, appended_count: 0,
+            scripts_cleared: true,
+        }
+    }
+    let mut_count = target_count
+    let mut_success = true
+    let mut_appended: i32 = 0
+    let mut_source_index: u64 = 0
+    while mut_source_index < source.len() {
+        let source_file = source[mut_source_index]
+        let mut_file_index: i32 = 0
+        while mut_file_index < mut_count {
+            let name_at = mut_file_index.to_u64() * 32
+            let candidate = hs_scenario_name_from_bytes(
+                target_names[name_at..name_at + 32])
+            if hs_scenario_name_eq_ci(candidate, source_file.name) {
+                break
+            }
+            mut_file_index += 1
+        }
+        if mut_file_index == mut_count {
+            if mut_count.to_u64() >= mut_capacity {
+                mut_success = false
+            } else {
+                let target_slot = mut_count.to_u64()
+                let name_at = target_slot * 32
+                let mut_i: u64 = 0
+                while mut_i < 32 {
+                    target_names[name_at + mut_i] = 0
+                    mut_i += 1
+                }
+                let name_length = hs_scenario_name_cstring_length(
+                    source_file.name)
+                mut_i = 0
+                while mut_i < name_length {
+                    target_names[name_at + mut_i] = source_file.name[mut_i]
+                    mut_i += 1
+                }
+                target_sizes[target_slot] = 0
+                let size = source_file.source_size
+                let fits = size >= 0 &&
+                    size.to_u64() <= target_data_stride &&
+                    source_file.data.len() >= size.to_u64()
+                if fits {
+                    let data_at = target_slot * target_data_stride
+                    mut_i = 0
+                    while mut_i < size.to_u64() {
+                        target_data[data_at + mut_i] =
+                            source_file.data[mut_i]
+                        mut_i += 1
+                    }
+                    target_sizes[target_slot] = size
+                } else {
+                    mut_success = false
+                }
+                mut_count += 1
+                mut_appended += 1
+            }
+        }
+        mut_source_index += 1
+    }
+    HsScenarioMergeResult {
+        success: mut_success,
+        file_count: mut_count,
+        appended_count: mut_appended,
+        scripts_cleared: true,
+    }
+}
+
+// ---- name distance / closest name / token enumeration ----
+
+fn hs_core_i16_min3(a: i16, b: i16, c: i16) -> i16 {
+    let mut_value = if a < b { a } else { b }
+    if c < mut_value { mut_value = c }
+    mut_value
+}
+
+// hs_name_distance: ASCII-case-insensitive edit distance capped at 3, with
+// each name truncated to 63 bytes.
+pub fn hs_name_distance(a: str, b: str) -> i16 {
+    let length_a = if a.len() > 63 { 63 } else { a.len() }
+    let length_b = if b.len() > 63 { 63 } else { b.len() }
+    let difference = if length_a > length_b {
+        length_a - length_b
+    } else {
+        length_b - length_a
+    }
+    if difference > 3 { return 3 }
+    let previous: [i16; 64] = [0; 64]
+    let current: [i16; 64] = [0; 64]
+    let mut_j: u64 = 0
+    while mut_j <= length_b {
+        previous[mut_j] = mut_j.to_i16()
+        mut_j += 1
+    }
+    let mut_i: u64 = 1
+    while mut_i <= length_a {
+        current[0] = mut_i.to_i16()
+        let mut_best = current[0]
+        mut_j = 1
+        while mut_j <= length_b {
+            let cost: i16 = if hs_core_byte_lower(a.byte(mut_i - 1)) ==
+                hs_core_byte_lower(b.byte(mut_j - 1)) { 0 } else { 1 }
+            let value = hs_core_i16_min3(
+                previous[mut_j] + 1,
+                current[mut_j - 1] + 1,
+                previous[mut_j - 1] + cost)
+            current[mut_j] = value
+            if value < mut_best { mut_best = value }
+            mut_j += 1
+        }
+        if mut_best >= 3 { return 3 }
+        mut_j = 0
+        while mut_j <= length_b {
+            previous[mut_j] = current[mut_j]
+            mut_j += 1
+        }
+        mut_i += 1
+    }
+    let result = previous[length_b]
+    if result > 3 { 3 } else { result }
+}
+
+pub fn hs_alphabetize_compare(a: str, b: str) -> i32 {
+    hs_core_string_compare_ci(a, b)
+}
+
+// hs_closest_name: "Did you mean" candidate over function and external
+// global names. A unique longer candidate prefixed by the word wins when no
+// candidate is within the edit-distance threshold.
+pub fn hs_closest_name(
+    word: str, candidates: [str]
+) -> (bool, str) {
+    let word_length = word.len()
+    if word_length == 0 { return (false, "") }
+    let mut_best = ""
+    let mut_prefixed = ""
+    let mut_prefixed_count: i32 = 0
+    let mut_best_distance: i16 = 3
+    let mut_index: u64 = 0
+    while mut_index < candidates.len() {
+        let candidate = candidates[mut_index].clone()
+        if candidate.len() > 0 {
+            if candidate.len() > word_length &&
+                hs_core_string_prefix_equal(candidate, word, word_length) {
+                mut_prefixed = candidate.clone()
+                mut_prefixed_count += 1
+            }
+            let distance = hs_name_distance(word, candidate)
+            let maximum = if word_length > 4 { 2 } else { 1 }
+            if distance < mut_best_distance && distance <= maximum {
+                mut_best_distance = distance
+                mut_best = candidate.clone()
+            }
+        }
+        mut_index += 1
+    }
+    if mut_best.len() == 0 && mut_prefixed_count == 1 {
+        mut_best = mut_prefixed.clone()
+    }
+    if mut_best.len() == 0 { return (false, "") }
+    (true, mut_best)
+}
+
+pub fn hs_token_matches_substring(token: str, substring: str) -> bool {
+    if substring.len() > token.len() { return false }
+    let mut_i: u64 = 0
+    while mut_i < substring.len() {
+        if hs_core_byte_lower(token.byte(mut_i)) !=
+            hs_core_byte_lower(substring.byte(mut_i)) {
+            return false
+        }
+        mut_i += 1
+    }
+    true
+}
+
+// hs_tokens_enumerate: filters candidates by case-insensitive prefix, caps
+// at maximum_count/results length, then insertion-sorts alphabetically with
+// case-insensitive comparison (ties keep candidate order).
+pub fn hs_tokens_enumerate(
+    candidates: [str], substring: str, maximum_count: i32,
+    mut results: [str]
+) -> i32 {
+    let mut_count: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < candidates.len() {
+        if mut_count >= maximum_count ||
+            mut_count.to_u64() >= results.len() {
+            break
+        }
+        if hs_token_matches_substring(candidates[mut_index], substring) {
+            results[mut_count.to_u64()] = candidates[mut_index].clone()
+            mut_count += 1
+        }
+        mut_index += 1
+    }
+    let mut_i: i32 = 1
+    while mut_i < mut_count {
+        let key = results[mut_i.to_u64()].clone()
+        let mut_j = mut_i - 1
+        while mut_j >= 0 &&
+            hs_alphabetize_compare(
+                results[mut_j.to_u64()].clone(), key.clone()) > 0 {
+            results[(mut_j + 1).to_u64()] =
+                results[mut_j.to_u64()].clone()
+            mut_j -= 1
+        }
+        results[(mut_j + 1).to_u64()] = key.clone()
+        mut_i += 1
+    }
+    mut_count
+}
+
+// ---- command/expression string policy ----
+
+// hs_expression_names_cheat: token scanner for a cheat_ name outside quotes.
+pub fn hs_expression_names_cheat(expression: str) -> bool {
+    let mut_i: u64 = 0
+    while mut_i < expression.len() {
+        let character = expression.byte(mut_i)
+        if character == 34 { // '"'
+            mut_i += 1
+            let mut_closed = false
+            while mut_i < expression.len() {
+                if expression.byte(mut_i) == 34 {
+                    mut_closed = true
+                    mut_i += 1
+                    break
+                }
+                mut_i += 1
+            }
+            if !mut_closed { return false }
+            continue
+        }
+        if hs_core_byte_is_space(character) ||
+            character == 40 || character == 41 {
+            mut_i += 1
+            continue
+        }
+        let start = mut_i
+        while mut_i < expression.len() {
+            let c = expression.byte(mut_i)
+            if hs_core_byte_is_space(c) || c == 40 || c == 41 || c == 34 {
+                break
+            }
+            mut_i += 1
+        }
+        if mut_i - start > 6 &&
+            hs_core_byte_lower(expression.byte(start)) == 99 && // c
+            hs_core_byte_lower(expression.byte(start + 1)) == 104 && // h
+            hs_core_byte_lower(expression.byte(start + 2)) == 101 && // e
+            hs_core_byte_lower(expression.byte(start + 3)) == 97 && // a
+            hs_core_byte_lower(expression.byte(start + 4)) == 116 && // t
+            expression.byte(start + 5) == 95 { // _
+            return true
+        }
+    }
+    false
+}
+
+// hs_expression_changes_no_game: every name must be in the allowed list or a
+// number; string literals are skipped, unterminated strings or oversized
+// tokens are refused.
+pub fn hs_expression_changes_no_game(expression: str) -> bool {
+    let mut_i: u64 = 0
+    while mut_i < expression.len() {
+        let character = expression.byte(mut_i)
+        if character == 34 { // '"'
+            mut_i += 1
+            let mut_closed = false
+            while mut_i < expression.len() {
+                if expression.byte(mut_i) == 34 {
+                    mut_closed = true
+                    mut_i += 1
+                    break
+                }
+                mut_i += 1
+            }
+            if !mut_closed { return false }
+            continue
+        }
+        if hs_core_byte_is_space(character) ||
+            character == 40 || character == 41 {
+            mut_i += 1
+            continue
+        }
+        let token: [u8; 64] = [0; 64]
+        let mut_length: u64 = 0
+        let mut_is_number = true
+        while mut_i < expression.len() {
+            let c = expression.byte(mut_i)
+            if hs_core_byte_is_space(c) || c == 40 || c == 41 || c == 34 {
+                break
+            }
+            if mut_length + 1 >= 64 { return false }
+            if !((c >= 48 && c <= 57) || c == 46 || c == 45 || c == 43) {
+                mut_is_number = false
+            }
+            token[mut_length] = hs_core_byte_lower(c)
+            mut_length += 1
+            mut_i += 1
+        }
+        if mut_is_number { continue }
+        let mut_found = false
+        let mut_allowed_index: u64 = 0
+        while mut_allowed_index < HS_CORE_EXPRESSION_ALLOWED_NAMES.len() {
+            if hs_core_bytes_match_str_ci(
+                token, mut_length,
+                HS_CORE_EXPRESSION_ALLOWED_NAMES[mut_allowed_index]) {
+                mut_found = true
+                break
+            }
+            mut_allowed_index += 1
+        }
+        if !mut_found { return false }
+    }
+    true
+}
+
+// hs_host_player_command: text after `word` when the expression starts with
+// optional leading spaces, tabs and '(' and the word ends at a space/tab or
+// the end of the string.
+pub fn hs_host_player_command(
+    expression: str, word: str
+) -> (bool, str) {
+    let mut_index: u64 = 0
+    while mut_index < expression.len() {
+        let c = expression.byte(mut_index)
+        if c == 32 || c == 9 || c == 40 {
+            mut_index += 1
+        } else {
+            break
+        }
+    }
+    let mut_word_index: u64 = 0
+    while mut_word_index < word.len() {
+        if mut_index + mut_word_index >= expression.len() {
+            return (false, "")
+        }
+        let c = hs_core_byte_lower(
+            expression.byte(mut_index + mut_word_index))
+        if c != word.byte(mut_word_index) {
+            return (false, "")
+        }
+        mut_word_index += 1
+    }
+    mut_index += word.len()
+    if mut_index == expression.len() {
+        return (true, "")
+    }
+    let next = expression.byte(mut_index)
+    if next == 32 || next == 9 {
+        (true, expression[mut_index..expression.len()].clone())
+    } else {
+        (false, "")
+    }
+}
+
+// hs_map_core_name: "map_" + sanitized map name + ".bin" in a 64-byte buffer.
+pub fn hs_map_core_name(map_name: str, mut name: [u8]) -> i64 {
+    if name.len() < 64 { return -1 }
+    let mut_i: u64 = 0
+    while mut_i < 64 {
+        name[mut_i] = 0
+        mut_i += 1
+    }
+    name[0] = 109 // m
+    name[1] = 97  // a
+    name[2] = 112 // p
+    name[3] = 95  // _
+    let mut_length: u64 = 4
+    mut_i = 0
+    while mut_i < map_name.len() && mut_length < 59 {
+        let c = map_name.byte(mut_i)
+        if hs_core_byte_is_alnum(c) || c == 45 {
+            name[mut_length] = c
+        } else {
+            name[mut_length] = 95
+        }
+        mut_length += 1
+        mut_i += 1
+    }
+    name[mut_length] = 46 // '.'
+    name[mut_length + 1] = 98 // 'b'
+    name[mut_length + 2] = 105 // 'i'
+    name[mut_length + 3] = 110 // 'n'
+    mut_length += 4
+    name[mut_length] = 0
+    mut_length.to_i64()
+}
+
+// hs_compile_and_evaluate's command rewrite policy. A ';' anywhere in the
+// first 1023 bytes or an empty buffer is ignored. A leading '(' keeps the
+// expression as-is. Otherwise the first space-separated word is looked up in
+// global_names case-insensitively: a global with trailing text becomes
+// "(set ...)", any other input becomes "(...)".
+pub fn hs_compile_command_kind(
+    expression: str, global_names: [str]
+) -> i32 {
+    let buffer: [u8; 1024] = [0; 1024]
+    let mut_length: u64 = 0
+    while mut_length < expression.len() && mut_length < 1023 {
+        buffer[mut_length] = expression.byte(mut_length)
+        mut_length += 1
+    }
+    buffer[mut_length] = 0
+    let mut_i: u64 = 0
+    while mut_i < mut_length {
+        if buffer[mut_i] == 59 { return HS_CORE_COMMAND_IGNORED } // ';'
+        mut_i += 1
+    }
+    if mut_length == 0 { return HS_CORE_COMMAND_IGNORED }
+    if buffer[0] == 40 { return HS_CORE_COMMAND_ALREADY_PARENTHESIZED }
+    let mut_space_index: u64 = mut_length
+    mut_i = 0
+    while mut_i < mut_length {
+        if buffer[mut_i] == 32 {
+            mut_space_index = mut_i
+            break
+        }
+        mut_i += 1
+    }
+    let token_length = mut_space_index
+    let mut_global = false
+    mut_i = 0
+    while mut_i < global_names.len() {
+        if hs_core_bytes_match_str_ci(
+            buffer, token_length, global_names[mut_i]) {
+            mut_global = true
+            break
+        }
+        mut_i += 1
+    }
+    if !mut_global { return HS_CORE_COMMAND_AS_EXPRESSION }
+    if mut_space_index < mut_length {
+        HS_CORE_COMMAND_AS_SET
+    } else {
+        HS_CORE_COMMAND_ALREADY_PARENTHESIZED
+    }
+}
+
+// Builds the text the console compiler would receive for the rewrite kind.
+pub fn hs_compile_command_expand(
+    expression: str, global_names: [str], mut out: [u8]
+) -> i32 {
+    let kind = hs_compile_command_kind(expression, global_names)
+    if out.len() == 0 { return -1 }
+    if kind == HS_CORE_COMMAND_IGNORED {
+        out[0] = 0
+        return kind
+    }
+    if kind == HS_CORE_COMMAND_ALREADY_PARENTHESIZED {
+        if expression.len() + 1 > out.len() { return -1 }
+        let mut_i: u64 = 0
+        while mut_i < expression.len() {
+            out[mut_i] = expression.byte(mut_i)
+            mut_i += 1
+        }
+        out[mut_i] = 0
+        return kind
+    }
+    let buffer: [u8; 1024] = [0; 1024]
+    let mut_length: u64 = 0
+    while mut_length < expression.len() && mut_length < 1023 {
+        buffer[mut_length] = expression.byte(mut_length)
+        mut_length += 1
+    }
+    let prefix = if kind == HS_CORE_COMMAND_AS_SET {
+        "(set "
+    } else {
+        "("
+    }
+    let needed = prefix.len() + mut_length + 2
+    if needed > out.len() { return -1 }
+    let mut_at: u64 = 0
+    let mut_i: u64 = 0
+    while mut_i < prefix.len() {
+        out[mut_at] = prefix.byte(mut_i)
+        mut_at += 1
+        mut_i += 1
+    }
+    mut_i = 0
+    while mut_i < mut_length {
+        out[mut_at] = buffer[mut_i]
+        mut_at += 1
+        mut_i += 1
+    }
+    out[mut_at] = 41 // ')'
+    mut_at += 1
+    out[mut_at] = 0
+    kind
+}
+
+// ---- script argument slots and pure operator helpers ----
+
+pub fn hs_core_argument_long(arguments: [i32], index: u64) -> i32 {
+    if index < arguments.len() { arguments[index] } else { 0 }
+}
+
+pub fn hs_core_argument_real(arguments: [i32], index: u64) -> f32 {
+    hs_scenario_slot_real(hs_core_argument_long(arguments, index))
+}
+
+pub fn hs_core_argument_short(arguments: [i32], index: u64) -> i16 {
+    hs_scenario_slot_short(hs_core_argument_long(arguments, index))
+}
+
+pub fn hs_core_argument_unsigned_short(
+    arguments: [i32], index: u64
+) -> u16 {
+    hs_scenario_slot_unsigned_short(
+        hs_core_argument_long(arguments, index))
+}
+
+pub fn hs_core_argument_boolean(arguments: [i32], index: u64) -> bool {
+    hs_scenario_slot_boolean(hs_core_argument_long(arguments, index))
+}
+
+pub fn hs_core_argument_string_address(
+    arguments: [i32], index: u64
+) -> i32 {
+    hs_core_argument_long(arguments, index)
+}
+
+pub fn hs_core_return_long(value: i32) -> i32 {
+    value
+}
+
+pub fn hs_core_return_short(value: i16) -> i32 {
+    hs_scenario_slot_from_short(value)
+}
+
+pub fn hs_core_return_boolean(value: bool) -> i32 {
+    hs_scenario_slot_from_boolean(value)
+}
+
+pub fn hs_core_return_real(value: f32) -> i32 {
+    hs_scenario_slot_from_real(value)
+}
+
+pub fn hs_core_return_void() -> i32 {
+    0
+}
+
+pub fn hs_bitwise_xor(value: i32, other: i32) -> i32 {
+    (value.to_u32() ^ other.to_u32()).to_i32()
+}
+
+pub fn hs_bitwise_flags_toggle(value: i32, flags: i32, enable: bool) -> i32 {
+    if enable {
+        (value.to_u32() | flags.to_u32()).to_i32()
+    } else {
+        (value.to_u32() & (flags.to_u32() ^ 0xffffffff)).to_i32()
+    }
+}
+
+pub fn hs_physics_get_gravity(gravity: f32) -> f32 {
+    gravity / HS_CORE_STANDARD_GRAVITY
+}
+
+// Scenario script/global/reference block count limits from hs.c.
+pub fn hs_core_scenario_scripts_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 512
+}
+pub fn hs_core_scenario_globals_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 128
+}
+pub fn hs_core_scenario_references_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 256
+}
+pub fn hs_core_scenario_source_files_count_valid(count: i32) -> bool {
+    count >= 0 && count <= 8
+}
+
+// Syntax node flags used to tell permanent map nodes from console nodes.
+pub fn hs_core_syntax_node_permanent(flags: i32) -> bool {
+    (flags & HS_CORE_SYNTAX_NODE_PERMANENT) != 0
+}
+
+// Script-list membership: script type runnable by the engine scheduler.
+pub fn hs_core_script_type_is_runnable(script_type: i32) -> bool {
+    script_type == HS_SCENARIO_SCRIPT_STARTUP ||
+        script_type == HS_SCENARIO_SCRIPT_DORMANT ||
+        script_type == HS_SCENARIO_SCRIPT_CONTINUOUS
+}
+
+test "hs core tables, types and special forms" {
+    assert HS_CORE_TYPE_COUNT == 49
+    assert HS_CORE_TYPE_NAMES.len() == 49
+    assert HS_CORE_TYPE_SIZES.len() == 49
+    assert hs_core_type_name(HS_CORE_TYPE_OBJECT_LIST) == "object_list"
+    assert hs_core_type_name(HS_CORE_TYPE_SCENERY_NAME) == "scenery_name"
+    assert hs_core_type_name(99) == "<invalid>"
+    assert hs_core_type_size(HS_CORE_TYPE_BOOLEAN) == 1
+    assert hs_core_type_size(HS_CORE_TYPE_REAL) == 4
+    assert hs_core_type_size(99) == 0
+    assert hs_core_type_valid(HS_CORE_TYPE_VOID)
+    assert !hs_core_type_valid(HS_CORE_TYPE_PASSTHROUGH)
+    assert !hs_core_type_valid(HS_CORE_TYPE_UNPARSED)
+    assert hs_core_type_is_tag_reference(HS_CORE_TYPE_SOUND)
+    assert hs_core_type_is_tag_reference(HS_CORE_TYPE_OBJECT_DEFINITION)
+    assert !hs_core_type_is_tag_reference(HS_CORE_TYPE_ENUM_TEAM)
+    assert hs_core_type_is_enum(HS_CORE_TYPE_ENUM_GAME_DIFFICULTY)
+    assert hs_core_type_is_enum(HS_CORE_TYPE_ENUM_HUD_CORNER)
+    assert !hs_core_type_is_enum(HS_CORE_TYPE_OBJECT)
+    assert hs_core_type_is_object(HS_CORE_TYPE_OBJECT)
+    assert hs_core_type_is_object(HS_CORE_TYPE_SCENERY)
+    assert hs_core_type_is_object_name(HS_CORE_TYPE_OBJECT_NAME)
+    assert hs_core_type_is_object_name(HS_CORE_TYPE_SCENERY_NAME)
+    assert HS_SCENARIO_SCRIPT_TYPE_NAMES.len() == 5
+    assert hs_core_script_type_name(1) == "dormant"
+    assert hs_core_script_type_name(5) == "<invalid>"
+    assert HS_CORE_OBJECT_TYPE_MASKS.len() == 6
+    assert HS_CORE_TAG_REFERENCE_GROUP_TAGS[1] == 0x65666665
+    assert HS_CORE_FUNCTION_BEGIN == 0
+    assert HS_CORE_FUNCTION_SET == 4
+    assert HS_CORE_FUNCTION_DEBUG_STRING_LAST == 26
+    assert HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS.len() == 27
+    let begin_random = hs_core_special_form_argument_count(
+        HS_CORE_FUNCTION_BEGIN_RANDOM)
+    assert begin_random.minimum == 1 && begin_random.maximum == 32
+    let set_range = hs_core_special_form_argument_count(
+        HS_CORE_FUNCTION_SET)
+    assert set_range.minimum == 2 && set_range.maximum == 2
+    assert hs_core_type_default_slot(HS_CORE_TYPE_BOOLEAN) == 0
+    assert hs_core_type_default_slot(HS_CORE_TYPE_OBJECT) == -1
+    assert hs_core_refusal_skippable(HS_CORE_REFUSAL_GLOBAL)
+    assert !hs_core_refusal_skippable(HS_CORE_REFUSAL_DAMAGED)
+    assert HS_CORE_EXPRESSION_ALLOWED_NAMES.len() == 41
+}
+
+test "hs core scenario count limits and runnable script types" {
+    assert hs_core_scenario_scripts_count_valid(0)
+    assert hs_core_scenario_scripts_count_valid(512)
+    assert !hs_core_scenario_scripts_count_valid(513)
+    assert !hs_core_scenario_scripts_count_valid(-1)
+    assert hs_core_scenario_globals_count_valid(128)
+    assert !hs_core_scenario_globals_count_valid(129)
+    assert hs_core_scenario_references_count_valid(256)
+    assert !hs_core_scenario_references_count_valid(257)
+    assert hs_core_scenario_source_files_count_valid(8)
+    assert !hs_core_scenario_source_files_count_valid(9)
+    assert hs_core_syntax_node_permanent(HS_CORE_SYNTAX_NODE_PERMANENT)
+    assert !hs_core_syntax_node_permanent(0)
+    assert hs_core_script_type_is_runnable(0)
+    assert hs_core_script_type_is_runnable(1)
+    assert hs_core_script_type_is_runnable(2)
+    assert !hs_core_script_type_is_runnable(3)
+    assert !hs_core_script_type_is_runnable(4)
+}
+
+test "hs core function and global lookup and usage strings" {
+    let no_params: [i16; 0] = []
+    let one_string: [i16; 1] = [HS_CORE_TYPE_STRING.to_i16()]
+    let functions: [HsFunctionDefinition; 4] = [
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_BOOLEAN.to_i16(), flags: 0,
+            name: "Game_Is_Cooperative", is_macro: true, usage: "",
+            help: "true in co-op", parameter_count: 0,
+            parameter_types: no_params, mcc_override: false,
+        },
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "print", is_macro: true, usage: "",
+            help: "prints a string", parameter_count: 1,
+            parameter_types: one_string, mcc_override: false,
+        },
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "custom_usage", is_macro: true, usage: "<string(s)>",
+            help: "", parameter_count: 0, parameter_types: no_params,
+            mcc_override: false,
+        },
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "custom_text", is_macro: true, usage: "",
+            help: "", parameter_count: 2,
+            parameter_types: [HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+                HS_CORE_TYPE_STRING.to_i16()],
+            mcc_override: false,
+        },
+    ]
+    assert hs_find_function_by_name(functions, "game_is_cooperative") == 0
+    assert hs_find_function_by_name(functions, "PRINT") == 1
+    assert hs_find_function_by_name(functions, "absent") == -1
+    assert hs_function_name_at(functions, 2) == "custom_usage"
+    assert hs_function_name_at(functions, 9) == ""
+    assert hs_function_parameter_type(functions[0], 0) ==
+        HS_CORE_TYPE_UNPARSED.to_i16()
+    assert hs_function_parameter_type(functions[1], 0) ==
+        HS_CORE_TYPE_STRING.to_i16()
+    let out: [u8; 128] = [0; 128]
+    let length = hs_function_parameters_string(functions[1], mut out)
+    assert length == 16
+    assert out[0] == 40 && out[6] == 32 && out[7] == 60 && out[15] == 41
+    assert out[1] == 112 && out[2] == 114 && out[3] == 105 &&
+        out[4] == 110 && out[5] == 116
+    assert out[8] == 115 && out[9] == 116 && out[10] == 114 &&
+        out[11] == 105 && out[12] == 110 && out[13] == 103
+    assert out[14] == 62 && out[16] == 0
+    let usage: [u8; 64] = [0; 64]
+    assert hs_function_usage(functions[1], mut usage)
+    assert usage[0] == 112 && usage[1] == 114 && usage[2] == 105 &&
+        usage[3] == 110 && usage[4] == 116
+    assert usage[5] == 32 && usage[13] == 62 && usage[14] == 0
+    let custom: [u8; 64] = [0; 64]
+    assert hs_function_usage(functions[2], mut custom)
+    assert custom[0] == 99 && custom[12] == 32 && custom[13] == 60 &&
+        custom[22] == 41 && custom[23] == 62 && custom[24] == 0
+    let usage2: [u8; 64] = [0; 64]
+    assert hs_function_usage_by_name(functions, "PRINT", mut usage2)
+    assert usage2[0] == 112 && usage2[13] == 62
+    assert !hs_function_usage_by_name(functions, "absent", mut usage2)
+    let made_params: [i16; 1] = [HS_CORE_TYPE_BOOLEAN.to_i16()]
+    let made = hs_core_function_definition(
+        HS_CORE_TYPE_REAL.to_i16(), "made", made_params)
+    assert made.name == "made" && made.is_macro &&
+        made.return_type == HS_CORE_TYPE_REAL.to_i16()
+    assert made.parameter_count == 1 &&
+        made.parameter_types[0] == HS_CORE_TYPE_BOOLEAN.to_i16()
+    assert hs_function_text_tail(functions[1]) == 1
+    assert hs_function_text_tail(functions[2]) == -1
+    assert hs_function_text_tail(functions[3]) == 2
+    assert hs_function_text_tail(functions[0]) == -1
+    let external: [HsCoreExternalGlobal; 2] = [
+        HsCoreExternalGlobal {
+            name: "global_gravity", type_id: HS_CORE_TYPE_REAL.to_i16(),
+            settable_by_maps: true,
+        },
+        HsCoreExternalGlobal {
+            name: "cheat_deathless_player",
+            type_id: HS_CORE_TYPE_BOOLEAN.to_i16(),
+            settable_by_maps: true,
+        },
+    ]
+    let globals: [HsGlobalInfo; 2] = [
+        HsGlobalInfo {
+            name: "my_global", type_id: HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+            initialization_expression_index: 10,
+        },
+        HsGlobalInfo {
+            name: "My_Global_Two",
+            type_id: HS_CORE_TYPE_STRING.to_i16(),
+            initialization_expression_index: -1,
+        },
+    ]
+    assert hs_find_global_by_name(external, globals, "GLOBAL_GRAVITY") == 0x8000
+    assert hs_find_global_by_name(external, globals, "my_global") == 0
+    assert hs_find_global_by_name(external, globals, "MY_GLOBAL_TWO") == 1
+    assert hs_find_global_by_name(external, globals, "missing") == -1
+    assert hs_global_get_type(0x8001, external, globals) ==
+        HS_CORE_TYPE_BOOLEAN.to_i16()
+    assert hs_global_get_type(1, external, globals) ==
+        HS_CORE_TYPE_STRING.to_i16()
+    assert hs_global_get_type(9, external, globals) ==
+        HS_CORE_TYPE_UNPARSED.to_i16()
+    assert hs_global_get_name(0x8000, external, globals) == "global_gravity"
+    assert hs_global_get_name(1, external, globals) == "My_Global_Two"
+    assert hs_global_type_name(0, external, globals) == "long"
+    assert hs_global_type_name(0x8000, external, globals) == "real"
+    let scripts: [HsScriptInfo; 2] = [
+        HsScriptInfo {
+            name: "main", script_type: 2, return_type: 4,
+            root_expression_index: 7,
+        },
+        HsScriptInfo {
+            name: "Main", script_type: 3, return_type: 5,
+            root_expression_index: -1,
+        },
+    ]
+    assert hs_find_script_by_name(scripts, "main") == 0
+    assert hs_find_script_by_name(scripts, "Main") == 1
+    assert hs_find_script_by_name(scripts, "MAIN") == -1
+    let disabled_scripts: [u8; 2] = [0, 1]
+    let main_eval = hs_evaluate_by_name(scripts, disabled_scripts, "main")
+    assert main_eval.found && main_eval.executed
+    assert main_eval.root_expression_index == 7
+    let other_eval = hs_evaluate_by_name(scripts, disabled_scripts, "Main")
+    assert other_eval.found && !other_eval.executed
+    let missing_eval = hs_evaluate_by_name(scripts, disabled_scripts, "none")
+    assert !missing_eval.found && !missing_eval.executed
+    assert missing_eval.root_expression_index == -1
+    assert hs_global_type_name_by_name(external, globals, "My_Global_Two") ==
+        "string"
+    assert hs_global_type_name_by_name(external, globals, "missing") == ""
+    let help = hs_function_help(functions, "print")
+    assert help.0 && help.1 == "prints a string" && help.2 == "void"
+    assert !hs_function_help(functions, "missing").0
+    let reference = HsReference {
+        unused: [0; 24],
+        reference: HsTagReference {
+            group_tag: 0, name: 0, name_length: 0, index: 42,
+        },
+    }
+    let references: [HsReference; 1] = [reference]
+    assert hs_find_tag_reference_by_index(references, 42) == 0
+    assert hs_find_tag_reference_by_index(references, 41) == -1
+}
+
+test "hs core name lists and distances" {
+    assert hs_name_listed("print", HS_CORE_EXPRESSION_ALLOWED_NAMES)
+    assert !hs_name_listed("PRINT", HS_CORE_EXPRESSION_ALLOWED_NAMES)
+    assert hs_name_listed_any_case(
+        "PRINT", HS_CORE_EXPRESSION_ALLOWED_NAMES)
+    assert hs_name_listed("cond", HS_CORE_FUNCTIONS_DENIED_TO_MAPS)
+    assert !hs_name_denied_to_map_scripts("cond", false, false)
+    assert hs_name_denied_to_map_scripts("CRASH", false, false)
+    assert hs_name_denied_to_map_scripts("print", false, true)
+    assert !hs_name_denied_to_map_scripts("sv_say", false, false)
+    assert hs_name_denied_to_map_scripts("sv_say", true, false)
+    assert hs_name_denied_to_map_scripts(
+        "CHEAT_DEATHLESS_PLAYER", true, false)
+    assert !hs_name_denied_to_map_scripts(
+        "CHEAT_DEATHLESS_PLAYER", false, false)
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_FUNCTION, "crash") ==
+        "calls crash, which a map's scripts may not"
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_GLOBAL, "g") ==
+        "sets g, which a map's scripts may not"
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_DOWNLOADED_FUNCTION, "sv_say") ==
+        "calls sv_say, which a downloaded map's scripts may not"
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_DOWNLOADED_GLOBAL, "g") ==
+        "sets g, which a downloaded map's scripts may not"
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_ARGUMENTS, "f") ==
+        "calls f with arguments it doesn't take"
+    assert hs_node_refusal_reason(
+        HS_CORE_REFUSAL_DAMAGED, "") == "has a damaged script node"
+    assert hs_name_distance("", "") == 0
+    assert hs_name_distance("alpha", "ALPHA") == 0
+    assert hs_name_distance("kitten", "sitting") == 3
+    assert hs_name_distance("abc", "abd") == 1
+    assert hs_name_distance("abc", "xbc") == 1
+    assert hs_name_distance("abcd", "abce") == 1
+    assert hs_name_distance("abcd", "abcf") == 1
+    assert hs_name_distance("short", "muchlonger") == 3
+    let candidates: [str; 5] = [
+        "print", "println", "prin", "sprint", "",
+    ]
+    assert hs_closest_name("prnt", candidates).0
+    assert hs_closest_name("prnt", candidates).1 == "print"
+    let prefixed: [str; 2] = ["printer", "prank"]
+    let result = hs_closest_name("prin", prefixed)
+    assert result.0 && result.1 == "printer"
+    let ambiguous: [str; 2] = ["printer", "printed"]
+    assert !hs_closest_name("prin", ambiguous).0
+    assert !hs_closest_name("", candidates).0
+    assert !hs_closest_name("zzzzzz", candidates).0
+}
+
+test "hs core tokens command and expression scanning" {
+    let candidates: [str; 6] = [
+        "Zebra", "apple", "Apply", "apricot", "banana", "app",
+    ]
+    let results: [str; 8] = ["", "", "", "", "", "", "", ""]
+    let count = hs_tokens_enumerate(candidates, "ap", 4, mut results)
+    assert count == 4
+    assert results[0] == "app"
+    assert results[1] == "apple"
+    assert results[2] == "Apply"
+    assert results[3] == "apricot"
+    let all: [str; 8] = ["", "", "", "", "", "", "", ""]
+    assert hs_tokens_enumerate(candidates, "", 8, mut all) == 6
+    assert all[0] == "app" && all[1] == "apple" && all[2] == "Apply" &&
+        all[3] == "apricot" && all[4] == "banana" && all[5] == "Zebra"
+    assert hs_token_matches_substring("Print", "pr")
+    assert !hs_token_matches_substring("print", "prx")
+    assert hs_expression_changes_no_game("set sound_enable true")
+    assert hs_expression_changes_no_game("print \"crash game\"")
+    assert hs_expression_changes_no_game("(help)")
+    assert hs_expression_changes_no_game("display_framerate 60")
+    assert hs_expression_changes_no_game("player0_look_yaw_rate 3.5")
+    assert !hs_expression_changes_no_game("crash")
+    assert !hs_expression_changes_no_game("print \"unterminated")
+    assert !hs_expression_changes_no_game("set x 1")
+    assert hs_expression_names_cheat("cheat_jetpack")
+    assert hs_expression_names_cheat("SET CHEAT_DEATHLESS_PLAYER true")
+    assert !hs_expression_names_cheat("print \"cheat_jetpack\"")
+    assert !hs_expression_names_cheat("cheat_")
+    assert !hs_expression_names_cheat("not_cheat_x")
+    let command = hs_host_player_command("  (BAN bob", "ban")
+    assert command.0 && command.1 == " bob"
+    let end_word = hs_host_player_command("kick", "kick")
+    assert end_word.0 && end_word.1 == ""
+    assert !hs_host_player_command("kick", "KICK").0
+    assert !hs_host_player_command("banner bob", "ban").0
+    assert !hs_host_player_command("ban", "kick").0
+    let core_name: [u8; 64] = [0; 64]
+    let core_length = hs_map_core_name("Blood Gulch!", mut core_name)
+    assert core_length == 20
+    assert core_name[0] == 109 && core_name[3] == 95 // "map_"
+    assert core_name[4] == 66 && core_name[5] == 108
+    assert core_name[9] == 95 // space
+    assert core_name[15] == 95 // '!'
+    assert core_name[16] == 46 && core_name[17] == 98 &&
+        core_name[18] == 105 && core_name[19] == 110
+    let small: [u8; 8] = [0; 8]
+    assert hs_map_core_name("map", mut small) == -1
+    let long_name = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    let long_core: [u8; 64] = [0; 64]
+    let long_length = hs_map_core_name(long_name, mut long_core)
+    assert long_length == 63
+    assert long_core[59] == 46 && long_core[62] == 110 && long_core[63] == 0
+    let global_names: [str; 2] = ["my_global", "foo"]
+    assert hs_compile_command_kind("(print 1)", global_names) ==
+        HS_CORE_COMMAND_ALREADY_PARENTHESIZED
+    assert hs_compile_command_kind("my_global 1", global_names) ==
+        HS_CORE_COMMAND_AS_SET
+    assert hs_compile_command_kind("MY_GLOBAL 1", global_names) ==
+        HS_CORE_COMMAND_AS_SET
+    assert hs_compile_command_kind("print 1", global_names) ==
+        HS_CORE_COMMAND_AS_EXPRESSION
+    assert hs_compile_command_kind("my_global", global_names) ==
+        HS_CORE_COMMAND_ALREADY_PARENTHESIZED
+    assert hs_compile_command_kind("print 1; print 2", global_names) ==
+        HS_CORE_COMMAND_IGNORED
+    assert hs_compile_command_kind("", global_names) ==
+        HS_CORE_COMMAND_IGNORED
+    let expanded: [u8; 64] = [0; 64]
+    assert hs_compile_command_expand(
+        "my_global 1", global_names, mut expanded) == HS_CORE_COMMAND_AS_SET
+    assert expanded[0] == 40 && expanded[1] == 115 && expanded[2] == 101 &&
+        expanded[3] == 116 && expanded[4] == 32 && expanded[5] == 109 &&
+        expanded[15] == 49 && expanded[16] == 41 && expanded[17] == 0
+    let expanded2: [u8; 64] = [0; 64]
+    assert hs_compile_command_expand(
+        "print 1", global_names, mut expanded2) ==
+        HS_CORE_COMMAND_AS_EXPRESSION
+    assert expanded2[0] == 40 && expanded2[1] == 112 && expanded2[8] == 41
+    let expanded3: [u8; 64] = [0; 64]
+    assert hs_compile_command_expand(
+        "(print 1)", global_names, mut expanded3) ==
+        HS_CORE_COMMAND_ALREADY_PARENTHESIZED
+    assert expanded3[0] == 40 && expanded3[1] == 112 && expanded3[8] == 41 &&
+        expanded3[9] == 0
+}
+
+test "hs core argument slots and pure operators" {
+    let arguments: [i32; 4] = [
+        0x3fc00000, // real 1.5
+        hs_scenario_slot_from_short(-7),
+        hs_scenario_slot_from_boolean(true),
+        123456,
+    ]
+    assert hs_core_argument_real(arguments, 0) == 1.5
+    assert hs_core_argument_short(arguments, 1) == -7
+    assert hs_core_argument_boolean(arguments, 2)
+    assert hs_core_argument_long(arguments, 3) == 123456
+    assert hs_core_argument_long(arguments, 9) == 0
+    assert hs_core_argument_unsigned_short(
+        [0x0000ffffu32.to_i32()], 0) == 0xffff
+    assert hs_core_return_real(1.5) == 0x3fc00000
+    assert hs_core_return_short(-7) == -7
+    assert hs_core_return_boolean(true) == 1
+    assert hs_core_return_void() == 0
+    assert hs_bitwise_xor(0xf0, 0x0f) == 0xff
+    assert hs_bitwise_xor(0xffffffffu32.to_i32(), 0x0f) ==
+        0xfffffff0u32.to_i32()
+    assert hs_bitwise_flags_toggle(0x10, 0x01, true) == 0x11
+    assert hs_bitwise_flags_toggle(0x11, 0x01, false) == 0x10
+    assert std.f32.abs(
+        hs_physics_get_gravity(0.0035651792) - 1.0) < 0.0001
+}
+
+test "hs syntax-node handles links and refusal" {
+    // Node table layout for a call to a one-argument function:
+    // slot 0: predicate (function name) -> first arg slot 1
+    // slot 1: argument long constant
+    // slot 2: call node (function index 0, data = handle slot 0)
+    // slot 3: primitive root long
+    let nodes: [HsSyntaxNode; 4] = [
+        HsSyntaxNode {
+            datum_header: 1, index: 0, type_id: 2, flags: 9,
+            next_node_index: 0x00020001, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 2, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 5,
+        },
+        HsSyntaxNode {
+            datum_header: 3, index: 0, type_id: 4, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0x00010000,
+        },
+        HsSyntaxNode {
+            datum_header: 4, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 7,
+        },
+    ]
+    assert hs_syntax_handle(0, 1) == 0x00010000
+    assert hs_syntax_try_get(nodes, 4, 0x00010000) == 0
+    assert hs_syntax_try_get(nodes, 4, 0x00020001) == 1
+    assert hs_syntax_try_get(nodes, 4, 0x00050000) == -1
+    assert hs_syntax_try_get(nodes, 4, -1) == -1
+    assert hs_syntax_try_get(nodes, 2, 0x00030002) == -1
+    let one_long: [i16; 1] = [HS_CORE_TYPE_LONG_INTEGER.to_i16()]
+    let functions: [HsFunctionDefinition; 2] = [
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "takes_long", is_macro: true, usage: "", help: "",
+            parameter_count: 1, parameter_types: one_long,
+            mcc_override: false,
+        },
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "crash", is_macro: true, usage: "", help: "",
+            parameter_count: 0, parameter_types: [], mcc_override: false,
+        },
+    ]
+    let no_globals: [HsGlobalInfo; 0] = []
+    let no_external: [HsCoreExternalGlobal; 0] = []
+    let env = HsSyntaxEnvironment {
+        nodes: nodes,
+        syntax_count: 4,
+        functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: no_external,
+        globals: no_globals,
+        downloaded: false,
+    }
+    // Call node: predicate slot 0, argument slot 1 linked through predicate.
+    let good_call = HsSyntaxNode {
+        datum_header: 5, index: 0, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00010000,
+    }
+    let good = hs_syntax_node_refusal(env, good_call)
+    assert good.refusal == HS_CORE_REFUSAL_NONE
+    // Wrong argument type -> damaged.
+    let bad_arg = HsSyntaxNode {
+        datum_header: 5, index: 0, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00010000,
+    }
+    let wrong_type_nodes: [HsSyntaxNode; 4] = [
+        nodes[0],
+        HsSyntaxNode {
+            datum_header: 2, index: 0, type_id: 5, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 1,
+        },
+        nodes[2], nodes[3],
+    ]
+    let wrong_env = HsSyntaxEnvironment {
+        nodes: wrong_type_nodes,
+        syntax_count: 4,
+        functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: no_external,
+        globals: no_globals,
+        downloaded: false,
+    }
+    assert hs_syntax_node_refusal(wrong_env, bad_arg).refusal ==
+        HS_CORE_REFUSAL_DAMAGED
+    // Non-permanent node -> damaged.
+    let unstable = HsSyntaxNode {
+        datum_header: 5, index: 0, type_id: 4, flags: 0,
+        next_node_index: -1, string_offset: 0, data: 0,
+    }
+    assert hs_syntax_node_refusal(env, unstable).refusal ==
+        HS_CORE_REFUSAL_DAMAGED
+    // Primitive node -> none (even without valid type).
+    let primitive = HsSyntaxNode {
+        datum_header: 5, index: 0, type_id: 99, flags: 9,
+        next_node_index: -1, string_offset: 0, data: 0,
+    }
+    assert hs_syntax_node_refusal(env, primitive).refusal ==
+        HS_CORE_REFUSAL_NONE
+    // Denied function -> function refusal with the function's name.
+    let crash_call = HsSyntaxNode {
+        datum_header: 6, index: 1, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00010000,
+    }
+    let crash_result = hs_syntax_node_refusal(env, crash_call)
+    assert crash_result.refusal == HS_CORE_REFUSAL_FUNCTION
+    assert crash_result.name == "crash"
+    // Missing predicate node -> damaged.
+    let missing_predicate = HsSyntaxNode {
+        datum_header: 5, index: 0, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00070000,
+    }
+    assert hs_syntax_node_refusal(env, missing_predicate).refusal ==
+        HS_CORE_REFUSAL_DAMAGED
+    // Function index out of range -> damaged.
+    let bad_index = HsSyntaxNode {
+        datum_header: 5, index: 7, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00010000,
+    }
+    assert hs_syntax_node_refusal(env, bad_index).refusal ==
+        HS_CORE_REFUSAL_DAMAGED
+    // Linked-twice marking.
+    let marked: [u8; 4] = [0; 4]
+    assert !hs_syntax_node_linked_twice(nodes, 4, mut marked, 0x00010000)
+    assert hs_syntax_node_linked_twice(nodes, 4, mut marked, 0x00010000)
+    assert !hs_syntax_node_linked_twice(nodes, 4, mut marked, -1)
+    assert !hs_syntax_node_linked_twice(nodes, 4, mut marked, 0x00090009)
+    assert hs_root_type_valid(env, -1, HS_CORE_TYPE_VOID.to_i16())
+    assert hs_root_type_valid(env, 0x00020001, HS_CORE_TYPE_LONG_INTEGER.to_i16())
+    assert !hs_root_type_valid(env, 0x00020001, HS_CORE_TYPE_VOID.to_i16())
+    assert hs_root_type_valid(env, 0x00070000, HS_CORE_TYPE_VOID.to_i16())
+    let skipped_markers: [u8; 4] = [1, 0, 0, 0]
+    assert hs_scenario_node_skipped(
+        skipped_markers, nodes, 4, 0x00010000)
+    assert !hs_scenario_node_skipped(
+        skipped_markers, nodes, 4, 0x00020001)
+    assert hs_scenario_script_disabled([1, 0], 0)
+    assert !hs_scenario_script_disabled([1, 0], 2)
+    assert hs_scenario_global_initializer_disabled([0, 1], 1)
+    assert !hs_scenario_global_initializer_disabled([0, 1], -1)
+}
+
+test "hs function refusal set wake and downloaded policies" {
+    // nodes: 0 predicate -> arg slot 1 (designator 0x8000 external global);
+    // 1 variable primitive designator 0x8000 (external global 0, long);
+    // 2 value long int; 3 call set node; 4 wake arg script primitive;
+    // 5 wake call node; 6 predicate for wake pointing at slot 4.
+    let nodes: [HsSyntaxNode; 7] = [
+        HsSyntaxNode {
+            datum_header: 1, index: 0, type_id: 2, flags: 9,
+            next_node_index: 0x00020001, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 2, index: 0, type_id: 8, flags: 9 | 4,
+            next_node_index: 0x00030002, string_offset: 0, data: 0x8000,
+        },
+        HsSyntaxNode {
+            datum_header: 3, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 9,
+        },
+        HsSyntaxNode {
+            datum_header: 4, index: 4, type_id: 4, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0x00010000,
+        },
+        HsSyntaxNode {
+            datum_header: 5, index: 0, type_id: 10, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 6, index: 21, type_id: 4, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0x00070006,
+        },
+        HsSyntaxNode {
+            datum_header: 7, index: 0, type_id: 2, flags: 9,
+            next_node_index: 0x00050004, string_offset: 0, data: 0,
+        },
+    ]
+    let empty_types: [i16; 0] = []
+    let functions: [HsFunctionDefinition; 22] = [
+        hs_core_special_form_definition(4, "begin", empty_types),
+        hs_core_special_form_definition(4, "begin_random", empty_types),
+        hs_core_special_form_definition(4, "if", empty_types),
+        hs_core_special_form_definition(4, "cond", empty_types),
+        hs_core_special_form_definition(4, "set", empty_types),
+        hs_core_special_form_definition(4, "and", empty_types),
+        hs_core_special_form_definition(4, "or", empty_types),
+        hs_core_special_form_definition(4, "+", empty_types),
+        hs_core_special_form_definition(4, "-", empty_types),
+        hs_core_special_form_definition(4, "*", empty_types),
+        hs_core_special_form_definition(4, "/", empty_types),
+        hs_core_special_form_definition(4, "min", empty_types),
+        hs_core_special_form_definition(4, "max", empty_types),
+        hs_core_special_form_definition(4, "=", empty_types),
+        hs_core_special_form_definition(4, "!=", empty_types),
+        hs_core_special_form_definition(4, ">", empty_types),
+        hs_core_special_form_definition(4, "<", empty_types),
+        hs_core_special_form_definition(4, ">=", empty_types),
+        hs_core_special_form_definition(4, "<=", empty_types),
+        hs_core_special_form_definition(4, "sleep", empty_types),
+        hs_core_special_form_definition(4, "sleep_until", empty_types),
+        hs_core_special_form_definition(4, "wake", empty_types),
+    ]
+    let external: [HsCoreExternalGlobal; 1] = [
+        HsCoreExternalGlobal {
+            name: "locked_global", type_id: HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+            settable_by_maps: false,
+        },
+    ]
+    let no_globals: [HsGlobalInfo; 0] = []
+    let env = HsSyntaxEnvironment {
+        nodes: nodes, syntax_count: 7, functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: external, globals: no_globals,
+        downloaded: false,
+    }
+    let set_call = nodes[3]
+    let set_result = hs_syntax_node_refusal(env, set_call)
+    assert set_result.refusal == HS_CORE_REFUSAL_GLOBAL
+    assert set_result.name == "locked_global"
+    let wake_result = hs_syntax_node_refusal(env, nodes[5])
+    assert wake_result.refusal == HS_CORE_REFUSAL_NONE
+    // Non-primitive wake argument (type script but not primitive) -> damaged.
+    let bad_wake_nodes: [HsSyntaxNode; 7] = [
+        nodes[0], nodes[1], nodes[2], nodes[3],
+        HsSyntaxNode {
+            datum_header: 5, index: 0, type_id: 10, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+        nodes[5], nodes[6],
+    ]
+    let bad_wake_env = HsSyntaxEnvironment {
+        nodes: bad_wake_nodes, syntax_count: 7, functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: external, globals: no_globals,
+        downloaded: false,
+    }
+    assert hs_syntax_node_refusal(bad_wake_env, bad_wake_nodes[5]).refusal ==
+        HS_CORE_REFUSAL_DAMAGED
+    // A settable external global passes; a downloaded map denies the listed
+    // global names only when they are settable.
+    let settable_external: [HsCoreExternalGlobal; 1] = [
+        HsCoreExternalGlobal {
+            name: "cheat_deathless_player",
+            type_id: HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+            settable_by_maps: true,
+        },
+    ]
+    let downloadable_env = HsSyntaxEnvironment {
+        nodes: nodes, syntax_count: 7, functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: settable_external, globals: no_globals,
+        downloaded: true,
+    }
+    let downloadable_result = hs_syntax_node_refusal(
+        downloadable_env, set_call)
+    assert downloadable_result.refusal ==
+        HS_CORE_REFUSAL_DOWNLOADED_GLOBAL
+    assert downloadable_result.name == "cheat_deathless_player"
+    // Wake with no arguments -> argument-count refusal.
+    let empty_wake = HsSyntaxNode {
+        datum_header: 8, index: 21, type_id: 4, flags: 8,
+        next_node_index: -1, string_offset: 0, data: 0x00070006,
+    }
+    let empty_wake_nodes: [HsSyntaxNode; 7] = [
+        nodes[0], nodes[1], nodes[2], nodes[3], nodes[4], nodes[5],
+        HsSyntaxNode {
+            datum_header: 7, index: 0, type_id: 2, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+    ]
+    let empty_wake_env = HsSyntaxEnvironment {
+        nodes: empty_wake_nodes, syntax_count: 7, functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: external, globals: no_globals,
+        downloaded: false,
+    }
+    let empty_result = hs_syntax_node_refusal(empty_wake_env, empty_wake)
+    assert empty_result.refusal == HS_CORE_REFUSAL_ARGUMENTS
+    assert empty_result.name == "wake"
+}
+
+test "hs expression refusal walk and scenario functions check" {
+    // Build a tiny scenario: script root = call to denied "crash" with one
+    // argument; another script root primitive long of wrong type.
+    let nodes: [HsSyntaxNode; 6] = [
+        // 0: predicate for crash
+        HsSyntaxNode {
+            datum_header: 1, index: 0, type_id: 2, flags: 9,
+            next_node_index: 0x00020001, string_offset: 0, data: 0,
+        },
+        // 1: argument long constant
+        HsSyntaxNode {
+            datum_header: 2, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 3,
+        },
+        // 2: crash call root (function index 0, predicate slot 0)
+        HsSyntaxNode {
+            datum_header: 3, index: 0, type_id: 4, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0x00010000,
+        },
+        // 3: primitive long root for second script
+        HsSyntaxNode {
+            datum_header: 4, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 4,
+        },
+        // 4: duplicate-link root pointing at slot 5 (invalid type skips
+        // function-call refusal so the child walk sees the duplicate link)
+        HsSyntaxNode {
+            datum_header: 5, index: 0, type_id: 99, flags: 8,
+            next_node_index: -1, string_offset: 0, data: 0x00060005,
+        },
+        // 5: self-linked duplicate child
+        HsSyntaxNode {
+            datum_header: 6, index: 0, type_id: 8, flags: 9,
+            next_node_index: 0x00060005, string_offset: 0, data: 0,
+        },
+    ]
+    let functions: [HsFunctionDefinition; 2] = [
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "crash", is_macro: true, usage: "", help: "",
+            parameter_count: 1,
+            parameter_types: [HS_CORE_TYPE_LONG_INTEGER.to_i16()],
+            mcc_override: false,
+        },
+        HsFunctionDefinition {
+            return_type: HS_CORE_TYPE_VOID.to_i16(), flags: 0,
+            name: "set", is_macro: false, usage: "", help: "",
+            parameter_count: 0, parameter_types: [], mcc_override: false,
+        },
+    ]
+    let no_ext: [HsCoreExternalGlobal; 0] = []
+    let scripts: [HsScriptInfo; 2] = [
+        HsScriptInfo {
+            name: "first", script_type: 2, return_type: 4,
+            root_expression_index: 0x00030002,
+        },
+        HsScriptInfo {
+            name: "second", script_type: 2, return_type: 4,
+            root_expression_index: 0x00040003,
+        },
+    ]
+    let globals: [HsGlobalInfo; 1] = [
+        HsGlobalInfo {
+            name: "g", type_id: 8, initialization_expression_index: 0x00020001,
+        },
+    ]
+    let env = HsSyntaxEnvironment {
+        nodes: nodes, syntax_count: 6, functions: functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: no_ext, globals: globals, downloaded: false,
+    }
+    // "crash" is a map-denied function so the call is skipped, not refused.
+    let skipped_nodes: [u8; 6] = [0; 6]
+    let marked: [u8; 6] = [0; 6]
+    let stack: [i32; 8] = [0; 8]
+    let result = hs_expression_refusal(
+        env, 0x00030002, "first", "script", hs_core_skipped_nodes_empty(),
+        mut marked, mut skipped_nodes, mut stack)
+    assert result.refusal == HS_CORE_REFUSAL_NONE
+    assert result.skipped.count == 1
+    assert result.skipped.first_refusal == HS_CORE_REFUSAL_FUNCTION
+    assert result.skipped.first_name == "crash"
+    assert result.skipped.first_owner == "first"
+    assert result.skipped.first_kind == "script"
+    assert skipped_nodes[2] == 1
+    // A repeated child link is damaged (loop/duplicate walk).
+    let dup_marked: [u8; 6] = [0; 6]
+    let dup_skipped: [u8; 6] = [0; 6]
+    let dup_stack: [i32; 8] = [0; 8]
+    let dup_result = hs_expression_refusal(
+        env, 0x00050004, "dup", "script", hs_core_skipped_nodes_empty(),
+        mut dup_marked, mut dup_skipped, mut dup_stack)
+    assert dup_result.refusal == HS_CORE_REFUSAL_DAMAGED
+    // Full scenario check disables the second script (wrong root type) and
+    // skips the crash call in the first script.
+    let disabled_scripts: [u8; 2] = [0; 2]
+    let disabled_globals: [u8; 1] = [0; 1]
+    let full_skipped: [u8; 6] = [0; 6]
+    let full_marked: [u8; 6] = [0; 6]
+    let full_stack: [i32; 8] = [0; 8]
+    let check = hs_scenario_functions_check(
+        env, scripts, globals, mut disabled_scripts,
+        mut disabled_globals, mut full_skipped, mut full_marked,
+        mut full_stack)
+    assert check.disabled_script_count == 1
+    assert check.disabled_global_count == 0
+    assert check.have_first
+    assert check.first_owner == "second"
+    assert check.first_kind == "script"
+    assert disabled_scripts[0] == 0
+    assert disabled_scripts[1] == 1
+    assert disabled_globals[0] == 0
+    assert check.skipped.count >= 1
+    assert full_skipped[2] == 1
+    let clean_nodes: [HsSyntaxNode; 1] = [
+        HsSyntaxNode {
+            datum_header: 1, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 1,
+        },
+    ]
+    let clean_functions: [HsFunctionDefinition; 0] = []
+    let clean_globals: [HsGlobalInfo; 0] = []
+    let clean_env = HsSyntaxEnvironment {
+        nodes: clean_nodes, syntax_count: 1, functions: clean_functions,
+        special_form_counts: HS_CORE_SPECIAL_FORM_ARGUMENT_COUNTS,
+        external_globals: no_ext, globals: clean_globals,
+        downloaded: false,
+    }
+    let clean_scripts: [HsScriptInfo; 1] = [
+        HsScriptInfo {
+            name: "clean", script_type: 3, return_type: 8,
+            root_expression_index: 0x00010000,
+        },
+    ]
+    let clean_disabled: [u8; 1] = [0; 1]
+    let clean_disabled_globals: [u8; 1] = [0; 1]
+    let clean_skipped: [u8; 1] = [0; 1]
+    let clean_marked: [u8; 1] = [0; 1]
+    let clean_stack: [i32; 4] = [0; 4]
+    let clean_check = hs_scenario_functions_check(
+        clean_env, clean_scripts, clean_globals,
+        mut clean_disabled, mut clean_disabled_globals, mut clean_skipped,
+        mut clean_marked, mut clean_stack)
+    assert !clean_check.refused && !clean_check.linked_twice
+    assert clean_check.disabled_script_count == 0
+    assert clean_check.disabled_global_count == 0
+    assert clean_disabled[0] == 0
+}
+
+test "hs scenario syntax data validation and postprocess limits" {
+    let host = HsScenarioHost {
+        mcc_syntax_valid: -1, tag_cache_present: true,
+        tag_cache_base: 0x1000, tag_cache_size: 0x100000,
+        ce_tags: false, open_sauce_memory_upgrades: false,
+        spv3_mode_active: false,
+    }
+    let syntax_data = HsTagData {
+        size: 380076, pad: 0, file_offset: 0, address: 0x2000,
+        definition: 0,
+    }
+    let strings = HsTagData {
+        size: 0x400, pad: 0, file_offset: 0, address: 0x1000,
+        definition: 0,
+    }
+    let header = HsDataArray {
+        name: hs_scenario_name_empty(), maximum_count: 19001, size: 20,
+        valid: true, identifier_zero_invalid: false, pad: [0; 2],
+        signature: HS_SCENARIO_DATA_ARRAY_SIGNATURE,
+        first_free_absolute_index: 3, count: 3, actual_count: 3,
+        next_identifier: 1, data: 0,
+    }
+    let good = hs_scenario_syntax_data_check(
+        syntax_data, strings, header, host)
+    assert good.problem == "" && !good.header_repaired
+    assert hs_scenario_syntax_data_valid(
+        syntax_data, strings, header, host)
+    assert hs_scenario_syntax_data_problem(
+        syntax_data, strings, header, host) == ""
+    assert hs_scenario_string_constants_valid(strings, host)
+    assert !hs_scenario_string_constants_valid(
+        HsTagData {
+            size: 0x3ff, pad: 0, file_offset: 0, address: 0x1000,
+            definition: 0,
+        }, host)
+    assert !hs_scenario_string_constants_valid(
+        HsTagData {
+            size: 0x400, pad: 0, file_offset: 0, address: 0,
+            definition: 0,
+        }, host)
+    assert !hs_scenario_string_constants_valid(
+        HsTagData {
+            size: 0x400, pad: 0, file_offset: 0, address: 0x10fff0,
+            definition: 0,
+        }, host)
+    let bad_size = hs_scenario_syntax_data_check(
+        HsTagData {
+            size: 380075, pad: 0, file_offset: 0, address: 0x2000,
+            definition: 0,
+        }, strings, header, host)
+    assert bad_size.problem == "its size isn't a script node array's"
+    let bad_address = hs_scenario_syntax_data_check(
+        syntax_data, strings, header, HsScenarioHost {
+            mcc_syntax_valid: -1, tag_cache_present: true,
+            tag_cache_base: 0x1000, tag_cache_size: 0x100000,
+            ce_tags: false, open_sauce_memory_upgrades: false,
+            spv3_mode_active: false,
+        })
+    assert bad_address.problem == ""
+    let outside = hs_scenario_syntax_data_check(
+        HsTagData {
+            size: 380076, pad: 0, file_offset: 0, address: 0xffffff,
+            definition: 0,
+        }, strings, header, host)
+    assert outside.problem == "it isn't inside the map's tag data"
+    let mcc_bad = hs_scenario_syntax_data_check(
+        syntax_data, strings, header, HsScenarioHost {
+            mcc_syntax_valid: 0, tag_cache_present: true,
+            tag_cache_base: 0x1000, tag_cache_size: 0x100000,
+            ce_tags: false, open_sauce_memory_upgrades: false,
+            spv3_mode_active: false,
+        })
+    assert mcc_bad.problem == "its MCC script syntax data is damaged"
+    let mcc_ok = hs_scenario_syntax_data_check(
+        syntax_data, strings, header, HsScenarioHost {
+            mcc_syntax_valid: 1, tag_cache_present: true,
+            tag_cache_base: 0x1000, tag_cache_size: 0x100000,
+            ce_tags: false, open_sauce_memory_upgrades: false,
+            spv3_mode_active: false,
+        })
+    assert mcc_ok.problem == ""
+    let bad_signature = hs_scenario_syntax_data_check(
+        syntax_data, strings, HsDataArray {
+            name: hs_scenario_name_empty(), maximum_count: 19001, size: 20,
+            valid: true, identifier_zero_invalid: false, pad: [0; 2],
+            signature: 0, first_free_absolute_index: 3, count: 3,
+            actual_count: 3, next_identifier: 1, data: 0,
+        }, host)
+    assert bad_signature.problem == "its header isn't a script node array's"
+    let bad_count = hs_scenario_syntax_data_check(
+        syntax_data, strings, HsDataArray {
+            name: hs_scenario_name_empty(), maximum_count: 19001, size: 20,
+            valid: true, identifier_zero_invalid: false, pad: [0; 2],
+            signature: HS_SCENARIO_DATA_ARRAY_SIGNATURE,
+            first_free_absolute_index: 3, count: 19002,
+            actual_count: 3, next_identifier: 1, data: 0,
+        }, host)
+    assert bad_count.problem == "its node count is out of range"
+    let repaired = hs_scenario_syntax_data_check(
+        syntax_data, strings, HsDataArray {
+            name: hs_scenario_name_empty(), maximum_count: 19001, size: 20,
+            valid: false, identifier_zero_invalid: false, pad: [0; 2],
+            signature: HS_SCENARIO_DATA_ARRAY_SIGNATURE,
+            first_free_absolute_index: 20001, count: 3,
+            actual_count: 8, next_identifier: 1, data: 0,
+        }, host)
+    assert repaired.problem == "" && repaired.header_repaired
+    assert repaired.repaired_header.valid
+    assert repaired.repaired_header.actual_count == 3
+    assert repaired.repaired_header.first_free_absolute_index == 3
+    let bad_strings = hs_scenario_syntax_data_check(
+        syntax_data, HsTagData {
+            size: 0x3ff, pad: 0, file_offset: 0, address: 0x1000,
+            definition: 0,
+        }, header, host)
+    assert bad_strings.problem == "its strings aren't inside the map's tag data"
+    let ce_host = HsScenarioHost {
+        mcc_syntax_valid: -1, tag_cache_present: true,
+        tag_cache_base: 0x1000, tag_cache_size: 0x100000,
+        ce_tags: true, open_sauce_memory_upgrades: false,
+        spv3_mode_active: false,
+    }
+    let ce_ok = hs_scenario_syntax_data_check(
+        syntax_data, strings, header, ce_host)
+    assert ce_ok.problem == ""
+    let ce_bad = hs_scenario_syntax_data_check(
+        syntax_data, strings, HsDataArray {
+            name: hs_scenario_name_empty(), maximum_count: 19000, size: 20,
+            valid: true, identifier_zero_invalid: false, pad: [0; 2],
+            signature: HS_SCENARIO_DATA_ARRAY_SIGNATURE,
+            first_free_absolute_index: 3, count: 3, actual_count: 3,
+            next_identifier: 1, data: 0,
+        }, ce_host)
+    assert ce_bad.problem == "its header isn't a script node array's"
+    let counts = HsScenarioCounts { scripts_count: 12, globals_count: 4 }
+    hs_scenario_scripts_disable(mut counts)
+    assert counts.scripts_count == 0 && counts.globals_count == 0
+    let valid_post = hs_scenario_postprocess_validate(
+        10, 2, [HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+            HS_CORE_TYPE_REAL.to_i16()], 100, 0)
+    assert !valid_post.globals_over_capacity &&
+        !valid_post.scripts_over_limit && !valid_post.scripts_disabled
+    assert valid_post.invalid_global_index == -1
+    let too_many = hs_scenario_postprocess_validate(
+        10, 1000, [], 100, 0)
+    assert too_many.globals_over_capacity && too_many.scripts_disabled
+    let bad_type = hs_scenario_postprocess_validate(
+        10, 2, [HS_CORE_TYPE_LONG_INTEGER.to_i16(),
+            HS_CORE_TYPE_UNPARSED.to_i16()], 100, 0)
+    assert bad_type.scripts_disabled && bad_type.invalid_global_index == 1
+    let bad_scripts = hs_scenario_postprocess_validate(513, 1, [], 0, 0)
+    assert bad_scripts.scripts_over_limit && bad_scripts.scripts_disabled
+}
+
+test "hs node gc and scenario source merge" {
+    let nodes: [HsSyntaxNode; 4] = [
+        HsSyntaxNode {
+            datum_header: 1, index: 0, type_id: 8, flags: 9,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 2, index: 0, type_id: 8, flags: 0,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 0, index: 0, type_id: 8, flags: 0,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+        HsSyntaxNode {
+            datum_header: 4, index: 0, type_id: 8, flags: 1,
+            next_node_index: -1, string_offset: 0, data: 0,
+        },
+    ]
+    assert hs_node_gc(mut nodes, 4) == 2
+    assert nodes[0].datum_header == 1
+    assert nodes[1].datum_header == 0
+    assert nodes[2].datum_header == 0
+    assert nodes[3].datum_header == 0
+    let empty_data: [u8; 0] = []
+    let a_data: [u8; 3] = [1, 2, 3]
+    let b_data: [u8; 2] = [9, 8]
+    let source: [HsScenarioMergeFile; 3] = [
+        HsScenarioMergeFile {
+            name: hs_scenario_name_from_bytes(b"A.HSC"),
+            source_size: 0, data: empty_data,
+        },
+        HsScenarioMergeFile {
+            name: hs_scenario_name_from_bytes(b"b.hsc"),
+            source_size: 3, data: a_data,
+        },
+        HsScenarioMergeFile {
+            name: hs_scenario_name_from_bytes(b"c.hsc"),
+            source_size: 2, data: b_data,
+        },
+    ]
+    let target_names: [u8; 96] = [0; 96]
+    let initial_name = hs_scenario_name_from_bytes(b"a.hsc")
+    let mut_i: u64 = 0
+    while mut_i < 32 {
+        target_names[mut_i] = initial_name[mut_i]
+        mut_i += 1
+    }
+    let target_sizes: [i32; 3] = [0; 3]
+    let target_data: [u8; 24] = [0; 24]
+    let merged = hs_scenario_merge(
+        mut target_names, mut target_sizes, mut target_data, 8, 1, source)
+    assert merged.success && merged.file_count == 3
+    assert merged.appended_count == 2
+    assert merged.scripts_cleared
+    let second_name = hs_scenario_name_from_bytes(target_names[32..64])
+    let third_name = hs_scenario_name_from_bytes(target_names[64..96])
+    assert hs_scenario_name_equals_ci(second_name, "b.hsc")
+    assert hs_scenario_name_equals_ci(third_name, "c.hsc")
+    assert target_sizes[1] == 3 && target_sizes[2] == 2
+    assert target_data[8] == 1 && target_data[9] == 2 &&
+        target_data[10] == 3
+    assert target_data[16] == 9 && target_data[17] == 8
+    let full = hs_scenario_merge(
+        mut target_names, mut target_sizes, mut target_data, 8, 3, source)
+    assert full.success && full.file_count == 3
+    assert full.appended_count == 0
+    // A target slot too small for the source reports failure but keeps the
+    // appended record count like the C block-add/resize pair.
+    let small_names: [u8; 64] = [0; 64]
+    let small_sizes: [i32; 2] = [0; 2]
+    let small_data: [u8; 16] = [0; 16]
+    let big_source: [u8; 2] = [7, 7]
+    let small_source: [HsScenarioMergeFile; 1] = [
+        HsScenarioMergeFile {
+            name: hs_scenario_name_from_bytes(b"big.hsc"),
+            source_size: 9, data: big_source,
+        },
+    ]
+    let failed = hs_scenario_merge(
+        mut small_names, mut small_sizes, mut small_data, 8, 0,
+        small_source)
+    assert !failed.success && failed.appended_count == 1
+    assert failed.file_count == 1
+}

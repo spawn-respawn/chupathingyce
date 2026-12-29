@@ -1,0 +1,1490 @@
+namespace chupa.halo
+
+// Distributed netcode rules that need no live game (port of
+// port/linux/game/network_rules.c and network_rules.h).
+// Message codecs, game-mode options, mode/kind names, layout facts, budgets,
+// address policy and version-34..44 rules are pure. Live connection state,
+// delta table I/O and host policy callers stay explicit adapter boundaries.
+
+pub const NETWORK_RULES_LOCAL_CORRECTION_TOLERANCE: f32 = 3.0
+pub const NETWORK_RULES_ELEVATOR_PHASE_TOLERANCE: f32 = 4.0
+pub const NETWORK_RULES_ELEVATOR_CONTACT_TICKS: i32 = 60
+pub const NETWORK_RULES_TIME_WINDOW_TICKS: u32 = 450
+pub const NETWORK_RULES_MESSAGE_TYPE_DATA: u8 = 2
+pub const NETWORK_RULES_AIM_ASSIST_KIND: u8 = 90
+pub const NETWORK_RULES_AIM_ASSIST_SIZE: i32 = 12
+pub const NETWORK_RULES_INPUT_HEAD_SIZE: i32 = 12
+pub const NETWORK_RULES_INPUT_SIZE: i32 = 52
+
+pub const NETWORK_RULES_STATIC_SHIELDS_VERSION: u32 = 34
+pub const NETWORK_RULES_EXTENDED_OPTIONS_VERSION: u32 = 35
+pub const NETWORK_RULES_SHIELD_EFFECTS_VERSION: u32 = 36
+pub const NETWORK_RULES_VERSION_UNKNOWN: u32 = 0xffff
+
+pub const NETWORK_RULES_SETTINGS_SIZE: i32 = 13120
+pub const NETWORK_RULES_EXTENDED_OPTIONS_SIZE: i32 = 16
+pub const NETWORK_RULES_SETTINGS_EXTENDED_SIZE: i32 = 13136
+pub const NETWORK_RULES_OPTIONS_SIZE: i32 = 0x1c
+pub const NETWORK_RULES_OPTIONS_EXTENDED_SIZE: i32 = 0x2c
+pub const NETWORK_RULES_SETTINGS_HEAD_SIZE: i32 =
+    NETWORK_RULES_SETTINGS_SIZE - 4 - NETWORK_RULES_OPTIONS_SIZE
+pub const NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM: i32 = 128
+pub const NETWORK_RULES_SETTINGS_MAXIMUM: i32 =
+    NETWORK_RULES_SETTINGS_EXTENDED_SIZE + NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM
+pub const NETWORK_RULES_SHIELD_EFFECTS_LIMIT: i32 = 15
+pub const NETWORK_RULES_JOIN_REQUEST_VERSION: u32 = 40
+pub const NETWORK_RULES_JOIN_REQUEST_SIZE: i32 = 0x70
+pub const NETWORK_RULES_JOIN_REQUEST_EXTRA: i32 = 234
+pub const NETWORK_RULES_JOIN_REQUEST_EXTRA_LIMIT: i32 = 1024
+pub const NETWORK_RULES_VOTES_VERSION: u32 = 41
+pub const NETWORK_RULES_VOTE_REQUEST_KIND: u8 = 78
+pub const NETWORK_RULES_VOTE_STATUS_KIND: u8 = 79
+pub const NETWORK_RULES_MAP_VOTE_STATUS_KIND: u8 = 94
+pub const NETWORK_RULES_MAP_VOTE_CHOICE_KIND: u8 = 95
+
+pub const NETWORK_RULES_OPTION_MODE: i32 = 0
+pub const NETWORK_RULES_OPTION_HARDCORE: i32 = 1
+pub const NETWORK_RULES_OPTION_FIRST_ZOMBIES: i32 = 2
+pub const NETWORK_RULES_OPTION_ZOMBIE_SPEED: i32 = 3
+pub const NETWORK_RULES_OPTION_SKULL_DAMAGE: i32 = 4
+pub const NETWORK_RULES_OPTION_ZOMBIE_RESPAWN: i32 = 5
+pub const NETWORK_RULES_OPTION_COUNTDOWN: i32 = 6
+pub const NETWORK_RULES_OPTION_ZOMBIE_SHIELDS: i32 = 7
+pub const NETWORK_RULES_OPTION_WEAPON_ORDER: i32 = 8
+pub const NETWORK_RULES_OPTION_MELEE_DEMOTES: i32 = 9
+pub const NETWORK_RULES_OPTION_RESERVED_10: i32 = 10
+pub const NETWORK_RULES_OPTION_FRAG_GRENADES: i32 = 11
+pub const NETWORK_RULES_OPTION_PLASMA_GRENADES: i32 = 12
+
+pub const NETWORK_RULES_STARTING_GRENADES_GAME: u8 = 0
+pub const NETWORK_RULES_STARTING_GRENADES_VALUES: u8 = 6
+
+pub const NETWORK_RULES_MODE_NONE: i32 = 0
+pub const NETWORK_RULES_MODE_SWAT: i32 = 1
+pub const NETWORK_RULES_MODE_INFECTION: i32 = 2
+pub const NETWORK_RULES_MODE_GUN_GAME: i32 = 3
+pub const NETWORK_RULES_MODE_HEADHUNTER: i32 = 4
+pub const NETWORK_RULES_NUMBER_OF_MODES: i32 = 5
+pub const NETWORK_RULES_HEADHUNTER_PLAYED: bool = true
+
+pub const NETWORK_RULES_MODES_SWAT: u32 = 0x01
+pub const NETWORK_RULES_MODES_HARDCORE: u32 = 0x02
+pub const NETWORK_RULES_MODES_GUN_GAME: u32 = 0x04
+pub const NETWORK_RULES_MODES_INFECTION: u32 = 0x08
+pub const NETWORK_RULES_MODES_PLAYED: u32 =
+    NETWORK_RULES_MODES_SWAT | NETWORK_RULES_MODES_HARDCORE
+pub const NETWORK_RULES_MODES_VERSION: u32 = 35
+
+pub const NETWORK_RULES_ENGINE_SLAYER: i32 = 2
+pub const NETWORK_RULES_ENGINE_KING: i32 = 4
+pub const NETWORK_RULES_ENGINE_BOMB: i32 = 6
+
+pub const NETWORK_RULES_MODE_PLAYS: i32 = 0
+pub const NETWORK_RULES_MODE_REFUSE_BUILD: i32 = 1
+pub const NETWORK_RULES_MODE_REFUSE_VERSION: i32 = 2
+
+pub const NETWORK_RULES_SHIELD_EFFECTS_KIND: u8 = 91
+pub const NETWORK_RULES_SHIELD_EFFECTS_SIZE: i32 = 12
+pub const NETWORK_RULES_SHIELD_EFFECTS_MAXIMUM: i32 = 6
+pub const NETWORK_RULES_SHIELD_LOOK_KIND: u8 = 113
+pub const NETWORK_RULES_SHIELD_LOOK_SIZE: i32 = 12
+pub const NETWORK_RULES_STATIC_EVENT_REACH: f32 = 2.0
+pub const NETWORK_RULES_STATIC_REPORT_REACH: f32 = 1.0
+
+pub const NETWORK_RULES_EPOCH_VERSION: u32 = 42
+pub const NETWORK_RULES_DECK_VERSION: u32 = 43
+pub const NETWORK_RULES_EPOCH_SETTINGS_SIZE: i32 = 13200
+pub const NETWORK_RULES_EPOCH_JOIN_REQUEST_EXTRA: i32 = 236
+pub const NETWORK_RULES_EPOCH_JOIN_VERSION_AT: i32 = 234
+pub const NETWORK_RULES_EPOCH_HEADER_EXTRA: i32 = 4
+pub const NETWORK_RULES_BOUNDARY_KIND: u8 = 96
+pub const NETWORK_RULES_POSE_PART_BIT: i32 = 6
+pub const NETWORK_RULES_POSE_PART_SIZE: i32 = 30
+pub const NETWORK_RULES_DECK_PART_BIT: i32 = 7
+pub const NETWORK_RULES_DECK_PART_SIZE: i32 = 28
+pub const NETWORK_RULES_SIDE_EJECTION_UP: i32 = 200
+pub const NETWORK_RULES_RIDING_KIND: u8 = 107
+pub const NETWORK_RULES_EPOCH_KIND_FIRST: u8 = 93
+pub const NETWORK_RULES_UNIT_PART_LIMIT: i32 = 64
+pub const NETWORK_RULES_UNIT_PARTS_BUILT_IN: u32 = 0x3f
+pub const NETWORK_RULES_RIDER_EJECTION_LIMIT: i32 = 999
+pub const NETWORK_RULES_CLIENT_READY_KIND: u8 = 9
+pub const NETWORK_RULES_INVENTORIES_KIND: u8 = 4
+pub const NETWORK_RULES_OBJECT_CHANGES_KIND: u8 = 5
+pub const NETWORK_RULES_OBJECTS_SYNCHRONIZED_KIND: u8 = 8
+pub const NETWORK_RULES_JOIN_RETRY_MS: u32 = 3000
+pub const NETWORK_RULES_LOBBY_BURST: u32 = 32
+pub const NETWORK_RULES_LOBBY_PER_SECOND: u32 = 16
+pub const NETWORK_RULES_READY_BURST: u32 = 4
+pub const NETWORK_RULES_SEARCH_BURST: u32 = 4
+pub const NETWORK_RULES_SEARCH_PER_SECOND: u32 = 4
+pub const NETWORK_RULES_LOBBY_FIRST_KIND: u8 = 108
+pub const NETWORK_RULES_LOBBY_CHAT_LAST_KIND: u8 = 110
+pub const NETWORK_RULES_LOBBY_STATUS_KIND: u8 = 111
+pub const NETWORK_RULES_LOBBY_REPLY_KIND: u8 = 112
+pub const NETWORK_RULES_LOBBY_LAST_KIND: u8 = 112
+pub const NETWORK_RULES_LOBBY_ENTRY_LIMIT: i32 = 264
+
+pub const DELTA_LEGACY_NEWEST: u32 = 44
+pub const DELTA_LAYOUT_PART_AFTER_UP: i32 = 1
+pub const DELTA_LAYOUT_PART_LAST: i32 = 2
+
+pub const NETWORK_RULES_FORK_NONE: i32 = -1
+pub const NETWORK_RULES_FORK_CONTENT_EVOLVED: i32 = 0
+
+fn rules_u16le(bytes: [u8], at: u64) -> u16 {
+    if at + 1 >= bytes.len() { return 0 }
+    bytes[at].to_u16() | (bytes[at + 1].to_u16() << 8)
+}
+
+fn rules_u32le(bytes: [u8], at: u64) -> u32 {
+    if at + 3 >= bytes.len() { return 0 }
+    bytes[at].to_u32() | (bytes[at + 1].to_u32() << 8) |
+        (bytes[at + 2].to_u32() << 16) | (bytes[at + 3].to_u32() << 24)
+}
+
+fn rules_put16(mut bytes: [u8], at: u64, value: u32) {
+    if at + 1 >= bytes.len() { return }
+    bytes[at] = (value & 0xff).to_u8()
+    bytes[at + 1] = ((value >> 8) & 0xff).to_u8()
+}
+
+fn rules_put32(mut bytes: [u8], at: u64, value: u32) {
+    rules_put16(mut bytes, at, value & 0xffff)
+    rules_put16(mut bytes, at + 2, value >> 16)
+}
+
+
+pub fn network_rules_floor_contact(airborne: bool,
+                                   elevator_ticks: i32) -> bool {
+    !airborne && elevator_ticks == NETWORK_RULES_ELEVATOR_CONTACT_TICKS
+}
+
+pub fn network_rules_riding_elevator(elevator_is_machine: bool,
+                                     elevator_moving: bool,
+                                     floor_contact: bool) -> bool {
+    elevator_is_machine && (elevator_moving || floor_contact)
+}
+
+pub fn network_rules_elevator_correction(recorded_elevator: i32,
+                                         current_elevator: i32,
+                                         mut error: [f32]) -> bool {
+    if error.len() < 3 { return false }
+    let across_squared = error[0] * error[0] + error[1] * error[1]
+    let tolerance = NETWORK_RULES_LOCAL_CORRECTION_TOLERANCE
+    if recorded_elevator != -1 &&
+        recorded_elevator == current_elevator &&
+        across_squared <= tolerance * tolerance &&
+        error[2] >= -NETWORK_RULES_ELEVATOR_PHASE_TOLERANCE &&
+        error[2] <= NETWORK_RULES_ELEVATOR_PHASE_TOLERANCE {
+        error[2] = 0.0
+    }
+    error[0] * error[0] + error[1] * error[1] + error[2] * error[2] >
+        tolerance * tolerance
+}
+
+// Returns (result, new_latest). result: 0 drop, 1 take, 2 take as stream.
+pub fn network_rules_stamp_window(latest: i32, stamp: i32,
+                                  from_stream: bool, window: u32)
+    -> (i32, i32) {
+    if latest == -1 { return (1, stamp) }
+    let distance = if stamp > latest {
+        stamp.to_u32().wrapping_sub(latest.to_u32())
+    } else {
+        latest.to_u32().wrapping_sub(stamp.to_u32())
+    }
+    if distance > window {
+        if !from_stream { return (0, latest) }
+        return (2, stamp)
+    }
+    if stamp > latest { (1, stamp) } else { (1, latest) }
+}
+
+pub fn network_rules_report_stamp_taken(now: i32, stamp: i32,
+                                        maximum_age: i32) -> bool {
+    if stamp == -1 || stamp > now { return false }
+    now.to_i64() - stamp.to_i64() <= maximum_age.to_i64()
+}
+
+pub fn network_rules_aim_assist_write(mut message: [u8], block: i32,
+                                      game_time: i32) {
+    if message.len() < 12 { return }
+    rules_put16(mut message, 0,
+        ((NETWORK_RULES_AIM_ASSIST_SIZE << 4) |
+            ((NETWORK_RULES_MESSAGE_TYPE_DATA.to_i32()) << 2)).to_u32())
+    message[2] = NETWORK_RULES_AIM_ASSIST_KIND
+    message[3] = 1
+    rules_put32(mut message, 4, game_time.to_u32())
+    rules_put16(mut message, 8, if block != 0 { 1 } else { 0 })
+    rules_put16(mut message, 10, 0)
+}
+
+pub fn network_rules_aim_assist_read(message: [u8], size: i32,
+                                     from_datagram: bool)
+    -> (bool, i32) {
+    if from_datagram || size != NETWORK_RULES_AIM_ASSIST_SIZE ||
+        message.len() < 12 {
+        return (false, 0)
+    }
+    let header = rules_u16le(message, 0).to_u32()
+    if (header >> 4) != NETWORK_RULES_AIM_ASSIST_SIZE.to_u32() ||
+        ((header >> 2) & 3) != NETWORK_RULES_MESSAGE_TYPE_DATA.to_u32() ||
+        message[2] != NETWORK_RULES_AIM_ASSIST_KIND || message[3] != 1 {
+        return (false, 0)
+    }
+    let block = rules_u16le(message, 8).to_u32()
+    if block > 1 || rules_u16le(message, 10) != 0 {
+        return (false, 0)
+    }
+    (true, block.to_i32())
+}
+
+pub fn network_rules_input_head_write(mut head: [u8], player: i32,
+                                      structure_bsp: i32,
+                                      no_friendly_fire: bool, tick: i32,
+                                      host_time: i32) {
+    if head.len() < 12 { return }
+    head[0] = (player & 0xff).to_u8()
+    head[1] = (structure_bsp & 0xff).to_u8()
+    head[2] = if no_friendly_fire { 1 } else { 0 }
+    head[3] = 0
+    rules_put32(mut head, 4, tick.to_u32())
+    rules_put32(mut head, 8, host_time.to_u32())
+}
+
+@repr(C) @derive(Copy)
+pub struct NetworkRulesInputHead {
+    player: i32,
+    structure_bsp: i32,
+    no_friendly_fire: bool,
+    tick: i32,
+    host_time: i32,
+}
+
+pub fn network_rules_input_head_read(head: [u8]) -> NetworkRulesInputHead {
+    if head.len() < 12 {
+        return NetworkRulesInputHead {
+            player: 0, structure_bsp: 0, no_friendly_fire: false,
+            tick: 0, host_time: 0,
+        }
+    }
+    NetworkRulesInputHead {
+        player: head[0].to_i32(),
+        structure_bsp: head[1].to_i32(),
+        no_friendly_fire: head[2] != 0,
+        tick: rules_u32le(head, 4).to_i32(),
+        host_time: rules_u32le(head, 8).to_i32(),
+    }
+}
+
+pub fn network_rules_mouse_is_aim_device(mouse_ms: u64, stick_ms: u64,
+                                         touch_ms: u64,
+                                         gamepad_connected: bool) -> bool {
+    let mut_mouse = stick_ms == 0 || mouse_ms >= stick_ms
+    if mouse_ms == 0 && stick_ms == 0 && touch_ms == 0 {
+        return !gamepad_connected
+    }
+    if touch_ms != 0 && touch_ms >= mouse_ms && touch_ms >= stick_ms {
+        mut_mouse = false
+    }
+    mut_mouse
+}
+
+pub fn network_rules_aim_assist_blocks(game_in_progress: bool,
+                                       main_menu_active: bool,
+                                       is_host: bool, is_client: bool,
+                                       host_setting: bool,
+                                       client_policy_blocked: bool) -> bool {
+    if !game_in_progress || main_menu_active { return false }
+    if is_host { return host_setting }
+    if is_client { return client_policy_blocked }
+    false
+}
+
+fn rules_ranged(value: u8, least: u8, most: u8, otherwise: u8) -> u8 {
+    if value < least || value > most { otherwise } else { value }
+}
+
+pub fn network_rules_extended_options_default() -> [u8; 16] {
+    let options: [u8; 16] = [0; 16]
+    options[NETWORK_RULES_OPTION_FIRST_ZOMBIES.to_u64()] = 1
+    options[NETWORK_RULES_OPTION_ZOMBIE_SPEED.to_u64()] = 150
+    options[NETWORK_RULES_OPTION_SKULL_DAMAGE.to_u64()] = 200
+    options[NETWORK_RULES_OPTION_ZOMBIE_RESPAWN.to_u64()] = 5
+    options[NETWORK_RULES_OPTION_COUNTDOWN.to_u64()] = 10
+    options[NETWORK_RULES_OPTION_ZOMBIE_SHIELDS.to_u64()] = 1
+    options[NETWORK_RULES_OPTION_MELEE_DEMOTES.to_u64()] = 1
+    options
+}
+
+pub fn network_rules_extended_options_sanitize(options: [u8; 16])
+    -> [u8; 16] {
+    let result = options
+    if result[NETWORK_RULES_OPTION_MODE.to_u64()] >=
+        NETWORK_RULES_NUMBER_OF_MODES.to_u8() {
+        result[NETWORK_RULES_OPTION_MODE.to_u64()] = 0
+    }
+    result[NETWORK_RULES_OPTION_HARDCORE.to_u64()] =
+        if result[NETWORK_RULES_OPTION_HARDCORE.to_u64()] != 0 { 1 } else { 0 }
+    result[NETWORK_RULES_OPTION_FIRST_ZOMBIES.to_u64()] =
+        rules_ranged(result[NETWORK_RULES_OPTION_FIRST_ZOMBIES.to_u64()],
+            1, 16, 1)
+    result[NETWORK_RULES_OPTION_ZOMBIE_SPEED.to_u64()] =
+        rules_ranged(result[NETWORK_RULES_OPTION_ZOMBIE_SPEED.to_u64()],
+            100, 200, 150)
+    result[NETWORK_RULES_OPTION_SKULL_DAMAGE.to_u64()] =
+        rules_ranged(result[NETWORK_RULES_OPTION_SKULL_DAMAGE.to_u64()],
+            100, 250, 200)
+    result[NETWORK_RULES_OPTION_ZOMBIE_RESPAWN.to_u64()] =
+        rules_ranged(result[NETWORK_RULES_OPTION_ZOMBIE_RESPAWN.to_u64()],
+            1, 30, 5)
+    result[NETWORK_RULES_OPTION_COUNTDOWN.to_u64()] =
+        rules_ranged(result[NETWORK_RULES_OPTION_COUNTDOWN.to_u64()],
+            0, 30, 10)
+    result[NETWORK_RULES_OPTION_ZOMBIE_SHIELDS.to_u64()] =
+        if result[NETWORK_RULES_OPTION_ZOMBIE_SHIELDS.to_u64()] != 0 { 1 }
+        else { 0 }
+    if result[NETWORK_RULES_OPTION_WEAPON_ORDER.to_u64()] > 2 {
+        result[NETWORK_RULES_OPTION_WEAPON_ORDER.to_u64()] = 0
+    }
+    result[NETWORK_RULES_OPTION_MELEE_DEMOTES.to_u64()] =
+        if result[NETWORK_RULES_OPTION_MELEE_DEMOTES.to_u64()] != 0 { 1 }
+        else { 0 }
+    result[NETWORK_RULES_OPTION_RESERVED_10.to_u64()] = 0
+    if result[NETWORK_RULES_OPTION_FRAG_GRENADES.to_u64()] >=
+        NETWORK_RULES_STARTING_GRENADES_VALUES {
+        result[NETWORK_RULES_OPTION_FRAG_GRENADES.to_u64()] =
+            NETWORK_RULES_STARTING_GRENADES_GAME
+    }
+    if result[NETWORK_RULES_OPTION_PLASMA_GRENADES.to_u64()] >=
+        NETWORK_RULES_STARTING_GRENADES_VALUES {
+        result[NETWORK_RULES_OPTION_PLASMA_GRENADES.to_u64()] =
+            NETWORK_RULES_STARTING_GRENADES_GAME
+    }
+    result[13] = 0
+    result[14] = 0
+    result[15] = 0
+    result
+}
+
+pub fn network_rules_extended_options_mode(options: [u8; 16],
+                                           slayer: bool, teams: bool)
+    -> (i32, bool) {
+    let mode = options[NETWORK_RULES_OPTION_MODE.to_u64()].to_i32()
+    let hardcore = options[NETWORK_RULES_OPTION_HARDCORE.to_u64()] != 0
+    if !slayer ||
+        (mode == NETWORK_RULES_MODE_INFECTION && !teams) ||
+        (mode == NETWORK_RULES_MODE_GUN_GAME && teams) ||
+        mode == NETWORK_RULES_MODE_HEADHUNTER ||
+        mode >= NETWORK_RULES_NUMBER_OF_MODES {
+        return (NETWORK_RULES_MODE_NONE, hardcore)
+    }
+    (mode, hardcore)
+}
+
+pub fn network_rules_extended_options_engine_mode(options: [u8; 16],
+                                                  engine: i32, teams: bool)
+    -> (i32, bool) {
+    let hardcore = options[NETWORK_RULES_OPTION_HARDCORE.to_u64()] != 0
+    if options[NETWORK_RULES_OPTION_MODE.to_u64()] ==
+        NETWORK_RULES_MODE_HEADHUNTER.to_u8() {
+        return (
+            if engine == NETWORK_RULES_ENGINE_KING {
+                NETWORK_RULES_MODE_HEADHUNTER
+            } else { NETWORK_RULES_MODE_NONE },
+            hardcore,
+        )
+    }
+    network_rules_extended_options_mode(options,
+        engine == NETWORK_RULES_ENGINE_SLAYER, teams)
+}
+
+pub fn network_rules_modes_needed(options: [u8; 16], engine: i32,
+                                  teams: bool) -> u32 {
+    if engine == NETWORK_RULES_ENGINE_BOMB { return 0 }
+    let (mode, hardcore) = network_rules_extended_options_mode(options,
+        engine == NETWORK_RULES_ENGINE_SLAYER, teams)
+    let mut_needed: u32 = 0
+    if mode == NETWORK_RULES_MODE_SWAT {
+        mut_needed = mut_needed | NETWORK_RULES_MODES_SWAT
+    } else if mode == NETWORK_RULES_MODE_INFECTION {
+        mut_needed = mut_needed | NETWORK_RULES_MODES_INFECTION
+    } else if mode == NETWORK_RULES_MODE_GUN_GAME {
+        mut_needed = mut_needed | NETWORK_RULES_MODES_GUN_GAME
+    }
+    if hardcore { mut_needed = mut_needed | NETWORK_RULES_MODES_HARDCORE }
+    mut_needed
+}
+
+pub fn network_rules_modes_played(played: u32, needed: u32) -> bool {
+    (needed & ~played) == 0
+}
+
+pub fn network_rules_modes_mode(needed: u32) -> (i32, bool) {
+    let hardcore = (needed & NETWORK_RULES_MODES_HARDCORE) != 0
+    if (needed & NETWORK_RULES_MODES_SWAT) != 0 {
+        return (NETWORK_RULES_MODE_SWAT, hardcore)
+    }
+    if (needed & NETWORK_RULES_MODES_INFECTION) != 0 {
+        return (NETWORK_RULES_MODE_INFECTION, hardcore)
+    }
+    if (needed & NETWORK_RULES_MODES_GUN_GAME) != 0 {
+        return (NETWORK_RULES_MODE_GUN_GAME, hardcore)
+    }
+    (NETWORK_RULES_MODE_NONE, hardcore)
+}
+
+pub fn network_rules_mode_options_host(options: [u8; 16]) -> [u8; 16] {
+    let result = network_rules_extended_options_sanitize(options)
+    let mode = result[NETWORK_RULES_OPTION_MODE.to_u64()].to_i32()
+    if (mode == NETWORK_RULES_MODE_SWAT &&
+            (NETWORK_RULES_MODES_PLAYED & NETWORK_RULES_MODES_SWAT) == 0) ||
+        (mode == NETWORK_RULES_MODE_INFECTION &&
+            (NETWORK_RULES_MODES_PLAYED & NETWORK_RULES_MODES_INFECTION) == 0) ||
+        (mode == NETWORK_RULES_MODE_GUN_GAME &&
+            (NETWORK_RULES_MODES_PLAYED & NETWORK_RULES_MODES_GUN_GAME) == 0) ||
+        (mode == NETWORK_RULES_MODE_HEADHUNTER &&
+            !NETWORK_RULES_HEADHUNTER_PLAYED) {
+        result[NETWORK_RULES_OPTION_MODE.to_u64()] = 0
+    }
+    if (NETWORK_RULES_MODES_PLAYED & NETWORK_RULES_MODES_HARDCORE) == 0 {
+        result[NETWORK_RULES_OPTION_HARDCORE.to_u64()] = 0
+    }
+    result
+}
+
+pub fn network_rules_mode_options_builtin(mode: i32, hardcore: bool)
+    -> [u8; 16] {
+    let options = network_rules_extended_options_default()
+    options[NETWORK_RULES_OPTION_MODE.to_u64()] = (mode & 0xff).to_u8()
+    options[NETWORK_RULES_OPTION_HARDCORE.to_u64()] =
+        if hardcore { 1 } else { 0 }
+    network_rules_extended_options_sanitize(options)
+}
+
+pub fn network_rules_kind_byte(mode: i32, hardcore: bool) -> u8 {
+    let mut_mode = mode
+    if mut_mode < 0 || mut_mode >= NETWORK_RULES_NUMBER_OF_MODES {
+        mut_mode = NETWORK_RULES_MODE_NONE
+    }
+    ((mut_mode & 0x7f) | if hardcore { 0x80 } else { 0 }).to_u8()
+}
+
+pub fn network_rules_kind_of(options: [u8; 16], engine: i32,
+                             teams: bool) -> u8 {
+    if engine == NETWORK_RULES_ENGINE_BOMB { return 0 }
+    let (mode, hardcore) = network_rules_extended_options_engine_mode(
+        options, engine, teams)
+    network_rules_kind_byte(mode, hardcore)
+}
+
+pub fn network_rules_kind_needed(kind: u8, engine: i32) -> u32 {
+    let options = network_rules_extended_options_default()
+    options[NETWORK_RULES_OPTION_MODE.to_u64()] = kind & 0x7f
+    options[NETWORK_RULES_OPTION_HARDCORE.to_u64()] =
+        if (kind & 0x80) != 0 { 1 } else { 0 }
+    let sanitized = network_rules_extended_options_sanitize(options)
+    network_rules_modes_needed(sanitized, engine,
+        sanitized[NETWORK_RULES_OPTION_MODE.to_u64()] ==
+            NETWORK_RULES_MODE_INFECTION.to_u8())
+}
+
+pub fn network_rules_mode_refusal(needed: u32, has_delta: bool,
+                                  has_capability: bool,
+                                  machine_modes: u32,
+                                  announce: u32) -> i32 {
+    if needed == 0 { return NETWORK_RULES_MODE_PLAYS }
+    if !has_delta {
+        return if announce >= NETWORK_RULES_MODES_VERSION {
+            NETWORK_RULES_MODE_PLAYS
+        } else { NETWORK_RULES_MODE_REFUSE_VERSION }
+    }
+    if !has_capability ||
+        !network_rules_modes_played(machine_modes, needed) {
+        return NETWORK_RULES_MODE_REFUSE_BUILD
+    }
+    NETWORK_RULES_MODE_PLAYS
+}
+
+pub fn network_rules_modes_name(needed: u32) -> str {
+    if (needed & NETWORK_RULES_MODES_SWAT) != 0 { return "SWAT" }
+    if (needed & NETWORK_RULES_MODES_INFECTION) != 0 { return "Infection" }
+    if (needed & NETWORK_RULES_MODES_GUN_GAME) != 0 { return "Gun Game" }
+    if (needed & NETWORK_RULES_MODES_HARDCORE) != 0 { return "Hardcore" }
+    ""
+}
+
+pub fn network_rules_modes_unplayed(needed: u32) -> str {
+    let unplayed = needed & ~NETWORK_RULES_MODES_PLAYED
+    if unplayed != 0 { network_rules_modes_name(unplayed) } else { "" }
+}
+
+pub fn network_rules_kind_name(kind: u8, engine: i32,
+                               short_form: bool) -> str {
+    let mode = (kind & 0x7f).to_u32()
+    let hardcore = (kind & 0x80) != 0
+    if engine == NETWORK_RULES_ENGINE_SLAYER &&
+        mode >= NETWORK_RULES_MODE_SWAT.to_u32() &&
+        mode < NETWORK_RULES_MODE_HEADHUNTER.to_u32() {
+        if hardcore {
+            return if short_form {
+                if mode == 1 { "HC SWAT" }
+                else if mode == 2 { "HC INFECTION" }
+                else { "HC GUN GAME" }
+            } else {
+                if mode == 1 { "HARDCORE SWAT" }
+                else if mode == 2 { "HARDCORE INFECTION" }
+                else { "HARDCORE GUN GAME" }
+            }
+        }
+        return if mode == 1 { "SWAT" }
+            else if mode == 2 { "INFECTION" } else { "GUN GAME" }
+    }
+    if engine == NETWORK_RULES_ENGINE_KING &&
+        mode == NETWORK_RULES_MODE_HEADHUNTER.to_u32() {
+        if hardcore {
+            return if short_form { "HC HEADHUNTER" } else {
+                "HARDCORE HEADHUNTER"
+            }
+        }
+        return "HEADHUNTER"
+    }
+    if hardcore && engine >= 1 && engine <= 5 {
+        if short_form {
+            return match engine {
+                1 => "HC CTF",
+                2 => "HC SLAYER",
+                3 => "HC ODDBALL",
+                4 => "HC KING",
+                _ => "HC RACE",
+            }
+        }
+        return match engine {
+            1 => "HARDCORE CTF",
+            2 => "HARDCORE SLAYER",
+            3 => "HARDCORE ODDBALL",
+            4 => "HARDCORE KING",
+            _ => "HARDCORE RACE",
+        }
+    }
+    ""
+}
+
+pub fn network_rules_engine_name(engine: i32, teams: bool) -> str {
+    if engine < 1 || engine > 6 { return "" }
+    if teams && engine != 1 {
+        return match engine {
+            2 => "Team Slayer",
+            3 => "Team Oddball",
+            4 => "Team King",
+            5 => "Team Race",
+            _ => "Team Bomb",
+        }
+    }
+    match engine {
+        1 => "CTF",
+        2 => "Slayer",
+        3 => "Oddball",
+        4 => "King",
+        5 => "Race",
+        _ => "Bomb",
+    }
+}
+
+pub fn network_rules_gametype_name(name: [u8], engine: i32, teams: bool,
+                                   difficulty: i32, mut text: [u8]) -> i32 {
+    if text.len() == 0 { return 0 }
+    let mut_start: u64 = 0
+    let mut_end: u64 = name.len()
+    while mut_start < mut_end && name[mut_start] == 32 { mut_start += 1 }
+    while mut_end > mut_start && name[mut_end - 1] == 32 { mut_end -= 1 }
+    let mut_length: i32 = 0
+    let limit = text.len().to_i32() - 1
+    let mut_index = mut_start
+    while mut_index < mut_end && mut_length < limit {
+        let character = name[mut_index]
+        text[mut_length.to_u64()] =
+            if character >= 0x20 && character < 0x7f { character } else { 63 }
+        mut_length += 1
+        mut_index += 1
+    }
+    while mut_length > 0 && text[(mut_length - 1).to_u64()] == 32 {
+        mut_length -= 1
+    }
+    if engine == 0 && difficulty >= 0 && difficulty <= 3 {
+        let difficulties: [str; 4] = ["Easy", "Normal", "Heroic", "Legendary"]
+        if mut_length == 0 { mut_length = rules_append_str(mut text,
+            mut_length, "Co-op") }
+        mut_length = rules_append_str(mut text, mut_length, " ")
+        mut_length = rules_append_str(mut text, mut_length,
+            difficulties[difficulty.to_u64()])
+    } else if mut_length == 0 {
+        let label = network_rules_engine_name(engine, teams)
+        mut_length = rules_append_str(mut text, mut_length, label)
+    }
+    if mut_length < text.len().to_i32() {
+        text[mut_length.to_u64()] = 0
+    }
+    mut_length
+}
+
+fn rules_append_str(mut text: [u8], offset: i32, value: str) -> i32 {
+    let bytes = std.bytes.of_str(value)
+    let mut_at = offset
+    let mut_index: u64 = 0
+    while mut_index < bytes.len() && mut_at < text.len().to_i32() - 1 {
+        text[mut_at.to_u64()] = bytes[mut_index]
+        mut_at += 1
+        mut_index += 1
+    }
+    mut_at
+}
+
+pub fn network_rules_shield_effects_write(mut message: [u8], effects: i32,
+                                          game_time: i32) {
+    if message.len() < 12 { return }
+    rules_put16(mut message, 0,
+        ((NETWORK_RULES_SHIELD_EFFECTS_SIZE << 4) |
+            ((NETWORK_RULES_MESSAGE_TYPE_DATA.to_i32()) << 2)).to_u32())
+    message[2] = NETWORK_RULES_SHIELD_EFFECTS_KIND
+    message[3] = 1
+    rules_put32(mut message, 4, game_time.to_u32())
+    let clamped = if effects >= 0 &&
+        effects <= NETWORK_RULES_SHIELD_EFFECTS_MAXIMUM { effects } else { 0 }
+    rules_put16(mut message, 8, clamped.to_u32())
+    rules_put16(mut message, 10, 0)
+}
+
+pub fn network_rules_shield_effects_read(message: [u8], size: i32,
+                                         from_datagram: bool,
+                                         maximum: i32) -> (bool, i32) {
+    if from_datagram || size != NETWORK_RULES_SHIELD_EFFECTS_SIZE ||
+        message.len() < 12 {
+        return (false, 0)
+    }
+    let header = rules_u16le(message, 0).to_u32()
+    if (header >> 4) != NETWORK_RULES_SHIELD_EFFECTS_SIZE.to_u32() ||
+        ((header >> 2) & 3) != NETWORK_RULES_MESSAGE_TYPE_DATA.to_u32() ||
+        message[2] != NETWORK_RULES_SHIELD_EFFECTS_KIND || message[3] != 1 {
+        return (false, 0)
+    }
+    let mut_limit = maximum
+    if mut_limit > NETWORK_RULES_SHIELD_EFFECTS_LIMIT {
+        mut_limit = NETWORK_RULES_SHIELD_EFFECTS_LIMIT
+    }
+    let effects = rules_u16le(message, 8).to_u32()
+    if effects > mut_limit.to_u32() || rules_u16le(message, 10) != 0 {
+        return (false, 0)
+    }
+    (true, effects.to_i32())
+}
+
+pub fn network_rules_shield_look_read(message: [u8], size: i32,
+                                      from_datagram: bool)
+    -> (bool, i32) {
+    if from_datagram || size != NETWORK_RULES_SHIELD_LOOK_SIZE ||
+        message.len() < 12 {
+        return (false, 0)
+    }
+    let header = rules_u16le(message, 0).to_u32()
+    if (header >> 4) != NETWORK_RULES_SHIELD_LOOK_SIZE.to_u32() ||
+        ((header >> 2) & 3) != NETWORK_RULES_MESSAGE_TYPE_DATA.to_u32() ||
+        message[2] != NETWORK_RULES_SHIELD_LOOK_KIND || message[3] != 1 {
+        return (false, 0)
+    }
+    let allowed = rules_u16le(message, 8).to_u32()
+    if allowed > 1 || rules_u16le(message, 10) != 0 {
+        return (false, 0)
+    }
+    (true, allowed.to_i32())
+}
+
+pub fn network_rules_static_event_reach(area: bool,
+                                        cutoff_radius: f32) -> f32 {
+    if area && cutoff_radius > 0.0 {
+        NETWORK_RULES_STATIC_EVENT_REACH + cutoff_radius
+    } else { NETWORK_RULES_STATIC_EVENT_REACH }
+}
+
+pub fn network_rules_static_within(distance_squared: f32, radius: f32,
+                                   reach: f32) -> bool {
+    let limit = radius + reach
+    limit >= 0.0 && distance_squared <= limit * limit
+}
+
+@repr(C) @derive(Copy)
+pub struct NetworkRulesLayout {
+    version: u32,
+    settings_size: i32,
+    options_size: i32,
+    shield_effects_maximum: i32,
+    dropped: [u8; 32],
+    join_request_extra: i32,
+    join_request_version_at: i32,
+    header_extra: i32,
+    epoch_kind: u8,
+    unit_part_size: [u8; 8],
+    unit_part_at: [u8; 8],
+    rider_ejection_up: i32,
+    learned: i32,
+    refused: i32,
+}
+
+fn network_rules_layout_drop(mut layout: NetworkRulesLayout, kind: u32) {
+    if kind > 0 && kind < 256 {
+        let byte = (kind >> 3).to_u64()
+        layout.dropped[byte] = layout.dropped[byte] |
+            (1u8 << (kind & 7).to_u8())
+    }
+}
+
+pub fn network_rules_layout_built_in(version: u32) -> NetworkRulesLayout {
+    let rules = if version > DELTA_LEGACY_NEWEST {
+        DELTA_LEGACY_NEWEST
+    } else { version }
+    let layout = NetworkRulesLayout {
+        version: version, settings_size: 0, options_size: 0,
+        shield_effects_maximum: NETWORK_RULES_SHIELD_EFFECTS_MAXIMUM,
+        dropped: [0; 32], join_request_extra: 0,
+        join_request_version_at: -1, header_extra: 0, epoch_kind: 0,
+        unit_part_size: [0; 8], unit_part_at: [0; 8],
+        rider_ejection_up: 0, learned: 0, refused: 0,
+    }
+    if version == NETWORK_RULES_VERSION_UNKNOWN {
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_SHIELD_EFFECTS_KIND.to_u32())
+        return layout
+    }
+    if rules >= NETWORK_RULES_EXTENDED_OPTIONS_VERSION {
+        layout.settings_size = NETWORK_RULES_SETTINGS_EXTENDED_SIZE
+        layout.options_size = NETWORK_RULES_OPTIONS_EXTENDED_SIZE
+    } else {
+        layout.settings_size = NETWORK_RULES_SETTINGS_SIZE
+        layout.options_size = NETWORK_RULES_OPTIONS_SIZE
+    }
+    if rules >= NETWORK_RULES_SHIELD_EFFECTS_VERSION {
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_SHIELD_EFFECTS_KIND.to_u32())
+    }
+    if rules >= NETWORK_RULES_JOIN_REQUEST_VERSION {
+        layout.join_request_extra = NETWORK_RULES_JOIN_REQUEST_EXTRA
+    }
+    if rules >= NETWORK_RULES_VOTES_VERSION {
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_VOTE_REQUEST_KIND.to_u32())
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_VOTE_STATUS_KIND.to_u32())
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_MAP_VOTE_STATUS_KIND.to_u32())
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_MAP_VOTE_CHOICE_KIND.to_u32())
+    }
+    if rules >= NETWORK_RULES_EPOCH_VERSION {
+        let mcc_kinds: [u32; 8] = [97, 98, 99, 100, 103, 104, 105, 106]
+        layout.settings_size = NETWORK_RULES_EPOCH_SETTINGS_SIZE
+        layout.join_request_extra = NETWORK_RULES_EPOCH_JOIN_REQUEST_EXTRA
+        layout.join_request_version_at =
+            NETWORK_RULES_EPOCH_JOIN_VERSION_AT
+        layout.header_extra = NETWORK_RULES_EPOCH_HEADER_EXTRA
+        layout.epoch_kind = NETWORK_RULES_BOUNDARY_KIND
+        layout.unit_part_size[NETWORK_RULES_POSE_PART_BIT.to_u64()] =
+            NETWORK_RULES_POSE_PART_SIZE.to_u8()
+        layout.unit_part_at[NETWORK_RULES_POSE_PART_BIT.to_u64()] =
+            DELTA_LAYOUT_PART_LAST.to_u8()
+        let mut_index: u64 = 0
+        while mut_index < 8 {
+            network_rules_layout_drop(mut layout, mcc_kinds[mut_index])
+            mut_index += 1
+        }
+    }
+    if rules >= NETWORK_RULES_DECK_VERSION {
+        layout.unit_part_size[NETWORK_RULES_DECK_PART_BIT.to_u64()] =
+            NETWORK_RULES_DECK_PART_SIZE.to_u8()
+        layout.unit_part_at[NETWORK_RULES_DECK_PART_BIT.to_u64()] =
+            DELTA_LAYOUT_PART_AFTER_UP.to_u8()
+        layout.rider_ejection_up = NETWORK_RULES_SIDE_EJECTION_UP
+        network_rules_layout_drop(mut layout,
+            NETWORK_RULES_RIDING_KIND.to_u32())
+    }
+    layout
+}
+
+pub fn network_rules_layout_newest() -> u32 {
+    DELTA_LEGACY_NEWEST
+}
+
+pub fn network_rules_layout_drops(layout: NetworkRulesLayout,
+                                  kind: u32) -> bool {
+    if kind == 0 || kind >= 256 { return false }
+    let byte = layout.dropped[(kind >> 3).to_u64()]
+    ((byte >> (kind & 7).to_u8()) & 1) != 0
+}
+
+pub fn network_rules_layout(version: u32) -> NetworkRulesLayout {
+    network_rules_layout_built_in(version)
+}
+
+pub fn network_rules_settings_size(version: u32) -> i32 {
+    network_rules_layout_built_in(version).settings_size
+}
+
+pub fn network_rules_settings_size_taken(version: u32, total_size: u32)
+    -> bool {
+    let size = network_rules_settings_size(version)
+    if size != 0 { return total_size == size.to_u32() }
+    total_size == NETWORK_RULES_SETTINGS_SIZE.to_u32() ||
+        total_size == NETWORK_RULES_SETTINGS_EXTENDED_SIZE.to_u32()
+}
+
+pub fn network_rules_settings_options_size(version: u32, total_size: u32)
+    -> i32 {
+    let layout = network_rules_layout_built_in(version)
+    if layout.settings_size != 0 &&
+        total_size == layout.settings_size.to_u32() {
+        return layout.options_size
+    }
+    if total_size == NETWORK_RULES_SETTINGS_EXTENDED_SIZE.to_u32() {
+        NETWORK_RULES_OPTIONS_EXTENDED_SIZE
+    } else { NETWORK_RULES_OPTIONS_SIZE }
+}
+
+pub fn network_rules_host_settings_size(announce: u32, delta_version: u32,
+                                        waiting: bool) -> i32 {
+    if announce < NETWORK_RULES_EXTENDED_OPTIONS_VERSION {
+        return NETWORK_RULES_SETTINGS_SIZE
+    }
+    if delta_version != 0 {
+        let version = if delta_version < announce {
+            delta_version
+        } else { announce }
+        return network_rules_settings_size(version)
+    }
+    if waiting { 0 } else { network_rules_settings_size(announce) }
+}
+
+pub fn network_rules_host_hello_matters(announce: u32, oldest: u32) -> bool {
+    if announce < NETWORK_RULES_EXTENDED_OPTIONS_VERSION { return false }
+    let announced = network_rules_layout_built_in(announce)
+    let start = if oldest != 0 { oldest } else { 1 }
+    let mut_version = start
+    while mut_version < announce {
+        if mut_version != NETWORK_RULES_VERSION_UNKNOWN {
+            let layout = network_rules_layout_built_in(mut_version)
+            if layout.settings_size != announced.settings_size ||
+                layout.options_size != announced.options_size {
+                return true
+            }
+        }
+        mut_version += 1
+    }
+    false
+}
+
+pub fn network_rules_host_settings_options(announce: u32, delta_version: u32)
+    -> i32 {
+    if announce < NETWORK_RULES_EXTENDED_OPTIONS_VERSION {
+        return NETWORK_RULES_OPTIONS_SIZE
+    }
+    let version = if delta_version != 0 && delta_version < announce {
+        delta_version
+    } else { announce }
+    network_rules_layout_built_in(version).options_size
+}
+
+pub fn network_rules_host_static_damage_reported(announce: u32,
+                                                 delta_version: u32)
+    -> bool {
+    if delta_version != 0 {
+        !(delta_version >= NETWORK_RULES_EXTENDED_OPTIONS_VERSION &&
+            announce >= NETWORK_RULES_EXTENDED_OPTIONS_VERSION)
+    } else { announce < NETWORK_RULES_STATIC_SHIELDS_VERSION }
+}
+
+pub fn network_rules_join_request_extra(version: u32) -> i32 {
+    if version == NETWORK_RULES_VERSION_UNKNOWN { return 0 }
+    network_rules_layout_built_in(version).join_request_extra
+}
+
+pub fn network_rules_join_request_tail_word(version: u32, word: u32,
+                                            mut tail: [u8], room: i32) -> i32 {
+    if version == NETWORK_RULES_VERSION_UNKNOWN { return 0 }
+    let layout = network_rules_layout_built_in(version)
+    if layout.join_request_extra > room { return -1 }
+    let mut_index: i32 = 0
+    while mut_index < layout.join_request_extra &&
+        mut_index < tail.len().to_i32() {
+        tail[mut_index.to_u64()] = 0
+        mut_index += 1
+    }
+    if layout.join_request_version_at >= 0 &&
+        layout.join_request_version_at + 2 <= layout.join_request_extra &&
+        (layout.join_request_version_at + 1).to_u64() < tail.len() {
+        tail[layout.join_request_version_at.to_u64()] =
+            ((word >> 8) & 0xff).to_u8()
+        tail[(layout.join_request_version_at + 1).to_u64()] =
+            (word & 0xff).to_u8()
+    }
+    layout.join_request_extra
+}
+
+pub fn network_rules_join_request_tail(version: u32, mut tail: [u8],
+                                       room: i32) -> i32 {
+    network_rules_join_request_tail_word(version, version, mut tail, room)
+}
+
+pub fn network_rules_join_request_word(version: u32, tail: [u8],
+                                       tail_size: i32) -> i32 {
+    if version == NETWORK_RULES_VERSION_UNKNOWN { return -1 }
+    let layout = network_rules_layout_built_in(version)
+    if layout.join_request_version_at < 0 ||
+        tail_size != layout.join_request_extra ||
+        layout.join_request_version_at + 2 > tail_size ||
+        tail_size.to_u64() > tail.len() {
+        return -1
+    }
+    let at = layout.join_request_version_at.to_u64()
+    ((tail[at].to_u32() << 8) | tail[at + 1].to_u32()).to_i32()
+}
+
+pub fn network_rules_join_request_refused(version: u32, tail: [u8],
+                                          tail_size: i32) -> bool {
+    if version == NETWORK_RULES_VERSION_UNKNOWN { return false }
+    let layout = network_rules_layout_built_in(version)
+    if layout.join_request_version_at < 0 { return false }
+    if tail_size != layout.join_request_extra ||
+        layout.join_request_version_at + 2 > tail_size ||
+        tail_size.to_u64() > tail.len() {
+        return true
+    }
+    network_rules_join_request_word(version, tail, tail_size) !=
+        version.to_i32()
+}
+
+pub fn network_rules_snapshot_due(never_sent: bool, again_due: bool,
+                                  players_changed: bool, sent_epoch: u32,
+                                  epoch: u32) -> bool {
+    never_sent || again_due || players_changed || sent_epoch != epoch
+}
+
+pub fn network_rules_host_takes(epoch: u32, host_epoch: u32, kind: u8,
+                                size: i32, count: i32, from_stream: bool,
+                                in_batch: bool) -> bool {
+    if epoch == host_epoch && host_epoch != 0 { return true }
+    kind == NETWORK_RULES_CLIENT_READY_KIND &&
+        size == NETWORK_RULES_HEADER_SIZE &&
+        count >= 0 && count <= 1 && from_stream && !in_batch
+}
+
+pub fn network_rules_client_held_back(epoch_layout: bool, client: bool,
+                                      synchronized: bool, kind: u8) -> bool {
+    epoch_layout && client && !synchronized &&
+        kind != NETWORK_RULES_CLIENT_READY_KIND
+}
+
+pub fn network_rules_client_takes_unsynchronized(kind: u8,
+                                                 from_stream: bool,
+                                                 in_batch: bool) -> bool {
+    kind == NETWORK_RULES_OBJECT_CHANGES_KIND ||
+        kind == NETWORK_RULES_OBJECTS_SYNCHRONIZED_KIND ||
+        (kind == NETWORK_RULES_INVENTORIES_KIND && from_stream && !in_batch)
+}
+
+pub fn network_rules_reliable_split(size: i32, count: i32,
+                                    entry_size: i32, extra: i32,
+                                    maximum: i32) -> i32 {
+    if size + extra <= maximum { return 0 }
+    if entry_size <= 0 || count < 2 ||
+        size - NETWORK_RULES_HEADER_SIZE != count * entry_size ||
+        NETWORK_RULES_HEADER_SIZE + (count - count / 2) * entry_size + extra >
+            maximum {
+        return -1
+    }
+    count / 2
+}
+
+pub fn network_rules_unit_part_bytes(layout: NetworkRulesLayout, parts: u32,
+                                     where: i32, alive: bool,
+                                     placed: bool) -> i32 {
+    let mut_bytes: i32 = 0
+    let mut_bit: u32 = 0
+    while mut_bit < 8 {
+        if (parts & (1u32 << mut_bit)) != 0 &&
+            (NETWORK_RULES_UNIT_PARTS_BUILT_IN & (1u32 << mut_bit)) == 0 {
+            let size = layout.unit_part_size[mut_bit.to_u64()].to_i32()
+            if size == 0 { return -1 }
+            if layout.unit_part_at[mut_bit.to_u64()].to_i32() == where {
+                if !alive || (where == DELTA_LAYOUT_PART_AFTER_UP && !placed) {
+                    return -1
+                }
+                mut_bytes += size
+            }
+        }
+        mut_bit += 1
+    }
+    mut_bytes
+}
+
+pub fn network_rules_unit_state_length(layout: NetworkRulesLayout,
+                                       record: [u8], size: i32,
+                                       powerups: i32) -> i32 {
+    if size < 3 || record.len() < 3 { return 0 }
+    let alive = (record[1] & 1) != 0
+    let placed = (record[1] & 2) != 0
+    let parts = record[2].to_u32()
+    let after_up = network_rules_unit_part_bytes(layout, parts,
+        DELTA_LAYOUT_PART_AFTER_UP, alive, placed)
+    let last = network_rules_unit_part_bytes(layout, parts,
+        DELTA_LAYOUT_PART_LAST, alive, placed)
+    if after_up < 0 || last < 0 { return 0 }
+    let mut_length: i32 = 3
+    if alive {
+        mut_length += 4
+        if (parts & 1) != 0 { mut_length += 4 + 2 }
+        if placed {
+            mut_length += 12 + 6 + 6
+            if (parts & 2) != 0 { mut_length += 6 }
+            mut_length += after_up
+        }
+        if (record[1] & 0x80) != 0 { mut_length += 2 }
+        mut_length += 2 + 2
+        if (parts & 4) != 0 { mut_length += 8 }
+        if (parts & 8) != 0 { mut_length += 2 * powerups }
+        if (parts & 16) != 0 { mut_length += 2 }
+        mut_length += last
+    } else if (parts & 32) != 0 {
+        mut_length += 1
+    }
+    if mut_length <= size { mut_length } else { 0 }
+}
+
+pub fn network_rules_revert_boundary_to(client: bool, local: bool,
+                                        ready: bool) -> bool {
+    client && !local && ready
+}
+
+pub fn network_rules_client_settings_version(joined: u32, hosting: bool,
+                                             announce: u32) -> u32 {
+    if hosting { announce } else { joined }
+}
+
+pub fn network_rules_lobby_needs_both_teams(teams: bool, start_alone: bool,
+                                            player_count: i32) -> bool {
+    teams && (!start_alone || player_count > 1)
+}
+
+pub fn network_rules_join_retry_version(joined: u32, hosting: bool,
+                                        waited: u32) -> u32 {
+    if joined != NETWORK_RULES_VERSION_UNKNOWN || hosting ||
+        waited < NETWORK_RULES_JOIN_RETRY_MS {
+        return 0
+    }
+    let newest = network_rules_layout_newest()
+    let layout = network_rules_layout_built_in(newest)
+    if layout.join_request_version_at >= 0 { newest } else { 0 }
+}
+
+pub fn network_rules_epoch_newer(epoch: u32, current: u32) -> bool {
+    let difference = epoch.wrapping_sub(current)
+    difference.to_i32() > 0
+}
+
+pub fn network_rules_epoch_next(current: u32) -> u32 {
+    let next = current.wrapping_add(1)
+    if next != 0 { next } else { 1 }
+}
+
+pub fn network_rules_boundary_taken(size: i32, count: i32,
+                                    from_stream: bool, in_batch: bool,
+                                    epoch: u32, current: u32) -> bool {
+    size == NETWORK_RULES_HEADER_SIZE && count == 0 && from_stream &&
+        !in_batch && epoch != 0 &&
+        network_rules_epoch_newer(epoch, current)
+}
+
+pub fn network_rules_rider_ejection_up(layout: NetworkRulesLayout) -> f32 {
+    layout.rider_ejection_up.to_f32() / 1000.0
+}
+
+pub fn network_rules_host_take_ready(kind: u8, size: i32, count: i32,
+                                     from_stream: bool, in_batch: bool)
+    -> bool {
+    kind == NETWORK_RULES_CLIENT_READY_KIND &&
+        size == NETWORK_RULES_HEADER_SIZE && count >= 0 && count <= 1 &&
+        from_stream && !in_batch
+}
+
+@repr(C) @derive(Copy)
+pub struct NetworkRulesLobbyBudget {
+    started: bool,
+    tokens: u32,
+    time: u32,
+}
+
+pub fn network_rules_lobby_budget_reset() -> NetworkRulesLobbyBudget {
+    NetworkRulesLobbyBudget { started: false, tokens: 0, time: 0 }
+}
+
+fn rules_budget_take(mut budget: NetworkRulesLobbyBudget, now: u32,
+                     burst: u32, per_second: u32) -> bool {
+    let full = burst * 1000
+    if !budget.started {
+        budget.started = true
+        budget.tokens = full
+    } else {
+        let mut_elapsed = now.wrapping_sub(budget.time)
+        if mut_elapsed > 0x7fffffff { mut_elapsed = 0 }
+        if mut_elapsed >= full / per_second {
+            budget.tokens = full
+        } else {
+            budget.tokens = budget.tokens + mut_elapsed * per_second
+            if budget.tokens > full { budget.tokens = full }
+        }
+    }
+    budget.time = now
+    if budget.tokens < 1000 { return false }
+    budget.tokens = budget.tokens - 1000
+    true
+}
+
+pub fn network_rules_lobby_budget_take(mut budget: NetworkRulesLobbyBudget,
+                                       now: u32) -> bool {
+    rules_budget_take(mut budget, now, NETWORK_RULES_LOBBY_BURST,
+        NETWORK_RULES_LOBBY_PER_SECOND)
+}
+
+pub fn network_rules_ready_budget_take(mut budget: NetworkRulesLobbyBudget,
+                                       now: u32) -> bool {
+    rules_budget_take(mut budget, now, NETWORK_RULES_READY_BURST, 1)
+}
+
+pub fn network_rules_address_is_local(address: u32) -> bool {
+    address == 0 ||
+        (address & 0xff000000) == 0x7f000000 ||
+        (address & 0xff000000) == 0x0a000000 ||
+        (address & 0xfff00000) == 0xac100000 ||
+        (address & 0xffff0000) == 0xc0a80000 ||
+        (address & 0xffff0000) == 0xa9fe0000
+}
+
+pub fn network_rules_address_full(address: u32, others: [u32],
+                                  maximum: i32) -> bool {
+    if maximum <= 0 || network_rules_address_is_local(address) {
+        return false
+    }
+    let mut_same: i32 = 0
+    let mut_index: u64 = 0
+    while mut_index < others.len() {
+        if others[mut_index] == address { mut_same += 1 }
+        mut_index += 1
+    }
+    mut_same >= maximum
+}
+
+pub fn network_rules_address_joins_as_lan(address: u32) -> bool {
+    network_rules_address_is_local(address) ||
+        (address & 0xffc00000) == 0x64400000
+}
+
+pub fn network_rules_join_password_refused(address: u32,
+                                           has_password: bool) -> bool {
+    has_password && !network_rules_address_joins_as_lan(address)
+}
+
+pub fn network_rules_fork_name(fork: i32) -> str {
+    if fork == NETWORK_RULES_FORK_CONTENT_EVOLVED {
+        "Content Evolved"
+    } else { "" }
+}
+
+pub fn network_rules_fork_advertised(reserved: [u8]) -> (i32, u32) {
+    if reserved.len() < 2 { return (NETWORK_RULES_FORK_NONE, 0) }
+    let word = rules_u16le(reserved, 0)
+    if (word & 0xff00) == 0xff00 {
+        let base = if reserved.len() >= 26 {
+            rules_u16le(reserved, 24).to_u32()
+        } else { 0 }
+        (NETWORK_RULES_FORK_CONTENT_EVOLVED, base)
+    } else { (NETWORK_RULES_FORK_NONE, 0) }
+}
+
+pub fn network_rules_fork_settings(version: u32, total_size: u32) -> i32 {
+    if version == NETWORK_RULES_VERSION_UNKNOWN {
+        return NETWORK_RULES_FORK_NONE
+    }
+    let layout = network_rules_layout_built_in(version)
+    if layout.settings_size == 0 ||
+        total_size == layout.settings_size.to_u32() {
+        return NETWORK_RULES_FORK_NONE
+    }
+    if version == 44 && total_size == 13244 {
+        NETWORK_RULES_FORK_CONTENT_EVOLVED
+    } else { NETWORK_RULES_FORK_NONE }
+}
+
+pub fn network_rules_fork_options_size(fork: i32) -> i32 {
+    if fork == NETWORK_RULES_FORK_CONTENT_EVOLVED { 0x58 } else { 0 }
+}
+
+pub fn network_rules_fork_option_at(fork: i32) -> i32 {
+    if fork == NETWORK_RULES_FORK_CONTENT_EVOLVED { 0x2b } else { -1 }
+}
+
+pub fn network_rules_fork_drops(fork: i32, kind: u32) -> bool {
+    fork == NETWORK_RULES_FORK_CONTENT_EVOLVED && kind >= 160 && kind <= 167
+}
+
+pub fn network_rules_fork_refusal(fork: i32, engine: i32, modded: bool,
+                                  flags: u32, option_value: i32) -> str {
+    if fork != NETWORK_RULES_FORK_CONTENT_EVOLVED { return "" }
+    if engine == 6 { return "Content Evolved's Firefight isn't playable here yet." }
+    if modded && (flags & 0x40) != 0 {
+        return "Content Evolved's Tag Injector profiles aren't playable here yet."
+    }
+    if modded && (flags & 0x20) != 0 {
+        return "Content Evolved's randomizer isn't playable here yet."
+    }
+    if modded && (flags & 0x38) != 0 {
+        return "Content Evolved's skulls aren't playable here yet."
+    }
+    if option_value == 1 {
+        return "Content Evolved's Floodfection isn't playable here yet."
+    }
+    if option_value == 2 {
+        return "Content Evolved's Tag Gun Game isn't playable here yet."
+    }
+    if modded { return "Content Evolved's modded games aren't playable here yet." }
+    ""
+}
+
+pub fn network_rules_engine_display_name(engine: i32, teams: bool) -> str {
+    network_rules_engine_name(engine, teams)
+}
+
+test "network rules elevator stamps and input head" {
+    assert network_rules_floor_contact(false, 60)
+    assert !network_rules_floor_contact(true, 60)
+    assert network_rules_riding_elevator(true, true, false)
+    assert network_rules_riding_elevator(true, false, true)
+    assert !network_rules_riding_elevator(false, true, true)
+    let error: [f32; 3] = [1.0, 1.0, 2.0]
+    assert !network_rules_elevator_correction(5, 5, mut error)
+    assert error[2] == 0.0
+    let large: [f32; 3] = [4.0, 0.0, 0.0]
+    assert network_rules_elevator_correction(-1, 5, mut large)
+    assert large[2] == 0.0
+    let (result, latest) = network_rules_stamp_window(-1, 100, false, 450)
+    assert result == 1 && latest == 100
+    let (drop, same) = network_rules_stamp_window(100, 700, false, 450)
+    assert drop == 0 && same == 100
+    let (take, moved) = network_rules_stamp_window(100, 700, true, 450)
+    assert take == 2 && moved == 700
+    assert network_rules_report_stamp_taken(1000, 900, 120)
+    assert !network_rules_report_stamp_taken(1000, 800, 120)
+    let head: [u8; 12] = [0; 12]
+    network_rules_input_head_write(mut head, 3, 2, true, 500, 490)
+    let parsed = network_rules_input_head_read(head)
+    assert parsed.player == 3 && parsed.structure_bsp == 2
+    assert parsed.no_friendly_fire && parsed.tick == 500
+    assert parsed.host_time == 490
+}
+
+test "network rules aim assist shield effects and mouse policy" {
+    let message: [u8; 12] = [0; 12]
+    network_rules_aim_assist_write(mut message, 1, 1234)
+    let (valid, block) = network_rules_aim_assist_read(message, 12, false)
+    assert valid && block == 1
+    let (datagram, _) = network_rules_aim_assist_read(message, 12, true)
+    assert !datagram
+    let effects: [u8; 12] = [0; 12]
+    network_rules_shield_effects_write(mut effects, 6, 500)
+    let (good, value) = network_rules_shield_effects_read(effects, 12, false, 6)
+    assert good && value == 6
+    let (limited, _) = network_rules_shield_effects_read(effects, 12, false, 5)
+    assert !limited
+    let mut_look: [u8; 12] = [0; 12]
+    rules_put16(mut mut_look, 0, (12 << 4) | 8)
+    mut_look[2] = NETWORK_RULES_SHIELD_LOOK_KIND
+    mut_look[3] = 1
+    rules_put16(mut mut_look, 8, 1)
+    let (allowed, look) = network_rules_shield_look_read(mut_look, 12, false)
+    assert allowed && look == 1
+    assert network_rules_mouse_is_aim_device(100, 50, 0, true)
+    assert !network_rules_mouse_is_aim_device(100, 50, 150, true)
+    assert network_rules_mouse_is_aim_device(0, 0, 0, false)
+    assert !network_rules_mouse_is_aim_device(0, 0, 0, true)
+    assert network_rules_aim_assist_blocks(true, false, true, false, true, false)
+    assert !network_rules_aim_assist_blocks(true, true, true, false, true, false)
+    assert network_rules_aim_assist_blocks(true, false, false, true, true, true)
+    assert network_rules_static_within(4.0, 1.0, 1.0)
+    assert !network_rules_static_within(4.01, 1.0, 1.0)
+    assert network_rules_static_event_reach(true, 2.0) == 4.0
+}
+
+test "network rules extended options modes and kinds" {
+    let options = network_rules_extended_options_default()
+    assert options[NETWORK_RULES_OPTION_FIRST_ZOMBIES.to_u64()] == 1
+    assert options[NETWORK_RULES_OPTION_ZOMBIE_SPEED.to_u64()] == 150
+    let raw: [u8; 16] = [9, 7, 0, 99, 1, 99, 99, 4, 9, 9, 7, 99, 99, 9, 9, 9]
+    let clean = network_rules_extended_options_sanitize(raw)
+    assert clean[0] == 0 && clean[1] == 1
+    assert clean[2] == 1 && clean[3] == 150 && clean[4] == 200
+    assert clean[5] == 5 && clean[6] == 10 && clean[7] == 1
+    assert clean[8] == 0 && clean[9] == 1 && clean[10] == 0
+    assert clean[11] == 0 && clean[12] == 0 && clean[13] == 0
+    let swat = network_rules_mode_options_builtin(NETWORK_RULES_MODE_SWAT,
+        false)
+    assert (network_rules_modes_needed(swat, NETWORK_RULES_ENGINE_SLAYER,
+        false) & NETWORK_RULES_MODES_SWAT) != 0
+    assert network_rules_modes_needed(swat, 1, false) == 0
+    let hardcore = network_rules_mode_options_builtin(0, true)
+    assert network_rules_modes_needed(hardcore, 1, true) ==
+        NETWORK_RULES_MODES_HARDCORE
+    assert network_rules_modes_needed(hardcore, 6, true) == 0
+    let (mode, is_hc) = network_rules_modes_mode(
+        NETWORK_RULES_MODES_SWAT | NETWORK_RULES_MODES_HARDCORE)
+    assert mode == NETWORK_RULES_MODE_SWAT && is_hc
+    assert network_rules_modes_played(NETWORK_RULES_MODES_PLAYED,
+        NETWORK_RULES_MODES_SWAT)
+    assert !network_rules_modes_played(NETWORK_RULES_MODES_PLAYED,
+        NETWORK_RULES_MODES_INFECTION)
+    assert network_rules_mode_refusal(0, false, false, 0, 1) ==
+        NETWORK_RULES_MODE_PLAYS
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, false, true,
+        0, 34) == NETWORK_RULES_MODE_REFUSE_VERSION
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, true, false,
+        0, 35) == NETWORK_RULES_MODE_REFUSE_BUILD
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, true, true,
+        NETWORK_RULES_MODES_SWAT, 35) == NETWORK_RULES_MODE_PLAYS
+    assert network_rules_kind_byte(NETWORK_RULES_MODE_SWAT, true) == 0x81
+    assert network_rules_kind_of(swat, NETWORK_RULES_ENGINE_SLAYER, false) == 1
+    assert network_rules_kind_needed(0x81, NETWORK_RULES_ENGINE_SLAYER) ==
+        NETWORK_RULES_MODES_SWAT | NETWORK_RULES_MODES_HARDCORE
+    assert network_rules_modes_name(NETWORK_RULES_MODES_SWAT) == "SWAT"
+    assert network_rules_modes_unplayed(NETWORK_RULES_MODES_INFECTION) ==
+        "Infection"
+    assert network_rules_kind_name(0x81, NETWORK_RULES_ENGINE_SLAYER, true) ==
+        "HC SWAT"
+    assert network_rules_kind_name(0x84, NETWORK_RULES_ENGINE_KING, false) ==
+        "HARDCORE HEADHUNTER"
+    assert network_rules_engine_name(2, true) == "Team Slayer"
+    assert network_rules_engine_name(1, true) == "CTF"
+    let text: [u8; 32] = [0; 32]
+    let length = network_rules_gametype_name(b"named", 2, true, -1,
+        mut text)
+    assert length == 5 && text[0] == 110
+    let coop_text: [u8; 32] = [0; 32]
+    let coop_length = network_rules_gametype_name(b"  ", 0, false, 3,
+        mut coop_text)
+    assert coop_length == 15 && coop_text[0] == 67
+}
+
+test "network rules layouts join request and settings versions" {
+    let v34 = network_rules_layout_built_in(34)
+    assert v34.settings_size == 13120 && v34.options_size == 0x1c
+    assert v34.join_request_extra == 0
+    assert !network_rules_layout_drops(v34, 91)
+    let v35 = network_rules_layout_built_in(35)
+    assert v35.settings_size == 13136 && v35.options_size == 0x2c
+    let v36 = network_rules_layout_built_in(36)
+    assert network_rules_layout_drops(v36, 91)
+    let v40 = network_rules_layout_built_in(40)
+    assert v40.join_request_extra == 234
+    let v42 = network_rules_layout_built_in(42)
+    assert v42.join_request_extra == 236
+    assert v42.join_request_version_at == 234
+    assert v42.epoch_kind == 96 && v42.header_extra == 4
+    assert network_rules_layout_drops(v42, 97)
+    assert v42.unit_part_size[6] == 30 && v42.unit_part_at[6] == 2
+    let v43 = network_rules_layout_built_in(43)
+    assert v43.unit_part_size[7] == 28 && v43.unit_part_at[7] == 1
+    assert network_rules_layout_drops(v43, 107)
+    assert v43.rider_ejection_up == 200
+    let unknown = network_rules_layout_built_in(
+        NETWORK_RULES_VERSION_UNKNOWN)
+    assert unknown.settings_size == 0
+    assert network_rules_layout_drops(unknown, 91)
+    assert network_rules_settings_size(34) == 13120
+    assert network_rules_settings_size(35) == 13136
+    assert network_rules_settings_size_taken(35, 13136)
+    assert !network_rules_settings_size_taken(35, 13120)
+    assert network_rules_settings_size_taken(NETWORK_RULES_VERSION_UNKNOWN,
+        13120)
+    assert network_rules_settings_options_size(35, 13136) == 0x2c
+    assert network_rules_host_settings_size(34, 0, false) == 13120
+    assert network_rules_host_settings_size(35, 0, true) == 0
+    assert network_rules_host_settings_size(35, 34, false) == 13120
+    assert network_rules_host_hello_matters(35, 34)
+    assert !network_rules_host_hello_matters(34, 33)
+    assert network_rules_host_static_damage_reported(33, 0)
+    assert !network_rules_host_static_damage_reported(34, 0)
+    assert !network_rules_host_static_damage_reported(35, 35)
+    let tail: [u8; 240] = [0; 240]
+    assert network_rules_join_request_tail(40, mut tail, 240) == 234
+    assert network_rules_join_request_word(40, tail, 234) == -1
+    let tail42: [u8; 240] = [0; 240]
+    assert network_rules_join_request_tail(42, mut tail42, 240) == 236
+    assert network_rules_join_request_word(42, tail42, 236) == 42
+    assert !network_rules_join_request_refused(42, tail42, 236)
+    let tail_word: [u8; 240] = [0; 240]
+    assert network_rules_join_request_tail_word(42, 45, mut tail_word, 240)
+        == 236
+    assert network_rules_join_request_word(42, tail_word, 236) == 45
+    assert network_rules_join_request_refused(42, tail_word, 236)
+}
+
+test "network rules epochs budgets addresses and forks" {
+    assert !network_rules_epoch_newer(1, 1)
+    assert network_rules_epoch_newer(2, 1)
+    assert network_rules_epoch_newer(1, 0xffffffff)
+    assert network_rules_epoch_next(0) == 1
+    assert network_rules_epoch_next(0xffffffff) == 1
+    assert network_rules_boundary_taken(8, 0, true, false, 5, 4)
+    assert !network_rules_boundary_taken(8, 0, false, true, 5, 4)
+    let layout = network_rules_layout_built_in(42)
+    assert network_rules_unit_part_bytes(layout, 0x40, 2, true, true) == 30
+    assert network_rules_unit_part_bytes(layout, 0x80, 2, true, true) == -1
+    let deck_layout = network_rules_layout_built_in(43)
+    assert network_rules_unit_part_bytes(deck_layout, 0x80, 1, true, false) == -1
+    assert network_rules_snapshot_due(true, false, false, 1, 1)
+    assert !network_rules_snapshot_due(false, false, false, 1, 1)
+    assert network_rules_host_takes(4, 4, 1, 10, 1, false, false)
+    assert network_rules_host_takes(3, 4, NETWORK_RULES_CLIENT_READY_KIND,
+        8, 1, true, false)
+    assert network_rules_client_held_back(true, true, false, 1)
+    assert network_rules_client_takes_unsynchronized(4, true, false)
+    assert !network_rules_client_takes_unsynchronized(4, false, false)
+    assert network_rules_reliable_split(100, 10, 10, 4, 160) == 0
+    assert network_rules_reliable_split(208, 20, 10, 4, 120) == 10
+    assert network_rules_reliable_split(208, 20, 10, 4, 60) == -1
+    assert network_rules_revert_boundary_to(true, false, true)
+    assert network_rules_client_settings_version(35, true, 44) == 44
+    assert network_rules_client_settings_version(35, false, 44) == 35
+    assert network_rules_lobby_needs_both_teams(true, false, 2)
+    assert !network_rules_lobby_needs_both_teams(true, true, 1)
+    assert network_rules_join_retry_version(
+        NETWORK_RULES_VERSION_UNKNOWN, false, 3000) == 44
+    assert network_rules_join_retry_version(35, false, 3000) == 0
+    assert network_rules_address_is_local(0xc0a80101)
+    assert !network_rules_address_is_local(0x08080808)
+    assert network_rules_address_joins_as_lan(0x0a000001)
+    assert network_rules_join_password_refused(0x08080808, true)
+    assert !network_rules_join_password_refused(0xc0a80101, true)
+    let others: [u32; 2] = [0x08080808, 0x08080808]
+    assert network_rules_address_full(0x08080808, others, 2)
+    assert !network_rules_address_full(0x08080809, others, 1)
+    let budget = network_rules_lobby_budget_reset()
+    assert network_rules_lobby_budget_take(mut budget, 0)
+    assert network_rules_ready_budget_take(mut budget, 0)
+    let reserved: [u8; 32] = [0; 32]
+    rules_put16(mut reserved, 0, 0xff00)
+    rules_put16(mut reserved, 24, 44)
+    let (fork, base) = network_rules_fork_advertised(reserved)
+    assert fork == NETWORK_RULES_FORK_CONTENT_EVOLVED && base == 44
+    assert network_rules_fork_name(0) == "Content Evolved"
+    assert network_rules_fork_settings(44, 13244) ==
+        NETWORK_RULES_FORK_CONTENT_EVOLVED
+    assert network_rules_fork_options_size(0) == 0x58
+    assert network_rules_fork_option_at(0) == 0x2b
+    assert network_rules_fork_drops(0, 160) && !network_rules_fork_drops(0, 168)
+    assert network_rules_fork_refusal(0, 6, false, 0, 0) != ""
+}

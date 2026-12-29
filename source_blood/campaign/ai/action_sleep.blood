@@ -1,0 +1,18 @@
+namespace chupa.halo
+
+// Halo campaign sleep action (port of source/ai/action_sleep.c).
+// The source clears the actor's persistent control tick value at +0x3FC.
+
+pub const AI_ACTION_SLEEP_PERSISTENT_CONTROL_TICKS_OFFSET: u32 = 0x3fc
+
+// action_sleep_control: returns the persistent control ticks value written
+// by the sleep action (always zero).
+pub fn ai_action_sleep_control(previous_ticks: i16) -> i16 {
+    if previous_ticks == 0 { 0 } else { 0 }
+}
+
+test "action sleep clears persistent control ticks" {
+    assert AI_ACTION_SLEEP_PERSISTENT_CONTROL_TICKS_OFFSET == 1020
+    assert ai_action_sleep_control(42) == 0
+    assert ai_action_sleep_control(0) == 0
+}

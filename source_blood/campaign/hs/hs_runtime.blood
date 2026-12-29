@@ -1,0 +1,1251 @@
+namespace chupa.halo
+
+// Halo script runtime policy (port of source/hs/hs_runtime.c
+// and headers). Thread/stack layout, typecasting table and value conversion,
+// default values, inspectors, equality/inequality/arithmetic/logical steps,
+// begin_random selection, sleep/sleep_until/wake scheduling state, thread
+// lookup and global designator/external reconciliation are pure here.
+// Datum pools, scenario data, object/player queries and host effects stay in
+// caller-supplied arrays and explicit adapters.
+
+pub const HS_RUNTIME_NONE: i32 = -1
+pub const HS_RUNTIME_DORMANT_SLEEP: i32 = -2 // NONE - 1
+
+pub const HS_RUNTIME_THREAD_SCRIPT: i32 = 0
+pub const HS_RUNTIME_THREAD_GLOBAL_INITIALIZE: i32 = 1
+pub const HS_RUNTIME_THREAD_CONSOLE_COMMAND: i32 = 2
+pub const HS_RUNTIME_THREAD_TYPE_COUNT: i32 = 3
+
+pub const HS_RUNTIME_THREAD_CAPACITY: i32 = 0x100
+pub const HS_RUNTIME_GLOBAL_CAPACITY: i32 = 0x400
+pub const HS_RUNTIME_GLOBAL_DATUM_BYTES: i32 = 8
+pub const HS_RUNTIME_GLOBAL_VALUE_OFFSET: i32 = 4
+
+pub const HS_RUNTIME_THREAD_STACK_SIZE: i32 = 0x800
+pub const HS_RUNTIME_STACK_ROW_SIZE: i32 = 2080
+pub const HS_RUNTIME_STACK_HEADER_BYTES: i32 = 28
+pub const HS_RUNTIME_STACK_FRAME_BYTES: i32 = 32
+pub const HS_RUNTIME_STACK_FRAME_DATA_OFFSET: i32 = 26
+
+pub const HS_RUNTIME_MAXIMUM_DEBUG_STRING_ARGUMENTS: i32 = 32
+pub const HS_RUNTIME_INSPECT_BUFFER_SIZE: i32 = 1024
+pub const HS_RUNTIME_MAXIMUM_FUNCTION_PARAMETERS: i32 = 32
+
+// Thread flag bits (bit indices from hs_runtime.c).
+pub const HS_RUNTIME_THREAD_FLAG_IN_FUNCTION_CALL: u16 = 1 << 0
+pub const HS_RUNTIME_THREAD_FLAG_SLEEPING: u16 = 1 << 1
+pub const HS_RUNTIME_THREAD_FLAG_STACK_OVERFLOW: u16 = 1 << 2
+
+// Runtime syntax node flag values (same bit positions as hs_compile.c).
+pub const HS_RUNTIME_SYNTAX_FLAG_PRIMITIVE: i32 = 1 << 0
+pub const HS_RUNTIME_SYNTAX_FLAG_SCRIPT: i32 = 1 << 1
+pub const HS_RUNTIME_SYNTAX_FLAG_GLOBAL: i32 = 1 << 2
+
+pub const HS_RUNTIME_GLOBAL_EXTERNAL_BIT: i32 = 1 << 15
+pub const HS_RUNTIME_GLOBAL_INDEX_MASK: i32 = 0x7fff
+
+// Typecasting procedure kinds (typecasting_procedures).
+pub const HS_RUNTIME_CAST_NONE: i32 = 0
+pub const HS_RUNTIME_CAST_DATA_TO_VOID: i32 = 1
+pub const HS_RUNTIME_CAST_LONG_TO_BOOLEAN: i32 = 2
+pub const HS_RUNTIME_CAST_SHORT_TO_BOOLEAN: i32 = 3
+pub const HS_RUNTIME_CAST_STRING_TO_BOOLEAN: i32 = 4
+pub const HS_RUNTIME_CAST_SHORT_TO_REAL: i32 = 5
+pub const HS_RUNTIME_CAST_LONG_TO_REAL: i32 = 6
+pub const HS_RUNTIME_CAST_ENUM_TO_REAL: i32 = 7
+pub const HS_RUNTIME_CAST_REAL_TO_SHORT: i32 = 8
+pub const HS_RUNTIME_CAST_REAL_TO_LONG: i32 = 9
+pub const HS_RUNTIME_CAST_SHORT_TO_LONG: i32 = 10
+pub const HS_RUNTIME_CAST_LONG_TO_SHORT: i32 = 11
+pub const HS_RUNTIME_CAST_OBJECT_LIST_FROM_AI: i32 = 12
+pub const HS_RUNTIME_CAST_OBJECT_TO_OBJECT_LIST: i32 = 13
+pub const HS_RUNTIME_CAST_OBJECT_NAME_TO_OBJECT_LIST: i32 = 14
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeStackPushResult {
+    ok: bool,
+    overflow: bool,
+    frame_offset: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeStackAllocResult {
+    ok: bool,
+    overflow: bool,
+    offset: i32,
+    next_frame_size: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeThreadSummary {
+    type_id: i32,
+    flags: u16,
+    script_index: i32,
+    sleep_until: i32,
+    previous_sleep_until: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeSleepUpdate {
+    applied: bool,
+    sleep_until: i32,
+    previous_sleep_until: i32,
+    flags: u16,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeWakeResult {
+    sleep_until: i32,
+    previous_sleep_until: i32,
+    flags: u16,
+    pops: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsRuntimeExternalSlot {
+    has_value: bool,
+    value: i32,
+}
+
+fn hs_runtime_signed_short(bits: i32) -> i32 {
+    let low = bits & 0xffff
+    if low >= 0x8000 { low - 0x10000 } else { low }
+}
+
+fn hs_runtime_ascii_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        let mut_left = a.byte(index)
+        let mut_right = b.byte(index)
+        if mut_left >= 65 && mut_left <= 90 { mut_left += 32 }
+        if mut_right >= 65 && mut_right <= 90 { mut_right += 32 }
+        if mut_left != mut_right { return false }
+        index += 1
+    }
+    true
+}
+
+pub fn hs_runtime_object_type_can_cast(actual_type: i32,
+                                       desired_type: i32) -> bool {
+    if actual_type < 0 || actual_type >= HS_COMPILE_OBJECT_TYPE_COUNT ||
+        desired_type < 0 || desired_type >= HS_COMPILE_OBJECT_TYPE_COUNT {
+        return false
+    }
+    let actual_mask = HS_COMPILE_OBJECT_TYPE_MASKS[actual_type.to_u64()]
+    let desired_mask = HS_COMPILE_OBJECT_TYPE_MASKS[desired_type.to_u64()]
+    (actual_mask & desired_mask) == actual_mask
+}
+
+// typecasting_procedures[desired][actual] encoded as a procedure kind. The
+// table entries follow the reference literal layout exactly, including the
+// enum columns at 30..33 and the object_list row columns.
+pub fn hs_runtime_cast_kind(desired_type: i32, actual_type: i32) -> i32 {
+    if desired_type < 0 || desired_type >= HS_COMPILE_TYPE_COUNT ||
+        actual_type < 0 || actual_type >= HS_COMPILE_TYPE_COUNT {
+        return HS_RUNTIME_CAST_NONE
+    }
+    if desired_type == HS_COMPILE_TYPE_VOID {
+        if actual_type >= HS_COMPILE_TYPE_BOOLEAN {
+            HS_RUNTIME_CAST_DATA_TO_VOID
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else if desired_type == HS_COMPILE_TYPE_BOOLEAN {
+        if actual_type == HS_COMPILE_TYPE_REAL ||
+            actual_type == HS_COMPILE_TYPE_LONG_INTEGER {
+            HS_RUNTIME_CAST_LONG_TO_BOOLEAN
+        } else if actual_type == HS_COMPILE_TYPE_SHORT_INTEGER {
+            HS_RUNTIME_CAST_SHORT_TO_BOOLEAN
+        } else if actual_type == HS_COMPILE_TYPE_STRING {
+            HS_RUNTIME_CAST_STRING_TO_BOOLEAN
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else if desired_type == HS_COMPILE_TYPE_REAL {
+        if actual_type == HS_COMPILE_TYPE_SHORT_INTEGER {
+            HS_RUNTIME_CAST_SHORT_TO_REAL
+        } else if actual_type == HS_COMPILE_TYPE_LONG_INTEGER {
+            HS_RUNTIME_CAST_LONG_TO_REAL
+        } else if actual_type >= 30 && actual_type <= 33 {
+            HS_RUNTIME_CAST_ENUM_TO_REAL
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else if desired_type == HS_COMPILE_TYPE_SHORT_INTEGER {
+        if actual_type == HS_COMPILE_TYPE_REAL {
+            HS_RUNTIME_CAST_REAL_TO_SHORT
+        } else if actual_type == HS_COMPILE_TYPE_LONG_INTEGER {
+            HS_RUNTIME_CAST_LONG_TO_SHORT
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else if desired_type == HS_COMPILE_TYPE_LONG_INTEGER {
+        if actual_type == HS_COMPILE_TYPE_REAL {
+            HS_RUNTIME_CAST_REAL_TO_LONG
+        } else if actual_type == HS_COMPILE_TYPE_SHORT_INTEGER {
+            HS_RUNTIME_CAST_SHORT_TO_LONG
+        } else if actual_type == HS_COMPILE_TYPE_LONG_INTEGER {
+            HS_RUNTIME_CAST_LONG_TO_SHORT
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else if desired_type == HS_COMPILE_TYPE_OBJECT_LIST {
+        if actual_type == 16 {
+            HS_RUNTIME_CAST_OBJECT_LIST_FROM_AI
+        } else if actual_type >= 33 && actual_type <= 37 {
+            HS_RUNTIME_CAST_OBJECT_TO_OBJECT_LIST
+        } else if actual_type >= 38 && actual_type <= 43 {
+            HS_RUNTIME_CAST_OBJECT_NAME_TO_OBJECT_LIST
+        } else {
+            HS_RUNTIME_CAST_NONE
+        }
+    } else {
+        HS_RUNTIME_CAST_NONE
+    }
+}
+
+pub fn hs_can_cast(actual_type: i32, desired_type: i32) -> bool {
+    if desired_type < 0 || desired_type >= HS_COMPILE_TYPE_COUNT {
+        return false
+    }
+    if actual_type == HS_COMPILE_TYPE_PASSTHROUGH ||
+        actual_type == desired_type {
+        return true
+    }
+    if actual_type < 0 || actual_type >= HS_COMPILE_TYPE_COUNT {
+        return false
+    }
+    if hs_compile_type_is_object(desired_type) {
+        let object_type = desired_type - HS_COMPILE_TYPE_OBJECT
+        if hs_compile_type_is_object(actual_type) {
+            return hs_runtime_object_type_can_cast(
+                actual_type - HS_COMPILE_TYPE_OBJECT, object_type)
+        }
+        if !hs_compile_type_is_object_name(actual_type) {
+            return false
+        }
+        return hs_runtime_object_type_can_cast(
+            actual_type - HS_COMPILE_TYPE_OBJECT_NAME, object_type)
+    }
+    if hs_compile_type_is_object_name(desired_type) {
+        if !hs_compile_type_is_object_name(actual_type) {
+            return false
+        }
+        let object_type = desired_type - HS_COMPILE_TYPE_OBJECT_NAME
+        return hs_runtime_object_type_can_cast(
+            actual_type - HS_COMPILE_TYPE_OBJECT_NAME, object_type)
+    }
+    hs_runtime_cast_kind(desired_type, actual_type) != HS_RUNTIME_CAST_NONE
+}
+
+pub fn hs_runtime_data_to_void(value_bits: i32) -> i32 {
+    let _ = value_bits
+    0
+}
+
+// The reference implements these boolean procedures as `n == 0`.
+pub fn hs_runtime_long_to_boolean(value_bits: i32) -> i32 {
+    if value_bits == 0 { 1 } else { 0 }
+}
+
+pub fn hs_runtime_short_to_boolean(value_bits: i32) -> i32 {
+    if hs_runtime_signed_short(value_bits) == 0 { 1 } else { 0 }
+}
+
+pub fn hs_runtime_string_to_boolean(text: str) -> i32 {
+    hs_runtime_long_to_boolean(text.len().to_i32())
+}
+
+pub fn hs_runtime_short_to_real(value_bits: i32) -> i32 {
+    let value = hs_runtime_signed_short(value_bits)
+    std.f32.to_bits(value.to_f32()).to_i32()
+}
+
+pub fn hs_runtime_long_to_real(value_bits: i32) -> i32 {
+    std.f32.to_bits(value_bits.to_f32()).to_i32()
+}
+
+pub fn hs_runtime_enum_to_real(value_bits: i32) -> i32 {
+    let value = (hs_runtime_signed_short(value_bits) + 1).to_f32()
+    std.f32.to_bits(value).to_i32()
+}
+
+pub fn hs_runtime_real_to_short(value_bits: i32) -> i32 {
+    let value = std.f32.from_bits(value_bits.to_u32()).to_i32()
+    value & 0xffff
+}
+
+pub fn hs_runtime_real_to_long(value_bits: i32) -> i32 {
+    std.f32.from_bits(value_bits.to_u32()).to_i32()
+}
+
+pub fn hs_runtime_short_to_long(value_bits: i32) -> i32 {
+    hs_runtime_signed_short(value_bits)
+}
+
+pub fn hs_runtime_long_to_short(value_bits: i32) -> i32 {
+    value_bits & 0xffff
+}
+
+pub fn hs_runtime_object_to_object_list_valid(object_index: i32) -> bool {
+    object_index != HS_RUNTIME_NONE
+}
+
+pub fn hs_cast_kind_apply(kind: i32, value_bits: i32) -> i32 {
+    if kind == HS_RUNTIME_CAST_DATA_TO_VOID {
+        hs_runtime_data_to_void(value_bits)
+    } else if kind == HS_RUNTIME_CAST_LONG_TO_BOOLEAN {
+        hs_runtime_long_to_boolean(value_bits)
+    } else if kind == HS_RUNTIME_CAST_SHORT_TO_BOOLEAN {
+        hs_runtime_short_to_boolean(value_bits)
+    } else if kind == HS_RUNTIME_CAST_STRING_TO_BOOLEAN {
+        hs_runtime_long_to_boolean(value_bits)
+    } else if kind == HS_RUNTIME_CAST_SHORT_TO_REAL {
+        hs_runtime_short_to_real(value_bits)
+    } else if kind == HS_RUNTIME_CAST_LONG_TO_REAL {
+        hs_runtime_long_to_real(value_bits)
+    } else if kind == HS_RUNTIME_CAST_ENUM_TO_REAL {
+        hs_runtime_enum_to_real(value_bits)
+    } else if kind == HS_RUNTIME_CAST_REAL_TO_SHORT {
+        hs_runtime_real_to_short(value_bits)
+    } else if kind == HS_RUNTIME_CAST_REAL_TO_LONG {
+        hs_runtime_real_to_long(value_bits)
+    } else if kind == HS_RUNTIME_CAST_SHORT_TO_LONG {
+        hs_runtime_short_to_long(value_bits)
+    } else if kind == HS_RUNTIME_CAST_LONG_TO_SHORT {
+        hs_runtime_long_to_short(value_bits)
+    } else if kind == HS_RUNTIME_CAST_OBJECT_LIST_FROM_AI {
+        value_bits
+    } else if kind == HS_RUNTIME_CAST_OBJECT_TO_OBJECT_LIST {
+        value_bits
+    } else if kind == HS_RUNTIME_CAST_OBJECT_NAME_TO_OBJECT_LIST {
+        value_bits
+    } else {
+        value_bits
+    }
+}
+
+// hs_cast with the object-name -> object index resolution supplied by the
+// caller (object_index_from_name_index). The scalar conversions are exact.
+pub fn hs_cast(actual_type: i32, desired_type: i32, value_bits: i32,
+               resolved_object_index: i32) -> i32 {
+    if actual_type == desired_type ||
+        actual_type == HS_COMPILE_TYPE_PASSTHROUGH ||
+        hs_compile_type_is_object_name(desired_type) {
+        return value_bits
+    }
+    if !hs_compile_type_is_object(desired_type) {
+        let kind = hs_runtime_cast_kind(desired_type, actual_type)
+        return hs_cast_kind_apply(kind, value_bits)
+    }
+    if hs_compile_type_is_object_name(actual_type) {
+        return resolved_object_index
+    }
+    value_bits
+}
+
+pub fn hs_type_default_value(type_id: i32, string_default: i32) -> i32 {
+    if type_id == HS_COMPILE_TYPE_VOID ||
+        type_id == HS_COMPILE_TYPE_BOOLEAN ||
+        type_id == HS_COMPILE_TYPE_REAL ||
+        type_id == HS_COMPILE_TYPE_SHORT_INTEGER ||
+        type_id == HS_COMPILE_TYPE_LONG_INTEGER {
+        0
+    } else if type_id == HS_COMPILE_TYPE_STRING {
+        string_default
+    } else {
+        HS_RUNTIME_NONE
+    }
+}
+
+pub fn hs_runtime_type_slot_mask(type_id: i32) -> i32 {
+    if type_id >= 0 && type_id < HS_COMPILE_TYPE_COUNT {
+        let size = HS_COMPILE_TYPE_SIZES[type_id.to_u64()]
+        if size == 1 {
+            0xff
+        } else if size == 2 {
+            0xffff
+        } else {
+            -1
+        }
+    } else {
+        -1
+    }
+}
+
+pub fn hs_runtime_inspect_boolean(value_bits: i32) -> str {
+    if (value_bits & 0xff) != 0 { "true" } else { "false" }
+}
+
+pub fn hs_runtime_inspect_short(value_bits: i32) -> str {
+    "${hs_runtime_signed_short(value_bits)}"
+}
+
+pub fn hs_runtime_inspect_long(value_bits: i32) -> str {
+    "${value_bits}"
+}
+
+pub fn hs_runtime_inspect_enum(type_id: i32, value_bits: i32) -> str {
+    let value = hs_runtime_signed_short(value_bits)
+    let count = hs_compile_enum_count(type_id)
+    if value < 0 || value >= count {
+        "<invalid ${hs_compile_type_name(type_id)} ${value}>"
+    } else {
+        hs_compile_enum_name(type_id, value)
+    }
+}
+
+// The reference snprintf copies into an HS_RUNTIME_INSPECT_BUFFER_SIZE
+// scratch buffer; the caller owns that copy and the string value itself here.
+pub fn hs_runtime_inspect_string(text: str) -> str {
+    text.clone()
+}
+
+// printf("%f") for finite values: six fractional digits, rounded half up.
+pub fn hs_runtime_inspect_real(value_bits: i32) -> str {
+    let value = std.f32.from_bits(value_bits.to_u32())
+    let negative = value < 0.0
+    let magnitude = if negative { -value } else { value }
+    let mut_whole = std.f32.floor(magnitude).to_i64()
+    let fraction = magnitude - mut_whole.to_f32()
+    let mut_scaled = std.f32.floor(fraction * 1000000.0 + 0.5).to_i64()
+    if mut_scaled >= 1000000 {
+        mut_scaled -= 1000000
+        mut_whole += 1
+    }
+    let six = (mut_scaled / 100000) % 10
+    let five = (mut_scaled / 10000) % 10
+    let four = (mut_scaled / 1000) % 10
+    let three = (mut_scaled / 100) % 10
+    let two = (mut_scaled / 10) % 10
+    let one = mut_scaled % 10
+    let sign = if negative { "-" } else { "" }
+    "${sign}${mut_whole}.${six}${five}${four}${three}${two}${one}"
+}
+
+// hs_evaluate_equality: compares the value's significant bytes in its slot
+// (little-endian layout used by the desktop reference).
+pub fn hs_runtime_equality(type_id: i32, first_bits: i32,
+                           second_bits: i32, not_equal: bool) -> bool {
+    let equal = hs_runtime_values_equal(type_id, first_bits, second_bits)
+    if not_equal { !equal } else { equal }
+}
+
+pub fn hs_runtime_set_target_valid(is_primitive: bool,
+                                   is_global_variable: bool,
+                                   global_type: i32) -> bool {
+    is_primitive && is_global_variable &&
+        global_type != HS_COMPILE_TYPE_UNPARSED
+}
+
+pub fn hs_runtime_values_equal(type_id: i32, first_bits: i32,
+                               second_bits: i32) -> bool {
+    if type_id < 0 || type_id >= HS_COMPILE_TYPE_COUNT {
+        return first_bits == second_bits
+    }
+    let size = HS_COMPILE_TYPE_SIZES[type_id.to_u64()]
+    if size == 0 {
+        true
+    } else if size == 1 {
+        (first_bits & 0xff) == (second_bits & 0xff)
+    } else if size == 2 {
+        (first_bits & 0xffff) == (second_bits & 0xffff)
+    } else {
+        first_bits == second_bits
+    }
+}
+
+// hs_evaluate_inequality: real compares f32 bits, long is cast to real,
+// short/enum compare as signed shorts.
+pub fn hs_runtime_inequality(function_index: i32, type_id: i32,
+                             first_bits: i32, second_bits: i32) -> bool {
+    let mut_value0: f32 = 0.0
+    let mut_value1: f32 = 0.0
+    if type_id == HS_COMPILE_TYPE_REAL {
+        mut_value0 = std.f32.from_bits(first_bits.to_u32())
+        mut_value1 = std.f32.from_bits(second_bits.to_u32())
+    } else if type_id == HS_COMPILE_TYPE_LONG_INTEGER {
+        mut_value0 = first_bits.to_f32()
+        mut_value1 = second_bits.to_f32()
+    } else {
+        mut_value0 = hs_runtime_signed_short(first_bits).to_f32()
+        mut_value1 = hs_runtime_signed_short(second_bits).to_f32()
+    }
+    if function_index == HS_COMPILE_FUNCTION_GT {
+        mut_value0 > mut_value1
+    } else if function_index == HS_COMPILE_FUNCTION_LT {
+        mut_value0 < mut_value1
+    } else if function_index == HS_COMPILE_FUNCTION_GTE {
+        mut_value0 >= mut_value1
+    } else if function_index == HS_COMPILE_FUNCTION_LTE {
+        mut_value0 <= mut_value1
+    } else {
+        false
+    }
+}
+
+pub fn hs_runtime_arithmetic_apply(function_index: i32, accumulated_bits: i32,
+                                   argument_bits: i32) -> i32 {
+    let accumulated = std.f32.from_bits(accumulated_bits.to_u32())
+    let argument = std.f32.from_bits(argument_bits.to_u32())
+    let result: f32 = 0.0
+    if function_index == HS_COMPILE_FUNCTION_PLUS {
+        result = accumulated + argument
+    } else if function_index == HS_COMPILE_FUNCTION_MINUS {
+        result = accumulated - argument
+    } else if function_index == HS_COMPILE_FUNCTION_TIMES {
+        result = accumulated * argument
+    } else if function_index == HS_COMPILE_FUNCTION_DIVIDE {
+        result = accumulated / argument
+    } else if function_index == HS_COMPILE_FUNCTION_MIN {
+        result = if accumulated < argument { accumulated } else { argument }
+    } else if function_index == HS_COMPILE_FUNCTION_MAX {
+        result = if accumulated > argument { accumulated } else { argument }
+    } else {
+        result = accumulated
+    }
+    std.f32.to_bits(result).to_i32()
+}
+
+pub fn hs_runtime_logical_continue(has_more: bool, is_and: bool,
+                                   result: bool) -> bool {
+    has_more && result == is_and
+}
+
+pub fn hs_runtime_logical_combine(is_and: bool, current: bool,
+                                  argument: bool) -> bool {
+    if is_and { current && argument } else { current || argument }
+}
+
+// begin_random picks the first unevaluated argument from random onward,
+// wrapping around; -1 when all were evaluated.
+pub fn hs_runtime_begin_random_pick(argument_count: i32, random: i32,
+                                    evaluated_mask: u64) -> i32 {
+    if argument_count <= 0 {
+        return -1
+    }
+    let mut_index: i32 = 0
+    while mut_index < argument_count {
+        let choice = (random + mut_index) % argument_count
+        let bit = 1u64 << choice.to_u32()
+        if (evaluated_mask & bit) == 0 {
+            return choice
+        }
+        mut_index += 1
+    }
+    -1
+}
+
+pub fn hs_runtime_begin_random_mark(evaluated_mask: u64, choice: i32) -> u64 {
+    if choice < 0 || choice >= 64 { return evaluated_mask }
+    evaluated_mask | (1u64 << choice.to_u32())
+}
+
+pub fn hs_runtime_sleep_until_should_return(condition: bool,
+                                            timeout_valid: bool,
+                                            timeout: i32, start_time: i32,
+                                            now: i32) -> bool {
+    condition || (timeout_valid && now >= timeout + start_time)
+}
+
+pub fn hs_runtime_sleep_until_wake(now: i32, ticks: i32,
+                                   timeout_valid: bool, timeout: i32,
+                                   start_time: i32) -> i32 {
+    let mut_sleep = now + if ticks > 1 { ticks } else { 1 }
+    if timeout_valid {
+        let deadline = timeout + start_time
+        if deadline < mut_sleep { mut_sleep = deadline }
+    }
+    mut_sleep
+}
+
+// hs_evaluate_sleep setting its own or another script thread's sleep time.
+pub fn hs_runtime_sleep_update(target: HsRuntimeThreadSummary,
+                               target_found: bool, same_thread: bool,
+                               now: i32, sleep_ticks: i32) -> HsRuntimeSleepUpdate {
+    let mut_result = HsRuntimeSleepUpdate {
+        applied: false,
+        sleep_until: target.sleep_until,
+        previous_sleep_until: target.previous_sleep_until,
+        flags: target.flags,
+    }
+    if !target_found || sleep_ticks == 0 { return mut_result }
+    if target.sleep_until == HS_RUNTIME_NONE { return mut_result }
+    let new_sleep = if sleep_ticks < 0 {
+        HS_RUNTIME_DORMANT_SLEEP
+    } else {
+        now + sleep_ticks
+    }
+    if !same_thread &&
+        (mut_result.flags & HS_RUNTIME_THREAD_FLAG_SLEEPING) == 0 {
+        mut_result.flags |= HS_RUNTIME_THREAD_FLAG_SLEEPING
+        mut_result.previous_sleep_until = target.sleep_until
+    }
+    mut_result.sleep_until = new_sleep
+    mut_result.applied = true
+    mut_result
+}
+
+// hs_wake: restore a suspended sleep, else step off a sleep_until frame.
+pub fn hs_runtime_wake(sleep_until: i32, previous_sleep_until: i32,
+                       flags: u16, stack_expr_is_sleep_until: bool,
+                       previous_expr_is_sleep_until: bool) -> HsRuntimeWakeResult {
+    let mut_result = HsRuntimeWakeResult {
+        sleep_until: sleep_until,
+        previous_sleep_until: previous_sleep_until,
+        flags: flags,
+        pops: 0,
+    }
+    if sleep_until == HS_RUNTIME_NONE { return mut_result }
+    mut_result.sleep_until = 0
+    if (flags & HS_RUNTIME_THREAD_FLAG_SLEEPING) != 0 {
+        mut_result.sleep_until = previous_sleep_until
+        mut_result.flags &= ~HS_RUNTIME_THREAD_FLAG_SLEEPING
+        return mut_result
+    }
+    if stack_expr_is_sleep_until {
+        mut_result.pops = 1
+        return mut_result
+    }
+    if previous_expr_is_sleep_until {
+        mut_result.pops = 2
+        mut_result.flags &= ~HS_RUNTIME_THREAD_FLAG_IN_FUNCTION_CALL
+        return mut_result
+    }
+    mut_result
+}
+
+pub fn hs_runtime_thread_due(sleep_until: i32, time: i32) -> bool {
+    sleep_until >= 0 && sleep_until <= time
+}
+
+pub fn hs_runtime_thread_type_eligible(script_type: i32) -> bool {
+    script_type != HS_COMPILE_SCRIPT_STATIC &&
+        script_type != HS_COMPILE_SCRIPT_STUB
+}
+
+pub fn hs_runtime_thread_new_sleep(script_type: i32) -> i32 {
+    if script_type == HS_COMPILE_SCRIPT_DORMANT {
+        HS_RUNTIME_DORMANT_SLEEP
+    } else {
+        0
+    }
+}
+
+pub fn hs_runtime_script_started(sleep_until: i32) -> bool {
+    sleep_until != HS_RUNTIME_DORMANT_SLEEP
+}
+
+pub fn hs_runtime_thread_format(type_id: i32, script_name: str) -> str {
+    if type_id == HS_RUNTIME_THREAD_SCRIPT {
+        script_name.clone()
+    } else if type_id == HS_RUNTIME_THREAD_GLOBAL_INITIALIZE {
+        "[global initialize]"
+    } else if type_id == HS_RUNTIME_THREAD_CONSOLE_COMMAND {
+        "[console command]"
+    } else {
+        "[unknown]"
+    }
+}
+
+pub fn hs_runtime_thread_is_console(type_id: i32) -> bool {
+    type_id == HS_RUNTIME_THREAD_CONSOLE_COMMAND
+}
+
+pub fn hs_runtime_waiting_on_call(executing_thread: bool,
+                                  frame_has_previous: bool,
+                                  caller_is_script: bool,
+                                  caller_function_index: i32) -> bool {
+    executing_thread && frame_has_previous && !caller_is_script &&
+        caller_function_index == HS_COMPILE_FUNCTION_SLEEP_UNTIL
+}
+
+pub fn hs_runtime_initialized_executing(initialized: bool,
+                                        executing_thread_index: i32) -> bool {
+    initialized && executing_thread_index == HS_RUNTIME_NONE
+}
+
+pub fn hs_runtime_find_thread_by_script(
+    script_index: i32, threads: [HsRuntimeThreadSummary]) -> i32 {
+    let mut_at: u64 = 0
+    while mut_at < threads.len() {
+        if threads[mut_at].script_index == script_index {
+            return mut_at.to_i32()
+        }
+        mut_at += 1
+    }
+    -1
+}
+
+pub fn hs_runtime_find_thread_by_name(
+    name: str, threads: [HsRuntimeThreadSummary],
+    script_names: [str]) -> i32 {
+    let mut_at: u64 = 0
+    while mut_at < threads.len() {
+        let script_index = threads[mut_at].script_index
+        if script_index >= 0 &&
+            script_index.to_u64() < script_names.len() &&
+            hs_runtime_ascii_equal(
+                script_names[script_index.to_u64()], name) {
+            return mut_at.to_i32()
+        }
+        mut_at += 1
+    }
+    -1
+}
+
+pub fn hs_runtime_arguments_type_matches(actual_type: i32,
+                                         formal_type: i32) -> bool {
+    actual_type == formal_type
+}
+
+pub fn hs_runtime_shift_sleep_time(sleep_until: i32, ticks: i32) -> i32 {
+    if sleep_until > 0 { sleep_until + ticks } else { sleep_until }
+}
+
+// hs_runtime_port_rebase_pointer: addresses outside [old_base, old_base+size)
+// are left untouched.
+pub fn hs_runtime_rebase_pointer(address: u64, old_base: u64, new_base: u64,
+                                 size: u64) -> u64 {
+    if address == 0 || address < old_base || address - old_base >= size {
+        address
+    } else {
+        new_base + (address - old_base)
+    }
+}
+
+pub fn hs_runtime_global_designator_is_external(designator: i32) -> bool {
+    (designator & HS_RUNTIME_GLOBAL_EXTERNAL_BIT) != 0
+}
+
+pub fn hs_runtime_global_designator_index(designator: i32) -> i32 {
+    designator & HS_RUNTIME_GLOBAL_INDEX_MASK
+}
+
+pub fn hs_runtime_global_datum_index(designator: i32,
+                                     external_global_count: i32) -> i32 {
+    let index = hs_runtime_global_designator_index(designator)
+    if hs_runtime_global_designator_is_external(designator) {
+        index
+    } else {
+        index + external_global_count
+    }
+}
+
+// hs_global_reconcile_read external arm: read the external storage when it
+// has an address, else the type's fallback default.
+pub fn hs_runtime_external_global_read(type_id: i32, value_bits: i32,
+                                       has_address: bool,
+                                       string_default: i32) -> i32 {
+    if has_address {
+        value_bits & hs_runtime_type_slot_mask(type_id)
+    } else {
+        hs_type_default_value(type_id, string_default)
+    }
+}
+
+// hs_global_reconcile_write external arm: narrow the slot to the type's
+// stored width before writing the external address.
+pub fn hs_runtime_external_global_write(type_id: i32,
+                                        value_bits: i32) -> i32 {
+    value_bits & hs_runtime_type_slot_mask(type_id)
+}
+
+pub fn hs_runtime_thread_summary_empty() -> HsRuntimeThreadSummary {
+    HsRuntimeThreadSummary {
+        type_id: HS_RUNTIME_THREAD_SCRIPT,
+        flags: 0,
+        script_index: HS_RUNTIME_NONE,
+        sleep_until: HS_RUNTIME_NONE,
+        previous_sleep_until: HS_RUNTIME_NONE,
+    }
+}
+
+// hs_stack_push: the new frame starts after the current frame's header and
+// allocated data, and the reference requires frame_end < stack_end.
+pub fn hs_runtime_stack_push(top_frame_offset: i32, top_frame_size: i32,
+                             stack_capacity: i32,
+                             overflow: bool) -> HsRuntimeStackPushResult {
+    if overflow {
+        return HsRuntimeStackPushResult {
+            ok: false, overflow: true, frame_offset: top_frame_offset,
+        }
+    }
+    let new_frame = top_frame_offset + top_frame_size +
+        HS_RUNTIME_STACK_FRAME_BYTES
+    if new_frame + HS_RUNTIME_STACK_FRAME_BYTES >= stack_capacity {
+        HsRuntimeStackPushResult {
+            ok: false, overflow: true, frame_offset: top_frame_offset,
+        }
+    } else {
+        HsRuntimeStackPushResult {
+            ok: true, overflow: false, frame_offset: new_frame,
+        }
+    }
+}
+
+// hs_stack_allocate: the frame's data begins HS_DATA bytes into the frame.
+pub fn hs_runtime_stack_allocate(frame_offset: i32, frame_size: i32,
+                                 alloc_size: i32, stack_capacity: i32,
+                                 overflow: bool) -> HsRuntimeStackAllocResult {
+    if overflow {
+        return HsRuntimeStackAllocResult {
+            ok: false, overflow: true, offset: 0,
+            next_frame_size: frame_size,
+        }
+    }
+    if alloc_size <= 0 {
+        return HsRuntimeStackAllocResult {
+            ok: false, overflow: false, offset: 0,
+            next_frame_size: frame_size,
+        }
+    }
+    let data_offset = frame_offset + HS_RUNTIME_STACK_FRAME_DATA_OFFSET
+    let end = data_offset + frame_size + alloc_size
+    if end > stack_capacity {
+        HsRuntimeStackAllocResult {
+            ok: false, overflow: true, offset: 0,
+            next_frame_size: frame_size,
+        }
+    } else {
+        HsRuntimeStackAllocResult {
+            ok: true, overflow: false, offset: data_offset + frame_size,
+            next_frame_size: frame_size + alloc_size,
+        }
+    }
+}
+
+pub fn hs_runtime_stack_valid(stack_offset: i32, top_frame_offset: i32,
+                              top_frame_size: i32,
+                              stack_capacity: i32) -> bool {
+    stack_offset >= 0 && stack_offset < stack_capacity &&
+        top_frame_offset >= 0 && top_frame_offset < stack_capacity &&
+        top_frame_size >= 0 &&
+        top_frame_offset + HS_RUNTIME_STACK_FRAME_DATA_OFFSET +
+            top_frame_size <= stack_capacity
+}
+
+// hs_evaluate_begin step: evaluate the next argument while one remains,
+// otherwise return the last result.
+pub fn hs_runtime_evaluate_begin_step(has_more_arguments: bool,
+                                      result_bits: i32) -> (bool, i32) {
+    // returns (evaluate_next, return_value)
+    if has_more_arguments { (true, result_bits) } else { (false, result_bits) }
+}
+
+// hs_evaluate_if branch choice: 0 = then expression, 1 = else expression,
+// 2 = return zero (no else arm).
+pub fn hs_runtime_evaluate_if_branch(condition: bool, has_else: bool) -> i32 {
+    if condition { 0 }
+    else if has_else { 1 }
+    else { 2 }
+}
+
+// hs_evaluate_set reference policy for object_list globals.
+pub fn hs_runtime_set_object_list_references(global_type_is_object_list: bool,
+                                             is_initializing: bool)
+    -> (bool, bool) {
+    // returns (remove_old_reference, add_new_reference)
+    if !global_type_is_object_list { (false, false) }
+    else if is_initializing { (true, false) }
+    else { (false, true) }
+}
+
+// hs_evaluate_sleep and argument count bookkeeping.
+pub fn hs_runtime_sleep_ticks_from_long(ticks: i32) -> i32 {
+    let low = ticks & 0xffff
+    if low >= 0x8000 { low - 0x10000 } else { low }
+}
+
+pub fn hs_runtime_sleep_target_index(script_index: i32,
+                                     same_thread_index: i32,
+                                     found_thread_index: i32) -> i32 {
+    if script_index != -1 { found_thread_index } else { same_thread_index }
+}
+
+// hs_runtime_arguments_evaluate type check and scratch slot result.
+pub fn hs_runtime_argument_slot(argument_index: i32, maximum: i32) -> i32 {
+    if argument_index < maximum { argument_index } else { -1 }
+}
+
+// hs_runtime_thread_run_if_due result codes (0 dead/not run, 1 waiting on a
+// command script, 2 ran and remains alive).
+pub fn hs_runtime_thread_run_result(initialized: bool, alive: bool,
+                                    sleep_until: i32, now: i32,
+                                    alive_after_run: bool,
+                                    waiting_command_script: bool) -> i32 {
+    if !initialized || !alive { return 0 }
+    let mut_sleep = sleep_until
+    if mut_sleep == -3 { mut_sleep = 0 }
+    if mut_sleep < 0 || mut_sleep > now { return 0 }
+    if !alive_after_run { 0 }
+    else if waiting_command_script { 1 }
+    else { 2 }
+}
+
+// hs_runtime_thread_end eligibility for a console-command thread.
+pub fn hs_runtime_thread_end_eligible(alive: bool, is_console: bool,
+                                      is_executing: bool) -> bool {
+    alive && is_console && !is_executing
+}
+
+// hs_runtime_command_script_new result: a simple/constant script returns none.
+pub fn hs_runtime_command_script_new_result(initialized: bool,
+                                            script_valid: bool,
+                                            thread_allocated: bool,
+                                            pushed_frame: bool) -> i32 {
+    // 0 none, 1 created; caller maps to thread index
+    if !initialized || !script_valid || !thread_allocated || !pushed_frame {
+        0
+    } else { 1 }
+}
+
+// hs_runtime_end_all_threads / sleep_all_script_threads policy.
+// returns (counted, delete_thread, set_sleeping_false, new_sleep_until)
+pub fn hs_runtime_end_all_threads_policy(is_console: bool,
+                                         sleep_until: i32,
+                                         sleeping: bool) -> (bool, bool, bool, i32) {
+    if is_console { (true, true, false, sleep_until) }
+    else {
+        let counted = sleep_until >= 0 || sleeping
+        (counted, false, sleeping, HS_RUNTIME_DORMANT_SLEEP)
+    }
+}
+
+// hs_runtime_script_name_match: end_script uses strcmp (case-sensitive).
+pub fn hs_runtime_script_name_match(stored_name: str, query: str) -> bool {
+    if stored_name.len() != query.len() { return false }
+    let mut_at: u64 = 0
+    while mut_at < stored_name.len() {
+        if stored_name.byte(mut_at) != query.byte(mut_at) { return false }
+        mut_at += 1
+    }
+    true
+}
+
+test "hs runtime casts and defaults" {
+    assert hs_runtime_object_type_can_cast(1, 0)
+    assert !hs_runtime_object_type_can_cast(0, 1)
+    assert hs_runtime_object_type_can_cast(4, 0)
+    assert hs_can_cast(HS_COMPILE_TYPE_SHORT_INTEGER, HS_COMPILE_TYPE_REAL)
+    assert hs_can_cast(HS_COMPILE_TYPE_LONG_INTEGER, HS_COMPILE_TYPE_SHORT_INTEGER)
+    assert hs_can_cast(HS_COMPILE_TYPE_REAL, HS_COMPILE_TYPE_LONG_INTEGER)
+    assert hs_can_cast(HS_COMPILE_TYPE_STRING, HS_COMPILE_TYPE_BOOLEAN)
+    assert hs_can_cast(HS_COMPILE_TYPE_REAL, HS_COMPILE_TYPE_BOOLEAN)
+    assert hs_can_cast(HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_VOID)
+    assert hs_can_cast(HS_COMPILE_TYPE_STRING, HS_COMPILE_TYPE_VOID)
+    assert hs_can_cast(HS_COMPILE_TYPE_PASSTHROUGH, HS_COMPILE_TYPE_REAL)
+    assert !hs_can_cast(HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_STRING)
+    assert !hs_can_cast(HS_COMPILE_TYPE_REAL, HS_COMPILE_TYPE_STRING)
+    assert hs_can_cast(HS_COMPILE_TYPE_UNIT, HS_COMPILE_TYPE_OBJECT)
+    assert hs_can_cast(HS_COMPILE_TYPE_UNIT_NAME, HS_COMPILE_TYPE_UNIT)
+    assert hs_can_cast(HS_COMPILE_TYPE_SCENERY_NAME, HS_COMPILE_TYPE_OBJECT)
+    assert !hs_can_cast(HS_COMPILE_TYPE_SCENERY_NAME, HS_COMPILE_TYPE_UNIT)
+    assert !hs_can_cast(HS_COMPILE_TYPE_OBJECT, HS_COMPILE_TYPE_UNIT)
+    assert hs_can_cast(HS_COMPILE_TYPE_UNIT_NAME, HS_COMPILE_TYPE_OBJECT_NAME)
+    assert !hs_can_cast(HS_COMPILE_TYPE_OBJECT_NAME, HS_COMPILE_TYPE_UNIT_NAME)
+    assert !hs_can_cast(HS_COMPILE_TYPE_STRING, HS_COMPILE_TYPE_OBJECT)
+    assert hs_runtime_cast_kind(HS_COMPILE_TYPE_REAL,
+        HS_COMPILE_TYPE_SHORT_INTEGER) == HS_RUNTIME_CAST_SHORT_TO_REAL
+    assert hs_runtime_cast_kind(HS_COMPILE_TYPE_REAL,
+        HS_COMPILE_TYPE_LONG_INTEGER) == HS_RUNTIME_CAST_LONG_TO_REAL
+    assert hs_runtime_cast_kind(HS_COMPILE_TYPE_REAL,
+        HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY) == HS_RUNTIME_CAST_ENUM_TO_REAL
+    assert hs_runtime_cast_kind(HS_COMPILE_TYPE_BOOLEAN,
+        HS_COMPILE_TYPE_STRING) == HS_RUNTIME_CAST_STRING_TO_BOOLEAN
+    assert hs_runtime_long_to_boolean(0) == 1
+    assert hs_runtime_long_to_boolean(5) == 0
+    assert hs_runtime_short_to_boolean(0) == 1
+    assert hs_runtime_short_to_boolean(65535) == 0
+    assert hs_runtime_string_to_boolean("") == 1
+    assert hs_runtime_string_to_boolean("x") == 0
+    assert hs_runtime_short_to_long(65535) == -1
+    assert hs_runtime_long_to_short(65535) == 65535
+    assert hs_runtime_long_to_short(-1) == 65535
+    assert std.f32.abs(
+        std.f32.from_bits(hs_runtime_short_to_real(-2).to_u32()) - -2.0) < 0.001
+    assert std.f32.abs(
+        std.f32.from_bits(hs_runtime_enum_to_real(2).to_u32()) - 3.0) < 0.001
+    let real_bits = std.f32.to_bits(3.75).to_i32()
+    assert hs_runtime_real_to_long(real_bits) == 3
+    assert hs_runtime_real_to_short(real_bits) == 3
+    assert hs_cast(HS_COMPILE_TYPE_SHORT_INTEGER, HS_COMPILE_TYPE_REAL, 4,
+        0) == hs_runtime_short_to_real(4)
+    let object_list = hs_cast(HS_COMPILE_TYPE_UNIT_NAME,
+        HS_COMPILE_TYPE_UNIT, 7, 42)
+    assert object_list == 42
+    assert hs_cast(HS_COMPILE_TYPE_UNIT, HS_COMPILE_TYPE_VEHICLE, 7, 9) == 7
+    assert hs_type_default_value(HS_COMPILE_TYPE_BOOLEAN, 55) == 0
+    assert hs_type_default_value(HS_COMPILE_TYPE_STRING, 55) == 55
+    assert hs_type_default_value(HS_COMPILE_TYPE_OBJECT, 55) == -1
+    assert hs_runtime_type_slot_mask(HS_COMPILE_TYPE_BOOLEAN) == 0xff
+    assert hs_runtime_type_slot_mask(HS_COMPILE_TYPE_SHORT_INTEGER) == 0xffff
+    assert hs_runtime_type_slot_mask(HS_COMPILE_TYPE_REAL) == -1
+}
+
+test "hs runtime inspectors and comparisons" {
+    assert hs_runtime_inspect_boolean(1) == "true"
+    assert hs_runtime_inspect_boolean(0) == "false"
+    assert hs_runtime_inspect_boolean(256) == "false"
+    assert hs_runtime_inspect_short(-2) == "-2"
+    assert hs_runtime_inspect_long(-123456) == "-123456"
+    assert hs_runtime_inspect_enum(HS_COMPILE_TYPE_ENUM_TEAM, 1) == "player"
+    assert hs_runtime_inspect_enum(HS_COMPILE_TYPE_ENUM_TEAM, 10) ==
+        "<invalid team 10>"
+    assert hs_runtime_inspect_enum(HS_COMPILE_TYPE_ENUM_GAME_DIFFICULTY, 3) ==
+        "impossible"
+    let one_half = std.f32.to_bits(1.5).to_i32()
+    assert hs_runtime_inspect_real(one_half) == "1.500000"
+    let negative = std.f32.to_bits(-2.25).to_i32()
+    assert hs_runtime_inspect_real(negative) == "-2.250000"
+    assert hs_runtime_inspect_string("hello") == "hello"
+    assert hs_runtime_values_equal(HS_COMPILE_TYPE_BOOLEAN, 1, 257)
+    assert !hs_runtime_values_equal(HS_COMPILE_TYPE_BOOLEAN, 1, 2)
+    assert hs_runtime_values_equal(HS_COMPILE_TYPE_SHORT_INTEGER, 0xffff, 0xffff)
+    assert hs_runtime_values_equal(HS_COMPILE_TYPE_SHORT_INTEGER, 0x1ffff, 0xffff)
+    assert !hs_runtime_values_equal(HS_COMPILE_TYPE_SHORT_INTEGER, 0x1fffe, 0xffff)
+    assert hs_runtime_values_equal(HS_COMPILE_TYPE_REAL, one_half, one_half)
+    assert hs_runtime_equality(HS_COMPILE_TYPE_BOOLEAN, 1, 2, true)
+    assert !hs_runtime_equality(HS_COMPILE_TYPE_BOOLEAN, 1, 1, true)
+    assert hs_runtime_set_target_valid(true, true, HS_COMPILE_TYPE_REAL)
+    assert !hs_runtime_set_target_valid(true, false, HS_COMPILE_TYPE_REAL)
+    assert !hs_runtime_set_target_valid(true, true, HS_COMPILE_TYPE_UNPARSED)
+    let two_bits = std.f32.to_bits(2.0).to_i32()
+    assert hs_runtime_inequality(HS_COMPILE_FUNCTION_LT, HS_COMPILE_TYPE_REAL,
+        one_half, two_bits)
+    assert hs_runtime_inequality(HS_COMPILE_FUNCTION_GT, HS_COMPILE_TYPE_REAL,
+        two_bits, one_half)
+    assert hs_runtime_inequality(HS_COMPILE_FUNCTION_GTE,
+        HS_COMPILE_TYPE_SHORT_INTEGER, -1, -1)
+    assert hs_runtime_inequality(HS_COMPILE_FUNCTION_LT,
+        HS_COMPILE_TYPE_LONG_INTEGER, 1, 2)
+    assert !hs_runtime_inequality(HS_COMPILE_FUNCTION_LTE,
+        HS_COMPILE_TYPE_REAL, two_bits, one_half)
+}
+
+test "hs runtime arithmetic logical and evaluation steps" {
+    let a = std.f32.to_bits(10.0).to_i32()
+    let b = std.f32.to_bits(4.0).to_i32()
+    let plus = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_PLUS, a, b)
+    assert std.f32.from_bits(plus.to_u32()) == 14.0
+    let minus = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_MINUS, a, b)
+    assert std.f32.from_bits(minus.to_u32()) == 6.0
+    let times = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_TIMES, a, b)
+    assert std.f32.from_bits(times.to_u32()) == 40.0
+    let divide = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_DIVIDE, a, b)
+    assert std.f32.from_bits(divide.to_u32()) == 2.5
+    let minimum = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_MIN, a, b)
+    assert std.f32.from_bits(minimum.to_u32()) == 4.0
+    let maximum = hs_runtime_arithmetic_apply(
+        HS_COMPILE_FUNCTION_MAX, a, b)
+    assert std.f32.from_bits(maximum.to_u32()) == 10.0
+    assert hs_runtime_logical_combine(true, true, false) == false
+    assert hs_runtime_logical_combine(false, false, true) == true
+    assert hs_runtime_logical_continue(true, true, true)
+    assert !hs_runtime_logical_continue(true, true, false)
+    assert hs_runtime_logical_continue(true, false, false)
+    assert !hs_runtime_logical_continue(false, false, false)
+    assert hs_runtime_begin_random_pick(3, 2, 0) == 2
+    assert hs_runtime_begin_random_pick(3, 2, 1u64 << 2) == 0
+    assert hs_runtime_begin_random_pick(3, 2,
+        (1u64 << 2) | (1u64 << 0)) == 1
+    assert hs_runtime_begin_random_pick(3, 2, 7) == -1
+    assert hs_runtime_begin_random_mark(0, 2) == 4
+    assert hs_runtime_begin_random_pick(0, 0, 0) == -1
+    assert hs_runtime_sleep_until_should_return(true, false, -1, 10, 10)
+    assert !hs_runtime_sleep_until_should_return(false, true, 20, 10, 29)
+    assert hs_runtime_sleep_until_should_return(false, true, 20, 10, 30)
+    assert hs_runtime_sleep_until_wake(100, 30, false, -1, 0) == 130
+    assert hs_runtime_sleep_until_wake(100, 0, false, -1, 0) == 101
+    assert hs_runtime_sleep_until_wake(100, 50, true, 20, 100) == 120
+    assert hs_runtime_sleep_until_wake(100, 5, true, 20, 100) == 105
+    let target = HsRuntimeThreadSummary {
+        type_id: HS_RUNTIME_THREAD_SCRIPT, flags: 0, script_index: 3,
+        sleep_until: 500, previous_sleep_until: 50,
+    }
+    let self_sleep = hs_runtime_sleep_update(
+        target, true, true, 100, 20)
+    assert self_sleep.applied && self_sleep.sleep_until == 120
+    assert self_sleep.flags == 0
+    let other_sleep = hs_runtime_sleep_update(
+        target, true, false, 100, 20)
+    assert other_sleep.applied && other_sleep.sleep_until == 120
+    assert other_sleep.flags == HS_RUNTIME_THREAD_FLAG_SLEEPING
+    assert other_sleep.previous_sleep_until == 500
+    let negative = hs_runtime_sleep_update(target, true, true, 100, -5)
+    assert negative.sleep_until == HS_RUNTIME_DORMANT_SLEEP
+    let zero = hs_runtime_sleep_update(target, true, true, 100, 0)
+    assert !zero.applied && zero.sleep_until == 500
+    let ended = hs_runtime_sleep_update(
+        HsRuntimeThreadSummary {
+            type_id: 0, flags: 0, script_index: 3,
+            sleep_until: HS_RUNTIME_NONE, previous_sleep_until: 0,
+        }, true, true, 100, 10)
+    assert !ended.applied
+}
+
+test "hs runtime wake scheduling and thread lookup" {
+    let restored = hs_runtime_wake(500, 100,
+        HS_RUNTIME_THREAD_FLAG_SLEEPING, false, false)
+    assert restored.sleep_until == 100
+    assert (restored.flags & HS_RUNTIME_THREAD_FLAG_SLEEPING) == 0
+    assert restored.pops == 0
+    let popped_one = hs_runtime_wake(500, 100, 0, true, false)
+    assert popped_one.sleep_until == 0 && popped_one.pops == 1
+    let popped_two = hs_runtime_wake(500, 100, 1, false, true)
+    assert popped_two.sleep_until == 0 && popped_two.pops == 2
+    assert (popped_two.flags & HS_RUNTIME_THREAD_FLAG_IN_FUNCTION_CALL) == 0
+    let ended = hs_runtime_wake(HS_RUNTIME_NONE, 100, 0, true, true)
+    assert ended.sleep_until == HS_RUNTIME_NONE && ended.pops == 0
+    assert hs_runtime_thread_due(0, 0)
+    assert hs_runtime_thread_due(10, 11)
+    assert !hs_runtime_thread_due(12, 11)
+    assert !hs_runtime_thread_due(HS_RUNTIME_DORMANT_SLEEP, 1000)
+    assert !hs_runtime_thread_due(HS_RUNTIME_NONE, 1000)
+    assert hs_runtime_thread_type_eligible(HS_COMPILE_SCRIPT_STARTUP)
+    assert hs_runtime_thread_type_eligible(HS_COMPILE_SCRIPT_DORMANT)
+    assert hs_runtime_thread_type_eligible(HS_COMPILE_SCRIPT_CONTINUOUS)
+    assert !hs_runtime_thread_type_eligible(HS_COMPILE_SCRIPT_STATIC)
+    assert !hs_runtime_thread_type_eligible(HS_COMPILE_SCRIPT_STUB)
+    assert hs_runtime_thread_new_sleep(HS_COMPILE_SCRIPT_DORMANT) ==
+        HS_RUNTIME_DORMANT_SLEEP
+    assert hs_runtime_thread_new_sleep(HS_COMPILE_SCRIPT_STARTUP) == 0
+    assert !hs_runtime_script_started(HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_script_started(0)
+    assert hs_runtime_thread_format(HS_RUNTIME_THREAD_SCRIPT, "foo") == "foo"
+    assert hs_runtime_thread_format(HS_RUNTIME_THREAD_GLOBAL_INITIALIZE,
+        "foo") == "[global initialize]"
+    assert hs_runtime_thread_format(HS_RUNTIME_THREAD_CONSOLE_COMMAND,
+        "foo") == "[console command]"
+    assert hs_runtime_thread_is_console(HS_RUNTIME_THREAD_CONSOLE_COMMAND)
+    assert !hs_runtime_thread_is_console(HS_RUNTIME_THREAD_SCRIPT)
+    assert hs_runtime_waiting_on_call(true, true, false, 20)
+    assert !hs_runtime_waiting_on_call(true, false, false, 20)
+    assert !hs_runtime_waiting_on_call(true, true, true, 20)
+    assert !hs_runtime_waiting_on_call(true, true, false, 19)
+    assert hs_runtime_shift_sleep_time(100, 30) == 130
+    assert hs_runtime_shift_sleep_time(-1, 30) == -1
+    assert hs_runtime_shift_sleep_time(0, 30) == 0
+    assert hs_runtime_rebase_pointer(0x1000, 0x1000, 0x5000, 0x2000) == 0x5000
+    assert hs_runtime_rebase_pointer(0x2000, 0x1000, 0x5000, 0x2000) == 0x6000
+    assert hs_runtime_rebase_pointer(0x0fff, 0x1000, 0x5000, 0x2000) == 0x0fff
+    assert hs_runtime_rebase_pointer(0x2fff, 0x1000, 0x5000, 0x2000) == 0x6fff
+    assert hs_runtime_rebase_pointer(0x3000, 0x1000, 0x5000, 0x2000) == 0x3000
+    assert hs_runtime_rebase_pointer(0, 0x1000, 0x5000, 0x2000) == 0
+    assert hs_runtime_arguments_type_matches(3, 3)
+    assert !hs_runtime_arguments_type_matches(3, 4)
+    let threads: [HsRuntimeThreadSummary; 2] = [
+        HsRuntimeThreadSummary {
+            type_id: HS_RUNTIME_THREAD_SCRIPT, flags: 0, script_index: 5,
+            sleep_until: 0, previous_sleep_until: 0,
+        },
+        HsRuntimeThreadSummary {
+            type_id: HS_RUNTIME_THREAD_SCRIPT, flags: 0, script_index: 2,
+            sleep_until: HS_RUNTIME_DORMANT_SLEEP,
+            previous_sleep_until: 0,
+        },
+    ]
+    assert hs_runtime_find_thread_by_script(2, threads) == 1
+    assert hs_runtime_find_thread_by_script(9, threads) == -1
+    let names: [str; 6] = ["a", "b", "Mission_Start", "d", "e", "f"]
+    assert hs_runtime_find_thread_by_name("mission_start", threads, names) == 1
+    assert hs_runtime_find_thread_by_name("f", threads, names) == 0
+    assert hs_runtime_find_thread_by_name("zz", threads, names) == -1
+}
+
+test "hs runtime stack layout and global reconciliation" {
+    assert HS_RUNTIME_STACK_FRAME_BYTES == HS_FRAME.to_i32()
+    assert HS_RUNTIME_STACK_FRAME_DATA_OFFSET == HS_DATA.to_i32()
+    assert HS_RUNTIME_STACK_HEADER_BYTES == HS_STACK.to_i32()
+    assert HS_RUNTIME_STACK_ROW_SIZE == HS_ROW.to_i32()
+    assert HS_RUNTIME_STACK_FRAME_BYTES +
+        HS_RUNTIME_STACK_FRAME_DATA_OFFSET == 58
+    let pushed = hs_runtime_stack_push(0, 0, HS_RUNTIME_THREAD_STACK_SIZE,
+        false)
+    assert pushed.ok && !pushed.overflow && pushed.frame_offset == 32
+    let too_deep = hs_runtime_stack_push(
+        1984, 0, HS_RUNTIME_THREAD_STACK_SIZE, false)
+    assert !too_deep.ok && too_deep.overflow
+    let overflowed = hs_runtime_stack_push(
+        0, 0, HS_RUNTIME_THREAD_STACK_SIZE, true)
+    assert !overflowed.ok && overflowed.overflow
+    let allocated = hs_runtime_stack_allocate(
+        pushed.frame_offset, 0, 4, HS_RUNTIME_THREAD_STACK_SIZE, false)
+    assert allocated.ok && allocated.offset == 32 + 26
+    assert allocated.next_frame_size == 4
+    let second = hs_runtime_stack_allocate(
+        pushed.frame_offset, 4, 4, HS_RUNTIME_THREAD_STACK_SIZE, false)
+    assert second.ok && second.offset == 32 + 26 + 4
+    let full = hs_runtime_stack_allocate(
+        0, 1980, 50, HS_RUNTIME_THREAD_STACK_SIZE, false)
+    assert !full.ok && full.overflow
+    let rejected = hs_runtime_stack_allocate(
+        0, 0, 0, HS_RUNTIME_THREAD_STACK_SIZE, false)
+    assert !rejected.ok && !rejected.overflow
+    assert hs_runtime_stack_valid(0, 32, 8, HS_RUNTIME_THREAD_STACK_SIZE)
+    assert !hs_runtime_stack_valid(0, 0, 2030,
+        HS_RUNTIME_THREAD_STACK_SIZE)
+    assert hs_runtime_global_designator_is_external(0x8005)
+    assert !hs_runtime_global_designator_is_external(5)
+    assert hs_runtime_global_designator_index(0x8005) == 5
+    assert hs_runtime_global_datum_index(0x8005, 443) == 5
+    assert hs_runtime_global_datum_index(3, 443) == 446
+    assert hs_runtime_external_global_read(
+        HS_COMPILE_TYPE_BOOLEAN, 1, true, 0) == 1
+    assert hs_runtime_external_global_read(
+        HS_COMPILE_TYPE_BOOLEAN, 0, false, 0) == 0
+    assert hs_runtime_external_global_read(
+        HS_COMPILE_TYPE_OBJECT, 0x1234, false, 0) == -1
+    assert hs_runtime_external_global_read(
+        HS_COMPILE_TYPE_STRING, 0x1234, false, 0x9999) == 0x9999
+    assert hs_runtime_external_global_write(
+        HS_COMPILE_TYPE_BOOLEAN, 0x1234) == 0x34
+    assert hs_runtime_external_global_write(
+        HS_COMPILE_TYPE_SHORT_INTEGER, 0x12345) == 0x2345
+    assert hs_runtime_external_global_write(
+        HS_COMPILE_TYPE_LONG_INTEGER, 0x12345678) == 0x12345678
+}
+
+test "hs runtime evaluation thread and sleep helpers" {
+    assert hs_runtime_evaluate_begin_step(true, 7) == (true, 7)
+    assert hs_runtime_evaluate_begin_step(false, 7) == (false, 7)
+    assert hs_runtime_evaluate_if_branch(true, false) == 0
+    assert hs_runtime_evaluate_if_branch(false, true) == 1
+    assert hs_runtime_evaluate_if_branch(false, false) == 2
+    assert hs_runtime_set_object_list_references(true, true) == (true, false)
+    assert hs_runtime_set_object_list_references(true, false) == (false, true)
+    assert hs_runtime_set_object_list_references(false, false) == (false, false)
+    assert hs_runtime_sleep_ticks_from_long(30) == 30
+    assert hs_runtime_sleep_ticks_from_long(0xffff) == -1
+    assert hs_runtime_sleep_target_index(-1, 3, 5) == 3
+    assert hs_runtime_sleep_target_index(2, 3, 5) == 5
+    assert hs_runtime_argument_slot(0, 4) == 0
+    assert hs_runtime_argument_slot(4, 4) == -1
+    assert hs_runtime_thread_run_result(false, true, 0, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, false, 0, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 20, 10, true, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 0, 10, false, false) == 0
+    assert hs_runtime_thread_run_result(true, true, 0, 10, true, true) == 1
+    assert hs_runtime_thread_run_result(true, true, 0, 10, true, false) == 2
+    assert hs_runtime_thread_end_eligible(true, true, false)
+    assert !hs_runtime_thread_end_eligible(true, true, true)
+    assert !hs_runtime_thread_end_eligible(true, false, false)
+    assert hs_runtime_command_script_new_result(true, true, true, true) == 1
+    assert hs_runtime_command_script_new_result(true, true, true, false) == 0
+    assert hs_runtime_end_all_threads_policy(true, 5, false) ==
+        (true, true, false, 5)
+    assert hs_runtime_end_all_threads_policy(false, 5, false) ==
+        (true, false, false, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_end_all_threads_policy(false, -2, true) ==
+        (true, false, true, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_end_all_threads_policy(false, -2, false) ==
+        (false, false, false, HS_RUNTIME_DORMANT_SLEEP)
+    assert hs_runtime_script_name_match("mission_start", "mission_start")
+    assert !hs_runtime_script_name_match("mission_start", "Mission_Start")
+}

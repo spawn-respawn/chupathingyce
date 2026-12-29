@@ -73,7 +73,7 @@ class BloodPhysicsTest(unittest.TestCase):
         subprocess.run([str(motion)], input=self.fixtures(), check=True, timeout=30)
         encounter = self.root / 'encounter'
         subprocess.run([*flags, 'tools/tests/encounter.c',
-                        'games/halo/main/preview/encounter.c',
+                        'source/main/preview/encounter.c',
                         'engine/physics/bsp_query.c', str(ARCHIVE), '-lm',
                         '-o', str(encounter)], cwd=ROOT, check=True, timeout=120)
         subprocess.run([str(encounter)], input=bytes(test_bsp_motion.ramp(0)),

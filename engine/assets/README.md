@@ -36,6 +36,6 @@ and metadata. The reader can bind a file already opened by Halo, so it
 doesn't need to know how Workshop and shared resources are resolved.
 
 Halo's map streaming, decompression scheduling, predicted resources, and
-texture and sound caches are in [`games/halo/assets/`](../../games/halo/assets/README.md).
+texture and sound caches are in [`source/`](../../docs/halo-assets.md).
 Their Xbox ABI, format rules, and asynchronous request handling are not part
 of the standalone cache. GPU uploads stay with the renderer backends.

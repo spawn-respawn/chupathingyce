@@ -1,0 +1,628 @@
+namespace chupa.halo
+
+// Light volume frame interpolation, brightness, sprite generation and submit
+// policy (port of source/objects/widgets/light_volumes.c/.h).
+// Datum pools, marker lookups, rasterizer widget submission and HDR tone-map
+// hooks remain adapter boundaries; color conversion matches bitmap_utilities.
+
+pub const LIGHT_VOLUMES_DEFINITION_TAG: u32 = 0x6d677332
+pub const LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_IN_HSV: u32 = 1
+pub const LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE_PATH: u32 = 2
+pub const LIGHT_VOLUMES_FUNCTION_SOURCE_NONE: i16 = 0
+pub const LIGHT_VOLUMES_FUNCTION_SOURCE_A: i16 = 1
+pub const LIGHT_VOLUMES_FUNCTION_SOURCE_B: i16 = 2
+pub const LIGHT_VOLUMES_FUNCTION_SOURCE_C: i16 = 3
+pub const LIGHT_VOLUMES_FUNCTION_SOURCE_D: i16 = 4
+pub const LIGHT_VOLUMES_FALLBACK_HDR_LIGHT: i32 = 1
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeArgbColor {
+    alpha: f32,
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeHsvColor {
+    hue: f32,
+    saturation: f32,
+    value: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeFrame {
+    unknown0: [i32; 4],
+    offset_from_marker: f32,
+    offset_exponent: f32,
+    length: f32,
+    unknown1: [i32; 8],
+    radius_hither: f32,
+    radius_yon: f32,
+    radius_exponent: f32,
+    unknown48: [i32; 8],
+    color_hither: LightVolumeArgbColor,
+    color_yon: LightVolumeArgbColor,
+    color_exponent: f32,
+    brightness_exponent: f32,
+    unknown90: [i32; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeDefinition {
+    attachment_marker: [u8; 32],
+    volume_type: i16,
+    flags: u16,
+    unknown24: [i32; 4],
+    near_fade_distance: f32,
+    far_fade_distance: f32,
+    perpendicular_brightness_scale: f32,
+    parallel_brightness_scale: f32,
+    brightness_scale_source: i16,
+    pad46: u16,
+    unknown48: [i32; 5],
+    map_index: i32,
+    sequence_index: i16,
+    count: i16,
+    unknown70: [i32; 18],
+    frame_animation_source: i16,
+    padba: u16,
+    unknownbc: [i32; 9],
+    unknowne0: [i32; 16],
+    frame_count: i32,
+    unknown12c: [i32; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeDatum {
+    identifier: i16,
+    unknown2: i16,
+    definition_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeSprite {
+    position: CameraPoint3,
+    radius: f32,
+    color: LightVolumeArgbColor,
+}
+
+pub fn light_volume_rgb_color_empty() -> LightVolumeRgbColor {
+    LightVolumeRgbColor { red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn light_volume_argb_color_empty() -> LightVolumeArgbColor {
+    LightVolumeArgbColor { alpha: 0.0, red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn light_volume_frame_empty() -> LightVolumeFrame {
+    LightVolumeFrame {
+        unknown0: [0; 4], offset_from_marker: 0.0, offset_exponent: 1.0,
+        length: 0.0, unknown1: [0; 8], radius_hither: 0.0,
+        radius_yon: 0.0, radius_exponent: 1.0, unknown48: [0; 8],
+        color_hither: light_volume_argb_color_empty(),
+        color_yon: light_volume_argb_color_empty(), color_exponent: 1.0,
+        brightness_exponent: 1.0, unknown90: [0; 8],
+    }
+}
+
+pub fn light_volume_definition_empty() -> LightVolumeDefinition {
+    LightVolumeDefinition {
+        attachment_marker: [0; 32], volume_type: 0, flags: 0,
+        unknown24: [0; 4], near_fade_distance: 0.0,
+        far_fade_distance: 0.0, perpendicular_brightness_scale: 1.0,
+        parallel_brightness_scale: 1.0,
+        brightness_scale_source: LIGHT_VOLUMES_FUNCTION_SOURCE_NONE,
+        pad46: 0, unknown48: [0; 5], map_index: -1, sequence_index: 0,
+        count: 0, unknown70: [0; 18], frame_animation_source: 0,
+        padba: 0, unknownbc: [0; 9], unknowne0: [0; 16], frame_count: 0,
+        unknown12c: [0; 8],
+    }
+}
+
+pub fn light_volume_sprite_empty() -> LightVolumeSprite {
+    LightVolumeSprite {
+        position: cam_zero_point(), radius: 0.0,
+        color: light_volume_argb_color_empty(),
+    }
+}
+
+pub fn light_volume_datum_new(definition_index: i32) -> LightVolumeDatum {
+    LightVolumeDatum {
+        identifier: 0, unknown2: 0, definition_index: definition_index,
+    }
+}
+
+pub fn light_volume_rgb_to_hsv(rgb: LightVolumeRgbColor)
+    -> LightVolumeHsvColor {
+    let value = if rgb.green > rgb.blue { rgb.green } else { rgb.blue }
+    if rgb.red > value {
+        value = rgb.red
+    } else if rgb.green > rgb.blue {
+        value = rgb.green
+    } else {
+        value = rgb.blue
+    }
+    let minimum = if rgb.green > rgb.blue { rgb.blue } else { rgb.green }
+    if rgb.red > minimum {
+        if rgb.green > rgb.blue {
+            minimum = rgb.blue
+        } else {
+            minimum = rgb.green
+        }
+    } else {
+        minimum = rgb.red
+    }
+    let delta = value - minimum
+    let saturation = if value == 0.0 { 0.0 } else { delta / value }
+    if saturation == 0.0 {
+        return LightVolumeHsvColor {
+            hue: 0.0, saturation: saturation, value: value,
+        }
+    }
+    let hue = if rgb.red == value {
+        (rgb.green - rgb.blue) / delta
+    } else if rgb.green == value {
+        (rgb.blue - rgb.red) / delta + 2.0
+    } else {
+        (rgb.red - rgb.green) / delta + 4.0
+    }
+    let wrapped = if hue * (1.0 / 6.0) < 0.0 {
+        hue * (1.0 / 6.0) + 1.0
+    } else { hue * (1.0 / 6.0) }
+    LightVolumeHsvColor {
+        hue: wrapped, saturation: saturation, value: value,
+    }
+}
+
+pub fn light_volume_hsv_to_rgb(hsv: LightVolumeHsvColor)
+    -> LightVolumeRgbColor {
+    let result = light_volume_rgb_color_empty()
+    if hsv.saturation == 0.0 {
+        result.red = hsv.value
+        result.green = hsv.value
+        result.blue = hsv.value
+        return result
+    }
+    let mut_scaled_hue = hsv.hue * 6.0
+    let truncated_sector = mut_scaled_hue.to_i32()
+    let sector = if truncated_sector.to_f32() > mut_scaled_hue {
+        truncated_sector - 1
+    } else { truncated_sector }
+    mut_scaled_hue = mut_scaled_hue - sector.to_f32()
+    let p = (1.0 - hsv.saturation) * hsv.value
+    let q = (1.0 - mut_scaled_hue * hsv.saturation) * hsv.value
+    let t = (1.0 - (1.0 - mut_scaled_hue) * hsv.saturation) * hsv.value
+    if sector == 0 {
+        result.red = hsv.value; result.green = t; result.blue = p
+    } else if sector == 1 {
+        result.red = q; result.green = hsv.value; result.blue = p
+    } else if sector == 2 {
+        result.red = p; result.green = hsv.value; result.blue = t
+    } else if sector == 3 {
+        result.red = p; result.green = q; result.blue = hsv.value
+    } else if sector == 4 {
+        result.red = t; result.green = p; result.blue = hsv.value
+    } else if sector == 5 {
+        result.red = hsv.value; result.green = p; result.blue = q
+    }
+    result
+}
+
+// rgb_colors_interpolate: bit 0 selects HSV interpolation and bit 1 selects
+// the far side of the hue wheel when the nearest hue difference exceeds 0.5.
+pub fn light_volume_rgb_interpolate(flags: u32,
+                                    lower: LightVolumeRgbColor,
+                                    upper: LightVolumeRgbColor,
+                                    factor: f32) -> LightVolumeRgbColor {
+    let inverse = 1.0 - factor
+    if (flags & LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_IN_HSV) != 0 {
+        let lower_hsv = light_volume_rgb_to_hsv(lower)
+        let upper_hsv = light_volume_rgb_to_hsv(upper)
+        let wraps = std.f32.abs(lower_hsv.hue - upper_hsv.hue) > 0.5
+        let reverse =
+            (flags & LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE_PATH) != 0
+        if wraps != reverse {
+            if lower_hsv.hue < upper_hsv.hue {
+                lower_hsv.hue = lower_hsv.hue + 1.0
+            } else {
+                upper_hsv.hue = upper_hsv.hue + 1.0
+            }
+        }
+        let result = LightVolumeHsvColor {
+            hue: inverse * lower_hsv.hue + factor * upper_hsv.hue,
+            saturation: inverse * lower_hsv.saturation +
+                factor * upper_hsv.saturation,
+            value: inverse * lower_hsv.value + factor * upper_hsv.value,
+        }
+        if result.hue > 1.0 { result.hue = result.hue - 1.0 }
+        return light_volume_hsv_to_rgb(result)
+    }
+    LightVolumeRgbColor {
+        red: inverse * lower.red + factor * upper.red,
+        green: inverse * lower.green + factor * upper.green,
+        blue: inverse * lower.blue + factor * upper.blue,
+    }
+}
+
+// light_volume_interpolate_frames: blends the runtime fields of two frames by
+// the object function value. The C source's frame-1 read reuses frame 0; the
+// caller supplies both frames explicitly here.
+pub fn light_volume_interpolate_frames(frame0: LightVolumeFrame,
+                                       frame1: LightVolumeFrame,
+                                       function_value: f32)
+    -> LightVolumeFrame {
+    let result = frame0
+    let inverse = 1.0 - function_value
+    result.offset_from_marker = frame0.offset_from_marker * inverse +
+        frame1.offset_from_marker * function_value
+    result.offset_exponent = frame0.offset_exponent * inverse +
+        frame1.offset_exponent * function_value
+    result.length = frame0.length * inverse + frame1.length * function_value
+    result.radius_hither = frame0.radius_hither * inverse +
+        frame1.radius_hither * function_value
+    result.radius_yon = frame0.radius_yon * inverse +
+        frame1.radius_yon * function_value
+    result.radius_exponent = frame0.radius_exponent * inverse +
+        frame1.radius_exponent * function_value
+    result.color_hither.alpha = frame0.color_hither.alpha * inverse +
+        frame1.color_hither.alpha * function_value
+    result.color_hither.red = frame0.color_hither.red * inverse +
+        frame1.color_hither.red * function_value
+    result.color_hither.green = frame0.color_hither.green * inverse +
+        frame1.color_hither.green * function_value
+    result.color_hither.blue = frame0.color_hither.blue * inverse +
+        frame1.color_hither.blue * function_value
+    result.color_yon.alpha = frame0.color_yon.alpha * inverse +
+        frame1.color_yon.alpha * function_value
+    result.color_yon.red = frame0.color_yon.red * inverse +
+        frame1.color_yon.red * function_value
+    result.color_yon.green = frame0.color_yon.green * inverse +
+        frame1.color_yon.green * function_value
+    result.color_yon.blue = frame0.color_yon.blue * inverse +
+        frame1.color_yon.blue * function_value
+    result.color_exponent = frame0.color_exponent * inverse +
+        frame1.color_exponent * function_value
+    result.brightness_exponent = frame0.brightness_exponent * inverse +
+        frame1.brightness_exponent * function_value
+    result
+}
+
+// light_volume_render brightness: distance fade toward far_fade_distance,
+// parallel/perpendicular marker alignment scale and optional function scale.
+pub fn light_volume_render_brightness(
+    definition: LightVolumeDefinition,
+    camera_position: CameraPoint3, camera_forward: CameraVector3,
+    marker_position: CameraPoint3, marker_forward: CameraVector3,
+    function_active: bool, function_value: f32) -> f32 {
+    let brightness: f32 = 1.0
+    let eye_to_marker = cam_vector_from_points3d(camera_position,
+        marker_position)
+    let parallel_factor = std.f32.abs(
+        cam_vec_dot(camera_forward, marker_forward))
+    if definition.far_fade_distance > 0.0 {
+        brightness = brightness * cam_pin(
+            (cam_vec_dot(camera_forward, eye_to_marker) -
+                definition.far_fade_distance) /
+            (definition.near_fade_distance -
+                definition.far_fade_distance), 0.0, 1.0)
+    }
+    brightness = brightness * cam_pin(
+        (1.0 - parallel_factor) *
+            definition.perpendicular_brightness_scale +
+        parallel_factor * definition.parallel_brightness_scale,
+        0.0, 1.0)
+    if function_active {
+        brightness = brightness * function_value
+    }
+    brightness
+}
+
+fn light_volume_pow1(value: f32, exponent: f32) -> f32 {
+    if exponent != 1.0 {
+        std.f64.pow(value.to_f64(), exponent.to_f64()).to_f32()
+    } else { value }
+}
+
+// light_volume_render's per-sprite offsets, radii and colors; caller submits
+// the returned sprites through rasterizer_widget_draw_sprite3d.
+pub fn light_volume_render_sprites(count: i32,
+                                   frame: LightVolumeFrame,
+                                   marker_position: CameraPoint3,
+                                   marker_forward: CameraVector3,
+                                   brightness: f32,
+                                   definition_flags: u32,
+                                   mut out: [LightVolumeSprite]) -> i32 {
+    if count <= 0 { return 0 }
+    let denominator = if count > 1 { (count - 1).to_f32() } else { 1.0 }
+    let produced: i32 = 0
+    let sprite_index: i32 = 0
+    while sprite_index < count &&
+        produced.to_u64() < out.len() {
+        let offset_fraction = light_volume_pow1(
+            sprite_index.to_f32() / denominator, frame.offset_exponent)
+        let radius_fraction = light_volume_pow1(offset_fraction,
+            frame.radius_exponent)
+        let radius = (1.0 - radius_fraction) * frame.radius_hither +
+            frame.radius_yon * radius_fraction
+        let color_fraction = light_volume_pow1(offset_fraction,
+            frame.color_exponent)
+        let brightness_fraction = light_volume_pow1(offset_fraction,
+            frame.brightness_exponent)
+        let position = cam_point_from_line3d(marker_position,
+            marker_forward,
+            offset_fraction * frame.length + frame.offset_from_marker)
+        let lower = LightVolumeRgbColor {
+            red: frame.color_hither.red, green: frame.color_hither.green,
+            blue: frame.color_hither.blue,
+        }
+        let upper = LightVolumeRgbColor {
+            red: frame.color_yon.red, green: frame.color_yon.green,
+            blue: frame.color_yon.blue,
+        }
+        let rgb = light_volume_rgb_interpolate(
+            definition_flags & (LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_IN_HSV |
+                LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE_PATH),
+            lower, upper, color_fraction)
+        let alpha = ((1.0 - brightness_fraction) *
+            frame.color_hither.alpha +
+            frame.color_yon.alpha * brightness_fraction) * brightness
+        out[produced.to_u64()] = LightVolumeSprite {
+            position: position,
+            radius: radius,
+            color: LightVolumeArgbColor {
+                alpha: alpha, red: rgb.red, green: rgb.green, blue: rgb.blue,
+            },
+        }
+        produced += 1
+        sprite_index += 1
+    }
+    produced
+}
+
+// light_volume_submit gate: brightness source remap, animation value check,
+// marker distance and far fade limit determine whether the widget submits.
+pub fn light_volume_submit_gate(definition: LightVolumeDefinition,
+                                animation_values: [f32; 4],
+                                animation_present: bool,
+                                marker_present: bool,
+                                marker_position: CameraPoint3,
+                                camera_position: CameraPoint3,
+                                camera_forward: CameraVector3) -> bool {
+    if definition.count <= 0 || definition.frame_count <= 0 {
+        return false
+    }
+    let source =
+        if definition.brightness_scale_source >=
+                LIGHT_VOLUMES_FUNCTION_SOURCE_A &&
+            definition.brightness_scale_source <=
+                LIGHT_VOLUMES_FUNCTION_SOURCE_D {
+            definition.brightness_scale_source
+        } else { LIGHT_VOLUMES_FUNCTION_SOURCE_NONE }
+    if source != LIGHT_VOLUMES_FUNCTION_SOURCE_NONE {
+        if !animation_present ||
+            animation_values[(source - 1).to_u64()] <= 0.0 {
+            return false
+        }
+    }
+    if !marker_present { return false }
+    let delta = cam_vector_from_points3d(camera_position,
+        marker_position)
+    let distance = cam_vec_dot(camera_forward, delta)
+    definition.far_fade_distance == 0.0 ||
+        distance < definition.far_fade_distance
+}
+
+@repr(C) @derive(Copy)
+pub struct LightVolumeRenderGate {
+    draw: bool,
+    brightness: f32,
+}
+
+// light_volumes_initialize[_for_new_map]/dispose: the datum pool reset is an
+// adapter boundary; this reports the map-live state and definition count.
+pub fn light_volumes_map_live(map_present: bool) -> bool {
+    map_present
+}
+
+// light_volume_new: definition index NONE creates no datum.
+pub fn light_volume_new_valid(definition_index: i32) -> bool {
+    definition_index != -1
+}
+
+pub fn light_volume_delete_valid(light_volume_index: i32) -> bool {
+    light_volume_index != -1
+}
+
+// light_volume_render's brightness gate: far fade distance, facing factor
+// and external function scale combine and pin to [0,1].
+pub fn light_volume_render_brightness_gate(
+    far_fade_distance: f32, near_fade_distance: f32,
+    forward_distance: f32, perpendicular_scale: f32,
+    parallel_scale: f32, parallel_factor: f32,
+    has_external_scale: bool, external_scale: f32,
+    color_hither_alpha: f32, color_yon_alpha: f32,
+    radius_hither: f32, radius_yon: f32, definition_count: i16,
+    frame_count: i32) -> LightVolumeRenderGate {
+    if definition_count <= 0 || frame_count <= 0 {
+        return LightVolumeRenderGate { draw: false, brightness: 0.0 }
+    }
+    let mut_brightness: f32 = 1.0
+    if far_fade_distance > 0.0 {
+        mut_brightness = mut_brightness *
+            cam_pin((forward_distance - far_fade_distance) /
+                (near_fade_distance - far_fade_distance), 0.0, 1.0)
+    }
+    mut_brightness = mut_brightness * cam_pin(
+        (1.0 - parallel_factor) * perpendicular_scale +
+            parallel_factor * parallel_scale, 0.0, 1.0)
+    if has_external_scale { mut_brightness = mut_brightness * external_scale }
+    let draw = mut_brightness > 0.0 &&
+        (color_hither_alpha > 0.0 || color_yon_alpha > 0.0) &&
+        (radius_hither > 0.0 || radius_yon > 0.0)
+    LightVolumeRenderGate { draw: draw, brightness: mut_brightness }
+}
+
+// light_volume_submit source normalisation: only function sources 1..4 are
+// valid; others become 0 (no source). Brightness source of 0 or an active
+// value > 0 permits rendering.
+pub fn light_volume_submit_source(source: i16) -> i16 {
+    if source >= 1 && source <= 4 { source } else { 0 }
+}
+
+pub fn light_volume_submit_allowed(source: i16,
+                                   animation_value: f32) -> bool {
+    source == 0 || animation_value > 0.0
+}
+
+test "light volume color conversion and rgb/hsv interpolation" {
+    let white = LightVolumeRgbColor { red: 1.0, green: 1.0, blue: 1.0 }
+    let white_hsv = light_volume_rgb_to_hsv(white)
+    assert white_hsv.saturation == 0.0 && white_hsv.value == 1.0
+    assert white_hsv.hue == 0.0
+    let back = light_volume_hsv_to_rgb(white_hsv)
+    assert back.red == 1.0 && back.green == 1.0 && back.blue == 1.0
+    let red = LightVolumeRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
+    let blue = LightVolumeRgbColor { red: 0.0, green: 0.0, blue: 1.0 }
+    let linear = light_volume_rgb_interpolate(0, red, blue, 0.5)
+    assert linear.red == 0.5 && linear.blue == 0.5
+    let nearer = light_volume_rgb_interpolate(
+        LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_IN_HSV |
+            LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE_PATH,
+        red, blue, 0.5)
+    // Along the nearest (reverse) hue path red -> blue passes through green.
+    assert std.f32.abs(nearer.green - 1.0) < 0.01
+    let farther = light_volume_rgb_interpolate(
+        LIGHT_VOLUMES_FLAG_COLOR_INTERPOLATE_IN_HSV, red, blue, 0.5)
+    assert farther.green < 0.01 && farther.red > 0.9
+    assert light_volume_rgb_interpolate(0,
+        LightVolumeRgbColor { red: 1.0, green: 0.0, blue: 0.0 },
+        LightVolumeRgbColor { red: 0.0, green: 1.0, blue: 0.0 }, 2.0)
+        .red == -1.0
+}
+
+test "light volume frame interpolation and brightness" {
+    let frame0 = light_volume_frame_empty()
+    let frame1 = light_volume_frame_empty()
+    frame0.offset_from_marker = 1.0
+    frame1.offset_from_marker = 3.0
+    frame0.length = 2.0
+    frame1.length = 4.0
+    frame0.radius_hither = 0.5
+    frame1.radius_hither = 1.5
+    frame0.color_hither.red = 1.0
+    frame1.color_hither.red = 0.0
+    let mixed = light_volume_interpolate_frames(frame0, frame1, 0.25)
+    assert mixed.offset_from_marker == 1.5
+    assert mixed.length == 2.5
+    assert mixed.radius_hither == 0.75
+    assert mixed.color_hither.red == 0.75
+    let definition = light_volume_definition_empty()
+    definition.near_fade_distance = 10.0
+    definition.far_fade_distance = 20.0
+    definition.perpendicular_brightness_scale = 0.5
+    definition.parallel_brightness_scale = 1.0
+    let camera_position = cam_point3(0.0, 0.0, 0.0)
+    let camera_forward = cam_vector3(1.0, 0.0, 0.0)
+    let marker_position = cam_point3(30.0, 0.0, 0.0)
+    let marker_forward = cam_vector3(1.0, 0.0, 0.0)
+    // Distance 30 is past far fade (20) and normalized distance is (30-20)/(10-20)=-1 -> 0.
+    assert light_volume_render_brightness(definition, camera_position,
+        camera_forward, marker_position, marker_forward, false, 0.0) == 0.0
+    marker_position = cam_point3(10.0, 0.0, 0.0)
+    let brightness = light_volume_render_brightness(definition,
+        camera_position, camera_forward, marker_position, marker_forward,
+        true, 0.8)
+    assert std.f32.abs(brightness - 0.8) < 0.0001
+    marker_forward = cam_vector3(0.0, 1.0, 0.0)
+    let perpendicular = light_volume_render_brightness(definition,
+        camera_position, camera_forward, marker_position, marker_forward,
+        false, 0.0)
+    assert std.f32.abs(perpendicular - 0.5) < 0.0001
+}
+
+test "light volume sprites and submit gate" {
+    let frame = light_volume_frame_empty()
+    frame.offset_from_marker = 1.0
+    frame.length = 2.0
+    frame.radius_hither = 1.0
+    frame.radius_yon = 3.0
+    frame.color_hither.alpha = 1.0
+    frame.color_yon.alpha = 0.5
+    frame.color_hither.red = 1.0
+    frame.color_yon.blue = 1.0
+    let sprites = [light_volume_sprite_empty(); 4]
+    let produced = light_volume_render_sprites(3, frame,
+        cam_point3(5.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), 2.0, 0,
+        mut sprites)
+    assert produced == 3
+    assert sprites[0].position.x == 6.0
+    assert sprites[1].position.x == 7.0
+    assert sprites[2].position.x == 8.0
+    assert sprites[1].radius == 2.0
+    assert sprites[1].color.alpha == 1.5
+    let definition = light_volume_definition_empty()
+    definition.count = 2
+    definition.frame_count = 1
+    definition.brightness_scale_source = 2
+    let animation_values: [f32; 4] = [0.0, 1.0, 0.0, 0.0]
+    assert light_volume_submit_gate(definition, animation_values, true,
+        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0))
+    assert !light_volume_submit_gate(definition, animation_values, false,
+        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0))
+    animation_values[1] = 0.0
+    assert !light_volume_submit_gate(definition, animation_values, true,
+        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0))
+    definition.far_fade_distance = 4.0
+    animation_values[1] = 1.0
+    assert !light_volume_submit_gate(definition, animation_values, true,
+        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0))
+    assert !light_volume_submit_gate(definition, animation_values, true,
+        false, cam_point3(1.0, 0.0, 0.0), cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0))
+    let filled = light_volume_datum_new(4)
+    assert filled.definition_index == 4
+    assert LIGHT_VOLUMES_DEFINITION_TAG == 0x6d677332
+}
+
+test "light volume lifecycle gates and render brightness" {
+    assert light_volumes_map_live(true)
+    assert light_volume_new_valid(3)
+    assert !light_volume_new_valid(-1)
+    assert light_volume_delete_valid(0)
+    assert !light_volume_delete_valid(-1)
+    let gate = light_volume_render_brightness_gate(10.0, 5.0, 7.0, 0.5,
+        1.0, 0.0, false, 1.0, 1.0, 0.0, 1.0, 0.0, 4, 8)
+    assert gate.draw && gate.brightness > 0.0 && gate.brightness <= 1.0
+    let hidden = light_volume_render_brightness_gate(10.0, 5.0, 20.0, 0.5,
+        1.0, 0.0, false, 1.0, 0.0, 0.0, 0.0, 0.0, 4, 8)
+    assert !hidden.draw
+    let empty = light_volume_render_brightness_gate(10.0, 5.0, 20.0, 0.5,
+        1.0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0, 0, 8)
+    assert !empty.draw
+    let far = light_volume_render_brightness_gate(10.0, 5.0, 9.0, 1.0,
+        1.0, 0.0, false, 1.0, 1.0, 1.0, 1.0, 1.0, 4, 8)
+    assert far.draw && far.brightness < 1.0
+    let scaled = light_volume_render_brightness_gate(0.0, 0.0, 0.0, 1.0,
+        1.0, 0.0, true, 0.4, 1.0, 1.0, 1.0, 1.0, 4, 8)
+    assert scaled.draw && std.f32.abs(scaled.brightness - 0.4) < 0.001
+    assert light_volume_submit_source(0) == 0
+    assert light_volume_submit_source(2) == 2
+    assert light_volume_submit_source(4) == 4
+    assert light_volume_submit_source(5) == 0
+    assert light_volume_submit_source(-1) == 0
+    assert light_volume_submit_allowed(0, 0.0)
+    assert light_volume_submit_allowed(2, 0.1)
+    assert !light_volume_submit_allowed(2, 0.0)
+}

@@ -1,0 +1,4 @@
+namespace chupa.halo
+
+// source/items/garbage_definitions.c and garbage_definitions.h
+// have no symbols; this module is intentionally empty.

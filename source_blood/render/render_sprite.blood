@@ -1,0 +1,682 @@
+namespace chupa.halo
+
+// Sprite quad/fade policy (port of
+// source/render/render_sprite.c core fade/size helpers).
+
+pub fn render_sprite_vertex_fade(fade_start: f32, fade_end: f32,
+                                 vertex_distance: f32) -> f32 {
+    if fade_end <= fade_start { return 0.0 }
+    cam_pin((vertex_distance - fade_start) / (fade_end - fade_start), 0.0, 1.0)
+}
+
+pub fn render_sprite_rotational_offsets(rotation: f32, width: f32,
+                                        height: f32) -> [f32; 4] {
+    let cosine = cam_cos(rotation)
+    let sine = cam_sin(rotation)
+    [width * 0.5 * cosine, width * 0.5 * sine,
+     height * 0.5 * -sine, height * 0.5 * cosine]
+}
+
+pub fn render_sprite_screen_size(world_size: f32, distance: f32,
+                                 field_of_view_tangent: f32) -> f32 {
+    if distance <= 0.0 || field_of_view_tangent <= 0.0 { return 0.0 }
+    world_size / (distance * field_of_view_tangent)
+}
+
+test "sprite fade and rotational offsets" {
+    assert render_sprite_vertex_fade(0.0, 10.0, 5.0) == 0.5
+    assert render_sprite_vertex_fade(10.0, 0.0, 5.0) == 0.0
+    assert render_sprite_screen_size(2.0, 2.0, 1.0) == 1.0
+    let offsets = render_sprite_rotational_offsets(0.0, 2.0, 4.0)
+    assert offsets[0] == 1.0 && offsets[2] == 0.0
+}
+
+// ---------------------------------------------------------------------------
+// render_sprite.c policy/geometry port. Rasterizer dynamic vertex buffer
+// allocation/locking and geometry submission, texture-cache hardware-format
+// checks and bitmap-group tag lookup are host boundaries; sprite batching,
+// scaling, orientation bases, quad vertices, rotational sequence selection
+// and big-sprite culling are pure.
+
+pub const BUILD_SPRITES_SCREEN_SPACE_BIT: i16 = 0
+pub const BUILD_SPRITES_FIRST_PERSON_BIT: i16 = 1
+pub const BUILD_SPRITES_VALID_BIT: i16 = 2
+
+pub const BUILD_SPRITE_VIEWER_SPACE_BIT: i16 = 0
+pub const BUILD_SPRITE_U_MIRROR_BIT: i16 = 1
+pub const BUILD_SPRITE_V_MIRROR_BIT: i16 = 2
+
+pub const BUILD_SPRITE_NORMAL: i16 = 0
+pub const BUILD_SPRITE_PARALLEL: i16 = 1
+pub const BUILD_SPRITE_PERPENDICULAR: i16 = 2
+pub const BUILD_SPRITE_ORIENTATION_COUNT: i16 = 3
+
+pub const BUILD_SPRITE_ROTATIONAL_VIEWER_SPACE_BIT: i16 = 0
+pub const BUILD_SPRITE_ROTATIONAL_SIDEWAYS_ROTATION_ANIMATES_BIT: i16 = 1
+
+pub const BUILD_SPRITE_MAXIMUM_GROUPS: i32 = 8
+pub const BUILD_SPRITE_VERTICES_PER_QUADRILATERAL: i32 = 4
+pub const BUILD_SPRITE_DEFAULT_BIG_LIMIT: i32 = 11
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteGroup {
+    bitmap_id: i32,
+    sprite_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteBatchState {
+    bitmap_group_index: i32,
+    maximum_sprite_count: i32,
+    flags: u32,
+    valid: u8,
+    pad: [u8; 3],
+    sprite_count: i32,
+    group_count: i32,
+    centroid: CameraPoint3,
+    groups: [RenderSpriteGroup; 8],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteGlobals {
+    screen_coverage: f32,
+    big_sprite_count: i32,
+    viewer_space_world_up: CameraVector3,
+    viewer_space_world_forward: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteVertex {
+    point: CameraPoint3,
+    texture: RenderPoint2D,
+    color: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteQuad {
+    vertices: [RenderSpriteVertex; 4],
+    bounds: RenderRectangle3D,
+    screen_space: u8,
+    pad: [u8; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteDraw {
+    valid: u8,
+    pad: [u8; 3],
+    sequence_index: i16,
+    sprite_index: i16,
+    rotation: f32,
+    fade: f32,
+    flags: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct RenderSpriteRotationalPlan {
+    origin: CameraPoint3,
+    axis: CameraVector3,
+    draw_count: i32,
+    draws: [RenderSpriteDraw; 2],
+}
+
+pub fn render_sprite_group_empty() -> RenderSpriteGroup {
+    RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 }
+}
+
+pub fn render_sprite_vertex_empty() -> RenderSpriteVertex {
+    RenderSpriteVertex {
+        point: cam_zero_point(),
+        texture: RenderPoint2D { x: 0.0, y: 0.0 },
+        color: 0,
+    }
+}
+
+pub fn render_sprite_draw_empty() -> RenderSpriteDraw {
+    RenderSpriteDraw {
+        valid: 0, pad: [0, 0, 0],
+        sequence_index: 0, sprite_index: 0,
+        rotation: 0.0, fade: 0.0, flags: 0,
+    }
+}
+
+pub fn build_sprites_state_empty() -> RenderSpriteBatchState {
+    RenderSpriteBatchState {
+        bitmap_group_index: -1,
+        maximum_sprite_count: 0,
+        flags: 0,
+        valid: 0,
+        pad: [0, 0, 0],
+        sprite_count: 0,
+        group_count: 0,
+        centroid: cam_zero_point(),
+        groups: [
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+            RenderSpriteGroup { bitmap_id: -1, sprite_count: 0 },
+        ],
+    }
+}
+
+pub fn build_sprite_globals_empty() -> RenderSpriteGlobals {
+    RenderSpriteGlobals {
+        screen_coverage: 0.0,
+        big_sprite_count: 0,
+        viewer_space_world_up: cam_zero_vector(),
+        viewer_space_world_forward: cam_zero_vector(),
+    }
+}
+
+pub fn render_sprite_quad_empty() -> RenderSpriteQuad {
+    RenderSpriteQuad {
+        vertices: [
+            render_sprite_vertex_empty(), render_sprite_vertex_empty(),
+            render_sprite_vertex_empty(), render_sprite_vertex_empty(),
+        ],
+        bounds: RenderRectangle3D {
+            x0: 0.0, y0: 0.0, z0: 0.0, x1: 0.0, y1: 0.0, z1: 0.0,
+        },
+        screen_space: 0,
+        pad: [0, 0, 0],
+    }
+}
+
+pub fn render_sprite_rotational_plan_empty() -> RenderSpriteRotationalPlan {
+    RenderSpriteRotationalPlan {
+        origin: cam_zero_point(),
+        axis: cam_zero_vector(),
+        draw_count: 0,
+        draws: [render_sprite_draw_empty(), render_sprite_draw_empty()],
+    }
+}
+
+// build_sprite_big_limit: config values below zero fall back to the Xbox's 11.
+pub fn build_sprite_big_limit_value(configured: i32) -> i32 {
+    if configured < 0 { BUILD_SPRITE_DEFAULT_BIG_LIMIT } else { configured }
+}
+
+// build_sprites_begin: resets the batch and sets the valid flag.
+pub fn build_sprites_begin(mut data: RenderSpriteBatchState,
+                           maximum_sprite_count: i32,
+                           bitmap_group_index: i32,
+                           flags: u32) {
+    data.bitmap_group_index = bitmap_group_index
+    data.flags = flags | (1u32 << BUILD_SPRITES_VALID_BIT.to_u32())
+    data.group_count = 0
+    data.sprite_count = 0
+    data.maximum_sprite_count = maximum_sprite_count
+    data.centroid = cam_zero_point()
+    data.valid = 1
+}
+
+// build_sprites_end: averages the accumulated view-space centroid and
+// transforms it back to world space (buffer unlock/draw stays host side).
+pub fn build_sprites_end(mut data: RenderSpriteBatchState,
+                         view_to_world: CameraMatrix4x3) -> CameraPoint3 {
+    if data.sprite_count > 0 {
+        let inverse = 1.0 / data.sprite_count.to_f32()
+        data.centroid = cam_point3(data.centroid.x * inverse,
+            data.centroid.y * inverse, data.centroid.z * inverse)
+    }
+    data.centroid = cam_matrix4x3_transform_point(view_to_world,
+        data.centroid)
+    data.flags &= 0xffffffff - (1u32 << BUILD_SPRITES_VALID_BIT.to_u32())
+    data.valid = 0
+    data.centroid
+}
+
+// build_sprite_prepare_for_window: resets the coverage counters and captures
+// the viewer-space world up/forward axes.
+pub fn build_sprite_prepare_for_window(mut globals: RenderSpriteGlobals,
+                                       world_to_view: CameraMatrix4x3) {
+    globals.screen_coverage = 0.0
+    globals.big_sprite_count = 0
+    globals.viewer_space_world_up = cam_matrix4x3_transform_normal(
+        world_to_view, cam_vector3(0.0, 0.0, 1.0))
+    globals.viewer_space_world_forward = cam_matrix4x3_transform_normal(
+        world_to_view, cam_vector3(0.0, 1.0, 0.0))
+}
+
+// build_sprite_compute_vertex_fade: fade mode 1 by |dot(normal, point)|/|point|,
+// mode 2 inverts it; mode 0 is 1.
+pub fn build_sprite_compute_vertex_fade(fade_mode: i16,
+                                        viewer_space_point: CameraPoint3,
+                                        viewer_space_normal: CameraVector3)
+    -> f32 {
+    let mut_fade: f32 = 1.0
+    if fade_mode != 0 {
+        let point_vector = CameraVector3 {
+            i: viewer_space_point.x, j: viewer_space_point.y,
+            k: viewer_space_point.z,
+        }
+        let magnitude = cam_vec_magnitude(point_vector)
+        if magnitude != 0.0 {
+            mut_fade = std.f32.abs(cam_vec_dot(viewer_space_normal,
+                point_vector) / magnitude)
+        }
+        if fade_mode == 2 { mut_fade = 1.0 - mut_fade }
+    }
+    mut_fade
+}
+
+// build_sprite_transform_origin_and_direction: screen-space sprites pass the
+// origin through (the C screen-space branch discards its view vector); viewer
+// space passes both through; world space transforms by world_to_view.
+pub fn build_sprite_transform_origin_and_direction(
+    batch_flags: u32, sprite_flags: u32,
+    world_to_view: CameraMatrix4x3,
+    untransformed_origin: CameraPoint3,
+    untransformed_direction: CameraVector3)
+    -> (CameraPoint3, CameraVector3) {
+    if (batch_flags & (1u32 << BUILD_SPRITES_SCREEN_SPACE_BIT.to_u32())) != 0 {
+        (untransformed_origin, cam_zero_vector())
+    } else if (sprite_flags &
+        (1u32 << BUILD_SPRITE_VIEWER_SPACE_BIT.to_u32())) != 0 {
+        (untransformed_origin, untransformed_direction)
+    } else {
+        (cam_matrix4x3_transform_point(world_to_view, untransformed_origin),
+         cam_matrix4x3_transform_normal(world_to_view,
+             untransformed_direction))
+    }
+}
+
+// build_sprite_compute_scale: zero scale derives from the view-space depth
+// and projected screen scale for normal sprites, then the bitmap width
+// multiplies whatever scale remains (1.0 for screen-space sprites).
+pub fn build_sprite_compute_scale(batch_flags: u32, mode: i16,
+                                  origin: CameraPoint3, bitmap_width: i32,
+                                  scale_in: f32,
+                                  projection_world_to_screen_i: f32) -> f32 {
+    let mut_scale = scale_in
+    if (batch_flags & (1u32 << BUILD_SPRITES_SCREEN_SPACE_BIT.to_u32())) != 0 {
+        if mut_scale == 0.0 { mut_scale = 1.0 }
+    } else if mode == BUILD_SPRITE_NORMAL && mut_scale == 0.0 {
+        if projection_world_to_screen_i != 0.0 {
+            mut_scale = -(origin.z / projection_world_to_screen_i)
+        } else {
+            mut_scale = 0.0
+        }
+    }
+    bitmap_width.to_f32() * mut_scale
+}
+
+// build_sprite_compute_basis: screen-space must be normal; normal is world
+// aligned; parallel aligns forward to the direction and left to
+// cross(origin-as-vector, forward); perpendicular builds a billboard basis.
+pub fn build_sprite_compute_basis(
+    batch_flags: u32, mode: i16,
+    viewer_space_world_up: CameraVector3,
+    viewer_space_world_forward: CameraVector3,
+    origin: CameraPoint3,
+    transformed_direction: CameraVector3)
+    -> (bool, CameraMatrix4x3) {
+    let identity = CameraMatrix4x3 {
+        scale: 1.0,
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        left: cam_vector3(0.0, 1.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        position: cam_zero_point(),
+    }
+    if (batch_flags & (1u32 << BUILD_SPRITES_SCREEN_SPACE_BIT.to_u32())) != 0 {
+        if mode != BUILD_SPRITE_NORMAL { return (false, identity) }
+        return (true, identity)
+    }
+    if mode == BUILD_SPRITE_NORMAL {
+        let mut_basis = identity
+        mut_basis.forward = cam_vector3(1.0, 0.0, 0.0)
+        mut_basis.left = cam_vector3(0.0, 1.0, 0.0)
+        return (true, mut_basis)
+    }
+    if mode == BUILD_SPRITE_PARALLEL {
+        let forward = cam_vec_normalize(transformed_direction).0
+        let origin_vector = CameraVector3 {
+            i: origin.x, j: origin.y, k: origin.z,
+        }
+        let left = cam_vec_normalize(cam_vec_cross(origin_vector, forward)).0
+        let mut_basis = identity
+        mut_basis.forward = forward
+        mut_basis.left = left
+        mut_basis.up = cam_vec_cross(forward, left)
+        return (true, mut_basis)
+    }
+    if mode == BUILD_SPRITE_PERPENDICULAR {
+        let reference = viewer_space_world_up
+        let dot = cam_vec_dot(transformed_direction, reference)
+        let reference_final = if dot * dot >
+            cam_vec_magnitude_squared(transformed_direction) * 0.99 {
+            viewer_space_world_forward
+        } else { reference }
+        let forward = cam_vec_normalize(cam_vec_cross(transformed_direction,
+            reference_final)).0
+        let up = cam_vec_normalize(transformed_direction).0
+        let left = cam_rotate_vector_about_axis(forward, up, -1.0, 0.0)
+        let mut_basis = identity
+        mut_basis.forward = forward
+        mut_basis.left = left
+        mut_basis.up = up
+        return (true, mut_basis)
+    }
+    (false, identity)
+}
+
+// build_sprite_get_group: match an existing bitmap group or add one up to the
+// eight-group limit; returns NONE (-1) when full. The caller's host texture
+// check decides whether the bitmap has a hardware format.
+pub fn build_sprite_get_group(mut data: RenderSpriteBatchState,
+                              bitmap_id: i32) -> i32 {
+    let mut_index: i32 = 0
+    while mut_index < data.group_count {
+        if data.groups[mut_index.to_u64()].bitmap_id == bitmap_id {
+            return mut_index
+        }
+        mut_index += 1
+    }
+    if data.group_count >= BUILD_SPRITE_MAXIMUM_GROUPS { return -1 }
+    let index = data.group_count
+    data.groups[index.to_u64()].bitmap_id = bitmap_id
+    data.groups[index.to_u64()].sprite_count = 0
+    data.group_count += 1
+    index
+}
+
+// h2_build_sprite_group (HALO2): the same group lookup.
+pub fn h2_build_sprite_group(mut data: RenderSpriteBatchState,
+                             bitmap_id: i32) -> i32 {
+    build_sprite_get_group(mut data, bitmap_id)
+}
+
+fn render_sprite_rint_byte(value: f32) -> u32 {
+    let scaled = value * 255.0
+    if !std.f32.is_finite(scaled) { return 0 }
+    let floored = std.f32.floor(scaled)
+    let floor_i = floored.to_i32()
+    let fraction = scaled - floored
+    let rounded = if fraction > 0.5 { floor_i + 1 }
+        else if fraction < 0.5 { floor_i }
+        else if (floor_i & 1) == 0 { floor_i }
+        else { floor_i + 1 }
+    rounded.to_u32() & 0xff
+}
+
+// real_argb_color_to_pixel32 then the build_sprite alpha/fade blend.
+pub fn build_sprite_pixel(color: RenderArgbaColor, fade: f32,
+                          framebuffer_blend_function: bool,
+                          nonlinear_tint: bool) -> u32 {
+    let pixel = (render_sprite_rint_byte(color.blue)) |
+        (render_sprite_rint_byte(color.green) << 8) |
+        (render_sprite_rint_byte(color.red) << 16) |
+        (render_sprite_rint_byte(color.alpha) << 24)
+    let alpha = if framebuffer_blend_function && !nonlinear_tint {
+        fade * 255.0
+    } else {
+        ((pixel >> 24).to_f32()) * fade
+    }
+    let alpha_byte = alpha.to_i32()
+    let clamped = if alpha_byte < 0 { 0 } else if alpha_byte > 255 {
+        255
+    } else { alpha_byte }
+    (pixel & 0x00ffffff) | (clamped.to_u32() << 24)
+}
+
+// build_sprite's quad: texture UVs, registration offset, rotation, mirroring,
+// basis transform, screen-space path and the view-space bounding rectangle.
+pub fn build_sprite_quad(basis: CameraMatrix4x3,
+                         transformed_origin: CameraPoint3,
+                         scale: f32,
+                         bounds_x0: f32, bounds_y0: f32,
+                         bounds_x1: f32, bounds_y1: f32,
+                         registration_x: f32, registration_y: f32,
+                         rotation: f32, u_mirror: bool, v_mirror: bool,
+                         screen_space: bool, pixel: u32) -> RenderSpriteQuad {
+    let mut_quad = render_sprite_quad_empty()
+    mut_quad.screen_space = if screen_space { 1 } else { 0 }
+    let mut_sine: f32 = 0.0
+    let mut_cosine: f32 = 1.0
+    if rotation != 0.0 {
+        mut_sine = cam_sin(rotation)
+        mut_cosine = cam_cos(rotation)
+    }
+    let mut_bounds = RenderRectangle3D {
+        x0: 3.402823466e+38, y0: 3.402823466e+38, z0: 3.402823466e+38,
+        x1: -3.402823466e+38, y1: -3.402823466e+38, z1: -3.402823466e+38,
+    }
+    let mut_vertex: u64 = 0
+    while mut_vertex < 4 {
+        let index = mut_vertex.to_i32()
+        let u = if ((((index >> 1) ^ index) & 1) != 0) {
+            bounds_x1
+        } else { bounds_x0 }
+        let v = if (index & 2) != 0 { bounds_y0 } else { bounds_y1 }
+        let offset_x = u - (bounds_x0 + registration_x)
+        let offset_y = (registration_y + bounds_y0) - v
+        let mut_x = offset_x * mut_cosine - offset_y * mut_sine
+        let mut_y = offset_y * mut_cosine + offset_x * mut_sine
+        if u_mirror { mut_x = -mut_x }
+        if v_mirror { mut_y = -mut_y }
+        if screen_space {
+            mut_quad.vertices[mut_vertex] = RenderSpriteVertex {
+                point: cam_point3(mut_x * scale + transformed_origin.x,
+                    mut_y * scale + transformed_origin.y, 0.0),
+                texture: RenderPoint2D { x: u, y: v },
+                color: pixel,
+            }
+        } else {
+            let point = cam_point3(
+                (basis.forward.i * mut_x + basis.left.i * mut_y) * scale +
+                    transformed_origin.x,
+                (basis.forward.j * mut_x + basis.left.j * mut_y) * scale +
+                    transformed_origin.y,
+                (basis.forward.k * mut_x + basis.left.k * mut_y) * scale +
+                    transformed_origin.z)
+            if point.x < mut_bounds.x0 { mut_bounds.x0 = point.x }
+            if point.x > mut_bounds.x1 { mut_bounds.x1 = point.x }
+            if point.y < mut_bounds.y0 { mut_bounds.y0 = point.y }
+            if point.y > mut_bounds.y1 { mut_bounds.y1 = point.y }
+            if point.z < mut_bounds.z0 { mut_bounds.z0 = point.z }
+            if point.z > mut_bounds.z1 { mut_bounds.z1 = point.z }
+            mut_quad.vertices[mut_vertex] = RenderSpriteVertex {
+                point: point,
+                texture: RenderPoint2D { x: u, y: v },
+                color: pixel,
+            }
+        }
+        mut_vertex += 1
+    }
+    mut_quad.bounds = mut_bounds
+    mut_quad
+}
+
+// Big-sprite cull policy: when coverage is over half the view, the count is
+// incremented (post-increment in C) and the sprite is rejected past the limit.
+pub fn build_sprite_big_sprite_step(coverage: f32, big_sprite_count: i32,
+                                    big_limit: i32) -> (bool, i32) {
+    if coverage <= 0.5 { (true, big_sprite_count) }
+    else { (big_sprite_count < big_limit, big_sprite_count + 1) }
+}
+
+fn render_sprite_fmod(value: f32, modulus: f32) -> f32 {
+    if modulus == 0.0 { return 0.0 }
+    let quotient = value / modulus
+    let truncated = if quotient >= 0.0 {
+        std.f32.floor(quotient)
+    } else {
+        -std.f32.floor(-quotient)
+    }
+    value - truncated * modulus
+}
+
+// build_sprite_rotational: picks the edge-on and face-on sprites for a
+// rotational sprite, computes their view-space origin/axis, sequence indices,
+// rotations, flags and fade fractions.
+pub fn build_sprite_rotational_plan(
+    batch_flags: u32, flags: u32,
+    first_sequence_index: i16, sprite_index: i16,
+    bitmap_sequence_count: i32,
+    edge_sprite_count: i32, face_sprite_count: i32,
+    untransformed_origin: CameraPoint3,
+    untransformed_axis_of_rotation: CameraVector3,
+    rotation: f32, fade: f32,
+    world_to_view: CameraMatrix4x3) -> RenderSpriteRotationalPlan {
+    let mut_plan = render_sprite_rotational_plan_empty()
+    let transform_result = build_sprite_transform_origin_and_direction(
+        batch_flags,
+        flags & (1u32 << BUILD_SPRITE_ROTATIONAL_VIEWER_SPACE_BIT.to_u32()),
+        world_to_view, untransformed_origin, untransformed_axis_of_rotation)
+    mut_plan.origin = transform_result.0
+    mut_plan.axis = transform_result.1
+    let quarter_circle = CAM_PI / 2.0
+    let origin_vector = CameraVector3 {
+        i: mut_plan.origin.x, j: mut_plan.origin.y, k: mut_plan.origin.z,
+    }
+    let mut_angle = cam_angle_between_vectors3d(origin_vector,
+        mut_plan.axis) - quarter_circle
+    let mut_fraction = cam_pin(mut_angle * mut_angle /
+        (quarter_circle * quarter_circle), 0.0, 1.0)
+    if first_sequence_index.to_i32() + 1 >= bitmap_sequence_count {
+        mut_fraction = 0.0
+    }
+    let one_over_full_circle = 1.0 / (2.0 * CAM_PI)
+    let mut_draw_count: i32 = 0
+    if mut_fraction > 0.05 {
+        let edge_flags_base: u32 =
+            1u32 << BUILD_SPRITE_VIEWER_SPACE_BIT.to_u32()
+        let mut_edge_flags = edge_flags_base
+        let mut_edge_sprite_index: i16 = 0
+        let mut_sprite_rotation: f32 = 0.0
+        if (flags & (1u32 <<
+            BUILD_SPRITE_ROTATIONAL_SIDEWAYS_ROTATION_ANIMATES_BIT.to_u32())) != 0 {
+            let computed = render_sprite_fmod(
+                edge_sprite_count.to_f32() * one_over_full_circle *
+                    rotation + 0.5, edge_sprite_count.to_f32())
+            mut_edge_sprite_index = (computed + sprite_index.to_f32()).to_i16()
+            mut_sprite_rotation = 0.0
+            if mut_angle < 0.0 {
+                mut_edge_sprite_index = edge_sprite_count.to_i16() -
+                    sprite_index
+            }
+        } else {
+            mut_edge_sprite_index = sprite_index
+            mut_sprite_rotation = rotation
+            if mut_angle < 0.0 {
+                mut_edge_flags |= (1u32 << BUILD_SPRITE_U_MIRROR_BIT.to_u32())
+            }
+        }
+        mut_plan.draws[mut_draw_count.to_u64()] = RenderSpriteDraw {
+            valid: 1, pad: [0, 0, 0],
+            sequence_index: first_sequence_index + 1,
+            sprite_index: mut_edge_sprite_index,
+            rotation: mut_sprite_rotation,
+            fade: mut_fraction * fade,
+            flags: mut_edge_flags,
+        }
+        mut_draw_count += 1
+    }
+    mut_fraction = 1.0 - mut_fraction
+    if mut_fraction > 0.05 {
+        let face_sprite_index = render_sprite_fmod(
+            face_sprite_count.to_f32() * one_over_full_circle * rotation + 0.5,
+            face_sprite_count.to_f32()).to_i16()
+        mut_plan.draws[mut_draw_count.to_u64()] = RenderSpriteDraw {
+            valid: 1, pad: [0, 0, 0],
+            sequence_index: first_sequence_index,
+            sprite_index: face_sprite_index,
+            rotation: cam_atan2(mut_plan.axis.j, mut_plan.axis.i),
+            fade: mut_fraction * fade,
+            flags: 1u32 << BUILD_SPRITE_VIEWER_SPACE_BIT.to_u32(),
+        }
+        mut_draw_count += 1
+    }
+    mut_plan.draw_count = mut_draw_count
+    mut_plan
+}
+
+test "sprite batch lifecycle, basis and scale" {
+    let data = build_sprites_state_empty()
+    build_sprites_begin(mut data, 16, 7, 0)
+    assert data.valid == 1 && data.bitmap_group_index == 7
+    assert (data.flags & (1u32 << 2)) != 0
+    assert build_sprite_get_group(mut data, 100) == 0
+    assert build_sprite_get_group(mut data, 100) == 0
+    assert build_sprite_get_group(mut data, 200) == 1
+    assert data.group_count == 2
+    let index: i32 = 2
+    while index < 8 {
+        assert build_sprite_get_group(mut data, index) == index
+        index += 1
+    }
+    assert build_sprite_get_group(mut data, 999) == -1
+    let centroid = build_sprites_end(mut data,
+        cam_matrix4x3_from_point_and_vectors(cam_point3(1.0, 2.0, 3.0),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)))
+    assert data.valid == 0
+    assert centroid.x == 1.0 && centroid.y == 2.0 && centroid.z == 3.0
+    let globals = build_sprite_globals_empty()
+    build_sprite_prepare_for_window(mut globals,
+        cam_matrix4x3_from_point_and_vectors(cam_zero_point(),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)))
+    assert globals.screen_coverage == 0.0 && globals.big_sprite_count == 0
+    // Normal basis is world aligned; screen space requires normal mode.
+    let (ok, basis) = build_sprite_compute_basis(0, BUILD_SPRITE_NORMAL,
+        cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0),
+        cam_zero_point(), cam_zero_vector())
+    assert ok && basis.forward.i == 1.0 && basis.left.j == 1.0
+    let (screen_ok, _) = build_sprite_compute_basis(1,
+        BUILD_SPRITE_PARALLEL, cam_vector3(0.0, 0.0, 1.0),
+        cam_vector3(0.0, 1.0, 0.0), cam_zero_point(), cam_vector3(1.0, 0.0, 0.0))
+    assert !screen_ok
+    let (parallel_ok, parallel) = build_sprite_compute_basis(0,
+        BUILD_SPRITE_PARALLEL, cam_vector3(0.0, 0.0, 1.0),
+        cam_vector3(0.0, 1.0, 0.0), cam_point3(0.0, 1.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    assert parallel_ok && parallel.forward.k == 1.0
+    // Zero scale for a normal sprite uses -origin.z/projection screen i.
+    let scale = build_sprite_compute_scale(0, BUILD_SPRITE_NORMAL,
+        cam_point3(0.0, 0.0, -2.0), 64, 0.0, 100.0)
+    assert std.f32.abs(scale - 1.28) < 0.0001
+}
+
+test "sprite quad vertices, pixels and rotational selection" {
+    let matrix = CameraMatrix4x3 {
+        scale: 1.0,
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        left: cam_vector3(0.0, 1.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        position: cam_zero_point(),
+    }
+    let quad = build_sprite_quad(matrix, cam_point3(10.0, 20.0, 30.0),
+        2.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, false, false,
+        0xff00ff00)
+    assert quad.screen_space == 0
+    assert quad.vertices[0].texture.x == 0.0 && quad.vertices[0].texture.y == 1.0
+    assert quad.vertices[1].texture.x == 1.0 && quad.vertices[1].texture.y == 1.0
+    assert quad.vertices[2].texture.x == 1.0 && quad.vertices[2].texture.y == 0.0
+    assert quad.vertices[3].texture.x == 0.0 && quad.vertices[3].texture.y == 0.0
+    // Registration point (0,0), offset x = -0.5..0.5, y = -0.5..0.5 scaled by 2.
+    assert quad.bounds.x0 == 10.0 && quad.bounds.x1 == 12.0
+    assert quad.bounds.y0 == 18.0 && quad.bounds.y1 == 20.0
+    assert quad.bounds.z0 == 30.0 && quad.bounds.z1 == 30.0
+    let pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, false, false)
+    assert (pixel >> 24) == 127
+    assert (pixel & 0x00ffffff) == 0x00ffffff
+    let blend_pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, true, false)
+    assert (blend_pixel >> 24) == 127
+    // Rotational plan for an axis perpendicular to the origin vector selects
+    // both the edge and face sprites and mirrors when the angle is negative.
+    let plan = build_sprite_rotational_plan(0, 0, 0, 0, 2, 4, 4,
+        cam_point3(0.0, 1.0, 0.0), cam_vector3(0.0, 0.0, 1.0), 0.0, 1.0,
+        cam_matrix4x3_from_point_and_vectors(cam_zero_point(),
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)))
+    assert plan.draw_count >= 1
+    assert plan.origin.y == 1.0
+    let (ok, _) = build_sprite_big_sprite_step(0.75, 11, 11)
+    assert !ok
+    assert build_sprite_big_limit_value(-1) == 11
+    assert build_sprite_compute_vertex_fade(1, cam_point3(0.0, 0.0, -2.0),
+        cam_vector3(0.0, 0.0, 1.0)) == 1.0
+    assert build_sprite_compute_vertex_fade(2, cam_point3(0.0, 0.0, -2.0),
+        cam_vector3(0.0, 0.0, 1.0)) == 0.0
+}

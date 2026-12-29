@@ -1,0 +1,402 @@
+namespace chupa.halo
+
+// Console line-to-script translation (port of
+// port/linux/game/console_shell.c and console_shell.h): shell quoting,
+// parenthesized expressions, command text-tail handling and output sizing.
+// The script compiler and its function table stay host adapter boundaries.
+
+pub const CONSOLE_SHELL_OK: i32 = 0
+pub const CONSOLE_SHELL_UNTERMINATED_QUOTE: i32 = 1
+pub const CONSOLE_SHELL_UNMATCHED_PARENTHESIS: i32 = 2
+pub const CONSOLE_SHELL_TOO_LONG: i32 = 3
+pub const CONSOLE_SHELL_SEMICOLON: i32 = 4
+
+pub const CONSOLE_SHELL_MAXIMUM_WORDS: i32 = 64
+
+@derive(Copy)
+pub struct ConsoleShellSplit {
+    result: i32,
+    count: i32,
+    rest: i32,
+}
+
+fn console_shell_space(character: u8) -> bool {
+    character == 32 || character == 9
+}
+
+fn console_shell_line_length(line: [u8]) -> i32 {
+    let index: u64 = 0
+    while index < line.len() && line[index] != 0 { index += 1 }
+    index.to_i32()
+}
+
+// split: words by offset/length, quoted flag; a parenthesized expression is
+// one word; rest is where scanning stopped.
+pub fn console_shell_split(line: [u8], maximum: i32,
+                           mut starts: [i32], mut lengths: [i32],
+                           mut quoted: [bool]) -> ConsoleShellSplit {
+    let line_length = console_shell_line_length(line)
+    let at: i32 = 0
+    let count: i32 = 0
+    let mut_at = at
+    let mut_count = count
+    while mut_at < line_length {
+        while mut_at < line_length && console_shell_space(line[mut_at.to_u64()]) {
+            mut_at += 1
+        }
+        let rest = mut_at
+        if mut_at >= line_length {
+            return ConsoleShellSplit { result: CONSOLE_SHELL_OK,
+                count: mut_count, rest: rest }
+        }
+        if mut_count >= maximum {
+            return ConsoleShellSplit { result: CONSOLE_SHELL_OK,
+                count: mut_count, rest: rest }
+        }
+        let slot = mut_count
+        mut_count += 1
+        quoted[slot.to_u64()] = false
+        let c = line[mut_at.to_u64()]
+        if c == 34 || c == 39 { // '"' or '\''
+            let quote = c
+            mut_at += 1
+            let start = mut_at
+            while mut_at < line_length && line[mut_at.to_u64()] != quote {
+                mut_at += 1
+            }
+            if mut_at >= line_length {
+                return ConsoleShellSplit {
+                    result: CONSOLE_SHELL_UNTERMINATED_QUOTE,
+                    count: mut_count, rest: rest,
+                }
+            }
+            starts[slot.to_u64()] = start
+            lengths[slot.to_u64()] = mut_at - start
+            quoted[slot.to_u64()] = true
+            mut_at += 1
+        } else if c == 40 { // '('
+            let start = mut_at
+            let depth: i32 = 0
+            let in_quote: u8 = 0
+            let mut_depth = depth
+            let mut_in_quote = in_quote
+            let mut_done = false
+            while !mut_done {
+                if mut_at >= line_length {
+                    return ConsoleShellSplit {
+                        result: if mut_in_quote != 0 {
+                            CONSOLE_SHELL_UNTERMINATED_QUOTE
+                        } else {
+                            CONSOLE_SHELL_UNMATCHED_PARENTHESIS
+                        },
+                        count: mut_count, rest: rest,
+                    }
+                }
+                let ch = line[mut_at.to_u64()]
+                if mut_in_quote != 0 {
+                    if ch == mut_in_quote { mut_in_quote = 0 }
+                } else if ch == 34 {
+                    mut_in_quote = 34
+                } else if ch == 40 {
+                    mut_depth += 1
+                } else if ch == 41 {
+                    mut_depth -= 1
+                }
+                mut_at += 1
+                if mut_depth <= 0 && mut_in_quote == 0 { mut_done = true }
+            }
+            starts[slot.to_u64()] = start
+            lengths[slot.to_u64()] = mut_at - start
+        } else if c == 41 { // ')'
+            return ConsoleShellSplit {
+                result: CONSOLE_SHELL_UNMATCHED_PARENTHESIS,
+                count: mut_count, rest: rest,
+            }
+        } else {
+            let start = mut_at
+            while mut_at < line_length {
+                let ch = line[mut_at.to_u64()]
+                if console_shell_space(ch) || ch == 34 || ch == 39 ||
+                    ch == 40 || ch == 41 {
+                    break
+                }
+                mut_at += 1
+            }
+            starts[slot.to_u64()] = start
+            lengths[slot.to_u64()] = mut_at - start
+        }
+    }
+    ConsoleShellSplit { result: CONSOLE_SHELL_OK, count: mut_count,
+        rest: mut_at }
+}
+
+fn console_shell_append(mut expression: [u8], used: u64,
+                        text: [u8], start: u64, length: u64)
+    -> (bool, u64) {
+    if used + length + 1 > expression.len() {
+        return (false, used)
+    }
+    let mut_at = used
+    let index: u64 = 0
+    while index < length {
+        expression[mut_at] = text[start + index]
+        mut_at += 1
+        index += 1
+    }
+    expression[mut_at] = 0
+    (true, mut_at)
+}
+
+fn console_shell_append_byte(mut expression: [u8], used: u64,
+                             byte: u8) -> (bool, u64) {
+    if used + 2 > expression.len() {
+        return (false, used)
+    }
+    expression[used] = byte
+    expression[used + 1] = 0
+    (true, used + 1)
+}
+
+fn console_shell_append_str(mut expression: [u8], used: u64,
+                            text: str) -> (bool, u64) {
+    let mut_at = used
+    let mut_ok = true
+    let index: u64 = 0
+    while index < text.len() && mut_ok {
+        let step = console_shell_append_byte(mut expression, mut_at,
+            text.byte(index))
+        mut_ok = step.0
+        mut_at = step.1
+        index += 1
+    }
+    (mut_ok, mut_at)
+}
+
+// console_shell_translate: `line` is NUL-terminated; `expression` is the
+// output buffer; `text_tail_words` is the command's text-tail value count
+// (the caller's function-table answer, <=0 for none).
+pub fn console_shell_translate(line: [u8], mut expression: [u8],
+                               text_tail_words: i32) -> i32 {
+    if expression.len() == 0 { return CONSOLE_SHELL_TOO_LONG }
+    expression[0] = 0
+    let line_length = console_shell_line_length(line)
+    let line_start: i32 = 0
+    let mut_start = line_start
+    while mut_start < line_length &&
+        console_shell_space(line[mut_start.to_u64()]) {
+        mut_start += 1
+    }
+    let mut_index: i32 = mut_start
+    while mut_index < line_length {
+        if line[mut_index.to_u64()] == 59 { // ';'
+            return CONSOLE_SHELL_SEMICOLON
+        }
+        mut_index += 1
+    }
+    // The console's own parenthesized form passes through whole.
+    if mut_start < line_length && line[mut_start.to_u64()] == 40 {
+        let mut_end = line_length
+        while mut_end > mut_start &&
+            console_shell_space(line[(mut_end - 1).to_u64()]) {
+            mut_end -= 1
+        }
+        let appended = console_shell_append(mut expression, 0, line,
+            mut_start.to_u64(), (mut_end - mut_start).to_u64())
+        if appended.0 { return CONSOLE_SHELL_OK } else {
+            expression[0] = 0
+            return CONSOLE_SHELL_TOO_LONG
+        }
+    }
+    let starts: [i32; 64] = [0; 64]
+    let lengths: [i32; 64] = [0; 64]
+    let quoted: [bool; 64] = [false; 64]
+    let first = console_shell_split(line, 1, mut starts, mut lengths,
+        mut quoted)
+    if first.result != CONSOLE_SHELL_OK { return first.result }
+    if first.count == 0 { return CONSOLE_SHELL_OK }
+    let mut_tail = text_tail_words
+    if quoted[0] || lengths[0] >= 64 { mut_tail = -1 }
+    let maximum = if mut_tail > 0 { mut_tail } else {
+        CONSOLE_SHELL_MAXIMUM_WORDS }
+    let split = console_shell_split(line, maximum, mut starts,
+        mut lengths, mut quoted)
+    if split.result != CONSOLE_SHELL_OK { return split.result }
+    if mut_tail <= 0 && split.rest < line_length {
+        return CONSOLE_SHELL_TOO_LONG
+    }
+    let mut_used: u64 = 0
+    let mut_index2: i32 = 0
+    while mut_index2 < split.count {
+        let slot = mut_index2.to_u64()
+        if mut_index2 > 0 {
+            let step = console_shell_append_byte(mut expression, mut_used, 32)
+            if !step.0 {
+                expression[0] = 0
+                return CONSOLE_SHELL_TOO_LONG
+            }
+            mut_used = step.1
+        }
+        let word_quoted = quoted[slot]
+        if word_quoted {
+            let step = console_shell_append_byte(mut expression, mut_used, 34)
+            if !step.0 {
+                expression[0] = 0
+                return CONSOLE_SHELL_TOO_LONG
+            }
+            mut_used = step.1
+        }
+        let length = lengths[slot]
+        let start = starts[slot].to_u64()
+        let mut_char: i32 = 0
+        while mut_char < length {
+            let byte = line[(start + mut_char.to_u64())]
+            if word_quoted && byte == 34 {
+                mut_char += 1
+                continue
+            }
+            let step = console_shell_append_byte(mut expression, mut_used,
+                byte)
+            if !step.0 {
+                expression[0] = 0
+                return CONSOLE_SHELL_TOO_LONG
+            }
+            mut_used = step.1
+            mut_char += 1
+        }
+        if word_quoted {
+            let step = console_shell_append_byte(mut expression, mut_used, 34)
+            if !step.0 {
+                expression[0] = 0
+                return CONSOLE_SHELL_TOO_LONG
+            }
+            mut_used = step.1
+        }
+        mut_index2 += 1
+    }
+    if mut_tail > 0 && split.rest < line_length {
+        let mut_end = line_length
+        while mut_end > split.rest &&
+            console_shell_space(line[(mut_end - 1).to_u64()]) {
+            mut_end -= 1
+        }
+        let mut_rest_start = split.rest
+        let mut_rest_length = mut_end - split.rest
+        if mut_rest_length >= 2 &&
+            (line[mut_rest_start.to_u64()] == 34 ||
+                line[mut_rest_start.to_u64()] == 39) &&
+            line[(mut_end - 1).to_u64()] ==
+                line[mut_rest_start.to_u64()] {
+            let quote = line[mut_rest_start.to_u64()]
+            let mut_nested = false
+            let mut_check: i32 = mut_rest_start + 1
+            while mut_check < mut_end - 1 {
+                if line[mut_check.to_u64()] == quote { mut_nested = true }
+                mut_check += 1
+            }
+            if !mut_nested {
+                mut_rest_start += 1
+                mut_rest_length -= 2
+            }
+        }
+        let lead = console_shell_append_str(mut expression, mut_used, " \"")
+        if !lead.0 {
+            expression[0] = 0
+            return CONSOLE_SHELL_TOO_LONG
+        }
+        mut_used = lead.1
+        let mut_rest: i32 = 0
+        while mut_rest < mut_rest_length {
+            let byte = line[(mut_rest_start + mut_rest).to_u64()]
+            if byte != 34 {
+                let step = console_shell_append_byte(mut expression, mut_used,
+                    byte)
+                if !step.0 {
+                    expression[0] = 0
+                    return CONSOLE_SHELL_TOO_LONG
+                }
+                mut_used = step.1
+            }
+            mut_rest += 1
+        }
+        let close = console_shell_append_byte(mut expression, mut_used, 34)
+        if !close.0 {
+            expression[0] = 0
+            return CONSOLE_SHELL_TOO_LONG
+        }
+        mut_used = close.1
+    }
+    CONSOLE_SHELL_OK
+}
+
+fn console_shell_out(expression: [u8]) -> str {
+    // Tests compare byte prefixes through helper functions below.
+    ""
+}
+
+fn console_shell_byte_at(expression: [u8], at: u64) -> u8 {
+    if at >= expression.len() { 0 } else { expression[at] }
+}
+
+fn console_shell_starts_with(expression: [u8], text: str) -> bool {
+    if expression.len() < text.len() + 1 { return false }
+    let index: u64 = 0
+    while index < text.len() {
+        if expression[index] != text.byte(index) { return false }
+        index += 1
+    }
+    expression[text.len()] == 0
+}
+
+test "console shell bare words quotes and parentheses" {
+    let expression: [u8; 256] = [0; 256]
+    let starts: [i32; 64] = [0; 64]
+    let lengths: [i32; 64] = [0; 64]
+    let quoted: [bool; 64] = [false; 64]
+    let split = console_shell_split(b"sv_say \"hi there\" (f 1 2)",
+        64, mut starts, mut lengths, mut quoted)
+    assert split.result == CONSOLE_SHELL_OK && split.count == 3
+    assert starts[0] == 0 && lengths[0] == 6 && !quoted[0]
+    assert starts[1] == 8 && lengths[1] == 8 && quoted[1]
+    assert starts[2] == 18 && lengths[2] == 7 && !quoted[2]
+    let bad = console_shell_split(b"say \"oops", 64, mut starts, mut lengths,
+        mut quoted)
+    assert bad.result == CONSOLE_SHELL_UNTERMINATED_QUOTE
+    let paren = console_shell_split(b"say (open", 64, mut starts, mut lengths,
+        mut quoted)
+    assert paren.result == CONSOLE_SHELL_UNMATCHED_PARENTHESIS
+    let close = console_shell_split(b"say )", 64, mut starts, mut lengths,
+        mut quoted)
+    assert close.result == CONSOLE_SHELL_UNMATCHED_PARENTHESIS
+    assert console_shell_translate(b"sv_say hi there", mut expression, 0) ==
+        CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression, "sv_say hi there")
+}
+
+test "console shell translate forms text tail and errors" {
+    let expression: [u8; 256] = [0; 256]
+    assert console_shell_translate(b"(script_call 1 2)", mut expression, 0) ==
+        CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression, "(script_call 1 2)")
+    assert console_shell_translate(b"(  spaced  )  ", mut expression, 0) ==
+        CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression, "(  spaced  )")
+    assert console_shell_translate(b"say 'hello world'", mut expression, 0)
+        == CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression, "say \"hello world\"")
+    assert console_shell_translate(b"sv_say I'm back :(",
+        mut expression, 1) == CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression,
+        "sv_say \"I'm back :(\"")
+    assert console_shell_translate(b"sv_say \"hello there\"",
+        mut expression, 2) == CONSOLE_SHELL_OK
+    assert console_shell_starts_with(expression, "sv_say \"hello there\"")
+    assert console_shell_translate(b"a b; c", mut expression, 0) ==
+        CONSOLE_SHELL_SEMICOLON
+    assert expression[0] == 0
+    assert console_shell_translate(b"a \"open", mut expression, 0) ==
+        CONSOLE_SHELL_UNTERMINATED_QUOTE
+    let tiny: [u8; 4] = [0; 4]
+    assert console_shell_translate(b"long command", mut tiny, 0) ==
+        CONSOLE_SHELL_TOO_LONG
+    assert tiny[0] == 0
+}

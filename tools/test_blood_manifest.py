@@ -38,13 +38,13 @@ def test_not_extracted_and_no_c_reference_classification():
     no_c = [b for b, e in entries.items() if e["status"] == "no-c-reference"]
     assert "engine/assets/media_catalog.blood" in not_extracted
     assert "engine/simulation/loop.blood" in not_extracted
-    assert "games/halo/assets/media/v5/bitmap_catalog.blood" in not_extracted
+    assert "source_blood/assets/media/v5/bitmap_catalog.blood" in not_extracted
     assert "engine/render/ktx2.blood" in no_c
-    assert "games/halo/assets/media/v5/world_spawns.blood" in no_c
+    assert "source_blood/assets/media/v5/world_spawns.blood" in no_c
 
 
 def test_sound_manager_migration_is_partial_and_not_in_production():
-    entry = blood_manifest.load(ROOT)["entries"]["games/halo_blood/sound/sound_manager.blood"]
+    entry = blood_manifest.load(ROOT)["entries"]["source_blood/sound/sound_manager.blood"]
     assert entry["status"] == "not-extracted"
     migration = entry["migration"]
     assert migration["policy_extraction"] == "partial"

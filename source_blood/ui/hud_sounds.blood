@@ -1,0 +1,172 @@
+namespace chupa.halo
+
+// HUD warning sound selection (port of source/interface/hud_sounds.c). Sound
+// playback/stopping, tag blocks and the sound definitions are host adapter
+// boundaries; this module decides which sound entries play, stop or stay
+// silent for the current state flags.
+
+pub const HUD_SOUND_NONE: i32 = -1
+pub const HUD_SOUND_TOO_MANY_REPORTED: u8 = 1
+
+// Sound reference groups hud_play_sound switches on.
+pub const HUD_SOUND_GROUP_SOUND_DEFINITION: u32 = 0x736e6421
+pub const HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION: u32 = 0x6c736e64
+
+pub const HUD_SOUND_ACTION_NONE: i32 = 0
+pub const HUD_SOUND_ACTION_START: i32 = 1
+pub const HUD_SOUND_ACTION_STOP: i32 = 2
+pub const HUD_SOUND_ACTION_REPLACE: i32 = 3
+
+@derive(Copy)
+pub struct HudSoundEntry {
+    tag_index: i32,
+    group_tag: u32,
+    state_flags: u32,
+    scale: f32,
+}
+
+@derive(Copy)
+pub struct HudSoundDecision {
+    action: i32,
+    start_index: i32,
+    stop_existing: bool,
+    played: bool,
+}
+
+// The number of sound entries the caller has handle storage for: the map
+// block count clamped to the maximum the caller provides.
+pub fn hud_sound_count(block_count: i32, maximum_sound_count: i16) -> i32 {
+    let maximum = maximum_sound_count.to_i32()
+    if block_count < 0 { return 0 }
+    if maximum < block_count { maximum } else { block_count }
+}
+
+// Whether the "too many sounds" warning should be emitted once: only when
+// the block has more entries than the handle array and it has not already
+// been reported.
+pub fn hud_sound_should_report_overflow(block_count: i32,
+                                        maximum_sound_count: i16,
+                                        already_reported: bool) -> bool {
+    block_count > hud_sound_count(block_count, maximum_sound_count) &&
+        !already_reported
+}
+
+// hud_play_sound's per-entry decision. A missing tag reference never plays.
+// When the state matches and the sound is not yet playing, start (or replace
+// an existing impulse); when not matching and it is playing, stop and clear.
+// Unsupported group tags are invalid inputs (C asserts); they do nothing.
+pub fn hud_sound_entry_decision(entry: HudSoundEntry,
+                                state_flags: u32,
+                                sound_index: i32,
+                                played: bool) -> HudSoundDecision {
+    let silent = HudSoundDecision {
+        action: HUD_SOUND_ACTION_NONE, start_index: sound_index,
+        stop_existing: false, played: played,
+    }
+    if entry.group_tag != HUD_SOUND_GROUP_SOUND_DEFINITION &&
+        entry.group_tag != HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION {
+        return silent
+    }
+    let names_tag = entry.tag_index != HUD_SOUND_NONE
+    let matches = names_tag && (state_flags & entry.state_flags) != 0
+    if matches {
+        if entry.group_tag == HUD_SOUND_GROUP_SOUND_DEFINITION {
+            if sound_index == HUD_SOUND_NONE || !played {
+                HudSoundDecision {
+                    action: if sound_index == HUD_SOUND_NONE {
+                        HUD_SOUND_ACTION_START
+                    } else {
+                        HUD_SOUND_ACTION_REPLACE
+                    },
+                    start_index: sound_index,
+                    stop_existing: sound_index != HUD_SOUND_NONE,
+                    played: true,
+                }
+            } else {
+                silent
+            }
+        } else {
+            if sound_index == HUD_SOUND_NONE {
+                HudSoundDecision {
+                    action: HUD_SOUND_ACTION_START,
+                    start_index: sound_index, stop_existing: false,
+                    played: true,
+                }
+            } else {
+                silent
+            }
+        }
+    } else {
+        if sound_index != HUD_SOUND_NONE {
+            HudSoundDecision {
+                action: if entry.group_tag ==
+                    HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION {
+                    HUD_SOUND_ACTION_STOP
+                } else {
+                    HUD_SOUND_ACTION_NONE
+                },
+                start_index: HUD_SOUND_NONE,
+                stop_existing: false, played: false,
+            }
+        } else {
+            silent
+        }
+    }
+}
+
+// The C entry index/key update: the block's own index, incremented for each
+// entry considered, independent of whether it played.
+pub fn hud_sound_next_index(index: i32) -> i32 {
+    index + 1
+}
+
+test "hud sound count clamp and overflow report" {
+    assert hud_sound_count(5, 12) == 5
+    assert hud_sound_count(12, 5) == 5
+    assert hud_sound_count(-3, 5) == 0
+    assert hud_sound_count(0, 0) == 0
+    assert hud_sound_should_report_overflow(12, 5, false)
+    assert !hud_sound_should_report_overflow(12, 5, true)
+    assert !hud_sound_should_report_overflow(5, 5, false)
+}
+
+test "hud sound entry decisions cover impulse looping and silence" {
+    let impulse = HudSoundEntry {
+        tag_index: 7, group_tag: HUD_SOUND_GROUP_SOUND_DEFINITION,
+        state_flags: 2, scale: 1.0,
+    }
+    let start = hud_sound_entry_decision(impulse, 2, -1, false)
+    assert start.action == HUD_SOUND_ACTION_START && start.played
+    let replace = hud_sound_entry_decision(impulse, 2, 9, false)
+    assert replace.action == HUD_SOUND_ACTION_REPLACE &&
+        replace.stop_existing
+    let keep = hud_sound_entry_decision(impulse, 2, 9, true)
+    assert keep.action == HUD_SOUND_ACTION_NONE && keep.played
+    let stop_playing = hud_sound_entry_decision(impulse, 0, 9, true)
+    assert stop_playing.action == HUD_SOUND_ACTION_NONE &&
+        stop_playing.start_index == -1 && !stop_playing.played
+    let looping = HudSoundEntry {
+        tag_index: 3, group_tag: HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION,
+        state_flags: 1, scale: 0.5,
+    }
+    assert hud_sound_entry_decision(looping, 1, -1, false).action ==
+        HUD_SOUND_ACTION_START
+    assert hud_sound_entry_decision(looping, 0, 4, true).action ==
+        HUD_SOUND_ACTION_STOP
+    assert hud_sound_entry_decision(looping, 0, -1, false).action ==
+        HUD_SOUND_ACTION_NONE
+    // A missing tag reference never plays.
+    let missing = HudSoundEntry {
+        tag_index: -1, group_tag: HUD_SOUND_GROUP_SOUND_DEFINITION,
+        state_flags: 1, scale: 1.0,
+    }
+    assert hud_sound_entry_decision(missing, 1, -1, false).action ==
+        HUD_SOUND_ACTION_NONE
+    // Unknown groups are ignored.
+    let unknown = HudSoundEntry {
+        tag_index: 1, group_tag: 0x12345678, state_flags: 1, scale: 1.0,
+    }
+    assert hud_sound_entry_decision(unknown, 1, -1, false).action ==
+        HUD_SOUND_ACTION_NONE
+    assert hud_sound_next_index(4) == 5
+}

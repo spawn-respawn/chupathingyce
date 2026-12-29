@@ -14,9 +14,9 @@
 #endif
 #include "cseries/cseries.h"
 #include "object_types.h"
-#include "../../../games/halo_blood/sound/sound_scenery_abi.h"
+#include "../../../source_blood/sound/sound_scenery_abi.h"
 
-/* Prefix of struct object_datum from games/halo/gameplay/objects/objects.h, as
+/* Prefix of struct object_datum from source/objects/objects.h, as
  * resolved by the sound_scenery_get host macro. */
 struct test_object_datum {
     int32_t definition_index;

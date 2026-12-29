@@ -1,0 +1,5 @@
+namespace chupa.halo
+
+// source/objects/widgets/glow_definitions.c has no symbols and
+// glow_definitions.h declares no constants or types. Glow behavior lives in
+// glow.blood.

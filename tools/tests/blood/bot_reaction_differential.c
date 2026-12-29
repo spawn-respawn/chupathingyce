@@ -3,8 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../../../games/halo_blood/features/bots/bot_reaction_abi.h"
-#include "../../../games/halo/features/bots/bot_reaction.h"
+#include "../../../source_blood/features/bots/bot_reaction_abi.h"
+#include "../../../source/features/bots/bot_reaction.h"
 
 typedef char reaction_size_check[
     sizeof(struct chupa_halo_bot_reaction) == sizeof(struct bot_reaction) ? 1 : -1];

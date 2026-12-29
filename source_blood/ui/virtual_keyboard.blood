@@ -1,0 +1,465 @@
+namespace chupa.halo
+
+// Virtual keyboard layout, navigation, character selection and hit-testing
+// policy (port of source/interface/virtual_keyboard.c and virtual_keyboard.h).
+// Tag key definitions, bitmap/font drawing, audio feedback, input events and
+// saved-game name validation stay host adapter boundaries.
+
+pub const NUMBER_OF_CONFIGURABLE_VIRTUAL_KEYS: i16 = 36
+pub const NUMBER_OF_VIRTUAL_KEYS: i16 = 44
+pub const VK_ROW_COUNT: i32 = 5
+pub const VK_COLUMN_COUNT: i32 = 11
+pub const VK_FIRST_CAPTION_INDEX: i16 = 8
+pub const VK_NUMBER_OF_STRINGS: i16 = 11
+pub const VK_MAXIMUM_BUFFER_SIZE: i32 = 64
+pub const VK_MAXIMUM_SAVED_TEXT_LENGTH: i32 = 32
+pub const VK_TAB_REPEAT_MILLISECONDS: u32 = 250
+pub const VK_FIRST_FORTUNE_STRING_INDEX: i16 = 11
+pub const VK_NUMBER_OF_FORTUNES: i32 = 10
+pub const VK_NONE: i32 = -1
+pub const VK_EVENT_TAB_LEFT: i16 = 0
+pub const VK_EVENT_TAB_RIGHT: i16 = 1
+pub const VK_EVENT_TAB_UP: i16 = 2
+pub const VK_EVENT_TAB_DOWN: i16 = 3
+pub const VK_EVENT_KEY_SELECT: i16 = 4
+pub const VK_EVENT_CANCEL: i16 = 5
+pub const VK_TAG: u32 = 0x76636b79 // 'vcky'
+
+pub const VK_1: i16 = 0
+pub const VK_2: i16 = 1
+pub const VK_3: i16 = 2
+pub const VK_4: i16 = 3
+pub const VK_5: i16 = 4
+pub const VK_6: i16 = 5
+pub const VK_7: i16 = 6
+pub const VK_8: i16 = 7
+pub const VK_9: i16 = 8
+pub const VK_0: i16 = 9
+pub const VK_A: i16 = 10
+pub const VK_B: i16 = 11
+pub const VK_C: i16 = 12
+pub const VK_D: i16 = 13
+pub const VK_E: i16 = 14
+pub const VK_F: i16 = 15
+pub const VK_G: i16 = 16
+pub const VK_H: i16 = 17
+pub const VK_I: i16 = 18
+pub const VK_J: i16 = 19
+pub const VK_K: i16 = 20
+pub const VK_L: i16 = 21
+pub const VK_M: i16 = 22
+pub const VK_N: i16 = 23
+pub const VK_O: i16 = 24
+pub const VK_P: i16 = 25
+pub const VK_Q: i16 = 26
+pub const VK_R: i16 = 27
+pub const VK_S: i16 = 28
+pub const VK_T: i16 = 29
+pub const VK_U: i16 = 30
+pub const VK_V: i16 = 31
+pub const VK_W: i16 = 32
+pub const VK_X: i16 = 33
+pub const VK_Y: i16 = 34
+pub const VK_Z: i16 = 35
+pub const VK_DONE: i16 = 36
+pub const VK_SHIFT: i16 = 37
+pub const VK_CAPS: i16 = 38
+pub const VK_SYMBOLS: i16 = 39
+pub const VK_BACKSPACE: i16 = 40
+pub const VK_LEFT: i16 = 41
+pub const VK_RIGHT: i16 = 42
+pub const VK_SPACE: i16 = 43
+
+pub const VK_LAYOUT: [[i16; 11]; 5] = [
+    [VK_DONE, VK_1, VK_2, VK_3, VK_4, VK_5, VK_6, VK_7, VK_8, VK_9, VK_0],
+    [VK_SHIFT, VK_A, VK_B, VK_C, VK_D, VK_E, VK_F, VK_G, VK_H, VK_I, VK_J],
+    [VK_CAPS, VK_K, VK_L, VK_M, VK_N, VK_O, VK_P, VK_Q, VK_R, VK_S, VK_T],
+    [VK_SYMBOLS, VK_U, VK_V, VK_W, VK_X, VK_Y, VK_Z, VK_BACKSPACE, VK_BACKSPACE, VK_BACKSPACE, VK_BACKSPACE],
+    [VK_SPACE, VK_SPACE, VK_SPACE, VK_SPACE, VK_SPACE, VK_SPACE, VK_SPACE, VK_LEFT, VK_LEFT, VK_RIGHT, VK_RIGHT],
+]
+
+pub const VK_KEYBOARD_RECT: [[i16; 4]; 44] = [
+    [158, 208, 190, 240],
+    [158, 240, 190, 272],
+    [158, 272, 190, 304],
+    [158, 304, 190, 336],
+    [158, 336, 190, 368],
+    [158, 368, 190, 400],
+    [158, 400, 190, 432],
+    [158, 432, 190, 464],
+    [158, 464, 190, 496],
+    [158, 496, 190, 528],
+    [190, 208, 222, 240],
+    [190, 240, 222, 272],
+    [190, 272, 222, 304],
+    [190, 304, 222, 336],
+    [190, 336, 222, 368],
+    [190, 368, 222, 400],
+    [190, 400, 222, 432],
+    [190, 432, 222, 464],
+    [190, 464, 222, 496],
+    [190, 496, 222, 528],
+    [222, 208, 254, 240],
+    [222, 240, 254, 272],
+    [222, 272, 254, 304],
+    [222, 304, 254, 336],
+    [222, 336, 254, 368],
+    [222, 368, 254, 400],
+    [222, 400, 254, 432],
+    [222, 432, 254, 464],
+    [222, 464, 254, 496],
+    [222, 496, 254, 528],
+    [254, 208, 286, 240],
+    [254, 240, 286, 272],
+    [254, 272, 286, 304],
+    [254, 304, 286, 336],
+    [254, 336, 286, 368],
+    [254, 368, 286, 400],
+    [158, 112, 190, 208],
+    [190, 112, 222, 208],
+    [222, 112, 254, 208],
+    [254, 112, 286, 208],
+    [254, 400, 286, 528],
+    [286, 400, 318, 464],
+    [286, 464, 318, 528],
+    [286, 208, 318, 400],
+]
+
+pub const VK_BACK_LEGEND_RECT: [i16; 4] = [412, 368, 438, 462]
+pub const VK_ENTER_LEGEND_RECT: [i16; 4] = [412, 468, 438, 572]
+
+@derive(Copy)
+pub struct VkKeyCharacters {
+    normal: u16,
+    shift: u16,
+    caps: u16,
+    symbols: u16,
+    shift_caps: u16,
+    shift_symbols: u16,
+    caps_symbols: u16,
+}
+
+@derive(Copy)
+pub struct VkNavigateResult {
+    row: i16,
+    column: i16,
+}
+
+@derive(Copy)
+pub struct VkClickResult {
+    handled: bool,
+    hit: i32,
+    legend: bool,
+    row: i16,
+    column: i16,
+    key: i16,
+}
+
+@derive(Copy)
+pub struct VkInsertResult {
+    cursor: i32,
+    inserted: bool,
+}
+
+pub fn vk_key_characters_default() -> VkKeyCharacters {
+    VkKeyCharacters {
+        normal: 0, shift: 0, caps: 0, symbols: 0, shift_caps: 0,
+        shift_symbols: 0, caps_symbols: 0,
+    }
+}
+
+pub fn vk_click_result_new() -> VkClickResult {
+    VkClickResult {
+        handled: false, hit: -1, legend: false, row: 0, column: 0,
+        key: -1,
+    }
+}
+
+pub fn vk_layout_key(row: i16, column: i16) -> i16 {
+    if row < 0 || row >= VK_ROW_COUNT.to_i16() || column < 0 ||
+        column >= VK_COLUMN_COUNT.to_i16() {
+        VK_NONE.to_i16()
+    } else {
+        VK_LAYOUT[row.to_u64()][column.to_u64()]
+    }
+}
+
+// Tab directions wrap and skip repeated key codes (space, backspace, arrows).
+pub fn vk_tab_move(row: i16, column: i16, direction: i16)
+    -> VkNavigateResult {
+    if row < 0 || row >= VK_ROW_COUNT.to_i16() || column < 0 ||
+        column >= VK_COLUMN_COUNT.to_i16() {
+        return VkNavigateResult { row: row, column: column }
+    }
+    let keycode = VK_LAYOUT[row.to_u64()][column.to_u64()]
+    let mut_row = row
+    let mut_column = column
+    let mut_done = false
+    while !mut_done {
+        if direction == VK_EVENT_TAB_LEFT {
+            mut_column -= 1
+            if mut_column < 0 { mut_column = (VK_COLUMN_COUNT - 1).to_i16() }
+        } else if direction == VK_EVENT_TAB_RIGHT {
+            mut_column += 1
+            if mut_column == VK_COLUMN_COUNT.to_i16() { mut_column = 0 }
+        } else if direction == VK_EVENT_TAB_UP {
+            mut_row -= 1
+            if mut_row < 0 { mut_row = (VK_ROW_COUNT - 1).to_i16() }
+        } else if direction == VK_EVENT_TAB_DOWN {
+            mut_row += 1
+            if mut_row == VK_ROW_COUNT.to_i16() { mut_row = 0 }
+        } else {
+            mut_done = true
+        }
+        if !mut_done &&
+            VK_LAYOUT[mut_row.to_u64()][mut_column.to_u64()] != keycode {
+            mut_done = true
+        }
+    }
+    VkNavigateResult { row: mut_row, column: mut_column }
+}
+
+pub fn vk_get_character(chars: VkKeyCharacters, shift_active: bool,
+                        caps_active: bool, symbols_active: bool) -> u16 {
+    let character: u16 = if shift_active {
+        if caps_active { chars.shift_caps }
+        else if symbols_active { chars.shift_symbols }
+        else { chars.shift }
+    } else if caps_active {
+        if symbols_active { chars.caps_symbols } else { chars.caps }
+    } else if symbols_active {
+        chars.symbols
+    } else {
+        chars.normal
+    }
+    if character == 0 { 0x7f } else { character }
+}
+
+pub fn vk_free_space_in_text_buffer(buffer_size: i32, text_length: i32)
+    -> i32 {
+    buffer_size - 2 * (text_length + 1)
+}
+
+fn vk_text_length(text: [u16], half: i32) -> i32 {
+    let index: i32 = 0
+    while index < half && index.to_u64() < text.len() &&
+        text[index.to_u64()] != 0 { index += 1 }
+    index
+}
+
+pub fn vk_backspace(mut text: [u16], buffer_size: i32,
+                    cursor_index: i32) -> i32 {
+    if cursor_index <= 0 || buffer_size <= 0 { return cursor_index }
+    let half = buffer_size / 2
+    let remaining = half - cursor_index
+    let index: i32 = 0
+    while index < remaining && cursor_index + index < half {
+        let source = (cursor_index + index).to_u64()
+        if source < text.len() {
+            text[(cursor_index + index - 1).to_u64()] = text[source]
+        }
+        index += 1
+    }
+    if half > 0 && (half - 1).to_u64() < text.len() {
+        text[(half - 1).to_u64()] = 0
+    }
+    cursor_index - 1
+}
+
+pub fn vk_insert_character(mut text: [u16], buffer_size: i32,
+                           cursor_index: i32, character: u16,
+                           first_key_replaces: bool) -> VkInsertResult {
+    let half = buffer_size / 2
+    let mut_cursor = cursor_index
+    if first_key_replaces {
+        let clear: i32 = 0
+        while clear < half && clear.to_u64() < text.len() {
+            text[clear.to_u64()] = 0
+            clear += 1
+        }
+        mut_cursor = 0
+    }
+    let length = vk_text_length(text, half)
+    if vk_free_space_in_text_buffer(buffer_size, length) < 2 {
+        return VkInsertResult { cursor: mut_cursor, inserted: false }
+    }
+    let remaining = half - mut_cursor - 1
+    let mut_index = remaining
+    while mut_index > 0 {
+        let destination = (mut_cursor + mut_index).to_u64()
+        let source = (mut_cursor + mut_index - 1).to_u64()
+        if destination < text.len() && source < text.len() {
+            text[destination] = text[source]
+        }
+        mut_index -= 1
+    }
+    if mut_cursor.to_u64() < text.len() {
+        text[mut_cursor.to_u64()] = character
+    }
+    mut_cursor += 1
+    VkInsertResult { cursor: mut_cursor, inserted: true }
+}
+
+// Selecting any key but shift clears shift; shift/caps/symbols toggle.
+pub fn vk_select_special_toggle(keycode: i16, shift_active: bool,
+                                caps_active: bool, symbols_active: bool)
+    -> (bool, bool, bool) {
+    let mut_shift = shift_active
+    let mut_caps = caps_active
+    let mut_symbols = symbols_active
+    if keycode == VK_SHIFT { mut_shift = !mut_shift }
+    else if keycode == VK_CAPS { mut_caps = !mut_caps }
+    else if keycode == VK_SYMBOLS { mut_symbols = !mut_symbols }
+    if keycode != VK_SHIFT { mut_shift = false }
+    (mut_shift, mut_caps, mut_symbols)
+}
+
+pub fn vk_click(x: i16, y: i16, active: bool) -> VkClickResult {
+    let none = vk_click_result_new()
+    if !active { return none }
+    if x >= VK_BACK_LEGEND_RECT[0] && x < VK_BACK_LEGEND_RECT[2] &&
+        y >= VK_BACK_LEGEND_RECT[1] && y < VK_BACK_LEGEND_RECT[3] {
+        let result = vk_click_result_new()
+        result.handled = true
+        result.hit = NUMBER_OF_VIRTUAL_KEYS.to_i32()
+        result.legend = true
+        result.key = VK_DONE
+        return result
+    }
+    if x >= VK_ENTER_LEGEND_RECT[0] && x < VK_ENTER_LEGEND_RECT[2] &&
+        y >= VK_ENTER_LEGEND_RECT[1] && y < VK_ENTER_LEGEND_RECT[3] {
+        let result = vk_click_result_new()
+        result.handled = true
+        result.hit = NUMBER_OF_VIRTUAL_KEYS.to_i32() + 1
+        result.legend = true
+        result.key = VK_LAYOUT[0][0]
+        result.row = 0
+        result.column = 0
+        return result
+    }
+    let mut_key: i32 = 0
+    while mut_key < NUMBER_OF_VIRTUAL_KEYS.to_i32() {
+        let rect = VK_KEYBOARD_RECT[mut_key.to_u64()]
+        if x >= rect[0] && x < rect[2] && y >= rect[1] && y < rect[3] {
+            let mut_row: i32 = 0
+            while mut_row < VK_ROW_COUNT {
+                let mut_column: i32 = 0
+                while mut_column < VK_COLUMN_COUNT {
+                    if VK_LAYOUT[mut_row.to_u64()][mut_column.to_u64()] ==
+                        mut_key.to_i16() {
+                        let result = vk_click_result_new()
+                        result.handled = true
+                        result.hit = mut_key
+                        result.legend = false
+                        result.row = mut_row.to_i16()
+                        result.column = mut_column.to_i16()
+                        result.key = mut_key.to_i16()
+                        return result
+                    }
+                    mut_column += 1
+                }
+                mut_row += 1
+            }
+            return none
+        }
+        mut_key += 1
+    }
+    none
+}
+
+pub fn vk_target_rectangle_count(maximum: i32) -> i32 {
+    let total = NUMBER_OF_VIRTUAL_KEYS.to_i32() + 2
+    if maximum < total { maximum } else { total }
+}
+
+pub fn vk_caption_index_valid(caption_index: i16) -> bool {
+    caption_index >= VK_FIRST_CAPTION_INDEX &&
+        caption_index < VK_NUMBER_OF_STRINGS
+}
+
+pub fn vk_fortune_for_time(now_ms: u32) -> (i32, i16) {
+    let mut_index = (now_ms % VK_NUMBER_OF_FORTUNES.to_u32()).to_i32()
+    if mut_index >= VK_NUMBER_OF_FORTUNES {
+        mut_index = VK_NUMBER_OF_FORTUNES - 1
+    }
+    (mut_index, VK_FIRST_FORTUNE_STRING_INDEX + mut_index.to_i16())
+}
+
+test "virtual keyboard layout and tab navigation" {
+    assert VK_LAYOUT.len() == 5
+    assert VK_KEYBOARD_RECT.len() == 44
+    assert vk_layout_key(0, 0) == VK_DONE
+    assert vk_layout_key(0, 1) == VK_1
+    assert vk_layout_key(4, 10) == VK_RIGHT
+    assert vk_layout_key(9, 0) == -1
+    let from_shift = vk_tab_move(1, 0, VK_EVENT_TAB_RIGHT)
+    assert VK_LAYOUT[from_shift.row.to_u64()][from_shift.column.to_u64()] ==
+        VK_A
+    let left_wrap = vk_tab_move(1, 1, VK_EVENT_TAB_LEFT)
+    assert VK_LAYOUT[left_wrap.row.to_u64()][left_wrap.column.to_u64()] ==
+        VK_SHIFT
+    let down = vk_tab_move(1, 1, VK_EVENT_TAB_DOWN)
+    assert VK_LAYOUT[down.row.to_u64()][down.column.to_u64()] == VK_K
+}
+
+test "virtual keyboard characters buffer and special keys" {
+    let chars = VkKeyCharacters {
+        normal: 97, shift: 65, caps: 65, symbols: 49, shift_caps: 65,
+        shift_symbols: 33, caps_symbols: 49,
+    }
+    assert vk_get_character(chars, false, false, false) == 97
+    assert vk_get_character(chars, true, false, false) == 65
+    assert vk_get_character(chars, false, true, false) == 65
+    assert vk_get_character(chars, false, false, true) == 49
+    assert vk_get_character(chars, true, true, false) == 65
+    assert vk_get_character(chars, true, false, true) == 33
+    assert vk_get_character(chars, false, true, true) == 49
+    let zero = vk_key_characters_default()
+    assert vk_get_character(zero, false, false, false) == 0x7f
+    assert vk_free_space_in_text_buffer(64, 0) == 62
+    assert vk_free_space_in_text_buffer(64, 30) == 2
+    let text: [u16; 16] = [97, 98, 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0]
+    let cursor = vk_backspace(mut text, 32, 3)
+    assert cursor == 2 && text[0] == 97 && text[1] == 98 && text[2] == 0
+    assert vk_backspace(mut text, 32, 0) == 0
+    let buffer: [u16; 8] = [97, 99, 0, 0, 0, 0, 0, 0]
+    let inserted = vk_insert_character(mut buffer, 16, 1, 98, false)
+    assert inserted.inserted && inserted.cursor == 2
+    assert buffer[0] == 97 && buffer[1] == 98 && buffer[2] == 99
+    let cleared = vk_insert_character(mut buffer, 16, 2, 120, true)
+    assert cleared.inserted && cleared.cursor == 1 &&
+        buffer[0] == 120 && buffer[1] == 0
+    let full: [u16; 4] = [97, 98, 99, 0]
+    let refused = vk_insert_character(mut full, 8, 3, 120, false)
+    assert !refused.inserted && refused.cursor == 3
+    let shift_on = vk_select_special_toggle(VK_SHIFT, false, false, false)
+    assert shift_on.0 && !shift_on.1
+    let after_a = vk_select_special_toggle(VK_A, true, false, true)
+    assert !after_a.0 && !after_a.1 && after_a.2
+    let caps = vk_select_special_toggle(VK_CAPS, false, false, false)
+    assert caps.1
+}
+
+test "virtual keyboard hit testing and fortunes" {
+    assert vk_target_rectangle_count(100) == 46
+    assert vk_target_rectangle_count(4) == 4
+    let inactive = vk_click(158, 208, false)
+    assert !inactive.handled && inactive.hit == -1
+    let first = vk_click(160, 210, true)
+    assert first.handled && !first.legend && first.hit == 0 &&
+        first.key == VK_1 && first.row == 0 && first.column == 1
+    let back = vk_click(420, 400, true)
+    assert back.handled && back.legend && back.hit == 44 &&
+        back.key == VK_DONE
+    let enter = vk_click(420, 500, true)
+    assert enter.handled && enter.legend && enter.hit == 45 &&
+        enter.key == VK_DONE
+    assert !vk_click(5, 5, true).handled
+    assert vk_caption_index_valid(8)
+    assert vk_caption_index_valid(10)
+    assert !vk_caption_index_valid(11)
+    let fortune = vk_fortune_for_time(12345)
+    assert fortune.0 == 5 && fortune.1 == 16
+    assert vk_fortune_for_time(9).0 == 9
+}

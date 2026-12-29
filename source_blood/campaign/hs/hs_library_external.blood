@@ -1,0 +1,969 @@
+namespace chupa.halo
+
+// Halo script external library bindings (port of
+// source/hs/hs_library_external.c and hs_library_external.h).
+// The pure selection, visibility, trigger-volume, object/name matching,
+// shield/permutation, sound-gain, creation/destruction, orientation and
+// teleport decisions are here. Object lists, scenario blocks, tag lookup and
+// engine side effects stay behind caller-supplied arrays and result structs.
+
+pub const HS_LIBRARY_NONE: i32 = -1
+
+// Result codes for the player teleport step.
+pub const HS_LIBRARY_TELEPORT_STEP_SKIP: i32 = 0
+pub const HS_LIBRARY_TELEPORT_STEP_ORIENT: i32 = 1
+pub const HS_LIBRARY_TELEPORT_STEP_COOP: i32 = 2
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryPrintPolicy {
+    console_show: bool,
+    shadowrun_log: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryObjectCreatePolicy {
+    warn_exists: bool,
+    create: bool,
+    console_count: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryObjectCreateAnewPolicy {
+    attempt: bool,
+    destroy_existing: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryObjectDestroyPolicy {
+    delete_object: bool,
+    player_error: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryShieldUpdate {
+    apply: bool,
+    value: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibrarySoundGain {
+    found: bool,
+    gain: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryTriggerVolumeResult {
+    inside: bool,
+    gather: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryOrientPolicy {
+    release_item: bool,
+    detach_from_parent: bool,
+    reset_object: bool,
+    unit_desired_vectors: bool,
+    player_teleport: bool,
+    player_local_facing: bool,
+    object_position: bool,
+    object_facing: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct HsLibraryTeleportStep {
+    kind: i32,
+    orient: bool,
+    use_arrive: bool,
+    arrived: bool,
+    arrived_count: i32,
+}
+
+fn hs_library_ascii_equal(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    let index: u64 = 0
+    while index < a.len() {
+        let mut_left = a.byte(index)
+        let mut_right = b.byte(index)
+        if mut_left >= 65 && mut_left <= 90 { mut_left += 32 }
+        if mut_right >= 65 && mut_right <= 90 { mut_right += 32 }
+        if mut_left != mut_right { return false }
+        index += 1
+    }
+    true
+}
+
+fn hs_library_name_contains(name: str, needle: str) -> bool {
+    if needle.len() == 0 { return true }
+    if needle.len() > name.len() { return false }
+    let mut_start: u64 = 0
+    while mut_start + needle.len() <= name.len() {
+        let mut_same = true
+        let mut_index: u64 = 0
+        while mut_index < needle.len() {
+            if name.byte(mut_start + mut_index) != needle.byte(mut_index) {
+                mut_same = false
+                break
+            }
+            mut_index += 1
+        }
+        if mut_same { return true }
+        mut_start += 1
+    }
+    false
+}
+
+pub fn hs_not(value: bool) -> bool {
+    !value
+}
+
+// hs_print: terminal chatter visibility and the Shadowrun log branch. The
+// developer_mode >= 4 fallback is Halo Custom Edition only.
+pub fn hs_print_policy(terminal_shows: bool, custom_edition: bool,
+                       developer_mode: i32,
+                       shadowrun_mode_active: bool) -> HsLibraryPrintPolicy {
+    let console_show = terminal_shows ||
+        (custom_edition && developer_mode >= 4)
+    HsLibraryPrintPolicy {
+        console_show: console_show,
+        shadowrun_log: shadowrun_mode_active,
+    }
+}
+
+// hs_players: object_list_new plus each local player's non-NONE unit.
+pub fn hs_players_units(player_unit_indices: [i32],
+                        mut out_units: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    let mut_at: u64 = 0
+    while mut_at < player_unit_indices.len() {
+        let unit_index = player_unit_indices[mut_at]
+        if unit_index != HS_LIBRARY_NONE &&
+            mut_count.to_u64() < out_units.len() {
+            out_units[mut_count.to_u64()] = unit_index
+            mut_count += 1
+        }
+        mut_at += 1
+    }
+    mut_count
+}
+
+// hs_trigger_volume_test_objects: result starts at `all`; the loop stops as
+// soon as one object disagrees.
+pub fn hs_trigger_volume_test_objects(inside: [bool], all: bool) -> bool {
+    let mut_result = all
+    let mut_at: u64 = 0
+    while mut_at < inside.len() {
+        if inside[mut_at] {
+            if !mut_result {
+                mut_result = true
+                break
+            }
+        } else if mut_result {
+            mut_result = false
+            break
+        }
+        mut_at += 1
+    }
+    mut_result
+}
+
+// hs_trigger_volume_test_objects_all: in network co-op a test of the players
+// passes for any player, and when waiting on the call the rest are gathered.
+pub fn hs_trigger_volume_test_objects_all(
+    inside: [bool], coop_any_player_will_do: bool,
+    waiting_on_call: bool) -> HsLibraryTriggerVolumeResult {
+    if !coop_any_player_will_do {
+        HsLibraryTriggerVolumeResult {
+            inside: hs_trigger_volume_test_objects(inside, true),
+            gather: false,
+        }
+    } else {
+        let any_inside = hs_trigger_volume_test_objects(inside, false)
+        HsLibraryTriggerVolumeResult {
+            inside: any_inside,
+            gather: any_inside && waiting_on_call,
+        }
+    }
+}
+
+pub fn hs_trigger_volume_test_objects_any(inside: [bool]) -> bool {
+    hs_trigger_volume_test_objects(inside, false)
+}
+
+pub fn hs_trigger_volume_debug_valid(trigger_volume_index: i32,
+                                     maximum_trigger_volumes: i32) -> bool {
+    trigger_volume_index >= 0 &&
+        trigger_volume_index < maximum_trigger_volumes
+}
+
+// hs_unit_can_see_object: the object must exist, then the adapter's
+// unit_can_see_point result decides.
+pub fn hs_unit_can_see_object(object_exists: bool,
+                              unit_can_see_point: bool) -> bool {
+    object_exists && unit_can_see_point
+}
+
+// hs_unit_can_see_flag: the reference treats cutscene flag index 0 as absent.
+pub fn hs_unit_can_see_flag(cutscene_flag_index: i32,
+                            unit_can_see_point: bool) -> bool {
+    cutscene_flag_index != 0 && unit_can_see_point
+}
+
+// hs_any_player_can_see: the network co-op surrogate iterates players and
+// tests those whose unit_index is not NONE.
+pub fn hs_any_player_can_see(player_unit_indices: [i32],
+                             player_can_see: [bool]) -> bool {
+    let mut_at: u64 = 0
+    while mut_at < player_unit_indices.len() {
+        if player_unit_indices[mut_at] != HS_LIBRARY_NONE &&
+            mut_at < player_can_see.len() && player_can_see[mut_at] {
+            return true
+        }
+        mut_at += 1
+    }
+    false
+}
+
+pub fn hs_objects_can_see_object(
+    object_exists: bool, any_player_will_do: bool, any_player_can_see: bool,
+    unit_exists: [bool], unit_can_see_object: [bool]) -> bool {
+    if object_exists && any_player_will_do {
+        return any_player_can_see
+    }
+    let mut_at: u64 = 0
+    while mut_at < unit_exists.len() {
+        if unit_exists[mut_at] &&
+            mut_at < unit_can_see_object.len() &&
+            hs_unit_can_see_object(
+                object_exists, unit_can_see_object[mut_at]) {
+            return true
+        }
+        mut_at += 1
+    }
+    false
+}
+
+pub fn hs_objects_can_see_flag(
+    cutscene_flag_index: i32, any_player_will_do: bool,
+    any_player_can_see: bool, unit_exists: [bool],
+    unit_can_see_flag: [bool]) -> bool {
+    if cutscene_flag_index == 0 {
+        return false
+    }
+    if any_player_will_do {
+        return any_player_can_see
+    }
+    let mut_at: u64 = 0
+    while mut_at < unit_exists.len() {
+        if unit_exists[mut_at] && mut_at < unit_can_see_flag.len() &&
+            hs_unit_can_see_flag(
+                cutscene_flag_index, unit_can_see_flag[mut_at]) {
+            return true
+        }
+        mut_at += 1
+    }
+    false
+}
+
+// object_is_or_contains_player: direct player unit, any descendant player
+// unit, any ancestor player unit, or an item marked as belonging to a player.
+pub fn hs_object_is_or_contains_player(
+    object_index: i32, parent_indices: [i32], first_child_indices: [i32],
+    next_object_indices: [i32], player_unit: [bool], is_item: [bool],
+    item_belongs_to_player: [bool]) -> bool {
+    let count = parent_indices.len()
+    if object_index < 0 || object_index.to_u64() >= count {
+        return false
+    }
+    let initial = object_index.to_u64()
+    if initial < player_unit.len() && player_unit[initial] {
+        return true
+    }
+    // Descendants: walk each child chain; a stack guards against cycles.
+    let mut_stack: [i32; 64] = [0; 64]
+    let mut_stack_len: i32 = 0
+    let mut_child: i32 = 0
+    if initial < first_child_indices.len() {
+        mut_child = first_child_indices[initial]
+    }
+    while mut_child != HS_LIBRARY_NONE && mut_child >= 0 &&
+        mut_child.to_u64() < count {
+        if mut_stack_len < 64 {
+            mut_stack[mut_stack_len.to_u64()] = mut_child
+            mut_stack_len += 1
+        }
+        let child_at = mut_child.to_u64()
+        if child_at >= next_object_indices.len() { break }
+        mut_child = next_object_indices[child_at]
+    }
+    let mut_visited: i32 = 0
+    while mut_stack_len > 0 && mut_visited < 64 {
+        mut_stack_len -= 1
+        mut_visited += 1
+        let index = mut_stack[mut_stack_len.to_u64()].to_u64()
+        if index < player_unit.len() && player_unit[index] {
+            return true
+        }
+        if index < first_child_indices.len() {
+            let mut_grandchild = first_child_indices[index]
+            let mut_descend: i32 = 0
+            while mut_grandchild != HS_LIBRARY_NONE && mut_grandchild >= 0 &&
+                mut_grandchild.to_u64() < count && mut_descend < 64 {
+                let grand_at = mut_grandchild.to_u64()
+                if grand_at < player_unit.len() && player_unit[grand_at] {
+                    return true
+                }
+                if mut_stack_len < 64 {
+                    mut_stack[mut_stack_len.to_u64()] = mut_grandchild
+                    mut_stack_len += 1
+                }
+                if grand_at >= next_object_indices.len() { break }
+                mut_grandchild = next_object_indices[grand_at]
+                mut_descend += 1
+            }
+        }
+    }
+    // Ancestors.
+    let mut_parent = parent_indices[initial]
+    let mut_steps: i32 = 0
+    while mut_parent != HS_LIBRARY_NONE && mut_parent >= 0 &&
+        mut_parent.to_u64() < count && mut_steps < 64 {
+        let parent_at = mut_parent.to_u64()
+        if parent_at < player_unit.len() && player_unit[parent_at] {
+            return true
+        }
+        mut_parent = parent_indices[parent_at]
+        mut_steps += 1
+    }
+    if initial < is_item.len() && is_item[initial] &&
+        initial < item_belongs_to_player.len() &&
+        item_belongs_to_player[initial] {
+        return true
+    }
+    false
+}
+
+// hs_object_create: an existing object warns; a missing one is created only
+// when the console quota allows it (the adapter counts it).
+pub fn hs_object_create_policy(object_name_index: i32, object_exists: bool,
+                               console_object_allowed: bool)
+    -> HsLibraryObjectCreatePolicy {
+    if object_name_index == HS_LIBRARY_NONE {
+        HsLibraryObjectCreatePolicy {
+            warn_exists: false, create: false, console_count: false,
+        }
+    } else if object_exists {
+        HsLibraryObjectCreatePolicy {
+            warn_exists: true, create: false, console_count: false,
+        }
+    } else if console_object_allowed {
+        HsLibraryObjectCreatePolicy {
+            warn_exists: false, create: true, console_count: true,
+        }
+    } else {
+        HsLibraryObjectCreatePolicy {
+            warn_exists: false, create: false, console_count: false,
+        }
+    }
+}
+
+// hs_object_create_anew: destroy an existing object, then create it again.
+pub fn hs_object_create_anew_policy(object_name_index: i32,
+                                    object_exists: bool)
+    -> HsLibraryObjectCreateAnewPolicy {
+    if object_name_index == HS_LIBRARY_NONE {
+        HsLibraryObjectCreateAnewPolicy {
+            attempt: false, destroy_existing: false,
+        }
+    } else {
+        HsLibraryObjectCreateAnewPolicy {
+            attempt: true, destroy_existing: object_exists,
+        }
+    }
+}
+
+// hs_object_destroy: a deleted object is none; a player (or something that
+// contains one) is refused with the player error.
+pub fn hs_object_destroy_policy(object_exists: bool,
+                                is_or_contains_player: bool)
+    -> HsLibraryObjectDestroyPolicy {
+    if !object_exists {
+        HsLibraryObjectDestroyPolicy {
+            delete_object: false, player_error: false,
+        }
+    } else if is_or_contains_player {
+        HsLibraryObjectDestroyPolicy {
+            delete_object: false, player_error: true,
+        }
+    } else {
+        HsLibraryObjectDestroyPolicy {
+            delete_object: true, player_error: false,
+        }
+    }
+}
+
+pub fn hs_object_destroy_by_name_policy(object_name_index: i32,
+                                        resolved_object_index: i32,
+                                        object_exists: bool,
+                                        is_or_contains_player: bool)
+    -> HsLibraryObjectDestroyPolicy {
+    if object_name_index == HS_LIBRARY_NONE ||
+        resolved_object_index == HS_LIBRARY_NONE {
+        HsLibraryObjectDestroyPolicy {
+            delete_object: false, player_error: false,
+        }
+    } else {
+        hs_object_destroy_policy(object_exists, is_or_contains_player)
+    }
+}
+
+pub fn hs_object_unseat_player_candidate(player_unit_index: i32,
+                                         ultimate_parent_index: i32) -> bool {
+    player_unit_index != HS_LIBRARY_NONE &&
+        ultimate_parent_index != player_unit_index
+}
+
+pub fn hs_object_destroy_all_candidate(parent_object_index: i32,
+                                       is_or_contains_player: bool) -> bool {
+    parent_object_index == HS_LIBRARY_NONE && !is_or_contains_player
+}
+
+// hs_object_iterate_names_containing: strstr(object_name->name, name_string).
+pub fn hs_object_iterate_names_containing(
+    name_string: str, object_names: [str], mut out_indices: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    let mut_at: u64 = 0
+    while mut_at < object_names.len() {
+        if hs_library_name_contains(object_names[mut_at], name_string) &&
+            mut_count.to_u64() < out_indices.len() {
+            out_indices[mut_count.to_u64()] = mut_at.to_i32()
+            mut_count += 1
+        }
+        mut_at += 1
+    }
+    mut_count
+}
+
+pub fn hs_object_name_contains(object_name: str, name_string: str) -> bool {
+    hs_library_name_contains(object_name, name_string)
+}
+
+// hs_library_object_list_get_element: advance element_index links from the first
+// element; a negative index returns the first element, an excess index NONE.
+pub fn hs_library_object_list_get_element(element_index: i32,
+                                  elements: [i32]) -> i32 {
+    if elements.len() == 0 {
+        return HS_LIBRARY_NONE
+    }
+    if element_index <= 0 {
+        return elements[0]
+    }
+    if element_index.to_u64() >= elements.len() {
+        return HS_LIBRARY_NONE
+    }
+    elements[element_index.to_u64()]
+}
+
+// hs_object_set_shield: clamp the normalized shield to [0, 1].
+pub fn hs_object_set_shield_vitality(shield_vitality: f32) -> f32 {
+    if shield_vitality < 0.0 {
+        0.0
+    } else if shield_vitality > 1.0 {
+        1.0
+    } else {
+        shield_vitality
+    }
+}
+
+pub fn hs_object_set_shield_value(maximum_shield_vitality: f32,
+                                  shield_vitality: f32) -> f32 {
+    maximum_shield_vitality *
+        hs_object_set_shield_vitality(shield_vitality)
+}
+
+pub fn hs_object_set_shield_policy(object_exists: bool,
+                                   maximum_shield_vitality: f32,
+                                   shield_vitality: f32)
+    -> HsLibraryShieldUpdate {
+    if object_exists {
+        HsLibraryShieldUpdate {
+            apply: true,
+            value: hs_object_set_shield_value(
+                maximum_shield_vitality, shield_vitality),
+        }
+    } else {
+        HsLibraryShieldUpdate { apply: false, value: 0.0 }
+    }
+}
+
+// hs_object_set_permutation: empty region keeps NONE; otherwise the model's
+// regions are searched case-insensitively, first match wins.
+pub fn hs_find_model_region(region_name: str, region_names: [str]) -> i32 {
+    if region_name.len() == 0 { return HS_LIBRARY_NONE }
+    let mut_at: u64 = 0
+    while mut_at < region_names.len() {
+        if hs_library_ascii_equal(region_name, region_names[mut_at]) {
+            return mut_at.to_i32()
+        }
+        mut_at += 1
+    }
+    HS_LIBRARY_NONE
+}
+
+pub fn hs_object_set_permutation_region(region_name: str, has_model: bool,
+                                        region_names: [str]) -> i32 {
+    if region_name.len() == 0 || !has_model {
+        HS_LIBRARY_NONE
+    } else {
+        hs_find_model_region(region_name, region_names)
+    }
+}
+
+pub fn hs_objects_predict_targets(
+    object_indices: [i32], object_exists: [bool],
+    mut out_indices: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    let mut_at: u64 = 0
+    while mut_at < object_indices.len() {
+        if mut_at < object_exists.len() && object_exists[mut_at] &&
+            mut_count.to_u64() < out_indices.len() {
+            out_indices[mut_count.to_u64()] = object_indices[mut_at]
+            mut_count += 1
+        }
+        mut_at += 1
+    }
+    mut_count
+}
+
+pub fn hs_damage_object_applies(object_index: i32,
+                                object_exists: bool) -> bool {
+    object_index != HS_LIBRARY_NONE && object_exists
+}
+
+pub fn hs_objects_delete_by_definition_matches(
+    object_definition_index: i32, target_definition_index: i32) -> bool {
+    object_definition_index == target_definition_index
+}
+
+pub fn hs_effect_new_from_object_marker_applies(
+    effect_definition_index: i32, object_exists: bool,
+    marker_found: bool) -> bool {
+    effect_definition_index != HS_LIBRARY_NONE &&
+        object_exists && marker_found
+}
+
+pub fn hs_cutscene_flag_index_valid(cutscene_flag_index: i32,
+                                    cutscene_flag_count: i32) -> bool {
+    cutscene_flag_index >= 0 && cutscene_flag_index < cutscene_flag_count
+}
+
+// hs_sound_get_gain_reference / hs_sound_get_gain / hs_sound_set_gain.
+pub fn hs_sound_get_gain_resolve(
+    sound_loaded: bool, sound_gain: f32, looping_sound_loaded: bool,
+    looping_track_count: i32, first_track_gain: f32) -> HsLibrarySoundGain {
+    if sound_loaded {
+        HsLibrarySoundGain { found: true, gain: sound_gain }
+    } else if looping_sound_loaded && looping_track_count > 0 {
+        HsLibrarySoundGain { found: true, gain: first_track_gain }
+    } else {
+        HsLibrarySoundGain { found: false, gain: 0.0 }
+    }
+}
+
+pub fn hs_sound_get_gain(sound_loaded: bool, sound_gain: f32,
+                         looping_sound_loaded: bool, looping_track_count: i32,
+                         first_track_gain: f32) -> f32 {
+    let resolved = hs_sound_get_gain_resolve(
+        sound_loaded, sound_gain, looping_sound_loaded,
+        looping_track_count, first_track_gain)
+    if resolved.found { resolved.gain } else { 0.0 }
+}
+
+pub fn hs_sound_set_gain(sound_loaded: bool, sound_gain: f32,
+                         looping_sound_loaded: bool, looping_track_count: i32,
+                         first_track_gain: f32, new_gain: f32)
+    -> HsLibrarySoundGain {
+    let resolved = hs_sound_get_gain_resolve(
+        sound_loaded, sound_gain, looping_sound_loaded,
+        looping_track_count, first_track_gain)
+    if resolved.found {
+        HsLibrarySoundGain { found: true, gain: new_gain }
+    } else {
+        HsLibrarySoundGain { found: false, gain: 0.0 }
+    }
+}
+
+// hs_object_orient effect selection from object existence, parent, unit and
+// player classification and the set_position/set_facing flags.
+pub fn hs_object_orient_policy(
+    object_exists: bool, has_parent: bool, is_unit: bool, is_player: bool,
+    set_position: bool, set_facing: bool) -> HsLibraryOrientPolicy {
+    if !object_exists {
+        return HsLibraryOrientPolicy {
+            release_item: false, detach_from_parent: false,
+            reset_object: false, unit_desired_vectors: false,
+            player_teleport: false, player_local_facing: false,
+            object_position: false, object_facing: false,
+        }
+    }
+    HsLibraryOrientPolicy {
+        release_item: set_position && is_unit,
+        detach_from_parent: set_position && has_parent,
+        reset_object: true,
+        unit_desired_vectors: is_unit && set_facing,
+        player_teleport: is_player && set_position,
+        player_local_facing: is_player && set_facing,
+        object_position: set_position && !is_player,
+        object_facing: set_facing && !is_player,
+    }
+}
+
+// hs_effect_new: a cutscene-flag effect fires from the flag with a
+// zero-pitch facing; the host creates the effect.
+pub fn hs_library_effect_new_at_flag_applies(cutscene_flag_index: i32,
+                                             cutscene_flag_count: i32) -> bool {
+    cutscene_flag_index >= 0 && cutscene_flag_index < cutscene_flag_count
+}
+
+// hs_damage_new: area damage at a cutscene flag; hs_damage_object: a damage
+// instance at a live object's origin.
+pub fn hs_library_damage_new_at_flag_applies(cutscene_flag_index: i32,
+                                             cutscene_flag_count: i32) -> bool {
+    hs_library_effect_new_at_flag_applies(cutscene_flag_index, cutscene_flag_count)
+}
+pub fn hs_library_damage_object_applies(object_exists: bool) -> bool {
+    object_exists
+}
+
+// hs_objects_predict / hs_objects_delete_by_definition definitions.
+pub fn hs_library_objects_delete_by_definition_matches(
+    object_definition_index: i32, target_definition_index: i32) -> bool {
+    object_definition_index == target_definition_index
+}
+
+// hs_object_set_scale: scale is clamped to positive range by caller.
+pub fn hs_library_object_scale_clamp(scale: f32) -> f32 {
+    if scale < 0.0 { 0.0 }
+    else if scale > 20.0 { 20.0 }
+    else { scale }
+}
+
+// hs_object_teleport / hs_object_set_facing action gates.
+pub fn hs_object_teleport_applies(object_index: i32) -> bool {
+    object_index != HS_LIBRARY_NONE
+}
+
+pub fn hs_object_set_facing_applies(object_exists: bool) -> bool {
+    object_exists
+}
+
+// hs_teleport_players_not_in_trigger_volume: per-player decision for the
+// normal and host-with-flag co-op path. The caller resolves unit_near and
+// coop_scripts_arrive_at.
+pub fn hs_teleport_players_not_in_trigger_volume_step(
+    unit_index: i32, inside_trigger_volume: bool, coop: bool,
+    host_flag_available: bool, unit_near_and_same_bsp: bool,
+    arrive_can_reach: bool, arrived_count: i32, arrived_capacity: i32)
+    -> HsLibraryTeleportStep {
+    if unit_index == HS_LIBRARY_NONE || inside_trigger_volume {
+        return HsLibraryTeleportStep {
+            kind: HS_LIBRARY_TELEPORT_STEP_SKIP, orient: false,
+            use_arrive: false, arrived: false,
+            arrived_count: arrived_count,
+        }
+    }
+    if coop && !host_flag_available {
+        return HsLibraryTeleportStep {
+            kind: HS_LIBRARY_TELEPORT_STEP_SKIP, orient: false,
+            use_arrive: false, arrived: false,
+            arrived_count: arrived_count,
+        }
+    }
+    if !host_flag_available {
+        return HsLibraryTeleportStep {
+            kind: HS_LIBRARY_TELEPORT_STEP_ORIENT, orient: true,
+            use_arrive: false, arrived: false,
+            arrived_count: arrived_count,
+        }
+    }
+    let mut_here = unit_near_and_same_bsp
+    let mut_use_arrive = false
+    if !mut_here {
+        mut_use_arrive = true
+        mut_here = arrive_can_reach
+    }
+    let mut_arrived = false
+    let mut_count = arrived_count
+    if mut_here && mut_count < arrived_capacity {
+        mut_arrived = true
+        mut_count += 1
+    }
+    HsLibraryTeleportStep {
+        kind: HS_LIBRARY_TELEPORT_STEP_COOP,
+        orient: arrived_count == 0,
+        use_arrive: mut_use_arrive,
+        arrived: mut_arrived,
+        arrived_count: mut_count,
+    }
+}
+
+test "hs library effects damage and scale helpers" {
+    assert hs_library_effect_new_at_flag_applies(0, 4)
+    assert hs_library_effect_new_at_flag_applies(3, 4)
+    assert !hs_library_effect_new_at_flag_applies(4, 4)
+    assert !hs_library_effect_new_at_flag_applies(-1, 4)
+    assert hs_library_damage_new_at_flag_applies(1, 4)
+    assert !hs_library_damage_new_at_flag_applies(4, 4)
+    assert hs_library_damage_object_applies(true)
+    assert !hs_library_damage_object_applies(false)
+    assert hs_library_objects_delete_by_definition_matches(7, 7)
+    assert !hs_library_objects_delete_by_definition_matches(7, 8)
+    assert hs_library_object_scale_clamp(-1.0) == 0.0
+    assert hs_library_object_scale_clamp(1.5) == 1.5
+    assert hs_library_object_scale_clamp(25.0) == 20.0
+}
+
+test "hs library print players and trigger volumes" {
+    assert hs_not(false)
+    assert !hs_not(true)
+    let policy = hs_print_policy(true, false, 0, false)
+    assert policy.console_show && !policy.shadowrun_log
+    let dev = hs_print_policy(false, true, 4, true)
+    assert dev.console_show && dev.shadowrun_log
+    assert !hs_print_policy(false, false, 4, false).console_show
+    assert !hs_print_policy(false, true, 3, false).console_show
+    let players: [i32; 4] = [10, -1, 11, -1]
+    let out: [i32; 4] = [0; 4]
+    let count = hs_players_units(players, mut out)
+    assert count == 2 && out[0] == 10 && out[1] == 11
+    let small: [i32; 1] = [0]
+    assert hs_players_units(players, mut small) == 1 && small[0] == 10
+    let mixed: [bool; 4] = [true, false, true, false]
+    assert !hs_trigger_volume_test_objects(mixed, true)
+    assert hs_trigger_volume_test_objects(mixed, false)
+    let all_in: [bool; 3] = [true, true, true]
+    let none_in: [bool; 3] = [false, false, false]
+    assert hs_trigger_volume_test_objects(all_in, true)
+    assert !hs_trigger_volume_test_objects(none_in, true)
+    let only_out: [bool; 1] = [false]
+    assert !hs_trigger_volume_test_objects(only_out, true)
+    assert !hs_trigger_volume_test_objects(only_out, false)
+    let all_result = hs_trigger_volume_test_objects_all(mixed, false, false)
+    assert !all_result.inside && !all_result.gather
+    let any_cold = hs_trigger_volume_test_objects_all(mixed, true, false)
+    assert any_cold.inside && !any_cold.gather
+    let any_waiting = hs_trigger_volume_test_objects_all(mixed, true, true)
+    assert any_waiting.inside && any_waiting.gather
+    assert hs_trigger_volume_test_objects_any(mixed)
+    assert !hs_trigger_volume_test_objects_any(none_in)
+    assert hs_trigger_volume_debug_valid(0, 158)
+    assert hs_trigger_volume_debug_valid(157, 158)
+    assert !hs_trigger_volume_debug_valid(158, 158)
+    assert !hs_trigger_volume_debug_valid(-1, 158)
+}
+
+test "hs library visibility and object containment" {
+    assert hs_unit_can_see_object(true, true)
+    assert !hs_unit_can_see_object(false, true)
+    assert !hs_unit_can_see_object(true, false)
+    assert hs_unit_can_see_flag(1, true)
+    assert !hs_unit_can_see_flag(0, true)
+    assert !hs_unit_can_see_flag(1, false)
+    let units: [i32; 3] = [-1, 7, 8]
+    let sees: [bool; 3] = [true, false, true]
+    assert hs_any_player_can_see(units, sees)
+    let no_units: [i32; 2] = [-1, -1]
+    assert !hs_any_player_can_see(no_units, sees)
+    let unit_exists: [bool; 3] = [true, true, false]
+    let unit_sees: [bool; 3] = [false, true, true]
+    assert hs_objects_can_see_object(
+        true, false, false, unit_exists, unit_sees)
+    assert !hs_objects_can_see_object(
+        false, false, false, unit_exists, unit_sees)
+    assert hs_objects_can_see_object(
+        true, true, true, unit_exists, unit_sees)
+    assert !hs_objects_can_see_object(
+        false, true, true, unit_exists, unit_sees)
+    assert hs_objects_can_see_flag(
+        1, false, false, unit_exists, unit_sees)
+    assert !hs_objects_can_see_flag(
+        0, true, true, unit_exists, unit_sees)
+    assert hs_objects_can_see_flag(
+        1, true, true, unit_exists, unit_sees)
+    // Tree: root 0 -> child 1 -> sibling 2; 3 is parent of 0.
+    // player_units[2] is true.
+    let parents: [i32; 4] = [3, 0, 0, -1]
+    let first_children: [i32; 4] = [1, -1, -1, -1]
+    let next_objects: [i32; 4] = [-1, 2, -1, -1]
+    let player_units: [bool; 4] = [false, false, true, false]
+    let is_items: [bool; 4] = [false, false, false, true]
+    let belongs: [bool; 4] = [false, false, false, true]
+    assert hs_object_is_or_contains_player(
+        0, parents, first_children, next_objects, player_units,
+        is_items, belongs)
+    assert !hs_object_is_or_contains_player(
+        1, parents, first_children, next_objects, player_units,
+        is_items, belongs)
+    assert hs_object_is_or_contains_player(
+        2, parents, first_children, next_objects, player_units,
+        is_items, belongs)
+    // Object 3 is an item belonging to a player (children/parents are not).
+    assert hs_object_is_or_contains_player(
+        3, parents, first_children, next_objects,
+        [false, false, false, false], is_items, belongs)
+    // An ancestor that is a player unit is detected.
+    let ancestor_players: [bool; 4] = [false, false, false, true]
+    assert hs_object_is_or_contains_player(
+        0, parents, first_children, next_objects,
+        ancestor_players, is_items, belongs)
+    assert !hs_object_is_or_contains_player(
+        -1, parents, first_children, next_objects, player_units,
+        is_items, belongs)
+    assert !hs_object_is_or_contains_player(
+        9, parents, first_children, next_objects, player_units,
+        is_items, belongs)
+}
+
+test "hs library object create destroy and listing" {
+    let missing = hs_object_create_policy(-1, false, true)
+    assert !missing.warn_exists && !missing.create && !missing.console_count
+    let existing = hs_object_create_policy(3, true, true)
+    assert existing.warn_exists && !existing.create
+    let create = hs_object_create_policy(3, false, true)
+    assert !create.warn_exists && create.create && create.console_count
+    let denied = hs_object_create_policy(3, false, false)
+    assert !denied.create && !denied.warn_exists
+    let anew_existing = hs_object_create_anew_policy(3, true)
+    assert anew_existing.attempt && anew_existing.destroy_existing
+    let anew_missing = hs_object_create_anew_policy(3, false)
+    assert anew_missing.attempt && !anew_missing.destroy_existing
+    assert !hs_object_create_anew_policy(-1, true).attempt
+    let destroyed = hs_object_destroy_policy(true, false)
+    assert destroyed.delete_object && !destroyed.player_error
+    let refused = hs_object_destroy_policy(true, true)
+    assert !refused.delete_object && refused.player_error
+    let absent = hs_object_destroy_policy(false, true)
+    assert !absent.delete_object && !absent.player_error
+    assert hs_object_destroy_by_name_policy(
+        2, 9, true, false).delete_object
+    assert !hs_object_destroy_by_name_policy(
+        2, -1, true, false).delete_object
+    assert hs_object_unseat_player_candidate(4, 0)
+    assert !hs_object_unseat_player_candidate(4, 4)
+    assert !hs_object_unseat_player_candidate(-1, 0)
+    assert hs_object_destroy_all_candidate(-1, false)
+    assert !hs_object_destroy_all_candidate(-1, true)
+    assert !hs_object_destroy_all_candidate(0, false)
+    let names: [str; 4] = [
+        "banshee_1", "banshee_2", "warthog", "BANSHEE_3",
+    ]
+    let matches: [i32; 4] = [0; 4]
+    let count = hs_object_iterate_names_containing(
+        "banshee", names, mut matches)
+    assert count == 2 && matches[0] == 0 && matches[1] == 1
+    assert hs_object_name_contains("BANSHEE_3", "SHEE")
+    assert !hs_object_name_contains("BANSHEE_3", "banshee")
+    let all_matches: [i32; 4] = [0; 4]
+    assert hs_object_iterate_names_containing("", names, mut all_matches) == 4
+    let list: [i32; 3] = [10, 20, 30]
+    assert hs_library_object_list_get_element(0, list) == 10
+    assert hs_library_object_list_get_element(-2, list) == 10
+    assert hs_library_object_list_get_element(1, list) == 20
+    assert hs_library_object_list_get_element(2, list) == 30
+    assert hs_library_object_list_get_element(3, list) == -1
+    let single: [i32; 1] = [7]
+    assert hs_library_object_list_get_element(0, single) == 7
+    assert hs_library_object_list_get_element(1, single) == -1
+}
+
+test "hs library shield permutation sound and orientation" {
+    assert hs_object_set_shield_vitality(0.5) == 0.5
+    assert hs_object_set_shield_vitality(-0.5) == 0.0
+    assert hs_object_set_shield_vitality(1.5) == 1.0
+    assert hs_object_set_shield_value(200.0, 0.5) == 100.0
+    let applied = hs_object_set_shield_policy(true, 200.0, 0.25)
+    assert applied.apply && applied.value == 50.0
+    assert !hs_object_set_shield_policy(false, 200.0, 0.25).apply
+    let regions: [str; 3] = ["body", "Handle", "turret"]
+    assert hs_find_model_region("handle", regions) == 1
+    assert hs_find_model_region("HANDLE", regions) == 1
+    assert hs_find_model_region("", regions) == -1
+    assert hs_find_model_region("wing", regions) == -1
+    assert hs_object_set_permutation_region("body", true, regions) == 0
+    assert hs_object_set_permutation_region("body", false, regions) == -1
+    assert hs_object_set_permutation_region("", true, regions) == -1
+    assert hs_objects_delete_by_definition_matches(3, 3)
+    assert !hs_objects_delete_by_definition_matches(3, 4)
+    let predict_ids: [i32; 3] = [10, 11, 12]
+    let predict_exists: [bool; 3] = [true, false, true]
+    let predicted: [i32; 3] = [0; 3]
+    let predict_count = hs_objects_predict_targets(
+        predict_ids, predict_exists, mut predicted)
+    assert predict_count == 2 && predicted[0] == 10 && predicted[1] == 12
+    assert hs_damage_object_applies(4, true)
+    assert !hs_damage_object_applies(-1, true)
+    assert !hs_damage_object_applies(4, false)
+    assert hs_effect_new_from_object_marker_applies(2, true, true)
+    assert !hs_effect_new_from_object_marker_applies(-1, true, true)
+    assert !hs_effect_new_from_object_marker_applies(2, false, true)
+    assert hs_cutscene_flag_index_valid(0, 10)
+    assert hs_cutscene_flag_index_valid(9, 10)
+    assert !hs_cutscene_flag_index_valid(10, 10)
+    assert !hs_cutscene_flag_index_valid(-1, 10)
+    let sound = hs_sound_get_gain_resolve(true, 0.75, false, 0, 0.2)
+    assert sound.found && sound.gain == 0.75
+    let looping = hs_sound_get_gain_resolve(false, 0.75, true, 2, 0.2)
+    assert looping.found && looping.gain == 0.2
+    let no_tracks = hs_sound_get_gain_resolve(false, 0.75, true, 0, 0.2)
+    assert !no_tracks.found
+    assert hs_sound_get_gain(true, 0.75, false, 0, 0.2) == 0.75
+    assert hs_sound_get_gain(false, 0.75, false, 0, 0.2) == 0.0
+    let set = hs_sound_set_gain(true, 0.75, false, 0, 0.2, 0.5)
+    assert set.found && set.gain == 0.5
+    assert !hs_sound_set_gain(false, 0.75, false, 0, 0.2, 0.5).found
+    let orient = hs_object_orient_policy(
+        true, true, true, true, true, true)
+    assert orient.release_item && orient.detach_from_parent
+    assert orient.reset_object && orient.unit_desired_vectors
+    assert orient.player_teleport && orient.player_local_facing
+    assert !orient.object_position && !orient.object_facing
+    let non_player = hs_object_orient_policy(
+        true, false, true, false, true, true)
+    assert !non_player.player_teleport && !non_player.detach_from_parent
+    assert non_player.object_position && non_player.object_facing
+    let non_unit = hs_object_orient_policy(
+        true, false, false, false, true, true)
+    assert !non_unit.release_item && !non_unit.unit_desired_vectors
+    let missing_orient = hs_object_orient_policy(
+        false, true, true, true, true, true)
+    assert !missing_orient.reset_object && !missing_orient.release_item
+    assert hs_object_teleport_applies(3)
+    assert !hs_object_teleport_applies(-1)
+    assert hs_object_set_facing_applies(true)
+    assert !hs_object_set_facing_applies(false)
+    let skipped = hs_teleport_players_not_in_trigger_volume_step(
+        3, true, false, false, false, false, 0, 4)
+    assert skipped.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
+    let none = hs_teleport_players_not_in_trigger_volume_step(
+        -1, false, false, false, false, false, 0, 4)
+    assert none.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
+    let normal = hs_teleport_players_not_in_trigger_volume_step(
+        3, false, false, false, false, false, 0, 4)
+    assert normal.kind == HS_LIBRARY_TELEPORT_STEP_ORIENT &&
+        normal.orient && !normal.arrived
+    let coop_client = hs_teleport_players_not_in_trigger_volume_step(
+        3, false, true, false, true, false, 0, 4)
+    assert coop_client.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
+    let first = hs_teleport_players_not_in_trigger_volume_step(
+        3, false, true, true, true, false, 0, 4)
+    assert first.kind == HS_LIBRARY_TELEPORT_STEP_COOP
+    assert first.orient && first.arrived && !first.use_arrive
+    assert first.arrived_count == 1
+    let second = hs_teleport_players_not_in_trigger_volume_step(
+        4, false, true, true, false, true, 1, 4)
+    assert second.kind == HS_LIBRARY_TELEPORT_STEP_COOP
+    assert !second.orient && second.use_arrive && second.arrived
+    assert second.arrived_count == 2
+    let full = hs_teleport_players_not_in_trigger_volume_step(
+        5, false, true, true, true, false, 4, 4)
+    assert !full.orient && !full.arrived && full.arrived_count == 4
+}

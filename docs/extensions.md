@@ -8,7 +8,7 @@ not need to name individual features.
 
 ## Selecting a feature
 
-Each module has a directory under `games/halo/features/` and a `feature.json`
+Each module has a directory under `source/features/` and a `feature.json`
 manifest. `configure.py` discovers manifests and offers `--<name>` and
 `--no-<name>` switches. A selected module can provide:
 

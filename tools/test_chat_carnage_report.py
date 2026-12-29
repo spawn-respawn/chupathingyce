@@ -1,8 +1,8 @@
 """Text chat at the carnage report.
 
 - The lines are drawn over the report, which covers the HUD's: below its
-  rule and left of its prompt (games/halo/ui/native/chat.c, chat_draw_report,
-  called from games/halo/render/render.c after the report: it is drawn in the
+  rule and left of its prompt (port/linux/game/chat.c, chat_draw_report,
+  called from source/render/render.c after the report: it is drawn in the
   window past the players', over their views).
 - The chat's keys work at the report, whose keys are otherwise the menus'
   (port/linux/src/xinput_sdl.c).

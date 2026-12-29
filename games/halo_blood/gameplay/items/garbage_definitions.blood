@@ -1,4 +1,0 @@
-namespace chupa.halo
-
-// games/halo/gameplay/items/garbage_definitions.c and garbage_definitions.h
-// have no symbols; this module is intentionally empty.

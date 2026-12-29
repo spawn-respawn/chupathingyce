@@ -1,0 +1,192 @@
+namespace chupa.halo
+
+// Dedicated-server conduct rules (port of
+// port/linux/game/conduct_rules.c and conduct_rules.h):
+// betrayal escalation, AFK escalation, input-change detection and the
+// day-long automatic-kick history. Host logging/bans stay boundary actions.
+
+pub const CONDUCT_NONE: i32 = 0
+pub const CONDUCT_WARN: i32 = 1
+pub const CONDUCT_KICK: i32 = 2
+
+pub const CONDUCT_MAXIMUM_BETRAYALS: i32 = 100
+pub const CONDUCT_MAXIMUM_TEAM_HITS: i32 = 1000
+pub const CONDUCT_MAXIMUM_AFK_MINUTES: i32 = 120
+pub const CONDUCT_REPEAT_SECONDS: i64 = 24 * 60 * 60
+pub const CONDUCT_BAN_SECONDS: i64 = 30 * 60
+pub const CONDUCT_AFK_WARNING_MILLISECONDS: u32 = 30 * 1000
+pub const CONDUCT_HISTORY_SIZE: i32 = 256
+pub const CONDUCT_KEY_SIZE: i32 = 80
+
+pub const CONDUCT_TURN_EPSILON: f32 = 0.0005
+pub const CONDUCT_STICK_EPSILON: f32 = 0.1
+pub const CONDUCT_TRIGGER_EPSILON: f32 = 0.01
+
+@repr(C) @derive(Copy)
+pub struct ConductInput {
+    control_flags: u32,
+    yaw: f32,
+    pitch: f32,
+    throttle_i: f32,
+    throttle_j: f32,
+    primary_trigger: f32,
+    weapon_index: i16,
+    grenade_index: i16,
+    zoom_level: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ConductKickHistory {
+    times: [i64; 256],
+    key_hashes: [u64; 256],
+}
+
+pub fn conduct_kick_history_new() -> ConductKickHistory {
+    ConductKickHistory { times: [0; 256], key_hashes: [0; 256] }
+}
+
+pub fn conduct_betrayal_action(limit: i32, previous: i32, now: i32) -> i32 {
+    if limit <= 0 || now <= previous { return CONDUCT_NONE }
+    if now >= limit && previous < limit { return CONDUCT_KICK }
+    if limit > 1 && now >= limit - 1 && previous < limit - 1 {
+        return CONDUCT_WARN
+    }
+    CONDUCT_NONE
+}
+
+fn conduct_key_hash(key: [u8]) -> u64 {
+    let mut_hash: u64 = 14695981039346656037
+    let mut_index: u64 = 0
+    while mut_index < key.len() && key[mut_index] != 0 {
+        mut_hash = (mut_hash ^ key[mut_index].to_u64()).wrapping_mul(
+            1099511628211)
+        mut_index += 1
+    }
+    mut_hash
+}
+
+// conduct_note_automatic_kick: remembers the key at now (unix seconds);
+// returns true when the same key was kicked within the last day.
+pub fn conduct_note_automatic_kick(mut history: ConductKickHistory,
+                                   key: [u8], now: i64) -> bool {
+    let mut_repeat = false
+    let mut_free_index: i32 = -1
+    let mut_oldest_index: i32 = 0
+    let key_hash = conduct_key_hash(key)
+    let mut_index: i32 = 0
+    while mut_index < CONDUCT_HISTORY_SIZE {
+        let at = mut_index.to_u64()
+        let mut_time = history.times[at]
+        if mut_time != 0 && (now - mut_time >= CONDUCT_REPEAT_SECONDS ||
+            mut_time > now) {
+            history.times[at] = 0
+            history.key_hashes[at] = 0
+            mut_time = 0
+        }
+        if mut_time == 0 {
+            if mut_free_index < 0 { mut_free_index = mut_index }
+            mut_index += 1
+            continue
+        }
+        if key_hash != 0 && history.key_hashes[at] == key_hash {
+            mut_repeat = true
+        }
+        let oldest_at = mut_oldest_index.to_u64()
+        if history.times[at] < history.times[oldest_at] ||
+            history.times[oldest_at] == 0 {
+            mut_oldest_index = mut_index
+        }
+        mut_index += 1
+    }
+    if key_hash == 0 { return false }
+    let slot = if mut_free_index >= 0 {
+        mut_free_index
+    } else { mut_oldest_index }
+    history.key_hashes[slot.to_u64()] = key_hash
+    history.times[slot.to_u64()] = now
+    mut_repeat
+}
+
+pub fn conduct_input_active(previous: ConductInput, now: ConductInput,
+                            has_previous: bool) -> bool {
+    if std.f32.abs(now.throttle_i) > CONDUCT_STICK_EPSILON ||
+        std.f32.abs(now.throttle_j) > CONDUCT_STICK_EPSILON {
+        return true
+    }
+    if !has_previous { return false }
+    if now.control_flags != previous.control_flags ||
+        now.weapon_index != previous.weapon_index ||
+        now.grenade_index != previous.grenade_index ||
+        now.zoom_level != previous.zoom_level {
+        return true
+    }
+    if std.f32.abs(now.primary_trigger - previous.primary_trigger) >
+        CONDUCT_TRIGGER_EPSILON {
+        return true
+    }
+    if std.f32.abs(now.yaw - previous.yaw) > CONDUCT_TURN_EPSILON ||
+        std.f32.abs(now.pitch - previous.pitch) > CONDUCT_TURN_EPSILON {
+        return true
+    }
+    false
+}
+
+pub fn conduct_afk_action(minutes: i32, idle_milliseconds: u32) -> i32 {
+    if minutes <= 0 { return CONDUCT_NONE }
+    let mut_minutes = minutes
+    if mut_minutes > CONDUCT_MAXIMUM_AFK_MINUTES {
+        mut_minutes = CONDUCT_MAXIMUM_AFK_MINUTES
+    }
+    let limit = mut_minutes.to_u32() * 60 * 1000
+    if idle_milliseconds >= limit { return CONDUCT_KICK }
+    if limit > CONDUCT_AFK_WARNING_MILLISECONDS &&
+        idle_milliseconds >= limit - CONDUCT_AFK_WARNING_MILLISECONDS {
+        return CONDUCT_WARN
+    }
+    CONDUCT_NONE
+}
+
+test "conduct betrayal and afk escalation" {
+    assert conduct_betrayal_action(0, 0, 5) == CONDUCT_NONE
+    assert conduct_betrayal_action(3, 1, 2) == CONDUCT_WARN
+    assert conduct_betrayal_action(3, 2, 3) == CONDUCT_KICK
+    assert conduct_betrayal_action(3, 3, 4) == CONDUCT_NONE
+    assert conduct_betrayal_action(1, 0, 1) == CONDUCT_KICK
+    assert conduct_betrayal_action(1, 1, 2) == CONDUCT_NONE
+    assert conduct_afk_action(0, 999999) == CONDUCT_NONE
+    assert conduct_afk_action(1, 30000) == CONDUCT_WARN
+    assert conduct_afk_action(1, 59999) == CONDUCT_WARN
+    assert conduct_afk_action(1, 60000) == CONDUCT_KICK
+    assert conduct_afk_action(60, 60000) == CONDUCT_NONE
+    assert conduct_afk_action(500, 120 * 60 * 1000) == CONDUCT_KICK
+}
+
+test "conduct input activity and kick history" {
+    let base = ConductInput {
+        control_flags: 1, yaw: 0.0, pitch: 0.0, throttle_i: 0.0,
+        throttle_j: 0.0, primary_trigger: 0.0, weapon_index: 0,
+        grenade_index: 0, zoom_level: 0,
+    }
+    assert !conduct_input_active(base, base, true)
+    let moved = base
+    moved.throttle_i = 0.2
+    assert conduct_input_active(base, moved, true)
+    let turned = base
+    turned.yaw = 0.01
+    assert conduct_input_active(base, turned, true)
+    let switched = base
+    switched.weapon_index = 1
+    assert conduct_input_active(base, switched, true)
+    let trigger = base
+    trigger.primary_trigger = 0.05
+    assert conduct_input_active(base, trigger, true)
+    assert !conduct_input_active(base, base, false)
+    let history = conduct_kick_history_new()
+    let key: [u8; 6] = [107, 58, 49, 50, 51, 0]
+    assert !conduct_note_automatic_kick(mut history, key, 100)
+    assert conduct_note_automatic_kick(mut history, key, 200)
+    assert !conduct_note_automatic_kick(mut history, key, 100000)
+    assert !conduct_note_automatic_kick(mut history, key,
+        100000 + CONDUCT_REPEAT_SECONDS)
+    assert !conduct_note_automatic_kick(mut history, [], 100)
+}

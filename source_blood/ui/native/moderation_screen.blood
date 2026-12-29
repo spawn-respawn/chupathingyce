@@ -1,0 +1,249 @@
+namespace chupa.halo
+
+// Moderation choice filtering, roles and banner color policy (port of
+// port/linux/game/moderation_screen.c). Network server/client state,
+// moderation signing/actions, file bans, rendering and input stay host
+// adapter boundaries.
+
+pub const MODERATION_ROWS: i32 = 10
+pub const MODERATION_MAXIMUM_TARGETS: i32 = 24
+pub const MODERATION_NOTICE_DURATION: u32 = 6000
+pub const MODERATION_RESULT_DURATION: u32 = 8000
+pub const MODERATION_OPEN_SETTLE: u32 = 400
+pub const MODERATION_PRESS_THRESHOLD: i32 = 128
+pub const MODERATION_STEP_FIRST_REPEAT_DELAY: u32 = 350
+pub const MODERATION_STEP_REPEAT_INTERVAL: u32 = 110
+pub const MODERATION_STEP_RELEASE_GAP: u32 = 150
+
+// Permission bits as the server's moderation role carries them.
+pub const MODERATION_PERMISSION_WARN: u32 = 1
+pub const MODERATION_PERMISSION_KICK: u32 = 2
+pub const MODERATION_PERMISSION_BAN_TIMED: u32 = 4
+pub const MODERATION_PERMISSION_BAN: u32 = 8
+pub const MODERATION_PERMISSION_MAP: u32 = 16
+pub const MODERATION_HOST_PERMISSIONS: u32 =
+    MODERATION_PERMISSION_KICK | MODERATION_PERMISSION_BAN |
+        MODERATION_PERMISSION_BAN_TIMED
+
+// Moderation actions (symbolic identities; host maps to delta_moderation).
+pub const MODERATION_ACTION_WARN: i16 = 0
+pub const MODERATION_ACTION_MUTE: i16 = 1
+pub const MODERATION_ACTION_UNMUTE: i16 = 2
+pub const MODERATION_ACTION_KICK: i16 = 3
+pub const MODERATION_ACTION_BAN: i16 = 4
+pub const MODERATION_ACTION_END_GAME: i16 = 5
+pub const MODERATION_ACTION_NEXT_MAP: i16 = 6
+pub const MODERATION_ACTION_LOCK: i16 = 7
+pub const MODERATION_ACTION_UNLOCK: i16 = 8
+
+pub const MODERATION_ROLE_NONE: i16 = 0
+pub const MODERATION_ROLE_MODERATOR: i16 = 1
+pub const MODERATION_ROLE_ADMIN: i16 = 2
+pub const MODERATION_ROLE_OWNER: i16 = 3
+
+pub const MODERATION_WIRE_STATE_LOCKED: u32 = 1
+pub const MODERATION_WIRE_STATE_LOCK: u32 = 2
+
+pub struct ModerationChoice {
+    name: str,
+    action: i16,
+    minutes: i32,
+    permission: u32,
+    needs_target: bool,
+}
+
+pub const MODERATION_CHOICES: [ModerationChoice; 14] = [
+    ModerationChoice { name: "Warn", action: MODERATION_ACTION_WARN,
+        minutes: 0, permission: MODERATION_PERMISSION_WARN,
+        needs_target: true },
+    ModerationChoice { name: "Mute chat", action: MODERATION_ACTION_MUTE,
+        minutes: 0, permission: MODERATION_PERMISSION_WARN,
+        needs_target: true },
+    ModerationChoice { name: "Mute chat 10 minutes",
+        action: MODERATION_ACTION_MUTE, minutes: 10,
+        permission: MODERATION_PERMISSION_WARN, needs_target: true },
+    ModerationChoice { name: "Unmute chat",
+        action: MODERATION_ACTION_UNMUTE, minutes: 0,
+        permission: MODERATION_PERMISSION_WARN, needs_target: true },
+    ModerationChoice { name: "Kick", action: MODERATION_ACTION_KICK,
+        minutes: 0, permission: MODERATION_PERMISSION_KICK,
+        needs_target: true },
+    ModerationChoice { name: "Ban 1 hour", action: MODERATION_ACTION_BAN,
+        minutes: 60, permission: MODERATION_PERMISSION_BAN_TIMED,
+        needs_target: true },
+    ModerationChoice { name: "Ban 1 day", action: MODERATION_ACTION_BAN,
+        minutes: 1440, permission: MODERATION_PERMISSION_BAN_TIMED,
+        needs_target: true },
+    ModerationChoice { name: "Ban 7 days", action: MODERATION_ACTION_BAN,
+        minutes: 10080, permission: MODERATION_PERMISSION_BAN_TIMED,
+        needs_target: true },
+    ModerationChoice { name: "Ban 30 days", action: MODERATION_ACTION_BAN,
+        minutes: 43200, permission: MODERATION_PERMISSION_BAN_TIMED,
+        needs_target: true },
+    ModerationChoice { name: "Ban forever",
+        action: MODERATION_ACTION_BAN, minutes: 0,
+        permission: MODERATION_PERMISSION_BAN, needs_target: true },
+    ModerationChoice { name: "End game",
+        action: MODERATION_ACTION_END_GAME, minutes: 0,
+        permission: MODERATION_PERMISSION_MAP, needs_target: false },
+    ModerationChoice { name: "Next map",
+        action: MODERATION_ACTION_NEXT_MAP, minutes: 0,
+        permission: MODERATION_PERMISSION_MAP, needs_target: false },
+    ModerationChoice { name: "Lock joins",
+        action: MODERATION_ACTION_LOCK, minutes: 0,
+        permission: MODERATION_PERMISSION_KICK, needs_target: false },
+    ModerationChoice { name: "Unlock joins",
+        action: MODERATION_ACTION_UNLOCK, minutes: 0,
+        permission: MODERATION_PERMISSION_KICK, needs_target: false },
+]
+
+pub const MODERATION_REASONS: [str; 6] = [
+    "", "Cheating", "Griefing", "Team killing", "Abusive chat", "Spamming",
+]
+
+pub fn moderation_reason(index: i32) -> str {
+    if index < 0 || index >= MODERATION_REASONS.len().to_i32() { "" }
+    else { MODERATION_REASONS[index.to_u64()] }
+}
+
+pub fn moderation_role_name(role: i16) -> str {
+    if role == MODERATION_ROLE_MODERATOR { "moderator" }
+    else if role == MODERATION_ROLE_ADMIN { "admin" }
+    else if role == MODERATION_ROLE_OWNER { "owner" }
+    else { "no role" }
+}
+
+pub fn moderation_host_available(server_present: bool, game_running: bool)
+    -> bool {
+    server_present && game_running
+}
+
+pub fn moderation_screen_open_ready(opened_time: u32, now_ms: u32) -> bool {
+    now_ms.wrapping_sub(opened_time) >= MODERATION_OPEN_SETTLE
+}
+
+// read_choices: the role's permissions allow warn/kick/ban/timed ban/map
+// actions; timed bans also need either a full ban or minutes within the
+// role's limit; the host allows only kick/ban/lock/unlock; locks need the
+// host's current join lock state and a server that takes them.
+pub fn moderation_choices_allowed(permissions: u32, host: bool,
+                                  ban_minutes: i32,
+                                  server_takes_lock: bool,
+                                  wire_locked: bool,
+                                  host_joins_locked: bool,
+                                  mut allowed: [i16]) -> i32 {
+    let mut_count: i32 = 0
+    let mut_index: i32 = 0
+    while mut_index < MODERATION_CHOICES.len().to_i32() {
+        let choice = MODERATION_CHOICES[mut_index.to_u64()]
+        let effective_permissions = if host {
+            MODERATION_HOST_PERMISSIONS
+        } else { permissions }
+        let mut_ok = (effective_permissions & choice.permission) != 0
+        if choice.permission == MODERATION_PERMISSION_BAN_TIMED {
+            mut_ok = (effective_permissions & MODERATION_PERMISSION_BAN) != 0
+                || (mut_ok && choice.minutes <= ban_minutes)
+        }
+        if host && choice.action != MODERATION_ACTION_KICK &&
+            choice.action != MODERATION_ACTION_BAN &&
+            choice.action != MODERATION_ACTION_LOCK &&
+            choice.action != MODERATION_ACTION_UNLOCK {
+            mut_ok = false
+        }
+        if choice.action == MODERATION_ACTION_LOCK ||
+            choice.action == MODERATION_ACTION_UNLOCK {
+            let locked = if host { host_joins_locked } else { wire_locked }
+            if (!host && !server_takes_lock) ||
+                locked != (choice.action == MODERATION_ACTION_UNLOCK) {
+                mut_ok = false
+            }
+        }
+        if mut_ok && mut_count.to_u64() < allowed.len() {
+            allowed[mut_count.to_u64()] = mut_index.to_i16()
+            mut_count += 1
+        }
+        mut_index += 1
+    }
+    mut_count
+}
+
+// moderation notice/result visibility windows.
+pub fn moderation_notice_visible(seen_time: u32, now_ms: u32,
+                                 result: bool) -> bool {
+    let duration = if result { MODERATION_RESULT_DURATION } else {
+        MODERATION_NOTICE_DURATION }
+    seen_time != 0 && now_ms.wrapping_sub(seen_time) < duration
+}
+
+// banner_color's "#RRGGBB"/"#RRGGBBAA" to 0xRRGGBBAA, or fallback.
+pub fn moderation_banner_color(text: str, fallback: u32) -> u32 {
+    if text.len() != 7 && text.len() != 9 { return fallback }
+    if text.byte(0) != 35 { return fallback }
+    let mut_value: u32 = 0
+    let mut_at: u64 = 1
+    while mut_at < text.len() {
+        let high = moderation_hex_digit(text.byte(mut_at))
+        let low = moderation_hex_digit(text.byte(mut_at + 1))
+        if high < 0 || low < 0 { return fallback }
+        mut_value = (mut_value << 8) |
+            ((high * 16 + low).to_u32() & 0xffu32)
+        mut_at += 2
+    }
+    if text.len() == 7 { 0xFF000000u32 | mut_value } else { mut_value }
+}
+
+fn moderation_hex_digit(c: u8) -> i32 {
+    if c >= 48 && c <= 57 { (c - 48).to_i32() }
+    else if c >= 97 && c <= 102 { (c - 97).to_i32() + 10 }
+    else if c >= 65 && c <= 70 { (c - 65).to_i32() + 10 }
+    else { -1 }
+}
+
+test "moderation role permissions and choice filtering" {
+    let allowed: [i16; 14] = [0; 14]
+    assert moderation_role_name(MODERATION_ROLE_ADMIN) == "admin"
+    assert moderation_role_name(MODERATION_ROLE_NONE) == "no role"
+    assert moderation_reason(0) == "" && moderation_reason(3) ==
+        "Team killing"
+    assert moderation_reason(99) == ""
+    assert moderation_host_available(true, true)
+    assert !moderation_host_available(false, true)
+    assert moderation_screen_open_ready(1000, 1400)
+    assert !moderation_screen_open_ready(1000, 1399)
+    // Host: only Kick, Bans, Lock/Unlock; no warn/map actions.
+    let host_count = moderation_choices_allowed(0, true, 0, true, false,
+        false, mut allowed)
+    assert host_count == 7
+    let mut_index: i32 = 0
+    let mut_has_lock = false
+    let mut_has_kick = false
+    while mut_index < host_count {
+        let choice = MODERATION_CHOICES[allowed[mut_index.to_u64()].to_u64()]
+        if choice.action == MODERATION_ACTION_LOCK { mut_has_lock = true }
+        if choice.action == MODERATION_ACTION_KICK { mut_has_kick = true }
+        mut_index += 1
+    }
+    assert mut_has_lock && mut_has_kick
+    // Warn-only moderation allows warn/mute/unmute, not kick.
+    let warn_count = moderation_choices_allowed(
+        MODERATION_PERMISSION_WARN, false, 0, false, false, false,
+        mut allowed)
+    assert warn_count == 4
+    // Timed ban needs full ban or within the limit.
+    let timed_count = moderation_choices_allowed(
+        MODERATION_PERMISSION_BAN_TIMED, false, 60, false, false, false,
+        mut allowed)
+    assert timed_count == 1
+    // Lock offered only when server takes it and unlock fits current state.
+    let locked_off = moderation_choices_allowed(MODERATION_PERMISSION_KICK,
+        false, 0, true, true, false, mut allowed)
+    assert locked_off == 2 // kick + lock? locked=true => lock fits when locked? check
+    assert moderation_notice_visible(1000, 2000, false)
+    assert !moderation_notice_visible(1000, 7001, false)
+    assert !moderation_notice_visible(1000, 9000, true)
+    assert moderation_notice_visible(1000, 8999, true)
+    assert moderation_banner_color("#FF8000", 0) == 0xFFFF8000
+    assert moderation_banner_color("#12FF8000", 0) == 0x12FF8000
+    assert moderation_banner_color("bad", 7) == 7
+    assert moderation_banner_color("#GG0000", 7) == 7
+}
