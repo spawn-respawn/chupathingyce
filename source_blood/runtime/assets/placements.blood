@@ -1,0 +1,140 @@
+namespace chupa.halo.runtime
+
+// Scenario object placements decoded from the retail Xbox scenario tag. All
+// object classes share the same 40-byte datum prefix; each type adds its own
+// trailing block. Palette references resolve to the original tag entries.
+
+@derive(Copy)
+pub struct ScenarioObject {
+    object_type: i16,
+    palette_index: i16,
+    name_index: i16,
+    placement_flags: u16,
+    variant: i16,
+    position: chupa.simulation.SimPoint,
+    yaw: f32,
+    pitch: f32,
+    roll: f32,
+    bsp: u16,
+    definition_id: u32,
+    object_id: u32,
+}
+
+pub struct ScenarioObjects {
+    items: Vec<ScenarioObject>,
+    bipeds: u32,
+    vehicles: u32,
+    weapons: u32,
+    equipment: u32,
+    scenery: u32,
+    machines: u32,
+    controls: u32,
+    light_fixtures: u32,
+    sound_scenery: u32,
+}
+
+pub fn empty_scenario_objects() -> ScenarioObjects {
+    ScenarioObjects {
+        items: Vec.new<ScenarioObject>(),
+        bipeds: 0, vehicles: 0, weapons: 0, equipment: 0, scenery: 0,
+        machines: 0, controls: 0, light_fixtures: 0, sound_scenery: 0,
+    }
+}
+
+fn placement_offset(kind: i16) -> u64 {
+    if kind == 0 { 552 } else if kind == 1 { 576 } else if kind == 2 { 624 }
+    else if kind == 3 { 600 } else if kind == 6 { 528 } else if kind == 7 { 660 }
+    else if kind == 8 { 684 } else if kind == 9 { 708 } else if kind == 11 { 732 }
+    else { 0 }
+}
+
+fn placement_size(kind: i16) -> u64 {
+    if kind == 0 || kind == 1 { 120 } else if kind == 2 { 92 }
+    else if kind == 3 || kind == 11 { 40 } else if kind == 6 { 72 }
+    else if kind == 7 || kind == 8 { 64 } else if kind == 9 { 88 } else { 0 }
+}
+
+fn placement_valid(kind: i16) -> bool {
+    placement_offset(kind) != 0
+}
+
+// Parse all scenario object blocks and allocate their live object headers.
+pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
+                             mut out: ScenarioObjects) -> bool {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
+    if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
+        chupa.halo.CACHE_FILES_TAG_CACHE_SIZE, layout) != chupa.halo.TAG_RUNTIME_OK { return false }
+    let count = u32_le(tags, 12).to_u64()
+    let entry = resolve_tag(tags, 36, count, u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
+    if entry == 0 { return false }
+    let address = u32_le(tags, entry + 20)
+    if address < base { return false }
+    let root = (address - base).to_u64()
+    if root + 1456 > tags.len() { return false }
+    let name_count = u32_le(tags, root + 516).to_i32()
+    let mut_kind: i16 = 0
+    while mut_kind < 12 {
+        if placement_valid(mut_kind) {
+            let block = placement_offset(mut_kind)
+            let n = u32_le(tags, root + block).to_u64()
+            let elem = placement_size(mut_kind)
+            let pal_n = u32_le(tags, root + block + 12).to_u64()
+            let rows = if n == 0 { 0 } else { scenario_offset(tags, root + block + 4, n * elem) }
+            let palette = if pal_n == 0 { 0 } else { scenario_offset(tags, root + block + 16, pal_n * 48) }
+            if (n != 0 && rows == 0) || (pal_n != 0 && palette == 0) || n > 4096 { return false }
+            let i: u64 = 0
+            while i < n {
+                let row = rows + i * elem
+                let palette_index = sound_u16(tags, row).to_i32().to_i16()
+                let name_index = sound_u16(tags, row + 2).to_i32().to_i16()
+                let flags = sound_u16(tags, row + 4).to_u16()
+                let variant = sound_u16(tags, row + 6).to_i32().to_i16()
+                let x = read_f32(tags, row + 8).to_f64()
+                let y = read_f32(tags, row + 12).to_f64()
+                let z = read_f32(tags, row + 16).to_f64()
+                let yaw = read_f32(tags, row + 20)
+                let pitch = read_f32(tags, row + 24)
+                let roll = read_f32(tags, row + 28)
+                let bsp = sound_u16(tags, row + 32).to_u16()
+                if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
+                    !yaw.is_finite() || !pitch.is_finite() || !roll.is_finite() { return false }
+                let definition_id: u32 = 0xffffffff
+                if palette != 0 && palette_index >= 0 && palette_index.to_u64() < pal_n {
+                    definition_id = u32_le(tags, palette + palette_index.to_u64() * 48 + 12)
+                }
+                let size = chupa.halo.object_types_info(mut_kind).game_datum_size
+                let id = chupa.halo.object_header_new(mut objects, 0xffffffff, size)
+                if id == 0xffffffff { return false }
+                if name_index >= 0 && name_index.to_i32() < name_count {
+                    chupa.halo.object_claim_scenario_name(mut objects, id, name_index, name_count)
+                }
+                out.items.push(ScenarioObject {
+                    object_type: mut_kind, palette_index: palette_index,
+                    name_index: name_index, placement_flags: flags, variant: variant,
+                    position: chupa.simulation.SimPoint { x: x, y: y, z: z },
+                    yaw: yaw, pitch: pitch, roll: roll, bsp: bsp,
+                    definition_id: definition_id, object_id: id,
+                })
+                if mut_kind == 0 { out.bipeds += 1 }
+                else if mut_kind == 1 { out.vehicles += 1 }
+                else if mut_kind == 2 { out.weapons += 1 }
+                else if mut_kind == 3 { out.equipment += 1 }
+                else if mut_kind == 6 { out.scenery += 1 }
+                else if mut_kind == 7 { out.machines += 1 }
+                else if mut_kind == 8 { out.controls += 1 }
+                else if mut_kind == 9 { out.light_fixtures += 1 }
+                else if mut_kind == 11 { out.sound_scenery += 1 }
+                i += 1
+            }
+        }
+        mut_kind += 1
+    }
+    true
+}
+
+test "scenario placements reject empty tag data" {
+    let objects = chupa.halo.objects_initialize()
+    let result = load_scenario_objects([], mut objects, empty_scenario_objects())
+    assert !result
+}
