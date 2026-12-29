@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Light tag definition constants (port of
 // source/objects/light_definitions.h; the C file has no
 // symbols). Light runtime and lighting policy live in object_lights.blood.

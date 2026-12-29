@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Equipment definition constants and value record (port of
 // source/items/equipment_definitions.h).
 // equipment_definitions.c has no symbols; tag loading and definition storage

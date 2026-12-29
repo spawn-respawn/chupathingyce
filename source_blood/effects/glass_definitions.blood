@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Transparent glass shader definition policy (source/effects/
 // glass_definitions.c is a data-only translation unit; the glass layout and
 // rasterizer pass conditions live in tag_schema_render.c and

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Meter drawing ownership (port of source/interface/meters.c). The C file
 // declares no symbols; the meter helpers live in hud_draw.blood and the
 // weapon/unit HUD modules.

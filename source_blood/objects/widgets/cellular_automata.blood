@@ -1,4 +1,6 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/objects/widgets/cellular_automata.c has no symbols and
 // its header is empty; this module is an intentional no-op correspondence.

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Material effect and material definition constants/structures (port of
 // source/effects/material_effect_definitions.h and
 // material_effect_definitions.c). Tag reference contents remain host-owned,

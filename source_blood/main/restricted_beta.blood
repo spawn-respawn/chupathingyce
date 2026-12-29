@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Port of source/main/restricted_beta.c. The C translation unit has no
 // declarations, functions, globals or policy ("no symbols in this file"), so
 // the port adds no restricted-beta gate or state of its own. This module

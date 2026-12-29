@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/bitmaps/bitmap_compress.c has no symbols (empty unit).
 // Compression policy lives in engine/render/texel_decode.blood and
 // source_blood/bitmaps/bitmaps_quantitize.blood; this module records that the C

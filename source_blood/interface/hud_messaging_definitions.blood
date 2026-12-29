@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // HUD messaging definition layout ownership (port of
 // source/interface/hud_messaging_definitions.c/.h). The C file declares no
 // symbols; the messaging tag definitions are carried by

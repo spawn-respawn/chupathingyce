@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Decal tag definition constants, flags, types and structure policy (port of
 // source/effects/decal_definitions.h, plus the definition layout decoded
 // by source/effects/decals.c). Tag block storage remains host-owned.

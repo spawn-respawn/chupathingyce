@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Weapon interface state builder (port of weapon_build_weapon_interface_state
 // in source/items/weapons.c; weapon_interfaces.c and
 // weapon_interface_definitions.h have no symbols). Weapon datum/definition

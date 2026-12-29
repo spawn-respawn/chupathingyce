@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Weapon HUD interface tag constants and crosshair state enumeration (port
 // of source/interface/weapon_hud_interface_definition.c/.h and the tag/state
 // constants in hud_weapon.c). Tag lookup and element storage stay host

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Scenario tag definition records and enums (port of
 // source/scenario/scenario_definitions.h). Tag block storage and
 // pointer-valued tag references stay in the host tag loader; records carry

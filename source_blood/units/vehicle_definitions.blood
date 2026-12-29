@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Vehicle definition tag and collision-damage flag policy (port of
 // source/units/vehicle_definitions.h). vehicle_definitions.c has
 // no symbols; tag loading and definition storage remain adapter boundaries.

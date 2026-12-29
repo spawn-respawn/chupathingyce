@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Unit HUD interface tag constants and element layout markers (port of
 // source/interface/unit_hud_interface_definition.c/.h). Tag lookup and block
 // storage stay host adapter boundaries; layout sizes and offsets mirror the

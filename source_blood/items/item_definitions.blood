@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Item definition constants and value records (port of
 // source/items/item_definitions.h). item_definitions.c has no
 // symbols; tag loading and definition storage remain adapter boundaries.

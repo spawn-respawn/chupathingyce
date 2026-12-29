@@ -1,4 +1,6 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/items/garbage_definitions.c and garbage_definitions.h
 // have no symbols; this module is intentionally empty.

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/ai/actor_definitions.c contains no symbols. The actor
 // definition structure lives in actor_definitions.h as tag data; this module
 // keeps the source correspondence.

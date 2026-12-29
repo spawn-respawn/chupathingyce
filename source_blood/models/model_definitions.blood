@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Model tag definitions (port of source/models/model_definitions.h and
 // model_definitions.c). The C source file has no functions; this module owns
 // the model tag constants, block/record layouts and empty constructors used

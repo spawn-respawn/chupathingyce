@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Particle system definition layout and constants (port of
 // source/effects/particle_system_definitions.h). The tag loader owns
 // blocks, references and shader bodies; this module mirrors the January

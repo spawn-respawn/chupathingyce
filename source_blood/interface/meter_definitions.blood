@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Meter HUD definition ownership (port of
 // source/interface/meter_definitions.c/.h). The C file declares no symbols;
 // meter element definitions live in unit_hud_interface_definition.blood

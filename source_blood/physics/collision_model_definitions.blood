@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Collision model tag record shapes (source/physics/
 // collision_model_definitions.h). The C source unit has no symbols; tag
 // storage and the damage-resistance header stay host/tag adapters.

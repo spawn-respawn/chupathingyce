@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Device and machine tag definition constants and records (port of
 // source/devices/device_definitions.c/.h, plus the scenario
 // device placement contract from devices.h and definition_values.h). The C

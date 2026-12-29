@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Interface panel definition ownership (port of
 // source/interface/interface_panels.c/.h). The C file declares no symbols;
 // panel placement and overlay policy live in hud_draw.blood and

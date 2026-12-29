@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Rumble tag definition records (port of
 // source/game/player_rumble.h and player_rumble_definition.c). The C
 // translation unit has no symbols; the structures are definition data used by

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Fog definition layout and field policy (port of
 // source/scenario/fog_definitions.h). The C 0x114-byte tag record
 // carries tag references whose pointers are host-owned; the portable record

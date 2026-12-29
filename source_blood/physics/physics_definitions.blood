@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/physics/physics_definitions.c has no symbols; the portable
 // limits and record fields used by physics modules are defined here.
 

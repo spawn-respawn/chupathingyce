@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Damage effect tag definition layout and conversion markers (port of
 // source/objects/damage_effect_definitions.c/.h). The C unit
 // has no symbols; tag references are represented by their indices and the

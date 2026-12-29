@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/objects/widgets/aleph.c has no symbols and aleph.h
 // declares no policy types; retained as an intentional empty correspondence
 // module.

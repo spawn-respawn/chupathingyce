@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Object tag definition constants, flags and layout (port of
 // source/objects/object_definitions.c/.h). The C unit has no
 // symbols; tag blocks and references are represented by explicit counts and

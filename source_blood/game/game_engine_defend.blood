@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Empty by source construction: source/game/game_engine_defend.c
 // contains no symbols. Defence game-engine callbacks remain unimplemented in
 // the reference and are therefore not invented here.

@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // source/objects/scenery_group.c has no symbols (empty
 // definition unit); this module records that there is no recovered policy to
 // port.

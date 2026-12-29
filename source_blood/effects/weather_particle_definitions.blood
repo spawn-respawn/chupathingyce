@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Weather particle system definition layout (port of
 // source/effects/weather_particle_definitions.h). The tag loader owns the
 // particle type block; this mirrors the January records and tag identity.

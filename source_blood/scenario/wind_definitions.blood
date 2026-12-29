@@ -1,5 +1,7 @@
 namespace chupa.halo
 
+// The matching source translation unit contains no symbols.
+
 // Wind definition layout and defaults (port of
 // source/scenario/wind_definitions.h). The definition record is
 // exact; tag_get('wind') storage and the unused tail stay host-owned.
