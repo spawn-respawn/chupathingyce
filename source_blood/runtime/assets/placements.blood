@@ -140,6 +140,7 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
 
 test "scenario placements reject empty tag data" {
     let objects = chupa.halo.objects_initialize()
-    let result = load_scenario_objects([], mut objects, empty_scenario_objects())
+    let placements = empty_scenario_objects()
+    let result = load_scenario_objects([], mut objects, mut placements)
     assert !result
 }

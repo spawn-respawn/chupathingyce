@@ -16,6 +16,7 @@ pub struct AiActor {
     definition_id: u32,
     health: f64,
     alive: bool,
+    hostile: bool,
     alerted: bool,
     cooldown: u32,
     shots: u32,
@@ -55,6 +56,16 @@ pub fn empty_campaign() -> CampaignState {
         scripts: Vec.new<HsScript>(), globals: 0, ticks: 0,
         shots: 0, kills: 0, script_ticks: 0,
     }
+}
+
+fn variant_hostile(tags: [u8], pointer: u32) -> bool {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    if pointer < base { return false }
+    let off = (pointer - base).to_u64()
+    if off + 12 > tags.len() { return false }
+    let first = tags[off + 11]
+    return first == 101 || first == 103 || first == 106 ||
+        first == 104 || first == 102 || first == 115
 }
 
 fn name_hash(data: [u8], at: u64, limit: u64) -> u32 {
@@ -124,8 +135,11 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
                 let variant = sound_u16(tags, loc + 24).to_i32().to_i16()
                 let initial_state = sound_u16(tags, loc + 22).to_i32().to_i16()
                 let definition_id: u32 = 0xffffffff
+                let hostile = false
                 if palette != 0 && variant >= 0 && variant.to_u64() < palette_count {
-                    definition_id = u32_le(tags, palette + variant.to_u64() * 16 + 12)
+                    let palette_entry = palette + variant.to_u64() * 16
+                    definition_id = u32_le(tags, palette_entry + 12)
+                    hostile = variant_hostile(tags, u32_le(tags, palette_entry + 4))
                 }
                 let id = chupa.halo.object_header_new(mut objects, 0xffffffff, 1152)
                 if id == 0xffffffff { return false }
@@ -134,7 +148,7 @@ pub fn load_campaign(tags: [u8], mut objects: chupa.halo.ObjectMap,
                     initial: chupa.simulation.SimPoint { x: x, y: y, z: z },
                     facing: facing, squad: si.to_i16(), encounter: ei.to_i16(),
                     initial_state: initial_state, definition_id: definition_id,
-                    health: 40.0, alive: true, alerted: false, cooldown: 30,
+                    health: 40.0, alive: true, hostile: hostile, alerted: false, cooldown: 90,
                     shots: 0, object_id: id,
                 })
                 mut_actor_count += 1
@@ -188,7 +202,7 @@ pub fn campaign_reset(mut state: CampaignState) {
         state.actors[i].health = 40.0
         state.actors[i].alive = true
         state.actors[i].alerted = false
-        state.actors[i].cooldown = 30
+        state.actors[i].cooldown = 90
         i += 1
     }
     i = 0
@@ -239,10 +253,12 @@ pub fn campaign_tick(mut state: CampaignState, mut gear: ScenarioGear,
         if !state.encounters[ei].active {
             let ai: u64 = 0
             while ai < state.actors.len() {
-                if state.actors[ai].encounter == ei.to_i16() && state.actors[ai].alive {
+                if state.actors[ai].encounter == ei.to_i16() && state.actors[ai].alive &&
+                    state.actors[ai].hostile {
                     let p = state.actors[ai].position
-                    if std.f64.hypot(p.x - player.x, p.y - player.y) <=
-                        state.encounters[ei].radius { state.encounters[ei].active = true }
+                    let reach = std.f64.min(state.encounters[ei].radius, 16.0)
+                    if std.f64.hypot(std.f64.hypot(p.x - player.x, p.y - player.y),
+                        p.z - player.z) <= reach { state.encounters[ei].active = true }
                 }
                 ai += 1
             }
@@ -253,11 +269,11 @@ pub fn campaign_tick(mut state: CampaignState, mut gear: ScenarioGear,
     let ai: u64 = 0
     while ai < state.actors.len() {
         let actor = state.actors[ai]
-        if actor.alive && actor.encounter.to_u64() < state.encounters.len() &&
+        if actor.alive && actor.hostile && actor.encounter.to_u64() < state.encounters.len() &&
             state.encounters[actor.encounter.to_u64()].active {
             let dx = player.x - actor.position.x
             let dy = player.y - actor.position.y
-            let dist = std.f64.hypot(dx, dy)
+            let dist = std.f64.hypot(std.f64.hypot(dx, dy), player.z - actor.position.z)
             if !state.actors[ai].alerted { state.actors[ai].alerted = true }
             // Player fire damages the closest alerted target in front.
             if fired && dist < 28.0 {
@@ -274,7 +290,7 @@ pub fn campaign_tick(mut state: CampaignState, mut gear: ScenarioGear,
                     state.actors[ai].position.y += dy / dist * step
                 }
                 if state.actors[ai].cooldown > 0 { state.actors[ai].cooldown -= 1 }
-                if dist < 20.0 && state.actors[ai].cooldown == 0 && state.ticks % 30 == 0 {
+                if dist < 12.0 && state.actors[ai].cooldown == 0 && state.ticks % 30 == 0 {
                     state.actors[ai].cooldown = 45
                     state.actors[ai].shots += 1
                     state.shots += 1

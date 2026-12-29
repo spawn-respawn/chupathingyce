@@ -125,6 +125,22 @@ void blood_ui_rect(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t rgba
 	ui->hasContent = true;
 }
 
+static CTFontRef overlay_font(uint32_t size)
+{
+	static CGFontRef gothic;
+	static bool tried;
+	if (!tried) {
+		tried = true;
+		CGDataProviderRef provider = CGDataProviderCreateWithFilename("port/assets/fonts/CyborgInterfaceGothic-Regular.ttf");
+		if (provider) {
+			gothic = CGFontCreateWithDataProvider(provider);
+			CGDataProviderRelease(provider);
+		}
+	}
+	if (gothic) return CTFontCreateWithGraphicsFont(gothic, size, NULL, NULL);
+	return CTFontCreateWithName(CFSTR("HelveticaNeue-Medium"),size,NULL);
+}
+
 void blood_ui_text(uint32_t x, uint32_t y, uint32_t size, uint32_t rgba, const uint8_t *utf8, size_t len)
 {
 	@autoreleasepool {
@@ -132,7 +148,7 @@ void blood_ui_text(uint32_t x, uint32_t y, uint32_t size, uint32_t rgba, const u
 		if (!ui || !size || !utf8 || !len) return;
 		NSString *text = [[NSString alloc] initWithBytes:utf8 length:len encoding:NSUTF8StringEncoding];
 		if (!text) return;
-		CTFontRef font = CTFontCreateWithName(CFSTR("HelveticaNeue-Medium"),size,NULL);
+		CTFontRef font = overlay_font(size);
 		NSDictionary *attributes = @{
 			(__bridge NSString *)kCTFontAttributeName: (__bridge id)font,
 			(__bridge NSString *)kCTForegroundColorFromContextAttributeName: @YES
@@ -163,6 +179,36 @@ bool blood_ui_image(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint8_
 		if (!image) return false;
 		CGContextDrawImage(ui->canvas,overlay_rect(x,y,w,h),image);
 		CGImageRelease(image);
+		ui->hasContent = true;
+		return true;
+	}
+}
+
+bool blood_ui_image_region(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+	uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh,
+	const uint8_t *path, size_t len)
+{
+	@autoreleasepool {
+		BloodOverlay *ui = activeOverlay;
+		if (!ui || !w || !h || !sw || !sh || !path || !len || len > PATH_MAX || memchr(path,0,len)) return false;
+		CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL,path,len,false);
+		if (!url) return false;
+		CGImageSourceRef source = CGImageSourceCreateWithURL(url,NULL);
+		CFRelease(url);
+		if (!source) return false;
+		CGImageRef image = CGImageSourceCreateImageAtIndex(source,0,NULL);
+		CFRelease(source);
+		if (!image) return false;
+		size_t iw = CGImageGetWidth(image), ih = CGImageGetHeight(image);
+		if (sx >= iw || sy >= ih) { CGImageRelease(image); return false; }
+		if (sx + sw > iw) sw = (uint32_t)(iw - sx);
+		if (sy + sh > ih) sh = (uint32_t)(ih - sy);
+		CGImageRef crop = CGImageCreateWithImageInRect(image,
+			CGRectMake(sx, sy, sw, sh));
+		CGImageRelease(image);
+		if (!crop) return false;
+		CGContextDrawImage(ui->canvas,overlay_rect(x,y,w,h),crop);
+		CGImageRelease(crop);
 		ui->hasContent = true;
 		return true;
 	}

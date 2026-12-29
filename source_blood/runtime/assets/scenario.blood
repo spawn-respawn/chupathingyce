@@ -14,6 +14,21 @@ fn slayer_start(data: [u8], at: u64) -> bool {
     slayer_modes(data, at + 20)
 }
 
+fn solo_start(data: [u8], at: u64) -> bool {
+    if !solo_modes(data, at + 20) { return false }
+    let bsp = sound_u16(data, at + 18)
+    bsp == 0 || bsp == 65535
+}
+
+fn solo_modes(data: [u8], start: u64) -> bool {
+    let field = start
+    while field < start + 8 {
+        if sound_u16(data, field) != 0 { return false }
+        field += 2
+    }
+    true
+}
+
 fn slayer_modes(data: [u8], start: u64) -> bool {
     let field = start
     while field < start + 8 {
@@ -275,8 +290,7 @@ fn read_scenario_starts(tags: [u8], solo: bool, mut starts: ScenarioStarts, mut 
         }
         // Solo zero uses the authored start in the first BSP. Later records
         // are co-op starts and are not selectable solo spawns.
-        if (solo && i == 0 && (sound_u16(tags, at + 18) == 0 || sound_u16(tags, at + 18) == 65535)) ||
-            (!solo && slayer_start(tags, at)) {
+        if (solo && solo_start(tags, at)) || (!solo && slayer_start(tags, at)) {
             // Deterministic first eligible start for an empty local world.
             if starts.eligible == 0 { starts.selected = i.to_u32() }
             starts.eligible += 1

@@ -165,6 +165,7 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
     let cache: [u64; 1] = [0xffffffffffffffff]
     let dirty = true
     let wait_release = false
+    let dead_frames: u32 = 0
     let click = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "accept.xad")), 44100)
     let cursor = chupa.halo.runtime.render_clip(chupa.halo.runtime.load_xad(std.path.join(folder, "cursor.xad")), 44100)
     if menu {
@@ -195,19 +196,18 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
         let previous = ui
         if scenario {
             let buttons = menu_buttons(input[0], pointer)
-            let respawn = ui.page == PLAY && game.gear.health <= 0.0 &&
-                (buttons & 2) != 0 && (ui.buttons & 2) == 0
             let start = navigate(mut ui, buttons, pointer[0], pointer[1])
             if ui.page == EXIT { break }
             let campaign_start = start && previous.page == CAMPAIGN
             if campaign_start && !game.campaign {
                 ui.unavailable = true
                 dirty = true
-            } else if start || (respawn && ui.page == PLAY) {
+            } else if start {
                 let choice = if campaign_start { 0u64 } else { ui.choice }
                 if chupa.halo.runtime.restart_scenario(mut game, choice) {
                     go(mut ui, PLAY)
                     wait_release = true
+                    dead_frames = 0
                     out("scenario: started at #${game.spawn_choices[choice]}\n")?
                 } else if campaign_start {
                     ui.unavailable = true
@@ -217,6 +217,20 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
                     ui.unavailable = true
                     dirty = true
                 }
+            }
+            if ui.page == PLAY && game.gear.health <= 0.0 {
+                dead_frames += 1
+                let limit: u32 = if game.campaign { 45 } else { 150 }
+                if dead_frames >= limit {
+                    let choice = if game.campaign { 0u64 } else { ui.choice }
+                    if chupa.halo.runtime.restart_scenario(mut game, choice) {
+                        dead_frames = 0
+                        wait_release = true
+                        cache[0] = 0xffffffffffffffff
+                    }
+                }
+            } else {
+                dead_frames = 0
             }
             if (previous.page == PLAY) != (ui.page == PLAY) {
                 if !Overlay.mouse_mode(host, ui.page == PLAY) { return false }
