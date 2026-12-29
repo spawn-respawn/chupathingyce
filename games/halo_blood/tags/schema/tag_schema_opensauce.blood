@@ -65,12 +65,6 @@ pub fn tag_schema_opensauce_field_maximum(
     maximum
 }
 
-@export("chupa_blood_halo_tag_schema_opensauce_field_maximum")
-pub fn ffi_tag_schema_opensauce_field_maximum(
-    kind: u32, name: [u8], element: [u8], maximum: i32) -> i32 {
-    tag_schema_opensauce_field_maximum(kind, name, element, maximum)
-}
-
 test "opensauce schema layout maxima" {
     assert OPENSAUCE_LAYOUT_FLAGS == 127
     assert tag_schema_opensauce_field_maximum(SCHEMA_FIELD_DATA,

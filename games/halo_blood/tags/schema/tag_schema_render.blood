@@ -916,8 +916,9 @@ pub fn glow_check(mut tags: [u8], claims: [u8], state: TagValidationState,
     let texture_index = tag_validate_read_i32(tags,
         base + GLOW_TEXTURE_INDEX_OFFSET)
     let texture = render_bitmap_tag_get(tags, state, texture_index)
-    if texture != 0 &&
-        tag_validate_read_i16(tags, texture) == BITMAP_GROUP_TYPE_SPRITES
+    // Serialized bitmap group type; validation precedes bitmap extraction.
+    let sprites: i16 = 3
+    if texture != 0 && tag_validate_read_i16(tags, texture) == sprites
     {
         let sequences_count = tag_validate_read_i32(tags, texture + 84)
         let sequences = tag_validate_read_u32(tags, texture + 88)

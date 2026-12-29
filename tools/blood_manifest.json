@@ -1343,6 +1343,27 @@
       "reference": [],
       "pins": {}
     },
+    "games/halo_blood/adapters/tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/tags/schema/tag_schema_objects.c",
+        "games/halo/tags/schema/tag_schema_opensauce.c",
+        "games/halo/tags/schema/tag_schema_pc.c",
+        "games/halo/tags/tag_files.c",
+        "games/halo/tags/tag_files.h",
+        "games/halo/tags/validation/tag_validate_report.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/tags/schema/tag_schema_objects.c": "569731c374befaf1bcb7d0dae0bdf5aa7870cd6e",
+        "games/halo/tags/schema/tag_schema_opensauce.c": "40393d386d79c94d761424159744658df34a8bd2",
+        "games/halo/tags/schema/tag_schema_pc.c": "cb2fc3354907bbe0ebc4c40ff11964dd5e4024fe",
+        "games/halo/tags/tag_files.c": "a545ec02a48a3c84431980892d7fa4db9f7e0510",
+        "games/halo/tags/tag_files.h": "ab1581861a79434da0ca2640d8c0d41287984acf",
+        "games/halo/tags/validation/tag_validate_report.c": "e3745f1aa03cf98333f645f696aec3a093989fd0"
+      }
+    },
     "games/halo_blood/app/frame_loop.blood": {
       "kind": "implementation",
       "status": "not-extracted",
@@ -1354,6 +1375,17 @@
       "pins": {
         "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222",
         "games/halo/main/preview/world.c": "8af05732b3fc6a6800b9f0d5e1161f556b41aa61"
+      }
+    },
+    "games/halo_blood/app/frontend.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/main/preview/main.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/main/preview/main.c": "7be5a5e15f2a3bf2f42dcf3a1c7412130c4e9222"
       }
     },
     "games/halo_blood/app/main.blood": {
@@ -1545,6 +1577,13 @@
       "pins": {
         "games/halo/assets/cache/cache_files_windows.c": "e92f9df1a3320eb4c476dfa800a9f9bc330f7232"
       }
+    },
+    "games/halo_blood/assets/cache/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo_blood/assets/cache/physical_memory_map.blood": {
       "kind": "implementation",
@@ -1780,6 +1819,30 @@
         "games/halo/camera/flying_camera.c": "d223809b882948e7f876c74791ee8ec10dba92cd",
         "games/halo/camera/flying_camera.h": "a21f5314e482c047d0a94a34663c2050be9dab79"
       }
+    },
+    "games/halo_blood/camera/focus/observer_focus.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/camera/observer.c",
+        "games/halo/camera/observer.h",
+        "games/halo/camera/static_camera.c",
+        "games/halo/camera/static_camera.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/camera/observer.c": "acb17f9c6b23e8d69c36f5e161f688a600777b18",
+        "games/halo/camera/observer.h": "32073290961b251fd74db891f4851fc56d3a7d7a",
+        "games/halo/camera/static_camera.c": "6138702e76ab101753c4558fdf595c2bc5ed81ab",
+        "games/halo/camera/static_camera.h": "49f45c1037127cc714c4e9c92117b7fefa229e5c"
+      }
+    },
+    "games/halo_blood/camera/focus/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo_blood/camera/following_camera.blood": {
       "kind": "implementation",
@@ -5582,6 +5645,19 @@
         "tools/halo_objects.py": "d7b21c6f366ab5a0b41924a4ec3f3b0af2a5f4fe"
       }
     },
+    "games/halo_blood/runtime/assets/scenario.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "games/halo/maps/scenario/scenario_definitions.h",
+        "games/halo/multiplayer/game_engine.c"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/maps/scenario/scenario_definitions.h": "2ed119493c9dfd9cbdc027093b182016c30f5ce3",
+        "games/halo/multiplayer/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7"
+      }
+    },
     "games/halo_blood/runtime/assets/sound_map.blood": {
       "kind": "implementation",
       "status": "no-c-reference",
@@ -5710,6 +5786,29 @@
       "pins": {
         "games/halo/sound/sound_classes.c": "4c34168965f5e603c454e17644342854b21c3df9",
         "games/halo/sound/sound_classes.h": "9419a79fb5c8c0ef745343aa5243b670dda36105"
+      }
+    },
+    "games/halo_blood/sound/classes/voice_admission.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "migration": {
+        "policy_extraction": "partial",
+        "implementation": "partial",
+        "differential_verification": "partial",
+        "production_integration": "none",
+        "scope": "Voice prioritization and playback only.",
+        "differential_tests": [
+          "tools/test_blood_sound_manager.py"
+        ]
+      },
+      "c_reference": [
+        "games/halo/sound/sound_manager.c",
+        "games/halo/sound/sound_manager.h"
+      ],
+      "reference": [],
+      "pins": {
+        "games/halo/sound/sound_manager.c": "5ea2ff31a7617f536f838edd855d8191ebea8173",
+        "games/halo/sound/sound_manager.h": "cf5a3ec6c7f612d986ee643ace7899fd69838366"
       }
     },
     "games/halo_blood/sound/game_sound.blood": {
@@ -6141,6 +6240,13 @@
         "games/halo/tags/files_windows.c": "2f1b63e65acb49bccff7fe122905bb4a86458ef4",
         "games/halo/tags/files.h": "04c88c164aed72152a40f484f542d9374f473e2b"
       }
+    },
+    "games/halo_blood/tags/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
     },
     "games/halo_blood/tags/schema/tag_schema.blood": {
       "kind": "implementation",

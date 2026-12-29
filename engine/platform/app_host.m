@@ -113,7 +113,9 @@ void chupa_app_poll_input(struct chupa_app_input *out, size_t out_len)
         result.fire = (buttons & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) != 0;
         result.guide = keys[SDL_SCANCODE_F9];
         result.walk = keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT];
+#ifndef CHUPA_APP_SEPARATE_ESCAPE
         result.quit |= keys[SDL_SCANCODE_ESCAPE];
+#endif
     }
     out[0] = result;
 }

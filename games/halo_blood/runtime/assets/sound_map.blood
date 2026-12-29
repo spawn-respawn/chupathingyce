@@ -223,21 +223,48 @@ fn bind_structure(data: [u8], index: u64, count: u64, mut bank: SoundBank) -> bo
     true
 }
 
-fn parse_sound_map(data: [u8], index: u64, mut bank: SoundBank) -> bool {
-    if index < 2048 || index + 36 > data.len() || u32_le(data, index + 32) != 0x74616773 {
+// After the recursive validator, check the audio reader's minimum field
+// extents. BSP data uses a separate base; samples are file offsets.
+fn xbox_root_size(kind: u32) -> u64 {
+    let group = chupa.halo.tag_schema_group(chupa.halo.TAG_VALIDATION_LAYOUT_XBOX, kind)
+    if !group.found || !group.has_definition { return 0 }
+    let size = chupa.halo.tag_schema_definition_size(group.definition)
+    if size <= 0 { return 0 }
+    size.to_u64()
+}
+
+fn parse_sound_map(data: [u8], index: u64, end: u64, mut bank: SoundBank) -> bool {
+    if index < 2048 || end > data.len() || index + 36 > end ||
+        u32_le(data, index + 32) != chupa.halo.TAG_VALIDATION_TAGS_SIGNATURE {
         return false
     }
     let first = index + 36
     let address = u32_le(data, index).to_u64()
     let count = u32_le(data, index + 12).to_u64()
-    if address < first || count > 65535 || first + count * 32 > data.len() { return false }
+    let roots = first + count * 32
+    if address != chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX.to_u64() + 36 ||
+        address < first || count == 0 || count > chupa.halo.TAG_VALIDATION_MAXIMUM_TAG_COUNT.to_u64() ||
+        roots > end { return false }
     let base = address - first
+    let sound_size = xbox_root_size(0x736e6421)
+    let loop_size = xbox_root_size(0x6c736e64)
+    let scenario_size = xbox_root_size(0x73636e72)
+    if sound_size < 164 || loop_size < 84 || scenario_size < 1456 { return false }
     bank.tags = first
+    bank.tag_end = end
     bank.base = base
     let i: u64 = 0
     while i < count {
         let tag = first + i * 32
-        if u32_le(data, tag) == 0x736e6421 {
+        let kind = u32_le(data, tag)
+        let extent = if kind == 0x736e6421 { sound_size }
+            else if kind == 0x6c736e64 { loop_size }
+            else if kind == 0x73636e72 { scenario_size } else { 0 }
+        if extent != 0 {
+            let root = sound_ptr(data, tag + 20, base, extent)
+            if root < roots || root + extent > end { return false }
+        }
+        if kind == 0x736e6421 {
             if !sound_tag(data, base, tag, mut bank) { return false }
             let cue = map_cue(data, sound_ptr(data, tag + 16, base, 1))
             if cue < MAP_TAG_BASE {
@@ -253,10 +280,17 @@ fn parse_sound_map(data: [u8], index: u64, mut bank: SoundBank) -> bool {
 const SOUND_MAP_LIMIT: u64 = 335544320
 
 fn unpack_sound_map(data: [u8], mut bank: SoundBank) -> bool needs { MapCompression } {
-    if data.len() < 2054 || u32_le(data, 0) != 0x68656164 || u32_le(data, 4) != 5 ||
-        u32_le(data, 2044) != 0x666f6f74 { return false }
-    let size = u32_le(data, 8).to_u64()
-    let index = u32_le(data, 16).to_u64()
+    if data.len() < 2054 { return false }
+    let decoded = chupa.halo.cache_files_header_decode(data)
+    let cache = decoded.header
+    if decoded.code != chupa.halo.CACHE_FILES_VERIFY_OK ||
+        !chupa.halo.cache_files_version_is_xbox(cache.version) ||
+        chupa.halo.cache_files_header_verify(cache, chupa.halo.CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE,
+            false) != chupa.halo.CACHE_FILES_VERIFY_OK { return false }
+    let size = cache.file_length.to_u64()
+    let index = cache.tag_data_offset.to_u64()
+    let tag_size = chupa.halo.cache_files_header_tag_data_size_fix(cache.version,
+        cache.file_length, cache.tag_data_offset, cache.tag_data_size)
     if size <= 2048 || size > SOUND_MAP_LIMIT { return false }
     let raw = Vec.with_capacity<u8>(size + 1)
     if size == data.len() {
@@ -269,7 +303,25 @@ fn unpack_sound_map(data: [u8], mut bank: SoundBank) -> bool needs { MapCompress
         let written = MapCompression.decode(mut raw[2048..size + 1], data[2050..data.len()], 0, 0x205)
         if written != size - 2048 { return false }
     }
-    if !parse_sound_map(raw[0..size], index, mut bank) { return false }
+    // Validate in a private window, then publish corrected tag bytes only.
+    // The padding represents virtual addresses below the retail Xbox cache.
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let prefix = (base - chupa.halo.TAG_VALIDATION_TAG_BASE).to_u64()
+    let length = tag_size.to_u64()
+    let window = Vec.with_capacity<u8>(prefix + length)
+    while window.len() < prefix { window.push(0) }
+    while window.len() < prefix + length { window.push(raw[index + (window.len() - prefix)]) }
+    let bytes = chupa.halo.tag_validation_claim_bytes(tag_size.to_u32())
+    let claims = Vec.with_capacity<u8>(bytes)
+    while claims.len() < bytes { claims.push(0) }
+    if !chupa.halo.tag_validate_xbox_window(mut window, base, tag_size.to_u32(),
+        cache.file_length, mut claims) { return false }
+    let i: u64 = 0
+    while i < length {
+        raw[index + i] = window[prefix + i]
+        i += 1
+    }
+    if !parse_sound_map(raw[0..size], index, index + length, mut bank) { return false }
     bank.data = raw
     true
 }

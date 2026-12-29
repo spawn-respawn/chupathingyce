@@ -2357,7 +2357,7 @@ fn tv_clear_claims(mut claims: [u8], cache_size: u32) {
     }
 }
 
-fn tv_validate_tags_once(mut tags: [u8], layout: TagValidationLayout,
+fn tv_validate_tags_once(mut tags: [u8], header: u32, layout: TagValidationLayout,
                          tag_data_size: u32, file_length: i32,
                          mut state: TagValidationState, mut claims: [u8],
                          mut shared_tags: [TagSharedExtent],
@@ -2365,12 +2365,13 @@ fn tv_validate_tags_once(mut tags: [u8], layout: TagValidationLayout,
                          mut overlaps: [TagSharedOverlap],
                          check_accept: [bool]) -> TagPassResult {
     state.layout = layout
-    state.header = TAG_VALIDATION_TAG_BASE
+    state.header = header
     let cache_size = layout.cache_size
     if cache_size > TAG_VALIDATION_CLAIM_CACHE_SIZE {
         cache_size = TAG_VALIDATION_CLAIM_CACHE_SIZE
     }
-    let buffer_size = if tags.len() > 0xffffffff { 0xffffffff } else { tags.len().to_u32() }
+    let available = tags.len() - tv_offset(header)
+    let buffer_size = if available > 0xffffffff { 0xffffffff } else { available.to_u32() }
     if cache_size > buffer_size { cache_size = buffer_size }
     state.tag_cache_size = cache_size
     state.tag_data_size = tag_data_size
@@ -2612,6 +2613,35 @@ pub fn tag_validate_tags_layout(mut tags: [u8], layout: TagValidationLayout,
                                 mut shared_bsp: [TagSharedExtent],
                                 mut overlaps: [TagSharedOverlap],
                                 check_accept: [bool]) -> TagValidationOutcome {
+    tv_validate_window(mut tags, TAG_VALIDATION_TAG_BASE, layout, tag_data_size,
+        file_length, mut state, mut claims, mut shared_tags, mut shared_bsp,
+        mut overlaps, check_accept)
+}
+
+// Retain Xbox virtual pointers by placing the cache at its actual offset
+// inside the validator's address window. Never scan or relocate raw words.
+pub fn tag_validate_xbox_window(mut tags: [u8], header: u32, tag_data_size: u32,
+                                file_length: i32, mut claims: [u8]) -> bool {
+    if header < TAG_VALIDATION_TAG_BASE || tv_offset(header) > tags.len() ||
+        tag_data_size > TAG_VALIDATION_CLAIM_CACHE_SIZE ||
+        header > 0xffffffff - tag_data_size { return false }
+    let layout = tag_validation_layout_xbox(tag_data_size)
+    let state = tag_validation_state_new(layout)
+    tag_validation_enable_schema_checks(mut state)
+    let shared: [TagSharedExtent; 0] = []
+    let bsp: [TagSharedExtent; 0] = []
+    let overlaps: [TagSharedOverlap; 0] = []
+    let overrides: [bool; 0] = []
+    let outcome = tv_validate_window(mut tags, header, layout, tag_data_size,
+        file_length, mut state, mut claims, mut shared, mut bsp, mut overlaps, overrides)
+    outcome.accepted
+}
+
+fn tv_validate_window(mut tags: [u8], header: u32, layout: TagValidationLayout,
+                       tag_data_size: u32, file_length: i32,
+                       mut state: TagValidationState, mut claims: [u8],
+                       mut shared_tags: [TagSharedExtent], mut shared_bsp: [TagSharedExtent],
+                       mut overlaps: [TagSharedOverlap], check_accept: [bool]) -> TagValidationOutcome {
     state.copy_first = 0
     state.copy_end = 0
     state.copy_bytes = 0
@@ -2621,7 +2651,7 @@ pub fn tag_validate_tags_layout(mut tags: [u8], layout: TagValidationLayout,
     let valid = true
     let pass: u32 = 0
     while pass < TAG_VALIDATION_MAXIMUM_OVERLAP_PASSES && valid {
-        let result = tv_validate_tags_once(mut tags, layout, tag_data_size,
+        let result = tv_validate_tags_once(mut tags, header, layout, tag_data_size,
             file_length, mut state, mut claims, mut shared_tags, mut shared_bsp,
             mut overlaps, check_accept)
         total_corrections += result.corrections
@@ -3101,6 +3131,23 @@ fn tv_test_walk_definition_in_layout(mut tags: [u8], root_address: u32,
     state.corrections = validation.corrections
     tag_validation_outcome(state, !validation.refused,
         validation.corrections, validation.checks)
+}
+
+test "Xbox cache window keeps virtual pointers and applies schema corrections" {
+    let tags: [u8; 1280] = [0; 1280]
+    let claims: [u8; 128] = [0; 128]
+    let header = TAG_VALIDATION_TAG_BASE + 256
+    tv_write_u32(mut tags, header, header + 36)
+    tv_write_u32(mut tags, header + 12, 1)
+    tv_write_u32(mut tags, header + 32, TAG_VALIDATION_TAGS_SIGNATURE)
+    tv_test_write_instance(mut tags, 292, 0, 0x64656361, 0,
+        0xffffffff, 0xffffffff, TAG_VALIDATION_EMPTY_NAME, header + 128)
+    assert tag_validate_xbox_window(mut tags, header, 1024, 0, mut claims)
+    assert tag_validate_read_i32(tags, header + 148) == -1
+    assert tag_validate_read_i32(tags, TAG_VALIDATION_TAG_BASE + 148) == 0
+    assert !tag_validate_xbox_window(mut tags, header, 1025, 0, mut claims)
+    tv_write_u32(mut tags, header, header - 36)
+    assert !tag_validate_xbox_window(mut tags, header, 1024, 0, mut claims)
 }
 
 test "tag validation checked entry points run schema callbacks" {

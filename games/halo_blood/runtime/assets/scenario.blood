@@ -1,0 +1,332 @@
+namespace chupa.halo.runtime
+
+// Retail Xbox player_starting_location: the first 28 of 52 bytes are the
+// engine spawn record. Keep source order and indices, not cache addresses.
+struct ScenarioStarts {
+    records: Vec<u8>,
+    selected: u32,
+    eligible: u32,
+}
+
+fn slayer_start(data: [u8], at: u64) -> bool {
+    let bsp = sound_u16(data, at + 18)
+    if bsp != 0 && bsp != 65535 { return false }
+    slayer_modes(data, at + 20)
+}
+
+fn slayer_modes(data: [u8], start: u64) -> bool {
+    let field = start
+    while field < start + 8 {
+        // match_game_type: Slayer, all, all non-team, all normal.
+        let mode = sound_u16(data, field)
+        if mode == 2 || (mode >= 12 && mode <= 14) { return true }
+        field += 2
+    }
+    false
+}
+
+@derive(Copy)
+struct RifleBallistics {
+    speed: f64,
+    range: f64,
+    radius: f64,
+    gravity_scale: f64,
+}
+
+fn empty_ballistics() -> RifleBallistics {
+    RifleBallistics { speed: 0.0, range: 0.0, radius: 0.0, gravity_scale: 0.0 }
+}
+
+@derive(Copy)
+struct RiflePlacement {
+    position: chupa.simulation.SimPoint,
+    facing: f32,
+    rounds: u32,
+    interval: u32,
+    ballistics: RifleBallistics,
+    taken: bool,
+}
+
+pub struct ScenarioGear {
+    rifles: Vec<RiflePlacement>,
+    equipped: bool,
+    rounds: u32,
+    interval: u32,
+    delay: u32,
+    ballistics: RifleBallistics,
+    projectiles: Vec<RifleProjectile>,
+    impacts: Vec<RifleImpact>,
+    health: f64,
+    shield: f64,
+    max_health: f64,
+    max_shield: f64,
+    shield_stun: u32,
+    stun_ticks: u32,
+    recharge_per_tick: f64,
+    fall_immune: bool,
+    fall_min_speed: f64,
+    fall_max_speed: f64,
+    fall_min_damage: f64,
+    fall_max_damage: f64,
+}
+
+fn empty_gear() -> ScenarioGear {
+    ScenarioGear { rifles: Vec.new<RiflePlacement>(), equipped: false,
+        rounds: 0, interval: 0, delay: 0,
+        ballistics: empty_ballistics(),
+        projectiles: Vec.new<RifleProjectile>(), impacts: Vec.new<RifleImpact>(),
+        health: 0.0, shield: 0.0, max_health: 0.0, max_shield: 0.0,
+        shield_stun: 0, stun_ticks: 0, recharge_per_tick: 0.0,
+        fall_immune: false, fall_min_speed: 0.0, fall_max_speed: 0.0,
+        fall_min_damage: 0.0, fall_max_damage: 0.0 }
+}
+
+pub fn reset_gear(mut gear: ScenarioGear) {
+    let i: u64 = 0
+    while i < gear.rifles.len() {
+        gear.rifles[i].taken = false
+        i += 1
+    }
+    gear.equipped = false
+    gear.rounds = 0
+    gear.interval = 0
+    gear.delay = 0
+    gear.ballistics = empty_ballistics()
+    gear.projectiles.clear()
+    gear.impacts.clear()
+    gear.health = gear.max_health
+    gear.shield = gear.max_shield
+    gear.shield_stun = 0
+}
+
+// Resolve virtual addresses only within the validated, corrected tag slice.
+fn scenario_offset(tags: [u8], field: u64, bytes: u64) -> u64 {
+    let address = u32_le(tags, field)
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    if address < base { return 0 }
+    let offset = (address - base).to_u64()
+    if offset + bytes > tags.len() { return 0 }
+    offset
+}
+
+fn scenario_definition(tags: [u8], count: u64, field: u64, kind: u32, bytes: u64) -> u64 {
+    if u32_le(tags, field) != kind { return 0 }
+    let entry = resolve_tag(tags, 36, count, u32_le(tags, field + 12), kind)
+    if entry == 0 { return 0 }
+    scenario_offset(tags, entry + 20, bytes)
+}
+
+// matg multiplayer_information.unit -> bipd -> coll. The single-player
+// player_information block references a different unit on Blood Gulch.
+fn read_player(tags: [u8], count: u64, mut gear: ScenarioGear) -> bool {
+    let globals: u64 = 0
+    let i: u64 = 0
+    while i < count {
+        let entry = 36 + i * 32
+        if u32_le(tags, entry) == 0x6d617467 &&
+            sound_name(tags, scenario_offset(tags, entry + 16, 1), "globals\\globals") {
+            globals = scenario_offset(tags, entry + 20, 428)
+            break
+        }
+        i += 1
+    }
+    if globals == 0 || u32_le(tags, globals + 356) != 1 ||
+        u32_le(tags, globals + 392) != 1 { return false }
+    let multiplayer = scenario_offset(tags, globals + 360, 160)
+    let falling = scenario_offset(tags, globals + 396, 152)
+    if multiplayer == 0 || falling == 0 { return false }
+    let biped = scenario_definition(tags, count, multiplayer + 16, chupa.halo.BIPED_GROUP_TAG, 1268)
+    let damage = scenario_definition(tags, count, falling + 16, 0x6a707421, 672)
+    if biped == 0 || damage == 0 { return false }
+    let body = scenario_definition(tags, count, biped + 112, chupa.halo.COLLISION_MODEL_GROUP_TAG, 664)
+    if body == 0 { return false }
+    let health = read_f32(tags, body + 8).to_f64()
+    let shield = read_f32(tags, body + 204).to_f64()
+    let stun = read_f32(tags, body + 268).to_f64()
+    let recharge = read_f32(tags, body + 272).to_f64()
+    // Retail runtime velocities use world units per 30 Hz tick. The walker
+    // reports units per second. Falling jpt! has a fixed (not random) upper hit.
+    let low = read_f32(tags, falling + 144).to_f64() * 30.0
+    let high = read_f32(tags, falling + 148).to_f64() * 30.0
+    let minimum = read_f32(tags, damage + 464).to_f64()
+    let maximum = read_f32(tags, damage + 468).to_f64()
+    if !health.is_finite() || health <= 0.0 || !shield.is_finite() || shield < 0.0 ||
+        !stun.is_finite() || stun < 0.0 || stun * 60.0 > 4294967295.0 ||
+        !recharge.is_finite() || recharge <= 0.0 || !low.is_finite() || low < 0.0 ||
+        !high.is_finite() || high <= low || !minimum.is_finite() || minimum < 0.0 ||
+        !maximum.is_finite() || maximum < minimum || read_f32(tags, damage + 472).to_f64() != maximum {
+        return false
+    }
+    gear.max_health = health
+    gear.max_shield = shield
+    gear.stun_ticks = (stun * 60.0).to_u32()
+    gear.recharge_per_tick = shield / (recharge * 60.0)
+    gear.fall_immune = (u32_le(tags, biped + 756) & 128) != 0
+    gear.fall_min_speed = low
+    gear.fall_max_speed = high
+    gear.fall_min_damage = minimum
+    gear.fall_max_damage = maximum
+    reset_gear(mut gear)
+    true
+}
+
+// The retail assault rifle emits one bullet with no deceleration. Convert
+// its initial velocity from world units per Xbox tick to units per second.
+fn rifle_ballistics(tags: [u8], count: u64, trigger: u64) -> Option<RifleBallistics> {
+    let bullet = scenario_definition(tags, count, trigger + 148, chupa.halo.PROJECTILE_GROUP_TAG, 588)
+    if bullet == 0 || sound_u16(tags, trigger + 110) != 1 { return .None }
+    let radius = read_f32(tags, bullet + 416).to_f64()
+    let range = read_f32(tags, bullet + 456).to_f64()
+    let gravity = read_f32(tags, bullet + 460).to_f64()
+    let speed = read_f32(tags, bullet + 484).to_f64()
+    if !speed.is_finite() || speed <= 0.0 || read_f32(tags, bullet + 488).to_f64() != speed ||
+        !range.is_finite() || range <= 0.0 || !radius.is_finite() || radius < 0.0 ||
+        !gravity.is_finite() { return .None }
+    .Some(RifleBallistics { speed: speed * 30.0, range: range,
+        radius: radius, gravity_scale: gravity })
+}
+
+// The converted scene supplies world and first-person meshes for the assault
+// rifle only. Do not substitute that model for other or randomized items.
+fn read_rifles(tags: [u8], root: u64, count: u64, mut gear: ScenarioGear) -> bool {
+    let n = u32_le(tags, root + 900).to_u64()
+    if n == 0 { return true }
+    if n > 200 { return false }
+    let rows = scenario_offset(tags, root + 904, n * 144)
+    if rows == 0 { return false }
+    let i: u64 = 0
+    while i < n {
+        let row = rows + i * 144
+        i += 1
+        let id = u32_le(tags, row + 92)
+        if id == 0xffffffff || !slayer_modes(tags, row + 4) { continue }
+        let collection = resolve_tag(tags, 36, count, id, 0x69746d63)
+        if collection == 0 { return false }
+        let item = scenario_offset(tags, collection + 20, 92)
+        if item == 0 { return false }
+        if u32_le(tags, item) != 1 { continue }
+        let option = scenario_offset(tags, item + 4, 84)
+        if option == 0 { return false }
+        let entry = resolve_tag(tags, 36, count, u32_le(tags, option + 48), 0x77656170)
+        if entry == 0 || !sound_name(tags, scenario_offset(tags, entry + 16, 1),
+            "weapons\\assault rifle\\assault rifle") { continue }
+        let weapon = scenario_offset(tags, entry + 20, 1288)
+        if weapon == 0 || u32_le(tags, weapon + 1264) == 0 ||
+            u32_le(tags, weapon + 1276) == 0 { return false }
+        let magazine = scenario_offset(tags, weapon + 1268, 112)
+        let trigger = scenario_offset(tags, weapon + 1280, 276)
+        if magazine == 0 || trigger == 0 { return false }
+        let ballistics = match rifle_ballistics(tags, count, trigger) {
+            .Some(profile) => profile, .None => return false,
+        }
+        let rounds = sound_u16(tags, magazine + 10)
+        let rate = read_f32(tags, trigger + 4).to_f64()
+        let x = read_f32(tags, row + 64)
+        let y = read_f32(tags, row + 68)
+        let z = read_f32(tags, row + 72)
+        let facing = read_f32(tags, row + 76)
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() || !facing.is_finite() ||
+            rounds == 0 || rounds > 32767 || !rate.is_finite() || rate < 0.01 || rate > 60.0 { return false }
+        let interval = (60.0 / rate).to_u32()
+        if interval.to_f64() * rate < 60.0 { interval += 1 }
+        gear.rifles.push(RiflePlacement {
+            position: chupa.simulation.SimPoint { x: x.to_f64(), y: y.to_f64(), z: z.to_f64() },
+            facing: facing, rounds: rounds, interval: interval, taken: false,
+            ballistics: ballistics,
+        })
+    }
+    true
+}
+
+fn read_scenario_starts(tags: [u8], mut starts: ScenarioStarts, mut gear: ScenarioGear) -> bool {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let layout = chupa.halo.tag_validation_layout_xbox(tags.len().to_u32())
+    if chupa.halo.tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
+        chupa.halo.CACHE_FILES_TAG_CACHE_SIZE, layout) != chupa.halo.TAG_RUNTIME_OK { return false }
+    let count = u32_le(tags, 12).to_u64()
+    let entry = resolve_tag(tags, 36, count, u32_le(tags, 4), chupa.halo.TAG_RUNTIME_SCENARIO_GROUP)
+    if entry == 0 { return false }
+    let address = u32_le(tags, entry + 20)
+    if address < base { return false }
+    let root = (address - base).to_u64()
+    // The current converted surface is Blood Gulch's only section. Do not
+    // silently combine a different scenario with its collision and geometry.
+    let name = u32_le(tags, entry + 16)
+    if name < base || !sound_name(tags, (name - base).to_u64(), "levels\\test\\bloodgulch\\bloodgulch") ||
+        root + 1456 > tags.len() || sound_u16(tags, root + 60) != 1 ||
+        u32_le(tags, root + 1444) != 1 { return false }
+    let refs = u32_le(tags, root + 1448)
+    if refs < base || (refs - base).to_u64() + 32 > tags.len() ||
+        resolve_tag(tags, 36, count, u32_le(tags, (refs - base).to_u64() + 28),
+            chupa.halo.TAG_RUNTIME_BSP_GROUP) == 0 { return false }
+    let players = u32_le(tags, root + 852).to_u64()
+    let pointer = u32_le(tags, root + 856)
+    if players == 0 || players > 256 || pointer < base { return false }
+    let first = (pointer - base).to_u64()
+    if first + players * 52 > tags.len() { return false }
+    let i: u64 = 0
+    while i < players {
+        let at = first + i * 52
+        let j: u64 = 0
+        while j < 16 {
+            if !read_f32(tags, at + j).is_finite() { return false }
+            j += 4
+        }
+        if slayer_start(tags, at) {
+            // Deterministic first eligible start for an empty local world.
+            if starts.eligible == 0 { starts.selected = i.to_u32() }
+            starts.eligible += 1
+        }
+        let k: u64 = 0
+        while k < 28 {
+            starts.records.push(tags[at + k])
+            k += 1
+        }
+        i += 1
+    }
+    starts.eligible != 0 && read_player(tags, count, mut gear) && read_rifles(tags, root, count, mut gear)
+}
+
+test "solo Slayer accepts wildcard BSP and checks all four mode slots" {
+    let record: [u8; 28] = [0; 28]
+    record[20] = 1
+    assert !slayer_start(record, 0)
+    record[26] = 2
+    assert slayer_start(record, 0)
+    record[18] = 1
+    assert !slayer_start(record, 0)
+    record[18] = 255
+    record[19] = 255
+    record[26] = 14
+    assert slayer_start(record, 0)
+    record[26] = 5
+    assert !slayer_start(record, 0)
+}
+
+test "scenario rifle resolves the projectile generation, extent and Xbox velocity" {
+    let tags: [u8; 932] = [0; 932]
+    let trigger: u64 = 68
+    let bullet: u64 = 344
+    let le = chupa.serialization.ByteOrder.Little
+    let proj = chupa.halo.PROJECTILE_GROUP_TAG
+    assert chupa.serialization.write_u32_at(mut tags, 36, proj, le)
+    assert chupa.serialization.write_u32_at(mut tags, 48, 0xe2000000, le)
+    assert chupa.serialization.write_u32_at(mut tags, 56,
+        chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX + bullet.to_u32(), le)
+    tags[trigger + 110] = 1
+    assert chupa.serialization.write_u32_at(mut tags, trigger + 148, proj, le)
+    assert chupa.serialization.write_u32_at(mut tags, trigger + 160, 0xe2000000, le)
+    assert chupa.serialization.write_u32_at(mut tags, bullet + 456, 37.0f32.to_bits(), le)
+    assert chupa.serialization.write_u32_at(mut tags, bullet + 460, 0.5f32.to_bits(), le)
+    assert chupa.serialization.write_u32_at(mut tags, bullet + 484, 8.0f32.to_bits(), le)
+    assert chupa.serialization.write_u32_at(mut tags, bullet + 488, 8.0f32.to_bits(), le)
+    if rifle_ballistics(tags, 1, trigger) is .Some(profile) {
+        assert profile.speed == 240.0 && profile.range == 37.0 && profile.gravity_scale == 0.5
+    } else { assert false }
+    assert rifle_ballistics(tags[0..931], 1, trigger) is .None
+    tags[trigger + 163] = 0xe3
+    assert rifle_ballistics(tags, 1, trigger) is .None
+    tags[trigger + 163] = 0xe2
+    assert chupa.serialization.write_u32_at(mut tags, bullet + 456, 0x7fc00000, le)
+    assert rifle_ballistics(tags, 1, trigger) is .None
+}

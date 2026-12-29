@@ -1,4 +1,5 @@
 """Build and exercise the Blood-native graphical game without configure.py/Ninja."""
+import json
 import os
 import platform
 import shutil
@@ -38,6 +39,117 @@ class BloodNativeExecutableTest(unittest.TestCase):
                                       '_chupa_host_render_policy'})
 
     @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_scenario_uses_map_starts_without_preview_files(self):
+        root = Path(self.tmp.name) / 'surface'
+        root.mkdir()
+        catalog = json.loads((PACKAGE / 'catalog.json').read_text())
+        section, = catalog['worlds']['world/bloodgulch.map']
+        for key in ('objects', 'spawns'):
+            del catalog['assets'][section.pop(key)]
+        for ref in [section['geometry'], *section['collision']]:
+            name = catalog['assets'][ref]['file']
+            (root / name).symlink_to(PACKAGE / name)
+        (root / 'catalog.json').write_text(json.dumps(catalog))
+        command = [str(self.binary), str(root), '--smoke', '--scenario-map']
+        result = subprocess.run(command + [str(SOUND_MAP)], cwd=ROOT, capture_output=True,
+                                text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('2 assault rifle placements', result.stdout)
+        self.assertIn('16 eligible Slayer starts on BSP 0', result.stdout)
+        self.assertIn('16 selectable starts settled and reset', result.stdout)
+        self.assertIn('71 scenario starts; #36 at 42.910', result.stdout)
+        self.assertIn('walk and camera passed without preview encounter', result.stdout)
+        self.assertNotIn('Picked up', result.stdout)
+
+        # Move the first eligible selector one record forward in the map.
+        # The same geometry must now spawn at #37, not the fixture's #22.
+        raw = SOUND_MAP.read_bytes()
+        size, _, index = struct.unpack_from('<III', raw, 8)
+        data = bytearray(raw if len(raw) == size else raw[:2048] + zlib.decompress(raw[2048:]))
+        first = index + 36
+        address, scenario_id = struct.unpack_from('<II', data, index)
+        base = address - first
+        entry = first + (scenario_id & 0xffff) * 32
+        scenario = struct.unpack_from('<I', data, entry + 20)[0] - base
+        count, pointer = struct.unpack_from('<II', data, scenario + 852)
+        starts = pointer - base
+        changed = root / 'changed.map'
+        # Move one actual rifle to the start and vary its magazine capacity.
+        # The scenario smoke presses interact, then fire, without teleporting.
+        equipment = struct.unpack_from('<I', data, scenario + 904)[0] - base
+        rifle = equipment + 2 * 144
+        original = data[rifle + 64:rifle + 76]
+        spawn = starts + 36 * 52
+        data[rifle + 64:rifle + 76] = data[spawn:spawn + 12]
+
+        def tag_root(at):
+            slot = struct.unpack_from('<H', data, at)[0]
+            return struct.unpack_from('<I', data, first + slot * 32 + 20)[0] - base
+
+        collection = tag_root(rifle + 92)
+        option = struct.unpack_from('<I', data, collection + 4)[0] - base
+        weapon = tag_root(option + 48)
+        magazine = struct.unpack_from('<I', data, weapon + 1268)[0] - base
+        struct.pack_into('<h', data, magazine + 10, 17)
+        changed.write_bytes(data)
+        result = subprocess.run(command + [str(changed)], cwd=ROOT, capture_output=True,
+                                text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('Picked up assault rifle: 17 rounds', result.stdout)
+        self.assertIn('fired rifle, 16 rounds left', result.stdout)
+        data[rifle + 64:rifle + 76] = original
+        struct.pack_into('<4h', data, starts + 36 * 52 + 20, 1, 0, 0, 0)
+        changed.write_bytes(data)
+        result = subprocess.run(command + [str(changed)], cwd=ROOT, capture_output=True,
+                                text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('71 scenario starts; #37 at 29.270', result.stdout)
+        for i in range(count):
+            struct.pack_into('<4h', data, starts + i * 52 + 20, 1, 0, 0, 0)
+        changed.write_bytes(data)
+        result = subprocess.run(command + [str(changed)], cwd=ROOT, capture_output=True,
+                                text=True, timeout=90)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('no eligible Slayer start', result.stdout)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_menu_and_hud_reach_metal_readback(self):
+        def sample(mode, x, y):
+            capture = Path(self.tmp.name) / f'{mode}.bmp'
+            result = subprocess.run([str(self.binary), mode, '--hidden', '--frames', '3',
+                                     '--capture', str(capture)], cwd=ROOT, capture_output=True,
+                                    text=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual('frontend: main menu' in result.stdout, mode == '--menu')
+            data = capture.read_bytes()
+            width, height = struct.unpack_from('<ii', data, 18)
+            stride = struct.unpack_from('<H', data, 28)[0] // 8
+            row = (width * stride + 3) & ~3
+            offset = struct.unpack_from('<I', data, 10)[0]
+            at = offset + (height - 1 - y * height // 720) * row + (x * width // 1280) * stride
+            return tuple(data[at:at + 3])
+
+        # Interior of the selected menu row, then the full shield bar. Allow
+        # for color-space conversion, but not a missing or upside-down pass.
+        blue, green, red = sample('--menu', 530, 322)
+        self.assertGreater(blue, green + 25)
+        self.assertGreater(green, red + 25)
+        blue, green, red = sample('--play', 1050, 56)
+        self.assertGreater(blue, 230)
+        self.assertGreater(green, red + 70)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_default_game_uses_scenario_and_renders(self):
+        capture = Path(self.tmp.name) / 'scenario.bmp'
+        result = subprocess.run([str(self.binary), '--hidden', '--frames', '3',
+                                 '--capture', str(capture)], cwd=ROOT, capture_output=True,
+                                text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('71 scenario starts; #36 at', result.stdout)
+        self.assertIn('audio: map playback drained', result.stdout)
+        self.assertGreater(capture.stat().st_size, 1024 * 1024)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
     def test_real_sound_map_smoke_and_device_drain(self):
         command = [str(self.binary), str(PACKAGE), '--sound-map', str(SOUND_MAP)]
         for flags, message in [
@@ -51,6 +163,23 @@ class BloodNativeExecutableTest(unittest.TestCase):
             if '--smoke' in flags:
                 self.assertIn('audio: 899 indexed permutations', result.stdout)
                 self.assertIn('announcer retired, ambience transitioned and faded', result.stdout)
+
+    @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
+    def test_invalid_tag_buffer_table_rejects_map_before_playback(self):
+        raw = SOUND_MAP.read_bytes()
+        size, _, index = struct.unpack_from('<III', raw, 8)
+        data = bytearray(raw if len(raw) == size else raw[:2048] + zlib.decompress(raw[2048:]))
+        # The audio parser never reads vertex buffers. Only the full cache
+        # validator should notice this invalid table pointer.
+        self.assertGreater(struct.unpack_from('<I', data, index + 16)[0], 0)
+        struct.pack_into('<I', data, index + 20, 0)
+        broken = Path(self.tmp.name) / 'invalid-vertex-table.map'
+        broken.write_bytes(data)
+        result = subprocess.run([str(self.binary), str(PACKAGE), '--smoke', '--sound-map',
+                                 str(broken)], cwd=ROOT, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('invalid or incomplete sound bank', result.stdout)
+        self.assertNotIn('indexed permutations', result.stdout)
 
     @unittest.skipUnless(PACKAGE.is_dir() and SOUND_MAP.is_file(), 'local Xbox map missing')
     def test_cyclic_sound_chain_is_rejected_without_fallback(self):
@@ -86,6 +215,7 @@ class BloodNativeExecutableTest(unittest.TestCase):
                                 capture_output=True, text=True, timeout=90)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('audio: 4 indexed permutations', result.stdout)
+        self.assertIn('render: camera and encounter poses passed', result.stdout)
         self.assertIn('audio: overlapping encounter voices mixed and drained', result.stdout)
         self.assertIn('world: scenario spawn, walk, pickup, fire and damage passed', result.stdout)
 

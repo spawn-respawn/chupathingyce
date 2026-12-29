@@ -11,22 +11,25 @@ pub struct World {
     bank: SoundBank,
     sound: SoundScene,
     definitions: ObjectDefinitions,
+    gear: ScenarioGear,
+    starts: ScenarioStarts,
+    spawn_choices: Vec<u32>,
 }
 
 pub enum LoadError { Invalid }
 
-pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str) -> World needs {
+pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression
 } fails { std.sys.IoError, LoadError } {
-    let world_data = try { chupa.platform.load_world(root, world)? }
+    let world_data = try { chupa.platform.load_world_assets(root, world, !scenario)? }
         catch { std.sys.IoError { .. } => fail LoadError.Invalid,
                 std.Malformed { .. } => fail LoadError.Invalid }
     let encounter_value: [chupa.simulation.SimEncounter; 1] = [empty_encounter()]
-    if !load_encounter(world_data.objects.view_of(), mut encounter_value) {
+    if !scenario && !load_encounter(world_data.objects.view_of(), mut encounter_value) {
         out("native: invalid encounter definitions\n")?
         fail LoadError.Invalid
     }
-    if !plan_world_assets(world_data) {
+    if !plan_world_assets(world_data, !scenario) {
         out("native: invalid world asset plan\n")?
         fail LoadError.Invalid
     }
@@ -49,11 +52,31 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str)
         out("native: invalid scene submission\n")?
         fail LoadError.Invalid
     }
-    if !bindings_valid(scene[0]) {
+    if (!scenario || scene[0].streams[8].count != 0) && !bindings_valid(scene[0]) {
         out("native: invalid encounter bindings\n")?
         fail LoadError.Invalid
     }
-    let spawns = world_data.spawns.view_of()
+    let bank = load_bank(root, audio_path)
+    if (scenario && bank.tags == 0) || (!scenario && !sound_ready(bank)) {
+        out("audio: invalid or incomplete sound bank\n")?
+        fail LoadError.Invalid
+    }
+    let gear = empty_gear()
+    let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
+    if scenario {
+        if world != "world/bloodgulch.map" || bank.tags < 36 || bank.tag_end > bank.data.len() ||
+            !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], mut starts, mut gear) {
+            out("native: invalid scenario or no eligible Slayer start\n")?
+            fail LoadError.Invalid
+        }
+        if scene[0].streams[8].count == 0 {
+            // Walk-only surfaces have no weapon models. Do not allow invisible pickups.
+            gear.rifles.clear()
+        }
+        out("scenario: ${gear.rifles.len()} assault rifle placements\n")?
+        out("scenario: ${starts.eligible} eligible Slayer starts on BSP 0\n")?
+    }
+    let spawns = if scenario { starts.records[0..starts.records.len()] } else { world_data.spawns.view_of() }
     if spawns.len() % 28 != 0 || spawns.len() == 0 {
         out("native: invalid spawn list\n")?
         fail LoadError.Invalid
@@ -63,21 +86,24 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str)
         jump_speed: 1.55, min_ground_z: 0.70, skin: 0.0003,
     }
     let encounter = encounter_value[0]
-    let spawned = chupa.simulation.sim_spawn(spawns, encounter.spawn, walker_config)
+    let spawn = if scenario { starts.selected } else { encounter.spawn }
+    let spawned = chupa.simulation.sim_spawn(spawns, spawn, walker_config)
     if !spawned.ok { fail LoadError.Invalid }
-    let raw_z = read_f32(spawns, encounter.spawn.to_u64() * 28 + 8)
-    out("${spawns.len() / 28} scenario starts; #${encounter.spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
+    let raw_z = read_f32(spawns, spawn.to_u64() * 28 + 8)
+    out("${spawns.len() / 28} scenario starts; #${spawn} at ${spawned.center.x} ${spawned.center.y} ${raw_z}\n")?
     let route: [chupa.simulation.SimPoint; 8] = [
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }; 8
     ]
-    route[0] = chupa.simulation.SimPoint { x: 95.7, y: -153.0, z: 0.0 }
-    route[1] = chupa.simulation.SimPoint { x: 95.7, y: -156.8, z: 0.0 }
-    route[2] = chupa.simulation.SimPoint { x: 97.8, y: -157.2, z: 0.0 }
-    route[3] = chupa.simulation.SimPoint { x: 97.8, y: -158.5, z: 0.0 }
-    route[4] = chupa.simulation.SimPoint { x: 95.66, y: -159.5, z: 0.0 }
-    route[5] = chupa.simulation.SimPoint { x: encounter.pickup.x, y: encounter.pickup.y, z: 0.0 }
+    if !scenario {
+        route[0] = chupa.simulation.SimPoint { x: 95.7, y: -153.0, z: 0.0 }
+        route[1] = chupa.simulation.SimPoint { x: 95.7, y: -156.8, z: 0.0 }
+        route[2] = chupa.simulation.SimPoint { x: 97.8, y: -157.2, z: 0.0 }
+        route[3] = chupa.simulation.SimPoint { x: 97.8, y: -158.5, z: 0.0 }
+        route[4] = chupa.simulation.SimPoint { x: 95.66, y: -159.5, z: 0.0 }
+        route[5] = chupa.simulation.SimPoint { x: encounter.pickup.x, y: encounter.pickup.y, z: 0.0 }
+    }
     let config = chupa.simulation.SimConfig {
-        walker: walker_config, guide_count: 6, guide_route: route,
+        walker: walker_config, guide_count: if scenario { 0 } else { 6 }, guide_route: route,
     }
     let state = chupa.simulation.SimState {
         player: chupa.simulation.SimPlayer {
@@ -95,25 +121,66 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str)
         out("native: invalid object definitions catalog\n")?
         fail LoadError.Invalid
     }
-    let bank = load_bank(root, audio_path)
-    if !sound_ready(bank) {
-        out("audio: invalid or incomplete sound bank\n")?
-        fail LoadError.Invalid
-    }
     let objects = chupa.halo.objects_initialize()
     if !chupa.halo.objects_initialize_for_new_map(mut objects) { fail LoadError.Invalid }
+    let choices = Vec.new<u32>()
+    let slot: u64 = 0
+    while slot < starts.records.len() / 28 {
+        if slayer_start(starts.records, slot * 28) { choices.push(slot.to_u32()) }
+        slot += 1
+    }
     let game = World {
-        objects: objects, definitions: definitions,
+        objects: objects, definitions: definitions, gear: gear,
+        starts: starts, spawn_choices: choices,
         scene: scene, collision: world_data.collision, config: config, state: state,
         bank: bank, sound: sound_scene(),
     }
-    let settle: u32 = 0
-    while settle < 30 && !game.state.player.walker.grounded {
-        if !advance(mut game, zero_input())? { fail LoadError.Invalid }
-        settle += 1
-    }
-    if !game.state.player.walker.grounded || !encounter.active { fail LoadError.Invalid }
+    if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     game
+}
+
+// Some authored starts are more than half a second above the terrain.
+// Run only movement while settling, not live damage, sounds or pickups.
+fn settle_player(mut state: chupa.simulation.SimState, collision: [u8],
+                 config: chupa.simulation.SimConfig) -> bool {
+    let tick: u32 = 0
+    while tick < 90 && !state.player.walker.grounded {
+        let result = chupa.simulation.sim_tick(collision, config, state, zero_input())
+        if !result.ok { return false }
+        state = result.state
+        tick += 1
+    }
+    state.player.walker.grounded
+}
+
+pub fn rifle_in_reach(game: World) -> bool {
+    if game.gear.equipped { return false }
+    let center = game.state.player.walker.center
+    let index = nearby_rifle(game.gear, center)
+    if index == game.gear.rifles.len() { return false }
+    let p = game.gear.rifles[index].position
+    return std.f64.hypot(p.x - center.x, p.y - center.y) <= 0.5 &&
+        std.f64.abs(p.z - center.z - 0.17) <= 0.75
+}
+
+// Settle a candidate before replacing live state. A blocked start must not
+// partially reset the old session or play footsteps while the menu is open.
+pub fn restart_scenario(mut game: World, choice: u64) -> bool {
+    if choice >= game.spawn_choices.len() { return false }
+    let spawn = chupa.simulation.sim_spawn(game.starts.records, game.spawn_choices[choice], game.config.walker)
+    if !spawn.ok { return false }
+    let candidate = game.state
+    candidate.player = chupa.simulation.SimPlayer {
+        walker: chupa.simulation.SimWalker { center: spawn.center, vertical_speed: 0.0,
+            grounded: false, jump_held: false },
+        facing: spawn.facing, pitch: 0.0, trigger_held: false,
+    }
+    if !settle_player(mut candidate, game.collision.view_of(), game.config) { return false }
+    game.state = candidate
+    reset_gear(mut game.gear)
+    game.sound = sound_scene()
+    sound_begin(mut game.sound, game.bank)
+    true
 }
 
 pub fn close_world(mut game: World) needs { std.Unsafe } {
@@ -121,7 +188,7 @@ pub fn close_world(mut game: World) needs { std.Unsafe } {
     chupa.platform.free_scene(game.scene[0])
 }
 
-fn plan_world_assets(world_data: chupa.platform.WorldData) -> bool {
+fn plan_world_assets(world_data: chupa.platform.WorldData, include_entities: bool) -> bool {
     let geometry = world_data.geometry.view_of()
     let collision = world_data.collision.view_of()
     let spawns = world_data.spawns.view_of()
@@ -141,12 +208,14 @@ fn plan_world_assets(world_data: chupa.platform.WorldData) -> bool {
     let c = chupa.assets.asset_record(2, 1, 0, collision.len(), none, 0)
     c.digest = chupa.serialization.sha256(collision)
     if chupa.assets.asset_graph_add(mut graph, c) == chupa.assets.ASSET_NONE { return false }
-    let sp = chupa.assets.asset_record(3, 2, 0, spawns.len(), none, 0)
-    sp.digest = chupa.serialization.sha256(spawns)
-    if chupa.assets.asset_graph_add(mut graph, sp) == chupa.assets.ASSET_NONE { return false }
-    let ob = chupa.assets.asset_record(4, 3, 0, objects.len(), none, 0)
-    ob.digest = chupa.serialization.sha256(objects)
-    if chupa.assets.asset_graph_add(mut graph, ob) == chupa.assets.ASSET_NONE { return false }
+    if include_entities {
+        let sp = chupa.assets.asset_record(3, 2, 0, spawns.len(), none, 0)
+        sp.digest = chupa.serialization.sha256(spawns)
+        if chupa.assets.asset_graph_add(mut graph, sp) == chupa.assets.ASSET_NONE { return false }
+        let ob = chupa.assets.asset_record(4, 3, 0, objects.len(), none, 0)
+        ob.digest = chupa.serialization.sha256(objects)
+        if chupa.assets.asset_graph_add(mut graph, ob) == chupa.assets.ASSET_NONE { return false }
+    }
     let plan = chupa.assets.asset_graph_plan(graph)
     if !plan.ok { return false }
     let loader = chupa.assets.asset_loader_new()

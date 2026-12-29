@@ -8,11 +8,6 @@ pub fn tag_validate_report(message: [u8], report: ([u8]) -> ()) {
     report(message)
 }
 
-@export("chupa_blood_halo_tag_validate_report")
-pub fn ffi_tag_validate_report(message: [u8]) {
-    let _ = message
-}
-
 test "tag validate report forwards the message" {
     let message: [u8; 4] = [1, 2, 3, 4]
     let seen = false

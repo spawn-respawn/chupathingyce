@@ -14,9 +14,9 @@ fn fixed1(value: f64) -> str {
 // games/halo/main/preview/world.c:tick. These are independent, synchronous
 // calls, not mutually exclusive events. A pickup can fire and hit in one tick.
 fn dispatch_tick(mut scene: SoundScene, bank: SoundBank, encounter: chupa.simulation.SimEncounter,
-                 events: chupa.simulation.SimEffects) needs { std.sys.Stdio } fails { std.sys.IoError } {
+                 events: chupa.simulation.SimEffects, rounds: u32) needs { std.sys.Stdio } fails { std.sys.IoError } {
     if events.picked_up {
-        out("Picked up assault rifle: ${encounter.rounds} rounds\n")?
+        out("Picked up assault rifle: ${rounds} rounds\n")?
         start_cue(mut scene, bank, PICKUP)
     }
     if events.shot { start_cue(mut scene, bank, SHOT) }

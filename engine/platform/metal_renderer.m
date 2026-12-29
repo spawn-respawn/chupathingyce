@@ -287,6 +287,9 @@ static bool draw_frame(struct chupa_renderer3 *renderer, struct chupa_camera3 ca
 		draw_particles(r,encoder,&frame,(float)width/height);
 		r->stats = frame.stats;
 		[encoder endEncoding];
+#ifdef CHUPA_METAL_OVERLAY
+		if (!CHUPA_METAL_OVERLAY(r,commands,drawable.texture)) return false;
+#endif
 		id<MTLBuffer> readback = r->probeBuffer;
 		NSUInteger pitch = path ? (width*4+255)&~(NSUInteger)255 : CHUPA_PROBE_WIDTH*4;
 		if (path)

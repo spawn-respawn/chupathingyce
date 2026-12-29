@@ -106,14 +106,12 @@ pub fn sound_emit_pitch(mut scene: SoundScene, bank: SoundBank, cue: u64, owner:
         !pitch.is_finite() || pitch < 0.25 || pitch > 4.0 { return }
     let class_i = class_index(bank, cue)
     let policy = scene.classes[class_i.to_u64()]
-    if policy.disabled != 0 { return }
     let looping = group_loops(bank, cue)
     let speech = policy.speech != 0
-    let max_definition = policy.maximum_number_per_definition.to_i32()
-    let max_object = policy.maximum_number_per_object.to_i32()
-    if max_definition <= 0 || max_object <= 0 { return }
+    // Map slots and encounter bindings can point at the same definition.
+    // Each nonempty definition owns a unique span of validated pitch ranges.
+    let definition = bank.groups[cue].first
     let oldest = chupa.audio.MIX_NONE
-    let same_owner = chupa.audio.MIX_NONE
     let same_speech = chupa.audio.MIX_NONE
     let owner_oldest = chupa.audio.MIX_NONE
     let count: u32 = 0
@@ -122,20 +120,17 @@ pub fn sound_emit_pitch(mut scene: SoundScene, bank: SoundBank, cue: u64, owner:
     while i < scene.cues.len() {
         if scene.mixer.voices[i].active {
             let other_cue = scene.cues[i]
-            let other_class = class_index(bank, other_cue)
-            if other_cue == cue {
+            let same_owner = owner != 0 && scene.emitter[i] == owner
+            if speech && same_owner && scene.classes[class_index(bank, other_cue).to_u64()].speech != 0 {
+                same_speech = i.to_u32()
+            }
+            if bank.groups[other_cue].first == definition {
                 count += 1
                 if oldest == chupa.audio.MIX_NONE ||
                     scene.mixer.voices[i].age < scene.mixer.voices[oldest.to_u64()].age {
                     oldest = i.to_u32()
                 }
-            }
-            if owner != 0 && scene.emitter[i] == owner {
-                if other_cue == cue { same_owner = i.to_u32() }
-                if speech && scene.classes[other_class.to_u64()].speech != 0 {
-                    same_speech = i.to_u32()
-                }
-                if other_cue == cue {
+                if same_owner {
                     owner_count += 1
                     if owner_oldest == chupa.audio.MIX_NONE ||
                         scene.mixer.voices[i].age < scene.mixer.voices[owner_oldest.to_u64()].age {
@@ -146,18 +141,21 @@ pub fn sound_emit_pitch(mut scene: SoundScene, bank: SoundBank, cue: u64, owner:
         }
         i += 1
     }
-    let victim = if same_speech != chupa.audio.MIX_NONE { same_speech }
-        else if same_owner != chupa.audio.MIX_NONE { same_owner }
-        else if owner_count >= max_object.to_u32() && owner_oldest != chupa.audio.MIX_NONE {
-            owner_oldest
-        } else if count >= max_definition.to_u32() && oldest != chupa.audio.MIX_NONE {
-            oldest
-        } else { chupa.audio.MIX_NONE }
+    let admission = chupa.halo.sound_class_admission(policy, count, owner_count,
+        same_speech != chupa.audio.MIX_NONE)
+    let victim = match admission {
+        .Reject => return,
+        .Start => chupa.audio.MIX_NONE,
+        .ReplaceSpeaker => same_speech,
+        .ReplaceEmitter => owner_oldest,
+        .ReplaceDefinition => oldest,
+    }
     if victim != chupa.audio.MIX_NONE {
         let victim_cue = scene.cues[victim.to_u64()]
         if group_loops(bank, victim_cue) { return }
-        if victim != same_speech {
-            let minimum_frames = policy.preemption_time.to_u64() * 44100 / 1000
+        if admission != chupa.halo.SoundAdmission.ReplaceSpeaker && policy.preemption_time > 0 {
+            // Round up: a partial output frame cannot satisfy the minimum age.
+            let minimum_frames = (policy.preemption_time.to_u64() * 44100 + 999) / 1000
             if scene.elapsed[victim.to_u64()] < minimum_frames { return }
         }
         let _ = chupa.audio.mixer_stop(mut scene.mixer, victim)
@@ -410,6 +408,55 @@ pub fn sound_mix(mut scene: SoundScene, bank: SoundBank, mut pcm: [i16]) -> u64 
     used
 }
 
+test "sound_emit shares class limits across bindings and respects emitter age" {
+    let bank = empty_bank()
+    let data: [i16; 100] = [10; 100]
+    cache_clip(mut bank, SHOT, data)
+    bank.groups[SHOT].sound_class = 23 // two per emitter, four per definition
+    let alias = bank.groups[SHOT]
+    bank.groups.push(alias)
+    let scene = sound_scene()
+    scene.classes[23].preemption_time = 1 // 44.1 output frames
+    let frame: [i16; 2] = [0; 2]
+    let pcm: [i16; 88] = [0; 88]
+    sound_emit(mut scene, bank, SHOT, 1)
+    assert sound_mix(mut scene, bank, mut frame) == 2
+    sound_emit(mut scene, bank, SHOT, 65537)
+    sound_emit(mut scene, bank, SHOT, 65537)
+    sound_emit(mut scene, bank, SHOT, 2)
+    assert sound_mix(mut scene, bank, mut pcm) == 88 && pcm[0] == 40
+    // Only the other generation has played for a millisecond. The map slot
+    // cannot bypass the emitter limit by taking that voice or a free slot.
+    sound_emit(mut scene, bank, MAP_TAG_BASE, 65537)
+    assert scene.mixer.age == 4
+    assert sound_mix(mut scene, bank, mut frame) == 2 && frame[0] == 40
+    sound_emit(mut scene, bank, MAP_TAG_BASE, 65537)
+    assert scene.cues[1] == MAP_TAG_BASE && scene.elapsed[1] == 0
+    assert scene.elapsed[0] == 46 && scene.elapsed[2] == 45
+    // A local sound has no emitter cap but still shares the definition cap.
+    sound_emit(mut scene, bank, SHOT, 0)
+    assert scene.emitter[0] == 0 && chupa.audio.mixer_active_count(scene.mixer) == 4
+}
+
+test "sound_emit replaces only the same speaker across speech definitions" {
+    let bank = empty_bank()
+    let first: [i16; 2] = [10, 10]
+    let second: [i16; 2] = [20, 20]
+    cache_clip(mut bank, ANNOUNCER, first)
+    cache_clip(mut bank, HIT, second)
+    bank.groups[ANNOUNCER].sound_class = 44
+    bank.groups[HIT].sound_class = 19
+    let scene = sound_scene()
+    sound_emit(mut scene, bank, ANNOUNCER, 1)
+    sound_emit(mut scene, bank, ANNOUNCER, 65537)
+    sound_emit(mut scene, bank, HIT, 1)
+    assert chupa.audio.mixer_active_count(scene.mixer) == 2
+    assert scene.cues[0] == HIT && scene.cues[1] == ANNOUNCER
+    let frame: [i16; 2] = [0; 2]
+    assert sound_mix(mut scene, bank, mut frame) == 2 && frame[0] == 30
+    assert !sound_pending(scene)
+}
+
 test "class policies duck speech and independent voices mix" {
     let bank = empty_bank()
     let line: [i16; 4] = [10, 10, 20, 20]
@@ -523,9 +570,9 @@ test "repeated shots overlap across blocks and retire independently" {
         picked_up: false, shot: true, empty: false, hit: false,
     }
     let pcm: [i16; 2] = [0; 2]
-    dispatch_tick(mut scene, bank, empty_encounter(), events)?
+    dispatch_tick(mut scene, bank, empty_encounter(), events, 0)?
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 100
-    dispatch_tick(mut scene, bank, empty_encounter(), events)?
+    dispatch_tick(mut scene, bank, empty_encounter(), events, 0)?
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 300 && pcm[1] == -300
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 200
     assert sound_mix(mut scene, bank, mut pcm) == 0 && pcm[0] == 0
@@ -546,7 +593,7 @@ test "a pickup and shot are both dispatched in the same tick" {
         let events = chupa.simulation.SimEffects {
             picked_up: true, shot: true, empty: false, hit: true,
         }
-        dispatch_tick(mut scene, bank, encounter, events)?
+        dispatch_tick(mut scene, bank, encounter, events, encounter.rounds)?
         assert chupa.audio.mixer_active_count(scene.mixer) == 3
         let pcm: [i16; 2] = [0; 2]
         assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] != 0

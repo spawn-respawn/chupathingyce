@@ -14,7 +14,6 @@ pub const CAM_OBSERVER_TIME_FORCE_BIT: u8 = 2
 pub const CAM_OBSERVER_TICKS_PER_SECOND: f32 = 30.0
 pub const CAM_OBSERVER_DEFAULT_FIELD_OF_VIEW_DEGREES: f32 = 50.0
 pub const CAM_OBSERVER_PI: f32 = 3.14159265358979323846
-pub const CAM_OBSERVER_EPSILON: f32 = 0.0001
 pub const CAM_OBSERVER_REAL_MAX: f32 = 3.4028235e38
 pub const CAM_OBSERVER_SINE_REGION_ANGLE: f32 = 0.174
 pub const CAM_OBSERVER_WATER_DEPTH_EPSILON: f32 = 0.05
@@ -820,35 +819,19 @@ pub fn observer_prepare_command(mut pending: CameraExtendedCommand,
     (pending, mut_first)
 }
 
-fn observer_normalize2d(i: f32, j: f32) -> (f32, f32, f32) {
-    let magnitude = cam_sqrt(i * i + j * j)
-    if !(CAM_OBSERVER_EPSILON > std.f32.abs(magnitude - 0.0)) {
-        let scale = 1.0 / magnitude
-        (scale * i, scale * j, magnitude)
-    } else {
-        (i, j, 0.0)
-    }
-}
-
 pub fn observer_postcheck_core(input: ObserverPostcheckInput) -> ObserverResult {
     let mut_field_of_view = cam_pin(input.field_of_view, 0.001, CAM_OBSERVER_PI / 2.0)
-    let focus_position = input.focus_position
+    let offset = observer_focus_offset(input.forward, input.focus_offset)
+    let focus = observer_focus_position(input.focus_position, offset, 1.0)
     let mut_focus_distance = cam_pin(input.focus_distance, 0.0, CAM_OBSERVER_REAL_MAX)
-    let mut_x = cam_pin(focus_position.x, -5000.0, 5000.0)
-    let mut_y = cam_pin(focus_position.y, -5000.0, 5000.0)
-    let mut_z = cam_pin(focus_position.z, -5000.0, 5000.0)
     mut_focus_distance = cam_pin(mut_focus_distance, 0.0, 5000.0)
-    let (heading_i, heading_j, _) = observer_normalize2d(input.forward.i, input.forward.j)
-    mut_x += input.focus_offset.i * heading_i + input.focus_offset.j * heading_j
-    mut_y += input.focus_offset.i * heading_j - input.focus_offset.j * heading_i
-    mut_z += input.focus_offset.k
     if input.ignore_obstructions == 0 && mut_focus_distance != 0.0 {
         mut_focus_distance = input.distance_after_penetration
     }
     let result = observer_result_empty()
-    result.position.x = mut_x - input.forward.i * mut_focus_distance
-    result.position.y = mut_y - input.forward.j * mut_focus_distance
-    result.position.z = mut_z - input.forward.k * mut_focus_distance
+    result.position.x = focus.x - input.forward.i * mut_focus_distance
+    result.position.y = focus.y - input.forward.j * mut_focus_distance
+    result.position.z = focus.z - input.forward.k * mut_focus_distance
     result.location = input.location
     let water_depth = input.water_depth
     if std.f32.abs(water_depth) < 0.05 {
@@ -858,9 +841,7 @@ pub fn observer_postcheck_core(input: ObserverPostcheckInput) -> ObserverResult 
             result.position.z += water_depth + 0.05
         }
     }
-    result.position.x = cam_pin(result.position.x, -5000.0, 5000.0)
-    result.position.y = cam_pin(result.position.y, -5000.0, 5000.0)
-    result.position.z = cam_pin(result.position.z, -5000.0, 5000.0)
+    result.position = observer_world_position(result.position, 1.0)
     result.velocity = cam_vec_neg(input.velocities)
     result.forward = input.forward
     result.up = input.up
@@ -1421,11 +1402,8 @@ pub fn observer_state_begin_frame(mut state: ObserverState,
 pub fn observer_state_postcheck_prepare(state: ObserverState)
     -> ObserverPostcheckPrepared {
     let parameters = state.kinematics.parameters
-    let focus_position = CameraPoint3 {
-        x: cam_pin(parameters[0], -5000.0, 5000.0),
-        y: cam_pin(parameters[1], -5000.0, 5000.0),
-        z: cam_pin(parameters[2], -5000.0, 5000.0),
-    }
+    let focus_position = observer_world_position(
+        cam_point3(parameters[0], parameters[1], parameters[2]), 1.0)
     let focus_distance = cam_pin(cam_pin(parameters[6], 0.0,
         CAM_OBSERVER_REAL_MAX), 0.0, 5000.0)
     let field_of_view = cam_pin(parameters[7], 0.001,
@@ -1477,11 +1455,7 @@ pub fn observer_state_postcheck_finish(mut state: ObserverState,
         }
     }
     let result = ObserverResult {
-        position: CameraPoint3 {
-            x: cam_pin(mut_position.x, -5000.0, 5000.0),
-            y: cam_pin(mut_position.y, -5000.0, 5000.0),
-            z: cam_pin(mut_position.z, -5000.0, 5000.0),
-        },
+        position: observer_world_position(mut_position, 1.0),
         location: location,
         velocity: CameraVector3 {
             i: -state.kinematics.velocities[0],

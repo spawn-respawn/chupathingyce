@@ -28,11 +28,6 @@ pub fn tag_schema_pc_group_list_tag(list_index: u32, offset: u32) -> u32 {
     pc_group_tag(PC_GROUP_LISTS[list_index.to_u64()], offset)
 }
 
-@export("chupa_blood_halo_tag_schema_pc_alias")
-pub fn ffi_tag_schema_pc_alias(group_tag: u32) -> u32 {
-    tag_schema_pc_alias(group_tag)
-}
-
 test "PC schema layout aliases and group list order" {
     assert TAG_SCHEMA_PC_CACHE_SIZE == 0x01700000
     assert TAG_SCHEMA_PC_LAYOUT_FLAGS == 63

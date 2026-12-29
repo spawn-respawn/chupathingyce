@@ -28,11 +28,6 @@ pub fn tag_schema_object_type_check(object_type: i16, allowed_mask: u32) -> bool
         (allowed_mask & (1u32 << object_type.to_u32())) != 0
 }
 
-@export("chupa_blood_halo_tag_schema_object_group_tag")
-pub fn ffi_tag_schema_object_group_tag(layout_pc: bool, offset: u32) -> u32 {
-    tag_schema_object_group_tag(layout_pc, offset)
-}
-
 // ---- schema check callbacks (games/halo/tags/schema/tag_schema_objects.c) ----
 
 pub const OBJECT_DEFINITION_MODEL_INDEX_OFFSET: u32 = 52
@@ -40,8 +35,9 @@ pub const MODEL_BYTES: u32 = 232
 pub const BIPED_RUNTIME_PELVIS_NODE_INDEX_OFFSET: u32 = 1252
 pub const BIPED_RUNTIME_HEAD_NODE_INDEX_OFFSET: u32 = 1254
 pub const MACHINE_ELEVATOR_NODE_INDEX_OFFSET: u32 = 746
-pub const WEAPON_TYPE_OFFSET: u32 = 474
-pub const WEAPON_MAGAZINES_COUNT_OFFSET: u32 = 488
+// The check runs on weapon_definition, not its nested weapon block.
+pub const WEAPON_TYPE_OFFSET: u32 = 776 + 474
+pub const WEAPON_MAGAZINES_COUNT_OFFSET: u32 = 776 + 488
 pub const WEAPON_TYPE_SHOTGUN: i16 = 1
 pub const WEAPON_TYPE_UNDEFINED: i16 = 0
 pub const ACTOR_VARIANT_GRENADE_TYPE_OFFSET: u32 = 384

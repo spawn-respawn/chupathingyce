@@ -1,0 +1,271 @@
+namespace chupa.native
+
+// The platform rasterizes a retained 1280x720 canvas. Page navigation,
+// hit testing, input edges, selection and HUD data all belong to Blood.
+extern service Overlay {
+    fn begin(renderer: u64) -> bool = "blood_ui_begin"
+    fn rect(x: u32, y: u32, w: u32, h: u32, rgba: u32) -> () = "blood_ui_rect"
+    fn text(x: u32, y: u32, size: u32, rgba: u32, bytes: [u8]) -> () = "blood_ui_text"
+    fn image(x: u32, y: u32, w: u32, h: u32, path: [u8]) -> bool = "blood_ui_image"
+    fn end(renderer: u64) -> bool = "blood_ui_end"
+    fn pointer(host: u64, mut state: [u32]) -> () = "blood_ui_pointer"
+    fn mouse_mode(host: u64, relative: bool) -> bool = "blood_ui_mouse_mode"
+}
+
+const PLAY: u32 = 0
+const HOME: u32 = 1
+const MAPS: u32 = 2
+const SETUP: u32 = 3
+const HELP: u32 = 4
+const PAUSE: u32 = 5
+const CONFIRM: u32 = 6
+const EXIT: u32 = 7
+
+@derive(Copy)
+struct Frontend {
+    page: u32,
+    parent: u32,
+    row: u32,
+    choice: u64,
+    blocked: bool,
+    buttons: u32,
+    pointer_x: u32,
+    pointer_y: u32,
+}
+
+fn frontend(show: bool) -> Frontend {
+    Frontend { page: if show { HOME } else { PLAY }, parent: HOME, row: 0,
+        choice: 0, blocked: false, buttons: 0, pointer_x: 0xffffffff, pointer_y: 0xffffffff }
+}
+
+fn rows(page: u32) -> u32 {
+    if page == HELP { 1 } else if page == MAPS || page == CONFIRM { 2 }
+    else if page == PAUSE { 4 } else { 3 }
+}
+
+fn go(mut ui: Frontend, page: u32) {
+    ui.page = page
+    ui.row = 0
+    ui.blocked = false
+}
+
+fn choose_start(mut ui: Frontend, total: u64, backwards: bool) {
+    if total == 0 { return }
+    ui.choice = if backwards { (ui.choice + total - 1) % total } else { (ui.choice + 1) % total }
+    ui.blocked = false
+}
+
+// Returns true only for a new session (not resume). Preserve held buttons
+// across pages so one keypress cannot skip a selection or fire on resume.
+fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32, total: u64) -> bool {
+    let pressed = buttons & (buttons ^ ui.buttons)
+    ui.buttons = buttons
+    let moved = ui.pointer_x != x || ui.pointer_y != y
+    ui.pointer_x = x
+    ui.pointer_y = y
+    let page = ui.page
+    if (pressed & 1) != 0 {
+        if page == PLAY { go(mut ui, PAUSE) }
+        else if page == PAUSE { go(mut ui, PLAY) }
+        else if page == HOME { ui.parent = HOME; go(mut ui, CONFIRM) }
+        else if page == HELP || page == CONFIRM { go(mut ui, ui.parent) }
+        else if page == SETUP { go(mut ui, MAPS) }
+        else { go(mut ui, HOME) }
+        return false
+    }
+    if page == PLAY || page == EXIT { return false }
+    let count = rows(page)
+    let hover = x >= 92 && x < 538 && y >= 312 && y < 312 + count * 58 && (y - 312) % 58 < 51
+    if hover && (moved || (pressed & 4) != 0) { ui.row = (y - 312) / 58 }
+    if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
+    if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
+    if page == SETUP && ui.row == 1 && (pressed & 96) != 0 {
+        choose_start(mut ui, total, (pressed & 32) != 0)
+        return false
+    }
+    if (pressed & 2) == 0 && (!hover || (pressed & 4) == 0) { return false }
+    let row = ui.row
+    if page == HOME || page == PAUSE {
+        ui.parent = page
+        if row == 0 { go(mut ui, if page == HOME { MAPS } else { PLAY }) }
+        else if row == 1 { go(mut ui, HELP) }
+        else if page == PAUSE && row == 2 { go(mut ui, HOME) }
+        else { go(mut ui, CONFIRM) }
+    } else if page == HELP { go(mut ui, ui.parent) }
+    else if page == CONFIRM { go(mut ui, if row == 0 { ui.parent } else { EXIT }) }
+    else if page == MAPS { go(mut ui, if row == 0 { SETUP } else { HOME }) }
+    else if page == SETUP {
+        if row == 0 && total > 0 { return true }
+        if row == 1 {
+            let left_arrow = (pressed & 4) != 0 && x >= 400 && x < 449
+            choose_start(mut ui, total, left_arrow)
+        }
+        if row == 2 { go(mut ui, MAPS) }
+    }
+    false
+}
+
+fn menu_buttons(input: chupa.app.AppInput, pointer: [u32]) -> u32 {
+    let mask = pointer[3]
+    if pointer[2] != 0 || input.jump != 0 || input.interact != 0 { mask = mask | 2 }
+    if input.fire != 0 { mask = mask | 4 }
+    if input.y < 0 { mask = mask | 8 }
+    if input.y > 0 { mask = mask | 16 }
+    if input.x < 0 { mask = mask | 32 }
+    if input.x > 0 { mask = mask | 64 }
+    mask
+}
+
+fn label(x: u32, y: u32, size: u32, color: u32, text: str) needs { Overlay } {
+    Overlay.text(x, y, size, color, std.bytes.of_str(text))
+}
+
+fn menu_title(page: u32) -> str {
+    if page == HOME { "Main menu" } else if page == MAPS { "Select map" }
+    else if page == SETUP { "Local game" } else if page == HELP { "Controls" }
+    else if page == PAUSE { "Paused" } else { "Quit game?" }
+}
+
+fn menu_row(page: u32, row: u32) -> str {
+    if page == MAPS { return if row == 0 { "Blood Gulch" } else { "Back" } }
+    if page == SETUP { return if row == 0 { "Start game" } else if row == 1 { "Starting point" } else { "Back" } }
+    if page == CONFIRM { return if row == 0 { "Cancel" } else { "Quit to desktop" } }
+    if page == HELP { return "Back" }
+    if row == 0 { return if page == HOME { "Play local" } else { "Resume" } }
+    if row == 1 { return "Controls" }
+    if page == PAUSE && row == 2 { return "End game" }
+    "Quit"
+}
+
+fn menu_canvas(renderer: u64, ui: Frontend, folder: str, spawn: u32) -> bool needs { Overlay } {
+    if !Overlay.begin(renderer) { return false }
+    let page = ui.page
+    let paused = page == PAUSE || ((page == HELP || page == CONFIRM) && ui.parent == PAUSE)
+    if !paused {
+        let sky = std.path.join(folder, "space.png")
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(sky)) { Overlay.rect(0, 0, 1280, 720, 0x09263fc0) }
+    }
+    Overlay.rect(0, 0, 1280, 720, if paused { 0x020d1eb0 } else { 0x01091938 })
+    Overlay.rect(64, 54, 502, 608, 0x041124c9)
+    Overlay.rect(64, 54, 502, 2, 0x69cfffb0)
+    let logo = std.path.join(folder, "logo.png")
+    if !Overlay.image(92, 84, 446, 112, std.bytes.of_str(logo)) { label(98, 100, 58, 0xd9f7ffff, "HALO") }
+    label(98, 231, 36, 0xedfaffff, menu_title(page))
+    Overlay.rect(96, 286, 438, 1, 0x67c8ff80)
+    let i: u32 = 0
+    while i < rows(page) {
+        let y = 312 + i * 58
+        let current = ui.row == i
+        if current {
+            Overlay.rect(92, y, 446, 51, 0x226aa5ca)
+            Overlay.rect(92, y, 4, 51, 0x8eefffff)
+        }
+        label(116, y + 10, 24, if current { 0xffffffff } else { 0xa3c6e7ff }, menu_row(page, i))
+        if page == SETUP && i == 1 { label(421, y + 12, 21, 0xcaf5ffff, "<  ${spawn}  >") }
+        i += 1
+    }
+    label(98, 603, 16, 0x9cd3f4ff, "Arrows to move     Enter to select     Esc to go back")
+    if page == HELP {
+        Overlay.rect(650, 227, 530, 346, 0x041124de)
+        label(684, 255, 18, 0x79deffff, "KEYBOARD  /  MOUSE")
+        let keys = ["W A S D", "Mouse", "Space", "E", "Left click", "Esc"]
+        let actions = ["Move", "Look", "Jump", "Pick up rifle", "Fire", "Pause or resume"]
+        let j: u64 = 0
+        while j < 6 {
+            let y = 303 + j.to_u32() * 40
+            label(684, y, 20, 0xc2eaffff, keys[j])
+            label(885, y, 20, 0xffffffff, actions[j])
+            j += 1
+        }
+    } else if page == MAPS || page == SETUP {
+        Overlay.rect(650, 353, 524, 210, 0x041124dc)
+        label(682, 379, 16, 0x7edefdff, "LOCAL   /   01 PLAYER")
+        label(680, 410, 38, 0xffffffff, "Blood Gulch")
+        label(682, 469, 21, 0xc1e7ffff, "Solo practice   ·   Slayer starts")
+        label(682, 510, 17, 0x9ec3e4ff, "Explore the canyon and find an assault rifle.")
+        if ui.blocked { label(100, 511, 17, 0xffbd89ff, "Blocked start. Choose another point.") }
+    }
+    Overlay.end(renderer)
+}
+
+fn meter(value: f64, maximum: f64) -> u32 {
+    if maximum <= 0.0 || value <= 0.0 { return 0 }
+    std.f64.min(100.0, std.f64.max(1.0, value / maximum * 100.0)).to_u32()
+}
+
+fn hud(renderer: u64, game: chupa.halo.runtime.World, mut cache: [u64]) -> bool needs { Overlay } {
+    let health = meter(game.gear.health, game.gear.max_health)
+    let shield = meter(game.gear.shield, game.gear.max_shield)
+    let ammo = game.gear.rounds
+    let armed = game.gear.equipped
+    let prompt = chupa.halo.runtime.rifle_in_reach(game)
+    let key = health.to_u64() | (shield.to_u64() << 8) | (ammo.to_u64() << 16) |
+        (if armed { 1u64 << 48 } else { 0 }) | (if prompt { 1u64 << 49 } else { 0 })
+    if cache[0] == key { return true }
+    if !Overlay.begin(renderer) { return false }
+    if health == 0 {
+        Overlay.rect(0, 0, 1280, 720, 0x13071999)
+        Overlay.rect(405, 272, 470, 164, 0x041124e8)
+        label(486, 301, 32, 0xffffffff, "Player eliminated")
+        label(449, 371, 19, 0xa3deffff, "Enter to respawn     Esc for the menu")
+    } else {
+        Overlay.rect(958, 38, 268, 82, 0x041931ac)
+        label(973, 48, 14, 0xc0eeffff, "SHIELD")
+        label(973, 82, 14, 0xc0eeffff, "HEALTH")
+        Overlay.rect(1044, 51, 164, 12, 0x3876a48a)
+        if shield > 0 { Overlay.rect(1044, 51, (164 * shield + 99) / 100, 12, 0x6cdfffff) }
+        let segment: u32 = 0
+        while segment < 8 {
+            let color = if segment * 100 >= health * 8 { 0x4468919c }
+                else if health < 35 { 0xff6959ff } else { 0xaff3ffff }
+            Overlay.rect(1044 + segment * 21, 85, 17, 11, color)
+            segment += 1
+        }
+        if armed {
+            Overlay.rect(54, 38, 214, 64, 0x041931ac)
+            label(70, 58, 15, 0xc0eeffff, "ASSAULT RIFLE")
+            label(205, 48, 31, if ammo == 0 { 0xff876bff } else { 0xffffffff }, "${ammo}")
+            Overlay.rect(623, 359, 10, 2, 0xbdefffff)
+            Overlay.rect(647, 359, 10, 2, 0xbdefffff)
+            Overlay.rect(639, 343, 2, 10, 0xbdefffff)
+            Overlay.rect(639, 367, 2, 10, 0xbdefffff)
+        } else {
+            Overlay.rect(638, 358, 4, 4, 0xbdefffca)
+            if prompt {
+                Overlay.rect(501, 486, 278, 46, 0x041931c8)
+                label(521, 497, 19, 0xe1f5ffff, "E   Pick up assault rifle")
+            }
+        }
+    }
+    cache[0] = key
+    Overlay.end(renderer)
+}
+
+test "HUD distinguishes a live sliver of health from death" {
+    assert meter(0.0, 75.0) == 0
+    assert meter(0.01, 75.0) == 1
+    assert meter(37.5, 75.0) == 50
+    assert meter(100.0, 75.0) == 100
+}
+
+test "menu edges, spawn wrapping and pause return" {
+    let ui = frontend(true)
+    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
+    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == MAPS
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert !navigate(mut ui, 2, 0, 0, 16) && ui.page == SETUP
+    assert !navigate(mut ui, 16, 0, 0, 16) && ui.row == 1
+    assert !navigate(mut ui, 32, 0, 0, 16) && ui.choice == 15
+    assert !navigate(mut ui, 4, 490, 390, 16) && ui.choice == 0
+    assert !navigate(mut ui, 0, 420, 390, 16)
+    assert !navigate(mut ui, 4, 420, 390, 16) && ui.choice == 15
+    assert !navigate(mut ui, 0, 116, 329, 16)
+    assert navigate(mut ui, 4, 116, 329, 16)
+    go(mut ui, PLAY)
+    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
+    assert !navigate(mut ui, 4, 120, 381, 16) && ui.page == HELP
+    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
+    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PAUSE
+    assert !navigate(mut ui, 0, 0, 0, 16)
+    assert !navigate(mut ui, 1, 0, 0, 16) && ui.page == PLAY
+}

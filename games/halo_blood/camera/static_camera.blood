@@ -8,12 +8,6 @@ pub const CAM_PI: f32 = 3.14159265358979323846
 pub const CAM_EPSILON: f32 = 0.0001
 
 @repr(C) @derive(Copy)
-pub struct CameraPoint3 { x: f32, y: f32, z: f32 }
-
-@repr(C) @derive(Copy)
-pub struct CameraVector3 { i: f32, j: f32, k: f32 }
-
-@repr(C) @derive(Copy)
 pub struct CameraEuler2 { yaw: f32, pitch: f32 }
 
 @repr(C) @derive(Copy)
@@ -132,14 +126,6 @@ pub fn cam_asin(x: f32) -> f32 {
 
 pub fn cam_acos(x: f32) -> f32 {
     std.f64.acos(x.to_f64()).to_f32()
-}
-
-pub fn cam_sqrt(x: f32) -> f32 {
-    std.f64.sqrt(x.to_f64()).to_f32()
-}
-
-pub fn cam_pin(value: f32, floor: f32, ceiling: f32) -> f32 {
-    if value < floor { floor } else if value > ceiling { ceiling } else { value }
 }
 
 pub fn cam_max(a: f32, b: f32) -> f32 {

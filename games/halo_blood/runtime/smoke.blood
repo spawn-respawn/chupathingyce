@@ -16,8 +16,103 @@ fn fire_input() -> chupa.simulation.SimInput {
     chupa.simulation.SimInput { fire: true, ..guide_input() }
 }
 
+// Exercise the same camera and draw poses sent to Metal, without a device.
+fn smoke_snapshot(mut view: Presentation, game: World, equipped: bool) -> bool
+    needs { std.Unsafe } {
+    let cam = prepare_frame(mut view, game)
+    if !cam.eye_x.is_finite() || !cam.eye_y.is_finite() || !cam.eye_z.is_finite() ||
+        !cam.yaw.is_finite() || !cam.pitch.is_finite() { return false }
+    // open_world validated the pickup, target and held-weapon spans.
+    let data = std.ffi.Ptr.from_raw<f32>(game.scene[0].streams[8].data)
+    let span: u64 = 0
+    while span < 3 {
+        let first = data.read_at(span * 3 + 1).to_u64()
+        let count = data.read_at(span * 3 + 2).to_u64()
+        let hidden = if span == 0 { equipped } else if span == 1 {
+            game.state.encounter.health <= 0.0
+        } else { !equipped }
+        let i = first
+        while i < first + count {
+            if view.poses[i].hidden != hidden { return false }
+            let k: u64 = 0
+            while k < 16 {
+                if !view.poses[i].world.m[k].is_finite() { return false }
+                k += 1
+            }
+            i += 1
+        }
+        span += 1
+    }
+    true
+}
+
+pub fn scenario_smoke(mut game: World) -> bool
+    needs { std.sys.Stdio, std.Unsafe } fails { std.sys.IoError } {
+    let before = game.state.player.walker.center
+    let interact = zero_input()
+    interact.interact = true
+    if !advance(mut game, interact)? { return false }
+    if game.gear.equipped {
+        let loaded = game.gear.rounds
+        let fire = zero_input()
+        fire.fire = true
+        if !advance(mut game, fire)? || game.gear.rounds + 1 != loaded { return false }
+        out("scenario: fired rifle, ${game.gear.rounds} rounds left\n")?
+    }
+    let input = zero_input()
+    input.y = -1
+    let tick: u32 = 0
+    while tick < 12 {
+        if !advance(mut game, input)? { return false }
+        tick += 1
+    }
+    let after = game.state.player.walker.center
+    if game.state.encounter.active || std.f64.hypot(after.x - before.x, after.y - before.y) < 0.01 {
+        return false
+    }
+    let view = presentation(game)
+    let _ = prepare_frame(mut view, game)
+    if !presentation_valid(view) { return false }
+    let bindings = game.scene[0].streams[8]
+    if bindings.count != 0 {
+        let data = std.ffi.Ptr.from_raw<f32>(bindings.data)
+        let i: u64 = 0
+        while i < 3 {
+            let first = data.read_at(i * 3 + 1).to_u64()
+            let count = data.read_at(i * 3 + 2).to_u64()
+            let j = first
+            while j < first + count {
+                let visible = (i == 0 && nearby_rifle(game.gear, after) < game.gear.rifles.len()) ||
+                    (i == 2 && game.gear.equipped)
+                if view.poses[j].hidden == visible { return false }
+                j += 1
+            }
+            i += 1
+        }
+    }
+    // Exercise the same restart used by map selection and respawn. Even a
+    // failed selection must preserve the currently published player.
+    if restart_scenario(mut game, game.spawn_choices.len()) ||
+        game.state.player.walker.center.x != after.x { return false }
+    let choice: u64 = 0
+    while choice < game.spawn_choices.len() {
+        if !restart_scenario(mut game, choice) || game.gear.equipped ||
+            game.gear.health != game.gear.max_health || game.gear.shield != game.gear.max_shield ||
+            game.gear.projectiles.len() != 0 || !game.state.player.walker.grounded {
+            out("scenario: could not settle #${game.spawn_choices[choice]}\n")?
+            return false
+        }
+        choice += 1
+    }
+    out("scenario: ${choice} selectable starts settled and reset\n")?
+    out("scenario: tag spawn, walk and camera passed without preview encounter\n")?
+    true
+}
+
 pub fn encounter_smoke(mut game: World) -> bool
-    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    needs { std.sys.Stdio, std.Unsafe } fails { std.sys.IoError } {
+    let view = presentation(game)
+    if !presentation_valid(view) || !smoke_snapshot(mut view, game, false) { return false }
     out("audio: ${game.bank.samples.len()} indexed permutations\n")?
     let pcm: [i16; 1024] = [0; 1024]
     if !advance(mut game, interact_input())? ||
@@ -49,6 +144,8 @@ pub fn encounter_smoke(mut game: World) -> bool
         game.state.encounter.shield + game.state.encounter.health >= before {
         return false
     }
+    if !smoke_snapshot(mut view, game, true) { return false }
+    out("render: camera and encounter poses passed before pickup and after firing\n")?
     if chupa.audio.mixer_active_count(game.sound.mixer) < 2 { return false }
     let audible = false
     while sound_pending(game.sound) {

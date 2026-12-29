@@ -163,6 +163,7 @@ pub struct SoundBank {
     groups: Vec<SoundGroup>,
     fragments: Vec<SoundFragment>,
     tags: u64,
+    tag_end: u64,
     base: u64,
     wet: f32,
     delay: u64,
@@ -177,7 +178,7 @@ pub fn empty_bank() -> SoundBank {
     while groups.len() < MAP_TAG_BASE { groups.push(missing_group()) }
     SoundBank { pcm: Vec.new<i16>(), data: Vec.new<u8>(), samples: Vec.new<SoundSample>(),
         ranges: Vec.new<SoundRange>(), groups: groups, fragments: Vec.new<SoundFragment>(),
-        tags: 0, base: 0, wet: 0.0, delay: 0, feedback: 0.0 }
+        tags: 0, tag_end: 0, base: 0, wet: 0.0, delay: 0, feedback: 0.0 }
 }
 
 fn cache_clip(mut bank: SoundBank, cue: u64, pcm: [i16]) {

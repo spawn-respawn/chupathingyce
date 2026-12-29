@@ -1,0 +1,73 @@
+namespace chupa.halo
+
+pub const CAM_OBSERVER_EPSILON: f32 = 0.0001
+
+@repr(C) @derive(Copy)
+pub struct CameraPoint3 { x: f32, y: f32, z: f32 }
+
+@repr(C) @derive(Copy)
+pub struct CameraVector3 { i: f32, j: f32, k: f32 }
+
+pub fn cam_sqrt(x: f32) -> f32 {
+    std.f64.sqrt(x.to_f64()).to_f32()
+}
+
+pub fn cam_pin(value: f32, floor: f32, ceiling: f32) -> f32 {
+    if value < floor { floor } else if value > ceiling { ceiling } else { value }
+}
+
+pub fn observer_normalize2d(i: f32, j: f32) -> (f32, f32, f32) {
+    let magnitude = cam_sqrt(i * i + j * j)
+    if !(CAM_OBSERVER_EPSILON > std.f32.abs(magnitude - 0.0)) {
+        let scale = 1.0 / magnitude
+        (scale * i, scale * j, magnitude)
+    } else {
+        (i, j, 0.0)
+    }
+}
+
+// Convert an observer's forward/side offset to world axes. Vertical lift
+// stays vertical even when the player looks up or down.
+pub fn observer_focus_offset(forward: CameraVector3, offset: CameraVector3) -> CameraVector3 {
+    let (i, j, _) = observer_normalize2d(forward.i, forward.j)
+    CameraVector3 {
+        i: offset.i * i + offset.j * j,
+        j: offset.i * j - offset.j * i,
+        k: offset.k,
+    }
+}
+
+// The observer bounds are in Halo world units. A presentation that has
+// already converted the center and offset must scale the bounds too.
+pub fn observer_world_position(position: CameraPoint3, units_per_world_unit: f32) -> CameraPoint3 {
+    let limit = 5000.0f32 * units_per_world_unit
+    CameraPoint3 {
+        x: cam_pin(position.x, -limit, limit),
+        y: cam_pin(position.y, -limit, limit),
+        z: cam_pin(position.z, -limit, limit),
+    }
+}
+
+// Clamp the focus before applying the world-space offset. The final eye is
+// bounded separately, after any camera distance and water adjustment.
+pub fn observer_focus_position(position: CameraPoint3, offset: CameraVector3,
+                               units_per_world_unit: f32) -> CameraPoint3 {
+    let focus = observer_world_position(position, units_per_world_unit)
+    CameraPoint3 { x: focus.x + offset.i, y: focus.y + offset.j, z: focus.z + offset.k }
+}
+
+test "observer focus rotates the horizontal offset without tilting the eye lift" {
+    let local = CameraVector3 { i: 2.0, j: 3.0, k: 0.25 }
+    let world = observer_focus_offset(CameraVector3 { i: 0.0, j: -0.5, k: 0.866 }, local)
+    assert world.i == -3.0 && world.j == -2.0 && world.k == 0.25
+    let vertical = observer_focus_offset(CameraVector3 { i: 0.0, j: 0.0, k: 1.0 }, local)
+    assert vertical.i == 0.0 && vertical.j == 0.0 && vertical.k == 0.25
+}
+
+test "observer clamps the focus before offset and the eye after placement" {
+    let focus = observer_focus_position(CameraPoint3 { x: -6000.0, y: 5010.0, z: 4999.875 },
+        CameraVector3 { i: 1.0, j: -2.0, k: 0.25 }, 1.0)
+    assert focus.x == -4999.0 && focus.y == 4998.0 && focus.z == 5000.125
+    let eye = observer_world_position(focus, 1.0)
+    assert eye.x == focus.x && eye.y == focus.y && eye.z == 5000.0
+}
