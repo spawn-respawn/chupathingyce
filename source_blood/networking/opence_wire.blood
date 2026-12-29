@@ -1,0 +1,388 @@
+namespace chupa.halo
+
+pub const PREVIEW_NONCE: i32 = 2
+pub const PREVIEW_CHALLENGE: i32 = 10
+pub const PREVIEW_MINUTES: i32 = 18
+pub const PREVIEW_ROWS_AT: i32 = 20
+pub const PREVIEW_ROW_SIZE: i32 = 28
+pub const PREVIEW_TAIL: i32 = 244
+
+@repr(C) @derive(Copy)
+pub struct OpenceWireLobbyStatus {
+    sent_at: u32,
+    pings: [i16; 128],
+    percent: u8,
+    multiplier: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct OpenceWirePreviewRow {
+    name: [u16; 12],
+    ping: i16,
+    blue: u8,
+    speaking: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct OpenceWirePreview {
+    nonce: [u8; 8],
+    challenge: [u8; 8],
+    minutes: i16,
+    rows: [OpenceWirePreviewRow; 8],
+    first: u8,
+    total: u8,
+    red: u8,
+    host: u8,
+    difficulty: u8,
+    friendly_fire: u8,
+    percent: u8,
+    multiplier: u8,
+    version: u8,
+    r#type: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct OpenceWireRuleRow {
+    join_bit: u32,
+    round_bit: u32,
+    variant_bit: u32,
+    first_version: u32,
+}
+
+pub const opence_wire_rule_rows: [OpenceWireRuleRow; 1] = [OpenceWireRuleRow {
+    join_bit: 0x8000, round_bit: 4, variant_bit: 7, first_version: 45,
+}]
+
+@repr(C) @derive(Copy)
+pub struct OpenceWireKingHills {
+    count: i32,
+    hill_ids: [i32; 4],
+}
+
+pub fn opence_wire_features_played() -> u32 {
+    return HALO_PORT_JOIN_FEATURES
+}
+
+pub fn opence_wire_join_word(host_version: u32, flags_known: i32, flags: u32, maximum: u32) -> u32 {
+    let features: u32 = opence_wire_features_played()
+    if !flags_known || !(flags & HALO_PORT_ADVERTISED_CAPABILITIES_FLAG) || !features || maximum < OPENCE_WIRE_FEATURES_VERSION {
+        return host_version & 0xFFFF
+    }
+    if (flags & HALO_PORT_ADVERTISED_PREVIEW_FLAG) || (host_version & 0xFFFF) == OPENCE_WIRE_LOBBY_VERSION {
+        return OPENCE_WIRE_LOBBY_VERSION | features | HALO_PORT_JOIN_LOBBY
+    }
+    return OPENCE_WIRE_FEATURES_VERSION | features
+}
+
+pub fn opence_wire_join_word_read(word: u32, reads_features: i32) -> (u32, u32) {
+    let mut_word = word & 0xFFFF
+    let mut_found: u32 = 0
+    if reads_features != 0 && (mut_word & !HALO_PORT_JOIN_MASK) == OPENCE_WIRE_FEATURES_VERSION {
+        mut_found = mut_word & HALO_PORT_JOIN_MASK & opence_wire_features_played()
+        mut_word = OPENCE_WIRE_FEATURES_VERSION
+    } else if reads_features != 0 && (mut_word & HALO_PORT_JOIN_LOBBY) != 0 &&
+              (mut_word & !(HALO_PORT_JOIN_MASK | HALO_PORT_JOIN_LOBBY)) == OPENCE_WIRE_LOBBY_VERSION {
+        mut_found = (mut_word & HALO_PORT_JOIN_MASK & opence_wire_features_played()) | HALO_PORT_JOIN_LOBBY
+        mut_word = OPENCE_WIRE_FEATURES_VERSION
+    }
+    (mut_word, mut_found)
+}
+
+pub fn opence_wire_join_word_taken(word: u32, announce: u32, reads_features: i32) -> i32 {
+    let version = opence_wire_join_word_read(word, reads_features).0
+    if version == announce {
+        return 1
+    }
+    return reads_features != 0 && version == OPENCE_WIRE_FEATURES_VERSION && announce >= OPENCE_WIRE_FEATURES_OLDEST_HOST && announce <= OPENCE_WIRE_LOBBY_VERSION
+}
+
+pub fn opence_wire_advertised_flags(reads_features: i32, lobby_status: i32) -> u32 {
+    if !reads_features {
+        return 0
+    }
+    return HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | (if lobby_status != 0 { HALO_PORT_ADVERTISED_PREVIEW_FLAG } else { 0 })
+}
+
+pub fn lobby_put_long(mut at: [u8], value: u32) -> () {
+    at[0] = value.to_u8()
+    at[1] = (value >> 8).to_u8()
+    at[2] = (value >> 16).to_u8()
+    at[3] = (value >> 24).to_u8()
+}
+
+pub fn lobby_get_long(at: [u8]) -> u32 {
+    at[0].to_u32() | at[1].to_u32() << 8 | at[2].to_u32() << 16 | at[3].to_u32() << 24
+}
+
+pub fn opence_wire_lobby_ping_clamp(milliseconds: i32) -> i16 {
+    if milliseconds < 0 {
+        return - 1
+    }
+    return (if milliseconds >= OPENCE_WIRE_LOBBY_PING_LIMIT { OPENCE_WIRE_LOBBY_PING_LIMIT - 1 } else { milliseconds }).to_i16()
+}
+
+pub fn opence_wire_lobby_status_write(mut entry: [u8], status: OpenceWireLobbyStatus) -> () {
+    if entry.len() < OPENCE_WIRE_LOBBY_STATUS_SIZE.to_u64() { return }
+    let index: i32 = 0
+    index = 0
+    while index < OPENCE_WIRE_LOBBY_STATUS_SIZE { entry[index.to_u64()] = 0; index += 1 }
+    lobby_put_long(mut entry, status.sent_at)
+    index = 0
+    while index < OPENCE_WIRE_LOBBY_MACHINES {
+        let value = opence_wire_lobby_ping_clamp(status.pings[index.to_u64()]).to_u16().to_u32()
+        entry[(4 + 2 * index).to_u64()] = value.to_u8()
+        entry[(5 + 2 * index).to_u64()] = (value >> 8).to_u8()
+        index += 1
+    }
+    entry[(4 + 2 * OPENCE_WIRE_LOBBY_MACHINES).to_u64()] = status.percent
+    entry[(5 + 2 * OPENCE_WIRE_LOBBY_MACHINES).to_u64()] = status.multiplier
+}
+
+pub fn opence_wire_lobby_status_read(entry: [u8], size: i32) -> (i32, OpenceWireLobbyStatus) {
+    let mut_status = OpenceWireLobbyStatus { sent_at: 0, pings: [0; 128], percent: 0, multiplier: 0 }
+    if size != OPENCE_WIRE_LOBBY_STATUS_SIZE || entry.len() < OPENCE_WIRE_LOBBY_STATUS_SIZE.to_u64() { return (0, mut_status) }
+    mut_status.sent_at = lobby_get_long(entry)
+    let index: i32 = 0
+    index = 0
+    while index < OPENCE_WIRE_LOBBY_MACHINES {
+        let raw = entry[(4 + 2 * index).to_u64()].to_u16() | (entry[(5 + 2 * index).to_u64()].to_u16() << 8)
+        let value = raw.to_i16()
+        if value < -1 || value >= OPENCE_WIRE_LOBBY_PING_LIMIT { return (0, mut_status) }
+        mut_status.pings[index.to_u64()] = value
+        index += 1
+    }
+    mut_status.percent = entry[(4 + 2 * OPENCE_WIRE_LOBBY_MACHINES).to_u64()]
+    mut_status.multiplier = entry[(5 + 2 * OPENCE_WIRE_LOBBY_MACHINES).to_u64()]
+    if (mut_status.percent != 0 && (mut_status.multiplier != 0 || mut_status.percent < 25 || mut_status.percent > 200)) || mut_status.multiplier == 1 || mut_status.multiplier > 32 { return (0, mut_status) }
+    (1, mut_status)
+}
+
+pub fn opence_wire_lobby_reply_write(mut entry: [u8], sent_at: u32) -> () {
+    if entry.len() < OPENCE_WIRE_LOBBY_REPLY_SIZE.to_u64() { return }
+    lobby_put_long(mut entry, sent_at)
+}
+
+pub fn opence_wire_lobby_reply_read(entry: [u8], size: i32) -> (i32, u32) {
+    if size != OPENCE_WIRE_LOBBY_REPLY_SIZE || entry.len() < OPENCE_WIRE_LOBBY_REPLY_SIZE.to_u64() { return (0, 0) }
+    (1, lobby_get_long(entry))
+}
+
+pub fn preview_put_short(mut at: [u8], value: i32) -> () {
+    if at.len() < 2 { return }
+    at[0] = value.to_u8()
+    at[1] = (value.to_u32() >> 8).to_u8()
+}
+
+pub fn preview_get_short(at: [u8]) -> i16 {
+    if at.len() < 2 { return 0 }
+    (at[0].to_u16() | (at[1].to_u16() << 8)).to_i16()
+}
+
+pub fn opence_wire_preview_write(mut packet: [u8], preview: OpenceWirePreview) -> () {
+    if packet.len() < OPENCE_WIRE_PREVIEW_SIZE.to_u64() { return }
+    let index: i32 = 0
+    index = 2
+    while index < OPENCE_WIRE_PREVIEW_SIZE { packet[index.to_u64()] = 0; index += 1 }
+    index = 0
+    while index < 8 {
+        packet[(PREVIEW_NONCE + index).to_u64()] = preview.nonce[index.to_u64()]
+        packet[(PREVIEW_CHALLENGE + index).to_u64()] = preview.challenge[index.to_u64()]
+        index += 1
+    }
+    preview_put_short(mut packet[PREVIEW_MINUTES.to_u64()..], preview.minutes.to_i32())
+    let row: i32 = 0
+    row = 0
+    while row < OPENCE_WIRE_PREVIEW_ROWS {
+        let at = PREVIEW_ROWS_AT + row * PREVIEW_ROW_SIZE
+        let entry = preview.rows[row.to_u64()]
+        index = 0
+        while index < OPENCE_WIRE_PREVIEW_NAME {
+            preview_put_short(mut packet[(at + 2 * index).to_u64()..], entry.name[index.to_u64()].to_i32())
+            index += 1
+        }
+        preview_put_short(mut packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME).to_u64()..], entry.ping.to_i32())
+        packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME + 2).to_u64()] = entry.blue
+        packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME + 3).to_u64()] = entry.speaking
+        row += 1
+    }
+    packet[PREVIEW_TAIL.to_u64()] = preview.first
+    packet[(PREVIEW_TAIL + 1).to_u64()] = preview.total
+    packet[(PREVIEW_TAIL + 2).to_u64()] = preview.red
+    packet[(PREVIEW_TAIL + 3).to_u64()] = preview.host
+    packet[(PREVIEW_TAIL + 4).to_u64()] = preview.difficulty
+    packet[(PREVIEW_TAIL + 5).to_u64()] = preview.friendly_fire
+    packet[(PREVIEW_TAIL + 6).to_u64()] = preview.percent
+    packet[(PREVIEW_TAIL + 7).to_u64()] = preview.multiplier
+    packet[(PREVIEW_TAIL + 8).to_u64()] = preview.version
+    packet[(PREVIEW_TAIL + 9).to_u64()] = preview.r#type
+}
+
+pub fn opence_wire_preview_read(packet: [u8]) -> OpenceWirePreview {
+    let mut_preview = OpenceWirePreview {
+        nonce: [0; 8], challenge: [0; 8], minutes: 0,
+        rows: [OpenceWirePreviewRow { name: [0; 12], ping: 0, blue: 0, speaking: 0 }; 8],
+        first: 0, total: 0, red: 0, host: 0, difficulty: 0, friendly_fire: 0,
+        percent: 0, multiplier: 0, version: 0, r#type: 0,
+    }
+    if packet.len() < OPENCE_WIRE_PREVIEW_SIZE.to_u64() { return mut_preview }
+    let index: i32 = 0
+    index = 0
+    while index < 8 {
+        mut_preview.nonce[index.to_u64()] = packet[(PREVIEW_NONCE + index).to_u64()]
+        mut_preview.challenge[index.to_u64()] = packet[(PREVIEW_CHALLENGE + index).to_u64()]
+        index += 1
+    }
+    mut_preview.minutes = preview_get_short(packet[PREVIEW_MINUTES.to_u64()..])
+    let row: i32 = 0
+    row = 0
+    while row < OPENCE_WIRE_PREVIEW_ROWS {
+        let at = PREVIEW_ROWS_AT + row * PREVIEW_ROW_SIZE
+        index = 0
+        while index < OPENCE_WIRE_PREVIEW_NAME {
+            mut_preview.rows[row.to_u64()].name[index.to_u64()] = preview_get_short(packet[(at + 2 * index).to_u64()..]).to_u16()
+            index += 1
+        }
+        mut_preview.rows[row.to_u64()].ping = preview_get_short(packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME).to_u64()..])
+        mut_preview.rows[row.to_u64()].blue = packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME + 2).to_u64()]
+        mut_preview.rows[row.to_u64()].speaking = packet[(at + 2 * OPENCE_WIRE_PREVIEW_NAME + 3).to_u64()]
+        row += 1
+    }
+    mut_preview.first = packet[PREVIEW_TAIL.to_u64()]
+    mut_preview.total = packet[(PREVIEW_TAIL + 1).to_u64()]
+    mut_preview.red = packet[(PREVIEW_TAIL + 2).to_u64()]
+    mut_preview.host = packet[(PREVIEW_TAIL + 3).to_u64()]
+    mut_preview.difficulty = packet[(PREVIEW_TAIL + 4).to_u64()]
+    mut_preview.friendly_fire = packet[(PREVIEW_TAIL + 5).to_u64()]
+    mut_preview.percent = packet[(PREVIEW_TAIL + 6).to_u64()]
+    mut_preview.multiplier = packet[(PREVIEW_TAIL + 7).to_u64()]
+    mut_preview.version = packet[(PREVIEW_TAIL + 8).to_u64()]
+    mut_preview.r#type = packet[(PREVIEW_TAIL + 9).to_u64()]
+    mut_preview
+}
+
+pub fn opence_wire_advertises_previews(flags: u8) -> i32 {
+    let required: u8 = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG | HALO_PORT_ADVERTISED_IN_PROGRESS_FLAG
+    return (flags & required) == required
+}
+
+pub fn opence_wire_preview_request_valid(request: OpenceWirePreview) -> i32 {
+    if request.r#type != OPENCE_WIRE_PREVIEW_REQUEST || request.version != OPENCE_WIRE_LOBBY_VERSION || request.first >= OPENCE_WIRE_PREVIEW_PLAYERS || request.first % OPENCE_WIRE_PREVIEW_ROWS != 0 { return 0 }
+    let index: i32 = 0
+    index = 0
+    while index < 8 { if request.nonce[index.to_u64()] != 0 { return 1 }; index += 1 }
+    0
+}
+
+pub fn opence_wire_preview_rows(reply: OpenceWirePreview) -> i32 {
+    let count: i32 = (reply.total).to_i32() - (reply.first).to_i32()
+    return (if count < 0 { 0 } else { (if count > OPENCE_WIRE_PREVIEW_ROWS { OPENCE_WIRE_PREVIEW_ROWS } else { count }) })
+}
+
+pub fn opence_wire_preview_reply_valid(reply: OpenceWirePreview, teams: i32, maximum: i32) -> i32 {
+    let count = opence_wire_preview_rows(reply)
+    if reply.r#type != OPENCE_WIRE_PREVIEW_REPLY || reply.version != OPENCE_WIRE_LOBBY_VERSION || reply.first >= OPENCE_WIRE_PREVIEW_PLAYERS || reply.first % OPENCE_WIRE_PREVIEW_ROWS != 0 || reply.total.to_i32() > maximum || reply.total > OPENCE_WIRE_PREVIEW_PLAYERS || reply.red > reply.total || (teams == 0 && reply.red != 0) || reply.difficulty > 3 || reply.friendly_fire > 3 || reply.minutes < 0 || (reply.host != OPENCE_WIRE_PREVIEW_ROWS && reply.host.to_i32() >= count) || (reply.percent != 0 && (reply.multiplier != 0 || reply.percent < 25 || reply.percent > 200)) || (reply.multiplier != 0 && (reply.multiplier < 2 || reply.multiplier > 32)) { return 0 }
+    let row: i32 = 0
+    row = 0
+    while row < count {
+        let entry = reply.rows[row.to_u64()]
+        if entry.ping < -1 || entry.blue.to_i32() != (teams != 0 && reply.first.to_i32() + row >= reply.red.to_i32()).to_i32() || entry.speaking > 1 || entry.name[11] != 0 { return 0 }
+        let index: i32 = 0
+        index = 0
+        while index < OPENCE_WIRE_PREVIEW_NAME && entry.name[index.to_u64()] != 0 {
+            if entry.name[index.to_u64()] < 32 { return 0 }
+            index += 1
+        }
+        row += 1
+    }
+    1
+}
+
+pub fn king_get_int(bytes: [u8]) -> i32 {
+    if bytes.len() < 4 { return 0 }
+    let value = bytes[0].to_u32() | (bytes[1].to_u32() << 8) | (bytes[2].to_u32() << 16) | (bytes[3].to_u32() << 24)
+    if (value & 0x80000000) != 0 { (value.to_i64() - 4294967296).to_i32() } else { value.to_i32() }
+}
+
+pub fn opence_wire_king_state_plain(state: [u8], size: i32, plain_size: i32) -> (i32, OpenceWireKingHills) {
+    let mut_hills = OpenceWireKingHills { count: 0, hill_ids: [0; 4] }
+    if plain_size <= 0 || state.len() < size.to_u64() { return (-1, mut_hills) }
+    if size != plain_size {
+        if size != plain_size + OPENCE_WIRE_KING_HILLS_SIZE { return (-1, mut_hills) }
+        mut_hills.count = king_get_int(state[plain_size.to_u64()..])
+        if mut_hills.count < 0 || mut_hills.count > OPENCE_WIRE_KING_EXTRA_HILLS { return (-1, mut_hills) }
+        let index: i32 = 0
+        index = 0
+        while index < OPENCE_WIRE_KING_EXTRA_HILLS {
+            mut_hills.hill_ids[index.to_u64()] = king_get_int(state[(plain_size + 4 + 4 * index).to_u64()..])
+            index += 1
+        }
+    }
+    (plain_size, mut_hills)
+}
+
+pub fn opence_wire_rule_join_bit(rule: i32) -> u32 {
+    return (if rule >= 0 && rule < NUMBER_OF_OPENCE_WIRE_RULES { opence_wire_rule_rows[rule.to_u64()].join_bit } else { 0 })
+}
+
+pub fn opence_wire_rule_round_mask(rule: i32) -> u32 {
+    return (if rule >= 0 && rule < NUMBER_OF_OPENCE_WIRE_RULES { 1u32 << opence_wire_rule_rows[rule.to_u64()].round_bit.to_u8() } else { 0 })
+}
+
+pub fn opence_wire_rule_first_version(rule: i32) -> u32 {
+    return (if rule >= 0 && rule < NUMBER_OF_OPENCE_WIRE_RULES { opence_wire_rule_rows[rule.to_u64()].first_version } else { 0 })
+}
+
+pub fn opence_wire_round_needs(cooperative_flags: u32) -> u32 {
+    let r#needs: u32 = 0
+    let rule: i32 = 0
+    rule = 0
+    while rule < NUMBER_OF_OPENCE_WIRE_RULES {
+        if cooperative_flags & opence_wire_rule_round_mask(rule) {
+            r#needs |= opence_wire_rule_join_bit(rule)
+        }
+        rule += 1
+    }
+    return r#needs
+}
+
+pub fn opence_wire_admission_refused(r#needs: u32, features: u32, local: i32) -> i32 {
+    return !local && (r#needs & ~features) != 0
+}
+
+pub fn opence_wire_enemy_seat_allowed(enemy_vehicle_entry: i32, target_is_vehicle: i32) -> i32 {
+    return enemy_vehicle_entry && target_is_vehicle
+}
+
+test "OpenCE wire join negotiation and little-endian lobby round trip" {
+    let read = opence_wire_join_word_read(0xC02D, 1)
+    assert read.0 == OPENCE_WIRE_FEATURES_VERSION
+    assert read.1 == 0xC000
+    assert opence_wire_join_word_taken(0x802D, 44, 1) == 1
+    assert opence_wire_advertised_flags(1, 1) == (HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG)
+
+    let status = OpenceWireLobbyStatus { sent_at: 0x78563412, pings: [-1; 128], percent: 125, multiplier: 0 }
+    let mut_bytes: [u8; 264] = [0; 264]
+    opence_wire_lobby_status_write(mut mut_bytes, status)
+    assert mut_bytes[0] == 0x12 && mut_bytes[1] == 0x34 && mut_bytes[2] == 0x56 && mut_bytes[3] == 0x78
+    assert mut_bytes[4] == 0xff && mut_bytes[5] == 0xff
+    let decoded = opence_wire_lobby_status_read(mut_bytes, OPENCE_WIRE_LOBBY_STATUS_SIZE)
+    assert decoded.0 == 1 && decoded.1.sent_at == status.sent_at
+    assert decoded.1.pings[0] == -1 && decoded.1.percent == 125
+    assert opence_wire_lobby_status_read(mut_bytes, OPENCE_WIRE_LOBBY_STATUS_SIZE - 1).0 == 0
+}
+
+test "OpenCE roster preview byte layout and validation" {
+    let preview = OpenceWirePreview {
+        nonce: [1, 2, 3, 4, 5, 6, 7, 8], challenge: [8, 7, 6, 5, 4, 3, 2, 1],
+        minutes: 12, rows: [OpenceWirePreviewRow { name: [0; 12], ping: -1, blue: 0, speaking: 0 }; 8],
+        first: 0, total: 1, red: 1, host: 0, difficulty: 0, friendly_fire: 0,
+        percent: 0, multiplier: 0, version: OPENCE_WIRE_LOBBY_VERSION.to_u8(), r#type: OPENCE_WIRE_PREVIEW_REPLY.to_u8(),
+    }
+    let mut_packet: [u8; 254] = [0; 254]
+    opence_wire_preview_write(mut mut_packet, preview)
+    let decoded = opence_wire_preview_read(mut_packet)
+    assert decoded.nonce[0] == 1 && decoded.challenge[0] == 8 && decoded.minutes == 12
+    assert decoded.first == 0 && decoded.total == 1 && decoded.host == 0
+    assert opence_wire_preview_reply_valid(decoded, 1, 16) == 1
+    assert opence_wire_preview_rows(decoded) == 1
+}

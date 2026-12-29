@@ -1,0 +1,300 @@
+namespace chupa.halo
+
+// Minimal caller-owned projections for the shader policy in shaders.c. Tag
+// decoding, shader definition lookup and render-animation storage remain host
+// adapter responsibilities; these routines only consume the fields they need.
+pub const SHADER_POLICY_TYPE_EFFECT: i16 = 1
+pub const SHADER_POLICY_TYPE_ENVIRONMENT: i16 = 3
+pub const SHADER_POLICY_TYPE_MODEL: i16 = 4
+pub const SHADER_POLICY_TYPE_TRANSPARENT_GENERIC: i16 = 5
+pub const SHADER_POLICY_TYPE_TRANSPARENT_CHICAGO: i16 = 6
+pub const SHADER_POLICY_TYPE_TRANSPARENT_GLASS: i16 = 8
+pub const SHADER_POLICY_TYPE_TRANSPARENT_METER: i16 = 9
+pub const SHADER_POLICY_FLAG_DECAL: u32 = 1 << 1
+pub const SHADER_POLICY_FLAG_LIT: u32 = 1 << 2
+pub const SHADER_POLICY_FLAG_FIRST_MAP_SCREENSPACE: u32 = 1 << 3
+pub const SHADER_POLICY_FLAG_DRAW_BEFORE_WATER: u32 = 1 << 4
+pub const SHADER_POLICY_FLAG_IGNORE_EFFECT: u32 = 1 << 5
+pub const SHADER_POLICY_FLAG_DYNAMIC_MIRROR: u32 = 1 << 0
+pub const SHADER_POLICY_GLASS_MIRROR: i16 = 2
+
+@derive(Copy)
+pub struct ShaderPolicyView {
+    present: bool,
+    shader_type: i16,
+    translucency: f32,
+    secondary_map_present: bool,
+    secondary_map_anchor: i16,
+    first_map_type: i16,
+    radiosity_flags: u32,
+    definition_flags: u32,
+    reflection_type: i16,
+}
+
+fn shader_policy_flag(flags: u32, bit: u32) -> bool {
+    (flags & bit) != 0
+}
+
+pub fn shader_get_vertex_shader_permutation(shader: ShaderPolicyView) -> i16 {
+    if !shader.present { return 0 }
+    if shader.shader_type == SHADER_POLICY_TYPE_MODEL {
+        return if shader.translucency > 0.0 { 1 } else { 0 }
+    }
+    if shader.shader_type == SHADER_POLICY_TYPE_EFFECT {
+        return if shader.secondary_map_present {
+            shader.secondary_map_anchor + 1
+        } else { 0 }
+    }
+    if shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GENERIC ||
+        shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_CHICAGO {
+        let mut_permutation = shader.first_map_type + 1
+        if mut_permutation != 1 {
+            return if shader_policy_flag(shader.radiosity_flags,
+                                         SHADER_POLICY_FLAG_LIT) { 5 } else {
+                mut_permutation
+            }
+        }
+        if !shader_policy_flag(shader.definition_flags,
+                               SHADER_POLICY_FLAG_FIRST_MAP_SCREENSPACE) {
+            if !shader_policy_flag(shader.radiosity_flags, SHADER_POLICY_FLAG_LIT) {
+                return 0
+            }
+        }
+        if shader_policy_flag(shader.radiosity_flags, SHADER_POLICY_FLAG_LIT) {
+            return 5
+        }
+        return mut_permutation
+    }
+    0
+}
+
+pub fn shader_is_mirror(shader: ShaderPolicyView) -> bool {
+    if !shader.present { return false }
+    if shader.shader_type == SHADER_POLICY_TYPE_ENVIRONMENT {
+        return shader_policy_flag(shader.definition_flags,
+                                  SHADER_POLICY_FLAG_DYNAMIC_MIRROR)
+    }
+    shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GLASS &&
+        shader.reflection_type == SHADER_POLICY_GLASS_MIRROR
+}
+
+pub fn shader_is_decal(shader: ShaderPolicyView) -> bool {
+    if !shader.present { return false }
+    if shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GENERIC ||
+        shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_CHICAGO ||
+        shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GLASS {
+        return shader_policy_flag(shader.definition_flags, SHADER_POLICY_FLAG_DECAL)
+    }
+    shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_METER &&
+        shader_policy_flag(shader.definition_flags, 1)
+}
+
+pub fn shader_is_water_decal(shader: ShaderPolicyView) -> bool {
+    shader.present && (shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GENERIC ||
+        shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_CHICAGO) &&
+        shader_policy_flag(shader.definition_flags,
+                           SHADER_POLICY_FLAG_DRAW_BEFORE_WATER)
+}
+
+pub fn shader_ignores_effect(shader: ShaderPolicyView) -> bool {
+    shader.present && (shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_GENERIC ||
+        shader.shader_type == SHADER_POLICY_TYPE_TRANSPARENT_CHICAGO) &&
+        shader_policy_flag(shader.definition_flags, SHADER_POLICY_FLAG_IGNORE_EFFECT)
+}
+
+// The C implementations are unconditional stubs today.
+pub fn shader_is_destructable(_shader: ShaderPolicyView) -> bool { false }
+pub fn shader_is_double_sided(_shader: ShaderPolicyView) -> bool { false }
+
+pub fn shader_type_is_transparent(shader_type: i16) -> bool {
+    shader_type == 1 || (shader_type > 4 && shader_type <= 10)
+}
+
+pub fn shader_type_is_lightmapped(shader_type: i16) -> bool {
+    shader_type >= 3 && (shader_type <= 4 || shader_type == 8)
+}
+
+pub fn shader_type_is_vertex_lit(shader_type: i16) -> bool {
+    shader_type == 4 || shader_type == 8
+}
+
+pub fn shader_type_is_valid_for_environment(shader_type: i16) -> bool {
+    shader_type == 3 || (shader_type > 4 && shader_type <= 9)
+}
+
+pub fn shader_type_is_valid_for_model(shader_type: i16) -> bool {
+    shader_type >= 3 && shader_type <= 10
+}
+
+pub fn shader_type_is_valid_for_modifier(shader_type: i16) -> bool {
+    shader_type == 1 || (shader_type > 4 && shader_type <= 10)
+}
+
+@derive(Copy)
+pub struct ShaderTextureAnimationProjection {
+    u_source: i16,
+    u_function: i16,
+    u_period: f32,
+    u_phase: f32,
+    u_scale: f32,
+    v_source: i16,
+    v_function: i16,
+    v_period: f32,
+    v_phase: f32,
+    v_scale: f32,
+    r_source: i16,
+    r_function: i16,
+    r_period: f32,
+    r_phase: f32,
+    r_scale: f32,
+    center_x: f32,
+    center_y: f32,
+}
+
+@derive(Copy)
+pub struct ShaderVector4 {
+    n: [f32; 4],
+}
+
+pub fn shader_texture_animation_evaluate(
+    texture: ShaderTextureAnimationProjection, render_values: [f32],
+    has_render_animation: bool, u_scale: f32, v_scale: f32,
+    u_offset: f32, v_offset: f32, r_offset: f32, time_value: f32)
+    -> (ShaderVector4, ShaderVector4) {
+    assert(texture.u_source >= 0 && texture.u_source < NUMBER_OF_OBJECT_FUNCTION_REFERENCES)
+    assert(texture.v_source >= 0 && texture.v_source < NUMBER_OF_OBJECT_FUNCTION_REFERENCES)
+    assert(texture.r_source >= 0 && texture.r_source < NUMBER_OF_OBJECT_FUNCTION_REFERENCES)
+    let u_period = if texture.u_period == 0.0 { 1.0 } else { texture.u_period }
+    let v_period = if texture.v_period == 0.0 { 1.0 } else { texture.v_period }
+    let r_period = if texture.r_period == 0.0 { 1.0 } else { texture.r_period }
+    let u_input = if !has_render_animation || texture.u_source == 0 { 1.0 } else {
+        render_values[(texture.u_source - 1).to_u64()]
+    }
+    let v_input = if !has_render_animation || texture.v_source == 0 { 1.0 } else {
+        render_values[(texture.v_source - 1).to_u64()]
+    }
+    let r_input = if !has_render_animation || texture.r_source == 0 { 1.0 } else {
+        render_values[(texture.r_source - 1).to_u64()]
+    }
+    let u_input = periodic_function_evaluate(texture.u_function,
+        (texture.u_phase + time_value) / u_period) * texture.u_scale * u_input +
+        (u_offset - texture.center_x)
+    let v_input = periodic_function_evaluate(texture.v_function,
+        (texture.v_phase + time_value) / v_period) * texture.v_scale * v_input +
+        (v_offset - texture.center_y)
+    let r_input = periodic_function_evaluate(texture.r_function,
+        (texture.r_phase + time_value) / r_period) * texture.r_scale * r_input
+    let angle = DEGREES_TO_RADIANS(r_input + r_offset)
+    let cosine_value = if r_input + r_offset != 0.0 { cosine(angle) } else { 1.0 }
+    let sine_value = if r_input + r_offset != 0.0 { sine(angle) } else { 0.0 }
+    let u = ShaderVector4 { n: [cosine_value * u_scale,
+        -(sine_value * v_scale), 0.0,
+        cosine_value * u_input - sine_value * v_input + texture.center_x] }
+    let v = ShaderVector4 { n: [sine_value * u_scale,
+        cosine_value * v_scale, 0.0,
+        cosine_value * v_input + sine_value * u_input + texture.center_y] }
+    (u, v)
+}
+
+@derive(Copy)
+pub struct ShaderEnvironmentAnimationProjection {
+    u_function: i16,
+    u_period: f32,
+    u_scale: f32,
+    v_function: i16,
+    v_period: f32,
+    v_scale: f32,
+}
+
+pub fn shader_environment_texture_animation_evaluate(
+    diffuse: ShaderEnvironmentAnimationProjection, time_value: f32) -> (f32, f32) {
+    assert(diffuse.u_period != 0.0)
+    assert(diffuse.v_period != 0.0)
+    (periodic_function_evaluate(diffuse.u_function, time_value / diffuse.u_period) *
+        diffuse.u_scale,
+     periodic_function_evaluate(diffuse.v_function, time_value / diffuse.v_period) *
+        diffuse.v_scale)
+}
+
+pub fn numeric_countdown_timer_set(milliseconds: i32, auto_start: bool) -> () {
+    numeric_countdown_timer_milliseconds = milliseconds
+    numeric_countdown_timer_on.on = auto_start
+}
+
+pub fn numeric_countdown_timer_get(digit_index: i16) -> i16 {
+    let value = numeric_countdown_timer_milliseconds
+    let digit = match digit_index {
+        NONE => value,
+        0 => value % 10,
+        1 => value / (MILLISECONDS_PER_SECOND / 100) % 10,
+        2 => value / (MILLISECONDS_PER_SECOND / 10) % 10,
+        3 => value / MILLISECONDS_PER_SECOND % 10,
+        4 => value / (MILLISECONDS_PER_SECOND * 10) % 6,
+        5 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE) % 10,
+        6 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * 10) % 6,
+        7 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR) % 10,
+        8 => value / (MILLISECONDS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR * 10) % 10,
+        _ => 0,
+    }
+    digit.to_i16()
+}
+
+pub fn numeric_countdown_timer_stop() -> () {
+    numeric_countdown_timer_on.on = false
+}
+
+pub fn numeric_countdown_timer_restart() -> () {
+    numeric_countdown_timer_on.on = true
+}
+
+pub fn numeric_countdown_timer_update() -> () {
+    if numeric_countdown_timer_on.on {
+        let game_time = MILLISECONDS_PER_SECOND * game_time_get() / TICKS_PER_SECOND
+        if game_time >= numeric_countdown_timer_on.previous_game_time {
+            numeric_countdown_timer_milliseconds = numeric_countdown_timer_milliseconds - game_time + numeric_countdown_timer_on.previous_game_time
+            if numeric_countdown_timer_milliseconds < 0 {
+                numeric_countdown_timer_milliseconds = 0
+            }
+        }
+        numeric_countdown_timer_on.previous_game_time = game_time
+    }
+}
+
+test "shader policy permutations preserve representative C branches" {
+    let model = ShaderPolicyView { present: true,
+        shader_type: SHADER_POLICY_TYPE_MODEL, translucency: 0.01,
+        secondary_map_present: false, secondary_map_anchor: 0,
+        first_map_type: 0, radiosity_flags: 0, definition_flags: 0,
+        reflection_type: 0 }
+    assert(shader_get_vertex_shader_permutation(model) == 1)
+    let lit = ShaderPolicyView { present: true,
+        shader_type: SHADER_POLICY_TYPE_TRANSPARENT_GENERIC, translucency: 0.0,
+        secondary_map_present: false, secondary_map_anchor: 0,
+        first_map_type: 0, radiosity_flags: SHADER_POLICY_FLAG_LIT,
+        definition_flags: SHADER_POLICY_FLAG_FIRST_MAP_SCREENSPACE,
+        reflection_type: 0 }
+    assert(shader_get_vertex_shader_permutation(lit) == 5)
+    assert(shader_is_decal(ShaderPolicyView { present: true,
+        shader_type: SHADER_POLICY_TYPE_TRANSPARENT_GLASS, translucency: 0.0,
+        secondary_map_present: false, secondary_map_anchor: 0,
+        first_map_type: 0, radiosity_flags: 0,
+        definition_flags: SHADER_POLICY_FLAG_DECAL,
+        reflection_type: SHADER_POLICY_GLASS_MIRROR }))
+    assert(shader_is_mirror(ShaderPolicyView { present: true,
+        shader_type: SHADER_POLICY_TYPE_TRANSPARENT_GLASS, translucency: 0.0,
+        secondary_map_present: false, secondary_map_anchor: 0,
+        first_map_type: 0, radiosity_flags: 0, definition_flags: 0,
+        reflection_type: SHADER_POLICY_GLASS_MIRROR }))
+}
+
+test "shader type predicates match C ranges" {
+    assert(shader_type_is_transparent(1))
+    assert(shader_type_is_transparent(10))
+    assert(!shader_type_is_transparent(4))
+    assert(shader_type_is_lightmapped(3))
+    assert(shader_type_is_vertex_lit(8))
+    assert(shader_type_is_valid_for_environment(9))
+    assert(!shader_type_is_valid_for_environment(10))
+    assert(shader_type_is_valid_for_model(10))
+    assert(shader_type_is_valid_for_modifier(1))
+}

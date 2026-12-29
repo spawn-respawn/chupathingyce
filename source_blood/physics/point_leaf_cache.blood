@@ -1,0 +1,360 @@
+namespace chupa.halo
+
+// Typed point-leaf cache policy (port of source/physics/point_leaf_cache.c).
+// The host owns BSP identity/generation, environment configuration, tick-thread
+// gating, and mismatch logging. It supplies the current BSP tables and mutable
+// cache slices; callers on non-tick threads should call bsp3d_test_point instead.
+
+pub const POINT_LEAF_ERROR_SCALE: f32 = 1.0 / 262144.0
+pub const POINT_LEAF_COMPARE_SCALE: f32 = 1.0 - 1.0 / 65536.0
+pub const POINT_LEAF_PARTICLE_KIND: i32 = 0
+pub const POINT_LEAF_CONTRAIL_POINT_KIND: i32 = 1
+pub const POINT_LEAF_NO_KIND: i32 = -1
+pub const POINT_LEAF_NO_MISMATCH_LOG_LIMIT: u32 = 20
+
+@repr(C) @derive(Copy)
+pub struct PointLeafCell {
+    center: CameraPoint3,
+    reach: f32,
+    leaf_index: i32,
+    signed_plane_indices: [i32; 3],
+}
+
+@repr(C) @derive(Copy)
+pub struct PointLeafCacheState {
+    bsp_identity: u64,
+    generation: u32,
+    offset: f32,
+    normal: f32,
+    initialized: bool,
+    usable: bool,
+    enabled: bool,
+    verify: bool,
+    lookups: u32,
+    hits: u32,
+    mismatches: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct PointLeafCacheLookup {
+    leaf_index: i32,
+    verified_leaf_index: i32,
+    mismatch: bool,
+    report_mismatch: bool,
+}
+
+pub fn point_leaf_cell_empty() -> PointLeafCell {
+    PointLeafCell {
+        center: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        reach: 0.0,
+        leaf_index: BSP3D_NONE,
+        signed_plane_indices: [0, 0, 0],
+    }
+}
+
+pub fn point_leaf_cache_state_empty(enabled: bool, verify: bool) -> PointLeafCacheState {
+    PointLeafCacheState {
+        bsp_identity: 0,
+        generation: 0,
+        offset: 0.0,
+        normal: 1.0,
+        initialized: false,
+        usable: false,
+        enabled: enabled,
+        verify: verify,
+        lookups: 0,
+        hits: 0,
+        mismatches: 0,
+    }
+}
+
+fn point_leaf_abs(value: f32) -> f32 {
+    if value < 0.0 { -value } else { value }
+}
+
+// Return cache kind and absolute pool index. Invalid kinds/capacity return
+// (POINT_LEAF_NO_KIND, -1), matching the C fallback-to-walk behavior.
+pub fn point_leaf_cell_key(key: i32, particle_count: u64,
+                            contrail_count: u64) -> (i32, i32) {
+    let kind = key >> 16
+    let index = (key & 0xFFFF).to_u64()
+    if kind == POINT_LEAF_PARTICLE_KIND && index < particle_count {
+        return (kind, index.to_i32())
+    }
+    if kind == POINT_LEAF_CONTRAIL_POINT_KIND && index < contrail_count {
+        return (kind, index.to_i32())
+    }
+    (POINT_LEAF_NO_KIND, -1)
+}
+
+// Update cached bounds when BSP identity or generation changes. Inputs come
+// from the host; a zero identity represents no loaded BSP. Cells are cleared
+// exactly when the loaded BSP changes, as in point_leaf_cache_ready in C.
+pub fn point_leaf_cache_ready(
+    mut state: PointLeafCacheState,
+    planes: [LeafMapPlane],
+    bsp_identity: u64,
+    generation: u32,
+    mut particle_cells: [PointLeafCell],
+    mut contrail_cells: [PointLeafCell]) -> bool {
+    if !state.enabled || bsp_identity == 0 {
+        return false
+    }
+    if !state.initialized || state.generation != generation ||
+        state.bsp_identity != bsp_identity {
+        let offset: f32 = 0.0
+        let normal_squared: f32 = 1.0
+        let index: u64 = 0
+        while index < planes.len() {
+            let plane = planes[index]
+            let plane_offset = point_leaf_abs(plane.distance)
+            let length_squared = plane.normal.i * plane.normal.i +
+                plane.normal.j * plane.normal.j + plane.normal.k * plane.normal.k
+            if plane_offset > offset { offset = plane_offset }
+            if length_squared > normal_squared { normal_squared = length_squared }
+            index += 1
+        }
+        state.offset = offset + 1.0
+        state.normal = std.f64.sqrt(normal_squared.to_f64()).to_f32() *
+            (1.0 + 1.0 / 65536.0)
+        state.usable = state.offset < 1.0e30 && state.normal < 1.0e30
+        index = 0
+        while index < particle_cells.len() {
+            particle_cells[index] = point_leaf_cell_empty()
+            index += 1
+        }
+        index = 0
+        while index < contrail_cells.len() {
+            contrail_cells[index] = point_leaf_cell_empty()
+            index += 1
+        }
+        state.bsp_identity = bsp_identity
+        state.generation = generation
+        state.initialized = true
+    }
+    state.usable
+}
+
+pub fn point_leaf_error(state: PointLeafCacheState, point: CameraPoint3,
+                        extra: f32) -> f32 {
+    POINT_LEAF_ERROR_SCALE * state.normal *
+        (point_leaf_abs(point.x) + point_leaf_abs(point.y) +
+         point_leaf_abs(point.z) + state.offset + extra)
+}
+
+pub fn point_leaf_inside(state: PointLeafCacheState, cell: PointLeafCell,
+                         point: CameraPoint3, extra: f32,
+                         planes: [LeafMapPlane]) -> bool {
+    let error = point_leaf_error(state, point, extra)
+    let room = (cell.reach - error) * POINT_LEAF_COMPARE_SCALE / state.normal
+    let dx = point.x - cell.center.x
+    let dy = point.y - cell.center.y
+    let dz = point.z - cell.center.z
+    if !(room > 0.0 && dx * dx + dy * dy + dz * dz < room * room) {
+        return false
+    }
+    let index: u64 = 0
+    while index < 3 {
+        let signed_index = cell.signed_plane_indices[index]
+        let plane_index = if signed_index < 0 { ~signed_index } else { signed_index }
+        if plane_index < 0 || plane_index.to_u64() >= planes.len() {
+            return false
+        }
+        let distance = bsp3d_plane_distance_to_point(planes[plane_index.to_u64()], point)
+        if signed_index < 0 {
+            if !(distance < -error) { return false }
+        } else if !(distance > error) {
+            return false
+        }
+        index += 1
+    }
+    true
+}
+
+// Walk with the state-derived error margin; kept separate so callers can use
+// the same walk policy after cache miss and when seeding a new datum.
+pub fn point_leaf_walk_with_state(mut cell: PointLeafCell,
+    state: PointLeafCacheState, nodes: [Bsp3dNode], planes: [LeafMapPlane],
+    point: CameraPoint3) -> (i32, PointLeafCell) {
+    let (leaf_index, nearest) = bsp3d_test_point_nearest_planes(nodes, planes, 0, point)
+    cell.center = point
+    cell.leaf_index = leaf_index
+    cell.reach = if leaf_index == BSP3D_NONE || nearest.count < 3 {
+        0.0
+    } else {
+        nearest.rest - point_leaf_error(state, point, 0.0)
+    }
+    if !(cell.reach > 0.0) { cell.reach = 0.0 }
+    cell.signed_plane_indices = nearest.signed_indices
+    (leaf_index, cell)
+}
+
+// A cache lookup returns both the authoritative leaf and, when verification is
+// enabled, the independently walked leaf so a host adapter can log differences.
+pub fn point_leaf_cache_lookup(
+    mut state: PointLeafCacheState,
+    key: i32,
+    point: CameraPoint3,
+    nodes: [Bsp3dNode], planes: [LeafMapPlane],
+    bsp_identity: u64, generation: u32,
+    mut particle_cells: [PointLeafCell],
+    mut contrail_cells: [PointLeafCell]) -> PointLeafCacheLookup {
+    if !point_leaf_cache_ready(mut state, planes, bsp_identity, generation,
+                               mut particle_cells, mut contrail_cells) || !state.usable {
+        return PointLeafCacheLookup {
+            leaf_index: bsp3d_test_point(nodes, planes, 0, point),
+            verified_leaf_index: BSP3D_NONE, mismatch: false,
+            report_mismatch: false,
+        }
+    }
+    let (kind, index) = point_leaf_cell_key(key, particle_cells.len(), contrail_cells.len())
+    if kind == POINT_LEAF_NO_KIND {
+        return PointLeafCacheLookup {
+            leaf_index: bsp3d_test_point(nodes, planes, 0, point),
+            verified_leaf_index: BSP3D_NONE, mismatch: false,
+            report_mismatch: false,
+        }
+    }
+    state.lookups += 1
+    let cell = if kind == POINT_LEAF_PARTICLE_KIND {
+        particle_cells[index.to_u64()]
+    } else {
+        contrail_cells[index.to_u64()]
+    }
+    if cell.reach > 0.0 && point_leaf_inside(state, cell, point, 0.0, planes) {
+        state.hits += 1
+        let verified = if state.verify {
+            bsp3d_test_point(nodes, planes, 0, point)
+        } else { BSP3D_NONE }
+        let mismatch = state.verify && verified != cell.leaf_index
+        let report_mismatch = mismatch && state.mismatches < POINT_LEAF_NO_MISMATCH_LOG_LIMIT
+        if mismatch { state.mismatches += 1 }
+        return PointLeafCacheLookup {
+            leaf_index: cell.leaf_index,
+            verified_leaf_index: verified,
+            mismatch: mismatch,
+            report_mismatch: report_mismatch,
+        }
+    }
+    let (leaf_index, walked_cell) = point_leaf_walk_with_state(mut cell, state, nodes, planes, point)
+    if kind == POINT_LEAF_PARTICLE_KIND {
+        particle_cells[index.to_u64()] = walked_cell
+    } else {
+        contrail_cells[index.to_u64()] = walked_cell
+    }
+    PointLeafCacheLookup {
+        leaf_index: leaf_index,
+        verified_leaf_index: BSP3D_NONE,
+        mismatch: false,
+        report_mismatch: false,
+    }
+}
+
+pub fn point_leaf_cache_seed(mut state: PointLeafCacheState,
+    point: CameraPoint3, mut seed: PointLeafCell, nodes: [Bsp3dNode],
+    planes: [LeafMapPlane], bsp_identity: u64, generation: u32,
+    mut particle_cells: [PointLeafCell],
+    mut contrail_cells: [PointLeafCell]) -> (i32, PointLeafCell) {
+    if !point_leaf_cache_ready(mut state, planes, bsp_identity, generation,
+                               mut particle_cells, mut contrail_cells) || !state.usable {
+        let fallback = seed
+        fallback.reach = 0.0
+        return (bsp3d_test_point(nodes, planes, 0, point), fallback)
+    }
+    point_leaf_walk_with_state(mut seed, state, nodes, planes, point)
+}
+
+pub fn point_leaf_cache_seed_store(mut state: PointLeafCacheState, key: i32,
+    seed: PointLeafCell, planes: [LeafMapPlane], bsp_identity: u64,
+    generation: u32, mut particle_cells: [PointLeafCell],
+    mut contrail_cells: [PointLeafCell]) -> () {
+    if seed.reach <= 0.0 || !point_leaf_cache_ready(mut state, planes,
+        bsp_identity, generation, mut particle_cells, mut contrail_cells) ||
+        !state.usable { return }
+    let (kind, index) = point_leaf_cell_key(key, particle_cells.len(), contrail_cells.len())
+    if kind == POINT_LEAF_PARTICLE_KIND {
+        particle_cells[index.to_u64()] = seed
+    } else if kind == POINT_LEAF_CONTRAIL_POINT_KIND {
+        contrail_cells[index.to_u64()] = seed
+    }
+}
+
+test "point leaf cache key checks kind and capacity" {
+    assert point_leaf_cell_key(0, 2, 2) == (POINT_LEAF_PARTICLE_KIND, 0)
+    assert point_leaf_cell_key(0x10001, 2, 2) == (POINT_LEAF_CONTRAIL_POINT_KIND, 1)
+    assert point_leaf_cell_key(2, 2, 2) == (POINT_LEAF_NO_KIND, -1)
+    assert point_leaf_cell_key(0x10002, 2, 2) == (POINT_LEAF_NO_KIND, -1)
+}
+
+test "point leaf cache readiness recomputes bounds and clears cells" {
+    let planes = [LeafMapPlane {
+        normal: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }, distance: -4.0,
+    }]
+    let initial = PointLeafCell {
+        center: CameraPoint3 { x: 9.0, y: 8.0, z: 7.0 },
+        reach: 10.0, leaf_index: 3, signed_plane_indices: [1, 2, 3],
+    }
+    let particles = [initial]
+    let no_contrails: [PointLeafCell; 0] = []
+    let state = point_leaf_cache_state_empty(true, true)
+    assert point_leaf_cache_ready(mut state, planes, 7, 1,
+        mut particles, mut no_contrails)
+    assert state.initialized
+    assert state.offset == 5.0
+    assert state.normal > 1.0
+    assert particles[0].reach == 0.0
+    assert particles[0].leaf_index == BSP3D_NONE
+}
+
+test "point leaf cache reuses a verified cell" {
+    let planes = [LeafMapPlane {
+        normal: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }, distance: 0.0,
+    }]
+    let leaf0 = BSP3D_CHILD_LEAF_BIT.to_i32()
+    let leaf1 = (BSP3D_CHILD_LEAF_BIT | 1).to_i32()
+    let nodes = [
+        Bsp3dNode { plane_designator: 0, children: [leaf0, 1] },
+        Bsp3dNode { plane_designator: 0, children: [leaf0, 2] },
+        Bsp3dNode { plane_designator: 0, children: [leaf0, leaf1] },
+    ]
+    let state = point_leaf_cache_state_empty(true, true)
+    let cells = [point_leaf_cell_empty()]
+    let no_contrails: [PointLeafCell; 0] = []
+    let first = point_leaf_cache_lookup(mut state, 0,
+        CameraPoint3 { x: 1.0, y: 0.0, z: 0.0 }, nodes, planes, 7, 1,
+        mut cells, mut no_contrails)
+    assert first.leaf_index == 1
+    assert first.verified_leaf_index == BSP3D_NONE
+    assert state.lookups == 1
+    let second = point_leaf_cache_lookup(mut state, 0,
+        CameraPoint3 { x: 1.1, y: 0.0, z: 0.0 }, nodes, planes, 7, 1,
+        mut cells, mut no_contrails)
+    assert second.leaf_index == 1
+    assert second.verified_leaf_index == 1
+    assert !second.mismatch
+    assert state.lookups == 2
+    assert state.hits == 1
+}
+
+test "point leaf cache walk fallback and seed preserve leaf" {
+    let planes = [LeafMapPlane {
+        normal: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }, distance: 0.0,
+    }]
+    let nodes = [Bsp3dNode {
+        plane_designator: 0,
+        children: [BSP3D_CHILD_LEAF_BIT.to_i32(), (BSP3D_CHILD_LEAF_BIT | 1).to_i32()],
+    }]
+    let state = point_leaf_cache_state_empty(false, false)
+    let cells = [point_leaf_cell_empty()]
+    let no_contrails: [PointLeafCell; 0] = []
+    let result = point_leaf_cache_lookup(mut state, 0, CameraPoint3 { x: 1.0, y: 0.0, z: 0.0 },
+        nodes, planes, 7, 1, mut cells, mut no_contrails)
+    assert result.leaf_index == 1
+    let seed_input = point_leaf_cell_empty()
+    let (seed_leaf, seed) = point_leaf_cache_seed(mut state,
+        CameraPoint3 { x: -1.0, y: 0.0, z: 0.0 }, mut seed_input,
+        nodes, planes, 7, 1, mut cells, mut no_contrails)
+    assert seed_leaf == 0
+    assert seed.reach == 0.0
+    assert seed.leaf_index == BSP3D_NONE
+}

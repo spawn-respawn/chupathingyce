@@ -1,0 +1,21 @@
+namespace chupa.halo
+
+// The source helper only verifies a non-null shader and its base type. The
+// caller owns the actual tag/definition storage and supplies this projection.
+@derive(Copy)
+pub struct ShaderTypeView {
+    present: bool,
+    shader_type: i16,
+}
+
+pub fn shader_get_and_verify_type(shader: ShaderTypeView,
+                                  expected_type: i16) -> ShaderTypeView {
+    assert(shader.present)
+    assert(shader.shader_type == expected_type)
+    shader
+}
+
+test "shader definition type projection validates presence and type" {
+    let shader = ShaderTypeView { present: true, shader_type: 4 }
+    assert(shader_get_and_verify_type(shader, 4).shader_type == 4)
+}
