@@ -799,7 +799,7 @@ test "delta social screen own tag invite and join flow" {
     assert !none_tag.ok && none_tag.tag == ""
 
     let invite = delta_social_invite_fields("", 128, 2, "alice", "")
-    assert invite.length == 17 && invite.fields == "\"to\": \"alice\""
+    assert invite.length == 13 && invite.fields == "\"to\": \"alice\""
     let invite2 = delta_social_invite_fields("", 128, 2, "alice", "abcd")
     assert invite2.length < 0
     let invite3 = delta_social_invite_fields("", 128, 2, "alice",

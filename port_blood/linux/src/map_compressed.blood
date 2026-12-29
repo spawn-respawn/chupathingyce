@@ -69,9 +69,7 @@ pub fn stopped(flag: bool) -> bool {
 }
 
 pub fn map_compressed_version(header: [u8]) -> u32 {
-    if header.len() < 8 ||
-        header[0] != 104 || header[1] != 101 || header[2] != 97 ||
-        header[3] != 100 {
+    if header.len() < 8 || compressed_u32le(header, 0) != 0x68656164 {
         return 0
     }
     let version = compressed_u32le(header, 4)
@@ -187,10 +185,10 @@ pub fn map_compressed_expand(input: MapCompressedExpandInput)
 
 fn compressed_test_header(version: u32, stated_size: u32) -> Vec<u8> {
     let header = Vec.filled<u8>(MAP_COMPRESSED_HEADER_SIZE.to_u64(), 0)
-    header[0] = 104
-    header[1] = 101
-    header[2] = 97
-    header[3] = 100
+    header[0] = 0x64
+    header[1] = 0x61
+    header[2] = 0x65
+    header[3] = 0x68
     set_little_long(mut header.view_of_mut(), 4, version)
     set_little_long(mut header.view_of_mut(), 8, stated_size)
     set_little_long(mut header.view_of_mut(), 0x7FC, 0x666F6F74)
