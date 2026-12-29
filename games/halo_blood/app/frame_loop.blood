@@ -53,7 +53,7 @@ fn drain_audio(stream: u64, mut scene: chupa.halo.runtime.SoundScene, bank: chup
 // original level-select screen still shows all ten authored levels; selecting
 // an unavailable one reports it without starting a partial world.
 fn campaign_level_available(level: u32) -> bool {
-    level == 0 || level == 2 || level == 5 || level == 6 || level == 8 || level == 9
+    level < 10
 }
 
 // Menu phase: uses the menu renderer built over the supplied scene only for

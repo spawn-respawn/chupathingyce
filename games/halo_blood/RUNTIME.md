@@ -129,9 +129,17 @@ structure, world GLB and CBSP data in memory. It consumes the Xbox map
 directly, including its scenario starts and audio. The legacy preview and
 `--scenario-map` package path remain separate regression routes.
 The raw campaign loader checks the scenario identity, campaign type and
-first BSP reference, then uses the authored solo start on BSP 0. Selection
-is deterministic. The Pillar of Autumn has two authored records; only the
-first solo start is exposed. A missing or invalid start fails loading.
+structure BSP references, then uses the authored solo start. For maps with
+multiple BSPs the first section whose collision geometry has ground under the
+start is selected. Selection is deterministic; only the first solo record is
+exposed. A missing or invalid start fails loading. All ten campaign levels
+are listed; the map loader validates and selects their starting section.
+
+Original Profiles and Settings screens are assembled from the shipped
+ui.map header, row, panel and gradient bitmaps. The Settings row for Controls
+Setup opens the controls screen; Profile and Settings row navigation is local.
+Full profile editing/saving and the complete original widget runtime are
+still pending.
 
 The scenario resolves two assault rifle placements from single-option item
 collections. Each has independent pickup state. The converted surface has

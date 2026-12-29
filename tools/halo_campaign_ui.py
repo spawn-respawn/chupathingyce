@@ -149,6 +149,55 @@ def extract(cache, output):
         draw = ImageDraw.Draw(canvas)
         draw.text((270, 676), 'A  SELECT      B  BACK', font=font_tiny, fill=(110, 194, 255, 255))
         canvas.save(output / f'mp_select_{selected}.png')
+    # Original profile and settings screens assembled from ui.map's header,
+    # panel, row and gradient bitmaps. Profiles shows the local player slot;
+    # Settings shows the Chupathingy profile-edit rows (source settings.xml).
+    profile_header = png_from_bitmap(decoder, tags[r'ui\shell\main_menu\player_profiles_select\header_select_profile'])
+    settings_header = png_from_bitmap(decoder, tags[r'ui\shell\main_menu\settings_select\player_setup\player_profile_edit\header_edit_profile_settings'])
+    row_top = png_from_bitmap(decoder, tags[r'ui\shell\bitmaps\list_item_bkd_top'], 0)
+    row_off = png_from_bitmap(decoder, tags[r'ui\shell\bitmaps\list_item_bkd'], 0)
+    row_on = png_from_bitmap(decoder, tags[r'ui\shell\bitmaps\list_item_bkd'], 1)
+    field = png_from_bitmap(decoder, tags[r'ui\shell\bitmaps\list_field'])
+
+    def panel(canvas, header, rows, focus, title, right_lines):
+        canvas.alpha_composite(header.resize((460, 88), Image.Resampling.BILINEAR), (410, 22))
+        rdraw = ImageDraw.Draw(canvas)
+        for i, label in enumerate(rows):
+            y = 117 + i * 49
+            tile = row_top if i == 0 else (row_on if i == focus else row_off)
+            canvas.alpha_composite(tile.resize((348, 48), Image.Resampling.BILINEAR), (235, y))
+            rdraw.text((250, y + 10), label, font=font_large,
+                       fill=(255, 255, 255, 255) if i == focus else (46, 139, 255, 255))
+        canvas.alpha_composite(field.resize((480, 543), Image.Resampling.BILINEAR), (572, 117))
+        rdraw.text((600, 142), title, font=font_large, fill=(46, 139, 255, 255))
+        for i, line in enumerate(right_lines):
+            rdraw.text((600, 190 + i * 27), line, font=font_small, fill=(205, 230, 255, 255))
+        rdraw.text((270, 676), 'A  SELECT      B  BACK', font=font_tiny, fill=(110, 194, 255, 255))
+
+    # Profiles screen: one local profile slot.
+    for focus in range(2):
+        canvas = Image.new('RGBA', (SCREEN_W, SCREEN_H), (0, 0, 0, 255))
+        canvas.alpha_composite(gradient.resize((SCREEN_W, SCREEN_H), Image.Resampling.BILINEAR))
+        panel(canvas, profile_header, ['Player 1', 'Create new profile'], focus,
+              'Player 1', ['Halo', 'Current Level:  The Pillar of Autumn',
+                           'Skill:  Normal', 'Controls:  Keyboard and mouse'])
+        canvas.save(output / f'profiles_{focus}.png')
+
+    settings_labels = ['CHANGE NAME', 'CHANGE COLOR', 'CONTROLS SETUP', 'VIDEO SETUP',
+                       'AUDIO SETUP', 'NETWORK SETUP', 'ADVANCED SETUP', 'ABOUT',
+                       'SAVE CHANGES']
+    settings_help = ['Rename this profile.', "Change this profile's multiplayer color.",
+                     'Change the keyboard, mouse and controller settings.',
+                     'Adjust the video and interface settings.',
+                     'Adjust the audio settings.', 'Adjust network settings.',
+                     'Open setup options.', 'About this build.', 'Save profile changes.']
+    for focus in range(len(settings_labels)):
+        canvas = Image.new('RGBA', (SCREEN_W, SCREEN_H), (0, 0, 0, 255))
+        canvas.alpha_composite(gradient.resize((SCREEN_W, SCREEN_H), Image.Resampling.BILINEAR))
+        panel(canvas, settings_header, settings_labels, focus, 'Player 1',
+              [settings_help[focus], 'Current Profile:  Player 1'])
+        canvas.save(output / f'settings_{focus}.png')
+
     # A small header used by the launch menu's other screens
     header.save(output / 'campaign_header.png')
 
@@ -161,7 +210,7 @@ def main():
     args = parser.parse_args()
     cache = Cache(args.source.read_bytes())
     extract(cache, args.output)
-    print(f'{args.output}: campaign_0.png..9 and mp_select_0.png..12')
+    print(f'{args.output}: campaign, mp_select, profiles and settings screens')
 
 
 if __name__ == '__main__':

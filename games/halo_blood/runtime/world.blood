@@ -249,7 +249,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
 fn settle_player(mut state: chupa.simulation.SimState, collision: [u8],
                  config: chupa.simulation.SimConfig) -> bool {
     let tick: u32 = 0
-    while tick < 90 && !state.player.walker.grounded {
+    while tick < 600 && !state.player.walker.grounded {
         let result = chupa.simulation.sim_tick(collision, config, state, zero_input())
         if !result.ok { return false }
         state = result.state

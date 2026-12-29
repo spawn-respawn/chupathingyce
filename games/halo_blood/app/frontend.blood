@@ -22,6 +22,8 @@ const HELP: u32 = 5
 const PAUSE: u32 = 6
 const CONFIRM: u32 = 7
 const EXIT: u32 = 8
+const PROFILES: u32 = 9
+const SETTINGS: u32 = 10
 
 @derive(Copy)
 struct Frontend {
@@ -44,7 +46,8 @@ fn frontend(show: bool) -> Frontend {
 
 fn rows(page: u32) -> u32 {
     if page == HELP { 1 } else if page == CONFIRM { 2 }
-    else if page == PAUSE { 4 } else { 0 }
+    else if page == PAUSE { 4 } else if page == PROFILES { 2 }
+    else if page == SETTINGS { 9 } else { 0 }
 }
 
 fn go(mut ui: Frontend, page: u32) {
@@ -104,6 +107,8 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
         let row = ui.row
         if row == 0 { go(mut ui, CAMPAIGN) }
         else if row == 1 { ui.level = 0; go(mut ui, MAPS) }
+        else if row == 2 { go(mut ui, PROFILES) }
+        else if row == 3 { go(mut ui, SETTINGS) }
         else if row == 4 { ui.parent = HOME; go(mut ui, CONFIRM) }
         return false
     }
@@ -119,6 +124,15 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
         }
         if (pressed & 2) == 0 && !((pressed & 4) != 0 && x >= 410 && x <= 880) { return false }
         return true
+    }
+    if page == PROFILES || page == SETTINGS {
+        let count = rows(page)
+        let hit = x >= 235 && x < 583 && y >= 117 && y < 117 + count * 49 && (y - 117) % 49 < 48
+        if hit && (moved || (pressed & 4) != 0) { ui.row = (y - 117) / 49 }
+        if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
+        if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
+        if page == SETTINGS && ui.row == 2 && (pressed & 2) != 0 { go(mut ui, HELP); ui.parent = SETTINGS }
+        return false
     }
     let count = rows(page)
     let hover = x >= 92 && x < 538 && y >= 312 && y < 312 + count * 58 && (y - 312) % 58 < 51
@@ -181,6 +195,15 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -
         let main = std.path.join(art, "main_${ui.row}.png")
         if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(main)) {
             label(451, 370, 28, 0xffffffff, "CAMPAIGN")
+        }
+        Overlay.end(renderer)
+        return true
+    }
+    if page == PROFILES || page == SETTINGS {
+        let path = if page == PROFILES { std.path.join(art, "profiles_${ui.row}.png") }
+            else { std.path.join(art, "settings_${ui.row}.png") }
+        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(path)) {
+            Overlay.rect(0, 0, 1280, 720, 0x010919ff)
         }
         Overlay.end(renderer)
         return true
@@ -344,6 +367,18 @@ test "menu edges, campaign and local map selection" {
     assert !navigate(mut ui, 0, 0, 0)
     assert navigate(mut ui, 2, 0, 0)
     assert !navigate(mut ui, 0, 0, 0)
+    go(mut ui, HOME)
+    assert !tap(mut ui, 16) && ui.row == 1
+    assert !tap(mut ui, 16) && ui.row == 2
+    assert !tap(mut ui, 2) && ui.page == PROFILES
+    assert !tap(mut ui, 16) && ui.row == 1
+    assert !tap(mut ui, 1) && ui.page == HOME
+    go(mut ui, HOME)
+    ui.row = 3
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 2, 0, 0) && ui.page == SETTINGS
+    assert !navigate(mut ui, 0, 0, 0)
+    assert !navigate(mut ui, 2, 0, 0) && ui.page == SETTINGS
     go(mut ui, PLAY)
     assert !tap(mut ui, 1) && ui.page == PAUSE
     assert !navigate(mut ui, 4, 120, 381) && ui.page == HELP
