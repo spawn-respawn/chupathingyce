@@ -9,7 +9,6 @@ namespace chupa.halo_banks
 extern service ScnHost {
     fn pack_cube(source: [u8], mut dest: [u8], width: u32, height: u32, face: u32) -> bool =
         "chupa_host_glb_pack_cube";
-    fn trace(value: u32) = "chupa_host_scene_trace";
     fn decode_level(format: u32, width: u32, height: u32, morton: u32,
         source: [u8], palette: [u8], mut dest: [u8]) -> bool =
         "chupa_host_glb_decode_level";
@@ -486,6 +485,20 @@ fn scn_add_shader_images(tags: [u8], pixels: [u8], shader: GlbShader,
         mut_count = glb_add_image(tags, pixels, shader.base_tag, 0,
             mut keys_tag, mut keys_image, mut lengths, mut_count)?
     }
+    if shader.program_kind == 1 {
+        if shader.primary_tag != 0xffffffff {
+            mut_count = glb_add_image(tags, pixels, shader.primary_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+        if shader.secondary_tag != 0xffffffff {
+            mut_count = glb_add_image(tags, pixels, shader.secondary_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+        if shader.micro_tag != 0xffffffff {
+            mut_count = glb_add_image(tags, pixels, shader.micro_tag, 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_count)?
+        }
+    }
     if shader.has_glow {
         mut_count = glb_add_image(tags, pixels, shader.glow_tag, 0,
             mut keys_tag, mut keys_image, mut lengths, mut_count)?
@@ -593,8 +606,6 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: boo
     if total > 0x40000000 { return 0 }
     if !write { return total }
     if out.len() < total { return total }
-    let q: u64 = 0
-    while q < total { out[q] = 0; q += 1 }
     if !scn_put_u32(mut out, 0, SCN_MAGIC) ||
         !scn_put_u32(mut out, 4, 1) ||
         !scn_put_u32(mut out, 8, info.prims) ||
@@ -679,7 +690,9 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: boo
             axis += 1
         }
         if !scn_write_material_parts(tags, pixels, geometry, info, shader, m,
-            mut_program, keys_tag, keys_image, image_count, mut out, at_prim) { return 0 }
+            mut_program, keys_tag, keys_image, image_count, mut out, at_prim) {
+            return 0
+        }
         if shader.program_kind != 0 {
             let row = program_offset + (prog_cur - 1).to_u64() * 1808
             let program_ok = try {
@@ -722,7 +735,9 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8], write: boo
             } else { return 0 }
         } else {
             let plan = plan_texture(tags, pixels, key, 0) ?? return 0
-            if !scn_write_raw_image(tags, pixels, plan, mut out, cursor) { return 0 }
+            if !scn_write_raw_image(tags, pixels, plan, mut out, cursor) {
+                    return 0
+            }
         }
         cursor += image_bytes[img.to_u64()]
         img += 1

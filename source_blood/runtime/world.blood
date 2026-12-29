@@ -153,15 +153,12 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, MapCompression,
     chupa.halo_banks.ScnHost
 } fails { std.sys.IoError, LoadError } {
-    out("debug: load_map_bank start\n")?
     let bank = load_map_bank(map_path)
-    out("debug: load_map_bank done ${bank.data.len()}\n")?
     if bank.tags < 36 || bank.tag_end > bank.data.len() {
         out("native: invalid or missing Xbox map\n")?
         fail LoadError.Invalid
     }
     let assets = load_raw_world_assets(bank, map_path)
-    out("debug: raw assets done ${assets.geometry.len()} ${assets.collision.len()}\n")?
     if assets.geometry.len() == 0 || assets.collision.len() == 0 {
         out("native: map assets could not be decoded\n")?
         fail LoadError.Invalid

@@ -1,9 +1,5 @@
 namespace chupa.halo.runtime
 
-pub fn debug_mark(name: str, n: u64) needs { std.sys.Stdio } {
-    let _ = try { std.sys.Stdio.write_out(std.bytes.of_str("debug: ${name} ${n}\n"))? }
-        catch { std.sys.IoError { .. } => { } }
-}
 
 // Consume a retail Xbox v5 map directly: unpack/tag validation already live in
 // sound_map.blood, then assemble the same pixel and structure banks the
@@ -189,7 +185,7 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 }
 
 fn load_raw_world_assets(bank: SoundBank, map_path: str) -> RawWorldAssets
-    needs { std.sys.Fs, std.sys.Stdio, chupa.halo_banks.ScnHost } {
+    needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
     let raw = bank.data.view_of()
     let tag_start = bank.tags - 36
@@ -199,31 +195,20 @@ fn load_raw_world_assets(bank: SoundBank, map_path: str) -> RawWorldAssets
     if !rm_copy(mut tags, raw, tag_start, tag_len) { return empty }
     let base = if tag_len >= 36 { u32_le(tags, 0) - 36 } else { return empty }
     let pixels = Vec.with_capacity<u8>(0x40000000)
-    chupa.halo.runtime.debug_mark("pixels", 0)
     if !rm_pixels(raw, mut tags, base, mut pixels) { return empty }
-    chupa.halo.runtime.debug_mark("pixels_done", pixels.len())
     let structures = Vec.with_capacity<u8>(0x10000000)
     if !rm_select_structure(raw, mut tags, base, mut structures) { return empty }
-    chupa.halo.runtime.debug_mark("structures_done", structures.len())
     let tags_view = tags.view_of()
     let pixels_view = pixels.view_of()
     let structures_view = structures.view_of()
     let none: [u8; 0] = []
-    chupa.halo.runtime.debug_mark("scene_measure", structures_view.len())
     let scene_size = chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
         structures_view, 2048, mut none)
-    chupa.halo.runtime.debug_mark("scene_measure_done", scene_size)
     if scene_size == 0 || scene_size > 0x20000000 { return empty }
     let geometry = std.Vec.zeroed_u8(scene_size)
-    debug_mark("alloc_done", geometry.len())
-    let written = chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
-        structures_view, 2048, mut geometry.view_of_mut())
-    debug_mark("write_return", written)
-    if written != scene_size { return empty }
-    chupa.halo.runtime.debug_mark("scene_write_done", geometry.len())
-    chupa.halo.runtime.debug_mark("collision_start", 0)
+    if chupa.halo_banks.bsp_scene_pipeline(tags_view, pixels_view,
+        structures_view, 2048, mut geometry.view_of_mut()) != scene_size { return empty }
     let collision = rm_catalog_collision(tags_view, structures_view)
-    chupa.halo.runtime.debug_mark("collision_done", collision.len())
     if collision.len() == 0 { return empty }
     let _ = map_path
     RawWorldAssets { geometry: geometry, collision: collision }

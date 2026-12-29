@@ -125,7 +125,7 @@ host composites the retained canvas in Metal before readback.
 
 This is a playable campaign start, not a complete campaign or Slayer match.
 The raw map path uses Blood's existing v5 tag validator, then builds pixel,
-structure, world GLB and CBSP data in memory. It consumes the Xbox map
+structure, direct scene and CBSP data in memory. It consumes the Xbox map
 directly, including its scenario starts and audio. The legacy preview and
 `--scenario-map` package path remain separate regression routes.
 The raw campaign loader checks the scenario identity, campaign type and

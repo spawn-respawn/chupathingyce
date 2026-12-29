@@ -99,14 +99,6 @@ bool chupa_host_glb_copy_into(uint64_t dest, const unsigned char *source, size_t
     return true;
 }
 
-#include <stdio.h>
-#include <unistd.h>
-void chupa_host_scene_trace(uint32_t value)
-{
-    char buf[32];
-    int n = snprintf(buf, sizeof(buf), "scene-trace %u\n", value);
-    if (n > 0) { ssize_t ignored = write(2, buf, (size_t)n); (void)ignored; }
-}
 
 #define argb bc_argb
 #define expand4 bc_expand4
