@@ -250,8 +250,9 @@ pub fn numeric_countdown_timer_set(mut timer: ShaderNumericCountdownTimer,
 pub fn numeric_countdown_timer_get(timer: ShaderNumericCountdownTimer,
                                    digit_index: i16) -> i16 {
     let value = timer.milliseconds
-    let digit = match digit_index {
-        NONE => value,
+    let digit = if digit_index == NONE.to_i16() {
+        value
+    } else { match digit_index {
         0 => value % 10,
         1 => value / (SHADER_MILLISECONDS_PER_SECOND / 100) % 10,
         2 => value / (SHADER_MILLISECONDS_PER_SECOND / 10) % 10,
@@ -262,7 +263,7 @@ pub fn numeric_countdown_timer_get(timer: ShaderNumericCountdownTimer,
         7 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE * SHADER_MINUTES_PER_HOUR) % 10,
         8 => value / (SHADER_MILLISECONDS_PER_SECOND * SHADER_SECONDS_PER_MINUTE * SHADER_MINUTES_PER_HOUR * 10) % 10,
         _ => 0,
-    }
+    } }
     digit.to_i16()
 }
 

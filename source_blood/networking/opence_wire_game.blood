@@ -168,7 +168,7 @@ pub fn opence_wire_preview_target_empty() -> OpenceWirePreviewTarget {
 }
 
 pub fn opence_wire_preview_roster_empty() -> OpenceWirePreviewRoster {
-    OpenceWirePreviewRoster { total: 0, red: 0, host: NONE, minutes: 0,
+    OpenceWirePreviewRoster { total: 0, red: 0, host: NONE.to_i16(), minutes: 0,
         difficulty: 0, friendly_fire: 0, percent: 0, multiplier: 0,
         rows: [OpenceWirePreviewRow { name: [0; 12],
             ping: -1, blue: 0, speaking: 0 }; 128],
@@ -177,7 +177,7 @@ pub fn opence_wire_preview_roster_empty() -> OpenceWirePreviewRoster {
 
 pub fn opence_wire_preview_client_empty() -> OpenceWirePreviewClientState {
     OpenceWirePreviewClientState { target: opence_wire_preview_target_empty(),
-        roster: opence_wire_preview_roster_empty(), challenge: [0; 8], first: NONE,
+        roster: opence_wire_preview_roster_empty(), challenge: [0; 8], first: NONE.to_i16(),
         sent: 0, received: 0,
         updated: [0; 16],
         requested: false, pending: false, ready: false, logged: false }
@@ -445,7 +445,7 @@ pub fn opence_wire_lobby_message(mut state: OpenceWireGameState,
     entry: [u8], size: i32, now: u32) -> OpenceWireGameEffect {
     let mut_effect = opence_wire_game_effect_empty()
     if machine_index != NONE {
-        if message_type != NETWORK_RULES_LOBBY_REPLY_KIND || machine_index < 0 ||
+        if message_type != NETWORK_RULES_LOBBY_REPLY_KIND.to_i32() || machine_index < 0 ||
            machine_index >= OPENCE_WIRE_LOBBY_MACHINES || !opence_wire_host_lobby_status(game) ||
            !state.lobby.active || !state.lobby.waiting[machine_index.to_u64()] ||
            now - state.lobby.sent_at >= OPENCE_WIRE_LOBBY_INTERVAL { return mut_effect }
@@ -461,7 +461,7 @@ pub fn opence_wire_lobby_message(mut state: OpenceWireGameState,
         }
         return mut_effect
     }
-    if message_type != NETWORK_RULES_LOBBY_STATUS_KIND || !state.lobby.offered ||
+    if message_type != NETWORK_RULES_LOBBY_STATUS_KIND.to_i32() || !state.lobby.offered ||
        game.server_present || (state.lobby.heard && now - state.lobby.heard_at < OPENCE_WIRE_LOBBY_INTERVAL / 2) {
         return mut_effect
     }
@@ -575,8 +575,8 @@ pub fn opence_wire_preview_answer(mut state: OpenceWireGameState,
     let mut_effect = opence_wire_game_effect_empty()
     if !opence_wire_host_answers_previews(state, game) || !game.accepts_remote_connections ||
        !game.accepts_late_joins || size != OPENCE_WIRE_PREVIEW_SIZE ||
-       source_address_length != IPV4_ADDRESS_LENGTH || source_address == 0 ||
-       source_port != NETWORK_GAME_CLIENT_PORT { return mut_effect }
+       source_address_length != IPV4_ADDRESS_LENGTH.to_i32() || source_address == 0 ||
+       source_port.to_i32() != NETWORK_GAME_CLIENT_PORT { return mut_effect }
     let request = opence_wire_preview_read(message)
     if opence_wire_preview_request_valid(request) == 0 ||
        !opence_wire_preview_allowed(mut state, source_address, now) || !game.game_present { return mut_effect }
@@ -611,7 +611,7 @@ pub fn opence_wire_preview_reset(mut state: OpenceWireGameState) -> () {
 pub fn opence_wire_preview_request(mut state: OpenceWireGameState,
     first: i16, now: u32, challenge: [u8; 8]) -> OpenceWireGameEffect {
     let mut_effect = opence_wire_game_effect_empty()
-    if state.preview.target.address == 0 || first < 0 || first >= OPENCE_WIRE_PREVIEW_PLAYERS { return mut_effect }
+    if state.preview.target.address == 0 || first < 0 || first.to_i32() >= OPENCE_WIRE_PREVIEW_PLAYERS { return mut_effect }
     let request = OpenceWirePreview { nonce: state.preview.target.nonce,
         challenge: challenge, minutes: 0,
         rows: [OpenceWirePreviewRow { name: [0; 12], ping: -1, blue: 0, speaking: 0 }; 8],
@@ -625,7 +625,7 @@ pub fn opence_wire_preview_request(mut state: OpenceWireGameState,
     state.preview.pending = false
     mut_effect.kind = OPENCE_WIRE_GAME_SEND_PREVIEW
     mut_effect.address = state.preview.target.address
-    mut_effect.port = NETWORK_GAME_SERVER_PORT
+    mut_effect.port = NETWORK_GAME_SERVER_PORT.to_u16()
     mut_effect.body_size = OPENCE_WIRE_PREVIEW_SIZE.to_u16()
     opence_wire_preview_write(mut mut_effect.body, request)
     mut_effect
@@ -643,7 +643,7 @@ pub fn opence_wire_preview_next_page(mut state: OpenceWireGameState,
     let total = state.preview.roster.total
     if !state.preview.ready || total == 0 { return 0 }
     let row: i32 = 0
-    let next: i16 = NONE
+    let next: i16 = NONE.to_i16()
     let oldest: u32 = 0
     row = 0
     while row < total.to_i32() {
@@ -666,7 +666,7 @@ pub fn opence_wire_preview_update(mut state: OpenceWireGameState,
     client_connected: bool, target: OpenceWirePreviewTarget,
     roster_available: bool, now: u32, challenge: [u8; 8]) -> (bool, OpenceWireGameEffect, OpenceWirePreviewRoster) {
     let mut_effect = opence_wire_game_effect_empty()
-    if !client_connected || target.address == 0 || target.maximum < 1 || target.maximum > OPENCE_WIRE_PREVIEW_PLAYERS {
+    if !client_connected || target.address == 0 || target.maximum < 1 || target.maximum.to_i32() > OPENCE_WIRE_PREVIEW_PLAYERS {
         if state.preview.requested { state.preview = opence_wire_preview_client_empty() }
         return (false, mut_effect, opence_wire_preview_roster_empty())
     }
@@ -675,7 +675,7 @@ pub fn opence_wire_preview_update(mut state: OpenceWireGameState,
         state.preview.target = target
     }
     let first = opence_wire_preview_next_page(mut state, now)
-    if first != NONE && (!state.preview.requested || now - state.preview.sent >=
+    if first != NONE.to_i16() && (!state.preview.requested || now - state.preview.sent >=
        (if first == state.preview.first { OPENCE_WIRE_PREVIEW_REFRESH } else { OPENCE_WIRE_PREVIEW_PAGE_DELAY })) {
         mut_effect = opence_wire_preview_request(mut state, first, now, challenge)
     }
@@ -691,8 +691,8 @@ pub fn opence_wire_preview_receive(mut state: OpenceWireGameState,
     let mut_effect = opence_wire_game_effect_empty()
     if size != OPENCE_WIRE_PREVIEW_SIZE || !state.preview.pending ||
        now - state.preview.sent >= OPENCE_WIRE_PREVIEW_TIMEOUT ||
-       source_address_length != IPV4_ADDRESS_LENGTH ||
-       source_address != state.preview.target.address || source_port != NETWORK_GAME_SERVER_PORT { return mut_effect }
+       source_address_length != IPV4_ADDRESS_LENGTH.to_i32() ||
+       source_address != state.preview.target.address || source_port.to_i32() != NETWORK_GAME_SERVER_PORT { return mut_effect }
     let reply = opence_wire_preview_read(message)
     if reply.first != state.preview.first.to_u8() || reply.nonce != state.preview.target.nonce ||
        reply.challenge != state.preview.challenge ||
@@ -719,7 +719,7 @@ pub fn opence_wire_preview_receive(mut state: OpenceWireGameState,
         state.preview.roster.host = (reply.first.to_i32() + reply.host.to_i32()).to_i16()
     } else if state.preview.roster.host >= reply.first.to_i16() &&
               state.preview.roster.host < (reply.first.to_i32() + count).to_i16() {
-        state.preview.roster.host = NONE
+        state.preview.roster.host = NONE.to_i16()
     }
     state.preview.roster.minutes = reply.minutes
     state.preview.roster.difficulty = reply.difficulty
@@ -748,7 +748,7 @@ pub fn opence_wire_shield_look_heard(mut state: OpenceWireGameState,
     let mut_effect = opence_wire_game_effect_empty()
     if !state.shield_look.heard || state.shield_look.allowed != allowed {
         mut_effect.log_kind = OPENCE_WIRE_GAME_LOG_SHIELD_LOOK
-        mut_effect.result = allowed.to_i32()
+        mut_effect.result = if allowed { 1 } else { 0 }
     }
     state.shield_look.allowed = allowed
     state.shield_look.heard = true

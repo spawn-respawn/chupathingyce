@@ -6,6 +6,7 @@ namespace chupa.halo
 // represented as typed requests so the host can execute them without exposing
 // C pointers or duplicating the portable policy.
 
+pub const OBJECT_TYPE_NONE: i16 = -1
 pub const OBJECT_TYPE_PART_OBJECT: i16 = 0
 pub const OBJECT_TYPE_PART_UNIT: i16 = 1
 pub const OBJECT_TYPE_PART_BIPED: i16 = 2
@@ -317,7 +318,7 @@ pub fn object_type_callback_bit(callback: i16) -> u32 {
 fn object_type_effect_empty() -> ObjectTypeCallbackEffect {
     ObjectTypeCallbackEffect { callback: -1, part_type: -1, object_type: -1,
         object_index: -1, argument0: -1, argument1: -1,
-        region_index: NONE, damage_flags: 0 }
+        region_index: OBJECT_TYPE_NONE, damage_flags: 0 }
 }
 
 pub fn object_type_callback_plan(callback: i16, object_type: i16,
@@ -348,7 +349,7 @@ pub fn object_type_callback_plan(callback: i16, object_type: i16,
 
 pub fn object_type_new(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_NEW, object_type, object_index,
-        -1, -1, NONE, 0)
+        -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_new_result(results: [bool]) -> bool {
@@ -362,7 +363,7 @@ pub fn object_type_new_result(results: [bool]) -> bool {
 
 pub fn object_type_update(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_UPDATE, object_type, object_index,
-        -1, -1, NONE, 0)
+        -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_update_result(results: [bool]) -> bool {
@@ -380,30 +381,30 @@ pub fn object_type_callback_result_any(results: [bool]) -> bool {
 
 pub fn object_type_adjust_placement(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_ADJUST_PLACEMENT, object_type,
-        object_index, -1, -1, NONE, 0)
+        object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_place(object_type: i16, object_index: i32,
                          scenario_datum_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_PLACE, object_type,
-        object_index, scenario_datum_index, -1, NONE, 0)
+        object_index, scenario_datum_index, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_delete(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_DELETE, object_type,
-        object_index, -1, -1, NONE, 0)
+        object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_export_function_values(object_type: i16,
     object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_EXPORT_FUNCTION_VALUES,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_handle_deleted_object(object_type: i16, object_index: i32,
     deleted_object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_HANDLE_DELETED_OBJECT,
-        object_type, object_index, deleted_object_index, -1, NONE, 0)
+        object_type, object_index, deleted_object_index, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_handle_region_destroyed(object_type: i16, object_index: i32,
@@ -415,41 +416,41 @@ pub fn object_type_handle_region_destroyed(object_type: i16, object_index: i32,
 pub fn object_type_handle_parent_destroyed(object_type: i16,
     object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_PARENT_DESTROYED,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_preprocess_node_orientations(object_type: i16,
     object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_PREPROCESS_NODES,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_postprocess_node_matrices(object_type: i16,
     object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_POSTPROCESS_MATRICES,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_reset(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_RESET, object_type,
-        object_index, -1, -1, NONE, 0)
+        object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_disconnect_from_structure_bsp(object_type: i16,
     object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_DISCONNECT_BSP,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_render_debug(object_type: i16, object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_RENDER_DEBUG,
-        object_type, object_index, -1, -1, NONE, 0)
+        object_type, object_index, -1, -1, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn object_type_notify_impulse_sound(object_type: i16, object_index: i32,
     sound_index: i32, source_object_index: i32) -> ObjectTypeCallbackPlan {
     object_type_callback_plan(OBJECT_TYPE_CALLBACK_NOTIFY_IMPULSE,
-        object_type, object_index, sound_index, source_object_index, NONE, 0)
+        object_type, object_index, sound_index, source_object_index, OBJECT_TYPE_NONE, 0)
 }
 
 pub fn scenario_get_object_type_scenario_datums(object_type: i16) -> ObjectTypeScenarioBlock {
@@ -465,7 +466,7 @@ pub fn scenario_get_object_type_scenario_palette(object_type: i16) -> ObjectType
 }
 
 pub fn object_type_should_disconnect_object(name_index: i16) -> bool {
-    name_index == NONE
+    name_index == OBJECT_TYPE_NONE
 }
 
 // The iterator and deletion itself are host operations; this request preserves
@@ -509,15 +510,15 @@ pub fn object_names_postprocess_type(object_type: i16,
 }
 
 pub fn object_types_place_all_pass(in_editor: bool) -> ObjectTypePlacementPass {
-    let types = [NONE; 12]
+    let types = [OBJECT_TYPE_NONE; 12]
     let count: i16 = 0
     if !in_editor {
         let object_type: i16 = 0
         while object_type < OBJECT_TYPES_COUNT.to_i16() {
             let info = object_type_definition_get(object_type)
             if object_type_should_place_all(object_type, in_editor) &&
-                info.placement_tag_block_offset != NONE &&
-                info.palette_tag_block_offset != NONE {
+                info.placement_tag_block_offset != OBJECT_TYPE_NONE &&
+                info.palette_tag_block_offset != OBJECT_TYPE_NONE {
                 types[count.to_u64()] = object_type
                 count += 1
             }
@@ -545,9 +546,9 @@ pub fn object_types_place_all(in_editor: bool) -> ObjectTypePlacementPass {
 
 pub fn object_type_bsp_placement_pass(context: ObjectTypeBspPlacementContext)
     -> ObjectTypePlacementPass {
-    let types = [NONE; 12]
+    let types = [OBJECT_TYPE_NONE; 12]
     let count: i16 = 0
-    let should_run = !context.in_editor && context.bsp_index != NONE &&
+    let should_run = !context.in_editor && context.bsp_index != OBJECT_TYPE_NONE &&
         (!context.cinematic_in_progress || !context.suppress_cinematic_placement)
     let include_halo2_placements = context.halo2_enabled && context.reconnecting &&
         !context.object_types_placing_all && !context.h2_bsp_already_placed
@@ -556,7 +557,7 @@ pub fn object_type_bsp_placement_pass(context: ObjectTypeBspPlacementContext)
         while object_type < OBJECT_TYPES_COUNT.to_i16() {
             let placement = object_type_scenario_placement(object_type)
             if object_type_place_all_skips(object_type) &&
-                placement.valid && object_type_definition_get(object_type).palette_tag_block_offset != NONE {
+                placement.valid && object_type_definition_get(object_type).palette_tag_block_offset != OBJECT_TYPE_NONE {
                 types[count.to_u64()] = object_type
                 count += 1
             }
@@ -621,7 +622,7 @@ pub fn object_types_lifecycle_plan(callback: i16) -> ObjectTypeLifecyclePlan {
             effects[count.to_u64()] = ObjectTypeCallbackEffect {
                 callback: callback, part_type: part, object_type: -1,
                 object_index: -1, argument0: -1, argument1: -1,
-                region_index: NONE, damage_flags: 0 }
+                region_index: OBJECT_TYPE_NONE, damage_flags: 0 }
             count += 1
         }
         i += 1
@@ -733,7 +734,7 @@ test "object type names update only valid scenario references" {
             on_bsp_flags: 0, misc_flags: 0, unused: 0 },
     ]
     let names = [ScenarioObjectName { name: [0; 32],
-        runtime_object_type: NONE, runtime_scenario_datum_index: NONE };
+        runtime_object_type: OBJECT_TYPE_NONE, runtime_scenario_datum_index: OBJECT_TYPE_NONE };
         3]
     let changed = object_names_postprocess_type(OBJECT_TYPES_SCENERY, 8,
         false, datums, mut names)

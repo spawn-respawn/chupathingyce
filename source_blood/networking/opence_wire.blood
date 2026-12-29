@@ -97,10 +97,10 @@ pub fn opence_wire_features_played() -> u32 {
 
 pub fn opence_wire_join_word(host_version: u32, flags_known: i32, flags: u32, maximum: u32) -> u32 {
     let features: u32 = opence_wire_features_played()
-    if !flags_known || !(flags & HALO_PORT_ADVERTISED_CAPABILITIES_FLAG) || !features || maximum < OPENCE_WIRE_FEATURES_VERSION {
+    if flags_known == 0 || (flags & HALO_PORT_ADVERTISED_CAPABILITIES_FLAG) == 0 || features == 0 || maximum < OPENCE_WIRE_FEATURES_VERSION {
         return host_version & 0xFFFF
     }
-    if (flags & HALO_PORT_ADVERTISED_PREVIEW_FLAG) || (host_version & 0xFFFF) == OPENCE_WIRE_LOBBY_VERSION {
+    if (flags & HALO_PORT_ADVERTISED_PREVIEW_FLAG) != 0 || (host_version & 0xFFFF) == OPENCE_WIRE_LOBBY_VERSION {
         return OPENCE_WIRE_LOBBY_VERSION | features | HALO_PORT_JOIN_LOBBY
     }
     return OPENCE_WIRE_FEATURES_VERSION | features
@@ -109,11 +109,11 @@ pub fn opence_wire_join_word(host_version: u32, flags_known: i32, flags: u32, ma
 pub fn opence_wire_join_word_read(word: u32, reads_features: i32) -> (u32, u32) {
     let mut_word = word & 0xFFFF
     let mut_found: u32 = 0
-    if reads_features != 0 && (mut_word & !HALO_PORT_JOIN_MASK) == OPENCE_WIRE_FEATURES_VERSION {
+    if reads_features != 0 && (mut_word & ~HALO_PORT_JOIN_MASK) == OPENCE_WIRE_FEATURES_VERSION {
         mut_found = mut_word & HALO_PORT_JOIN_MASK & opence_wire_features_played()
         mut_word = OPENCE_WIRE_FEATURES_VERSION
     } else if reads_features != 0 && (mut_word & HALO_PORT_JOIN_LOBBY) != 0 &&
-              (mut_word & !(HALO_PORT_JOIN_MASK | HALO_PORT_JOIN_LOBBY)) == OPENCE_WIRE_LOBBY_VERSION {
+              (mut_word & ~(HALO_PORT_JOIN_MASK | HALO_PORT_JOIN_LOBBY)) == OPENCE_WIRE_LOBBY_VERSION {
         mut_found = (mut_word & HALO_PORT_JOIN_MASK & opence_wire_features_played()) | HALO_PORT_JOIN_LOBBY
         mut_word = OPENCE_WIRE_FEATURES_VERSION
     }
@@ -125,11 +125,12 @@ pub fn opence_wire_join_word_taken(word: u32, announce: u32, reads_features: i32
     if version == announce {
         return 1
     }
-    return reads_features != 0 && version == OPENCE_WIRE_FEATURES_VERSION && announce >= OPENCE_WIRE_FEATURES_OLDEST_HOST && announce <= OPENCE_WIRE_LOBBY_VERSION
+    if reads_features != 0 && version == OPENCE_WIRE_FEATURES_VERSION &&
+       announce >= OPENCE_WIRE_FEATURES_OLDEST_HOST && announce <= OPENCE_WIRE_LOBBY_VERSION { 1 } else { 0 }
 }
 
 pub fn opence_wire_advertised_flags(reads_features: i32, lobby_status: i32) -> u32 {
-    if !reads_features {
+    if reads_features == 0 {
         return 0
     }
     return HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | (if lobby_status != 0 { HALO_PORT_ADVERTISED_PREVIEW_FLAG } else { 0 })
@@ -161,7 +162,7 @@ pub fn opence_wire_lobby_status_write(mut entry: [u8], status: OpenceWireLobbySt
     lobby_put_long(mut entry, status.sent_at)
     index = 0
     while index < OPENCE_WIRE_LOBBY_MACHINES {
-        let value = opence_wire_lobby_ping_clamp(status.pings[index.to_u64()]).to_u16().to_u32()
+        let value = opence_wire_lobby_ping_clamp(status.pings[index.to_u64()].to_i32()).to_u16().to_u32()
         entry[(4 + 2 * index).to_u64()] = value.to_u8()
         entry[(5 + 2 * index).to_u64()] = (value >> 8).to_u8()
         index += 1
@@ -179,7 +180,7 @@ pub fn opence_wire_lobby_status_read(entry: [u8], size: i32) -> (i32, OpenceWire
     while index < OPENCE_WIRE_LOBBY_MACHINES {
         let raw = entry[(4 + 2 * index).to_u64()].to_u16() | (entry[(5 + 2 * index).to_u64()].to_u16() << 8)
         let value = raw.to_i16()
-        if value < -1 || value >= OPENCE_WIRE_LOBBY_PING_LIMIT { return (0, mut_status) }
+        if value < -1 || value.to_i32() >= OPENCE_WIRE_LOBBY_PING_LIMIT { return (0, mut_status) }
         mut_status.pings[index.to_u64()] = value
         index += 1
     }
@@ -293,12 +294,12 @@ pub fn opence_wire_preview_read(packet: [u8]) -> OpenceWirePreview {
 }
 
 pub fn opence_wire_advertises_previews(flags: u8) -> i32 {
-    let required: u8 = HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG | HALO_PORT_ADVERTISED_IN_PROGRESS_FLAG
-    return (flags & required) == required
+    let required: u8 = (HALO_PORT_ADVERTISED_CAPABILITIES_FLAG | HALO_PORT_ADVERTISED_PREVIEW_FLAG | HALO_PORT_ADVERTISED_IN_PROGRESS_FLAG).to_u8()
+    if (flags & required) == required { 1 } else { 0 }
 }
 
 pub fn opence_wire_preview_request_valid(request: OpenceWirePreview) -> i32 {
-    if request.r#type != OPENCE_WIRE_PREVIEW_REQUEST || request.version != OPENCE_WIRE_LOBBY_VERSION || request.first >= OPENCE_WIRE_PREVIEW_PLAYERS || request.first % OPENCE_WIRE_PREVIEW_ROWS != 0 { return 0 }
+    if request.r#type.to_i32() != OPENCE_WIRE_PREVIEW_REQUEST || request.version.to_u32() != OPENCE_WIRE_LOBBY_VERSION || request.first.to_i32() >= OPENCE_WIRE_PREVIEW_PLAYERS || request.first.to_i32() % OPENCE_WIRE_PREVIEW_ROWS != 0 { return 0 }
     let index: i32 = 0
     index = 0
     while index < 8 { if request.nonce[index.to_u64()] != 0 { return 1 }; index += 1 }
@@ -312,12 +313,13 @@ pub fn opence_wire_preview_rows(reply: OpenceWirePreview) -> i32 {
 
 pub fn opence_wire_preview_reply_valid(reply: OpenceWirePreview, teams: i32, maximum: i32) -> i32 {
     let count = opence_wire_preview_rows(reply)
-    if reply.r#type != OPENCE_WIRE_PREVIEW_REPLY || reply.version != OPENCE_WIRE_LOBBY_VERSION || reply.first >= OPENCE_WIRE_PREVIEW_PLAYERS || reply.first % OPENCE_WIRE_PREVIEW_ROWS != 0 || reply.total.to_i32() > maximum || reply.total > OPENCE_WIRE_PREVIEW_PLAYERS || reply.red > reply.total || (teams == 0 && reply.red != 0) || reply.difficulty > 3 || reply.friendly_fire > 3 || reply.minutes < 0 || (reply.host != OPENCE_WIRE_PREVIEW_ROWS && reply.host.to_i32() >= count) || (reply.percent != 0 && (reply.multiplier != 0 || reply.percent < 25 || reply.percent > 200)) || (reply.multiplier != 0 && (reply.multiplier < 2 || reply.multiplier > 32)) { return 0 }
+    if reply.r#type.to_i32() != OPENCE_WIRE_PREVIEW_REPLY || reply.version.to_u32() != OPENCE_WIRE_LOBBY_VERSION || reply.first.to_i32() >= OPENCE_WIRE_PREVIEW_PLAYERS || reply.first.to_i32() % OPENCE_WIRE_PREVIEW_ROWS != 0 || reply.total.to_i32() > maximum || reply.total.to_i32() > OPENCE_WIRE_PREVIEW_PLAYERS || reply.red > reply.total || (teams == 0 && reply.red != 0) || reply.difficulty > 3 || reply.friendly_fire > 3 || reply.minutes < 0 || (reply.host.to_i32() != OPENCE_WIRE_PREVIEW_ROWS && reply.host.to_i32() >= count) || (reply.percent != 0 && (reply.multiplier != 0 || reply.percent < 25 || reply.percent > 200)) || (reply.multiplier != 0 && (reply.multiplier < 2 || reply.multiplier > 32)) { return 0 }
     let row: i32 = 0
     row = 0
     while row < count {
         let entry = reply.rows[row.to_u64()]
-        if entry.ping < -1 || entry.blue.to_i32() != (teams != 0 && reply.first.to_i32() + row >= reply.red.to_i32()).to_i32() || entry.speaking > 1 || entry.name[11] != 0 { return 0 }
+        let expects_blue = teams != 0 && reply.first.to_i32() + row >= reply.red.to_i32()
+        if entry.ping < -1 || entry.blue.to_i32() != (if expects_blue { 1 } else { 0 }) || entry.speaking > 1 || entry.name[11] != 0 { return 0 }
         let index: i32 = 0
         index = 0
         while index < OPENCE_WIRE_PREVIEW_NAME && entry.name[index.to_u64()] != 0 {
@@ -369,7 +371,7 @@ pub fn opence_wire_round_needs(cooperative_flags: u32) -> u32 {
     let rule: i32 = 0
     rule = 0
     while rule < NUMBER_OF_OPENCE_WIRE_RULES {
-        if cooperative_flags & opence_wire_rule_round_mask(rule) {
+        if (cooperative_flags & opence_wire_rule_round_mask(rule)) != 0 {
             r#needs |= opence_wire_rule_join_bit(rule)
         }
         rule += 1
@@ -378,11 +380,11 @@ pub fn opence_wire_round_needs(cooperative_flags: u32) -> u32 {
 }
 
 pub fn opence_wire_admission_refused(r#needs: u32, features: u32, local: i32) -> i32 {
-    return !local && (r#needs & ~features) != 0
+    if local == 0 && (r#needs & ~features) != 0 { 1 } else { 0 }
 }
 
 pub fn opence_wire_enemy_seat_allowed(enemy_vehicle_entry: i32, target_is_vehicle: i32) -> i32 {
-    return enemy_vehicle_entry && target_is_vehicle
+    if enemy_vehicle_entry != 0 && target_is_vehicle != 0 { 1 } else { 0 }
 }
 
 test "OpenCE wire join negotiation and little-endian lobby round trip" {
