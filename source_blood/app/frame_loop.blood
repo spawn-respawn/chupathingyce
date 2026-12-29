@@ -104,9 +104,7 @@ fn run_menu(game: chupa.halo.runtime.World, hidden: bool, frames: u64, capture_p
             }
             if ui.page == MAPS { return 11 + ui.level }
         }
-        let changed = previous.page != ui.page || previous.row != ui.row ||
-            previous.level != ui.level || previous.choice != ui.choice ||
-            previous.unavailable != ui.unavailable
+        let changed = menu_changed(previous, ui)
         if changed {
             let cue = if previous.page != ui.page { click[0..click.len()] } else { cursor[0..cursor.len()] }
             if cue.len() != 0 && !chupa.app.AppHost.audio_play(audio_stream, cue) { return 0 }
@@ -239,7 +237,7 @@ fn run_game(mut game: chupa.halo.runtime.World, hidden: bool, frames: u64, captu
                 cache[0] = 0xffffffffffffffff
             }
             if ui.page != PLAY {
-                let changed = previous.page != ui.page || previous.row != ui.row || previous.choice != ui.choice || previous.level != ui.level || previous.unavailable != ui.unavailable
+                let changed = menu_changed(previous, ui)
                 if changed {
                     let cue = if previous.page != ui.page { click[0..click.len()] } else { cursor[0..cursor.len()] }
                     if cue.len() != 0 && !chupa.app.AppHost.audio_play(audio_stream, cue) { return false }

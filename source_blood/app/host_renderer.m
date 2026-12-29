@@ -184,8 +184,8 @@ bool blood_ui_image(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint8_
 	}
 }
 
-bool blood_ui_image_region(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-	uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh,
+bool blood_ui_mask(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+	uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh, uint32_t rgba,
 	const uint8_t *path, size_t len)
 {
 	@autoreleasepool {
@@ -207,11 +207,26 @@ bool blood_ui_image_region(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
 			CGRectMake(sx, sy, sw, sh));
 		CGImageRelease(image);
 		if (!crop) return false;
-		CGContextDrawImage(ui->canvas,overlay_rect(x,y,w,h),crop);
+		CGRect rect = overlay_rect(x,y,w,h);
+		if (rgba) {
+			CGContextSaveGState(ui->canvas);
+			CGContextClipToMask(ui->canvas, rect, crop);
+			overlay_fill(ui->canvas, rgba);
+			CGContextFillRect(ui->canvas, rect);
+			CGContextRestoreGState(ui->canvas);
+		} else {
+			CGContextDrawImage(ui->canvas, rect, crop);
+		}
 		CGImageRelease(crop);
 		ui->hasContent = true;
 		return true;
 	}
+}
+
+bool blood_ui_image_region(uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+	uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh, const uint8_t *path, size_t len)
+{
+	return blood_ui_mask(x, y, w, h, sx, sy, sw, sh, 0, path, len);
 }
 
 bool blood_ui_end(uint64_t renderer)

@@ -10,6 +10,8 @@ extern service Overlay {
     fn image(x: u32, y: u32, w: u32, h: u32, path: [u8]) -> bool = "blood_ui_image"
     fn image_region(x: u32, y: u32, w: u32, h: u32,
                     sx: u32, sy: u32, sw: u32, sh: u32, path: [u8]) -> bool = "blood_ui_image_region"
+    fn mask(x: u32, y: u32, w: u32, h: u32, sx: u32, sy: u32, sw: u32, sh: u32,
+            rgba: u32, path: [u8]) -> bool = "blood_ui_mask"
     fn end(renderer: u64) -> bool = "blood_ui_end"
     fn pointer(host: u64, mut state: [u32]) -> () = "blood_ui_pointer"
     fn mouse_mode(host: u64, relative: bool) -> bool = "blood_ui_mouse_mode"
@@ -80,9 +82,9 @@ fn go(mut ui: Frontend, page: u32) {
 fn home_row_at(x: u32, y: u32) -> u32 {
     let i: u32 = 0
     while i < 5 {
-        let y0 = 368 + i * 54
-        let x0 = if i == 0 { 451 } else { 446 }
-        if x >= x0 && x < x0 + 390 && y >= y0 && y < y0 + 49 { return i }
+        let y0 = 371 + i * 54
+        let x0 = if i == 0 { 451 } else { 448 }
+        if x >= x0 && x < x0 + 384 && y >= y0 && y < y0 + 49 { return i }
         i += 1
     }
     0xffffffff
@@ -107,6 +109,29 @@ fn back_to_parent(mut ui: Frontend) {
     let target = if ui.parent == 0xffffffff { HOME } else { ui.parent }
     if target == PLAY { ui.parent = HOME }
     go(mut ui, target)
+}
+
+// XML coordinates are on a centred 640x480 canvas at 1.5x. Save is separated by a gap.
+fn list_y(page: u32, row: u32) -> u32 {
+    if page == SETTINGS && row == 8 { 552 } else { 117 + (row * 99 + 1) / 2 }
+}
+
+fn list_hit(page: u32, x: u32, y: u32) -> u32 {
+    if x < 237 || x >= 585 { return 0xffffffff }
+    let i: u32 = 0
+    while i < rows(page) {
+        let top = list_y(page, i)
+        if y >= top && y < top + 48 { return i }
+        i += 1
+    }
+    0xffffffff
+}
+
+fn menu_changed(a: Frontend, b: Frontend) -> bool {
+    a.page != b.page || a.row != b.row || a.level != b.level || a.choice != b.choice ||
+    a.unavailable != b.unavailable || a.profile != b.profile || a.color != b.color ||
+    a.video_mode != b.video_mode || a.vsync != b.vsync || a.fov != b.fov ||
+    a.volume != b.volume || a.music != b.music || a.online != b.online || a.privacy != b.privacy || a.saved != b.saved
 }
 
 fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
@@ -159,8 +184,8 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     }
     if page == PROFILES || page == SETTINGS {
         let count = rows(page)
-        let hit = x >= 235 && x < 583 && y >= 117 && y < 117 + count * 49 && (y - 117) % 49 < 48
-        if hit && (moved || (pressed & 4) != 0) { ui.row = (y - 117) / 49 }
+        let hit = list_hit(page, x, y)
+        if hit != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hit }
         if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
         if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
         if (pressed & 2) == 0 { return false }
@@ -187,8 +212,8 @@ fn navigate(mut ui: Frontend, buttons: u32, x: u32, y: u32) -> bool {
     if page == HELP || page == VIDEO || page == AUDIO || page == NETWORK ||
         page == ABOUT || page == PROFILE_EDIT {
         let count = rows(page)
-        let hit = x >= 235 && x < 583 && y >= 117 && y < 117 + count * 49 && (y - 117) % 49 < 48
-        if hit && (moved || (pressed & 4) != 0) { ui.row = (y - 117) / 49 }
+        let hit = list_hit(page, x, y)
+        if hit != 0xffffffff && (moved || (pressed & 4) != 0) { ui.row = hit }
         if (pressed & 8) != 0 { ui.row = (ui.row + count - 1) % count }
         if (pressed & 16) != 0 { ui.row = (ui.row + 1) % count }
         if (pressed & 32) != 0 { adjust_menu(mut ui, page, ui.row, -1) }
@@ -246,7 +271,7 @@ fn menu_title(page: u32) -> str {
 }
 
 fn profile_name(index: u32) -> str {
-    if index == 0 { "Player 1" } else { "New001" }
+    if index == 0 { "New001" } else { "New002" }
 }
 
 fn color_name(index: u32) -> str {
@@ -343,38 +368,48 @@ fn adjust_menu(mut ui: Frontend, page: u32, row: u32, delta: i32) {
 }
 
 fn native_header(page: u32) -> str {
-    if page == HELP {
-        "port/assets/menus/ce/shell/main_menu/settings_select/player_setup/player_profile_edit/controls_setup/header_profile_controls_settings__0.png"
-    } else if page == PROFILES {
-        "port/assets/menus/ce/shell/main_menu/player_profiles_select/header_select_profile__0.png"
-    } else {
-        "port/assets/menus/ce/shell/main_menu/settings_select/player_setup/player_profile_edit/header_edit_profile_settings__0.png"
-    }
+    let dir = "port/assets/menus/ce/shell/main_menu/settings_select/player_setup/player_profile_edit"
+    if page == HELP { "${dir}/controls_setup/header_profile_controls_settings__0.png" }
+    else if page == AUDIO { "${dir}/audio_settings/header_profile_audio_settings__0.png" }
+    else if page == VIDEO { "${dir}/video_settings/header_profile_video_settings__0.png" }
+    else if page == NETWORK { "${dir}/network_setup/header_profile_network_settings__0.png" }
+    else if page == PROFILES { "port/assets/menus/ce/shell/main_menu/player_profiles_select/header_select_profile__0.png" }
+    else { "${dir}/header_edit_profile_settings__0.png" }
 }
 
 fn subpage_canvas(renderer: u64, ui: Frontend, page: u32) -> bool needs { Overlay } {
-    let gradient = "port/assets/menus/ce/shell/bitmaps/gradient__0.png"
-    if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(gradient)) {
-        Overlay.rect(0, 0, 1280, 720, 0x061624ff)
-    }
-    let header = native_header(page)
-    let _ = Overlay.image(410, 22, 460, 88, std.bytes.of_str(header))
-    let panel = "port/assets/menus/ce/shell/bitmaps/list_field__0.png"
-    let _ = Overlay.image(572, 117, 480, 543, std.bytes.of_str(panel))
-    label(600, 142, 26, 0x2e8bffff, menu_title(page))
-    let count = rows(page)
+    let dir = "port/assets/menus/ce/shell/bitmaps"
+    let _ = Overlay.image_region(0, 0, 1280, 720, 0, 0, 16, 1920, std.bytes.of_str("${dir}/gradient__0.png"))
+    // Sample the visible part of each padded texture, rather than scaling the padding.
+    let _ = Overlay.image_region(213, 17, 768, 89, 0, 0, 2048, 236, std.bytes.of_str(native_header(page)))
+    let _ = Overlay.image_region(573, 117, 480, 543, 0, 0, 1280, 1448, std.bytes.of_str("${dir}/list_field__0.png"))
     let i: u32 = 0
-    while i < count {
-        let y = 117 + i * 49
+    while i < rows(page) {
+        let y = list_y(page, i)
         let focus = ui.row == i
-        let tile = if focus { "port/assets/menus/ce/shell/bitmaps/list_item_bkd__1.png" }
-            else { "port/assets/menus/ce/shell/bitmaps/list_item_bkd__0.png" }
-        let _ = Overlay.image(235, y, 348, 48, std.bytes.of_str(tile))
-        label(250, y + 11, 21, if focus { 0xffffffff } else { 0x2e8bffff }, menu_row(page, i))
-        if menu_value_row(page, i) {
-            label(430, y + 11, 20, 0xcfe6ffff, menu_value(ui, page, i))
+        if focus {
+            let tile = if i == 0 { "list_item_bkd_top" } else { "list_item_bkd" }
+            let _ = Overlay.image_region(237, y, 348, 48, 0, 0, 928, 128, std.bytes.of_str("${dir}/${tile}__1.png"))
         }
+        let text = if page == PROFILES && i == 0 { profile_name(ui.profile) }
+            else if page == HELP { "Back" } else { menu_row(page, i) }
+        label(262, y + 8, 25, if focus { 0xd5d5d5ff } else { 0x2896ffff }, text)
+        if menu_value_row(page, i) { label(449, y + 10, 19, 0xcfe6ffff, menu_value(ui, page, i)) }
         i += 1
+    }
+    if page == SETTINGS {
+        let help = ["Rename this profile.", "Change multiplayer color.", "Configure controls.",
+            "Change video settings.", "Change audio settings.", "Change network settings.",
+            "Advanced setup.", "About ChupathingyCE.", "Save profile changes."]
+        Overlay.rect(256, 546, 288, 2, 0x2896ff80)
+        label(608, 435, 25, 0x2896ffff, help[ui.row])
+        label(608, 530, 25, 0x2896ffff, "Current Profile:")
+        label(819, 530, 25, 0xd5d5d5ff, profile_name(ui.profile))
+    } else if page == PROFILES {
+        label(610, 141, 25, 0x2896ffff, "HALO PROFILE")
+        label(790, 181, 28, 0x2896ffff, profile_name(ui.profile))
+        label(742, 219, 22, 0x2896ffff, "Color: ${color_name(ui.color)}")
+        label(610, 449, 23, 0x2896ffff, "Choose a profile.")
     }
     if page == HELP {
         let keys = ["W A S D", "Mouse", "Space", "E", "Left click", "Esc"]
@@ -412,16 +447,12 @@ fn subpage_canvas(renderer: u64, ui: Frontend, page: u32) -> bool needs { Overla
         label(600, 240, 18, 0xb9dcffff, "Privacy: ${privacy}")
         label(600, 285, 16, 0x9cd3f4ff, "Left / Right to change")
     }
-    label(268, 676, 16, 0x6ec2ffff, "A  SELECT      B  BACK")
+    label(655, 622, 24, 0x2896ffff, "BKSP =CANCEL     ENTER =SELECT")
     Overlay.end(renderer)
     true
 }
 
 fn main_native_canvas(renderer: u64, ui: Frontend) -> bool needs { Overlay } {
-    let gradient = "port/assets/menus/ce/shell/bitmaps/gradient__0.png"
-    if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(gradient)) {
-        Overlay.rect(0, 0, 1280, 720, 0x010919ff)
-    }
     let logo = "port/assets/menus/ce/shell/main_menu/halo_logo__0_3x.png"
     let _ = Overlay.image(160, 42, 960, 384, std.bytes.of_str(logo))
     let names: [str; 5] = ["menu_load_campaign", "menu_multiplayer", "menu_profile", "menu_settings", "menu_quit"]
@@ -430,13 +461,12 @@ fn main_native_canvas(renderer: u64, ui: Frontend) -> bool needs { Overlay } {
     while i < 5 {
         let state: u32 = if ui.row == i { 1 } else { 0 }
         let path = "port/assets/menus/ce/shell/main_menu/${names[i]}__${state}.png"
-        let y = 368 + i * 54
+        let y = 371 + i * 54
         if !Overlay.image_region(xs[i], y, 384, 50, 0, 0, 1024, 132, std.bytes.of_str(path)) {
             label(xs[i] + 20, y + 8, 28, if ui.row == i { 0xffffffff } else { 0x2e8bffff }, menu_row(HOME, i))
         }
         i += 1
     }
-    label(600, 676, 16, 0x6ec2ffff, "ENTER  SELECT")
     Overlay.end(renderer)
     true
 }
@@ -449,33 +479,11 @@ fn menu_canvas(renderer: u64, ui: Frontend, folder: str, art: str, spawn: u32) -
         if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(space)) {
             Overlay.rect(0, 0, 1280, 720, 0x010919ff)
         }
-        let main = std.path.join(art, "main_${ui.row}.png")
-        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(main)) {
-            Overlay.end(renderer)
-            return main_native_canvas(renderer, ui)
-        }
-        Overlay.end(renderer)
-        return true
+        return main_native_canvas(renderer, ui)
     }
-    if page == PROFILES || page == SETTINGS {
-        let path = if page == PROFILES { std.path.join(art, "profiles_${ui.row}.png") }
-            else { std.path.join(art, "settings_${ui.row}.png") }
-        if !Overlay.image(0, 0, 1280, 720, std.bytes.of_str(path)) {
-            Overlay.end(renderer)
-            return subpage_canvas(renderer, ui, page)
-        }
-        if page == PROFILES {
-            label(600, 142, 24, 0x2e8bffff, profile_name(ui.profile))
-            label(600, 300, 18, 0xcdE6ffff, "Color: ${color_name(ui.color)}")
-        } else if ui.saved {
-            label(600, 460, 18, 0x8dffb0ff, "Changes saved")
-        }
-        Overlay.end(renderer)
-        return true
-    }
-    if page == HELP || page == VIDEO || page == AUDIO || page == NETWORK ||
-        page == ABOUT || page == PROFILE_EDIT {
-        Overlay.end(renderer)
+    if page == PROFILES || page == SETTINGS || page == HELP || page == VIDEO || page == AUDIO ||
+        page == NETWORK || page == ABOUT || page == PROFILE_EDIT {
+        let _ = Overlay.image(0, 0, 1280, 720, std.bytes.of_str(std.path.join(folder, "space.png")))
         return subpage_canvas(renderer, ui, page)
     }
     if page == CAMPAIGN {
@@ -605,18 +613,27 @@ fn hud(renderer: u64, game: chupa.halo.runtime.World, mut cache: [u64]) -> bool 
         return true
     }
     let hud_dir = "port/assets/hud"
-    // Native unit HUD backgrounds anchored top-right, with live meters.
-    let _ = Overlay.image(1088, 1, 192, 48, std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__0.png"))
-    Overlay.rect(1104, 9, 162 * shield / 100, 10, 0x4fd8ffff)
-    let _ = Overlay.image(1095, 27, 192, 24, std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__2.png"))
-    Overlay.rect(1108, 33, 140 * health / 100, 8,
-        if health < 35 { 0xff6959ff } else { 0xfff2f0ff })
+    // Full-screen 480-line HUD: safe-area inset, 4x atlas texels, 1.5x logical pixels.
+    let meters = "${hud_dir}/hud_unit_meters__0.png"
+    let _ = Overlay.mask(993, 56, 192, 48, 0, 0, 512, 128, 0x9fd7ffed,
+        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__0.png"))
+    if shield > 0 {
+        let _ = Overlay.mask(1004, 56, 168 * shield / 100, 46, 40, 136, 448 * shield / 100, 124,
+            0x3095ff99, std.bytes.of_str(meters))
+    }
+    let _ = Overlay.mask(1001, 83, 192, 24, 0, 0, 512, 64, 0x9fd7ffed,
+        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__2.png"))
+    let cells = (health * 8 + 99) / 100
+    let _ = Overlay.mask(1017, 81, 114 * cells / 8, 21, 488, 136, 304 * cells / 8, 56,
+        if cells <= 2 { 0xff6959ff } else { 0x56baffef }, std.bytes.of_str(meters))
+    let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0x246ab458,
+        std.bytes.of_str("${hud_dir}/hud_weapon_backgrounds__3.png"))
+    let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0xa8d9ff99,
+        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__6.png"))
     if armed {
-        Overlay.rect(18, 6, 192, 42, 0x04193180)
-        draw_hud_number(38, 12, ammo)
-        let _ = Overlay.image(544, 264, 192, 192, std.bytes.of_str("${hud_dir}/hud_reticles__0.png"))
-    } else {
-        Overlay.rect(638, 358, 4, 4, 0xbdefffca)
+        draw_hud_number(110, 60, ammo)
+        let _ = Overlay.mask(592, 312, 96, 96, 0, 0, 256, 256, 0x87d3ffff,
+            std.bytes.of_str("${hud_dir}/hud_reticles__0.png"))
     }
     if prompt {
         label(520, 500, 20, 0xe1f5ffff, "Press E to pick up assault rifle")
@@ -729,4 +746,13 @@ test "menu edges, campaign and local map selection" {
     assert !navigate(mut ui, 0, 0, 0)
     assert !tap(mut ui, 1) && ui.page == PAUSE
     assert !tap(mut ui, 1) && ui.page == PLAY
+}
+
+test "settings save gap and value redraw" {
+    assert list_hit(SETTINGS, 260, 544) == 0xffffffff
+    assert list_hit(SETTINGS, 260, 552) == 8
+    let ui = frontend(true)
+    let before = ui
+    ui.fov = 95
+    assert menu_changed(before, ui)
 }

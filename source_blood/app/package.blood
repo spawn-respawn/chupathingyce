@@ -15,6 +15,7 @@ Package {
             "blood_ui_text",
             "blood_ui_image",
             "blood_ui_image_region",
+            "blood_ui_mask",
             "blood_ui_end",
             "blood_ui_pointer",
             "blood_ui_mouse_mode",
