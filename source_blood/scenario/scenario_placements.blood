@@ -21,6 +21,18 @@ pub struct ScenarioObject {
     rounds_total: i16,
     rounds_loaded: i16,
     definition: chupa.halo.ObjectDefinitionData,
+    device_power_group: i16,
+    device_position_group: i16,
+    device_flags: u32,
+    machine_flags: u16,
+    control_flags: u16,
+    control_custom_name_index: i16,
+    light_color_red: f32,
+    light_color_green: f32,
+    light_color_blue: f32,
+    light_intensity: f32,
+    light_falloff_angle: f32,
+    light_cutoff_angle: f32,
 }
 
 pub struct ScenarioObjects {
@@ -136,6 +148,36 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                 }
                 let rounds_total = if mut_kind == 2 { chupa.halo.sound_u16(tags, row + 72).to_i32().to_i16() } else { 0 }
                 let rounds_loaded = if mut_kind == 2 { chupa.halo.sound_u16(tags, row + 74).to_i32().to_i16() } else { 0 }
+                let mut_power_group: i16 = -1
+                let mut_position_group: i16 = -1
+                let mut_device_flags: u32 = 0
+                let mut_machine_flags: u16 = 0
+                let mut_control_flags: u16 = 0
+                let mut_custom_name: i16 = -1
+                let mut_red: f32 = 0.0
+                let mut_green: f32 = 0.0
+                let mut_blue: f32 = 0.0
+                let mut_intensity: f32 = 0.0
+                let mut_falloff: f32 = 0.0
+                let mut_cutoff: f32 = 0.0
+                if mut_kind == 7 || mut_kind == 8 || mut_kind == 9 {
+                    mut_power_group = chupa.halo.sound_u16(tags, row + 40).to_i32().to_i16()
+                    mut_position_group = chupa.halo.sound_u16(tags, row + 42).to_i32().to_i16()
+                    mut_device_flags = chupa.halo.u32_le(tags, row + 44)
+                    if mut_kind == 7 {
+                        mut_machine_flags = tags[row + 48].to_u16()
+                    } else if mut_kind == 8 {
+                        mut_control_flags = chupa.halo.sound_u16(tags, row + 48).to_u16()
+                        mut_custom_name = chupa.halo.sound_u16(tags, row + 50).to_i32().to_i16()
+                    } else {
+                        mut_red = chupa.halo.read_f32(tags, row + 48)
+                        mut_green = chupa.halo.read_f32(tags, row + 52)
+                        mut_blue = chupa.halo.read_f32(tags, row + 56)
+                        mut_intensity = chupa.halo.read_f32(tags, row + 60)
+                        mut_falloff = chupa.halo.read_f32(tags, row + 64)
+                        mut_cutoff = chupa.halo.read_f32(tags, row + 68)
+                    }
+                }
                 out.items.push(ScenarioObject {
                     object_type: mut_kind, palette_index: palette_index,
                     name_index: name_index, placement_flags: flags, variant: variant,
@@ -144,6 +186,18 @@ pub fn load_scenario_objects(tags: [u8], mut objects: chupa.halo.ObjectMap,
                     definition_id: definition_id, object_id: id,
                     rounds_total: rounds_total, rounds_loaded: rounds_loaded,
                     definition: definition[0],
+                    device_power_group: mut_power_group,
+                    device_position_group: mut_position_group,
+                    device_flags: mut_device_flags,
+                    machine_flags: mut_machine_flags,
+                    control_flags: mut_control_flags,
+                    control_custom_name_index: mut_custom_name,
+                    light_color_red: mut_red,
+                    light_color_green: mut_green,
+                    light_color_blue: mut_blue,
+                    light_intensity: mut_intensity,
+                    light_falloff_angle: mut_falloff,
+                    light_cutoff_angle: mut_cutoff,
                 })
                 if mut_kind == 0 { out.bipeds += 1 }
                 else if mut_kind == 1 { out.vehicles += 1 }

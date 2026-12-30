@@ -415,3 +415,10 @@ test "dynamic model placement fills slots and rejects exhausted or missing range
         chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }) == 2
 }
+
+
+pub fn upload_effect_sprites(renderer: u64, mut fx: EffectsRuntime)
+    needs { Overlay } {
+    effects_runtime_prepare_sprites(mut fx)
+    Overlay.fx_sprites(renderer, fx.sprites.view_of())
+}

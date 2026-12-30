@@ -9,13 +9,15 @@ struct native_render_call {
     uint64_t a[9];
     float f0, f1;
 };
-_Static_assert(sizeof(struct native_render_call) == 88, "render call ABI");
+typedef char native_render_call_abi_assert[
+    sizeof(struct native_render_call) == 88 ? 1 : -1];
 
 struct host_sub_counts {
     uint64_t instance_count, primitive_count;
     uint16_t joints;
 };
-_Static_assert(sizeof(struct host_sub_counts) == 24, "counts ABI");
+typedef char host_sub_counts_abi_assert[
+    sizeof(struct host_sub_counts) == 24 ? 1 : -1];
 
 struct host_sub_packet {
     uint32_t ok, pass;
@@ -25,14 +27,16 @@ struct host_sub_packet {
     float clip[16], relative[16];
     struct chupa_surface3 surface;
 };
-_Static_assert(sizeof(struct host_sub_packet) == 360, "packet ABI");
+typedef char host_sub_packet_abi_assert[
+    sizeof(struct host_sub_packet) == 360 ? 1 : -1];
 
 struct host_sub_particle {
     uint32_t ok;
     uint64_t index;
     float v[12];
 };
-_Static_assert(sizeof(struct host_sub_particle) == 64, "particle ABI");
+typedef char host_sub_particle_abi_assert[
+    sizeof(struct host_sub_particle) == 64 ? 1 : -1];
 
 static void fill_packet(struct host_sub_packet *out,
     const struct chupa_packet3 *p, const struct chupa_submission3 *r)
@@ -236,4 +240,58 @@ uint32_t chupa_host_render_policy(uint64_t call_addr)
     case 5: return host_policy_particle(call);
     default: return 0;
     }
+}
+
+
+void chupa_host_submission_set_particles(void *opaque, const float *sprites,
+    size_t count)
+{
+    struct chupa_submission3 *r = (struct chupa_submission3 *)opaque;
+    static struct chupa_submission3 *last_renderer;
+    static const void *last_marker;
+    static float *weather;
+    static size_t weather_count;
+    if (!r) return;
+    if (last_renderer != r || last_marker != (const void *)r->instances)
+    {
+        free(weather);
+        weather = NULL;
+        weather_count = 0;
+        last_renderer = r;
+        last_marker = (const void *)r->instances;
+        struct chupa_stream_data3 initial = r->streams[CHUPA_PARTICLES];
+        if (initial.data && initial.count)
+        {
+            weather_count = (size_t)initial.count;
+            if (weather_count > chupa_stream_limit[CHUPA_PARTICLES])
+                weather_count = chupa_stream_limit[CHUPA_PARTICLES];
+            weather = (float *)malloc(weather_count *
+                chupa_stream_width[CHUPA_PARTICLES] * sizeof(float));
+            if (!weather) weather_count = 0;
+            else memcpy(weather, initial.data, weather_count *
+                chupa_stream_width[CHUPA_PARTICLES] * sizeof(float));
+        }
+    }
+    size_t total = weather_count + count;
+    if (total > chupa_stream_limit[CHUPA_PARTICLES])
+        total = chupa_stream_limit[CHUPA_PARTICLES];
+    size_t floats = chupa_stream_width[CHUPA_PARTICLES];
+    float *buffer = total ? (float *)malloc(total * floats * sizeof(float)) : NULL;
+    if (total && !buffer) return;
+    if (weather_count)
+    {
+        size_t keep = weather_count < total ? weather_count : total;
+        memcpy(buffer, weather, keep * floats * sizeof(float));
+    }
+    if (count)
+    {
+        size_t keep = count;
+        if (weather_count + keep > total) keep = total > weather_count ?
+            total - weather_count : 0;
+        if (keep) memcpy(buffer + weather_count * floats, sprites,
+            keep * floats * sizeof(float));
+    }
+    free(r->streams[CHUPA_PARTICLES].data);
+    r->streams[CHUPA_PARTICLES].data = buffer;
+    r->streams[CHUPA_PARTICLES].count = total;
 }

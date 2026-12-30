@@ -4167,6 +4167,7 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
             }
         }
         let cam = prepare_frame(mut view_state, game)
+        upload_effect_sprites(shell.renderer, mut game.campaign_state.fx)
         let mut_capture_now = capture_enabled && mut_frame == 0
         if frames > 0 { mut_capture_now = capture_enabled && mut_frame + 1 == frames }
         if !main_game_render(shell.renderer, cam, view_state.poses, capture_path, mut_capture_now) {

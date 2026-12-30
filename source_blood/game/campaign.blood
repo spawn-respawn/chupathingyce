@@ -103,6 +103,8 @@ pub struct CampaignState {
     encounter_configs: Vec<AiEncounterConfig>,
     encounter_runtime: Vec<AiEncounterRuntime>,
     hs: HsCampaignRuntime,
+    fx: EffectsRuntime,
+    devices: DeviceRuntime,
     scenario_objects: Vec<ScenarioObject>,
 }
 
@@ -116,6 +118,8 @@ pub fn empty_campaign() -> CampaignState {
         encounter_configs: Vec.new<AiEncounterConfig>(),
         encounter_runtime: Vec.new<AiEncounterRuntime>(),
         hs: hs_campaign_empty(),
+        fx: effects_runtime_empty(),
+        devices: device_runtime_empty(),
         scenario_objects: Vec.new<ScenarioObject>(),
     }
 }
@@ -296,6 +300,8 @@ pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
     if address < base { return false }
     let root = (address - base).to_u64()
     if root + 1456 > tags.len() { return false }
+    effects_runtime_attach(tags, mut out.fx)
+    devices_runtime_attach(tags, root, mut out.devices)
     // AI actor palette and encounters.
     let palette_count = chupa.halo.u32_le(tags, root + 1056).to_u64()
     let palette = if palette_count == 0 { 0 } else {
@@ -491,6 +497,8 @@ pub fn campaign_reset(mut state: CampaignState,
     state.kills = 0
     state.script_ticks = 0
     hs_campaign_reset(mut state)
+    effects_runtime_reset(mut state.fx)
+    devices_runtime_reset(mut state.devices)
 }
 
 fn sync_encounter_activation(mut state: CampaignState) {
@@ -1049,6 +1057,7 @@ fn campaign_tick_internal(mut state: CampaignState,
     state.ticks += 1
     ensure_runtime(mut state)
     sync_encounter_activation(mut state)
+    devices_runtime_tick(mut state.devices, objects, player)
     if state.hs.loaded {
         let _ = hs_campaign_tick(mut state, mut objects, mut gear, player,
             player_facing, facing_known, world)
@@ -1077,6 +1086,7 @@ fn campaign_tick_internal(mut state: CampaignState,
             s += 1
         }
     }
+    effects_runtime_tick(mut state.fx, objects, 1.0f32 / 30.0f32)
 
     // Wake encounters in proximity of the player and any live actor.
     let ei: u64 = 0
@@ -1524,6 +1534,7 @@ pub fn campaign_attach_scenario_objects(mut state: CampaignState,
         state.scenario_objects.push(placements.items[i])
         i += 1
     }
+    devices_runtime_bind_scenario_objects(mut state.devices, placements)
 }
 
 fn campaign_hs_ai_ref_matches(actor: AiActor, ai_value: i32) -> bool {

@@ -254,6 +254,18 @@ bool blood_ui_end(uint64_t renderer)
 	}
 }
 
+extern void chupa_host_submission_set_particles(void *opaque,
+    const float *sprites, size_t count);
+
+void blood_fx_sprites(uint64_t renderer, const float *sprites, size_t count)
+{
+    @autoreleasepool {
+        ChupaMetalRenderer *r = (__bridge ChupaMetalRenderer *)(void *)(uintptr_t)renderer;
+        if (r && r->submission)
+            chupa_host_submission_set_particles(r->submission, sprites, count);
+    }
+}
+
 static bool draw_overlay(ChupaMetalRenderer *r, id<MTLCommandBuffer> commands, id<MTLTexture> target)
 {
 	BloodOverlay *ui = objc_getAssociatedObject(r,&overlayKey);

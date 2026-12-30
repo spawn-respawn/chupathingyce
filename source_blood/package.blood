@@ -431,6 +431,7 @@ Package {
         "blood_ui_end",
         "blood_ui_pointer",
         "blood_ui_mouse_mode",
+        "blood_fx_sprites",
     ]
         common: Link {
             c_sources: [

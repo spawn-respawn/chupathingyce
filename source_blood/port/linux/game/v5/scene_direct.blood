@@ -46,8 +46,8 @@ fn scn_copy_bytes(source: [u8], from: u64, mut out: [u8], to: u64, length: u64) 
     true
 }
 
-fn scn_image_dims(tags: [u8], pixels: [u8], key: u32, tags_base: u32)
-    -> (u32, u32, u32, u64) fails { CatalogError } {
+fn scn_image_dims(tags: [u8], pixels: [u8], key: u32, image: u32,
+    tags_base: u32) -> (u32, u32, u32, u64) fails { CatalogError } {
     if (key & 0x80000000) != 0 {
         let kind = key & 3
         let slot = (key >> 2) & 0x1fffffff
@@ -59,7 +59,7 @@ fn scn_image_dims(tags: [u8], pixels: [u8], key: u32, tags_base: u32)
         if w == 0 || h == 0 { fail CatalogError.Malformed { at: 0 } }
         return (w, h, 1, w.to_u64() * h.to_u64() * 4)
     }
-    let plan = plan_texture(tags, pixels, key, 0)?
+    let plan = plan_texture(tags, pixels, key, image)?
     let mut_w = plan.width
     let mut_h = plan.height
     if plan.faces == 6 {
@@ -608,6 +608,30 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
             epi += 1
         }
     }
+    let fx_media = fx_media_images(tags)
+    let fx_media_count = fx_media.len().to_u32()
+    if fx_media_count != 0 {
+        if mut_image_count + fx_media_count > 256 { return 0 }
+        let mut_shift: u32 = mut_image_count
+        while mut_shift > 0 {
+            mut_shift -= 1
+            keys_tag[mut_shift.to_u64() + fx_media_count.to_u64()] =
+                keys_tag[mut_shift.to_u64()]
+            keys_image[mut_shift.to_u64() + fx_media_count.to_u64()] =
+                keys_image[mut_shift.to_u64()]
+            lengths[mut_shift.to_u64() + fx_media_count.to_u64()] =
+                lengths[mut_shift.to_u64()]
+        }
+        let mi: u32 = 0
+        while mi < fx_media_count {
+            let media = fx_media[mi.to_u64()]
+            keys_tag[mi.to_u64()] = media.tag
+            keys_image[mi.to_u64()] = media.image
+            lengths[mi.to_u64()] = 0
+            mi += 1
+        }
+        mut_image_count += fx_media_count
+    }
     let image_count = mut_image_count
     let programs = scan.programs
     let env_stream_width: [u64; 10] = [6, 8, 8, 12, 5, 452, 7, 10, 3, 3]
@@ -633,7 +657,8 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     let i: u32 = 0
     let pixel_total: u64 = 0
     while i < image_count {
-        let d = scn_image_dims(tags, pixels, keys_tag[i.to_u64()], tags_base) ?? return 0
+        let d = scn_image_dims(tags, pixels, keys_tag[i.to_u64()],
+            keys_image[i.to_u64()], tags_base) ?? return 0
         dims[i.to_u64() * 2] = d.0
         dims[i.to_u64() * 2 + 1] = d.1
         image_bytes[i.to_u64()] = d.3
@@ -761,9 +786,13 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         let key = keys_tag[img.to_u64()]
         let w = dims[img.to_u64() * 2]
         let h = dims[img.to_u64() * 2 + 1]
-        let levels = if (key & 0x80000000) != 0 { 1 } else {
-            (plan_texture(tags, pixels, key, 0) ?? return 0).levels
+        let mut_levels: u32 = 1
+        if (key & 0x80000000) == 0 {
+            let plan_l = plan_texture(tags, pixels, key,
+                keys_image[img.to_u64()]) ?? return 0
+            mut_levels = plan_l.levels
         }
+        let levels = mut_levels
         let rec_at = image_offset + img.to_u64() * SCN_IMAGE_BYTES
         if !scn_put_u32(mut out, rec_at, w) ||
             !scn_put_u32(mut out, rec_at + 4, h) ||
@@ -783,7 +812,8 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
                 if !scn_write_glow(tags, pixels, shader, mut out, cursor) { return 0 }
             } else { return 0 }
         } else {
-            let plan = plan_texture(tags, pixels, key, 0) ?? return 0
+            let plan = plan_texture(tags, pixels, key,
+                keys_image[img.to_u64()]) ?? return 0
             if !scn_write_raw_image(tags, pixels, plan, mut out, cursor) {
                     return 0
             }

@@ -236,6 +236,7 @@ extern service Overlay {
     fn end(renderer: u64) -> bool = "blood_ui_end"
     fn pointer(host: u64, mut state: [u32]) -> () = "blood_ui_pointer"
     fn mouse_mode(host: u64, relative: bool) -> bool = "blood_ui_mouse_mode"
+    fn fx_sprites(renderer: u64, data: [f32]) -> () = "blood_fx_sprites"
 }
 
 fn label(x: u32, y: u32, size: u32, color: u32, text: str) needs { Overlay } {

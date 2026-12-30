@@ -18,6 +18,7 @@ Package {
             "blood_ui_end",
             "blood_ui_pointer",
             "blood_ui_mouse_mode",
+            "blood_fx_sprites",
             "chupa_host_glb_stb_measure",
             "chupa_host_glb_stb_decode_into",
             "chupa_host_glb_ktx2_decode",

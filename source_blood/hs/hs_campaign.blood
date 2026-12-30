@@ -401,32 +401,6 @@ fn hc_destroy_all(mut state: CampaignState,
     }
 }
 
-fn hc_device_get(state: CampaignState, object_id: u32) -> f32 {
-    let i: u64 = 0
-    while i < state.hs.devices.len() {
-        if state.hs.devices[i].object_id == object_id {
-            return state.hs.devices[i].position
-        }
-        i += 1
-    }
-    0.0f32
-}
-
-fn hc_device_set(mut state: CampaignState, object_id: u32, value: f32) {
-    let i: u64 = 0
-    while i < state.hs.devices.len() {
-        if state.hs.devices[i].object_id == object_id {
-            state.hs.devices[i].position = value
-            return
-        }
-        i += 1
-    }
-    state.hs.devices.push(HsCampaignDevice {
-        object_id: object_id,
-        position: value,
-    })
-}
-
 fn hc_object_position(objects: chupa.halo.ObjectMap, id: u32,
                       player: chupa.simulation.SimPoint)
     -> (bool, chupa.simulation.SimPoint) {
@@ -732,19 +706,166 @@ fn hc_host_dispatch(mut state: CampaignState,
         let id = if arg_count >= 1 {
             hc_value_i32(args[0]).to_u32()
         } else { HS_CAMPAIGN_OBJECT_NONE }
-        return hc_result_real(result_type, hc_device_get(state, id))
-    } else if function_index == HS_FUNC_DEVICE_SET_POSITION ||
-        function_index == HS_FUNC_DEVICE_SET_POSITION_IMMEDIATE {
+        return hc_result_real(result_type,
+            devices_runtime_get_position(state.devices, id))
+    } else if function_index == HS_FUNC_DEVICE_SET_POSITION {
         let id = if arg_count >= 1 {
             hc_value_i32(args[0]).to_u32()
         } else { HS_CAMPAIGN_OBJECT_NONE }
         let value = if arg_count >= 2 {
             hc_value_real(args[1])
         } else { 0.0f32 }
-        hc_device_set(mut state, id, value)
+        let accepted = devices_runtime_set_position_desired(
+            mut state.devices, id, value)
+        return hc_result_bool(result_type, accepted)
+    } else if function_index == HS_FUNC_DEVICE_SET_POSITION_IMMEDIATE {
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let value = if arg_count >= 2 {
+            hc_value_real(args[1])
+        } else { 0.0f32 }
+        devices_runtime_set_position_immediate(mut state.devices,
+            id, value)
         return hc_result_bits(result_type, 0)
     } else if function_index == HS_FUNC_DEVICE_GET_POWER {
-        return hc_result_bool(result_type, true)
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        return hc_result_real(result_type,
+            devices_runtime_get_power(state.devices, id))
+    } else if function_index == HS_FUNC_DEVICE_SET_POWER {
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let value = if arg_count >= 2 {
+            hc_value_real(args[1])
+        } else { 0.0f32 }
+        devices_runtime_set_power(mut state.devices, id, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_DEVICE_SET_NEVER_APPEARS_LOCKED {
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let value = if arg_count >= 2 {
+            hc_value_truthy(args[1])
+        } else { false }
+        devices_runtime_set_never_locked(mut state.devices, id, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_DEVICE_ONE_SIDED_SET {
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let value = if arg_count >= 2 {
+            hc_value_truthy(args[1])
+        } else { false }
+        devices_runtime_set_one_sided(mut state.devices, id, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_DEVICE_OPERATES_AUTOMATICALLY_SET {
+        let id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let value = if arg_count >= 2 {
+            hc_value_truthy(args[1])
+        } else { false }
+        devices_runtime_set_operates_automatically(mut state.devices,
+            id, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_DEVICE_GROUP_GET {
+        let group = if arg_count >= 1 {
+            hc_value_i32(args[0])
+        } else { -1 }
+        return hc_result_real(result_type,
+            devices_runtime_group_get(state.devices, group))
+    } else if function_index == HS_FUNC_DEVICE_GROUP_SET {
+        let group = if arg_count >= 1 {
+            hc_value_i32(args[0])
+        } else { -1 }
+        let value = if arg_count >= 2 {
+            hc_value_real(args[1])
+        } else { 0.0f32 }
+        let accepted = devices_runtime_group_set_desired(mut state.devices,
+            group, value)
+        return hc_result_bool(result_type, accepted)
+    } else if function_index == HS_FUNC_DEVICE_GROUP_SET_IMMEDIATE {
+        let group = if arg_count >= 1 {
+            hc_value_i32(args[0])
+        } else { -1 }
+        let value = if arg_count >= 2 {
+            hc_value_real(args[1])
+        } else { 0.0f32 }
+        devices_runtime_group_set_immediate(mut state.devices, group, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index ==
+        HS_FUNC_DEVICE_GROUP_CHANGE_ONLY_ONCE_MORE_SET {
+        let group = if arg_count >= 1 {
+            hc_value_i32(args[0])
+        } else { -1 }
+        let value = if arg_count >= 2 {
+            hc_value_truthy(args[1])
+        } else { false }
+        devices_runtime_group_change_only_once_more_set(mut state.devices,
+            group, value)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_EFFECT_NEW {
+        let tag_id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { 0xffffffffu32 }
+        let flag = if arg_count >= 2 {
+            hc_value_i32(args[1])
+        } else { -1 }
+        let mut_pos = CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+        let mut_forward = CameraVector3 { i: 1.0, j: 0.0, k: 0.0 }
+        if flag >= 0 && flag.to_u64() < state.hs.cutscene_flags.len() {
+            let selected = state.hs.cutscene_flags[flag.to_u64()]
+            mut_pos = CameraPoint3 {
+                x: selected.position.x.to_f32(),
+                y: selected.position.y.to_f32(),
+                z: selected.position.z.to_f32(),
+            }
+            mut_forward = CameraVector3 {
+                i: std.f64.cos(selected.facing.to_f64()).to_f32(),
+                j: std.f64.sin(selected.facing.to_f64()).to_f32(),
+                k: 0.0,
+            }
+        }
+        let _ = effects_runtime_spawn_effect(mut state.fx, tag_id,
+            mut_pos, mut_forward, CameraVector3 { i: 0.0, j: 0.0, k: 1.0 },
+            [1.0, 1.0, 1.0, 1.0], 1.0, 1.0, 0xffffffffu32)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_EFFECT_NEW_ON_OBJECT_MARKER {
+        let tag_id = if arg_count >= 1 {
+            hc_value_i32(args[0]).to_u32()
+        } else { 0xffffffffu32 }
+        let id = if arg_count >= 2 {
+            hc_value_i32(args[1]).to_u32()
+        } else { HS_CAMPAIGN_OBJECT_NONE }
+        let mut_pos = CameraPoint3 {
+            x: player.x.to_f32(), y: player.y.to_f32(),
+            z: player.z.to_f32(),
+        }
+        let mut_forward = CameraVector3 {
+            i: std.f64.cos(player_facing).to_f32(),
+            j: std.f64.sin(player_facing).to_f32(), k: 0.0,
+        }
+        if id != HS_CAMPAIGN_PLAYER_OBJECT &&
+            hc_object_exists(objects, id) {
+            let p = object_datum_position(objects, id)
+            let f = object_datum_forward(objects, id)
+            mut_pos = CameraPoint3 {
+                x: p.x.to_f32(), y: p.y.to_f32(), z: p.z.to_f32(),
+            }
+            mut_forward = CameraVector3 {
+                i: f.x.to_f32(), j: f.y.to_f32(), k: f.z.to_f32(),
+            }
+        }
+        let _ = effects_runtime_spawn_effect(mut state.fx, tag_id,
+            mut_pos, mut_forward, CameraVector3 { i: 0.0, j: 0.0, k: 1.0 },
+            [1.0, 1.0, 1.0, 1.0], 1.0, 1.0, id)
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_DAMAGE_NEW ||
+        function_index == HS_FUNC_DAMAGE_OBJECT {
+        return hc_result_bits(result_type, 0)
     } else if function_index == HS_FUNC_RANDOM_RANGE {
         let a = if arg_count >= 1 { hc_value_i32(args[0]) } else { 0 }
         let b = if arg_count >= 2 { hc_value_i32(args[1]) } else { 0 }

@@ -1,0 +1,155 @@
+namespace chupa.halo_banks
+
+// Bitmap images referenced by map effect/decal/particle-system definitions.
+// They are prepended to the CSC1 image table so runtime sprite indices are the
+// stable indices of this list.
+
+pub const FX_MEDIA_MAX: u64 = 56
+pub const FX_MEDIA_TAG_DECAL: u32 = 0x64656361
+pub const FX_MEDIA_TAG_PARTICLE_SYSTEM: u32 = 0x7063746c
+pub const FX_MEDIA_TAG_BITMAP: u32 = 0x6269746d
+
+@repr(C) @derive(Copy)
+pub struct FxMediaImage {
+    tag: u32,
+    image: u32,
+}
+
+fn fm_u16(tags: [u8], at: u64) -> u16 {
+    tags[at].to_u16() | (tags[at + 1].to_u16() << 8)
+}
+
+fn fm_i16(tags: [u8], at: u64) -> i16 {
+    fm_u16(tags, at).to_i32().to_i16()
+}
+
+fn fm_u32(tags: [u8], at: u64) -> u32 {
+    tags[at].to_u32() | (tags[at + 1].to_u32() << 8) |
+        (tags[at + 2].to_u32() << 16) | (tags[at + 3].to_u32() << 24)
+}
+
+fn fm_address_offset(tags: [u8], address: u32, bytes: u64) -> bool {
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    if address < base { return false }
+    let offset = (address - base).to_u64()
+    offset <= tags.len() && bytes <= tags.len() - offset
+}
+
+fn fm_tag_root(tags: [u8], tag_count: u64, tag_id: u32, group: u32) -> bool {
+    let slot = (tag_id & 0xffff).to_u64()
+    if slot >= tag_count { return false }
+    let entry = 36 + slot * 32
+    if entry + 32 > tags.len() { return false }
+    if fm_u32(tags, entry) != group { return false }
+    if fm_u32(tags, entry + 12) != tag_id { return false }
+    fm_address_offset(tags, fm_u32(tags, entry + 20), 1)
+}
+
+fn fm_tag_root_offset(tags: [u8], tag_count: u64, tag_id: u32,
+                      group: u32) -> u64 {
+    if !fm_tag_root(tags, tag_count, tag_id, group) {
+        return 0xffffffffffffffff
+    }
+    let slot = (tag_id & 0xffff).to_u64()
+    let entry = 36 + slot * 32
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    (fm_u32(tags, entry + 20) - base).to_u64()
+}
+
+fn fm_add(mut out: Vec<FxMediaImage>, tag: u32, image: u32) {
+    if tag == 0xffffffffu32 || out.len() >= FX_MEDIA_MAX { return }
+    let i: u64 = 0
+    while i < out.len() {
+        if out[i].tag == tag && out[i].image == image {
+            return
+        }
+        i += 1
+    }
+    out.push(FxMediaImage { tag: tag, image: image })
+}
+
+fn fm_particle_image(tags: [u8], tag_count: u64, bitmap_tag: u32,
+                     sequence_index: i16) -> u32 {
+    let root = fm_tag_root_offset(tags, tag_count, bitmap_tag,
+        FX_MEDIA_TAG_BITMAP)
+    if root == 0xffffffffffffffff || root + 100 > tags.len() { return 0 }
+    let sequence_count = fm_u32(tags, root + 84).to_u64()
+    let sequence_address = fm_u32(tags, root + 88)
+    if sequence_count == 0 || sequence_index < 0 ||
+        !fm_address_offset(tags, sequence_address, sequence_count * 64) {
+        return 0
+    }
+    let mut_sequence = sequence_index.to_i32().to_u64() % sequence_count
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let row = (sequence_address - base).to_u64() + mut_sequence * 64
+    let bitmap_count = fm_i16(tags, row + 34).to_i32()
+    let first = fm_i16(tags, row + 32).to_i32()
+    if bitmap_count > 0 && first >= 0 { first.to_u32() } else { 0 }
+}
+
+pub fn fx_media_images(tags: [u8]) -> Vec<FxMediaImage> {
+    let out = Vec.new<FxMediaImage>()
+    if tags.len() < 36 { return out }
+    let tag_count = fm_u32(tags, 12).to_u64()
+    if tag_count > 65535 || tag_count > (tags.len() - 36) / 32 { return out }
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let slot: u64 = 0
+    while slot < tag_count && out.len() < FX_MEDIA_MAX {
+        let entry = 36 + slot * 32
+        let group = fm_u32(tags, entry)
+        let data = fm_u32(tags, entry + 20)
+        if data >= base {
+            let root = (data - base).to_u64()
+            if group == FX_MEDIA_TAG_DECAL && root + 0x10c <= tags.len() {
+                let bitmap = fm_u32(tags, root + 0xe4)
+                if bitmap != 0xffffffffu32 &&
+                    fm_tag_root(tags, tag_count, bitmap,
+                        FX_MEDIA_TAG_BITMAP) {
+                    fm_add(mut out, bitmap & 0xffff, 0)
+                }
+            } else if group == FX_MEDIA_TAG_PARTICLE_SYSTEM &&
+                root + 0x68 <= tags.len() {
+                let types_count = fm_u32(tags, root + 0x5c).to_u64()
+                let types_address = fm_u32(tags, root + 0x60)
+                if types_count > 0 && types_count <= 64 &&
+                    fm_address_offset(tags, types_address, types_count * 0x80) {
+                    let types_at = (types_address - base).to_u64()
+                    let ti: u64 = 0
+                    while ti < types_count && out.len() < FX_MEDIA_MAX {
+                        let type_at = types_at + ti * 0x80
+                        if type_at + 0x80 <= tags.len() {
+                            let states_count =
+                                fm_u32(tags, type_at + 0x74).to_u64()
+                            let states_address = fm_u32(tags, type_at + 0x78)
+                            if states_count > 0 && states_count <= 64 &&
+                                fm_address_offset(tags, states_address,
+                                    states_count * 0x178) {
+                                let states_at =
+                                    (states_address - base).to_u64()
+                                let si: u64 = 0
+                                while si < states_count &&
+                                    out.len() < FX_MEDIA_MAX {
+                                    let state_at = states_at + si * 0x178
+                                    let bitmap = fm_u32(tags, state_at + 0x3c)
+                                    let sequence =
+                                        fm_i16(tags, state_at + 0x40)
+                                    if bitmap != 0xffffffffu32 &&
+                                        fm_tag_root(tags, tag_count, bitmap,
+                                            FX_MEDIA_TAG_BITMAP) {
+                                        let image = fm_particle_image(tags,
+                                            tag_count, bitmap, sequence)
+                                        fm_add(mut out, bitmap & 0xffff, image)
+                                    }
+                                    si += 1
+                                }
+                            }
+                        }
+                        ti += 1
+                    }
+                }
+            }
+        }
+        slot += 1
+    }
+    out
+}
