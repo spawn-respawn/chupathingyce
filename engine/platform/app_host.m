@@ -28,6 +28,16 @@ uint64_t chupa_app_open_window(const unsigned char *title, size_t title_len,
 {
     char name[256];
     copy_path(title, title_len, name, sizeof(name));
+    const char *window_size = SDL_getenv("CHUPA_WINDOW_SIZE");
+    if (window_size)
+    {
+        unsigned w = 0, h = 0;
+        if (sscanf(window_size, "%ux%u", &w, &h) == 2 && w > 0 && h > 0)
+        {
+            width = w;
+            height = h;
+        }
+    }
     struct chupa_host *host = chupa_host_open_3d_ex(name,
         (int)width, (int)height, hidden);
     if (!host) return 0;
