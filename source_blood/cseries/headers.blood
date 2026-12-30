@@ -1,4 +1,0 @@
-namespace chupa.halo
-
-// source/cseries/headers.c defines the Windows-only D3DTEXTUREDIRECTENCODE
-// compatibility macro. It is intentionally deferred with the Windows port.

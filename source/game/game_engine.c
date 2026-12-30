@@ -541,9 +541,6 @@ symbols in this file:
 #include "errors.h"
 #include "aim_assist.h"
 #include "game_engine.h"
-#ifdef CHUPA_BLOOD_GAME_ENGINE
-#include "../../source_blood/game_engine/game_engine_blood_abi.h"
-#endif
 #if defined(HALO_GAME_BROWSER) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE)
 #include "ce_session.h" /* port: a Custom Edition server's game (port/linux/game/ce_session.c) */
 #define GAME_ENGINE_CE_SESSION() ce_session_active()
@@ -1194,7 +1191,6 @@ static long game_engine_time_limit_played(
 
 /* port: the ticks left of the gametype's time limit (game_variant_options),
 none below zero. NONE without a time limit */
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 static int32_t game_engine_time_limit_ticks_left(
 	void)
 {
@@ -1206,14 +1202,6 @@ static int32_t game_engine_time_limit_ticks_left(
 
 	return MAX(left, 0);
 }
-#else
-static int32_t game_engine_time_limit_ticks_left(
-	void)
-{
-	return chupa_blood_game_engine_time_limit_ticks_left(
-		game_variant_options_get()->time_limit, game_time_get(), TICKS_PER_SECOND);
-}
-#endif
 
 static void game_engine_generate_title_string(
 	wchar_t *title_string,
@@ -4261,7 +4249,6 @@ boolean match_game_type(
 	return result;
 }
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 static boolean game_engine_infinite_grenades_internal(
 	void)
 {
@@ -4273,17 +4260,6 @@ static boolean game_engine_infinite_grenades_internal(
 
 	return infinite_grenades;
 }
-#else
-static boolean game_engine_infinite_grenades_internal(
-	void)
-{
-	return chupa_blood_game_engine_infinite_grenades_internal(
-		game_engine_globals.flags,
-		(uint32_t)FLAG(_game_engine_5_or_more_players_bit),
-		global_variant.universal_variant.flags,
-		(uint32_t)FLAG(_game_variant_infinite_grenades_bit));
-}
-#endif
 
 static boolean find_closest_player_callback(
 	int32_t object_index,
@@ -4849,20 +4825,11 @@ boolean game_engine_running(
 
 /* port: whether the game is over and its scores are shown (where the
 host's button starts the next, game_engine_update) */
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_showing_postgame(
 	void)
 {
 	return game_engine != NULL && game_engine_globals.postgame_state == game_engine_mode_postgame_rasterize;
 }
-#else
-boolean game_engine_showing_postgame(
-	void)
-{
-	return chupa_blood_game_engine_showing_postgame(game_engine != NULL,
-		game_engine_globals.postgame_state, game_engine_mode_postgame_rasterize);
-}
-#endif
 
 /* port: where the game is past its end (0 playing, 1 the delay before the
 scores, 2 and 3 the scores coming up and shown), for the server's Custom
@@ -4903,7 +4870,6 @@ void game_variant_options_default(
 	return;
 }
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_force_single_screen(
 	void)
 {
@@ -4918,15 +4884,6 @@ boolean game_engine_force_single_screen(
 
 	return force_single_screen;
 }
-#else
-boolean game_engine_force_single_screen(
-	void)
-{
-	return chupa_blood_game_engine_force_single_screen(game_engine != NULL,
-		game_engine_globals.postgame_state, game_engine_mode_postgame_rasterize_delay,
-		game_engine_mode_postgame_rasterize);
-}
-#endif
 
 void game_engine_dispose(
 	void)
@@ -6307,7 +6264,6 @@ void game_engine_update_non_deterministic(
 	return;
 }
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_display_team_indicators(
 	void)
 {
@@ -6318,18 +6274,7 @@ boolean game_engine_display_team_indicators(
 
 	return display;
 }
-#else
-boolean game_engine_display_team_indicators(
-	void)
-{
-	return chupa_blood_game_engine_display_team_indicators(
-		game_engine != NULL, global_variant.universal_variant.flags,
-		(uint32_t)FLAG(_game_variant_allow_friendly_navpoints_bit),
-		global_variant.universal_variant.teams != 0);
-}
-#endif
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_can_score(
 	void)
 {
@@ -6340,16 +6285,7 @@ boolean game_engine_can_score(
 
 	return can_score;
 }
-#else
-boolean game_engine_can_score(
-	void)
-{
-	return chupa_blood_game_engine_can_score(game_engine != NULL,
-		game_engine_globals.postgame_state, game_engine_mode_active);
-}
-#endif
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_infinite_grenades(
 	int32_t player_index)
 {
@@ -6360,18 +6296,6 @@ boolean game_engine_infinite_grenades(
 
 	return infinite_grenades;
 }
-#else
-boolean game_engine_infinite_grenades(
-	int32_t player_index)
-{
-	return chupa_blood_game_engine_infinite_grenades(
-		game_engine_running(), player_index != NONE,
-		game_engine_globals.flags,
-		(uint32_t)FLAG(_game_engine_5_or_more_players_bit),
-		global_variant.universal_variant.flags,
-		(uint32_t)FLAG(_game_variant_infinite_grenades_bit));
-}
-#endif
 
 boolean game_engine_has_shield(
 	int32_t player_index)
@@ -8678,7 +8602,6 @@ real_rgb_color *game_engine_player_get_change_color(
 	return change_color;
 }
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_has_teams(
 	void)
 {
@@ -8689,31 +8612,13 @@ boolean game_engine_has_teams(
 
 	return has_teams;
 }
-#else
-boolean game_engine_has_teams(
-	void)
-{
-	return chupa_blood_game_engine_has_teams(game_engine != NULL,
-		global_variant.universal_variant.teams != 0);
-}
-#endif
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_pause(
 	void)
 {
 	return game_engine_globals.postgame_state==game_engine_mode_active;
 }
-#else
-boolean game_engine_allow_pause(
-	void)
-{
-	return chupa_blood_game_engine_allow_pause(game_engine_globals.postgame_state,
-		game_engine_mode_active);
-}
-#endif
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_dynamic_lighting(
 	void)
 {
@@ -8724,17 +8629,7 @@ boolean game_engine_allow_dynamic_lighting(
 
 	return allow_dynamic_lighting;
 }
-#else
-boolean game_engine_allow_dynamic_lighting(
-	void)
-{
-	return chupa_blood_game_engine_allow_dynamic_lighting(game_engine != NULL,
-		game_engine_globals.flags,
-		(uint32_t)FLAG(_game_engine_disable_dynamic_light_bit));
-}
-#endif
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 boolean game_engine_allow_integrated_lights(
 	int32_t object_index)
 {
@@ -8745,16 +8640,6 @@ boolean game_engine_allow_integrated_lights(
 
 	return allow_integrated_lights;
 }
-#else
-boolean game_engine_allow_integrated_lights(
-	int32_t object_index)
-{
-	(void)object_index;
-	return chupa_blood_game_engine_allow_integrated_lights(game_engine != NULL,
-		game_engine_globals.flags,
-		(uint32_t)FLAG(_game_engine_disable_integrated_lights_bit));
-}
-#endif
 
 #ifdef HALO_GAME_BROWSER
 /* port: the game modes layer's built-ins (game_modes.c, docs/modes.md). The
@@ -9706,7 +9591,6 @@ int32_t game_engine_remap_vehicle(
 	return result;
 }
 
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 int32_t game_engine_remap_weapon(
 	int32_t weapon_definition_index)
 {
@@ -9879,28 +9763,6 @@ int32_t game_engine_remap_weapon(
 
 	return list_index_to_weapon_definition_index(weapon_list_index);
 }
-#else
-int32_t game_engine_remap_weapon(
-	int32_t weapon_definition_index)
-{
-	int32_t weapon_list_index = weapon_definition_index_to_list_index(weapon_definition_index);
-
-	if (weapon_list_index == _weapon_list_ball ||
-		weapon_list_index == _weapon_list_flag ||
-		weapon_list_index == NONE)
-	{
-		return weapon_definition_index;
-	}
-	struct chupa_game_engine_weapon_result remapped = chupa_blood_game_engine_remap_weapon(
-		weapon_list_index, shadowrun_mode_active() != 0,
-		CACHE_FILE_TAGS_ARE_CE() || mcc_cache_tags_loaded(),
-		game_variant_options_get()->loadout == _loadout_custom,
-		global_variant.universal_variant.weapon_set);
-	if (remapped.keep_original)
-		return weapon_definition_index;
-	return list_index_to_weapon_definition_index(remapped.list_index);
-}
-#endif
 
 int32_t game_engine_remap_object_definition(
 	int32_t definition_index)
@@ -11230,7 +11092,6 @@ static void game_engine_shadowrun_slayer_loadout(
 /* port: the grenades of a kind a player spawns with: the gametype's own
 (its further options' starting grenades), up to what a player carries,
 else the count the game gave */
-#ifndef CHUPA_BLOOD_GAME_ENGINE
 static int32_t game_engine_starting_grenade_count(
 	byte starting_grenades,
 	int32_t count,
@@ -11240,16 +11101,6 @@ static int32_t game_engine_starting_grenade_count(
 		return count;
 	return MIN(starting_grenades - 1, grenade->maximum_count);
 }
-#else
-static int32_t game_engine_starting_grenade_count(
-	byte starting_grenades,
-	int32_t count,
-	struct game_globals_grenade const *grenade)
-{
-	return chupa_blood_game_engine_starting_grenade_count(starting_grenades, count,
-		grenade ? grenade->maximum_count : 0);
-}
-#endif
 #endif
 
 void game_engine_postspawn_player_update(

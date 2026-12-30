@@ -1,7 +1,0 @@
-namespace chupa.halo
-
-// The matching source translation unit contains no symbols.
-
-// source/bitmaps/color_table_group.c has no symbols (empty unit).
-// Color-table groups belong to the catalog/render modules; this module
-// records that the C translation unit has no recovered logic to port.

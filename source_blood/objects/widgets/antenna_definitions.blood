@@ -1,7 +1,0 @@
-namespace chupa.halo
-
-// The matching source translation unit contains no symbols.
-
-// source/objects/widgets/antenna_definitions.c has no symbols
-// and antenna_definitions.h declares no constants or types. The antenna
-// definition records live in antenna.blood.

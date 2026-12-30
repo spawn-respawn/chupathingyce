@@ -1,7 +1,0 @@
-namespace chupa.halo
-
-// The matching source translation unit contains no symbols.
-
-// Empty by source construction: source/bungie_net/network/
-// transport_dns_winsock.c contains no symbols. DNS lookup and socket
-// resolution remain host platform boundaries (the Winsock/OS transport).

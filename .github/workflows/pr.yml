@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: ./.github/actions/apt
         with:
           preset: linux32
@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: ./.github/actions/caches
         with:
           name: server-x64
@@ -116,7 +116,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: ./.github/actions/apt
         with:
           preset: linux32
@@ -133,7 +133,7 @@ jobs:
       - name: Compile flags
         run: python3 tools/compile_flags.py check
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: compile-flags-linux
           path: build/compile-flags
@@ -152,7 +152,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: ./.github/actions/windows-toolchain
       - uses: ./.github/actions/caches
         with:
@@ -169,7 +169,7 @@ jobs:
   # (always(), not !cancelled(): a required check that is skipped counts as
   # passed, so a canceled run must report ci-ok as failed)
   ci-ok:
-    needs: [linux, server, flags, blood-engine]
+    needs: [linux, server, flags]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -178,9 +178,6 @@ jobs:
           LINUX: ${{ needs.linux.result }}
           SERVER: ${{ needs.server.result }}
           FLAGS: ${{ needs.flags.result }}
-          BLOOD: ${{ needs.blood-engine.result }}
         run: |
-          echo "linux: $LINUX; server: $SERVER" \
-            "flags: $FLAGS; blood: $BLOOD"
-          [ "$LINUX" = success ] && [ "$SERVER" = success ] && \
-            [ "$FLAGS" = success ] && [ "$BLOOD" = success ]
+          echo "linux: $LINUX; server: $SERVER; flags: $FLAGS"
+          [ "$LINUX" = success ] && [ "$SERVER" = success ] && [ "$FLAGS" = success ]

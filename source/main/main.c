@@ -398,10 +398,6 @@ symbols in this file:
 #include "physics/collision_debug.h"
 #include "hs/hs.h"
 #include "render/render.h"
-#ifdef CHUPA_LIVE
-#include "entities/snapshot.h"
-#include "objects/objects.h"
-#endif
 #include "core/frame_pacing.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
@@ -2719,53 +2715,6 @@ void main_roll_credits(
 	return;
 }
 
-#ifdef CHUPA_LIVE
-extern void chupa_live_close(void);
-extern int chupa_live_begin(const char *map);
-extern int chupa_live_bound(uint32_t definition);
-extern void chupa_live_entity(const struct chupa_entity_snapshot *entity, uint32_t type,
-	const float nodes[][16], uint32_t count);
-
-/* Copy the interpolated world joints, not guest pointers or Xbox structs.
- * glTF local axes are forward, up, -left. The level swaps world X/Y. */
-static void submit_live_entity(int32_t index, const struct object_datum *object)
-{
-	real_point3d p;
-	real_vector3d forward, up;
-	object_get_origin(index, &p);
-	object_get_orientation(index, &forward, &up);
-	float nodes[60][16];
-	int count = object->object.type == _object_type_vehicle ?
-		object->object.node_matrices.size / sizeof(real_matrix4x3) : 0;
-	if (count > 60) count = 0;
-	const real_matrix4x3 *matrices = count ? object_get_node_matrices(index) : NULL;
-	if (!matrices) count = 0;
-	for (int i = 0; i < count; i++)
-	{
-		const real_matrix4x3 *m = &matrices[i];
-		const float s = m->scale;
-		const float joint[16] = {
-			m->forward.j*s, m->forward.i*s, m->forward.k*s, 0,
-			m->up.j*s, m->up.i*s, m->up.k*s, 0,
-			-m->left.j*s, -m->left.i*s, -m->left.k*s, 0,
-			(m->position.y-p.y)*3.048f, (m->position.x-p.x)*3.048f, (m->position.z-p.z)*3.048f, 1};
-		memcpy(nodes[i], joint, sizeof(joint));
-	}
-	const float scale = object->object.scale;
-	const struct chupa_entity_snapshot entity = {
-		(uint32_t)index, DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index), {
-			forward.j*scale, forward.i*scale, forward.k*scale, 0,
-			up.j*scale, up.i*scale, up.k*scale, 0,
-			(up.i*forward.k-up.k*forward.i)*scale,
-			(up.k*forward.j-up.j*forward.k)*scale,
-			(up.j*forward.i-up.i*forward.j)*scale, 0,
-			p.y*3.048f, p.x*3.048f, p.z*3.048f, 1}};
-	chupa_live_entity(&entity, object->object.type, nodes, (uint32_t)count);
-}
-
-extern int chupa_live_view(float x, float y, float z,
-	float i, float j, float k, float fov, float near_z, float far_z, int tick);
-#endif
 
 void main_pregame_render(
 	void)
@@ -2776,9 +2725,6 @@ void main_pregame_render(
 	   padded to 0xB0 before main_globals, referenced only by this function. */
 	static struct render_window window;
 
-#ifdef CHUPA_LIVE
-	chupa_live_close();
-#endif
 	collision_log_continue_period(TRUE);
 	sound_render();
 	{
@@ -4718,33 +4664,6 @@ static boolean main_game_render(
 	MAIN_STAGE("render: set_window_camera_values");
 	set_window_camera_values(window, NULL);
 
-#ifdef CHUPA_LIVE
-	/* Consume the final, interpolated player view; never advance a second simulation. */
-	if (player_window_count == 1 && !force_single_screen && !main_globals.main_menu_scenario_loaded &&
-		global_screenshot_count.count <= 0 && !main_globals.movie && !halo_render_regression_enabled() &&
-		!game_time_get_paused() && !console_is_active() && !cinematic_in_progress() &&
-		chupa_live_begin(cache_file_loaded_map_name()))
-	{
-		const struct render_camera *c = &global_screenshot_count.windows[0].rasterizer_camera;
-		struct object_iterator iterator;
-		struct object_datum *object;
-		object_iterator_new(&iterator, _object_mask_vehicle | _object_mask_scenery |
-			_object_mask_device | _object_mask_equipment, 0);
-		while ((object = object_iterator_next(&iterator)) != NULL)
-		{
-			if (TEST_FLAG(object->object.flags, _object_invisible_bit)) continue;
-			/* Older GLBs have baked scenery and no dynamic pickups. */
-			if (object->object.type != _object_type_vehicle &&
-				!chupa_live_bound(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index))) continue;
-			submit_live_entity(iterator.index, object);
-		}
-		presented = chupa_live_view(c->position.x, c->position.y, c->position.z,
-			c->forward.i, c->forward.j, c->forward.k, c->vertical_field_of_view,
-			c->z_near, c->z_far, game_time_get());
-	}
-	else
-		chupa_live_close();
-#endif
 
 	if (!presented && global_screenshot_count.count <= 0)
 	{
@@ -5319,13 +5238,6 @@ void main_loop(
 				}
 #endif
 				main_present_frame();
-#ifdef CHUPA_LIVE
-				if (getenv("CHUPA_LIVE_TRACE") && !main_globals.main_menu_scenario_loaded && game_in_progress())
-				{
-					void platform_log(const char *format, ...);
-					platform_log("Chupa fallback: OpenGL presented tick=%d", (int32_t)game_time_get());
-				}
-#endif
 #if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
 				regression_shot = FALSE;
 #endif

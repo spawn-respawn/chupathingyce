@@ -54,7 +54,6 @@ METAL_DIR = PORT_DIR / "metal"
 # the normal game stays compatible with Ventura and Sonoma. Blood's current
 # staticlib target requires a newer deployment target, only for opted-in builds.
 MACOS_MINIMUM = "13.0"
-MACOS_BLOOD_MINIMUM = "15.0"
 # SDL3 and the other libraries, from Homebrew
 HOMEBREW = Path("/opt/homebrew")
 # an application for other Macs (configure.py --portable) is built with an
@@ -302,15 +301,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         build_dir=build_dir / "bgfx", archive_command="rm -f $out && libtool -static -o $out $in 2>/dev/null",
     )) if use_bgfx else []
 
-    live = getattr(getattr(sln, "args", None), "chupa_live", False)
-    if live:
-        from .engine_build import embed_metal
-        embed_metal(n, build_dir, "live_msl")
-
     def emit(arch: str, arch_obj_dir: Path, arch_output: Path) -> None:
         """the game for one architecture: its objects and its executable"""
-        blood_enabled = getattr(getattr(sln, "args", None), "with_blood", False)
-        minimum = MACOS_BLOOD_MINIMUM if blood_enabled else MACOS_MINIMUM
+        minimum = MACOS_MINIMUM
         target = f"--target={arch}-apple-macos{minimum}"
         excluded = set(lp64_excluded()) | set(config.get("exclude_sources", []))
         if metal:
@@ -333,27 +326,16 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
-            target_flags=[target, *(["-DCHUPA_BLOOD_INPUT=1", "-DCHUPA_BLOOD_GAME_ENGINE=1"] if blood_enabled else [])],
-            game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
+            target_flags=[target],
+            game_flags=[*MACOS_GAME_FLAGS],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (the manifest's macos set)
             host_sources=manifest().units("macos"),
-            engine_flags=["-DCHUPA_BLOOD_MATH=1", "-DCHUPA_BLOOD_ANIMATION=1", "-DCHUPA_BLOOD_RENDER=1", "-DCHUPA_BLOOD_ASSETS=1", "-DCHUPA_BLOOD_MEMORY=1", "-DCHUPA_BLOOD_ENTITIES=1", "-DCHUPA_BLOOD_AUDIO=1", "-DCHUPA_BLOOD_NETWORK=1", "-DCHUPA_BLOOD_SERIALIZATION=1", "-DCHUPA_BLOOD_STATE=1", "-DCHUPA_BLOOD_AI=1", "-DCHUPA_BLOOD_NAVIGATION=1", "-DCHUPA_BLOOD_CORE=1", "-DCHUPA_BLOOD_PHYSICS=1", "-DCHUPA_BLOOD_SIMULATION=1"] if blood_enabled else [],
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
-        if blood_enabled:
-            for source, extra in (
-                (Path("engine/platform/world_catalog.c"), "-DCHUPA_BLOOD_WORLD_CATALOG=1 -D_DARWIN_C_SOURCE"),
-                (Path("engine/platform/glb.c"), "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb -Dchupa_bc_decode=chupa_host_glb_bc_decode -Dchupa_texel_decode=chupa_host_glb_texel_decode"),
-                (Path("engine/platform/glb_motion.c"), "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb"),
-            ):
-                obj = arch_obj_dir / "engine/platform" / source.with_suffix(".o").name
-                n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={
-                    "cflags": f"{target} -std=c11 -O2 -g -Wall -Wextra -Werror -Iengine {extra} {host.host_include}"})
-                objects.append(obj)
         if metal:
             assert metal_spec is not None
             metal_includes = " ".join(f"-I{METAL_DIR / folder}" for folder in MAC_DIRS)
@@ -367,115 +349,25 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             if arch == architectures[0]:
                 metal_contract(n, lp64, name, build_dir, objects)
 
-        live_variants = {}
-        if live:
-            # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
-            for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                             "engine/platform/metal_renderer.m", "port/linux/game/modern_media.c",
-                             "port/linux/game/media_catalog.c"):
-                source = Path(filename)
-                obj = arch_obj_dir / "live" / source.with_suffix(".o")
-                flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
-                         f"{sdl_include}-idirafter {HOMEBREW / 'include'}")
-                if blood_enabled and source.name in ("glb.c", "glb_motion.c"):
-                    flags += " -DCHUPA_BLOOD_GLB_LOADER=1"
-                objc = source.suffix == ".m"
-                n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
-                        implicit=[build_dir / "scene_msl.h"] if objc else None,
-                        variables={"cflags": flags + (" -fobjc-arc" if objc else "")})
-                objects.append(obj)
-                if source.name == 'chupa_live.c':
-                    # Only the converted shell can validate live bindings against CHB1 definitions.
-                    live_variants[obj] = arch_obj_dir / 'chupa/chupa_live.o'
-                    n.build(outputs=live_variants[obj], rule=f"{name}_cc", inputs=source,
-                            variables={"cflags": flags + " -DCHUPA_SHELL"})
         libraries = config.get("libraries", [])
         frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
         if metal:
             frameworks += ["QuartzCore", "Foundation", "AppKit", "MetalFX"]
-        if live:
-            frameworks += ["Foundation", "Metal", "QuartzCore"]
         # (Jolt's C++, and bgfx's: the system's libc++)
         bgfx_libs = ["-lc++"]
         if use_bgfx:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
-        blood_link_inputs = ([sln.build_dir / "engine/libchupa_blood.a",
-                              sln.build_dir / "engine/libchupa_halo_blood.a"]
-                             if blood_enabled else [])
         link_flags: dict[str, NinjaPathOrPaths | None] = {
             "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
             "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),
                               f"-L{HOMEBREW / 'lib'}", *(f"-l{lib}" for lib in libraries),
                               *(f"-framework {fw}" for fw in frameworks)]),
         }
-        n.build(outputs=arch_output, rule=f"{name}_link", inputs=[*objects, *blood_link_inputs], implicit=link_inputs,
+        n.build(outputs=arch_output, rule=f"{name}_link", inputs=objects, implicit=link_inputs,
                 variables=link_flags)
 
-        # Reuse the real game, compiling just its storage boundary and entry point twice.
-        variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
-                    "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
-                    "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
-                    "players.c", "player_control.c", "game_allegiance.c", "ai.c", "props.c", "encounters.c", "ai_communication.c", "recorded_animations.c",
-                    "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c",
-                    "hs_runtime.c", "effects.c", "particles.c", "contrails.c", "particle_systems.c", "decals.c", "flags.c", "antenna.c", "glow.c", "object_lists.c"}
-        converted = [live_variants.get(obj, obj) for obj in objects]
-        for unit in lp64.units(host, generated_sources):
-            if unit.source.name not in variants:
-                continue
-            variants.remove(unit.source.name)
-            original = arch_obj_dir / unit.source.with_suffix(".o")
-            obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
-            flags = f"{unit.cflags} -DCHUPA_SHELL -Isource/game/state"
-            if unit.source.name in {"cache_files.c", "cache_files_windows.c", "xbox_files.c",
-                                    "ui_map_list.c", "game_engine.c"}:
-                flags += " -Isource_blood/halo_chupa"
-            if unit.source.name == "shell_xbox.c":
-                flags += " -Dmain=halo_shell_main"
-            n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
-                    implicit=[lp64.semantics_header, lp64.platform_semantics_header, *ffmpeg_inputs],
-                    variables={"cflags": flags})
-            converted[converted.index(original)] = obj
-        if variants:
-            raise ValueError(f"missing converted shell sources: {sorted(variants)}")
-        host_units = [
-            *(Path("port/linux/game/chupa") / f"{name}.c" for name in
-              ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
-            Path("port/linux/game/v5/bitmap_catalog.c"),
-            Path("port/linux/game/v5/blood_texture.c"),
-            Path("port/linux/game/v5/blood_glb.c"),
-            Path("port/linux/game/v5/blood_objects.c"),
-            Path("port/linux/game/v5/sample_catalog.c"),
-            *([] if live else [Path("port/linux/game/media_catalog.c")]),
-            *(Path("source/game/state") / f"{name}.c" for name in
-              ("simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames")),
-        ]
-        for source in host_units:
-            obj = arch_obj_dir / f"chupa/{source.stem}.o"
-            flags = f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"
-            if blood_enabled and source.name == "shell.c":
-                flags += " -DCHUPA_BLOOD_BANKS"
-            if blood_enabled and source.name == "sample_catalog.c":
-                flags += " -DCHUPA_BLOOD_SAMPLES"
-            if blood_enabled and source.name in ("bitmap_catalog.c", "blood_texture.c"):
-                flags += " -DCHUPA_BLOOD_BITMAPS"
-            if blood_enabled and source.name == "blood_glb.c":
-                flags += " -DCHUPA_BLOOD_GLB"
-            if blood_enabled and source.name == "blood_objects.c":
-                flags += " -DCHUPA_BLOOD_OBJECTS"
-            if blood_enabled and source.name == "bsp_catalog.c":
-                flags += " -DCHUPA_BLOOD_BSP"
-            if blood_enabled and source.name == "model_catalog.c":
-                flags += " -DCHUPA_BLOOD_MODELS"
-            if blood_enabled and source.name == "object_catalog.c":
-                flags += " -DCHUPA_BLOOD_OBJECTS"
-            n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={"cflags": flags})
-            converted.append(obj)
-        dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
-        shell_blood = [sln.build_dir / "engine/libchupa_shell_blood.a"] if blood_enabled else []
-        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, *shell_blood],
-                implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:
         emit(architectures[0], obj_dir, output)
@@ -487,11 +379,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             slices.append(build_dir / f"chupathingy-{arch}")
         n.rule(name=f"{name}_lipo", command="lipo -create -output $out $in", description=f"{name.upper()} LIPO $out")
         n.build(outputs=output, rule=f"{name}_lipo", inputs=slices)
-        n.build(outputs=sln.build_dir/"chupa", rule=f"{name}_lipo",
-                inputs=[build_dir/f"chupa-{arch}" for arch in architectures])
-    n.build(outputs="chupa", rule="phony", inputs=sln.build_dir/"chupa")
-
-    # the application bundle, which macOS shows with the game's name and icon
+        # the application bundle, which macOS shows with the game's name and icon
     bundle = build_dir / "ChupathingyCE.app"
     n.rule(
         name=f"{name}_bundle",

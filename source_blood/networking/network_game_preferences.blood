@@ -1,8 +1,0 @@
-namespace chupa.halo
-
-// The matching source translation unit contains no symbols.
-
-// Empty by source construction: source/networking/
-// network_game_preferences.c contains no symbols. Network preferences are
-// read by the host configuration boundary rather than this translation
-// unit.

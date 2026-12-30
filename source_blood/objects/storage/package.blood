@@ -1,9 +1,0 @@
-Package {
-    name: "chupa.halo.objects"
-    version: "0.1.0"
-    deps: [
-        Dep { name: "chupa_entities_blood", source: .Path { path: "../../../engine/entities" }, allow_ffi: true }
-        Dep { name: "chupa_memory_blood", source: .Path { path: "../../../engine/memory" }, allow_ffi: true }
-        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../../engine/simulation" }, allow_ffi: true }
-    ]
-}

@@ -1,6 +1,0 @@
-namespace chupa.halo
-
-// source/render/render_detail_objects.c: the only symbol is the empty
-// render_detail_objects hook; detail-object drawing itself is handled by the
-// structure pass in the host renderer.
-pub fn render_detail_objects() {}

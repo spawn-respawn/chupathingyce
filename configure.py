@@ -13,34 +13,27 @@ import platform
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
 
 from tools import ninja_syntax
 from tools.console_build import (GAME_ROOT, add_console_arguments, console_configure_inputs, load_console_port,
                                  relative)
-from tools.engine_build import engine_configure_inputs, generate_engine_build
 
-# Read the build mode first: console ports contribute their own arguments,
-# and the engine-only build does not load Halo feature manifests.
+# Some platform generators read Halo asset manifests on import.
+import tools.features as features
+from tools.android64_build import android64_configure_inputs, generate_android64_build
+from tools.linux_build import generate_linux_build, linux_configure_inputs
+from tools.linux64_build import generate_linux64_build, linux64_configure_inputs
+from tools.macos_build import generate_macos_build, macos_configure_inputs
+from tools.server_build import generate_server_build, server_configure_inputs, server_module_inputs
+from tools.unix64_build import generate_unix64_build, unix64_configure_inputs, unix_host
+from tools.update_sign import header_keys
+from tools.version import commit_inputs, release_build
+from tools.windows_build import generate_windows_build, windows_configure_inputs
+
+# Read the build mode first: console ports contribute their own arguments.
 bootstrap = argparse.ArgumentParser(add_help=False)
 bootstrap.add_argument("--console-port", type=Path, action="append", default=[])
-bootstrap.add_argument("--engine-only", action="store_true")
 build_mode, _ = bootstrap.parse_known_args()
-if build_mode.engine_only and build_mode.console_port:
-    bootstrap.error("--engine-only cannot be combined with --console-port")
-
-if TYPE_CHECKING or not build_mode.engine_only:
-    # Some platform generators read Halo asset manifests on import.
-    import tools.features as features
-    from tools.android64_build import android64_configure_inputs, generate_android64_build
-    from tools.linux_build import generate_linux_build, linux_configure_inputs
-    from tools.linux64_build import generate_linux64_build, linux64_configure_inputs
-    from tools.macos_build import generate_macos_build, macos_configure_inputs
-    from tools.server_build import generate_server_build, server_configure_inputs, server_module_inputs
-    from tools.unix64_build import generate_unix64_build, unix64_configure_inputs, unix_host
-    from tools.update_sign import header_keys
-    from tools.version import commit_inputs, release_build
-    from tools.windows_build import generate_windows_build, windows_configure_inputs
 
 console_ports = [load_console_port(directory) for directory in build_mode.console_port]
 # (run from outside the game's tree, a console repository's root: the
@@ -52,9 +45,6 @@ if console_only and not console_ports:
 
 # arguments
 parser = argparse.ArgumentParser()
-parser.add_argument("--engine-only", action="store_true", help="skip Halo and build the standalone engine")
-parser.add_argument("--chupa-live", action="store_true", help="enable Chupa live view in the macOS OpenGL game")
-parser.add_argument("--with-blood", action="store_true", help="link the experimental Blood input backend (macOS arm64)")
 parser.add_argument(
     "--linux-cc",
     metavar="BINARY",
@@ -79,8 +69,7 @@ parser.add_argument(
     help="every build (Linux, Windows, macOS, Android; always the server's): the game list and server browser of stats.chupathingy.org "
     "(HALO_GAME_BROWSER; port/linux/src/browser.c); on unless --no-game-browser",
 )
-if not build_mode.engine_only:
-    features.add_arguments(parser)
+features.add_arguments(parser)
 parser.add_argument(
     "--macos-metal",
     action=argparse.BooleanOptionalAction,
@@ -221,7 +210,7 @@ args = parser.parse_args()
 
 # (a release's build updates itself, so it must check the updates'
 # signatures: never one whose update keys are all zero)
-if not args.engine_only and release_build() and not header_keys():
+if release_build() and not header_keys():
     sys.exit("configure.py: HALO_RELEASE_BUILD=1, but port/linux/src/update_key.h has no update key "
              "(all zero): a release build would install unsigned updates")
 
@@ -232,7 +221,7 @@ sln = SimpleNamespace(
     compiler_launcher=args.compiler_launcher,
     port_release=args.release,
     game_browser=args.game_browser,
-    **({} if args.engine_only else features.selection(args)),
+    **features.selection(args),
     console_limits=args.console_limits,
     window_rebase=args.window_rebase,
     halo2=args.halo2,
@@ -279,8 +268,6 @@ n.variable("python", f'"{sys.executable}"')
 n.newline()
 
 if not console_only:
-    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, with_blood=args.with_blood)
-if not console_only and not args.engine_only:
     # (the Linux targets are Linux's: the other Unix hosts' are their own,
     # `ninja freebsd64`: tools/unix64_build.py)
     if unix_host() is None:
@@ -307,9 +294,9 @@ n.build(
     implicit=[
         configure_script,
         relative(GAME_ROOT / "tools" / "ninja_syntax.py"),
-        *([] if console_only else engine_configure_inputs()),
         relative(GAME_ROOT / "tools" / "source_layout.py"),
-        *([] if console_only or args.engine_only else [
+        *([] if console_only else [Path("engine"), *sorted(p for p in Path("engine").rglob("*") if p.is_dir())]),
+        *([] if console_only else [
             Path("tools/features.py"),
             *features.manifests(),
             features.FEATURES_DIR,
@@ -325,7 +312,7 @@ n.build(
         ]),
         *(console_configure_inputs(console_ports) if console_ports else []),
         # (the commit the builds record: tools/version.py)
-        *([] if args.engine_only else commit_inputs()),
+        *commit_inputs(),
     ],
 )
 n.newline()
@@ -335,8 +322,6 @@ n.newline()
 # repository's own port
 if console_only:
     default = console_ports[0].name
-elif args.engine_only:
-    default = "engine"
 else:
     host = unix_host()
     default = ("windows" if is_windows() else "macos" if sys.platform == "darwin"

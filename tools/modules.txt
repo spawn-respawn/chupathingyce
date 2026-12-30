@@ -314,10 +314,6 @@ port/linux/game/ce_objects.c                                        ce-client   
 port/linux/game/ce_replay.c                                         ce-client         port-game
 port/linux/game/ce_session.c                                        ce-client         port-game
 port/linux/game/chat.c                                              delta             port-game
-port/linux/game/chupa/bsp_catalog.c                                 blood             chupa-host
-port/linux/game/chupa/model_catalog.c                               blood             chupa-host
-port/linux/game/chupa/object_catalog.c                              blood             chupa-host
-port/linux/game/chupa/shell.c                                       blood             chupa-host
 port/linux/game/conduct_rules.c                                     online-core       port-game
 port/linux/game/coop_enemies.c                                      gameplay          port-game
 port/linux/game/coop_progress.c                                     online-core       port-game
@@ -574,12 +570,10 @@ port/linux/game/map_share_client.c                                  downloads   
 port/linux/game/map_share_host.c                                    downloads         port-game
 port/linux/game/map_share_wire.c                                    downloads         port-game
 port/linux/game/mcc_workshop.c                                      workshop          port-game
-port/linux/game/media_catalog.c                                     assets            port-game
 port/linux/game/menu_functions.c                                    ui                port-game
 port/linux/game/menu_tags.c                                         ui                port-game
 port/linux/game/moderation_screen.c                                 online-core       port-game
 port/linux/game/modern_lighting_scene.c                             render            port-game
-port/linux/game/modern_media.c                                      assets            port-game
 port/linux/game/msvc_comdat.c                                       platform/core     port-game
 port/linux/game/muzzle_lighting.c                                   render            port-game
 port/linux/game/needler_lighting.c                                  render            port-game
@@ -616,11 +610,6 @@ port/linux/game/stats_log.c                                         debug-tools 
 port/linux/game/structure_culling.c                                 render            port-game
 port/linux/game/team_change.c                                       online-core       port-game
 port/linux/game/titles.c                                            online-core       port-game
-port/linux/game/v5/bitmap_catalog.c                                 blood             chupa-host
-port/linux/game/v5/blood_glb.c                                      blood             chupa-host
-port/linux/game/v5/blood_objects.c                                  blood             chupa-host
-port/linux/game/v5/blood_texture.c                                  blood             chupa-host
-port/linux/game/v5/sample_catalog.c                                 blood             chupa-host
 port/linux/game/view_dark.c                                         render            port-game
 port/linux/game/voice_game.c                                        delta             port-game
 
@@ -788,8 +777,6 @@ port/linux/src/xgpu_shader_keys.c                                   render      
 port/linux/src/xgpu_text.c                                          render            platform
 port/linux/src/xnet.c                                               online-core       platform
 
-# port/macos/chupa_live.c
-port/macos/chupa_live.c                                             host              macos-live
 
 # port/macos/metal
 port/macos/metal/platform/hud_hires.c                               platform/macos    metal
@@ -1182,11 +1169,6 @@ source/main/d3d_intimacy.cpp                                        decomp      
 source/main/debug_keys.c                                            decomp            game
 source/main/halt_facts.c                                            decomp            game
 source/main/main.c                                                  decomp            game
-source/main/preview/controls.c                                      preview           native-host
-source/main/preview/encounter.c                                     preview           native-host
-source/main/preview/main.c                                          preview           native-host
-source/main/preview/sound.c                                         preview           native-host
-source/main/preview/world.c                                         preview           native-host
 source/main/restricted_beta.c                                       decomp            game
 
 # source/math

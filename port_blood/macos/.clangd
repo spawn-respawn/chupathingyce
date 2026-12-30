@@ -1,9 +1,0 @@
-CompileFlags:
-  CompilationDatabase: None
-  Add:
-    - "-I."
-    - "-Ithird_party"
-    - "-Iport_blood/macos"
-    - "-Iport_blood/macos/third_party"
-    - "-x"
-    - "objective-c"
