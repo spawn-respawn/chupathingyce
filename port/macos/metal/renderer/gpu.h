@@ -16,7 +16,7 @@ fixed-width fields alone: the two ABIs lay them out the same way.
 
 #include <stdint.h>
 #include "gpu_uniforms.h"
-#include "halo_stereo.h"
+#include "../platform/halo_stereo.h"
 
 /* 0 is none */
 typedef uint32_t gpu_texture, gpu_buffer, gpu_shader;
