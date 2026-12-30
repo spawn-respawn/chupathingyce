@@ -2631,6 +2631,20 @@
         "source/saved games/saved_game_files.h": "e63a72b3bd49a5eadc39b2acc0ca3083f002aa9f"
       }
     },
+    "source_blood/saved games/campaign_checkpoint.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/saved games/campaign_save.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
     "source_blood/compatibility/mcc_tag_schema.blood": {
       "kind": "implementation",
       "status": "no-c-reference",

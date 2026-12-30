@@ -29,6 +29,7 @@ pub struct GameCamera {
     eye_z: f32,
     yaw: f32,
     pitch: f32,
+    field_of_view: f32,
 }
 
 @derive(Copy)
@@ -81,9 +82,37 @@ pub struct Presentation {
     objects: Vec<LiveObjectTransform>,
 }
 
+pub fn empty_game_camera() -> GameCamera {
+    GameCamera {
+        eye_x: 0.0, eye_y: 0.0, eye_z: 0.0, yaw: 0.0, pitch: 0.0,
+        field_of_view: 1.0,
+    }
+}
+
+pub fn cutscene_camera_to_game(position: CameraPoint3,
+    orientation: CameraEuler3, field_of_view: f32) -> GameCamera {
+    let meters: f64 = 3.048
+    let eye = chupa.halo.observer_world_position(CameraPoint3 {
+        x: (position.x.to_f64() * meters).to_f32(),
+        y: (position.y.to_f64() * meters).to_f32(),
+        z: (position.z.to_f64() * meters).to_f32(),
+    }, meters.to_f32())
+    let fov = if field_of_view.is_finite() && field_of_view > 0.0 {
+        field_of_view
+    } else { 1.0 }
+    GameCamera {
+        eye_x: eye.y, eye_y: eye.x, eye_z: eye.z,
+        yaw: (1.57079633f64 - orientation.yaw.to_f64()).to_f32(),
+        pitch: orientation.pitch,
+        field_of_view: fov,
+    }
+}
+
 pub fn presentation(game: World) -> Presentation needs { std.Unsafe } {
     Presentation {
-        camera: view_camera(game.state.player),
+        camera: if game.camera_override_valid {
+            game.camera_override
+        } else { view_camera(game.state.player) },
         poses: make_poses(game.scene[0]),
         objects: live_object_transforms(game.objects,
             game.object_definitions),
@@ -97,7 +126,9 @@ pub fn presentation_valid(p: Presentation) -> bool {
 }
 
 pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std.Unsafe } {
-    p.camera = view_camera(game.state.player)
+    p.camera = if game.camera_override_valid {
+        game.camera_override
+    } else { view_camera(game.state.player) }
     p.objects = live_object_transforms(game.objects,
         game.object_definitions)
     if game.scene[0].streams[8].count != 0 {
@@ -277,6 +308,7 @@ fn view_camera(player: chupa.simulation.SimPlayer) -> GameCamera {
         eye_x: eye.y, eye_y: eye.x, eye_z: eye.z,
         yaw: (1.57079633 - player.facing).to_f32(),
         pitch: player.pitch.to_f32(),
+        field_of_view: 1.0,
     }
 }
 
@@ -372,7 +404,7 @@ test "view camera maps the committed walker to GLB axes and a vertical eye lift"
 
 test "presentation rejects missing draw poses and a nonfinite camera" {
     let view = Presentation {
-        camera: GameCamera { eye_x: 0.0, eye_y: 0.0, eye_z: 0.0, yaw: 0.0, pitch: 0.0 },
+        camera: GameCamera { eye_x: 0.0, eye_y: 0.0, eye_z: 0.0, yaw: 0.0, pitch: 0.0, field_of_view: 1.0 },
         poses: Vec.with_capacity<chupa.render.SubDrawPose>(1),
         objects: Vec.new<LiveObjectTransform>(),
     }

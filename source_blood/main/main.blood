@@ -3824,10 +3824,10 @@ fn main_game_render(renderer: u64, cam: GameCamera, poses: [chupa.render.SubDraw
                 capture: str, capture_now: bool) -> bool needs { chupa.app.AppHost } {
     if capture_now {
         chupa.app.AppHost.renderer_capture(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
-            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses, std.bytes.of_str(capture))
+            cam.yaw, cam.pitch, cam.field_of_view, 0.03, 3121.0, poses, std.bytes.of_str(capture))
     } else {
         chupa.app.AppHost.renderer_draw(renderer, cam.eye_x, cam.eye_y, cam.eye_z,
-            cam.yaw, cam.pitch, 1.0, 0.03, 3121.0, poses)
+            cam.yaw, cam.pitch, cam.field_of_view, 0.03, 3121.0, poses)
     }
 }
 
@@ -3874,6 +3874,28 @@ fn drain_audio(stream: u64, mut scene: chupa.halo.SoundScene, bank: chupa.halo.S
     false
 }
 
+fn campaign_checkpoint_capture_save(mut game: World, save_path: str) -> bool
+    needs { chupa.app.AppHost } {
+    let ok = world_capture_checkpoint(mut game)
+    if ok { let _ = world_save_persisted_checkpoint(game, save_path) }
+    ok
+}
+
+fn campaign_checkpoint_prepare(mut game: World, save_path: str) -> bool
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost,
+            chupa.app.AppHost }
+    fails { std.sys.IoError } {
+    if game.campaign && world_load_persisted_checkpoint(mut game, save_path) {
+        world_advance_runtime(mut game)
+        out("campaign: loaded persisted checkpoint\n")?
+        return true
+    }
+    let ok = world_capture_checkpoint(mut game)
+    if ok { let _ = world_save_persisted_checkpoint(game, save_path) }
+    ok
+}
+
 // One event pump for shell and gameplay. Menu screens are the actual ui.map
 // widget tree; gameplay pause and confirm screens come from the active raw
 // map's own ui widget collection, just as the original game loads them.
@@ -3881,7 +3903,8 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
              frames: u64, capture_path: str, menu: bool, folder: str, art: str,
              raw_map: str, save_path: str, auto_win: bool) -> bool
     needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, WindowFocus, Overlay, chupa.app.AppHost,
-            chupa.platform.GlbHost, chupa.halo.MapCompression, chupa.halo_banks.ScnHost }
+            chupa.platform.GlbHost, chupa.halo.MapCompression, chupa.halo_banks.ScnHost,
+            std.os.Libc }
     fails { std.sys.IoError } {
     let host = shell.host
     let audio_stream = shell.stream
@@ -3913,12 +3936,21 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
     let dead_frames: u32 = 0
     let spawn_choice: u64 = 0
     let campaign_transition_frames: u32 = 0
+    let campaign_checkpoint_active = !menu
+    let net_prev_client_state = multiplayer_session_client_state(game.network)
+    let net_prev_server_state = multiplayer_session_server_state(game.network)
+    let net_prev_joined = multiplayer_session_host_joined_count(game.network)
+    let net_prev_remotes = multiplayer_session_remote_count(game.network)
+    let net_prev_team0 = multiplayer_session_team_score(game.network, 0)
+    let net_prev_team1 = multiplayer_session_team_score(game.network, 1)
+    let net_prev_local_score = multiplayer_session_local_score(game.network)
+    let net_prev_remote_actions = game.network.remote_action_count
     let saved_profile = campaign_save_profile_load_or_default(save_path)
-    if game.campaign {
+    if game.campaign && !menu {
         game.progress = campaign_progress_from_profile(game.progress.level,
             saved_profile)
-        if auto_win { game.progress.succeeded = true }
-        let _ = world_capture_checkpoint(mut game)
+        let _ = campaign_checkpoint_prepare(mut game, save_path)?
+        if auto_win { game.campaign_state.won_requested = true }
     }
     let click = chupa.halo.render_clip(chupa.halo.load_xad(std.path.join(folder, "accept.xad")), 44100)
     let cursor = chupa.halo.render_clip(chupa.halo.load_xad(std.path.join(folder, "cursor.xad")), 44100)
@@ -3944,6 +3976,73 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
         Overlay.pointer(host, mut pointer)
         let now_ns = chupa.app.AppHost.now_ns()
         let now_ms = now_ns / 1000000
+        if multiplayer_session_role(game.network) != MULTIPLAYER_ROLE_NONE {
+            let net_ok = multiplayer_session_tick(mut game.network,
+                now_ms.to_u32())
+            if multiplayer_session_role(game.network) == MULTIPLAYER_ROLE_HOST {
+                let joined = multiplayer_session_host_joined_count(game.network)
+                if joined != net_prev_joined {
+                    if joined > net_prev_joined {
+                        out("network: client joined (${joined} joined)\n")?
+                    } else {
+                        out("network: client disconnected (${joined} joined)\n")?
+                    }
+                    net_prev_joined = joined
+                }
+                let server_state = multiplayer_session_server_state(game.network)
+                if server_state != net_prev_server_state {
+                    net_prev_server_state = server_state
+                    if server_state == SERVER_STATE_INGAME {
+                        out("network: match started role=host players=${multiplayer_session_remote_count(game.network) + 1}\n")?
+                    } else if server_state == SERVER_STATE_POSTGAME {
+                        out("network: match over score0=${multiplayer_session_team_score(game.network, 0)} score1=${multiplayer_session_team_score(game.network, 1)}\n")?
+                    }
+                }
+            } else {
+                let client_state = multiplayer_session_client_state(game.network)
+                if client_state != net_prev_client_state {
+                    net_prev_client_state = client_state
+                    if client_state == NETPLAY_CLIENT_STATE_INGAME {
+                        out("network: match started role=client local_player=${multiplayer_session_local_player_index(game.network)} players=${multiplayer_session_remote_count(game.network) + 1}\n")?
+                    }
+                }
+                let remotes = multiplayer_session_remote_count(game.network)
+                if remotes != net_prev_remotes {
+                    out("network: roster now ${remotes} remote players\n")?
+                    net_prev_remotes = remotes
+                }
+            }
+            let score0 = multiplayer_session_team_score(game.network, 0)
+            let score1 = multiplayer_session_team_score(game.network, 1)
+            let local_score = multiplayer_session_local_score(game.network)
+            if score0 != net_prev_team0 || score1 != net_prev_team1 ||
+                local_score != net_prev_local_score {
+                net_prev_team0 = score0
+                net_prev_team1 = score1
+                net_prev_local_score = local_score
+                out("network: score local=${local_score} team0=${score0} team1=${score1}\n")?
+            }
+            if game.network.remote_action_count != net_prev_remote_actions {
+                let prev_bucket = net_prev_remote_actions / 60
+                let new_bucket = game.network.remote_action_count / 60
+                net_prev_remote_actions = game.network.remote_action_count
+                if new_bucket != prev_bucket {
+                    let r: u64 = 0
+                    while r < game.network.remote_players.len() {
+                        let rp = game.network.remote_players[r]
+                        if rp.present {
+                            out("network: remote ${rp.player_index} pos=${rp.x},${rp.y},${rp.z} health=${rp.health} score=${rp.score}\n")?
+                        }
+                        r += 1
+                    }
+                }
+            }
+            if multiplayer_session_disconnected(game.network) || !net_ok &&
+                multiplayer_session_disconnected(game.network) {
+                out("network: disconnected\n")?
+                break
+            }
+        }
         let buttons = ui_map_buttons(input[0], pointer)
         let ui_active_before = ui_map_active(ui)
         let ui_active = ui_map_active(ui)
@@ -4039,6 +4138,7 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
         if ui.request_restart {
             ui.request_restart = false
             if restart_scenario(mut game, spawn_choice) {
+                let _ = world_save_persisted_checkpoint(game, save_path)
                 dead_frames = 0
                 wait_release = true
                 cache[0] = 0xffffffffffffffff
@@ -4093,6 +4193,7 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
             }
             audio_started = true
             if solo {
+                campaign_checkpoint_active = true
                 game.progress = campaign_progress_from_profile(
                     game.progress.level, saved_profile)
                 let _ = player_profile_update_last_level_played(
@@ -4101,8 +4202,8 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                     let _ = campaign_save_profile_write(save_path,
                         saved_profile)
                 }
-                if auto_win { game.progress.succeeded = true }
-                let _ = world_capture_checkpoint(mut game)
+                let _ = campaign_checkpoint_prepare(mut game, save_path)?
+                if auto_win { game.campaign_state.won_requested = true }
             }
             chupa.halo.sound_begin(mut game.sound, game.bank)
             out("menu: selected ${path}\n")?
@@ -4163,7 +4264,15 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                             wait_release = true
                             cache[0] = 0xffffffffffffffff
                             out("campaign: restored checkpoint\n")?
+                        } else if game.campaign &&
+                            world_load_persisted_checkpoint(mut game, save_path) {
+                            world_advance_runtime(mut game)
+                            dead_frames = 0
+                            wait_release = true
+                            cache[0] = 0xffffffffffffffff
+                            out("campaign: restored saved checkpoint\n")?
                         } else if restart_scenario(mut game, spawn_choice) {
+                            let _ = world_save_persisted_checkpoint(game, save_path)
                             dead_frames = 0
                             wait_release = true
                             cache[0] = 0xffffffffffffffff
@@ -4172,15 +4281,47 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                 } else {
                     dead_frames = 0
                 }
-                if !scenario || game.gear.health > 0.0 {
+                if (!scenario || game.gear.health > 0.0) &&
+                    cutscene_runtime_state(game.cutscene) !=
+                        CUTSCENE_RUNTIME_PLAYING {
                     collect_input(mut controls, mut game, input[0], actions)
                 }
                 let frame_step = chupa.app.app_clock_begin(mut app_clock, now_ns, chupa.app.MAX_CATCHUP_TICKS)
                 let mut_ticks = frame_step.ticks
                 while mut_ticks > 0 {
-                    let input_tick = tick_input(mut controls, actions)
+                    let input_tick = if multiplayer_session_role(game.network) !=
+                        MULTIPLAYER_ROLE_NONE && game.network.auto_input {
+                        multiplayer_session_auto_input(mut game.network)
+                    } else {
+                        tick_input(mut controls, actions)
+                    }
                     if !advance(mut game, input_tick)? { return false }
                     mut_ticks -= 1
+                }
+                if multiplayer_session_role(game.network) !=
+                    MULTIPLAYER_ROLE_NONE {
+                    let net_tick = game.campaign_state.ticks.to_i32()
+                    let center = game.state.player.walker.center
+                    let facing = game.state.player.facing
+                    let pitch = game.state.player.pitch
+                    let health = game.gear.health
+                    let equipped = game.gear.equipped
+                    let _ = multiplayer_session_submit_local_action(
+                        mut game.network, center, facing, pitch, health,
+                        equipped)
+                    multiplayer_session_apply_remote(mut game.network,
+                        net_tick, now_ms.to_u32())
+                    let health_delta = multiplayer_session_sync_local_health(
+                        mut game.network)
+                    if health_delta > 0.0 {
+                        multiplayer_apply_world_damage(mut game, health_delta)
+                    } else if health_delta < 0.0 && game.gear.health <= 0.0 {
+                        game.gear.health = game.gear.max_health
+                        game.gear.shield = game.gear.max_shield
+                    }
+                    multiplayer_session_combat(mut game.network, center,
+                        facing, pitch, game.gear.health,
+                        game.state.player.trigger_held, now_ms.to_u32())
                 }
                 if !pump_audio(audio_stream, mut game.sound, game.bank) {
                     out("native: audio submission failed\n")?
@@ -4188,16 +4329,31 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                 }
                 if game.campaign && game.gear.health > 0.0 {
                     if campaign_take_save_request(mut game.campaign_state) {
-                        let _ = world_capture_checkpoint(mut game)
-                    }
-                    let switched_bsp = campaign_take_bsp_switch(
-                        mut game.campaign_state)
-                    if switched_bsp >= 0 {
-                        out("campaign: switched to BSP ${switched_bsp}\n")?
+                        let _ = campaign_checkpoint_capture_save(mut game,
+                            save_path)
                     }
                     if campaign_checkpoint_due(game, game.checkpoint) {
-                        let _ = world_capture_checkpoint(mut game)
+                        let _ = campaign_checkpoint_capture_save(mut game,
+                            save_path)
                     }
+                }
+                if game.bsp_scene_dirty {
+                    game.bsp_scene_dirty = false
+                    chupa.app.AppHost.renderer_close(shell.renderer)
+                    shell.renderer = 0
+                    if game.skin.len() != 0 && game.skin_joint_count != 0 {
+                        shell.renderer = chupa.app.AppHost.renderer_open_skinned(host,
+                            game.scene, game.skin.view_of(), game.skin_joint_count,
+                            capture_enabled)
+                    } else {
+                        shell.renderer = chupa.app.AppHost.renderer_open(host,
+                            game.scene, capture_enabled)
+                    }
+                    if shell.renderer == 0 { return false }
+                    view_state = presentation(game)
+                    if !presentation_valid(view_state) { return false }
+                    cache[0] = 0xffffffffffffffff
+                    out("campaign: switched to BSP ${game.bsp_active}\n")?
                 }
                 if game.campaign && game.gear.health > 0.0 &&
                     game.progress.succeeded {
@@ -4214,8 +4370,9 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                             let _ = campaign_save_profile_write(save_path,
                                 saved_profile)
                         }
-                        let next_level = completed.level + 1
-                        if next_level < CAMPAIGN_LEVEL_COUNT {
+                        let next_level = progress_next_level(completed)
+                        if next_level < CAMPAIGN_LEVEL_COUNT &&
+                            next_level != completed.level {
                             let next_path = campaign_map_path(next_level)
                             let next = try { open_raw_world(next_path, true)? }
                                 catch { LoadError.Invalid => {
@@ -4235,10 +4392,22 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                                     game.scene, capture_enabled)
                             }
                             if shell.renderer == 0 { return false }
-                            game.progress = campaign_progress_from_profile(
-                                next_level, saved_profile)
-                            if auto_win { game.progress.succeeded = true }
-                            let _ = world_capture_checkpoint(mut game)
+                            let opened_progress =
+                                campaign_progress_from_profile(
+                                    next_level, saved_profile)
+                            game.progress = campaign_progress_carry(
+                                opened_progress, completed)
+                            if auto_win {
+                                game.campaign_state.won_requested = true
+                            }
+                            let _ = player_profile_update_last_level_played(
+                                mut saved_profile, next_level.to_i16())
+                            if save_path.len() != 0 {
+                                let _ = campaign_save_profile_write(save_path,
+                                    saved_profile)
+                            }
+                            let _ = campaign_checkpoint_capture_save(
+                                mut game, save_path)
                             view_state = presentation(game)
                             if !presentation_valid(view_state) { return false }
                             controls = chupa.halo.controls()
@@ -4289,15 +4458,137 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
         if frames > 0 && mut_frame >= frames { break }
         chupa.app.AppHost.yield_ms(1)
     }
-    if save_path.len() != 0 && game.campaign {
+    if multiplayer_session_role(game.network) != MULTIPLAYER_ROLE_NONE {
+        let role = multiplayer_session_role(game.network)
+        let started = multiplayer_session_match_started(game.network)
+        let local_actions = game.network.local_action_count
+        let remote_actions = game.network.remote_action_count
+        let damage_reports = game.network.damage_reports_sent
+        let damage_events = multiplayer_session_damage_events(game.network)
+        let remote_count = multiplayer_session_remote_count(game.network)
+        let local_score = multiplayer_session_local_score(game.network)
+        let team0 = multiplayer_session_team_score(game.network, 0)
+        let team1 = multiplayer_session_team_score(game.network, 1)
+        let started_value: i32 = if started { 1 } else { 0 }
+        out("network: summary role=${role} started=${started_value} local_actions=${local_actions} remote_actions=${remote_actions} damage_reports=${damage_reports} damage_events=${damage_events} remote_players=${remote_count} local_score=${local_score} team0=${team0} team1=${team1}\n")?
+        let r: u64 = 0
+        while r < game.network.remote_players.len() {
+            let rp = game.network.remote_players[r]
+            if rp.present {
+                let present_value: i32 = if rp.present { 1 } else { 0 }
+                out("network: remote ${rp.player_index} pos=${rp.x},${rp.y},${rp.z} health=${rp.health} score=${rp.score} present=${present_value}\n")?
+            }
+            r += 1
+        }
+        multiplayer_session_shutdown(mut game.network,
+            (chupa.app.AppHost.now_ns() / 1000000).to_u32())
+    }
+    if save_path.len() != 0 && game.campaign && campaign_checkpoint_active {
         let _ = campaign_progress_save_profile(mut saved_profile,
             game.progress, 1)
         let _ = campaign_save_profile_write(save_path, saved_profile)
+        if !at_menu {
+            let _ = world_save_persisted_checkpoint(game, save_path)
+        }
     }
     if audio_started && !drain_audio(audio_stream, mut game.sound, game.bank) {
         out("native: audio drain failed\n")?
         return false
     }
+    true
+}
+
+fn network_smoke_loop(mut game: World, frames: u64) -> bool
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, chupa.app.AppHost,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost, std.os.Libc }
+    fails { std.sys.IoError } {
+    let total = if frames == 0 { 1200 } else { frames }
+    let i: u64 = 0
+    let mut_prev_joined = multiplayer_session_host_joined_count(game.network)
+    let mut_prev_client_state = multiplayer_session_client_state(game.network)
+    while i < total {
+        let now_ms = (chupa.app.AppHost.now_ns() / 1000000).to_u32()
+        let net_ok = multiplayer_session_tick(mut game.network, now_ms)
+        if multiplayer_session_role(game.network) == MULTIPLAYER_ROLE_HOST {
+            let joined = multiplayer_session_host_joined_count(game.network)
+            if joined != mut_prev_joined {
+                if joined > mut_prev_joined {
+                    out("network: client joined (${joined} joined)\n")?
+                } else {
+                    out("network: client disconnected (${joined} joined)\n")?
+                }
+                mut_prev_joined = joined
+            }
+        } else if multiplayer_session_role(game.network) ==
+            MULTIPLAYER_ROLE_CLIENT {
+            let state = multiplayer_session_client_state(game.network)
+            if state != mut_prev_client_state {
+                mut_prev_client_state = state
+                if state == NETPLAY_CLIENT_STATE_INGAME {
+                    out("network: match started role=client local_player=${multiplayer_session_local_player_index(game.network)}\n")?
+                }
+            }
+        }
+        if multiplayer_session_disconnected(game.network) || !net_ok {
+            break
+        }
+        let input = if game.network.auto_input {
+            multiplayer_session_auto_input(mut game.network)
+        } else {
+            chupa.simulation.SimInput {
+                x: 0, y: 0, turn: 0, tilt: 0, rise: 0,
+                jump: false, interact: false, fire: false, guide: false,
+                walk: false,
+            }
+        }
+        if !advance(mut game, input)? { return false }
+        let net_tick = game.campaign_state.ticks.to_i32()
+        let center = game.state.player.walker.center
+        let facing = game.state.player.facing
+        let pitch = game.state.player.pitch
+        let health = game.gear.health
+        let equipped = game.gear.equipped
+        let _ = multiplayer_session_submit_local_action(mut game.network,
+            center, facing, pitch, health, equipped)
+        multiplayer_session_apply_remote(mut game.network, net_tick,
+            now_ms)
+        let health_delta = multiplayer_session_sync_local_health(
+            mut game.network)
+        if health_delta > 0.0 {
+            multiplayer_apply_world_damage(mut game, health_delta)
+        } else if health_delta < 0.0 && game.gear.health <= 0.0 {
+            game.gear.health = game.gear.max_health
+            game.gear.shield = game.gear.max_shield
+        }
+        multiplayer_session_combat(mut game.network, center, facing, pitch,
+            game.gear.health, game.state.player.trigger_held, now_ms)
+        // On the host, let the engine start after a client joins and drive
+        // the countdown/game rules while the headless loop runs.
+        i += 1
+        chupa.app.AppHost.yield_ms(1)
+    }
+    let role = multiplayer_session_role(game.network)
+    let started = multiplayer_session_match_started(game.network)
+    let local_actions = game.network.local_action_count
+    let remote_actions = game.network.remote_action_count
+    let damage_reports = game.network.damage_reports_sent
+    let damage_events = multiplayer_session_damage_events(game.network)
+    let remote_count = multiplayer_session_remote_count(game.network)
+    let local_score = multiplayer_session_local_score(game.network)
+    let team0 = multiplayer_session_team_score(game.network, 0)
+    let team1 = multiplayer_session_team_score(game.network, 1)
+    let started_value: i32 = if started { 1 } else { 0 }
+    out("network: summary role=${role} started=${started_value} local_actions=${local_actions} remote_actions=${remote_actions} damage_reports=${damage_reports} damage_events=${damage_events} remote_players=${remote_count} local_score=${local_score} team0=${team0} team1=${team1}\n")?
+    let r: u64 = 0
+    while r < game.network.remote_players.len() {
+        let rp = game.network.remote_players[r]
+        if rp.present {
+            out("network: remote ${rp.player_index} pos=${rp.x},${rp.y},${rp.z} health=${rp.health} score=${rp.score}\n")?
+        }
+        r += 1
+    }
+    multiplayer_session_shutdown(mut game.network,
+        (chupa.app.AppHost.now_ns() / 1000000).to_u32())
     true
 }
 

@@ -516,7 +516,9 @@ test "scenario rifle respects trigger interval, empty edge and pickup ownership"
 }
 
 pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
-    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
+    fails { std.sys.IoError } {
     let gravity = game.config.walker.gravity
     physics_world_sync_objects(mut game.physics, game.objects,
         game.object_definitions)
@@ -527,6 +529,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
             mut game.gear, game.state.player, false, game.physics.collision)
         let _ = progress_tick(mut game.progress, game.campaign_state,
             game.objects, game.state.player.walker.center)
+        world_advance_runtime(mut game)
         return projectile_tick(mut game.gear, game.physics.collision, gravity)
     }
     let previous = game.state.player.walker.center
@@ -541,6 +544,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
             mut game.gear, mut_driver, false, game.physics.collision)
         let _ = progress_tick(mut game.progress, game.campaign_state,
             game.objects, mut_driver.walker.center)
+        world_advance_runtime(mut game)
         return true
     }
     let result = if game.physics.collision.structure.nodes.len() != 0 {
@@ -577,6 +581,7 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
             game.objects, result.state.player.walker.center)
     }
     game.state = result.state
+    world_advance_runtime(mut game)
     let rounds = if game.state.encounter.active {
         game.state.encounter.rounds
     } else { game.gear.rounds }

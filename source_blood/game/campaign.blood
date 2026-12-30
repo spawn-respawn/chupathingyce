@@ -112,6 +112,16 @@ pub struct CampaignState {
     bsp_switch_requested: i32,
     cinematic_active: bool,
     bsp_count: i32,
+    cinematic_start_requested: bool,
+    cinematic_stop_requested: bool,
+    camera_control_requested: i32,
+    camera_set_requested: bool,
+    camera_point_index: i32,
+    camera_transition_ticks: i32,
+    camera_relative_object: i32,
+    camera_first_person_requested: i32,
+    camera_dead_requested: i32,
+    camera_time_ticks: i32,
 }
 
 pub fn empty_campaign() -> CampaignState {
@@ -133,6 +143,16 @@ pub fn empty_campaign() -> CampaignState {
         bsp_switch_requested: -1,
         cinematic_active: false,
         bsp_count: 0,
+        cinematic_start_requested: false,
+        cinematic_stop_requested: false,
+        camera_control_requested: -1,
+        camera_set_requested: false,
+        camera_point_index: -1,
+        camera_transition_ticks: 0,
+        camera_relative_object: -1,
+        camera_first_person_requested: -1,
+        camera_dead_requested: -1,
+        camera_time_ticks: 0,
     }
 }
 
@@ -516,6 +536,16 @@ pub fn campaign_reset(mut state: CampaignState,
     state.current_bsp = 0
     state.bsp_switch_requested = -1
     state.cinematic_active = false
+    state.cinematic_start_requested = false
+    state.cinematic_stop_requested = false
+    state.camera_control_requested = -1
+    state.camera_set_requested = false
+    state.camera_point_index = -1
+    state.camera_transition_ticks = 0
+    state.camera_relative_object = -1
+    state.camera_first_person_requested = -1
+    state.camera_dead_requested = -1
+    state.camera_time_ticks = 0
     hs_campaign_reset(mut state)
     effects_runtime_reset(mut state.fx)
     devices_runtime_reset(mut state.devices)

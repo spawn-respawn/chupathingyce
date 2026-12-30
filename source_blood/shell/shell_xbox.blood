@@ -22,10 +22,11 @@ fn parse_frames(text: str) -> u64 {
 // map probes. These deliberately skip all window, renderer and audio devices.
 fn start(root: str, world: str, audio_path: str, definitions_path: str,
          raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
-         frames: u64, capture: str, save_path: str, auto_win: bool) -> bool
+         frames: u64, capture: str, save_path: str, auto_win: bool,
+         net_config: NetworkLaunchConfig) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
             chupa.halo.MapCompression, chupa.halo_banks.ScnHost, WindowFocus,
-            Overlay, chupa.app.AppHost }
+            Overlay, chupa.app.AppHost, std.os.Libc }
     fails { std.sys.IoError } {
     let game = if raw_map.len() != 0 {
         try { open_raw_world(raw_map, campaign)? }
@@ -34,8 +35,27 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
         try { open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
             catch { LoadError.Invalid => return false, _ => ? }
     }
+    if net_config.role != MULTIPLAYER_ROLE_NONE {
+        let now_ms = (chupa.app.AppHost.now_ns() / 1000000).to_u32()
+        if !multiplayer_session_begin(mut game.network, net_config,
+            multiplayer_map_label(raw_map), now_ms) {
+            out("network: failed to start session\n")?
+            close_world(mut game)
+            return false
+        }
+        if net_config.role == MULTIPLAYER_ROLE_HOST {
+            out("network: hosting on port ${multiplayer_session_host_port(game.network)}\n")?
+        } else {
+            out("network: joining ${net_config.address}\n")?
+            if game.spawn_choices.len() > 1 {
+                let _ = restart_scenario(mut game, 1)
+            }
+        }
+    }
     let ok = if smoke {
-        if scenario { scenario_smoke(mut game, save_path)? }
+        if net_config.role != MULTIPLAYER_ROLE_NONE {
+            network_smoke_loop(mut game, frames)?
+        } else if scenario { scenario_smoke(mut game, save_path)? }
         else { encounter_smoke(mut game)? }
     } else {
         let shell = shell_initialize(game, hidden, capture.len() > 0)
@@ -74,6 +94,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let mut_smoke = false
     let mut_save_path = CAMPAIGN_SAVE_DEFAULT_PATH
     let mut_auto_win = false
+    let mut_net = network_launch_config_default()
     let menu = false
     let direct = false
     let mut_root_set = false
@@ -125,6 +146,49 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
             mut_save_path = args[index].clone()
         } else if arg == "--auto-win" {
             mut_auto_win = true
+        } else if arg == "--host" || arg == "--listen" || arg == "--server" {
+            mut_net.role = MULTIPLAYER_ROLE_HOST
+        } else if (arg == "--join" || arg == "--connect" ||
+            arg == "--client") && index + 1 < args.len() {
+            index += 1
+            mut_net.role = MULTIPLAYER_ROLE_CLIENT
+            mut_net.address = args[index].clone()
+        } else if arg == "--port" && index + 1 < args.len() {
+            index += 1
+            let port = parse_frames(args[index])
+            if port >= 1 && port <= 65535 { mut_net.port = port.to_u16() }
+        } else if (arg == "--players" ||
+            arg == "--local-players") && index + 1 < args.len() {
+            index += 1
+            let players = parse_frames(args[index])
+            if players >= 1 && players <= 4 {
+                mut_net.local_players = players.to_u16()
+            }
+        } else if arg == "--countdown" && index + 1 < args.len() {
+            index += 1
+            mut_net.countdown_ms = parse_frames(args[index]).to_u32()
+        } else if arg == "--score-to-win" && index + 1 < args.len() {
+            index += 1
+            mut_net.score_to_win = parse_frames(args[index]).to_i32()
+        } else if arg == "--gametype" && index + 1 < args.len() {
+            index += 1
+            let type_name = args[index].clone()
+            if type_name == "ctf" || type_name == "CTF" {
+                mut_net.engine_type = GAME_ENGINE_CTF
+                mut_net.teams = true
+            } else if type_name == "king" || type_name == "King" {
+                mut_net.engine_type = GAME_ENGINE_KING
+            } else if type_name == "oddball" || type_name == "Oddball" {
+                mut_net.engine_type = GAME_ENGINE_ODDBALL
+            } else if type_name == "race" || type_name == "Race" {
+                mut_net.engine_type = GAME_ENGINE_RACE
+            } else {
+                mut_net.engine_type = GAME_ENGINE_SLAYER
+            }
+        } else if arg == "--teams" {
+            mut_net.teams = true
+        } else if arg == "--net-auto" || arg == "--auto-play" {
+            mut_net.auto_play = true
         } else if !mut_root_set {
             mut_root = arg
             mut_root_set = true
@@ -133,6 +197,19 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
             mut_world_set = true
         }
         index += 1
+    }
+    if mut_net.role != MULTIPLAYER_ROLE_NONE {
+        if mut_net.role == MULTIPLAYER_ROLE_CLIENT &&
+            mut_net.address.len() == 0 {
+            return 1
+        }
+        menu = false
+        campaign = false
+        scenario = true
+        if raw_map.len() == 0 {
+            raw_map = "build/all-maps-bc1-test/source/bloodgulch.map"
+        }
+        if !mut_smoke { direct = true }
     }
     if (menu && direct) || ((menu || direct) && (mut_smoke || (!scenario && audio_path.len() != 0))) {
         return 1
@@ -162,10 +239,10 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     }
     let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
                        chupa.halo.MapCompression, chupa.halo_banks.ScnHost,
-                       WindowFocus, Overlay } {
+                       WindowFocus, Overlay, std.os.Libc } {
         start(mut_root, mut_world, audio_path, definitions_path, raw_map,
             scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture,
-            mut_save_path, mut_auto_win)?
+            mut_save_path, mut_auto_win, mut_net)?
     }
     if ok { 0 } else { 1 }
 }

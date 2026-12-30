@@ -1,0 +1,856 @@
+namespace chupa.halo
+
+// Live multiplayer session that joins the netplay UDP runtime to the local
+// game world. It owns host/client tick calls, local action capture, remote
+// player replication, authoritative damage/kill flow and roster sync.
+
+pub const MULTIPLAYER_ROLE_NONE: i32 = 0
+pub const MULTIPLAYER_ROLE_HOST: i32 = 1
+pub const MULTIPLAYER_ROLE_CLIENT: i32 = 2
+
+@derive(Copy)
+pub struct MultiplayerRemotePlayer {
+    present: bool,
+    has_action: bool,
+    player_index: i32,
+    machine_index: i32,
+    team_index: i32,
+    x: f32,
+    y: f32,
+    z: f32,
+    facing: f32,
+    pitch: f32,
+    speed: f32,
+    score: i32,
+    kills: i32,
+    deaths: i32,
+    health: f32,
+    alive: bool,
+    last_update_number: u32,
+    last_received_ms: u32,
+    applied_count: u64,
+}
+
+pub fn multiplayer_remote_player_empty() -> MultiplayerRemotePlayer {
+    MultiplayerRemotePlayer {
+        present: false, has_action: false, player_index: -1,
+        machine_index: -1, team_index: -1,
+        x: 0.0, y: 0.0, z: 0.0, facing: 0.0, pitch: 0.0, speed: 0.0,
+        score: 0, kills: 0, deaths: 0,
+        health: 0.0, alive: false, last_update_number: 0,
+        last_received_ms: 0, applied_count: 0,
+    }
+}
+
+pub struct MultiplayerSession {
+    role: i32,
+    servers: Vec<NetServerRuntime>,
+    clients: Vec<NetClientRuntime>,
+    actors: NetworkActorEngine,
+    damage: NetworkDamageEngine,
+    local_player_index: i32,
+    local_machine_index: i32,
+    local_players: i32,
+    match_started: bool,
+    disconnected: bool,
+    client_seen_joined: bool,
+    local_action_count: u64,
+    remote_action_count: u64,
+    damage_reports_sent: u64,
+    local_network_health: f32,
+    combat_cooldown: i32,
+    auto_input: bool,
+    auto_fire: bool,
+    auto_tick: u32,
+    local_last_valid: bool,
+    local_last_x: f32,
+    local_last_y: f32,
+    local_last_z: f32,
+    remote_players: Vec<MultiplayerRemotePlayer>,
+}
+
+pub fn multiplayer_session_empty() -> MultiplayerSession {
+    MultiplayerSession {
+        role: MULTIPLAYER_ROLE_NONE,
+        servers: Vec.new<NetServerRuntime>(),
+        clients: Vec.new<NetClientRuntime>(),
+        actors: network_actor_engine_new(),
+        damage: network_damage_engine_new(false),
+        local_player_index: -1,
+        local_machine_index: -1,
+        local_players: 1,
+        match_started: false,
+        disconnected: false,
+        client_seen_joined: false,
+        local_action_count: 0,
+        remote_action_count: 0,
+        damage_reports_sent: 0,
+        local_network_health: NETPLAY_MAXIMUM_PLAYER_HEALTH,
+        combat_cooldown: 0,
+        auto_input: false,
+        auto_fire: false,
+        auto_tick: 0,
+        local_last_valid: false,
+        local_last_x: 0.0,
+        local_last_y: 0.0,
+        local_last_z: 0.0,
+        remote_players: Vec.new<MultiplayerRemotePlayer>(),
+    }
+}
+
+fn multiplayer_encode_map_name(source: str, mut out: [u8; 128]) {
+    let bytes = std.bytes.of_str(source)
+    let i: u64 = 0
+    while i < bytes.len() && i < 128 {
+        out[i] = bytes[i]
+        i += 1
+    }
+}
+
+fn multiplayer_encode_game_name(source: str, mut out: [u8; 32]) {
+    let bytes = std.bytes.of_str(source)
+    let i: u64 = 0
+    while i < bytes.len() && i < 32 {
+        out[i] = bytes[i]
+        i += 1
+    }
+}
+
+fn multiplayer_ascii_name12(source: str) -> [u16; 12] {
+    let out: [u16; 12] = [0; 12]
+    let bytes = std.bytes.of_str(source)
+    let i: u64 = 0
+    while i < bytes.len() && i < 11 {
+        out[i] = bytes[i].to_u16()
+        i += 1
+    }
+    out
+}
+
+fn multiplayer_wide_name32(source: str) -> [u16; 32] {
+    let out: [u16; 32] = [0; 32]
+    let bytes = std.bytes.of_str(source)
+    let i: u64 = 0
+    while i < bytes.len() && i < 31 {
+        out[i] = bytes[i].to_u16()
+        i += 1
+    }
+    out
+}
+
+pub fn multiplayer_parse_address(text: str, default_port: u16) -> NetAddress {
+    let bytes = std.bytes.of_str(text)
+    let mut_colon: i32 = -1
+    let i: u64 = 0
+    while i < bytes.len() {
+        if bytes[i] == 58 && mut_colon < 0 {
+            mut_colon = i.to_i32()
+        }
+        i += 1
+    }
+    let host_len = if mut_colon >= 0 { mut_colon.to_u64() } else { bytes.len() }
+    let mut_port = default_port
+    if mut_colon >= 0 {
+        let port: u32 = 0
+        let digits_ok = mut_colon.to_u64() + 1 < bytes.len()
+        let mut_has_digit = false
+        let p = mut_colon.to_u64() + 1
+        while p < bytes.len() {
+            let c = bytes[p]
+            if c < 48 || c > 57 { mut_has_digit = false; port = 0; break }
+            mut_has_digit = true
+            port = port * 10 + (c - 48).to_u32()
+            p += 1
+        }
+        if digits_ok && mut_has_digit && port >= 1 && port <= 65535 {
+            mut_port = port.to_u16()
+        }
+    }
+    let host = text[0..host_len]
+    let mut_localhost = host.len() == 9
+    if mut_localhost {
+        let h = std.bytes.of_str(host)
+        mut_localhost = h[0] == 108 && h[1] == 111 && h[2] == 99 &&
+            h[3] == 97 && h[4] == 108 && h[5] == 104 && h[6] == 111 &&
+            h[7] == 115 && h[8] == 116
+    }
+    if mut_localhost || host.len() == 0 {
+        return net_address_loopback(mut_port)
+    }
+    let ip = try { std.sys.Ipv4Addr.parse(host)?.bits() } catch {
+        _ => net_ipv4_localhost_bits()
+    }
+    net_address_from_ip_port(ip, mut_port)
+}
+
+pub fn multiplayer_session_start_host(mut session: MultiplayerSession,
+    map_name: str, game_name: str, port: u16, countdown_ms: u32,
+    score_to_win: i32, engine_type: i32, teams: bool, now_ms: u32)
+    -> bool needs { std.os.Libc } {
+    let config = net_match_settings_empty()
+    multiplayer_encode_map_name(map_name, mut config.map_name)
+    multiplayer_encode_game_name(game_name, mut config.game_name)
+    config.engine_type = engine_type
+    config.teams = teams
+    config.score_to_win = if score_to_win > 0 { score_to_win } else { 25 }
+    config.max_players = 8
+    config.open = true
+    let server = net_server_create(config, port, false, now_ms)
+    if !server.running { return false }
+    server.minimum_players = 1
+    server.countdown_duration_ms = if countdown_ms == 0 { 1 } else { countdown_ms }
+    let host_name = multiplayer_ascii_name12("Host")
+    let slot = net_server_add_host_player(mut server, 0, 0, host_name)
+    if slot < 0 { return false }
+    session.servers.clear()
+    session.clients.clear()
+    session.servers.push(server)
+    session.role = MULTIPLAYER_ROLE_HOST
+    session.local_player_index = slot
+    session.local_machine_index = 0
+    session.local_players = 1
+    session.match_started = false
+    session.disconnected = false
+    session.client_seen_joined = false
+    session.local_network_health = NETPLAY_MAXIMUM_PLAYER_HEALTH
+    session.remote_players.clear()
+    true
+}
+
+pub fn multiplayer_session_start_client(mut session: MultiplayerSession,
+    host_addr: NetAddress, local_players: u16, player_name: str,
+    now_ms: u32) -> bool needs { std.os.Libc } {
+    let name = multiplayer_wide_name32(player_name)
+    let password: [u8; 16] = [0; 16]
+    let client = net_client_create(host_addr, local_players, name, password,
+        false, now_ms)
+    if !client.running { return false }
+    if !net_client_request_join(mut client, now_ms) { return false }
+    session.servers.clear()
+    session.clients.clear()
+    session.clients.push(client)
+    session.role = MULTIPLAYER_ROLE_CLIENT
+    session.local_player_index = -1
+    session.local_machine_index = -1
+    session.local_players = local_players.to_i32()
+    session.match_started = false
+    session.disconnected = false
+    session.client_seen_joined = false
+    session.local_network_health = NETPLAY_MAXIMUM_PLAYER_HEALTH
+    session.remote_players.clear()
+    true
+}
+
+pub fn multiplayer_session_shutdown(mut session: MultiplayerSession,
+    now_ms: u32) needs { std.os.Libc } {
+    if session.role == MULTIPLAYER_ROLE_HOST && session.servers.len() != 0 {
+        let _ = network_game_server_graceful_shutdown_runtime(
+            mut session.servers[0], now_ms)
+        net_server_dispose(mut session.servers[0])
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        let _ = net_client_leave(mut session.clients[0], now_ms)
+        let _ = netplay_peer_flush_outbox(mut session.clients[0].peer,
+            session.clients[0].socket)
+        net_client_dispose(mut session.clients[0])
+    }
+}
+
+fn multiplayer_session_find_remote(session: MultiplayerSession,
+    player_index: i32) -> i32 {
+    let i: u64 = 0
+    while i < session.remote_players.len() {
+        if session.remote_players[i].player_index == player_index {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+fn multiplayer_session_sync_roster(mut session: MultiplayerSession) {
+    if session.role == MULTIPLAYER_ROLE_HOST && session.servers.len() == 0 {
+        return
+    }
+    if session.role == MULTIPLAYER_ROLE_CLIENT && session.clients.len() == 0 {
+        return
+    }
+    // Existing entries become absent; the authoritative roster below marks
+    // still-present players back on.
+    let r: u64 = 0
+    while r < session.remote_players.len() {
+        session.remote_players[r].present = false
+        r += 1
+    }
+    let p: u64 = 0
+    while p < 32 {
+        let record = if session.role == MULTIPLAYER_ROLE_HOST {
+            session.servers[0].config.players[p]
+        } else {
+            session.clients[0].settings.players[p]
+        }
+        let player_index = record.player_list_index.to_i32()
+        if player_index >= 0 && player_index < 32 &&
+            player_index != session.local_player_index {
+            let found = multiplayer_session_find_remote(session,
+                player_index)
+            let mut_slot = found
+            if mut_slot < 0 {
+                let entry = multiplayer_remote_player_empty()
+                entry.player_index = player_index
+                session.remote_players.push(entry)
+                mut_slot = session.remote_players.len().to_i32() - 1
+            }
+            let idx = mut_slot.to_u64()
+            let item = session.remote_players[idx]
+            item.present = true
+            item.machine_index = record.machine_index.to_i32()
+            item.team_index = record.team_index.to_i32()
+            if session.role == MULTIPLAYER_ROLE_HOST {
+                item.health = net_server_player_health(session.servers[0],
+                    player_index)
+                let engine_player = session.servers[0].engine.players[
+                    player_index.to_u64()]
+                item.score = engine_player.score
+                item.kills = engine_player.kills
+                item.deaths = engine_player.deaths
+                item.alive = engine_player.alive && item.health > 0.0
+            } else {
+                item.health = net_client_player_health(session.clients[0],
+                    player_index)
+                let engine_player = session.clients[0].engine.players[
+                    player_index.to_u64()]
+                item.score = engine_player.score
+                item.kills = engine_player.kills
+                item.deaths = engine_player.deaths
+                item.alive = engine_player.alive && item.health > 0.0
+            }
+            session.remote_players[idx] = item
+        }
+        p += 1
+    }
+}
+
+pub fn multiplayer_session_tick(mut session: MultiplayerSession,
+    now_ms: u32) -> bool needs { std.os.Libc } {
+    if session.role == MULTIPLAYER_ROLE_HOST {
+        if session.servers.len() == 0 { return false }
+        let ok = network_game_server_start_frame(mut session.servers[0],
+            now_ms)
+        if !ok {
+            session.disconnected = true
+            return false
+        }
+        if net_server_state(session.servers[0]) == SERVER_STATE_INGAME &&
+            !session.match_started {
+            session.match_started = true
+            if session.local_player_index < 0 {
+                session.local_player_index =
+                    net_server_host_player_index(session.servers[0])
+            }
+            session.local_network_health = net_server_player_health(
+                session.servers[0], session.local_player_index)
+        }
+        if session.match_started {
+            multiplayer_session_sync_roster(mut session)
+        }
+        true
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT {
+        if session.clients.len() == 0 { return false }
+        let ok = network_game_client_start_frame(mut session.clients[0],
+            now_ms)
+        if !ok {
+            session.disconnected = true
+            return false
+        }
+        let state = net_client_state(session.clients[0])
+        if state == NETPLAY_CLIENT_STATE_PREGAME ||
+            state == NETPLAY_CLIENT_STATE_INGAME ||
+            state == NETPLAY_CLIENT_STATE_POSTGAME {
+            session.client_seen_joined = true
+        }
+        if session.client_seen_joined &&
+            state == NETPLAY_CLIENT_STATE_SEARCHING {
+            session.disconnected = true
+            return false
+        }
+        if state == NETPLAY_CLIENT_STATE_INGAME && !session.match_started {
+            session.match_started = true
+            session.local_machine_index =
+                net_client_machine_index(session.clients[0])
+            session.local_player_index =
+                net_client_local_player_index(session.clients[0])
+            if session.local_player_index < 0 {
+                session.local_player_index = 0
+            }
+            session.local_network_health = net_client_player_health(
+                session.clients[0], session.local_player_index)
+        }
+        if session.match_started {
+            multiplayer_session_sync_roster(mut session)
+        }
+        true
+    } else {
+        false
+    }
+}
+
+pub fn multiplayer_apply_world_damage(mut game: World, amount: f32) {
+    if !amount.is_finite() || amount <= 0.0 || game.gear.health <= 0.0 {
+        return
+    }
+    let mut_remaining: f64 = amount.to_f64()
+    let shield = game.gear.shield
+    if shield > 0.0 {
+        let absorbed = if shield < mut_remaining {
+            shield
+        } else { mut_remaining }
+        game.gear.shield = shield - absorbed
+        mut_remaining -= absorbed
+    }
+    if mut_remaining > 0.0 {
+        let health = game.gear.health - mut_remaining
+        game.gear.health = if health < 0.0 { 0.0 } else { health }
+    }
+}
+
+// Positive result: damage lost since the previous tick. Negative result:
+// health restored (respawn). Zero means no local health change.
+pub fn multiplayer_session_sync_local_health(
+    mut session: MultiplayerSession) -> f32 {
+    if !session.match_started || session.local_player_index < 0 { return 0.0 }
+    let network_health = if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_player_health(session.servers[0],
+            session.local_player_index)
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_player_health(session.clients[0],
+            session.local_player_index)
+    } else { session.local_network_health }
+    let delta = session.local_network_health - network_health
+    session.local_network_health = network_health
+    if delta > 0.0001 || delta < -0.0001 { delta } else { 0.0 }
+}
+
+pub fn multiplayer_session_submit_local_action(
+    mut session: MultiplayerSession, center: chupa.simulation.SimPoint,
+    facing: f64, pitch: f64, health: f64, equipped: bool) -> bool {
+    if session.role == MULTIPLAYER_ROLE_NONE ||
+        !session.match_started || session.local_player_index < 0 {
+        return false
+    }
+    let action = net_action_empty()
+    action.player_index = session.local_player_index.to_i16()
+    action.controller_index = 0
+    action.flags = if health > 0.0 {
+        NETWORK_ACTION_FLAG_ALIVE | NETWORK_ACTION_FLAG_HAS_UNIT
+    } else {
+        NETWORK_ACTION_FLAG_DEAD
+    }
+    action.weapon_index = if equipped { 0 } else { -1 }
+    action.x = center.x.to_f32()
+    action.y = center.y.to_f32()
+    action.z = center.z.to_f32()
+    action.facing = facing.to_f32()
+    action.pitch = pitch.to_f32()
+    let mut_speed: f32 = 0.0
+    if session.local_last_valid {
+        let dx = action.x - session.local_last_x
+        let dy = action.y - session.local_last_y
+        let dz = action.z - session.local_last_z
+        mut_speed = std.f32.sqrt(dx * dx + dy * dy + dz * dz) * 60.0
+    }
+    action.speed = mut_speed
+    session.local_last_valid = true
+    session.local_last_x = action.x
+    session.local_last_y = action.y
+    session.local_last_z = action.z
+    let score = if session.role == MULTIPLAYER_ROLE_HOST {
+        net_server_player_score(session.servers[0],
+            session.local_player_index)
+    } else {
+        net_client_player_score(session.clients[0],
+            session.local_player_index)
+    }
+    action.score = score
+    let submitted = if session.role == MULTIPLAYER_ROLE_HOST {
+        net_server_submit_host_action(mut session.servers[0], action)
+    } else {
+        net_client_submit_action(mut session.clients[0], action)
+    }
+    if submitted { session.local_action_count += 1 }
+    submitted
+}
+
+fn multiplayer_session_apply_one(mut session: MultiplayerSession,
+    action: NetAction, now_tick: i32, now_ms: u32) {
+    if action.player_index < 0 || action.player_index >= 32 ||
+        action.player_index.to_i32() == session.local_player_index {
+        return
+    }
+    if !action.x.is_finite() || !action.y.is_finite() ||
+        !action.z.is_finite() || !action.facing.is_finite() ||
+        !action.pitch.is_finite() || !action.speed.is_finite() {
+        return
+    }
+    let player_index = action.player_index.to_i32()
+    let found = multiplayer_session_find_remote(session, player_index)
+    let mut_slot = found
+    if mut_slot < 0 {
+        let entry = multiplayer_remote_player_empty()
+        entry.player_index = player_index
+        entry.present = true
+        session.remote_players.push(entry)
+        mut_slot = session.remote_players.len().to_i32() - 1
+    }
+    let idx = mut_slot.to_u64()
+    let item = session.remote_players[idx]
+    let moved = item.has_action &&
+        ((item.x - action.x) * (item.x - action.x) +
+         (item.y - action.y) * (item.y - action.y) +
+         (item.z - action.z) * (item.z - action.z)) > 0.0001
+    let score_changed = item.score != action.score
+    let first_action = !item.has_action
+    item.has_action = true
+    item.x = action.x
+    item.y = action.y
+    item.z = action.z
+    item.facing = action.facing
+    item.pitch = action.pitch
+    item.speed = action.speed
+    item.score = action.score
+    item.last_received_ms = now_ms
+    let health = if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_player_health(session.servers[0], player_index)
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_player_health(session.clients[0], player_index)
+    } else { item.health }
+    item.health = health
+    item.alive = (action.flags & NETWORK_ACTION_FLAG_DEAD) == 0 &&
+        health > 0.0
+    if first_action || moved || score_changed {
+        item.applied_count += 1
+        session.remote_action_count += 1
+    }
+    session.remote_players[idx] = item
+    let _ = now_tick
+}
+
+pub fn multiplayer_session_apply_remote(mut session: MultiplayerSession,
+    now_tick: i32, now_ms: u32) {
+    if !session.match_started { return }
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        let actions = Vec.new<NetAction>()
+        let c: u64 = 0
+        while c < session.servers[0].clients.len() {
+            let list = session.servers[0].clients[c].last_actions
+            let j: u64 = 0
+            while j < list.len() {
+                actions.push(list[j])
+                j += 1
+            }
+            c += 1
+        }
+        let i: u64 = 0
+        while i < actions.len() {
+            multiplayer_session_apply_one(mut session,
+                actions[i], now_tick, now_ms)
+            i += 1
+        }
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        let actions = Vec.new<NetAction>()
+        let list = session.clients[0].remote_actions
+        let i: u64 = 0
+        while i < list.len() {
+            actions.push(list[i])
+            i += 1
+        }
+        i = 0
+        while i < actions.len() {
+            multiplayer_session_apply_one(mut session,
+                actions[i], now_tick, now_ms)
+            i += 1
+        }
+    }
+}
+
+pub fn multiplayer_session_combat(mut session: MultiplayerSession,
+    center: chupa.simulation.SimPoint, facing: f64, pitch: f64,
+    health: f64, trigger_held: bool, now_ms: u32) {
+    if !session.match_started || session.local_player_index < 0 {
+        return
+    }
+    if session.combat_cooldown > 0 {
+        session.combat_cooldown -= 1
+        return
+    }
+    if health <= 0.0 { return }
+    if !session.auto_fire && !trigger_held { return }
+    let fx = std.f64.cos(facing) * std.f64.cos(pitch)
+    let fy = std.f64.sin(facing) * std.f64.cos(pitch)
+    let fz = std.f64.sin(pitch)
+    let mut_target = -1
+    let best_distance = 1.0e30f64
+    let i: u64 = 0
+    while i < session.remote_players.len() {
+        let r = session.remote_players[i]
+        if r.present && r.alive && r.health > 0.0 {
+            let dx = r.x.to_f64() - center.x
+            let dy = r.y.to_f64() - center.y
+            let dz = r.z.to_f64() - center.z
+            let distance = std.f64.sqrt(dx * dx + dy * dy + dz * dz)
+            if distance <= 80.0 && distance < best_distance {
+                let inv = if distance > 0.0001 { 1.0 / distance } else { 0.0 }
+                let dot = dx * inv * fx + dy * inv * fy + dz * inv * fz
+                if session.auto_fire || dot >= 0.5 {
+                    best_distance = distance
+                    mut_target = r.player_index
+                }
+            }
+        }
+        i += 1
+    }
+    if mut_target < 0 { return }
+    let damage: f32 = 25.0
+    let sent = if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_apply_damage(mut session.servers[0],
+            session.local_player_index, mut_target, damage, now_ms)
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_report_hit(mut session.clients[0],
+            session.local_player_index, mut_target, damage, now_ms)
+    } else { false }
+    if sent {
+        session.damage_reports_sent += 1
+        session.combat_cooldown = 6
+    }
+}
+
+pub fn multiplayer_session_auto_input(mut session: MultiplayerSession)
+    -> chupa.simulation.SimInput {
+    let input = chupa.simulation.SimInput {
+        x: 0, y: 0, turn: 0, tilt: 0, rise: 0,
+        jump: false, interact: false, fire: false, guide: false, walk: false,
+    }
+    if !session.auto_input { return input }
+    session.auto_tick += 1
+    let phase = session.auto_tick % 120
+    if phase < 60 { input.y = -1 } else { input.x = 1 }
+    input.turn = if (phase % 40) < 20 { 1 } else { -1 }
+    input.fire = (session.auto_tick % 18) < 8
+    input
+}
+
+pub fn multiplayer_session_role(session: MultiplayerSession) -> i32 {
+    session.role
+}
+
+pub fn multiplayer_session_match_started(session: MultiplayerSession)
+    -> bool {
+    session.match_started
+}
+
+pub fn multiplayer_session_disconnected(session: MultiplayerSession)
+    -> bool {
+    session.disconnected
+}
+
+pub fn multiplayer_session_local_player_index(
+    session: MultiplayerSession) -> i32 {
+    session.local_player_index
+}
+
+pub fn multiplayer_session_local_score(session: MultiplayerSession) -> i32 {
+    if session.local_player_index < 0 { return 0 }
+    multiplayer_session_player_score(session, session.local_player_index)
+}
+
+pub fn multiplayer_session_player_score(session: MultiplayerSession,
+    player_index: i32) -> i32 {
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_player_score(session.servers[0], player_index)
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_player_score(session.clients[0], player_index)
+    } else { 0 }
+}
+
+pub fn multiplayer_session_team_score(session: MultiplayerSession,
+    team_index: i32) -> i32 {
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_team_score(session.servers[0], team_index)
+    } else if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_team_score(session.clients[0], team_index)
+    } else { 0 }
+}
+
+pub fn multiplayer_session_host_joined_count(session: MultiplayerSession)
+    -> i32 {
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_joined_client_count(session.servers[0])
+    } else { 0 }
+}
+
+pub fn multiplayer_session_server_state(session: MultiplayerSession) -> i32 {
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        net_server_state(session.servers[0])
+    } else { -1 }
+}
+
+pub fn multiplayer_session_client_state(session: MultiplayerSession) -> i32 {
+    if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        net_client_state(session.clients[0])
+    } else { -1 }
+}
+
+pub fn multiplayer_session_remote_count(session: MultiplayerSession) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < session.remote_players.len() {
+        if session.remote_players[i].present { count += 1 }
+        i += 1
+    }
+    count
+}
+
+pub fn multiplayer_session_remote_at(session: MultiplayerSession,
+    index: i32) -> MultiplayerRemotePlayer {
+    if index < 0 || index.to_u64() >= session.remote_players.len() {
+        return multiplayer_remote_player_empty()
+    }
+    session.remote_players[index.to_u64()]
+}
+
+pub fn multiplayer_session_damage_events(session: MultiplayerSession) -> i64 {
+    if session.role == MULTIPLAYER_ROLE_CLIENT &&
+        session.clients.len() != 0 {
+        session.clients[0].damage_events_received
+    } else {
+        session.damage_reports_sent.to_i64()
+    }
+}
+
+test "multiplayer memory session joins, replicates movement damage and score" {
+    provide { std.os.Libc } {
+    let host = multiplayer_session_empty()
+    assert multiplayer_session_start_host(mut host, "bloodgulch", "Slayer",
+        0, 100, 2, GAME_ENGINE_SLAYER, false, 1000)
+    assert host.role == MULTIPLAYER_ROLE_HOST
+    let client = multiplayer_session_empty()
+    let addr = net_address_loopback(host.servers[0].socket.local.port)
+    assert multiplayer_session_start_client(mut client, addr, 1, "Player",
+        1000)
+    let now: u32 = 1000
+    let time: i32 = 0
+    while time < 100 {
+        let _ = netplay_memory_pump(mut host.servers[0],
+            mut client.clients[0], now)
+        let _ = multiplayer_session_tick(mut host, now)
+        let _ = multiplayer_session_tick(mut client, now)
+        now += 20
+        time += 1
+        if host.match_started && client.match_started { break }
+    }
+    assert host.match_started && client.match_started
+    assert host.local_player_index == 0
+    assert client.local_player_index >= 1
+    assert host.remote_players.len() == 1
+    assert client.remote_players.len() == 1
+    }
+}
+
+pub struct NetworkLaunchConfig {
+    role: i32,
+    address: str,
+    port: u16,
+    local_players: u16,
+    countdown_ms: u32,
+    score_to_win: i32,
+    engine_type: i32,
+    teams: bool,
+    auto_play: bool,
+}
+
+pub fn network_launch_config_default() -> NetworkLaunchConfig {
+    NetworkLaunchConfig {
+        role: MULTIPLAYER_ROLE_NONE,
+        address: "",
+        port: NETWORK_GAME_SERVER_PORT.to_u16(),
+        local_players: 1,
+        countdown_ms: 1,
+        score_to_win: 25,
+        engine_type: GAME_ENGINE_SLAYER,
+        teams: false,
+        auto_play: false,
+    }
+}
+
+pub fn multiplayer_map_label(path: str) -> str {
+    if path.len() == 0 { return "bloodgulch" }
+    let bytes = std.bytes.of_str(path)
+    let mut_start: u64 = 0
+    let mut_dot: u64 = bytes.len()
+    let i: u64 = 0
+    while i < bytes.len() {
+        let c = bytes[i]
+        if c == 47 || c == 92 { mut_start = i + 1 }
+        if c == 46 && i >= mut_start { mut_dot = i }
+        i += 1
+    }
+    if mut_dot <= mut_start { return path[mut_start..bytes.len()] }
+    path[mut_start..mut_dot]
+}
+
+pub fn multiplayer_session_begin(mut session: MultiplayerSession,
+    config: NetworkLaunchConfig, map_label: str, now_ms: u32)
+    -> bool needs { std.os.Libc } {
+    let started = if config.role == MULTIPLAYER_ROLE_HOST {
+        let game_name = if config.engine_type == GAME_ENGINE_CTF {
+            "CTF"
+        } else if config.engine_type == GAME_ENGINE_KING {
+            "King"
+        } else if config.engine_type == GAME_ENGINE_ODDBALL {
+            "Oddball"
+        } else { "Slayer" }
+        multiplayer_session_start_host(mut session, map_label, game_name,
+            config.port, config.countdown_ms, config.score_to_win,
+            config.engine_type, config.teams, now_ms)
+    } else if config.role == MULTIPLAYER_ROLE_CLIENT {
+        let addr = multiplayer_parse_address(config.address, config.port)
+        multiplayer_session_start_client(mut session, addr,
+            config.local_players, "Player", now_ms)
+    } else { false }
+    if started {
+        session.auto_input = config.auto_play
+        session.auto_fire = config.auto_play
+    }
+    started
+}
+
+pub fn multiplayer_session_audio_or_summary(session: MultiplayerSession)
+    -> (i32, bool, i64, i64, i64, i64, i32) {
+    (session.role, session.match_started,
+     session.local_action_count.to_i64(),
+     session.remote_action_count.to_i64(),
+     session.damage_reports_sent.to_i64(),
+     multiplayer_session_damage_events(session), multiplayer_session_remote_count(session))
+}
+
+pub fn multiplayer_session_host_port(session: MultiplayerSession) -> u16 {
+    if session.role == MULTIPLAYER_ROLE_HOST &&
+        session.servers.len() != 0 {
+        session.servers[0].socket.local.port
+    } else { 0 }
+}

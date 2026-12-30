@@ -174,6 +174,34 @@ class BloodNativeExecutableTest(unittest.TestCase):
             self.assertTrue(save.is_file(), name)
             self.assertEqual(save.read_bytes()[28 + index], 2, name)
 
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/a10.map').is_file(),
+                         'local a10.map missing')
+    def test_campaign_checkpoint_persists_across_relaunch_and_menu_keeps_it(self):
+        save = Path(self.tmp.name) / 'checkpoint-progress.bin'
+        sidecar = Path(str(save) + '.checkpoint')
+        command = [str(self.binary), '--campaign-map',
+                   str(ROOT / 'build/all-maps-bc1-test/source/a10.map'),
+                   '--play', '--hidden', '--frames', '2', '--save-file', str(save)]
+        first = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                               timeout=120)
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertTrue(sidecar.is_file())
+        saved_image = sidecar.read_bytes()
+        self.assertEqual(len(saved_image), 4428)
+
+        # Opening the default menu uses a campaign backdrop world; quitting it
+        # must not overwrite the persisted checkpoint with the menu map.
+        menu = subprocess.run(
+            [str(self.binary), '--hidden', '--frames', '2', '--save-file', str(save)],
+            cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(menu.returncode, 0, menu.stdout + menu.stderr)
+        self.assertEqual(sidecar.read_bytes(), saved_image)
+
+        second = subprocess.run(command, cwd=ROOT, capture_output=True, text=True,
+                                timeout=120)
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertIn('campaign: loaded persisted checkpoint', second.stdout)
+
     @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/d40.map').is_file(),
                          'local campaign maps missing')
     def test_campaign_completion_transitions_all_ten_levels_and_persists_profile(self):
@@ -323,6 +351,61 @@ class BloodNativeExecutableTest(unittest.TestCase):
             cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(rejected.returncode, 1)
         self.assertIn('invalid object definitions catalog', rejected.stdout)
+
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/bloodgulch.map').is_file(),
+                         'local Blood Gulch map missing')
+    def test_separate_host_and_client_processes_replicate_match_and_disconnect(self):
+        import socket
+        import time
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        host_log = Path(self.tmp.name) / 'host.log'
+        client_log = Path(self.tmp.name) / 'client.log'
+        command = [str(self.binary), '--local-map',
+                   str(ROOT / 'build/all-maps-bc1-test/source/bloodgulch.map')]
+        host = subprocess.Popen(command + ['--host', '--port', str(port),
+                                           '--countdown', '100', '--hidden',
+                                           '--frames', '1800', '--net-auto'],
+                                cwd=ROOT, stdout=host_log.open('w'),
+                                stderr=subprocess.STDOUT)
+        try:
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                if host.poll() is not None:
+                    self.fail('host exited before listening: ' + host_log.read_text())
+                if 'network: hosting on port' in host_log.read_text():
+                    break
+                time.sleep(0.05)
+            else:
+                self.fail('host did not start listening: ' + host_log.read_text())
+            client = subprocess.run(command + ['--join', f'127.0.0.1:{port}',
+                                               '--hidden', '--frames', '4000',
+                                               '--net-auto'],
+                                    cwd=ROOT, capture_output=True, text=True,
+                                    timeout=45)
+            self.assertEqual(client.returncode, 0, client.stdout + client.stderr)
+            client_log.write_text(client.stdout + client.stderr)
+            host.wait(timeout=45)
+        finally:
+            if host.poll() is None:
+                host.kill()
+                host.wait()
+        host_text = host_log.read_text()
+        client_text = client_log.read_text()
+        self.assertEqual(host.returncode, 0, host_text)
+        self.assertIn('network: client joined', host_text)
+        self.assertIn('network: match started role=host players=2', host_text)
+        self.assertIn('network: remote 1 pos=', host_text)
+        self.assertIn('network: score ', host_text)
+        self.assertIn('damage_reports=', host_text)
+        self.assertIn('network: match started role=client', client_text)
+        self.assertIn('network: remote 0 pos=', client_text)
+        self.assertIn('network: disconnected', client_text)
+        self.assertIn('network: summary role=2 started=1', client_text)
+        self.assertRegex(host_text, r'damage_reports=[1-9]')
+        self.assertRegex(host_text, r'local_score=[1-9]')
 
     @unittest.skipUnless(HAS_WORLD, 'local converted Blood Gulch package missing')
     def test_real_graphical_game_runs_plain_and_captures_frame(self):

@@ -30,6 +30,18 @@ pub struct World {
     skin: Vec<u8>,
     skin_joint_count: u16,
     checkpoint: CampaignCheckpoint,
+    scenario: ScenarioRuntime,
+    cutscene: CutsceneRuntime,
+    scripted_camera: ScriptedCameraGlobals,
+    scripted_camera_ticks: ScriptedCameraTicks,
+    camera_override_valid: bool,
+    camera_override: GameCamera,
+    scripted_camera_pose_active: bool,
+    cutscene_camera_suppressed: bool,
+    bsp_active: i32,
+    bsp_initial: i32,
+    bsp_scene_dirty: bool,
+    network: MultiplayerSession,
 }
 
 pub enum LoadError { Invalid }
@@ -230,6 +242,18 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         physics: halo_physics_world_empty(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
         checkpoint: campaign_checkpoint_empty(),
+        scenario: scenario_runtime_new(0),
+        cutscene: cutscene_runtime_new(),
+        scripted_camera: scripted_camera_globals_default(),
+        scripted_camera_ticks: scripted_camera_ticks_default(),
+        camera_override_valid: false,
+        camera_override: empty_game_camera(),
+        scripted_camera_pose_active: false,
+        cutscene_camera_suppressed: false,
+        bsp_active: -1,
+        bsp_initial: -1,
+        bsp_scene_dirty: false,
+        network: multiplayer_session_empty(),
     }
     if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     if campaign { let _ = world_capture_checkpoint(mut game) }
@@ -307,6 +331,38 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         fail LoadError.Invalid
     }
     campaign_attach_scenario_objects(mut campaign_state, scenario_objects)
+    let selected_bsp = assets.bsp_index
+    campaign_state.current_bsp = selected_bsp
+    let scenario_tags = bank.data[bank.tags - 36..bank.tag_end]
+    let scenario = scenario_runtime_new(0x10000000u64)
+    let scenario_definition = scenario_runtime_definition_new()
+    if !scenario_runtime_load_definition(scenario_tags,
+        mut scenario_definition) {
+        out("native: invalid raw scenario runtime definition\n")?
+        fail LoadError.Invalid
+    }
+    scenario.definition = scenario_definition.clone()
+    let scenario_root = scenario.definition.root_offset
+    let cutscene = cutscene_runtime_new()
+    let cutscene_points = Vec.new<CutsceneCameraKey>()
+    if !cutscene_runtime_load_scenario(mut cutscene, scenario_tags,
+        scenario_root, mut cutscene_points) {
+        out("native: invalid raw cutscene definitions\n")?
+        fail LoadError.Invalid
+    }
+    let stream_commands = Vec.new<ScenarioRuntimeCommand>()
+    if !scenario_runtime_instantiate(mut scenario, bank.data.len(),
+        mut stream_commands) {
+        out("native: invalid raw scenario BSP references\n")?
+        fail LoadError.Invalid
+    }
+    let initial_commands = Vec.new<ScenarioRuntimeCommand>()
+    let _ = scenario_runtime_bsp_update(mut scenario, selected_bsp, 0, 0,
+        mut initial_commands)
+    let _ = scenario_runtime_bsp_mark_loaded(mut scenario, selected_bsp, true)
+    let activate_commands = Vec.new<ScenarioRuntimeCommand>()
+    let _ = scenario_runtime_bsp_update(mut scenario, selected_bsp, 0, 1,
+        mut activate_commands)
     let cs = campaign_summary(campaign_state)
     out("campaign ai: ${cs.0} encounters, ${cs.1} squads, ${cs.2} actors, ${cs.3} scripts, ${cs.4} globals\n")?
     let vehicles = empty_vehicle_weapons()
@@ -389,6 +445,17 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         scene: scene, collision: assets.collision, physics: physics_world,
         config: config, state: state, bank: bank, sound: chupa.halo.sound_scene(),
         checkpoint: campaign_checkpoint_empty(),
+        scenario: scenario, cutscene: cutscene,
+        scripted_camera: scripted_camera_globals_default(),
+        scripted_camera_ticks: scripted_camera_ticks_default(),
+        camera_override_valid: false,
+        camera_override: empty_game_camera(),
+        scripted_camera_pose_active: false,
+        cutscene_camera_suppressed: false,
+        bsp_active: selected_bsp,
+        bsp_initial: selected_bsp,
+        bsp_scene_dirty: false,
+        network: multiplayer_session_empty(),
     }
     if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     if campaign { let _ = world_capture_checkpoint(mut game) }
@@ -427,10 +494,27 @@ pub fn rifle_in_reach(game: World) -> bool {
 
 // Settle a candidate before replacing live state. A blocked start must not
 // partially reset the old session or play footsteps while the menu is open.
-pub fn restart_scenario(mut game: World, choice: u64) -> bool {
+pub fn restart_scenario(mut game: World, choice: u64) -> bool
+    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+            chupa.halo_banks.ScnHost } {
     if choice >= game.spawn_choices.len() { return false }
     let spawn = chupa.simulation.sim_spawn(game.starts.records, game.spawn_choices[choice], game.config.walker)
     if !spawn.ok { return false }
+    // A scripted switch_bsp does not move the authored start: an explicit
+    // restart returns to the initial structure section before settling.
+    if game.bsp_initial >= 0 && game.bsp_active != game.bsp_initial &&
+        scenario_runtime_instantiated(game.scenario) {
+        if world_install_bsp(mut game, game.bsp_initial) {
+            let load_commands = Vec.new<ScenarioRuntimeCommand>()
+            let _ = scenario_runtime_bsp_update(mut game.scenario,
+                game.bsp_initial, 0, 0, mut load_commands)
+            let _ = scenario_runtime_bsp_mark_loaded(mut game.scenario,
+                game.bsp_initial, true)
+            let activate_commands = Vec.new<ScenarioRuntimeCommand>()
+            let _ = scenario_runtime_bsp_update(mut game.scenario,
+                game.bsp_initial, 0, 1, mut activate_commands)
+        }
+    }
     let candidate = game.state
     candidate.player = chupa.simulation.SimPlayer {
         walker: chupa.simulation.SimWalker { center: spawn.center, vertical_speed: 0.0,
@@ -442,6 +526,8 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
     reset_gear(mut game.gear)
     reset_scenario_objects(mut game.objects, game.scenario_objects)
     campaign_reset(mut game.campaign_state, mut game.objects)
+    game.campaign_state.current_bsp = game.bsp_active
+    world_stop_cutscene(mut game)
     reset_vehicle_weapons(mut game.vehicles)
     if game.campaign {
         game.progress = start_progress(game.progress.level)
@@ -457,6 +543,314 @@ pub fn close_world(mut game: World) needs { std.Unsafe } {
     game.animation_arena = 0
     chupa.halo.objects_dispose_from_old_map(mut game.objects)
     chupa.platform.free_scene(game.scene[0])
+}
+
+// Install a decoded structure section in place. A failed build leaves the
+// current BSP, collision world, physics world and render scene untouched.
+fn world_install_bsp(mut game: World, target: i32) -> bool
+    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+            chupa.halo_banks.ScnHost } {
+    if target < 0 { return false }
+    let assets = load_raw_world_assets_for_bsp(game.bank, "", target)
+    if assets.bsp_index != target || assets.tags.len() == 0 ||
+        assets.geometry.len() == 0 || assets.collision.len() == 0 {
+        return false
+    }
+    let (instances, instance_count, bsp_instances, model_bindings) =
+        raw_world_instances(assets.geometry.view_of(),
+            game.object_definitions, game.scenario_objects,
+            game.campaign_state, game.gear)
+    if instance_count == 0 { return false }
+    let scene_data = raw_world_scene(assets.tags.view_of(),
+        assets.pixels.view_of(), assets.geometry.view_of(),
+        assets.environment.view_of(), instances.view_of(), instance_count)
+    if scene_data.len() == 0 { return false }
+    let new_scene: [chupa.platform.GlbScene; 1] = [
+        chupa.platform.empty_scene()
+    ]
+    let no_motion: [chupa.platform.GlbMotion; 0] = []
+    let code = chupa.platform.glb_memory_cscene(scene_data.view_of(),
+        mut new_scene, mut no_motion)
+    if code != 0 { return false }
+    let counts: [chupa.render.SubCounts; 1] = [
+        chupa.render.SubCounts {
+            instance_count: 0, primitive_count: 0, joints: 0
+        }
+    ]
+    let skin = chupa.render.SubSkin {
+        vertices: 0, count: 0, joint_count: 0
+    }
+    if !chupa.render.submission_validate(to_sub_scene(new_scene[0]),
+            skin, false, mut counts) ||
+        counts[0].instance_count != new_scene[0].instance_count ||
+        counts[0].primitive_count != new_scene[0].primitive_count {
+        chupa.platform.free_scene(new_scene[0])
+        return false
+    }
+    let new_animation_table = chupa.halo.model_animation_table_load(
+        assets.tags.view_of())
+    let (new_animation_arena, new_animation_pose_base) =
+        animation_pose_storage_create(
+            animation_pose_capacity_for(new_scene[0]))
+    let new_physics = physics_world_load(assets.tags.view_of(),
+        assets.structures.view_of())
+    physics_world_populate_objects(mut new_physics, game.objects,
+        game.object_definitions)
+    animation_pose_storage_free(game.animation_arena)
+    chupa.platform.free_scene(game.scene[0])
+    game.scene = new_scene
+    game.collision = assets.collision
+    game.physics = new_physics
+    game.bsp_instances = bsp_instances
+    game.model_bindings = model_bindings
+    game.animation_table = new_animation_table
+    game.animation_arena = new_animation_arena
+    game.animation_pose_base = new_animation_pose_base
+    game.animation_pose_capacity =
+        animation_pose_capacity_for(game.scene[0])
+    game.skin = assets.skin
+    game.skin_joint_count = if game.skin.len() == 0 { 0 } else { 60 }
+    game.bsp_active = target
+    game.campaign_state.current_bsp = target
+    game.bsp_scene_dirty = true
+    true
+}
+
+fn world_bsp_service(mut game: World, tick: i32)
+    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+            chupa.halo_banks.ScnHost } {
+    if !scenario_runtime_instantiated(game.scenario) { return }
+    let target = campaign_take_bsp_switch(mut game.campaign_state)
+    if target >= 0 && target != game.bsp_active {
+        let count = scenario_runtime_bsp_count(game.scenario)
+        let valid = target < count
+        if valid {
+            let load_commands = Vec.new<ScenarioRuntimeCommand>()
+            let _ = scenario_runtime_bsp_update(mut game.scenario,
+                target, 0, tick, mut load_commands)
+        }
+        let loaded = if valid {
+            world_install_bsp(mut game, target)
+        } else { false }
+        if valid {
+            let _ = scenario_runtime_bsp_mark_loaded(mut game.scenario,
+                target, loaded)
+        }
+        if loaded {
+            let activate_commands = Vec.new<ScenarioRuntimeCommand>()
+            let _ = scenario_runtime_bsp_update(mut game.scenario,
+                target, 0, tick + 1, mut activate_commands)
+        } else {
+            game.campaign_state.current_bsp = game.bsp_active
+            if game.bsp_active >= 0 &&
+                game.bsp_active < scenario_runtime_bsp_count(game.scenario) {
+                let retry = Vec.new<ScenarioRuntimeCommand>()
+                let _ = scenario_runtime_bsp_update(mut game.scenario,
+                    game.bsp_active, 0, tick + 1, mut retry)
+            }
+        }
+    } else if game.bsp_active >= 0 &&
+        game.bsp_active < scenario_runtime_bsp_count(game.scenario) {
+        let commands = Vec.new<ScenarioRuntimeCommand>()
+        let _ = scenario_runtime_bsp_update(mut game.scenario,
+            game.bsp_active, 0, tick, mut commands)
+    }
+}
+
+fn world_apply_cutscene_commands(mut game: World,
+    commands: [CutsceneCommand]) {
+    let i: u64 = 0
+    while i < commands.len() {
+        match commands[i] {
+            .Start { .. } => {
+                game.campaign_state.cinematic_active = true
+                game.cutscene_camera_suppressed = false
+            },
+            .Camera { position, orientation, field_of_view, .. } => {
+                if !game.scripted_camera_pose_active &&
+                    !game.cutscene_camera_suppressed {
+                    game.camera_override_valid = true
+                    game.camera_override = cutscene_camera_to_game(
+                        position, orientation, field_of_view)
+                }
+            },
+            .Letterbox { .. } => {},
+            .Skip { checkpoint_taken } => {
+                let _ = checkpoint_taken
+            },
+            .Stop { .. } => {
+                game.camera_override_valid = false
+                game.scripted_camera_pose_active = false
+                game.cutscene_camera_suppressed = false
+                game.scripted_camera.enabled = 0
+                game.campaign_state.cinematic_active = false
+            },
+            .Finish { .. } => {
+                game.camera_override_valid = false
+                game.scripted_camera_pose_active = false
+                game.cutscene_camera_suppressed = false
+                game.scripted_camera.enabled = 0
+                game.campaign_state.cinematic_active = false
+            },
+            _ => {},
+        }
+        i += 1
+    }
+}
+
+// Start a registered cutscene definition, or -1 for the scenario's camera
+// point definition (synthesizing one from the player view when absent).
+pub fn world_start_cutscene(mut game: World, definition_index: i32,
+    tick: i32) -> bool {
+    if cutscene_runtime_state(game.cutscene) == CUTSCENE_RUNTIME_PLAYING {
+        if definition_index < 0 { return true }
+        let abort_commands = Vec.new<CutsceneCommand>()
+        let _ = cutscene_runtime_abort(mut game.cutscene, mut abort_commands)
+        world_apply_cutscene_commands(mut game, abort_commands.view_of())
+    }
+    let mut_index = definition_index
+    if mut_index < 0 {
+        if cutscene_runtime_definition_count(game.cutscene) == 0 {
+            let definition = cutscene_definition_new()
+            let key = cutscene_camera_key_empty()
+            let center = game.state.player.walker.center
+            key.position = CameraPoint3 {
+                x: center.x.to_f32(), y: center.y.to_f32(),
+                z: (center.z + 0.23).to_f32(),
+            }
+            key.orientation = CameraEuler3 {
+                yaw: game.state.player.facing.to_f32(),
+                pitch: game.state.player.pitch.to_f32(), roll: 0.0,
+            }
+            key.field_of_view = 1.22173047
+            key.time = 0
+            definition.total_ticks = CUTSCENE_LIVE_TOTAL_TICKS
+            definition.letterbox = true
+            if cutscene_definition_add_camera(mut definition, key) < 0 {
+                return false
+            }
+            mut_index = cutscene_runtime_add_definition(mut game.cutscene,
+                definition)
+            if mut_index < 0 { return false }
+        } else {
+            mut_index = 0
+        }
+    }
+    let commands = Vec.new<CutsceneCommand>()
+    if !cutscene_runtime_start(mut game.cutscene, mut_index, tick,
+        mut commands) {
+        return false
+    }
+    game.campaign_state.cinematic_active = true
+    game.cutscene_camera_suppressed = false
+    world_apply_cutscene_commands(mut game, commands.view_of())
+    true
+}
+
+pub fn world_stop_cutscene(mut game: World) {
+    let commands = Vec.new<CutsceneCommand>()
+    if cutscene_runtime_state(game.cutscene) == CUTSCENE_RUNTIME_PLAYING {
+        let _ = cutscene_runtime_abort(mut game.cutscene, mut commands)
+        world_apply_cutscene_commands(mut game, commands.view_of())
+    }
+    game.camera_override_valid = false
+    game.scripted_camera_pose_active = false
+    game.cutscene_camera_suppressed = false
+    game.scripted_camera.enabled = 0
+    game.campaign_state.cinematic_active = false
+    game.campaign_state.cinematic_stop_requested = false
+}
+
+pub fn world_cutscene_tick(mut game: World, tick: i32) {
+    if game.campaign_state.cinematic_start_requested {
+        game.campaign_state.cinematic_start_requested = false
+        let _ = world_start_cutscene(mut game, -1, tick)
+    }
+    if game.campaign_state.cinematic_stop_requested {
+        game.campaign_state.cinematic_stop_requested = false
+        world_stop_cutscene(mut game)
+    }
+    if game.campaign_state.camera_control_requested >= 0 {
+        let enabled = game.campaign_state.camera_control_requested == 1
+        game.campaign_state.camera_control_requested = -1
+        scripted_camera_enable(mut game.scripted_camera,
+            mut game.scripted_camera_ticks, if enabled { 1 } else { 0 },
+            true, tick)
+        if !enabled {
+            game.scripted_camera_pose_active = false
+            game.camera_override_valid = false
+            game.cutscene_camera_suppressed = true
+        } else {
+            game.cutscene_camera_suppressed = false
+        }
+    }
+    if game.campaign_state.camera_set_requested {
+        game.campaign_state.camera_set_requested = false
+        let point_index = game.campaign_state.camera_point_index
+        let transition = game.campaign_state.camera_transition_ticks
+        let relative = game.campaign_state.camera_relative_object
+        if point_index >= 0 &&
+            point_index.to_u64() <
+                game.campaign_state.hs.cutscene_camera_points.len() {
+            let point =
+                game.campaign_state.hs.cutscene_camera_points[
+                    point_index.to_u64()]
+            let transition_time: u16 = if transition < 0 {
+                0
+            } else if transition > 65535 {
+                65535
+            } else { transition.to_u16() }
+            scripted_camera_set_point(mut game.scripted_camera,
+                mut game.scripted_camera_ticks, point_index.to_i16(),
+                transition_time, relative, point.position,
+                point.orientation, point.field_of_view, 0, true, tick)
+            game.scripted_camera_pose_active = true
+            game.camera_override_valid = true
+            game.camera_override = cutscene_camera_to_game(
+                point.position, point.orientation, point.field_of_view)
+        }
+    }
+    if game.campaign_state.camera_first_person_requested >= 0 {
+        let unit = game.campaign_state.camera_first_person_requested
+        game.campaign_state.camera_first_person_requested = -1
+        let _ = scripted_camera_set_first_person(mut game.scripted_camera,
+            unit)
+        game.scripted_camera_pose_active = false
+        game.camera_override_valid = false
+    }
+    if game.campaign_state.camera_dead_requested >= 0 {
+        let unit = game.campaign_state.camera_dead_requested
+        game.campaign_state.camera_dead_requested = -1
+        let _ = scripted_camera_set_dead(mut game.scripted_camera, unit)
+        game.scripted_camera_pose_active = false
+        game.camera_override_valid = false
+    }
+    game.campaign_state.camera_time_ticks =
+        scripted_camera_time(game.scripted_camera,
+            mut game.scripted_camera_ticks, tick).to_i32()
+    if cutscene_runtime_state(game.cutscene) ==
+        CUTSCENE_RUNTIME_PLAYING {
+        let commands = Vec.new<CutsceneCommand>()
+        let summary = cutscene_runtime_update(mut game.cutscene, tick,
+            mut commands)
+        world_apply_cutscene_commands(mut game, commands.view_of())
+        if summary.finished {
+            game.camera_override_valid = false
+            game.scripted_camera_pose_active = false
+            game.scripted_camera.enabled = 0
+            game.campaign_state.cinematic_active = false
+        }
+    }
+}
+
+// Advance both live host-side runtimes: cutscene requests/camera updates and
+// multi-BSP streaming/activation. Called after each committed simulation tick.
+pub fn world_advance_runtime(mut game: World)
+    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+            chupa.halo_banks.ScnHost } {
+    let tick = game.campaign_state.ticks.to_i32()
+    world_cutscene_tick(mut game, tick)
+    world_bsp_service(mut game, tick)
 }
 
 fn plan_world_assets(world_data: chupa.platform.WorldData, include_entities: bool) -> bool {

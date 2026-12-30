@@ -47,7 +47,9 @@ fn smoke_snapshot(mut view: Presentation, game: World, equipped: bool) -> bool
 }
 
 pub fn scenario_smoke(mut game: World, save_path: str) -> bool
-    needs { std.sys.Stdio, std.Unsafe, chupa.app.AppHost } fails { std.sys.IoError } {
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, chupa.app.AppHost,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
+    fails { std.sys.IoError } {
     let before = game.state.player.walker.center
     let interact = zero_input()
     interact.interact = true
@@ -161,7 +163,9 @@ pub fn scenario_smoke(mut game: World, save_path: str) -> bool
 }
 
 fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
-    needs { std.sys.Stdio, chupa.app.AppHost } fails { std.sys.IoError } {
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, chupa.app.AppHost,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
+    fails { std.sys.IoError } {
     let campaign_encounters = game.campaign_state.encounters.len()
     let campaign_actors = game.campaign_state.actors.len()
     let campaign_scripts = game.campaign_state.scripts.len()
@@ -175,75 +179,163 @@ fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
         out("campaign: script/encounter tables missing\n")?
         return false
     }
-    // The scenario runtime must parse the same map tags and queue all BSPs,
-    // placements, player starts and trigger volumes.
+    // The World owns live scenario streaming and cutscene runtimes. Verify
+    // the same map metadata and exercise real BSP/camera transitions.
     let tags = game.bank.data[game.bank.tags - 36..game.bank.tag_end]
     let definition = scenario_runtime_definition_new()
     if !scenario_runtime_load_definition(tags, mut definition) ||
         !scenario_runtime_definition_parsed(definition) ||
         definition.bsp_references.len() == 0 ||
-        definition.bsp_references.len().to_i32() != campaign_bsp_count {
-        out("campaign: scenario BSP definition invalid\n")?
-        return false
-    }
-    let runtime = scenario_runtime_new(0x10000000u64)
-    runtime.definition = definition.clone()
-    let commands = Vec.new<ScenarioRuntimeCommand>()
-    if !scenario_runtime_instantiate(mut runtime, game.bank.data.len(),
-        mut commands) ||
-        !scenario_runtime_instantiated(runtime) ||
-        scenario_runtime_bsp_count(runtime) != campaign_bsp_count {
-        out("campaign: scenario instantiation failed\n")?
-        return false
-    }
-    // Exercise a real multi-BSP focus switch when the map has more than one
-    // section, otherwise validate the single-section residency pass.
-    let initial = scenario_runtime_active_bsp(runtime)
-    let mut_target = initial
-    if scenario_runtime_bsp_count(runtime) > 1 {
-        mut_target = if initial == 0 { 1 } else { 0 }
-    }
-    let _ = scenario_runtime_bsp_mark_loaded(mut runtime, initial, true)
-    let initial_mask = 1u64 << initial.to_u32()
-    let both_mask = initial_mask | (1u64 << mut_target.to_u32())
-    let step1 = scenario_runtime_bsp_update(mut runtime, initial,
-        initial_mask, 1, mut commands)
-    let _ = scenario_runtime_bsp_mark_loaded(mut runtime, mut_target, true)
-    let step2 = scenario_runtime_bsp_update(mut runtime, mut_target,
-        both_mask, 2, mut commands)
-    if !step1.valid || !step2.valid ||
-        scenario_runtime_bsp_count(runtime) != campaign_bsp_count {
-        out("campaign: BSP stream update failed\n")?
+        definition.bsp_references.len().to_i32() != campaign_bsp_count ||
+        !scenario_runtime_instantiated(game.scenario) ||
+        scenario_runtime_bsp_count(game.scenario) != campaign_bsp_count ||
+        scenario_runtime_active_bsp(game.scenario) != game.bsp_active {
+        out("campaign: live scenario BSP definition invalid\n")?
         return false
     }
 
-    // Cinematic runtime definition/start/update/stop lifecycle.
-    let cine = cutscene_runtime_new()
-    cutscene_runtime_initialize_for_new_map(mut cine)
+    let initial_bsp = game.bsp_active
+    if campaign_bsp_count > 1 {
+        let target = if initial_bsp == 0 { 1 } else { 0 }
+        game.campaign_state.bsp_switch_requested = -1
+        if !campaign_hs_request_switch_bsp(mut game.campaign_state,
+            target) {
+            out("campaign: live BSP switch request failed\n")?
+            return false
+        }
+        world_advance_runtime(mut game)
+        if game.bsp_active != target ||
+            scenario_runtime_active_bsp(game.scenario) != target ||
+            game.collision.len() == 0 ||
+            game.physics.collision.structure.nodes.len() == 0 {
+            out("campaign: live BSP stream/activation failed\n")?
+            return false
+        }
+        // Walk under the new structure collision. A script may issue another
+        // switch during this tick; restore the authored start BSP after.
+        let walk = zero_input()
+        walk.y = -1
+        if !advance(mut game, walk)? ||
+            !game.state.player.walker.center.x.is_finite() ||
+            !game.state.player.walker.center.y.is_finite() ||
+            !game.state.player.walker.center.z.is_finite() {
+            out("campaign: cross-BSP movement failed\n")?
+            return false
+        }
+        game.campaign_state.bsp_switch_requested = -1
+        game.campaign_state.current_bsp = game.bsp_active
+        if game.bsp_active != initial_bsp &&
+            campaign_hs_request_switch_bsp(mut game.campaign_state,
+                initial_bsp) {
+            world_advance_runtime(mut game)
+        }
+        if game.bsp_active != initial_bsp ||
+            scenario_runtime_active_bsp(game.scenario) != initial_bsp {
+            out("campaign: live BSP restore failed\n")?
+            return false
+        }
+    } else {
+        let commands = Vec.new<ScenarioRuntimeCommand>()
+        let summary = scenario_runtime_bsp_update(mut game.scenario,
+            initial_bsp, 0, game.campaign_state.ticks.to_i32(), mut commands)
+        if !summary.valid || summary.active_bsp != initial_bsp {
+            out("campaign: live BSP stream update failed\n")?
+            return false
+        }
+    }
+
+    // Live cutscene runtime: start a definition, verify the camera override
+    // during a real advance tick, then hand the camera back to the player.
+    world_stop_cutscene(mut game)
+    game.campaign_state.cinematic_start_requested = false
+    game.campaign_state.cinematic_stop_requested = false
+    game.campaign_state.camera_control_requested = -1
+    game.campaign_state.camera_set_requested = false
+    let player_view = presentation(game)
+    let _ = prepare_frame(mut player_view, game)
+    let player_cam = player_view.camera
+    let center = game.state.player.walker.center
     let cdef = cutscene_definition_new()
     let key = cutscene_camera_key_empty()
+    key.position = CameraPoint3 {
+        x: (center.x + 100.0).to_f32(),
+        y: (center.y + 25.0).to_f32(),
+        z: (center.z + 10.0).to_f32(),
+    }
+    key.orientation = CameraEuler3 {
+        yaw: 1.0, pitch: 0.25, roll: 0.0,
+    }
     key.time = 0
     key.transition_ticks = 1
+    key.field_of_view = 1.22173047
     if cutscene_definition_add_camera(mut cdef, key) < 0 {
         out("campaign: cinematic camera definition failed\n")?
         return false
     }
     cdef.total_ticks = 10
     cdef.skip_allowed = true
-    let cutscene_commands = Vec.new<CutsceneCommand>()
-    if cutscene_runtime_add_definition(mut cine, cdef) < 0 ||
-        !cutscene_runtime_start(mut cine, 0, 0,
-            mut cutscene_commands) {
+    let cine_index = cutscene_runtime_add_definition(mut game.cutscene,
+        cdef)
+    if cine_index < 0 ||
+        !world_start_cutscene(mut game, cine_index,
+            game.campaign_state.ticks.to_i32()) {
         out("campaign: cinematic start failed\n")?
         return false
     }
-    let cs1 = cutscene_runtime_update(mut cine, 1,
-        mut cutscene_commands)
-    let cs2 = cutscene_runtime_update(mut cine, 11,
-        mut cutscene_commands)
-    if !cs1.valid || !cs1.active || !cs2.valid || !cs2.finished {
-        out("campaign: cinematic update failed\n")?
+    let cut_view = presentation(game)
+    let cut_cam = prepare_frame(mut cut_view, game)
+    if !game.camera_override_valid ||
+        (cut_cam.eye_x == player_cam.eye_x &&
+         cut_cam.eye_y == player_cam.eye_y &&
+         cut_cam.eye_z == player_cam.eye_z) {
+        out("campaign: cinematic camera override failed\n")?
         return false
+    }
+    let elapsed_before = cutscene_runtime_elapsed(game.cutscene)
+    if !advance(mut game, zero_input())? ||
+        cutscene_runtime_state(game.cutscene) !=
+            CUTSCENE_RUNTIME_PLAYING ||
+        cutscene_runtime_elapsed(game.cutscene) <= elapsed_before {
+        out("campaign: cinematic live update failed\n")?
+        return false
+    }
+    game.campaign_state.cinematic_stop_requested = true
+    world_cutscene_tick(mut game, game.campaign_state.ticks.to_i32())
+    let after_view = presentation(game)
+    let after_cam = prepare_frame(mut after_view, game)
+    let player_after = presentation(game).camera
+    if game.camera_override_valid ||
+        after_cam.eye_x != player_after.eye_x ||
+        after_cam.eye_y != player_after.eye_y ||
+        after_cam.eye_z != player_after.eye_z {
+        out("campaign: cinematic camera handoff failed\n")?
+        return false
+    }
+    if game.campaign_state.hs.cutscene_camera_points.len() != 0 {
+        let point = game.campaign_state.hs.cutscene_camera_points[0]
+        game.campaign_state.camera_control_requested = 1
+        game.campaign_state.camera_set_requested = true
+        game.campaign_state.camera_point_index = 0
+        game.campaign_state.camera_transition_ticks = 0
+        game.campaign_state.camera_relative_object = -1
+        world_cutscene_tick(mut game, game.campaign_state.ticks.to_i32())
+        let scripted_view = presentation(game)
+        let scripted_cam = prepare_frame(mut scripted_view, game)
+        let expected = cutscene_camera_to_game(point.position,
+            point.orientation, point.field_of_view)
+        if !game.camera_override_valid ||
+            scripted_cam.eye_x != expected.eye_x ||
+            scripted_cam.eye_y != expected.eye_y ||
+            scripted_cam.eye_z != expected.eye_z {
+            out("campaign: scripted camera point failed\n")?
+            return false
+        }
+        game.campaign_state.camera_control_requested = 0
+        world_cutscene_tick(mut game, game.campaign_state.ticks.to_i32())
+        if game.camera_override_valid {
+            out("campaign: scripted camera handoff failed\n")?
+            return false
+        }
     }
 
     // Checkpoint capture/restore round trip over live objects, gear, campaign
@@ -264,6 +356,26 @@ fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
         game.campaign_state.ticks != saved_ticks {
         out("campaign: checkpoint restore failed\n")?
         return false
+    }
+
+    // Persist a checkpoint beside the profile and restore it into the live
+    // world separately from the in-memory death snapshot.
+    if save_path.len() != 0 && save_path != CAMPAIGN_SAVE_DEFAULT_PATH {
+        if !world_capture_checkpoint(mut game) ||
+            !world_save_persisted_checkpoint(game, save_path) {
+            out("campaign: checkpoint persist failed\n")?
+            return false
+        }
+        game.gear.health = 1.0
+        game.state.player.walker.center.x = saved_center.x - 50.0
+        game.campaign_state.ticks = saved_ticks + 123
+        if !world_load_persisted_checkpoint(mut game, save_path) ||
+            game.gear.health != saved_health ||
+            game.state.player.walker.center.x != saved_center.x ||
+            game.campaign_state.ticks != saved_ticks {
+            out("campaign: checkpoint persisted restore failed\n")?
+            return false
+        }
     }
 
     // Completion and save/load round trip. Every campaign level marks its own
@@ -300,12 +412,14 @@ fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
             return false
         }
     }
-    out("campaign integration: encounters=${campaign_encounters} scripts=${campaign_scripts} triggers=${campaign_triggers} bsp=${campaign_bsp_count} flags=${campaign_flags} checkpoint=ok save=ok\n")?
+    out("campaign integration: encounters=${campaign_encounters} scripts=${campaign_scripts} triggers=${campaign_triggers} bsp=${campaign_bsp_count} flags=${campaign_flags} checkpoint=ok save=ok live_bsp=ok cutscene=ok\n")?
     true
 }
 
 pub fn encounter_smoke(mut game: World) -> bool
-    needs { std.sys.Stdio, std.Unsafe } fails { std.sys.IoError } {
+    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe,
+            chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
+    fails { std.sys.IoError } {
     let view = presentation(game)
     if !presentation_valid(view) || !smoke_snapshot(mut view, game, false) { return false }
     out("audio: ${game.bank.samples.len()} indexed permutations\n")?

@@ -12,6 +12,7 @@ struct RawWorldAssets {
     environment: Vec<u8>,
     collision: Vec<u8>,
     skin: Vec<u8>,
+    bsp_index: i32,
 }
 
 fn rm_u16le(data: [u8], at: u64) -> u16 {
@@ -196,7 +197,7 @@ fn rm_catalog_collision(tags: [u8], structures: [u8]) -> Vec<u8> {
 }
 
 fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
-                       mut structures: Vec<u8>) -> bool {
+                       mut structures: Vec<u8>, wanted: i32) -> (bool, i32) {
     let count = chupa.halo.u32_le(tags, 12).to_u64()
     let (sx, sy, sz) = rm_start_point(tags, base)
     let mut_index: u64 = 0
@@ -207,12 +208,32 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
         if tags[entry] == 114 && tags[entry + 1] == 110 &&
             tags[entry + 2] == 99 && tags[entry + 3] == 115 {
             let root = rm_offset(tags, base, chupa.halo.u32_le(tags, entry + 20), 1456)
-            if root == 0xffffffffffffffff { return false }
+            if root == 0xffffffffffffffff { return (false, -1) }
             let refs_count = chupa.halo.u32_le(tags, root + 1444).to_u64()
-            if refs_count == 0 { return false }
+            if refs_count == 0 { return (false, -1) }
             let refs = rm_offset(tags, base, chupa.halo.u32_le(tags, root + 1448), refs_count * 32)
-            if refs == 0xffffffffffffffff { return false }
+            if refs == 0xffffffffffffffff { return (false, -1) }
             let refs_address = chupa.halo.u32_le(tags, root + 1448)
+            if wanted >= 0 {
+                let wi = wanted.to_u64()
+                if wi >= refs_count { return (false, -1) }
+                let ref = refs + wi * 32
+                let off = chupa.halo.u32_le(tags, ref).to_u64()
+                let size = chupa.halo.u32_le(tags, ref + 4).to_u64()
+                if size == 0 || size > 0x10000000 || off + size > raw.len() {
+                    return (false, -1)
+                }
+                structures.clear()
+                if !rm_copy(mut structures, raw, off, size) { return (false, -1) }
+                rm_put32(mut tags, ref, 2048)
+                rm_put32(mut tags, root + 1444, 1)
+                rm_put32(mut tags, root + 1448,
+                    refs_address + wi.to_u32() * 32)
+                let collision = rm_catalog_collision(tags.view_of(),
+                    structures.view_of())
+                if collision.len() == 0 { return (false, -1) }
+                return (true, wanted)
+            }
             let candidate: u64 = 0
             while candidate < refs_count {
                 let ref = refs + candidate * 32
@@ -234,7 +255,7 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
                                     from, down, 500.0)
                                 if hit.ok && hit.hit.hit {
                                     // Leave the candidate copied and tags pointing at it.
-                                    return true
+                                    return (true, candidate.to_i32())
                                 }
                             }
                         }
@@ -248,18 +269,18 @@ fn rm_select_structure(raw: [u8], mut tags: Vec<u8>, base: u32,
                 let size = chupa.halo.u32_le(tags, ref + 4).to_u64()
                 structures.clear()
                 if size == 0 || off + size > raw.len() || !rm_copy(mut structures, raw, off, size) {
-                    return false
+                    return (false, -1)
                 }
                 rm_put32(mut tags, ref, 2048)
                 rm_put32(mut tags, root + 1444, 1)
                 rm_put32(mut tags, root + 1448, refs_address + mut_index.to_u32() * 32)
-                return true
+                return (true, mut_index.to_i32())
             }
-            return false
+            return (false, -1)
         }
         i += 1
     }
-    false
+    (false, -1)
 }
 
 fn rm_pick(catalog: [u8]) -> Vec<u8> {
@@ -278,10 +299,16 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 
 fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
     needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
+    load_raw_world_assets_for_bsp(bank, map_path, -1)
+}
+
+fn load_raw_world_assets_for_bsp(bank: chupa.halo.SoundBank,
+    map_path: str, wanted_bsp: i32) -> RawWorldAssets
+    needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { tags: Vec.new<u8>(), pixels: Vec.new<u8>(),
         structures: Vec.new<u8>(), geometry: Vec.new<u8>(),
         environment: Vec.new<u8>(), collision: Vec.new<u8>(),
-        skin: Vec.new<u8>() }
+        skin: Vec.new<u8>(), bsp_index: -1 }
     let raw = bank.data.view_of()
     if bank.tags < 36 { return empty }
     let tag_start = bank.tags - 36
@@ -293,7 +320,9 @@ fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldA
     let pixels = Vec.with_capacity<u8>(0x40000000)
     if !rm_pixels(raw, mut tags, base, mut pixels) { return empty }
     let structures = Vec.with_capacity<u8>(0x10000000)
-    if !rm_select_structure(raw, mut tags, base, mut structures) { return empty }
+    let selected = rm_select_structure(raw, mut tags, base, mut structures,
+        wanted_bsp)
+    if !selected.0 { return empty }
     let tags_view = tags.view_of()
     let structures_view = structures.view_of()
     let none: [u8; 0] = []
@@ -333,7 +362,7 @@ fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldA
     let _ = map_path
     RawWorldAssets { tags: tags, pixels: pixels, structures: structures,
         geometry: geometry, environment: environment, collision: collision,
-        skin: skin }
+        skin: skin, bsp_index: selected.1 }
 }
 
 fn rm_push_u32(mut data: Vec<u8>, value: u32) {

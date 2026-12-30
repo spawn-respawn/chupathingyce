@@ -156,7 +156,10 @@ exposed. A missing or invalid start fails loading. All ten campaign levels
 load and validate script/encounter tables, cutscene flags and BSP streaming;
 `--smoke` also verifies checkpoint capture/restore and profile save/load.
 Completing a mission updates the player profile and automatically opens the
-next level in sequence.
+next level in sequence. Live play services script BSP switches by streaming
+the new raw-map section into collision and render geometry, and applies
+cutscene/scripted camera points until scripting hands the view back to the
+player.
 
 Original Profiles and Settings screens are assembled from the shipped
 ui.map header, row, panel and gradient bitmaps. The Settings row for Controls
@@ -208,6 +211,21 @@ collision and encounter data still come from the converted world package.
   tags, full environmental reverb, multiple listeners and disk paging are
   not covered.
   Device consumption is not an acoustic or perceptual comparison.
+
+## Native multiplayer runtime
+
+`main/main.blood` and `networking/multiplayer_session.blood` connect the live
+frame loop to the UDP netplay client/server runtime. `--host` listens for a
+match; `--connect ADDRESS[:PORT]` (also `--join`) joins one. Host and client
+ticks run through `network_game_server_start_frame` and
+`network_game_client_start_frame`, which call `net_server_tick` /
+`net_client_tick`, `game_engine_runtime_update`, network messages and the
+game rules. Local actions replicate player position/orientation, hits go
+through an authoritative host damage path, kills score through the game
+engine, and roster removal/shutdown reaches the other process. `--net-auto`
+moves and fires deterministically for headless loopback checks; a separate
+process test verifies movement, damage, score and disconnect in
+`tools/test_blood_native.py`.
 
 ## Acceptance gates
 

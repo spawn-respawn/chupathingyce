@@ -110,6 +110,481 @@ pub fn world_checkpoint_valid(game: World) -> bool {
     game.checkpoint.valid
 }
 
+pub const CAMPAIGN_CHECKPOINT_MAGIC: u32 = 0x31504b43u32
+pub const CAMPAIGN_CHECKPOINT_VERSION: u32 = 1
+pub const CAMPAIGN_CHECKPOINT_MAX_RIFLES: u64 = 200
+pub const CAMPAIGN_CHECKPOINT_PAYLOAD_BYTES: u64 = 4096
+
+// Portable checkpoint data persisted beside the profile. Map geometry and the
+// full object/script graph are rebuilt from the map at launch; this payload
+// carries the authoritative player, gear, progress, campaign counters and
+// selected BSP needed to resume the checkpoint.
+pub struct CampaignCheckpointResume {
+    valid: bool,
+    level: u32,
+    state: chupa.simulation.SimState,
+    gear: ScenarioGear,
+    rifle_taken: Vec<u8>,
+    rifle_rounds: Vec<u32>,
+    progress: CampaignProgress,
+    campaign_ticks: u32,
+    campaign_shots: u32,
+    campaign_kills: u32,
+    campaign_script_ticks: u32,
+    campaign_won_requested: bool,
+    campaign_save_requested: bool,
+    campaign_current_bsp: i32,
+    campaign_bsp_switch_requested: i32,
+    campaign_cinematic_active: bool,
+}
+
+pub fn campaign_checkpoint_resume_empty() -> CampaignCheckpointResume {
+    CampaignCheckpointResume {
+        valid: false,
+        level: 0,
+        state: chupa.simulation.SimState {
+            player: chupa.simulation.SimPlayer {
+                walker: chupa.simulation.SimWalker {
+                    center: chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+                    vertical_speed: 0.0, grounded: false, jump_held: false,
+                },
+                facing: 0.0, pitch: 0.0, trigger_held: false,
+            },
+            encounter: empty_encounter(),
+            waypoint: 0,
+        },
+        gear: empty_gear(),
+        rifle_taken: Vec.new<u8>(),
+        rifle_rounds: Vec.new<u32>(),
+        progress: empty_progress(),
+        campaign_ticks: 0,
+        campaign_shots: 0,
+        campaign_kills: 0,
+        campaign_script_ticks: 0,
+        campaign_won_requested: false,
+        campaign_save_requested: false,
+        campaign_current_bsp: -1,
+        campaign_bsp_switch_requested: -1,
+        campaign_cinematic_active: false,
+    }
+}
+
+fn cp_write_u8(mut out: [u8], at: u64, value: u8) {
+    if at < out.len() { out[at] = value }
+}
+
+fn cp_write_u16(mut out: [u8], at: u64, value: u16) {
+    if at + 2 > out.len() { return }
+    out[at] = (value & 255).to_u8()
+    out[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn cp_write_u32(mut out: [u8], at: u64, value: u32) {
+    if at + 4 > out.len() { return }
+    out[at] = (value & 255).to_u8()
+    out[at + 1] = ((value >> 8) & 255).to_u8()
+    out[at + 2] = ((value >> 16) & 255).to_u8()
+    out[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn cp_write_u64(mut out: [u8], at: u64, value: u64) {
+    if at + 8 > out.len() { return }
+    let i: u64 = 0
+    while i < 8 {
+        out[at + i] = ((value >> (i * 8).to_u32()) & 255).to_u8()
+        i += 1
+    }
+}
+
+fn cp_write_f32(mut out: [u8], at: u64, value: f32) {
+    cp_write_u32(mut out, at, std.f32.to_bits(value))
+}
+
+fn cp_write_f64(mut out: [u8], at: u64, value: f64) {
+    cp_write_u64(mut out, at, std.f64.to_bits(value))
+}
+
+fn cp_write_bool(mut out: [u8], at: u64, value: bool) {
+    cp_write_u8(mut out, at, if value { 1 } else { 0 })
+}
+
+fn cp_read_u8(data: [u8], at: u64) -> u8 {
+    if at >= data.len() { return 0 }
+    data[at]
+}
+
+fn cp_read_u16(data: [u8], at: u64) -> u16 {
+    if at + 2 > data.len() { return 0 }
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+fn cp_read_u32(data: [u8], at: u64) -> u32 {
+    if at + 4 > data.len() { return 0 }
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn cp_read_u64(data: [u8], at: u64) -> u64 {
+    if at + 8 > data.len() { return 0 }
+    let value: u64 = 0
+    let i: u64 = 0
+    while i < 8 {
+        value |= data[at + i].to_u64() << (i * 8).to_u32()
+        i += 1
+    }
+    value
+}
+
+fn cp_read_f32(data: [u8], at: u64) -> f32 {
+    std.f32.from_bits(cp_read_u32(data, at))
+}
+
+fn cp_read_f64(data: [u8], at: u64) -> f64 {
+    std.f64.from_bits(cp_read_u64(data, at))
+}
+
+fn cp_read_bool(data: [u8], at: u64) -> bool {
+    cp_read_u8(data, at) != 0
+}
+
+pub fn campaign_checkpoint_encode(checkpoint: CampaignCheckpoint,
+                                  mut out: [u8]) -> bool {
+    if !checkpoint.valid || out.len() < CAMPAIGN_CHECKPOINT_PAYLOAD_BYTES {
+        return false
+    }
+    let g = checkpoint.gear
+    if g.rifles.len() > CAMPAIGN_CHECKPOINT_MAX_RIFLES { return false }
+    let zero: u64 = 0
+    while zero < out.len() {
+        out[zero] = 0
+        zero += 1
+    }
+    let p = checkpoint.progress
+    let s = checkpoint.state
+    let c = checkpoint.campaign_state
+    let at: u64 = 0
+    cp_write_u32(mut out, at, CAMPAIGN_CHECKPOINT_MAGIC); at += 4
+    cp_write_u32(mut out, at, CAMPAIGN_CHECKPOINT_VERSION); at += 4
+    cp_write_u32(mut out, at, p.level); at += 4
+    cp_write_u32(mut out, at, p.completed_mask); at += 4
+    cp_write_u32(mut out, at, p.unlocked); at += 4
+    cp_write_bool(mut out, at, p.succeeded); at += 1
+    cp_write_u32(mut out, at, p.kills); at += 4
+    cp_write_u32(mut out, at, p.alive_hostiles); at += 4
+    cp_write_u32(mut out, at, p.visited_encounters); at += 4
+    cp_write_f64(mut out, at, p.traveled); at += 8
+
+    cp_write_u32(mut out, at, s.waypoint); at += 4
+    cp_write_bool(mut out, at, s.encounter.active); at += 1
+    cp_write_bool(mut out, at, s.encounter.equipped); at += 1
+    cp_write_u32(mut out, at, s.encounter.spawn); at += 4
+    cp_write_u32(mut out, at, s.encounter.rounds); at += 4
+    cp_write_u32(mut out, at, s.encounter.delay); at += 4
+    cp_write_u32(mut out, at, s.encounter.interval); at += 4
+    cp_write_f64(mut out, at, s.encounter.pickup.x); at += 8
+    cp_write_f64(mut out, at, s.encounter.pickup.y); at += 8
+    cp_write_f64(mut out, at, s.encounter.pickup.z); at += 8
+    cp_write_f64(mut out, at, s.encounter.target.x); at += 8
+    cp_write_f64(mut out, at, s.encounter.target.y); at += 8
+    cp_write_f64(mut out, at, s.encounter.target.z); at += 8
+    cp_write_f64(mut out, at, s.encounter.radius); at += 8
+    cp_write_f64(mut out, at, s.encounter.height); at += 8
+    cp_write_f64(mut out, at, s.encounter.health); at += 8
+    cp_write_f64(mut out, at, s.encounter.shield); at += 8
+    cp_write_f64(mut out, at, s.encounter.speed); at += 8
+    cp_write_f64(mut out, at, s.encounter.range); at += 8
+    cp_write_f64(mut out, at, s.encounter.damage); at += 8
+    cp_write_f64(mut out, at, s.player.walker.center.x); at += 8
+    cp_write_f64(mut out, at, s.player.walker.center.y); at += 8
+    cp_write_f64(mut out, at, s.player.walker.center.z); at += 8
+    cp_write_f64(mut out, at, s.player.walker.vertical_speed); at += 8
+    cp_write_bool(mut out, at, s.player.walker.grounded); at += 1
+    cp_write_bool(mut out, at, s.player.walker.jump_held); at += 1
+    cp_write_f64(mut out, at, s.player.facing); at += 8
+    cp_write_f64(mut out, at, s.player.pitch); at += 8
+    cp_write_bool(mut out, at, s.player.trigger_held); at += 1
+
+    cp_write_bool(mut out, at, g.equipped); at += 1
+    cp_write_u32(mut out, at, g.rounds); at += 4
+    cp_write_u32(mut out, at, g.interval); at += 4
+    cp_write_u32(mut out, at, g.delay); at += 4
+    cp_write_f64(mut out, at, g.ballistics.speed); at += 8
+    cp_write_f64(mut out, at, g.ballistics.range); at += 8
+    cp_write_f64(mut out, at, g.ballistics.radius); at += 8
+    cp_write_f64(mut out, at, g.ballistics.gravity_scale); at += 8
+    cp_write_u32(mut out, at, g.ballistics.projectile_model.to_u32()); at += 4
+    cp_write_u16(mut out, at, g.weapon_state.trigger_state.to_u16()); at += 2
+    cp_write_u16(mut out, at, g.weapon_state.magazine_state.to_u16()); at += 2
+    cp_write_u16(mut out, at, g.weapon_state.rounds.to_u16()); at += 2
+    cp_write_u16(mut out, at, g.weapon_state.cooldown.to_u16()); at += 2
+    cp_write_u16(mut out, at, g.weapon_state.reload_timer.to_u16()); at += 2
+    cp_write_f32(mut out, at, g.weapon_state.heat); at += 4
+    cp_write_f32(mut out, at, g.weapon_state.age); at += 4
+    cp_write_bool(mut out, at, g.weapon_state.overheated); at += 1
+    cp_write_u16(mut out, at, g.weapon_definition.magazine_size.to_u16()); at += 2
+    cp_write_u16(mut out, at, g.weapon_definition.rounds_per_shot.to_u16()); at += 2
+    cp_write_f32(mut out, at, g.weapon_definition.firing_rate); at += 4
+    cp_write_u16(mut out, at, g.weapon_definition.reload_ticks.to_u16()); at += 2
+    cp_write_f32(mut out, at, g.weapon_definition.heat_per_shot); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.heat_loss_per_second); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.heat_overheated_threshold); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.heat_recovery_threshold); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.age_per_shot); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.age_rate_of_fire_penalty); at += 4
+    cp_write_f32(mut out, at, g.weapon_definition.age_heat_recovery_penalty); at += 4
+    cp_write_bool(mut out, at, g.weapon_definition.cannot_fire_at_maximum_age); at += 1
+    cp_write_f64(mut out, at, g.health); at += 8
+    cp_write_f64(mut out, at, g.shield); at += 8
+    cp_write_f64(mut out, at, g.max_health); at += 8
+    cp_write_f64(mut out, at, g.max_shield); at += 8
+    cp_write_u32(mut out, at, g.shield_stun); at += 4
+    cp_write_u32(mut out, at, g.stun_ticks); at += 4
+    cp_write_f64(mut out, at, g.recharge_per_tick); at += 8
+    cp_write_bool(mut out, at, g.fall_immune); at += 1
+    cp_write_f64(mut out, at, g.fall_min_speed); at += 8
+    cp_write_f64(mut out, at, g.fall_max_speed); at += 8
+    cp_write_f64(mut out, at, g.fall_min_damage); at += 8
+    cp_write_f64(mut out, at, g.fall_max_damage); at += 8
+    cp_write_u32(mut out, at, g.rifles.len().to_u32()); at += 4
+    let ri: u64 = 0
+    while ri < g.rifles.len() {
+        let rifle = g.rifles[ri]
+        cp_write_bool(mut out, at, rifle.taken); at += 1
+        cp_write_u32(mut out, at, rifle.rounds); at += 4
+        ri += 1
+    }
+
+    cp_write_u32(mut out, at, c.ticks); at += 4
+    cp_write_u32(mut out, at, c.shots); at += 4
+    cp_write_u32(mut out, at, c.kills); at += 4
+    cp_write_u32(mut out, at, c.script_ticks); at += 4
+    cp_write_bool(mut out, at, c.won_requested); at += 1
+    cp_write_bool(mut out, at, c.save_requested); at += 1
+    cp_write_u32(mut out, at, c.current_bsp.to_u32()); at += 4
+    cp_write_u32(mut out, at, c.bsp_switch_requested.to_u32()); at += 4
+    cp_write_bool(mut out, at, c.cinematic_active); at += 1
+    at <= out.len()
+}
+
+pub fn campaign_checkpoint_decode(data: [u8], expected_level: u32,
+                                  mut out: [CampaignCheckpointResume; 1]) -> bool {
+    if data.len() < CAMPAIGN_CHECKPOINT_PAYLOAD_BYTES || out.len() == 0 {
+        return false
+    }
+    if cp_read_u32(data, 0) != CAMPAIGN_CHECKPOINT_MAGIC ||
+        cp_read_u32(data, 4) != CAMPAIGN_CHECKPOINT_VERSION {
+        return false
+    }
+    let at: u64 = 0
+    at += 4
+    at += 4
+    let level = cp_read_u32(data, at); at += 4
+    if level != expected_level || level >= CAMPAIGN_LEVEL_COUNT { return false }
+    let progress = empty_progress()
+    progress.level = level
+    progress.completed_mask = cp_read_u32(data, at); at += 4
+    progress.unlocked = cp_read_u32(data, at); at += 4
+    progress.succeeded = cp_read_bool(data, at); at += 1
+    progress.kills = cp_read_u32(data, at); at += 4
+    progress.alive_hostiles = cp_read_u32(data, at); at += 4
+    progress.visited_encounters = cp_read_u32(data, at); at += 4
+    progress.traveled = cp_read_f64(data, at); at += 8
+
+    let state = campaign_checkpoint_resume_empty().state
+    state.waypoint = cp_read_u32(data, at); at += 4
+    state.encounter.active = cp_read_bool(data, at); at += 1
+    state.encounter.equipped = cp_read_bool(data, at); at += 1
+    state.encounter.spawn = cp_read_u32(data, at); at += 4
+    state.encounter.rounds = cp_read_u32(data, at); at += 4
+    state.encounter.delay = cp_read_u32(data, at); at += 4
+    state.encounter.interval = cp_read_u32(data, at); at += 4
+    state.encounter.pickup.x = cp_read_f64(data, at); at += 8
+    state.encounter.pickup.y = cp_read_f64(data, at); at += 8
+    state.encounter.pickup.z = cp_read_f64(data, at); at += 8
+    state.encounter.target.x = cp_read_f64(data, at); at += 8
+    state.encounter.target.y = cp_read_f64(data, at); at += 8
+    state.encounter.target.z = cp_read_f64(data, at); at += 8
+    state.encounter.radius = cp_read_f64(data, at); at += 8
+    state.encounter.height = cp_read_f64(data, at); at += 8
+    state.encounter.health = cp_read_f64(data, at); at += 8
+    state.encounter.shield = cp_read_f64(data, at); at += 8
+    state.encounter.speed = cp_read_f64(data, at); at += 8
+    state.encounter.range = cp_read_f64(data, at); at += 8
+    state.encounter.damage = cp_read_f64(data, at); at += 8
+    state.player.walker.center.x = cp_read_f64(data, at); at += 8
+    state.player.walker.center.y = cp_read_f64(data, at); at += 8
+    state.player.walker.center.z = cp_read_f64(data, at); at += 8
+    state.player.walker.vertical_speed = cp_read_f64(data, at); at += 8
+    state.player.walker.grounded = cp_read_bool(data, at); at += 1
+    state.player.walker.jump_held = cp_read_bool(data, at); at += 1
+    state.player.facing = cp_read_f64(data, at); at += 8
+    state.player.pitch = cp_read_f64(data, at); at += 8
+    state.player.trigger_held = cp_read_bool(data, at); at += 1
+
+    let gear = empty_gear()
+    gear.equipped = cp_read_bool(data, at); at += 1
+    gear.rounds = cp_read_u32(data, at); at += 4
+    gear.interval = cp_read_u32(data, at); at += 4
+    gear.delay = cp_read_u32(data, at); at += 4
+    gear.ballistics.speed = cp_read_f64(data, at); at += 8
+    gear.ballistics.range = cp_read_f64(data, at); at += 8
+    gear.ballistics.radius = cp_read_f64(data, at); at += 8
+    gear.ballistics.gravity_scale = cp_read_f64(data, at); at += 8
+    gear.ballistics.projectile_model = cp_read_u32(data, at).to_i32(); at += 4
+    gear.weapon_state.trigger_state = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_state.magazine_state = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_state.rounds = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_state.cooldown = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_state.reload_timer = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_state.heat = cp_read_f32(data, at); at += 4
+    gear.weapon_state.age = cp_read_f32(data, at); at += 4
+    gear.weapon_state.overheated = cp_read_bool(data, at); at += 1
+    gear.weapon_definition.magazine_size = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_definition.rounds_per_shot = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_definition.firing_rate = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.reload_ticks = cp_read_u16(data, at).to_i32().to_i16(); at += 2
+    gear.weapon_definition.heat_per_shot = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.heat_loss_per_second = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.heat_overheated_threshold = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.heat_recovery_threshold = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.age_per_shot = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.age_rate_of_fire_penalty = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.age_heat_recovery_penalty = cp_read_f32(data, at); at += 4
+    gear.weapon_definition.cannot_fire_at_maximum_age = cp_read_bool(data, at); at += 1
+    gear.health = cp_read_f64(data, at); at += 8
+    gear.shield = cp_read_f64(data, at); at += 8
+    gear.max_health = cp_read_f64(data, at); at += 8
+    gear.max_shield = cp_read_f64(data, at); at += 8
+    gear.shield_stun = cp_read_u32(data, at); at += 4
+    gear.stun_ticks = cp_read_u32(data, at); at += 4
+    gear.recharge_per_tick = cp_read_f64(data, at); at += 8
+    gear.fall_immune = cp_read_bool(data, at); at += 1
+    gear.fall_min_speed = cp_read_f64(data, at); at += 8
+    gear.fall_max_speed = cp_read_f64(data, at); at += 8
+    gear.fall_min_damage = cp_read_f64(data, at); at += 8
+    gear.fall_max_damage = cp_read_f64(data, at); at += 8
+    let rifle_count = cp_read_u32(data, at).to_u64(); at += 4
+    if rifle_count > CAMPAIGN_CHECKPOINT_MAX_RIFLES ||
+        at + rifle_count * 5 + 23 > data.len() {
+        return false
+    }
+    let rifle_taken = Vec.new<u8>()
+    let rifle_rounds = Vec.new<u32>()
+    let ri: u64 = 0
+    while ri < rifle_count {
+        rifle_taken.push(if cp_read_bool(data, at) { 1 } else { 0 })
+        at += 1
+        rifle_rounds.push(cp_read_u32(data, at))
+        at += 4
+        ri += 1
+    }
+    let campaign_ticks = cp_read_u32(data, at); at += 4
+    let campaign_shots = cp_read_u32(data, at); at += 4
+    let campaign_kills = cp_read_u32(data, at); at += 4
+    let campaign_script_ticks = cp_read_u32(data, at); at += 4
+    let campaign_won_requested = cp_read_bool(data, at); at += 1
+    let campaign_save_requested = cp_read_bool(data, at); at += 1
+    let campaign_current_bsp = cp_read_u32(data, at).to_i32(); at += 4
+    let campaign_bsp_switch_requested = cp_read_u32(data, at).to_i32(); at += 4
+    let campaign_cinematic_active = cp_read_bool(data, at); at += 1
+    out[0] = CampaignCheckpointResume {
+        valid: true,
+        level: level,
+        state: state,
+        gear: gear,
+        rifle_taken: rifle_taken,
+        rifle_rounds: rifle_rounds,
+        progress: progress,
+        campaign_ticks: campaign_ticks,
+        campaign_shots: campaign_shots,
+        campaign_kills: campaign_kills,
+        campaign_script_ticks: campaign_script_ticks,
+        campaign_won_requested: campaign_won_requested,
+        campaign_save_requested: campaign_save_requested,
+        campaign_current_bsp: campaign_current_bsp,
+        campaign_bsp_switch_requested: campaign_bsp_switch_requested,
+        campaign_cinematic_active: campaign_cinematic_active,
+    }
+    true
+}
+
+pub fn campaign_checkpoint_resume_apply(mut game: World,
+                                        resume: CampaignCheckpointResume) -> bool {
+    if !resume.valid || resume.level != game.progress.level {
+        return false
+    }
+    let center = resume.state.player.walker.center
+    let gear = resume.gear
+    if !center.x.is_finite() || !center.y.is_finite() || !center.z.is_finite() ||
+        !resume.state.player.facing.is_finite() ||
+        !resume.state.player.pitch.is_finite() ||
+        !gear.health.is_finite() || gear.health <= 0.0 ||
+        !gear.shield.is_finite() || !gear.max_health.is_finite() ||
+        !gear.max_shield.is_finite() {
+        return false
+    }
+    if resume.rifle_taken.len() != game.gear.rifles.len() ||
+        resume.rifle_rounds.len() != game.gear.rifles.len() {
+        return false
+    }
+    reset_gear(mut game.gear)
+    if gear.equipped {
+        gear_equip_weapon(mut game.gear, gear.rounds, gear.interval)
+    }
+    game.gear.equipped = gear.equipped
+    game.gear.rounds = gear.rounds
+    game.gear.interval = gear.interval
+    game.gear.delay = gear.delay
+    game.gear.weapon_state = gear.weapon_state
+    game.gear.weapon_definition = gear.weapon_definition
+    game.gear.ballistics = gear.ballistics
+    game.gear.health = gear.health
+    game.gear.shield = gear.shield
+    game.gear.max_health = gear.max_health
+    game.gear.max_shield = gear.max_shield
+    game.gear.shield_stun = gear.shield_stun
+    game.gear.stun_ticks = gear.stun_ticks
+    game.gear.recharge_per_tick = gear.recharge_per_tick
+    game.gear.fall_immune = gear.fall_immune
+    game.gear.fall_min_speed = gear.fall_min_speed
+    game.gear.fall_max_speed = gear.fall_max_speed
+    game.gear.fall_min_damage = gear.fall_min_damage
+    game.gear.fall_max_damage = gear.fall_max_damage
+    let ri: u64 = 0
+    while ri < game.gear.rifles.len() {
+        game.gear.rifles[ri].taken = resume.rifle_taken[ri] != 0
+        game.gear.rifles[ri].rounds = resume.rifle_rounds[ri]
+        ri += 1
+    }
+    game.state = resume.state.clone()
+    game.progress = resume.progress.clone()
+    game.campaign_state.ticks = resume.campaign_ticks
+    game.campaign_state.shots = resume.campaign_shots
+    game.campaign_state.kills = resume.campaign_kills
+    game.campaign_state.script_ticks = resume.campaign_script_ticks
+    game.campaign_state.won_requested = resume.campaign_won_requested
+    game.campaign_state.save_requested = resume.campaign_save_requested
+    game.campaign_state.cinematic_active = resume.campaign_cinematic_active
+    if resume.campaign_current_bsp >= 0 && game.bsp_active >= 0 &&
+        resume.campaign_current_bsp != game.bsp_active &&
+        scenario_runtime_instantiated(game.scenario) {
+        game.campaign_state.current_bsp = game.bsp_active
+        game.campaign_state.bsp_switch_requested =
+            resume.campaign_current_bsp
+    } else if game.bsp_active >= 0 {
+        game.campaign_state.current_bsp = game.bsp_active
+        game.campaign_state.bsp_switch_requested =
+            resume.campaign_bsp_switch_requested
+    } else {
+        game.campaign_state.current_bsp = resume.campaign_current_bsp
+        game.campaign_state.bsp_switch_requested =
+            resume.campaign_bsp_switch_requested
+    }
+    game.sound = chupa.halo.sound_scene()
+    chupa.halo.sound_begin(mut game.sound, game.bank)
+    true
+}
+
 fn checkpoint_test_world(campaign: bool) -> World {
     let spawns = Vec.new<u8>()
     let starts = ScenarioStarts { records: spawns, selected: 0, eligible: 0 }
@@ -160,6 +635,18 @@ fn checkpoint_test_world(campaign: bool) -> World {
         skin: Vec.new<u8>(),
         skin_joint_count: 0,
         checkpoint: campaign_checkpoint_empty(),
+        scenario: scenario_runtime_new(0),
+        cutscene: cutscene_runtime_new(),
+        scripted_camera: scripted_camera_globals_default(),
+        scripted_camera_ticks: scripted_camera_ticks_default(),
+        camera_override_valid: false,
+        camera_override: empty_game_camera(),
+        scripted_camera_pose_active: false,
+        cutscene_camera_suppressed: false,
+        bsp_active: -1,
+        bsp_initial: -1,
+        bsp_scene_dirty: false,
+        network: multiplayer_session_empty(),
     }
 }
 
@@ -208,4 +695,63 @@ test "campaign checkpoint rejects wrong level and dead capture" {
     game.progress.kills = 4
     assert campaign_checkpoint_due(game, checkpoint)
     assert world_capture_checkpoint(mut game) && world_checkpoint_valid(game)
+}
+
+test "campaign checkpoint persistence payload round trips live fields" {
+    let game = checkpoint_test_world(true)
+    game.gear.max_health = 100.0
+    game.gear.max_shield = 75.0
+    game.gear.health = 73.0
+    game.gear.shield = 41.0
+    game.gear.equipped = true
+    game.gear.rounds = 17
+    game.gear.interval = 4
+    game.gear.delay = 2
+    game.state.player.walker.center.x = 12.5
+    game.state.player.walker.center.y = -4.25
+    game.state.player.walker.center.z = 3.75
+    game.state.player.facing = 0.75
+    game.progress.kills = 5
+    game.progress.visited_encounters = 2
+    game.campaign_state.ticks = 77
+    game.campaign_state.kills = 5
+    game.campaign_state.shots = 11
+    game.campaign_state.script_ticks = 3
+    game.campaign_state.current_bsp = 2
+    let checkpoint = campaign_checkpoint_capture(game)
+    let payload: [u8; 4096] = [0; 4096]
+    assert campaign_checkpoint_encode(checkpoint, mut payload)
+    let decoded: [CampaignCheckpointResume; 1] =
+        [campaign_checkpoint_resume_empty()]
+    assert campaign_checkpoint_decode(payload, 3, mut decoded)
+    assert decoded[0].valid && decoded[0].level == 3
+    // Mutate every family of live state before applying the saved payload.
+    game.gear.health = 1.0
+    game.gear.shield = 0.0
+    game.gear.rounds = 0
+    game.state.player.walker.center.x = -99.0
+    game.progress.kills = 0
+    game.campaign_state.ticks = 0
+    game.campaign_state.current_bsp = 0
+    assert campaign_checkpoint_resume_apply(mut game, decoded[0])
+    assert game.gear.health == 73.0 && game.gear.shield == 41.0
+    assert game.gear.equipped && game.gear.rounds == 17 &&
+        game.gear.interval == 4 && game.gear.delay == 2
+    assert game.state.player.walker.center.x == 12.5 &&
+        game.state.player.walker.center.y == -4.25 &&
+        game.state.player.walker.center.z == 3.75
+    assert game.progress.kills == 5 &&
+        game.progress.visited_encounters == 2
+    assert game.campaign_state.ticks == 77 &&
+        game.campaign_state.kills == 5 &&
+        game.campaign_state.shots == 11 &&
+        game.campaign_state.script_ticks == 3 &&
+        game.campaign_state.current_bsp == 2
+    // Reject wrong-level, truncated, and corrupt payloads.
+    let discarded: [CampaignCheckpointResume; 1] =
+        [campaign_checkpoint_resume_empty()]
+    assert !campaign_checkpoint_decode(payload, 4, mut discarded)
+    assert !campaign_checkpoint_decode(payload[0..128], 3, mut discarded)
+    payload[0] = 0
+    assert !campaign_checkpoint_decode(payload, 3, mut discarded)
 }

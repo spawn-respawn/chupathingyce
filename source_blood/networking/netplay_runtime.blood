@@ -21,6 +21,9 @@ pub const NETPLAY_SERVER_CLIENT_TIMEOUT_MS: u32 = 15000
 pub const NETPLAY_CLIENT_TIMEOUT_MS: u32 = 30000
 pub const NETPLAY_KEEPALIVE_MS: u32 = 1000
 pub const NETPLAY_PING_MS: u32 = 1000
+pub const NETPLAY_MESSAGE_TYPE_CLIENT_HIT_REPORT: i32 = 200
+pub const NETPLAY_MESSAGE_TYPE_SERVER_DAMAGE: i32 = 201
+pub const NETPLAY_MAXIMUM_PLAYER_HEALTH: f32 = 100.0
 
 @repr(C) @derive(Copy)
 pub struct NetPendingReliable {
@@ -404,6 +407,7 @@ pub struct NetServerRuntime {
     last_keepalive_ms: u32,
     last_settings_size: i32,
     host_actions: Vec<NetAction>,
+    player_health: [f32; 32],
     packets_processed: u64,
     packets_sent: u64,
     joins_accepted: i32,
@@ -438,6 +442,7 @@ pub fn net_server_create(config: NetMatchSettings, port: u16,
         running: socket.valid, now_ms: now_ms, last_advertise_ms: 0,
         last_keepalive_ms: now_ms, last_settings_size: 0,
         host_actions: Vec.new<NetAction>(),
+        player_health: [NETPLAY_MAXIMUM_PLAYER_HEALTH; 32],
         packets_processed: 0, packets_sent: 0, joins_accepted: 0,
         joins_rejected: 0, match_starts: 0, match_ends: 0,
     }
@@ -706,8 +711,13 @@ fn netplay_server_begin_game(mut server: NetServerRuntime, now_ms: u32)
     server.engine = game_engine_runtime_new(variant)
     game_engine_runtime_initialize_for_new_map(mut server.engine)
     server.engine_events.clear()
-    let events = Vec.new<GameEngineEvent>()
     let i: u64 = 0
+    while i < 32 {
+        server.player_health[i] = 0.0
+        i += 1
+    }
+    let events = Vec.new<GameEngineEvent>()
+    i = 0
     while i < 32 {
         let player = server.config.players[i]
         if player.player_list_index >= 0 {
@@ -717,6 +727,9 @@ fn netplay_server_begin_game(mut server: NetServerRuntime, now_ms: u32)
             if added {
                 game_engine_runtime_player_respawned(mut server.engine,
                     player.player_list_index.to_i32(), mut events)
+                server.player_health[
+                    player.player_list_index.to_u64()] =
+                    NETPLAY_MAXIMUM_PLAYER_HEALTH
             }
         }
         i += 1
@@ -735,6 +748,18 @@ fn netplay_server_remove_client_players(mut server: NetServerRuntime,
         let player = server.config.players[i]
         if player.player_list_index >= 0 &&
             player.machine_index.to_i32() == machine_index {
+            let removal_events = Vec.new<GameEngineEvent>()
+            if server.state == SERVER_STATE_INGAME {
+                let slot = player.player_list_index.to_i32()
+                let _ = game_engine_runtime_player_removed(mut server.engine,
+                    slot, mut removal_events)
+                let j: u64 = 0
+                while j < removal_events.len() {
+                    server.engine_events.push(removal_events[j])
+                    j += 1
+                }
+            }
+            server.player_health[i] = 0.0
             server.config.players[i] = net_player_record_empty()
         }
         i += 1
@@ -746,10 +771,6 @@ fn netplay_server_remove_client_players(mut server: NetServerRuntime,
         i += 1
     }
     server.config.player_count = count
-    if server.state == SERVER_STATE_INGAME {
-        game_engine_runtime_player_removed(mut server.engine,
-            machine_index, mut server.engine_events)
-    }
     netplay_server_broadcast_settings(mut server, now_ms)
 }
 
@@ -1137,6 +1158,11 @@ fn netplay_server_handle_client_message(mut server: NetServerRuntime,
                 payload, now_ms)
             true
         }
+        NETPLAY_MESSAGE_TYPE_CLIENT_HIT_REPORT => {
+            netplay_server_handle_hit_report(mut server, client_index,
+                payload, now_ms)
+            true
+        }
         NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_PREGAME |
         NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_POSTGAME |
         NETWORK_MESSAGE_TYPE_CLIENT_SWITCH_TO_PREGAME => {
@@ -1226,7 +1252,13 @@ pub fn net_server_tick(mut server: NetServerRuntime, now_ms: u32)
         game_engine_runtime_update(mut server.engine, 1, mut events)
         let j: u64 = 0
         while j < events.len() {
-            server.engine_events.push(events[j])
+            let event = events[j]
+            if event.kind == GAME_ENGINE_EVENT_PLAYER_RESPAWNED &&
+                event.player_index >= 0 && event.player_index < 32 {
+                server.player_health[event.player_index.to_u64()] =
+                    NETPLAY_MAXIMUM_PLAYER_HEALTH
+            }
+            server.engine_events.push(event)
             j += 1
         }
         server.game_time += 1
@@ -1298,6 +1330,141 @@ pub fn net_server_submit_host_action(mut server: NetServerRuntime,
     true
 }
 
+// Add the host's local player record before clients join. The host uses
+// machine_index 0 so client machines start at 1.
+pub fn net_server_add_host_player(mut server: NetServerRuntime,
+    controller_index: i16, team_index: i16, name: [u16; 12]) -> i32 {
+    let record = net_player_record_empty()
+    record.machine_index = 0
+    record.controller_index = controller_index
+    record.team_index = if server.config.teams { team_index } else { 0 }
+    let i: u64 = 0
+    while i < 12 && i < name.len() {
+        record.name[i] = name[i]
+        i += 1
+    }
+    let slot = netplay_find_free_player_slot(server.config)
+    if slot < 0 || server.config.player_count >= server.config.max_players {
+        return -1
+    }
+    record.player_list_index = slot.to_i16()
+    server.config.players[slot.to_u64()] = record
+    server.config.player_count += 1
+    server.player_health[slot.to_u64()] = NETPLAY_MAXIMUM_PLAYER_HEALTH
+    netplay_update_settings_blob(mut server)
+    slot
+}
+
+pub fn net_server_host_player_index(server: NetServerRuntime) -> i32 {
+    let i: u64 = 0
+    while i < 32 {
+        let player = server.config.players[i]
+        if player.player_list_index >= 0 && player.machine_index == 0 {
+            return player.player_list_index.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn net_server_player_health(server: NetServerRuntime,
+    player_index: i32) -> f32 {
+    if player_index < 0 || player_index >= 32 { return 0.0 }
+    server.player_health[player_index.to_u64()]
+}
+
+fn netplay_damage_payload(attacker: i16, victim: i16, damage: f32,
+    health: f32) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(12)
+    np_append_i16(mut out, attacker)
+    np_append_i16(mut out, victim)
+    np_append_f32(mut out, damage)
+    np_append_f32(mut out, health)
+    out
+}
+
+fn netplay_send_damage_update(mut server: NetServerRuntime,
+    attacker: i16, victim: i16, damage: f32, health: f32, now_ms: u32) {
+    let payload = netplay_damage_payload(attacker, victim, damage, health)
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined {
+            let _ = netplay_server_send(mut server, i.to_i32(),
+                NETPLAY_MESSAGE_TYPE_SERVER_DAMAGE, payload.view_of(),
+                true, now_ms)
+        }
+        i += 1
+    }
+}
+
+// Host-authoritative damage: clamp, update health, broadcast the event and
+// report the kill to the game-engine rules when health reaches zero.
+pub fn net_server_apply_damage(mut server: NetServerRuntime,
+    attacker_player: i32, victim_player: i32, damage: f32,
+    now_ms: u32) -> bool {
+    if server.state != SERVER_STATE_INGAME { return false }
+    if attacker_player < 0 || attacker_player >= 32 ||
+        victim_player < 0 || victim_player >= 32 ||
+        attacker_player == victim_player ||
+        !damage.is_finite() || damage <= 0.0 {
+        return false
+    }
+    let victim_slot = game_engine_runtime_player_slot(server.engine.players,
+        victim_player)
+    if victim_slot < 0 || !server.engine.players[victim_slot.to_u64()].present ||
+        !server.engine.players[victim_slot.to_u64()].alive {
+        return false
+    }
+    let before = server.player_health[victim_player.to_u64()]
+    if !(before > 0.0) { return false }
+    let applied = if damage > before { before } else { damage }
+    let after = before - applied
+    server.player_health[victim_player.to_u64()] = after
+    netplay_send_damage_update(mut server, attacker_player.to_i16(),
+        victim_player.to_i16(), applied, after, now_ms)
+    if after <= 0.0 {
+        let victim_record = server.config.players[
+            victim_player.to_u64()]
+        let attacker_record = server.config.players[
+            attacker_player.to_u64()]
+        let friendly = server.config.teams &&
+            victim_record.team_index == attacker_record.team_index
+        let _ = net_server_report_kill(mut server, attacker_player,
+            victim_player, friendly, now_ms)
+        server.player_health[victim_player.to_u64()] = 0.0
+    }
+    true
+}
+
+fn netplay_server_handle_hit_report(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() < 12 { return }
+    let attacker = np_read_i16(payload, 0)
+    let victim = np_read_i16(payload, 2)
+    let damage = np_read_f32(payload, 4)
+    if !attacker.0 || !victim.0 || !damage.0 ||
+        !damage.1.is_finite() || damage.1 <= 0.0 ||
+        damage.1 > NETPLAY_MAXIMUM_PLAYER_HEALTH ||
+        attacker.1 < 0 || attacker.1 >= 32 ||
+        victim.1 < 0 || victim.1 >= 32 ||
+        attacker.1 == victim.1 {
+        return
+    }
+    let machine = server.clients[client_index.to_u64()].machine_index
+    let attacker_record = server.config.players[attacker.1.to_u64()]
+    if attacker_record.player_list_index < 0 ||
+        attacker_record.machine_index.to_i32() != machine {
+        return
+    }
+    let victim_record = server.config.players[victim.1.to_u64()]
+    if victim_record.player_list_index < 0 ||
+        victim_record.machine_index.to_i32() == machine {
+        return
+    }
+    let _ = net_server_apply_damage(mut server, attacker.1.to_i32(),
+        victim.1.to_i32(), damage.1, now_ms)
+}
+
 pub fn net_server_take_outbox(mut server: NetServerRuntime)
     -> Vec<NetDatagramBytes> {
     let result = Vec.new<NetDatagramBytes>()
@@ -1342,6 +1509,11 @@ pub struct NetClientRuntime {
     engine_events: Vec<GameEngineEvent>,
     local_actions: Vec<NetAction>,
     remote_actions: Vec<NetAction>,
+    player_health: [f32; 32],
+    last_damage_attacker: i16,
+    last_damage_victim: i16,
+    last_damage_amount: f32,
+    damage_events_received: i64,
     game_time: i32,
     update_number: u32,
     countdown_seconds: i16,
@@ -1386,6 +1558,9 @@ pub fn net_client_create(host_addr: NetAddress, local_players: u16,
         engine: engine, engine_events: Vec.new<GameEngineEvent>(),
         local_actions: Vec.new<NetAction>(),
         remote_actions: Vec.new<NetAction>(),
+        player_health: [NETPLAY_MAXIMUM_PLAYER_HEALTH; 32],
+        last_damage_attacker: -1, last_damage_victim: -1,
+        last_damage_amount: 0.0, damage_events_received: 0,
         game_time: 0, update_number: 0, countdown_seconds: 0,
         ping_average: 0, ping_samples: 0, last_ping_sent_ms: 0,
         last_ping_timestamp: 0, last_keepalive_ms: now_ms,
@@ -1456,6 +1631,48 @@ fn netplay_client_send(mut client: NetClientRuntime, kind: i32,
         payload, reliable, now_ms)
     if sent { client.packets_sent += 1 }
     sent
+}
+
+pub fn net_client_player_health(client: NetClientRuntime,
+    player_index: i32) -> f32 {
+    if player_index < 0 || player_index >= 32 { return 0.0 }
+    client.player_health[player_index.to_u64()]
+}
+
+pub fn net_client_local_player_index(client: NetClientRuntime) -> i32 {
+    let i: u64 = 0
+    while i < 32 {
+        let player = client.settings.players[i]
+        if player.player_list_index >= 0 &&
+            player.machine_index.to_i32() == client.machine_index &&
+            player.controller_index == 0 {
+            return player.player_list_index.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn net_client_report_hit(mut client: NetClientRuntime,
+    attacker_player: i32, victim_player: i32, damage: f32,
+    now_ms: u32) -> bool {
+    if client.state != NETPLAY_CLIENT_STATE_INGAME || !client.joined {
+        return false
+    }
+    if attacker_player < 0 || attacker_player >= 32 ||
+        victim_player < 0 || victim_player >= 32 ||
+        attacker_player == victim_player ||
+        !damage.is_finite() || damage <= 0.0 ||
+        damage > NETPLAY_MAXIMUM_PLAYER_HEALTH {
+        return false
+    }
+    let local = net_client_local_player_index(client)
+    if local != attacker_player { return false }
+    let payload = netplay_damage_payload(attacker_player.to_i16(),
+        victim_player.to_i16(), damage, 0.0)
+    netplay_client_send(mut client,
+        NETPLAY_MESSAGE_TYPE_CLIENT_HIT_REPORT, payload.view_of(), true,
+        now_ms)
 }
 
 pub fn net_client_send_search(mut client: NetClientRuntime, now_ms: u32)
@@ -1710,6 +1927,11 @@ fn netplay_client_begin_game(mut client: NetClientRuntime, payload: [u8],
     let events = Vec.new<GameEngineEvent>()
     let i: u64 = 0
     while i < 32 {
+        client.player_health[i] = 0.0
+        i += 1
+    }
+    i = 0
+    while i < 32 {
         let player = client.settings.players[i]
         if player.player_list_index >= 0 {
             let is_local = player.machine_index.to_i32() == client.machine_index
@@ -1719,6 +1941,9 @@ fn netplay_client_begin_game(mut client: NetClientRuntime, payload: [u8],
             if added {
                 game_engine_runtime_player_respawned(mut client.engine,
                     player.player_list_index.to_i32(), mut events)
+                client.player_health[
+                    player.player_list_index.to_u64()] =
+                    NETPLAY_MAXIMUM_PLAYER_HEALTH
             }
         }
         i += 1
@@ -1862,6 +2087,33 @@ fn netplay_client_handle_server_message(mut client: NetClientRuntime,
             }
             true
         }
+        NETPLAY_MESSAGE_TYPE_SERVER_DAMAGE => {
+            if payload.len() >= 12 {
+                let attacker = np_read_i16(payload, 0)
+                let victim = np_read_i16(payload, 2)
+                let damage = np_read_f32(payload, 4)
+                let health = np_read_f32(payload, 8)
+                if attacker.0 && victim.0 && damage.0 && health.0 &&
+                    victim.1 >= 0 && victim.1 < 32 &&
+                    health.1.is_finite() {
+                    client.player_health[victim.1.to_u64()] =
+                        if health.1 < 0.0 { 0.0 } else { health.1 }
+                    client.last_damage_attacker = attacker.1
+                    client.last_damage_victim = victim.1
+                    client.last_damage_amount = damage.1
+                    client.damage_events_received += 1
+                    let slot = game_engine_runtime_player_slot(
+                        client.engine.players, victim.1.to_i32())
+                    if slot >= 0 && health.1 <= 0.0 {
+                        let state = client.engine.players[slot.to_u64()]
+                        state.alive = false
+                        state.has_unit = false
+                        client.engine.players[slot.to_u64()] = state
+                    }
+                }
+            }
+            true
+        }
         NETWORK_MESSAGE_TYPE_SERVER_GAME_OVER => {
             client.state = NETPLAY_CLIENT_STATE_POSTGAME
             client.game_over_received = true
@@ -1972,7 +2224,13 @@ pub fn net_client_tick(mut client: NetClientRuntime, now_ms: u32)
         game_engine_runtime_update(mut client.engine, 1, mut events)
         let j: u64 = 0
         while j < events.len() {
-            client.engine_events.push(events[j])
+            let event = events[j]
+            if event.kind == GAME_ENGINE_EVENT_PLAYER_RESPAWNED &&
+                event.player_index >= 0 && event.player_index < 32 {
+                client.player_health[event.player_index.to_u64()] =
+                    NETPLAY_MAXIMUM_PLAYER_HEALTH
+            }
+            client.engine_events.push(event)
             j += 1
         }
         client.game_time += 1

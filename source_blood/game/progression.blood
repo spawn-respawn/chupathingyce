@@ -62,7 +62,13 @@ pub fn campaign_level_name(level: u32) -> str {
 pub fn start_progress(level: u32) -> CampaignProgress {
     let mut_p = empty_progress()
     mut_p.level = if level < CAMPAIGN_LEVEL_COUNT { level } else { CAMPAIGN_LEVEL_COUNT - 1 }
-    if 1u32 << mut_p.level > mut_p.unlocked { mut_p.unlocked = 1u32 << mut_p.level }
+    // Unlock every level up through the destination so re-entering a later
+    // mission never drops earlier unlock bits.
+    let i: u32 = 0
+    while i <= mut_p.level {
+        mut_p.unlocked |= 1u32 << i
+        i += 1
+    }
     mut_p
 }
 
@@ -114,9 +120,9 @@ pub fn progress_tick(mut p: CampaignProgress, state: CampaignState,
 pub fn campaign_progress_mark_complete(mut p: CampaignProgress) {
     p.succeeded = true
     p.completed_mask |= 1u32 << p.level
-    if p.level + 1 < CAMPAIGN_LEVEL_COUNT &&
-        p.unlocked < (1u32 << (p.level + 1)) {
-        p.unlocked = (1u32 << (p.level + 1))
+    p.unlocked |= 1u32 << p.level
+    if p.level + 1 < CAMPAIGN_LEVEL_COUNT {
+        p.unlocked |= 1u32 << (p.level + 1)
     }
 }
 
@@ -126,15 +132,14 @@ pub fn campaign_progress_carry(next: CampaignProgress,
                                previous: CampaignProgress)
     -> CampaignProgress {
     let completed = next.completed_mask | previous.completed_mask
-    let unlocked = next.unlocked | previous.unlocked
-    let next_unlock = if next.level + 1 < CAMPAIGN_LEVEL_COUNT {
-        next.level + 1
-    } else { next.level }
-    let min_unlocked = 1u32 << next_unlock
+    // Keep every completed/unlocked bit from the previous mission and make
+    // sure the destination itself is unlocked. Do not leak the following
+    // mission before it is earned.
+    let unlocked = next.unlocked | previous.unlocked | (1u32 << next.level)
     CampaignProgress {
         level: next.level,
         completed_mask: completed,
-        unlocked: unlocked | min_unlocked,
+        unlocked: unlocked,
         succeeded: next.succeeded,
         kills: next.kills,
         alive_hostiles: next.alive_hostiles,
@@ -303,4 +308,57 @@ test "campaign won request completes the mission" {
     assert progress_tick(mut p2, won, map,
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
     assert p2.succeeded && (p2.completed_mask & (1u32 << 2)) != 0
+}
+
+test "scripted game won completes the mission and advances once" {
+    // Run a synthetic scenario startup script whose only action is
+    // (game_won), then drive the same progress/tick path as the live loop.
+    let builder = hs_exec_builder_new()
+    let call = hs_exec_builder_add(mut builder, HS_EXEC_NODE_CALL_HOST,
+        HS_COMPILE_TYPE_VOID, HS_FUNC_GAME_WON)
+    assert call >= 0
+    let state = empty_campaign()
+    let script = hs_exec_vm_add_script(mut state.hs.vm,
+        builder.nodes.view_of(), "mission_end",
+        HS_COMPILE_SCRIPT_STARTUP, HS_COMPILE_TYPE_VOID, call)
+    assert script == 0
+    state.hs.loaded = true
+    state.hs.script_types.push(HS_COMPILE_SCRIPT_STARTUP)
+    state.hs.scenario_script_count = 1
+    state.scripts.push(CampaignScript {
+        name_hash: 0, script_type: HS_COMPILE_SCRIPT_STARTUP.to_i16(),
+        started: false,
+    })
+    let map = chupa.halo.objects_initialize_empty()
+    let gear = empty_gear()
+    let player = chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }
+    assert hs_campaign_tick(mut state, mut map, mut gear, player,
+        0.0, false, collision_world_empty())
+    assert state.won_requested && state.script_ticks == 1
+    let progress = start_progress(4)
+    assert progress_tick(mut progress, state, map, player)
+    assert progress.succeeded && progress_next_level(progress) == 5
+    assert (progress.completed_mask & (1u32 << 4)) != 0
+    assert (progress.unlocked & (1u32 << 4)) != 0
+    assert (progress.unlocked & (1u32 << 5)) != 0
+
+    // Persist and open the next map with the same carry path as the live
+    // loop: prior completion/unlock bits survive and only the destination is
+    // unlocked, not the mission after it.
+    let profile = player_profile_new()
+    assert campaign_progress_save_profile(mut profile, progress, 1)
+    let opened = campaign_progress_from_profile(5, profile)
+    let carried = campaign_progress_carry(opened, progress)
+    assert carried.level == 5 && !carried.succeeded
+    assert (carried.completed_mask & (1u32 << 4)) != 0
+    assert (carried.unlocked & (1u32 << 5)) != 0
+    assert (carried.unlocked & (1u32 << 6)) == 0
+}
+
+test "final campaign mission stays on the last level after completion" {
+    let p = start_progress(9)
+    campaign_progress_mark_complete(mut p)
+    assert p.succeeded && progress_next_level(p) == 9
+    assert (p.completed_mask & (1u32 << 9)) != 0
+    assert (p.unlocked & (1u32 << 9)) != 0
 }
