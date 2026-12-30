@@ -1,0 +1,1135 @@
+namespace chupa.halo
+
+// Persistent save/profile runtime over the saved-game policy modules.
+// Provides an in-memory host storage model (with explicit filesystem
+// command records for the platform adapter), mapfile entry lifecycle,
+// profile create/save/load/delete/enumerate, last-used profile tracking,
+// playlist variant save/load, and whole-image game-state checkpoint
+// save/load with header expectation and CRC verification.
+//
+// The XDK signature over profile/playlist blocks remains a host boundary;
+// deterministic runtime signatures are provided here for round-trip storage
+// tests while callers can supply platform-computed signatures directly to
+// the lower-level block codecs.
+
+pub const SAVE_RUNTIME_FREE_SPACE_DEFAULT: u64 = 64 * 1024 * 1024
+pub const SAVE_RUNTIME_SIGNATURE_BYTES: u64 = 20
+pub const SAVE_RUNTIME_PATH_SIZE: u64 = 256
+pub const SAVE_RUNTIME_DISPLAY_NAME_CHARS: u64 = 128
+pub const SAVE_RUNTIME_PROFILE_BLOCK_BYTES: u64 = 512
+pub const SAVE_RUNTIME_MAX_PROFILE_FILES: u32 = 100
+pub const SAVE_RUNTIME_LAST_USED_COUNT: u64 = 3
+
+pub struct SaveStorageFile {
+    path: [u8; 256],
+    data: Vec<u8>,
+    read_only: bool,
+}
+
+pub struct SaveStorage {
+    files: Vec<SaveStorageFile>,
+    free_bytes: u64,
+}
+
+pub enum SaveRuntimeCommand {
+    CreateDirectory {
+        path: [u8; 256],
+    },
+    CreateFile {
+        path: [u8; 256],
+        file_type: i32,
+        profile_index: i32,
+    },
+    WriteFile {
+        path: [u8; 256],
+        bytes: u32,
+        profile_index: i32,
+    },
+    ReadFile {
+        path: [u8; 256],
+        bytes: u32,
+        profile_index: i32,
+    },
+    DeleteFile {
+        path: [u8; 256],
+        profile_index: i32,
+    },
+    EnumerationChanged {
+        generation: u32,
+    },
+}
+
+pub struct SaveRuntime {
+    storage: SaveStorage,
+    entries: Vec<SavedGameFileEntry>,
+    commands: Vec<SaveRuntimeCommand>,
+    generation: u32,
+    last_used: [i32; 3],
+}
+
+fn save_rt_c_length(text: [u8]) -> u64 {
+    let i: u64 = 0
+    while i < text.len() {
+        if text[i] == 0 { return i }
+        i += 1
+    }
+    text.len()
+}
+
+fn save_rt_u16(data: [u8], at: u64) -> u16 {
+    data[at].to_u16() | (data[at + 1].to_u16() << 8)
+}
+
+pub fn save_runtime_path_from_str(text: str) -> [u8; 256] {
+    let out: [u8; 256] = [0; 256]
+    let i: u64 = 0
+    while i < text.len() && i < SAVE_RUNTIME_PATH_SIZE - 1 {
+        out[i] = text.byte(i)
+        i += 1
+    }
+    out[i] = 0
+    out
+}
+
+fn save_path_append(mut out: [u8; 256], start: u64, text: str) -> u64 {
+    let mut_pos = start
+    let i: u64 = 0
+    while i < text.len() && mut_pos < SAVE_RUNTIME_PATH_SIZE - 1 {
+        out[mut_pos] = text.byte(i)
+        mut_pos += 1
+        i += 1
+    }
+    out[mut_pos] = 0
+    mut_pos
+}
+
+fn save_path_append_digits(mut out: [u8; 256], start: u64,
+    value: u32) -> u64 {
+    let mut_pos = start
+    if value == 0 {
+        if mut_pos < SAVE_RUNTIME_PATH_SIZE - 1 {
+            out[mut_pos] = 48
+            mut_pos += 1
+        }
+        out[mut_pos] = 0
+        return mut_pos
+    }
+    let digits: [u8; 10] = [0; 10]
+    let mut_count: u64 = 0
+    let mut_v = value
+    while mut_v > 0 && mut_count < 10 {
+        digits[mut_count] = (48 + (mut_v % 10)).to_u8()
+        mut_v /= 10
+        mut_count += 1
+    }
+    while mut_count > 0 && mut_pos < SAVE_RUNTIME_PATH_SIZE - 1 {
+        mut_count -= 1
+        out[mut_pos] = digits[mut_count]
+        mut_pos += 1
+    }
+    out[mut_pos] = 0
+    mut_pos
+}
+
+fn save_runtime_make_path(prefix: str, value: u32, suffix: str)
+    -> [u8; 256] {
+    let out: [u8; 256] = [0; 256]
+    let mut_pos = save_path_append(mut out, 0, prefix)
+    mut_pos = save_path_append_digits(mut out, mut_pos, value)
+    let _ = save_path_append(mut out, mut_pos, suffix)
+    out
+}
+
+fn save_rt_path_equal(a: [u8], b: [u8]) -> bool {
+    let la = save_rt_c_length(a)
+    let lb = save_rt_c_length(b)
+    if la != lb { return false }
+    let i: u64 = 0
+    while i < la {
+        if a[i] != b[i] { return false }
+        i += 1
+    }
+    true
+}
+
+fn save_storage_file_empty() -> SaveStorageFile {
+    SaveStorageFile {
+        path: [0; 256],
+        data: Vec.new<u8>(),
+        read_only: false,
+    }
+}
+
+pub fn save_storage_new(free_bytes: u64) -> SaveStorage {
+    SaveStorage {
+        files: Vec.new<SaveStorageFile>(),
+        free_bytes: free_bytes,
+    }
+}
+
+pub fn save_storage_file_count(storage: SaveStorage) -> i32 {
+    storage.files.len().to_i32()
+}
+
+pub fn save_storage_find(storage: SaveStorage, path: [u8; 256]) -> i32 {
+    let i: u64 = 0
+    while i < storage.files.len() {
+        let file = storage.files[i]
+        if save_rt_path_equal(file.path, path) {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn save_storage_exists(storage: SaveStorage, path: [u8; 256])
+    -> bool {
+    save_storage_find(storage, path) >= 0
+}
+
+pub fn save_storage_read(storage: SaveStorage, path: [u8; 256],
+    mut out: [u8]) -> i32 {
+    let index = save_storage_find(storage, path)
+    if index < 0 { return -1 }
+    let file = storage.files[index.to_u64()]
+    let size = file.data.len()
+    if out.len() < size { return -1 }
+    let i: u64 = 0
+    while i < size {
+        out[i] = file.data[i]
+        i += 1
+    }
+    size.to_i32()
+}
+
+pub fn save_storage_read_length(storage: SaveStorage,
+    path: [u8; 256]) -> i32 {
+    let index = save_storage_find(storage, path)
+    if index < 0 { return -1 }
+    storage.files[index.to_u64()].data.len().to_i32()
+}
+
+pub fn save_storage_write(mut storage: SaveStorage, path: [u8; 256],
+    data: [u8], read_only: bool) -> bool {
+    let path_len = save_rt_c_length(path)
+    if path_len == 0 || path_len >= SAVE_RUNTIME_PATH_SIZE - 1 {
+        return false
+    }
+    let index = save_storage_find(storage, path)
+    let new_len = data.len()
+    if index >= 0 {
+        let mut_file = storage.files[index.to_u64()].clone()
+        if mut_file.read_only { return false }
+        let old_len = mut_file.data.len()
+        if new_len > old_len &&
+            new_len - old_len > storage.free_bytes {
+            return false
+        }
+        storage.free_bytes = storage.free_bytes + old_len - new_len
+        mut_file.data.clear()
+        let i: u64 = 0
+        while i < new_len {
+            mut_file.data.push(data[i])
+            i += 1
+        }
+        mut_file.read_only = read_only
+        storage.files[index.to_u64()] = mut_file
+        return true
+    }
+    if new_len > storage.free_bytes { return false }
+    let mut_file = save_storage_file_empty()
+    mut_file.path = path
+    mut_file.read_only = read_only
+    let i: u64 = 0
+    while i < new_len {
+        mut_file.data.push(data[i])
+        i += 1
+    }
+    storage.free_bytes -= new_len
+    storage.files.push(mut_file)
+    true
+}
+
+pub fn save_storage_delete(mut storage: SaveStorage,
+    path: [u8; 256]) -> bool {
+    let index = save_storage_find(storage, path)
+    if index < 0 { return false }
+    let i = index.to_u64()
+    let file = storage.files[i].clone()
+    if file.read_only { return false }
+    let freed = file.data.len()
+    let mut_cursor = i
+    while mut_cursor + 1 < storage.files.len() {
+        let next_file = storage.files[mut_cursor + 1].clone()
+        storage.files[mut_cursor] = next_file
+        mut_cursor += 1
+    }
+    let _ = try { storage.files.pop()? } catch { _ => return false }
+    storage.free_bytes += freed
+    true
+}
+
+pub fn save_storage_set_read_only(mut storage: SaveStorage,
+    path: [u8; 256], read_only: bool) -> bool {
+    let index = save_storage_find(storage, path)
+    if index < 0 { return false }
+    let i = index.to_u64()
+    let mut_file = storage.files[i].clone()
+    mut_file.read_only = read_only
+    storage.files[i] = mut_file
+    true
+}
+
+pub fn save_runtime_deterministic_signature(data: [u8]) -> [u8; 20] {
+    let out: [u8; 20] = [0; 20]
+    let mut_state = chupa.serialization.crc32_update(
+        chupa.serialization.crc32_begin(), data)
+    let i: u64 = 0
+    while i < 5 {
+        let mix = (0x9e3779b9u64 * (i + 1)) & 0xffffffffu64
+        let word = mut_state ^ mix.to_u32()
+        out[i * 4] = (word & 255).to_u8()
+        out[i * 4 + 1] = ((word >> 8) & 255).to_u8()
+        out[i * 4 + 2] = ((word >> 16) & 255).to_u8()
+        out[i * 4 + 3] = ((word >> 24) & 255).to_u8()
+        let next = (mut_state.to_u64() * 1664525u64 +
+            1013904223u64) & 0xffffffffu64
+        mut_state = next.to_u32()
+        i += 1
+    }
+    out
+}
+
+pub fn save_runtime_new(free_space: u64) -> SaveRuntime {
+    SaveRuntime {
+        storage: save_storage_new(free_space),
+        entries: Vec.new<SavedGameFileEntry>(),
+        commands: Vec.new<SaveRuntimeCommand>(),
+        generation: 1,
+        last_used: [-1; 3],
+    }
+}
+
+pub fn save_runtime_file_count(runtime: SaveRuntime) -> i32 {
+    runtime.storage.files.len().to_i32()
+}
+
+pub fn save_runtime_entry_count(runtime: SaveRuntime) -> i32 {
+    runtime.entries.len().to_i32()
+}
+
+pub fn save_runtime_command_count(runtime: SaveRuntime) -> i32 {
+    runtime.commands.len().to_i32()
+}
+
+pub fn save_runtime_generation(runtime: SaveRuntime) -> u32 {
+    runtime.generation
+}
+
+pub fn save_runtime_free_bytes(runtime: SaveRuntime) -> u64 {
+    runtime.storage.free_bytes
+}
+
+pub fn save_runtime_file_system_status(runtime: SaveRuntime) -> u32 {
+    saved_game_file_system_status(true, runtime.storage.free_bytes,
+        runtime.entries.len().to_u32())
+}
+
+pub fn save_runtime_entry(runtime: SaveRuntime, index: i32)
+    -> SavedGameFileEntry {
+    if index < 0 || index.to_u64() >= runtime.entries.len() {
+        return saved_game_file_entry_new()
+    }
+    runtime.entries[index.to_u64()]
+}
+
+fn save_runtime_push_command(mut runtime: SaveRuntime,
+    move command: SaveRuntimeCommand) {
+    runtime.commands.push(move command)
+}
+
+fn save_runtime_notify_change(mut runtime: SaveRuntime) {
+    runtime.generation += 1
+    save_runtime_push_command(mut runtime, move .EnumerationChanged {
+        generation: runtime.generation,
+    })
+}
+
+fn save_runtime_entry_path_for_index(runtime: SaveRuntime,
+    profile_index: i32, mut out: [u8; 256]) -> bool {
+    let file_type = saved_game_file_type(profile_index)
+    let file_index = saved_game_file_file_index(profile_index)
+    let i: u64 = 0
+    while i < runtime.entries.len() {
+        let entry = runtime.entries[i]
+        if entry.file_type.to_u32() == file_type &&
+            entry.index.to_u32() == file_index {
+            let j: u64 = 0
+            while j < SAVE_RUNTIME_PATH_SIZE {
+                out[j] = entry.path[j]
+                j += 1
+            }
+            return true
+        }
+        i += 1
+    }
+    false
+}
+
+fn save_runtime_profile_path(file_index: u32) -> [u8; 256] {
+    save_runtime_make_path("z:\\saved\\player_profiles\\profile_",
+        file_index, "\\blam.sav")
+}
+
+fn save_runtime_playlist_path(file_index: u32) -> [u8; 256] {
+    save_runtime_make_path("z:\\saved\\playlists\\playlist_",
+        file_index, "\\blam.lst")
+}
+
+fn save_runtime_entry_index_of(runtime: SaveRuntime,
+    profile_index: i32) -> i32 {
+    if profile_index == SAVED_GAME_FILE_INDEX_NONE { return -1 }
+    let file_type = saved_game_file_type(profile_index)
+    let file_index = saved_game_file_file_index(profile_index)
+    let i: u64 = 0
+    while i < runtime.entries.len() {
+        let entry = runtime.entries[i]
+        if entry.file_type.to_u32() == file_type &&
+            entry.index.to_u32() == file_index {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+fn save_runtime_next_file_index(runtime: SaveRuntime, file_type: u32)
+    -> u32 {
+    let mut_max: u32 = 0
+    let mut_any = false
+    let i: u64 = 0
+    while i < runtime.entries.len() {
+        let entry = runtime.entries[i]
+        if entry.file_type.to_u32() == file_type {
+            let n = entry.index.to_u32()
+            if !mut_any || n >= mut_max {
+                mut_max = n + 1
+                mut_any = true
+            }
+        }
+        i += 1
+    }
+    if mut_any { mut_max } else { 0 }
+}
+
+fn save_runtime_display_name_copy(source: [u16], mut target: [u16; 128]) {
+    let i: u64 = 0
+    while i < SAVE_RUNTIME_DISPLAY_NAME_CHARS {
+        target[i] = if i < source.len() { source[i] } else { 0 }
+        i += 1
+    }
+}
+
+pub fn save_runtime_create_entry(mut runtime: SaveRuntime,
+    file_type: u32, memory_unit: u32, display_name: [u16]) -> i32 {
+    if !saved_game_file_type_valid(file_type) { return -1 }
+    if save_runtime_file_system_status(runtime) !=
+        SAVED_GAME_FILE_SYSTEM_OK {
+        return -1
+    }
+    let file_index = save_runtime_next_file_index(runtime, file_type)
+    if file_index >= SAVE_RUNTIME_MAX_PROFILE_FILES { return -1 }
+    let packed = saved_game_file_build_index(file_type, memory_unit,
+        file_index, false, true)
+    let path = if file_type == SAVED_GAME_FILE_TYPE_PLAYER_PROFILE {
+        save_runtime_profile_path(file_index)
+    } else {
+        save_runtime_playlist_path(file_index)
+    }
+    let entry = saved_game_file_entry_new()
+    entry.path = path
+    save_runtime_display_name_copy(display_name, mut entry.display_name)
+    entry.file_type = file_type.to_i16()
+    entry.index = file_index.to_i16()
+    entry.read_only = 0
+    entry.valid = 1
+    runtime.entries.push(entry)
+    save_runtime_push_command(mut runtime, move .CreateFile {
+        path: path,
+        file_type: file_type.to_i32(),
+        profile_index: packed,
+    })
+    save_runtime_notify_change(mut runtime)
+    packed
+}
+
+pub fn save_runtime_enumerate(runtime: SaveRuntime, file_type: u32,
+    include_default_profiles: bool, mut out: [i32]) -> i32 {
+    let mut_count: i32 = 0
+    let i: u64 = 0
+    while i < runtime.entries.len() && mut_count.to_u64() < out.len() {
+        let entry = runtime.entries[i]
+        if entry.file_type.to_u32() == file_type &&
+            (include_default_profiles || entry.read_only == 0) {
+            out[mut_count.to_u64()] = saved_game_file_build_index(
+                file_type, 0, entry.index.to_u32(),
+                entry.read_only != 0, entry.valid != 0)
+            mut_count += 1
+        }
+        i += 1
+    }
+    mut_count
+}
+
+pub fn save_runtime_delete_entry(mut runtime: SaveRuntime,
+    profile_index: i32) -> bool {
+    let entry_index = save_runtime_entry_index_of(runtime, profile_index)
+    if entry_index < 0 { return false }
+    let idx = entry_index.to_u64()
+    let entry = runtime.entries[idx]
+    if entry.read_only != 0 { return false }
+    let path = entry.path
+    let _ = save_storage_delete(mut runtime.storage, path)
+    // The backup file, if any, leaves with the save-game directory.
+    let backup: [u8; 256] = [0; 256]
+    if saved_game_file_backup_path(path, mut backup) {
+        let _ = save_storage_delete(mut runtime.storage, backup)
+    }
+    save_runtime_push_command(mut runtime, move .DeleteFile {
+        path: path,
+        profile_index: profile_index,
+    })
+    let removed_n = entry.index.to_u32()
+    let mut_cursor = idx
+    while mut_cursor + 1 < runtime.entries.len() {
+        runtime.entries[mut_cursor] = runtime.entries[mut_cursor + 1]
+        mut_cursor += 1
+    }
+    let _ = try { runtime.entries.pop()? } catch { _ => return false }
+    // Indices after the removed entry shift down within the same type.
+    let i: u64 = 0
+    while i < runtime.entries.len() {
+        let mut_entry = runtime.entries[i]
+        if mut_entry.file_type.to_u32() == saved_game_file_type(
+            profile_index) && mut_entry.index.to_u32() > removed_n {
+            mut_entry.index = (mut_entry.index.to_u32() - 1).to_i16()
+            runtime.entries[i] = mut_entry
+        }
+        i += 1
+    }
+    // Shift or forget remembered last-used profile indices after removal.
+    let slot: u64 = 0
+    while slot < SAVE_RUNTIME_LAST_USED_COUNT {
+        let previous = runtime.last_used[slot]
+        if previous != SAVED_GAME_FILE_INDEX_NONE {
+            let updated = saved_game_file_index_after_removal(previous,
+                profile_index)
+            let last_path = save_runtime_last_used_path(slot.to_i32())
+            let _ = save_runtime_store_last_used(mut runtime, last_path,
+                updated)
+        }
+        slot += 1
+    }
+    save_runtime_notify_change(mut runtime)
+    true
+}
+
+pub fn save_runtime_write_player_profile(mut runtime: SaveRuntime,
+    profile_index: i32, profile: PlayerProfile) -> bool {
+    let path: [u8; 256] = [0; 256]
+    if !save_runtime_entry_path_for_index(runtime, profile_index,
+        mut path) {
+        return false
+    }
+    let block: [u8; 512] = [0; 512]
+    if !player_profile_encode(profile, mut block) { return false }
+    let signature = save_runtime_deterministic_signature(block[0..48])
+    if !player_profile_block_encode(profile, signature, mut block) {
+        return false
+    }
+    // Keep the previous block as blam.sav.bak before replacing it.
+    if save_storage_exists(runtime.storage, path) {
+        let backup: [u8; 256] = [0; 256]
+        if saved_game_file_backup_path(path, mut backup) {
+            let old: [u8; 512] = [0; 512]
+            let length = save_storage_read(runtime.storage, path,
+                mut old)
+            if length > 0 {
+                let _ = save_storage_write(mut runtime.storage, backup,
+                    old[0..length.to_u64()], false)
+            }
+        }
+    }
+    if !save_storage_write(mut runtime.storage, path, block[0..512],
+        false) {
+        return false
+    }
+    save_runtime_push_command(mut runtime, move .WriteFile {
+        path: path,
+        bytes: 512,
+        profile_index: profile_index,
+    })
+    save_runtime_notify_change(mut runtime)
+    true
+}
+
+pub fn save_runtime_read_player_profile(runtime: SaveRuntime,
+    profile_index: i32, mut out: [PlayerProfile]) -> bool {
+    let path: [u8; 256] = [0; 256]
+    if !save_runtime_entry_path_for_index(runtime, profile_index,
+        mut path) {
+        return false
+    }
+    let block: [u8; 512] = [0; 512]
+    let length = save_storage_read(runtime.storage, path, mut block)
+    if length < 512 { return false }
+    let signature = save_runtime_deterministic_signature(block[0..48])
+    player_profile_decode(block, signature, mut out)
+}
+
+pub fn save_runtime_create_profile(mut runtime: SaveRuntime,
+    display_name: [u16], profile_name: [u16], unlock_all_levels: bool)
+    -> i32 {
+    let index = save_runtime_create_entry(mut runtime,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, 0, display_name)
+    if index == SAVED_GAME_FILE_INDEX_NONE { return -1 }
+    let profile = player_profile_new_named(profile_name,
+        unlock_all_levels)
+    if !save_runtime_write_player_profile(mut runtime, index, profile) {
+        let _ = save_runtime_delete_entry(mut runtime, index)
+        return -1
+    }
+    index
+}
+
+fn save_runtime_playlist_block(variant: PlaylistGameVariant,
+    options: PlaylistGameVariantOptions, modes: [u8],
+    mut block: [u8; 512]) -> bool {
+    let variant_block: [u8; 512] = [0; 512]
+    if !playlist_profile_variant_encode(variant,
+        mut variant_block) {
+        return false
+    }
+    let variant_signature = save_runtime_deterministic_signature(
+        variant_block[0..104])
+    let options_block: [u8; 512] = [0; 512]
+    let options_written = playlist_profile_options_to_block(options,
+        modes, mut options_block)
+    if !options_written.valid { return false }
+    let options_end = if options_written.signature_offset >
+        PLAYLIST_PROFILE_OPTIONS_OFFSET {
+        options_written.signature_offset
+    } else {
+        PLAYLIST_PROFILE_OPTIONS_OFFSET
+    }
+    let options_signature = save_runtime_deterministic_signature(
+        options_block[PLAYLIST_PROFILE_OPTIONS_OFFSET..options_end])
+    playlist_profile_block_encode(variant, variant_signature, options,
+        modes, options_signature, mut block)
+}
+
+pub fn save_runtime_write_playlist(mut runtime: SaveRuntime,
+    profile_index: i32, variant: PlaylistGameVariant,
+    options: PlaylistGameVariantOptions, modes: [u8]) -> bool {
+    let path: [u8; 256] = [0; 256]
+    if !save_runtime_entry_path_for_index(runtime, profile_index,
+        mut path) {
+        return false
+    }
+    let block: [u8; 512] = [0; 512]
+    if !save_runtime_playlist_block(variant, options, modes, mut block) {
+        return false
+    }
+    if !save_storage_write(mut runtime.storage, path, block[0..512],
+        false) {
+        return false
+    }
+    save_runtime_push_command(mut runtime, move .WriteFile {
+        path: path,
+        bytes: 512,
+        profile_index: profile_index,
+    })
+    save_runtime_notify_change(mut runtime)
+    true
+}
+
+pub fn save_runtime_create_playlist(mut runtime: SaveRuntime,
+    display_name: [u16], variant: PlaylistGameVariant,
+    options: PlaylistGameVariantOptions, modes: [u8]) -> i32 {
+    let index = save_runtime_create_entry(mut runtime,
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, display_name)
+    if index == SAVED_GAME_FILE_INDEX_NONE { return -1 }
+    if !save_runtime_write_playlist(mut runtime, index, variant,
+        options, modes) {
+        let _ = save_runtime_delete_entry(mut runtime, index)
+        return -1
+    }
+    index
+}
+
+pub fn save_runtime_read_playlist(runtime: SaveRuntime,
+    profile_index: i32, mut out_variant: [PlaylistGameVariant],
+    mut out_options: [PlaylistGameVariantOptions],
+    mut out_modes: [u8]) -> bool {
+    let path: [u8; 256] = [0; 256]
+    if !save_runtime_entry_path_for_index(runtime, profile_index,
+        mut path) {
+        return false
+    }
+    let block: [u8; 512] = [0; 512]
+    let length = save_storage_read(runtime.storage, path, mut block)
+    if length < 512 { return false }
+    let variant_sig = save_runtime_deterministic_signature(block[0..104])
+    let variant_result = playlist_profile_variant_decode(block,
+        variant_sig)
+    if !variant_result.valid { return false }
+    let payload_size = save_rt_u16(block, 262).to_u64()
+    let signature_at = PLAYLIST_PROFILE_OPTIONS_OFFSET +
+        PLAYLIST_PROFILE_OPTIONS_HEADER_BYTES + payload_size
+    if signature_at > 512 || signature_at < PLAYLIST_PROFILE_OPTIONS_OFFSET {
+        return false
+    }
+    let options_sig = save_runtime_deterministic_signature(
+        block[PLAYLIST_PROFILE_OPTIONS_OFFSET..signature_at])
+    let options_result = playlist_profile_options_from_block(block,
+        options_sig)
+    if !options_result.valid { return false }
+    if out_variant.len() > 0 {
+        out_variant[0] = variant_result.variant
+    }
+    if out_options.len() > 0 {
+        out_options[0] = options_result.options
+    }
+    let mut_i: u64 = 0
+    while mut_i < 16 && mut_i < out_modes.len() {
+        out_modes[mut_i] = options_result.modes[mut_i]
+        mut_i += 1
+    }
+    true
+}
+
+fn save_runtime_last_used_path(slot: i32) -> str {
+    if slot == 0 { "z:\\lastprof.txt" }
+    else if slot == 1 { "z:\\lastmpvr.txt" }
+    else { "z:\\lastmpmp.txt" }
+}
+
+pub fn save_runtime_store_last_used(mut runtime: SaveRuntime,
+    path: str, profile_index: i32) -> bool {
+    let slot = saved_game_file_last_used_index(path)
+    if slot < 0 { return false }
+    if !saved_game_file_last_used_store_valid(path.len() > 0) {
+        return false
+    }
+    let path_bytes = save_runtime_path_from_str(path)
+    let text: [u8; 256] = [0; 256]
+    let mut_len: u64 = 0
+    if profile_index < 0 {
+        text[0] = 45 // '-'
+        let magnitude = (profile_index.to_i64() * -1i64).to_u32()
+        mut_len = 1 + save_path_append_digits(mut text, 1, magnitude)
+    } else {
+        mut_len = save_path_append_digits(mut text, 0,
+            profile_index.to_u32())
+    }
+    if !save_storage_write(mut runtime.storage, path_bytes,
+        text[0..mut_len], profile_index >= 0) {
+        return false
+    }
+    runtime.last_used[slot.to_u64()] = profile_index
+    save_runtime_push_command(mut runtime, move .WriteFile {
+        path: path_bytes,
+        bytes: mut_len.to_u32(),
+        profile_index: profile_index,
+    })
+    true
+}
+
+fn save_rt_parse_i32(text: [u8]) -> i32 {
+    let length = save_rt_c_length(text)
+    if length == 0 { return -1 }
+    let mut_negative = false
+    let mut_pos: u64 = 0
+    if text[0] == 45 {
+        mut_negative = true
+        mut_pos = 1
+        if length == 1 { return -1 }
+    }
+    let mut_value: i64 = 0
+    while mut_pos < length {
+        let digit = text[mut_pos].to_i32() - 48
+        if digit < 0 || digit > 9 { return -1 }
+        mut_value = mut_value * 10 + digit.to_i64()
+        mut_pos += 1
+    }
+    let signed = if mut_negative { -mut_value } else { mut_value }
+    signed.to_i32()
+}
+
+pub fn save_runtime_retrieve_last_used(mut runtime: SaveRuntime,
+    path: str) -> i32 {
+    let slot = saved_game_file_last_used_index(path)
+    if slot < 0 { return -1 }
+    if runtime.last_used[slot.to_u64()] != SAVED_GAME_FILE_INDEX_NONE {
+        return runtime.last_used[slot.to_u64()]
+    }
+    let path_bytes = save_runtime_path_from_str(path)
+    let text: [u8; 256] = [0; 256]
+    let length = save_storage_read(runtime.storage, path_bytes,
+        mut text)
+    if length <= 0 { return -1 }
+    let value = save_rt_parse_i32(text[0..length.to_u64()])
+    if value != SAVED_GAME_FILE_INDEX_NONE {
+        runtime.last_used[slot.to_u64()] = value
+    }
+    value
+}
+
+pub fn save_runtime_write_game_state(mut runtime: SaveRuntime,
+    path: [u8; 256], header: GameStateHeader, payload: [u8])
+    -> bool {
+    let header_wire: [u8; 332] = [0; 332]
+    if !game_state_header_encode(header, mut header_wire) {
+        return false
+    }
+    let image: Vec<u8> = Vec.new<u8>()
+    let i: u64 = 0
+    while i < 332 {
+        image.push(header_wire[i])
+        i += 1
+    }
+    let j: u64 = 0
+    while j < payload.len() {
+        image.push(payload[j])
+        j += 1
+    }
+    // The whole-image CRC is stored in the header checksum field with its
+    // own four bytes treated as zero (game_state_xbox_image_checksum).
+    let _ = game_state_xbox_write_checksum(mut image.view_of_mut(), 328)
+    let image_bytes = image.view_of()
+    if !save_storage_write(mut runtime.storage, path, image_bytes,
+        false) {
+        return false
+    }
+    save_runtime_push_command(mut runtime, move .WriteFile {
+        path: path,
+        bytes: image.len().to_u32(),
+        profile_index: -1,
+    })
+    true
+}
+
+pub fn save_runtime_validate_game_state_image(image: [u8],
+    expectation: GameStateHeaderExpectation, current_difficulty: i16,
+    mut out_header: [GameStateHeader]) -> bool {
+    if image.len() < 332 { return false }
+    let header_result = game_state_header_decode(image[0..332],
+        mut out_header)
+    if !header_result { return false }
+    let checksum = game_state_xbox_image_checksum(image, 328)
+    if !checksum.valid || checksum.stored == 0 ||
+        checksum.stored != checksum.computed {
+        return false
+    }
+    let header = out_header[0]
+    game_state_xbox_saved_game_takeable(header, expectation,
+        checksum.computed, current_difficulty)
+}
+
+pub fn save_runtime_read_game_state(runtime: SaveRuntime,
+    path: [u8; 256], expectation: GameStateHeaderExpectation,
+    current_difficulty: i16, mut out_header: [GameStateHeader],
+    mut out_payload: Vec<u8>) -> bool {
+    let index = save_storage_find(runtime.storage, path)
+    if index < 0 { return false }
+    let file = runtime.storage.files[index.to_u64()]
+    let image = file.data.view_of()
+    if !save_runtime_validate_game_state_image(image, expectation,
+        current_difficulty, mut out_header) {
+        return false
+    }
+    out_payload.clear()
+    let i: u64 = 332
+    while i < image.len() {
+        out_payload.push(image[i])
+        i += 1
+    }
+    true
+}
+
+pub fn save_runtime_read_file(runtime: SaveRuntime, path: [u8; 256],
+    mut out: [u8]) -> i32 {
+    save_storage_read(runtime.storage, path, mut out)
+}
+
+pub fn save_runtime_write_file(mut runtime: SaveRuntime,
+    path: [u8; 256], data: [u8], read_only: bool) -> bool {
+    if !save_storage_write(mut runtime.storage, path, data, read_only) {
+        return false
+    }
+    save_runtime_push_command(mut runtime, move .WriteFile {
+        path: path,
+        bytes: data.len().to_u32(),
+        profile_index: -1,
+    })
+    true
+}
+
+fn sx_name(value: u16, length: u64, mut out: [u16]) {
+    let i: u64 = 0
+    while i < length && i < out.len() {
+        out[i] = value + i.to_u16()
+        i += 1
+    }
+    while i < out.len() {
+        out[i] = 0
+        i += 1
+    }
+}
+
+test "save runtime profiles storage backup enumeration and last used" {
+    let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    assert save_runtime_entry_count(runtime) == 0
+    assert save_runtime_file_system_status(runtime) ==
+        SAVED_GAME_FILE_SYSTEM_OK
+    let display: [u16; 12] = [68, 105, 115, 112, 108, 97, 121, 0,
+        0, 0, 0, 0]
+    let name: [u16; 12] = [65, 108, 105, 99, 101, 0, 0, 0,
+        0, 0, 0, 0]
+    let index = save_runtime_create_profile(mut runtime, display, name,
+        true)
+    assert index != SAVED_GAME_FILE_INDEX_NONE &&
+        saved_game_file_is_valid(index)
+    assert saved_game_file_type(index) ==
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE
+    assert save_runtime_entry_count(runtime) == 1
+    assert save_runtime_file_count(runtime) == 1
+    let loaded: [PlayerProfile; 1] = [player_profile_new()]
+    assert save_runtime_read_player_profile(runtime, index,
+        mut loaded)
+    assert loaded[0].player_name[0] == 65 &&
+        loaded[0].player_name[4] == 101
+    assert loaded[0].single_player_map_flags[9] == 15
+    assert loaded[0].controller_settings.look_sensitivity ==
+        PLAYER_PROFILE_DEFAULT_LOOK_SENSITIVITY
+    // Modify and save again; the old block is kept as a backup file.
+    loaded[0].primary_color_index = 6
+    loaded[0].single_player_map_flags[2] = 0
+    let _ = player_profile_save_level_completed(mut loaded[0], 2,
+        2)
+    assert save_runtime_write_player_profile(mut runtime, index,
+        loaded[0])
+    assert save_runtime_file_count(runtime) == 2
+    let loaded2: [PlayerProfile; 1] = [player_profile_new()]
+    assert save_runtime_read_player_profile(runtime, index,
+        mut loaded2)
+    assert loaded2[0].primary_color_index == 6
+    assert loaded2[0].single_player_map_flags[2] == 4
+    // Backup contains the original block.
+    let backup: [u8; 256] = [0; 256]
+    let path: [u8; 256] = save_runtime_path_from_str(
+        "z:\\saved\\player_profiles\\profile_0\\blam.sav")
+    assert saved_game_file_backup_path(path, mut backup)
+    let backup_block: [u8; 512] = [0; 512]
+    let backup_len = save_runtime_read_file(runtime, backup,
+        mut backup_block)
+    assert backup_len == 512
+    let backup_profile: [PlayerProfile; 1] = [player_profile_new()]
+    let backup_sig = save_runtime_deterministic_signature(
+        backup_block[0..48])
+    assert player_profile_decode(backup_block, backup_sig,
+        mut backup_profile)
+    assert backup_profile[0].primary_color_index ==
+        PLAYER_PROFILE_PRIMARY_COLOR_NONE
+
+    // Second profile, enumeration, last-used storage and deletion.
+    let index2 = save_runtime_create_profile(mut runtime, display,
+        display, false)
+    assert index2 != SAVED_GAME_FILE_INDEX_NONE && index2 != index
+    let list: [i32; 4] = [0; 4]
+    let count = save_runtime_enumerate(runtime,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, false, mut list)
+    assert count == 2 && list[0] == index && list[1] == index2
+    assert save_runtime_store_last_used(mut runtime,
+        "z:\\lastprof.txt", index2)
+    assert save_runtime_retrieve_last_used(mut runtime,
+        "z:\\lastprof.txt") == index2
+    assert !save_runtime_store_last_used(mut runtime,
+        "z:\\unknown.txt", index2)
+    assert save_runtime_retrieve_last_used(mut runtime,
+        "z:\\unknown.txt") == -1
+    let generation = save_runtime_generation(runtime)
+    assert save_runtime_delete_entry(mut runtime, index)
+    assert save_runtime_generation(runtime) > generation
+    assert save_runtime_entry_count(runtime) == 1
+    let remaining = save_runtime_enumerate(runtime,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, false, mut list)
+    assert remaining == 1
+    // The second profile shifted down and still loads.
+    let shifted = list[0]
+    assert save_runtime_entry_count(runtime) == 1
+    let loaded_after: [PlayerProfile; 1] = [player_profile_new()]
+    assert save_runtime_read_player_profile(runtime, shifted,
+        mut loaded_after)
+    assert loaded_after[0].player_name[0] == 68
+    assert save_runtime_retrieve_last_used(mut runtime,
+        "z:\\lastprof.txt") == shifted
+    // File-system capacity gate and read-only storage policy.
+    let tiny = save_runtime_new(1024)
+    assert save_runtime_create_entry(mut tiny,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, 0, display) == -1
+    let storage = save_storage_new(1024)
+    let p = save_runtime_path_from_str("z:\\test.bin")
+    let data: [u8; 4] = [1, 2, 3, 4]
+    assert save_storage_write(mut storage, p, data, true)
+    assert save_storage_find(storage, p) == 0
+    assert !save_storage_write(mut storage, p, data, false)
+    assert !save_storage_delete(mut storage, p)
+    assert save_storage_read_length(storage, p) == 4
+    let out: [u8; 4] = [0; 4]
+    assert save_storage_read(storage, p, mut out) == 4 &&
+        out[0] == 1 && out[3] == 4
+    assert save_storage_set_read_only(mut storage, p, false)
+    assert save_storage_delete(mut storage, p)
+    assert save_storage_file_count(storage) == 0
+    assert save_storage_write(mut storage, p, data, false)
+}
+
+test "save runtime playlist roundtrip and options decoding" {
+    let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    let display: [u16; 12] = [83, 108, 97, 121, 101, 114, 0, 0,
+        0, 0, 0, 0]
+    let variant = playlist_profile_default_slayer_variant(false)
+    let variant_name: [u16; 12] = [84, 101, 115, 116, 0, 0, 0, 0,
+        0, 0, 0, 0]
+    playlist_profile_set_variant_name(mut variant, variant_name)
+    let options = playlist_profile_options_default(variant, true,
+        false)
+    let modes = playlist_profile_default_modes()
+    modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_RESPAWN] = 5
+    let index = save_runtime_create_playlist(mut runtime, display,
+        variant, options, modes)
+    assert index != SAVED_GAME_FILE_INDEX_NONE &&
+        saved_game_file_is_valid(index)
+    assert saved_game_file_type(index) ==
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT
+    let out_variant: [PlaylistGameVariant; 1] =
+        [playlist_profile_variant_empty()]
+    let out_options: [PlaylistGameVariantOptions; 1] =
+        [playlist_profile_options_empty()]
+    let out_modes: [u8; 16] = [0; 16]
+    assert save_runtime_read_playlist(runtime, index, mut out_variant,
+        mut out_options, mut out_modes)
+    assert out_variant[0].human_readable_game_description[0] == 84 &&
+        out_variant[0].universal_variant.score_to_win == 15 &&
+        out_variant[0].human_readable_game_description[4] == 0
+    assert out_options[0].friendly_fire ==
+        PLAYLIST_PROFILE_FRIENDLY_FIRE_ON &&
+        out_options[0].primary_weapon ==
+            PLAYLIST_PROFILE_LOADOUT_WEAPON_ASSAULT_RIFLE
+    assert out_modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_RESPAWN] == 5
+    // Wrong path/index fails cleanly.
+    assert !save_runtime_read_playlist(runtime, 99, mut out_variant,
+        mut out_options, mut out_modes)
+    assert save_runtime_delete_entry(mut runtime, index)
+    assert save_runtime_entry_count(runtime) == 0
+    // Playlist blocks are 512 bytes and deterministic signatures depend on
+    // the data bytes.
+    let first: [u8; 4] = [1, 2, 3, 4]
+    let second: [u8; 4] = [1, 2, 3, 5]
+    let sig1 = save_runtime_deterministic_signature(first)
+    let sig2 = save_runtime_deterministic_signature(second)
+    let mut_diff = false
+    let i: u64 = 0
+    while i < 20 {
+        if sig1[i] != sig2[i] { mut_diff = true }
+        i += 1
+    }
+    assert mut_diff
+}
+
+test "save runtime game state image roundtrip and checksum rejection" {
+    let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    let header = game_state_header_initialize(b"bloodgulch",
+        b"01.01.14.2342", 1, 2, 0x12345678u32, 0x9abcdef0u32,
+        0x7ff0000012345678u64)
+    let payload: [u8; 8] = [10, 20, 30, 40, 50, 60, 70, 80]
+    let path = save_runtime_path_from_str(
+        "z:\\saved\\player_profiles\\profile_0\\savegame.bin")
+    assert save_runtime_write_game_state(mut runtime, path, header,
+        payload)
+    let expect = game_state_header_expectation(b"bloodgulch",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 1,
+        0x12345678u32)
+    let out_header: [GameStateHeader; 1] = [game_state_header_new()]
+    let out_payload = Vec.new<u8>()
+    assert save_runtime_read_game_state(runtime, path, expect, 2,
+        mut out_header, mut out_payload)
+    assert out_header[0].map_name[0] == 98 &&
+        out_header[0].map_name[1] == 108 &&
+        out_header[0].map_name[8] == 99 &&
+        out_header[0].map_name[9] == 104 &&
+        out_header[0].map_name[10] == 0
+    assert out_header[0].checksum != 0
+    assert out_payload.len() == 8 && out_payload[0] == 10 &&
+        out_payload[7] == 80
+    // Difficulty/map expectation mismatches refuse the image.
+    assert !save_runtime_read_game_state(runtime, path, expect, 1,
+        mut out_header, mut out_payload)
+    let wrong_map = game_state_header_expectation(b"c10",
+        b"01.01.14.2342", false, 0x9abcdef0u32, 1, 0x12345678u32)
+    assert !save_runtime_read_game_state(runtime, path, wrong_map, 2,
+        mut out_header, mut out_payload)
+    assert !save_runtime_read_game_state(runtime,
+        save_runtime_path_from_str("z:\\missing.bin"), expect, 2,
+        mut out_header, mut out_payload)
+    // Tampering with a payload byte invalidates the whole-image checksum.
+    let buffer: [u8; 1024] = [0; 1024]
+    let length = save_runtime_read_file(runtime, path, mut buffer)
+    assert length == 332 + 8
+    let tampered = buffer
+    tampered[335] = tampered[335] ^ 1
+    let tampered_header: [GameStateHeader; 1] =
+        [game_state_header_new()]
+    assert !save_runtime_validate_game_state_image(
+        tampered[0..length.to_u64()], expect, 2, mut tampered_header)
+    // Pure validation accepts the untouched buffer.
+    assert save_runtime_validate_game_state_image(
+        buffer[0..length.to_u64()], expect, 2, mut tampered_header)
+    assert save_runtime_command_count(runtime) >= 1
+    assert save_runtime_read_file(runtime,
+        save_runtime_path_from_str("z:\\nope.bin"), mut buffer) == -1
+}
+
+test "save runtime path helpers commands and validation limits" {
+    let path = save_runtime_make_path("a/", 12, "/b")
+    assert save_rt_c_length(path) == 6
+    assert path[0] == 97 && path[2] == 49 && path[3] == 50 &&
+        path[4] == 47 && path[5] == 98
+    let zero = save_runtime_make_path("x", 0, "y")
+    assert zero[0] == 120 && zero[1] == 48 && zero[2] == 121
+    let long_sig = save_runtime_deterministic_signature([])
+    assert long_sig.len() == 20
+    let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    let name: [u16; 12] = [65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert save_runtime_create_entry(mut runtime, 99, 0, name) == -1
+    // Read-only mapfile entries are hidden unless defaults are requested.
+    let entry = saved_game_file_entry_new()
+    entry.path = save_runtime_path_from_str("z:\\saved\\builtin\\blam.sav")
+    entry.file_type = SAVED_GAME_FILE_TYPE_PLAYER_PROFILE.to_i16()
+    entry.index = 0
+    entry.read_only = 1
+    entry.valid = 1
+    runtime.entries.push(entry)
+    let out: [i32; 4] = [0; 4]
+    assert save_runtime_enumerate(runtime,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, false, mut out) == 0
+    assert save_runtime_enumerate(runtime,
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, true, mut out) == 1
+    // Read-only entry cannot be deleted.
+    assert !save_runtime_delete_entry(mut runtime, out[0])
+    assert save_runtime_command_count(runtime) >= 0
+    let fresh = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    assert fresh.last_used[0] == -1
+}

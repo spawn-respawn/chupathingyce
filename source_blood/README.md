@@ -52,6 +52,38 @@ runtime is available to the native playback path and differential tests;
 legacy C callers can continue using the adapter while remaining host device
 and object callbacks are migrated.
 
+### Scenario instantiation, multi-BSP streaming, HS, cutscenes and saves
+
+`scenario/scenario_runtime.blood` parses the Xbox scenario root (placements
+and palettes, player starts, trigger volumes, sky references and structure
+BSP references) and emits explicit instantiation commands for object spawns,
+player starts, trigger volumes, skies and BSP loads. Its multi-BSP stream
+manager tracks queued/loaded/active generations, activates the focus BSP,
+unloads the previous active BSP when no longer required, and evicts by LRU
+under the active-set and byte budgets while protecting required BSPs.
+
+`hs/hs_execution.blood` adds a bytecode HS execution VM over expression
+trees: typed globals, casts, arithmetic/comparison/logical forms, `if`/`cond`/
+`set`, script calls with return frames, `sleep`/`sleep_until`/`wake`, dormant
+threads, tick scheduling, `inspect`/`debug_string` host commands and thread
+lifecycle. Host object/world/console effects remain command records.
+
+`cutscene/cutscene_runtime.blood` drives cinematic playback over scenario
+definitions: keyframe camera interpolation and cuts, one-shot timeline events
+(dialogue, titles, recorded animations, music/sounds), queued chapter-title
+timing, letterbox fade, skip-button hold accumulation with checkpoint/save
+gating and start/stop/abort command emission.
+
+`saved games/save_runtime.blood` provides the persistent runtime over the
+saved-game policies: mapfile entry lifecycle and generation tracking, virtual
+storage plus host file command records, profile create/save/load/delete/
+enumerate with backup and signatures, last-used profile storage, playlist
+variant/options save/load, and whole-image game-state checkpoints with header
+expectation and CRC verification.
+
+Run `blood test source_blood/scenario source_blood/hs source_blood/cutscene
+"source_blood/saved games" --engine vm` for these inline runtime tests.
+
 Migrated:
 
 - `state_clock.blood` — 32-byte CLK1 simulation clock checkpoint validation,

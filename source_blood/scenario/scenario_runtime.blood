@@ -1,0 +1,1379 @@
+namespace chupa.halo
+
+// Full scenario instantiation and multi-BSP streaming runtime over the
+// retail Xbox tag cache and raw map bytes. The runtime resolves the scenario
+// root, parses object placements/palettes, player starts, trigger volumes,
+// sky references and structure BSP references, and emits explicit host
+// commands for spawning objects, loading/activating/unloading structure
+// BSPs, placing player starts and enabling trigger volumes.
+//
+// Host/renderer/physics/object-map operations stay explicit command records;
+// this module owns validation, BSP residency/LRU state, generation tracking
+// and object-on-BSP placement policy.
+
+pub const SCENARIO_RUNTIME_MAX_BSPS: u64 = 64
+pub const SCENARIO_RUNTIME_MAX_ACTIVE_BSPS: u32 = 16
+pub const SCENARIO_RUNTIME_MAX_OBJECTS: u64 = 4096
+pub const SCENARIO_RUNTIME_MAX_PLAYERS: u64 = 256
+pub const SCENARIO_RUNTIME_MAX_TRIGGERS: u64 = 256
+pub const SCENARIO_RUNTIME_MAX_SKY_REFS: u64 = 64
+pub const SCENARIO_RUNTIME_ROOT_BYTES: u64 = 1456
+pub const SCENARIO_RUNTIME_INVALID_OFFSET: u64 = 0xffffffffffffffff
+
+// BSP residency states.
+pub const SCENARIO_RUNTIME_BSP_UNLOADED: i32 = 0
+pub const SCENARIO_RUNTIME_BSP_QUEUED: i32 = 1
+pub const SCENARIO_RUNTIME_BSP_LOADED: i32 = 2
+pub const SCENARIO_RUNTIME_BSP_ACTIVE: i32 = 3
+pub const SCENARIO_RUNTIME_BSP_FAILED: i32 = 4
+
+// Scenario root block offsets (Xbox 1456-byte scenario definition).
+pub const SCENARIO_RUNTIME_OFF_SKY_REFERENCES: u64 = 48
+pub const SCENARIO_RUNTIME_OFF_TYPE: u64 = 60
+pub const SCENARIO_RUNTIME_OFF_FLAGS: u64 = 62
+pub const SCENARIO_RUNTIME_OFF_LOCAL_NORTH: u64 = 76
+pub const SCENARIO_RUNTIME_OFF_OBJECT_NAMES: u64 = 516
+pub const SCENARIO_RUNTIME_OFF_SCENERY: u64 = 528
+pub const SCENARIO_RUNTIME_OFF_BIPEDS: u64 = 552
+pub const SCENARIO_RUNTIME_OFF_VEHICLES: u64 = 576
+pub const SCENARIO_RUNTIME_OFF_EQUIPMENT: u64 = 600
+pub const SCENARIO_RUNTIME_OFF_WEAPONS: u64 = 624
+pub const SCENARIO_RUNTIME_OFF_MACHINES: u64 = 660
+pub const SCENARIO_RUNTIME_OFF_CONTROLS: u64 = 684
+pub const SCENARIO_RUNTIME_OFF_LIGHT_FIXTURES: u64 = 708
+pub const SCENARIO_RUNTIME_OFF_SOUND_SCENERY: u64 = 732
+pub const SCENARIO_RUNTIME_OFF_PLAYERS: u64 = 852
+pub const SCENARIO_RUNTIME_OFF_TRIGGER_VOLUMES: u64 = 864
+pub const SCENARIO_RUNTIME_OFF_STRUCTURE_BSPS: u64 = 1444
+pub const SCENARIO_RUNTIME_BSP_REF_BYTES: u64 = 32
+pub const SCENARIO_RUNTIME_PLAYER_START_BYTES: u64 = 52
+pub const SCENARIO_RUNTIME_TRIGGER_VOLUME_BYTES: u64 = 96
+pub const SCENARIO_RUNTIME_OBJECT_PALETTE_BYTES: u64 = 48
+
+@repr(C) @derive(Copy)
+pub struct ScenarioRuntimeBspRef {
+    tag_index: i32,
+    file_offset: u32,
+    file_size: u32,
+    base_address: u64,
+    state: i32,
+    active: bool,
+    last_used_tick: i32,
+    generation: u32,
+    load_attempts: u32,
+    loaded_bytes: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioRuntimePlayerStart {
+    position: CameraPoint3,
+    facing: f32,
+    team_index: i16,
+    bsp_reference_index: i16,
+    game_types: [i16; 4],
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioRuntimePlacement {
+    object_type: i16,
+    palette_index: i16,
+    name_index: i16,
+    variant: i16,
+    placement_flags: u16,
+    position: CameraPoint3,
+    rotation: CameraEuler3,
+    on_bsp_flags: u16,
+    definition_tag_index: u32,
+    rounds_total: i16,
+    rounds_loaded: i16,
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioRuntimeTrigger {
+    trigger_type: i16,
+    bounds: ScenarioBounds,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    extents: CameraVector3,
+}
+
+pub struct ScenarioRuntimeDefinition {
+    root_offset: u64,
+    scenario_type: i16,
+    flags: u16,
+    local_north: f32,
+    object_names_count: i32,
+    sky_references: Vec<i32>,
+    placements: Vec<ScenarioRuntimePlacement>,
+    player_starts: Vec<ScenarioRuntimePlayerStart>,
+    trigger_volumes: Vec<ScenarioRuntimeTrigger>,
+    bsp_references: Vec<ScenarioRuntimeBspRef>,
+    parsed: bool,
+}
+
+pub enum ScenarioRuntimeCommand {
+    LoadBsp {
+        reference_index: i32,
+        file_offset: u32,
+        file_size: u32,
+        tag_index: i32,
+    },
+    UnloadBsp {
+        reference_index: i32,
+        generation: u32,
+    },
+    ActivateBsp {
+        reference_index: i32,
+        generation: u32,
+    },
+    SpawnObject {
+        placement_index: i32,
+        object_type: i16,
+        palette_index: i16,
+        definition_tag_index: u32,
+        name_index: i16,
+        variant: i16,
+        placement_flags: u16,
+        on_bsp_flags: u16,
+        position: CameraPoint3,
+        rotation: CameraEuler3,
+    },
+    PlacePlayerStart {
+        start_index: i32,
+        bsp_reference_index: i16,
+        team_index: i16,
+        position: CameraPoint3,
+        facing: f32,
+    },
+    EnableTriggerVolume {
+        trigger_index: i32,
+        trigger_type: i16,
+        position: CameraPoint3,
+        extents: CameraVector3,
+    },
+    SetSky {
+        sky_reference_index: i32,
+        tag_index: i32,
+    },
+}
+
+@repr(C) @derive(Copy)
+pub struct ScenarioBspStreamSummary {
+    valid: bool,
+    active_bsp: i32,
+    active_changed: bool,
+    loaded_count: i32,
+    active_count: i32,
+    queued_count: i32,
+    unloaded_count: i32,
+    total_loaded_bytes: u64,
+    generation: u32,
+    focus_loaded: bool,
+}
+
+pub struct ScenarioRuntime {
+    definition: ScenarioRuntimeDefinition,
+    bsps: Vec<ScenarioRuntimeBspRef>,
+    active_bsp: i32,
+    generation: u32,
+    budget_bytes: u64,
+    instantiated: bool,
+    object_spawn_count: i32,
+    player_start_count: i32,
+    trigger_volume_count: i32,
+    sky_reference_count: i32,
+}
+
+fn sr_u16(tags: [u8], at: u64) -> u16 {
+    tags[at].to_u16() | (tags[at + 1].to_u16() << 8)
+}
+
+fn sr_u32(tags: [u8], at: u64) -> u32 {
+    tags[at].to_u32() | (tags[at + 1].to_u32() << 8) |
+        (tags[at + 2].to_u32() << 16) | (tags[at + 3].to_u32() << 24)
+}
+
+fn sr_i16(tags: [u8], at: u64) -> i16 {
+    sr_u16(tags, at).to_i32().to_i16()
+}
+
+fn sr_i32(tags: [u8], at: u64) -> i32 {
+    sr_u32(tags, at).to_i32()
+}
+
+fn sr_block_offset(tags: [u8], address: u32, bytes: u64) -> u64 {
+    let base = CACHE_FILES_TAG_CACHE_BASE_XBOX
+    if address < base { return SCENARIO_RUNTIME_INVALID_OFFSET }
+    let offset = (address - base).to_u64()
+    if offset > tags.len() || bytes > tags.len() - offset {
+        return SCENARIO_RUNTIME_INVALID_OFFSET
+    }
+    offset
+}
+
+fn sr_block_pointer(tags: [u8], root: u64, block_at: u64,
+                    element_bytes: u64) -> (bool, u64, u64) {
+    let count = sr_u32(tags, root + block_at).to_u64()
+    if count == 0 { return (true, 0, 0) }
+    let pointer = sr_u32(tags, root + block_at + 4)
+    let offset = sr_block_offset(tags, pointer, count * element_bytes)
+    if offset == SCENARIO_RUNTIME_INVALID_OFFSET {
+        return (false, 0, count)
+    }
+    (true, offset, count)
+}
+
+pub fn scenario_runtime_bsp_ref_empty(tag_index: i32)
+    -> ScenarioRuntimeBspRef {
+    ScenarioRuntimeBspRef {
+        tag_index: tag_index,
+        file_offset: 0,
+        file_size: 0,
+        base_address: 0,
+        state: SCENARIO_RUNTIME_BSP_UNLOADED,
+        active: false,
+        last_used_tick: 0,
+        generation: 0,
+        load_attempts: 0,
+        loaded_bytes: 0,
+    }
+}
+
+pub fn scenario_runtime_placement_empty() -> ScenarioRuntimePlacement {
+    ScenarioRuntimePlacement {
+        object_type: 0,
+        palette_index: -1,
+        name_index: -1,
+        variant: 0,
+        placement_flags: 0,
+        position: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        rotation: CameraEuler3 { yaw: 0.0, pitch: 0.0, roll: 0.0 },
+        on_bsp_flags: 0,
+        definition_tag_index: 0xffffffffu32,
+        rounds_total: 0,
+        rounds_loaded: 0,
+    }
+}
+
+pub fn scenario_runtime_definition_new() -> ScenarioRuntimeDefinition {
+    ScenarioRuntimeDefinition {
+        root_offset: 0,
+        scenario_type: SCENARIO_TYPE_SOLO,
+        flags: 0,
+        local_north: 0.0,
+        object_names_count: 0,
+        sky_references: Vec.new<i32>(),
+        placements: Vec.new<ScenarioRuntimePlacement>(),
+        player_starts: Vec.new<ScenarioRuntimePlayerStart>(),
+        trigger_volumes: Vec.new<ScenarioRuntimeTrigger>(),
+        bsp_references: Vec.new<ScenarioRuntimeBspRef>(),
+        parsed: false,
+    }
+}
+
+pub fn scenario_runtime_new(budget_bytes: u64) -> ScenarioRuntime {
+    ScenarioRuntime {
+        definition: scenario_runtime_definition_new(),
+        bsps: Vec.new<ScenarioRuntimeBspRef>(),
+        active_bsp: -1,
+        generation: 1,
+        budget_bytes: budget_bytes,
+        instantiated: false,
+        object_spawn_count: 0,
+        player_start_count: 0,
+        trigger_volume_count: 0,
+        sky_reference_count: 0,
+    }
+}
+
+pub fn scenario_runtime_bsp_summary_empty()
+    -> ScenarioBspStreamSummary {
+    ScenarioBspStreamSummary {
+        valid: false,
+        active_bsp: -1,
+        active_changed: false,
+        loaded_count: 0,
+        active_count: 0,
+        queued_count: 0,
+        unloaded_count: 0,
+        total_loaded_bytes: 0,
+        generation: 0,
+        focus_loaded: false,
+    }
+}
+
+fn sr_object_placement_spec(kind: i16) -> (u64, u64) {
+    if kind == 0 { (SCENARIO_RUNTIME_OFF_BIPEDS, 120) }
+    else if kind == 1 { (SCENARIO_RUNTIME_OFF_VEHICLES, 120) }
+    else if kind == 2 { (SCENARIO_RUNTIME_OFF_WEAPONS, 92) }
+    else if kind == 3 { (SCENARIO_RUNTIME_OFF_EQUIPMENT, 40) }
+    else if kind == 6 { (SCENARIO_RUNTIME_OFF_SCENERY, 72) }
+    else if kind == 7 { (SCENARIO_RUNTIME_OFF_MACHINES, 64) }
+    else if kind == 8 { (SCENARIO_RUNTIME_OFF_CONTROLS, 64) }
+    else if kind == 9 { (SCENARIO_RUNTIME_OFF_LIGHT_FIXTURES, 88) }
+    else if kind == 11 { (SCENARIO_RUNTIME_OFF_SOUND_SCENERY, 40) }
+    else { (0, 0) }
+}
+
+fn sr_parse_sky_references(tags: [u8], root: u64,
+                           mut out: ScenarioRuntimeDefinition) -> bool {
+    let block = root + SCENARIO_RUNTIME_OFF_SKY_REFERENCES
+    let count = sr_u32(tags, block).to_u64()
+    if count > SCENARIO_RUNTIME_MAX_SKY_REFS { return false }
+    if count == 0 { return true }
+    let rows = sr_block_offset(tags, sr_u32(tags, block + 4), count * 16)
+    if rows == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    let i: u64 = 0
+    while i < count {
+        let row = rows + i * 16
+        let tag_index = sr_i32(tags, row + 12)
+        out.sky_references.push(tag_index)
+        i += 1
+    }
+    true
+}
+
+fn sr_parse_object_type(tags: [u8], root: u64, kind: i16,
+                        mut out: ScenarioRuntimeDefinition) -> bool {
+    let spec = sr_object_placement_spec(kind)
+    let block_at = spec.0
+    let element_size = spec.1
+    if block_at == 0 || element_size == 0 { return true }
+    let block = root + block_at
+    let count = sr_u32(tags, block).to_u64()
+    let rows = if count == 0 {
+        0
+    } else {
+        sr_block_offset(tags, sr_u32(tags, block + 4), count * element_size)
+    }
+    if count != 0 && rows == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    let palette_count = sr_u32(tags, block + 12).to_u64()
+    let palette = if palette_count == 0 {
+        0
+    } else {
+        sr_block_offset(tags, sr_u32(tags, block + 16),
+            palette_count * SCENARIO_RUNTIME_OBJECT_PALETTE_BYTES)
+    }
+    if palette_count != 0 && palette == SCENARIO_RUNTIME_INVALID_OFFSET {
+        return false
+    }
+    if count > SCENARIO_RUNTIME_MAX_OBJECTS { return false }
+    let expected_group = chupa.halo.object_types_info(kind).group_tag
+    let i: u64 = 0
+    while i < count {
+        let row = rows + i * element_size
+        let palette_index = sr_i16(tags, row)
+        let name_index = sr_i16(tags, row + 2)
+        let placement_flags = sr_u16(tags, row + 4)
+        let variant = sr_i16(tags, row + 6)
+        let x = read_f32(tags, row + 8)
+        let y = read_f32(tags, row + 12)
+        let z = read_f32(tags, row + 16)
+        let yaw = read_f32(tags, row + 20)
+        let pitch = read_f32(tags, row + 24)
+        let roll = read_f32(tags, row + 28)
+        let on_bsp_flags = sr_u16(tags, row + 32)
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
+            !yaw.is_finite() || !pitch.is_finite() || !roll.is_finite() {
+            return false
+        }
+        if palette_count == 0 || palette_index < 0 ||
+            palette_index.to_u64() >= palette_count {
+            i += 1
+            continue
+        }
+        let reference = palette +
+            palette_index.to_u64() * SCENARIO_RUNTIME_OBJECT_PALETTE_BYTES
+        if sr_u32(tags, reference) != expected_group { return false }
+        let definition_tag_index = sr_u32(tags, reference + 12)
+        if definition_tag_index == 0xffffffffu32 {
+            i += 1
+            continue
+        }
+        let mut_placement = scenario_runtime_placement_empty()
+        mut_placement.object_type = kind
+        mut_placement.palette_index = palette_index
+        mut_placement.name_index = name_index
+        mut_placement.variant = variant
+        mut_placement.placement_flags = placement_flags
+        mut_placement.position = CameraPoint3 { x: x, y: y, z: z }
+        mut_placement.rotation =
+            CameraEuler3 { yaw: yaw, pitch: pitch, roll: roll }
+        mut_placement.on_bsp_flags = on_bsp_flags
+        mut_placement.definition_tag_index = definition_tag_index
+        if kind == 2 {
+            mut_placement.rounds_total = sr_i16(tags, row + 72)
+            mut_placement.rounds_loaded = sr_i16(tags, row + 74)
+        }
+        out.placements.push(mut_placement)
+        i += 1
+    }
+    true
+}
+
+fn sr_parse_player_starts(tags: [u8], root: u64,
+                          mut out: ScenarioRuntimeDefinition) -> bool {
+    let block_at = root + SCENARIO_RUNTIME_OFF_PLAYERS
+    let count = sr_u32(tags, block_at).to_u64()
+    if count > SCENARIO_RUNTIME_MAX_PLAYERS { return false }
+    if count == 0 { return true }
+    let rows = sr_block_offset(tags, sr_u32(tags, block_at + 4),
+        count * SCENARIO_RUNTIME_PLAYER_START_BYTES)
+    if rows == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    let i: u64 = 0
+    while i < count {
+        let row = rows + i * SCENARIO_RUNTIME_PLAYER_START_BYTES
+        let x = read_f32(tags, row)
+        let y = read_f32(tags, row + 4)
+        let z = read_f32(tags, row + 8)
+        let facing = read_f32(tags, row + 12)
+        let team_index = sr_i16(tags, row + 16)
+        let bsp_reference_index = sr_i16(tags, row + 18)
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() ||
+            !facing.is_finite() {
+            return false
+        }
+        let mut_start = ScenarioRuntimePlayerStart {
+            position: CameraPoint3 { x: x, y: y, z: z },
+            facing: facing,
+            team_index: team_index,
+            bsp_reference_index: bsp_reference_index,
+            game_types: [0; 4],
+        }
+        let j: u64 = 0
+        while j < 4 {
+            mut_start.game_types[j] = sr_i16(tags, row + 20 + j * 2)
+            j += 1
+        }
+        out.player_starts.push(mut_start)
+        i += 1
+    }
+    true
+}
+
+fn sr_parse_trigger_volumes(tags: [u8], root: u64,
+                            mut out: ScenarioRuntimeDefinition) -> bool {
+    let block_at = root + SCENARIO_RUNTIME_OFF_TRIGGER_VOLUMES
+    let count = sr_u32(tags, block_at).to_u64()
+    if count > SCENARIO_RUNTIME_MAX_TRIGGERS { return false }
+    if count == 0 { return true }
+    let rows = sr_block_offset(tags, sr_u32(tags, block_at + 4),
+        count * SCENARIO_RUNTIME_TRIGGER_VOLUME_BYTES)
+    if rows == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    let i: u64 = 0
+    while i < count {
+        let row = rows + i * SCENARIO_RUNTIME_TRIGGER_VOLUME_BYTES
+        let trigger_type = sr_i16(tags, row)
+        let forward = CameraVector3 {
+            i: read_f32(tags, row + 48),
+            j: read_f32(tags, row + 52),
+            k: read_f32(tags, row + 56),
+        }
+        let up = CameraVector3 {
+            i: read_f32(tags, row + 60),
+            j: read_f32(tags, row + 64),
+            k: read_f32(tags, row + 68),
+        }
+        let mut_trigger = ScenarioRuntimeTrigger {
+            trigger_type: trigger_type,
+            bounds: ScenarioBounds {
+                x0: 0.0, y0: 0.0, z0: 0.0,
+                x1: 0.0, y1: 0.0, z1: 0.0,
+            },
+            position: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+            forward: forward,
+            up: up,
+            extents: CameraVector3 { i: 0.0, j: 0.0, k: 0.0 },
+        }
+        if trigger_type == SCENARIO_TRIGGER_VOLUME_ORIENTED {
+            mut_trigger.position = CameraPoint3 {
+                x: read_f32(tags, row + 72),
+                y: read_f32(tags, row + 76),
+                z: read_f32(tags, row + 80),
+            }
+            mut_trigger.extents = CameraVector3 {
+                i: read_f32(tags, row + 84),
+                j: read_f32(tags, row + 88),
+                k: read_f32(tags, row + 92),
+            }
+        } else {
+            mut_trigger.bounds = ScenarioBounds {
+                x0: read_f32(tags, row + 72),
+                y0: read_f32(tags, row + 76),
+                z0: read_f32(tags, row + 80),
+                x1: read_f32(tags, row + 84),
+                y1: read_f32(tags, row + 88),
+                z1: read_f32(tags, row + 92),
+            }
+            mut_trigger.extents = CameraVector3 {
+                i: (mut_trigger.bounds.x1 - mut_trigger.bounds.x0) * 0.5,
+                j: (mut_trigger.bounds.y1 - mut_trigger.bounds.y0) * 0.5,
+                k: (mut_trigger.bounds.z1 - mut_trigger.bounds.z0) * 0.5,
+            }
+        }
+        out.trigger_volumes.push(mut_trigger)
+        i += 1
+    }
+    true
+}
+
+fn sr_parse_structure_bsps(tags: [u8], root: u64,
+                           mut out: ScenarioRuntimeDefinition) -> bool {
+    let block_at = root + SCENARIO_RUNTIME_OFF_STRUCTURE_BSPS
+    let count = sr_u32(tags, block_at).to_u64()
+    if count == 0 || count > SCENARIO_RUNTIME_MAX_BSPS { return false }
+    let rows = sr_block_offset(tags, sr_u32(tags, block_at + 4),
+        count * SCENARIO_RUNTIME_BSP_REF_BYTES)
+    if rows == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    let i: u64 = 0
+    while i < count {
+        let row = rows + i * SCENARIO_RUNTIME_BSP_REF_BYTES
+        let file_offset = sr_u32(tags, row)
+        let file_size = sr_u32(tags, row + 4)
+        let base_address = sr_u32(tags, row + 8).to_u64()
+        let tag_index = sr_i32(tags, row + 28)
+        if file_size == 0 { return false }
+        let mut_ref = scenario_runtime_bsp_ref_empty(tag_index)
+        mut_ref.file_offset = file_offset
+        mut_ref.file_size = file_size
+        mut_ref.base_address = base_address
+        out.bsp_references.push(mut_ref)
+        i += 1
+    }
+    true
+}
+
+// Parse the scenario root directly from a caller-supplied tag-cache slice.
+// `root` is the byte offset of the 1456-byte scenario definition.
+pub fn scenario_runtime_parse_definition(tags: [u8], root: u64,
+    mut out: ScenarioRuntimeDefinition) -> bool {
+    if root > tags.len() || SCENARIO_RUNTIME_ROOT_BYTES > tags.len() - root {
+        return false
+    }
+    out.root_offset = root
+    out.scenario_type = sr_i16(tags, root + SCENARIO_RUNTIME_OFF_TYPE)
+    out.flags = sr_u16(tags, root + SCENARIO_RUNTIME_OFF_FLAGS)
+    out.local_north = read_f32(tags, root + SCENARIO_RUNTIME_OFF_LOCAL_NORTH)
+    if !out.local_north.is_finite() { return false }
+    out.object_names_count = sr_u32(tags,
+        root + SCENARIO_RUNTIME_OFF_OBJECT_NAMES).to_i32()
+    out.sky_references.clear()
+    out.placements.clear()
+    out.player_starts.clear()
+    out.trigger_volumes.clear()
+    out.bsp_references.clear()
+    if out.scenario_type != SCENARIO_TYPE_SOLO &&
+        out.scenario_type != SCENARIO_TYPE_MULTIPLAYER &&
+        out.scenario_type != SCENARIO_TYPE_MAIN_MENU {
+        return false
+    }
+    if !sr_parse_sky_references(tags, root, mut out) { return false }
+    let kind: i16 = 0
+    while kind < 12 {
+        if !sr_parse_object_type(tags, root, kind, mut out) { return false }
+        kind += 1
+    }
+    if !sr_parse_player_starts(tags, root, mut out) { return false }
+    if !sr_parse_trigger_volumes(tags, root, mut out) { return false }
+    if !sr_parse_structure_bsps(tags, root, mut out) { return false }
+    out.parsed = true
+    true
+}
+
+// Resolve the scenario tag from a validated Xbox tag cache and parse it.
+pub fn scenario_runtime_load_definition(tags: [u8],
+    mut out: ScenarioRuntimeDefinition) -> bool {
+    let base = CACHE_FILES_TAG_CACHE_BASE_XBOX
+    if tags.len() < 36 { return false }
+    let layout = tag_validation_layout_xbox(tags.len().to_u32())
+    if tag_runtime_header_validate(tags, base, base, tags.len().to_u32(),
+        CACHE_FILES_TAG_CACHE_SIZE, layout) != TAG_RUNTIME_OK {
+        return false
+    }
+    let count = sr_u32(tags, 12).to_u64()
+    let entry = resolve_tag(tags, 36, count, sr_u32(tags, 4),
+        TAG_RUNTIME_SCENARIO_GROUP)
+    if entry == 0 { return false }
+    let root = sr_block_offset(tags, sr_u32(tags, entry + 20),
+        SCENARIO_RUNTIME_ROOT_BYTES)
+    if root == SCENARIO_RUNTIME_INVALID_OFFSET { return false }
+    scenario_runtime_parse_definition(tags, root, mut out)
+}
+
+pub fn scenario_runtime_definition_parsed(
+    definition: ScenarioRuntimeDefinition) -> bool {
+    definition.parsed
+}
+
+pub fn scenario_runtime_placement_on_bsp(
+    placement: ScenarioRuntimePlacement, bsp_index: i32) -> bool {
+    if bsp_index < 0 || bsp_index >= 16 { return false }
+    if placement.on_bsp_flags == 0 { return true }
+    let bit = 1u16 << bsp_index.to_u32().to_u16()
+    (placement.on_bsp_flags & bit) != 0
+}
+
+fn sr_bsp_address_valid(reference: ScenarioRuntimeBspRef,
+                        raw_map_size: u64) -> bool {
+    let offset = reference.file_offset.to_u64()
+    let size = reference.file_size.to_u64()
+    if size == 0 || size > 0x10000000u64 { return false }
+    if offset > raw_map_size || size > raw_map_size - offset { return false }
+    true
+}
+
+fn sr_choose_initial_bsp(definition: ScenarioRuntimeDefinition,
+                         bsp_count: i32) -> i32 {
+    if definition.player_starts.len() != 0 {
+        let start = definition.player_starts[0]
+        let bsp = start.bsp_reference_index.to_i32()
+        if bsp >= 0 && bsp < bsp_count { return bsp }
+    }
+    0
+}
+
+// Instantiate a parsed scenario: validate BSP payload spans against the raw
+// map, queue the initial BSP load/activation, and emit object spawn, player
+// start, trigger volume and sky commands for the host adapter.
+pub fn scenario_runtime_instantiate(mut runtime: ScenarioRuntime, raw_map_size: u64,
+    mut commands: Vec<ScenarioRuntimeCommand>) -> bool {
+    if !runtime.definition.parsed { return false }
+    let count = runtime.definition.bsp_references.len()
+    if count == 0 || count > SCENARIO_RUNTIME_MAX_BSPS { return false }
+    runtime.bsps.clear()
+    let i: u64 = 0
+    while i < count {
+        let reference = runtime.definition.bsp_references[i]
+        if !sr_bsp_address_valid(reference, raw_map_size) { return false }
+        runtime.bsps.push(scenario_runtime_bsp_ref_empty(
+            reference.tag_index))
+        runtime.bsps[i].file_offset = reference.file_offset
+        runtime.bsps[i].file_size = reference.file_size
+        runtime.bsps[i].base_address = reference.base_address
+        i += 1
+    }
+    runtime.instantiated = false
+    runtime.object_spawn_count = 0
+    runtime.player_start_count = 0
+    runtime.trigger_volume_count = 0
+    runtime.sky_reference_count = 0
+    runtime.generation += 1
+    let initial = sr_choose_initial_bsp(runtime.definition, count.to_i32())
+    runtime.active_bsp = initial
+    let active = runtime.bsps[initial.to_u64()]
+    active.state = SCENARIO_RUNTIME_BSP_QUEUED
+    runtime.bsps[initial.to_u64()] = active
+    commands.push(.LoadBsp {
+        reference_index: initial,
+        file_offset: active.file_offset,
+        file_size: active.file_size,
+        tag_index: active.tag_index,
+    })
+    let p: u64 = 0
+    while p < runtime.definition.placements.len() {
+        let placement = runtime.definition.placements[p]
+        commands.push(.SpawnObject {
+            placement_index: p.to_i32(),
+            object_type: placement.object_type,
+            palette_index: placement.palette_index,
+            definition_tag_index: placement.definition_tag_index,
+            name_index: placement.name_index,
+            variant: placement.variant,
+            placement_flags: placement.placement_flags,
+            on_bsp_flags: placement.on_bsp_flags,
+            position: placement.position,
+            rotation: placement.rotation,
+        })
+        runtime.object_spawn_count += 1
+        p += 1
+    }
+    let s: u64 = 0
+    while s < runtime.definition.player_starts.len() {
+        let start = runtime.definition.player_starts[s]
+        commands.push(.PlacePlayerStart {
+            start_index: s.to_i32(),
+            bsp_reference_index: start.bsp_reference_index,
+            team_index: start.team_index,
+            position: start.position,
+            facing: start.facing,
+        })
+        runtime.player_start_count += 1
+        s += 1
+    }
+    let t: u64 = 0
+    while t < runtime.definition.trigger_volumes.len() {
+        let trigger = runtime.definition.trigger_volumes[t]
+        commands.push(.EnableTriggerVolume {
+            trigger_index: t.to_i32(),
+            trigger_type: trigger.trigger_type,
+            position: trigger.position,
+            extents: trigger.extents,
+        })
+        runtime.trigger_volume_count += 1
+        t += 1
+    }
+    let k: u64 = 0
+    while k < runtime.definition.sky_references.len() {
+        commands.push(.SetSky {
+            sky_reference_index: k.to_i32(),
+            tag_index: runtime.definition.sky_references[k],
+        })
+        runtime.sky_reference_count += 1
+        k += 1
+    }
+    runtime.instantiated = true
+    true
+}
+
+pub fn scenario_runtime_instantiated(runtime: ScenarioRuntime) -> bool {
+    runtime.instantiated
+}
+
+pub fn scenario_runtime_active_bsp(runtime: ScenarioRuntime) -> i32 {
+    runtime.active_bsp
+}
+
+pub fn scenario_runtime_bsp_count(runtime: ScenarioRuntime) -> i32 {
+    runtime.bsps.len().to_i32()
+}
+
+pub fn scenario_runtime_bsp_at(runtime: ScenarioRuntime, index: i32)
+    -> ScenarioRuntimeBspRef {
+    if index < 0 || index.to_u64() >= runtime.bsps.len() {
+        return scenario_runtime_bsp_ref_empty(-1)
+    }
+    runtime.bsps[index.to_u64()]
+}
+
+// Host completion callback for a queued structure BSP read. Success bumps
+// the structure generation and records resident bytes; failure leaves the
+// slot retryable by a later stream update.
+pub fn scenario_runtime_bsp_mark_loaded(mut runtime: ScenarioRuntime,
+    reference_index: i32, success: bool) -> bool {
+    if reference_index < 0 ||
+        reference_index.to_u64() >= runtime.bsps.len() {
+        return false
+    }
+    let index = reference_index.to_u64()
+    let bsp = runtime.bsps[index]
+    if bsp.state != SCENARIO_RUNTIME_BSP_QUEUED { return false }
+    bsp.load_attempts += 1
+    if success {
+        bsp.state = SCENARIO_RUNTIME_BSP_LOADED
+        bsp.loaded_bytes = bsp.file_size
+        runtime.generation += 1
+        bsp.generation = runtime.generation
+    } else {
+        bsp.state = SCENARIO_RUNTIME_BSP_FAILED
+        bsp.loaded_bytes = 0
+    }
+    runtime.bsps[index] = bsp
+    success
+}
+
+fn sr_bsp_index_in_mask(mask: u64, index: i32) -> bool {
+    index >= 0 && index < 64 && (mask & (1u64 << index.to_u32())) != 0
+}
+
+fn sr_bsp_summary(rt: ScenarioRuntime, active_changed: bool)
+    -> ScenarioBspStreamSummary {
+    let loaded: i32 = 0
+    let active: i32 = 0
+    let queued: i32 = 0
+    let unloaded: i32 = 0
+    let mut_bytes: u64 = 0
+    let i: u64 = 0
+    while i < rt.bsps.len() {
+        let bsp = rt.bsps[i]
+        if bsp.state == SCENARIO_RUNTIME_BSP_LOADED ||
+            bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE {
+            loaded += 1
+            mut_bytes += bsp.loaded_bytes.to_u64()
+        }
+        if bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE { active += 1 }
+        if bsp.state == SCENARIO_RUNTIME_BSP_QUEUED { queued += 1 }
+        if bsp.state == SCENARIO_RUNTIME_BSP_UNLOADED { unloaded += 1 }
+        i += 1
+    }
+    let focus_loaded = rt.active_bsp >= 0 &&
+        rt.active_bsp.to_u64() < rt.bsps.len() &&
+        (rt.bsps[rt.active_bsp.to_u64()].state ==
+            SCENARIO_RUNTIME_BSP_LOADED ||
+         rt.bsps[rt.active_bsp.to_u64()].state ==
+            SCENARIO_RUNTIME_BSP_ACTIVE)
+    ScenarioBspStreamSummary {
+        valid: rt.active_bsp >= 0 &&
+            rt.active_bsp.to_u64() < rt.bsps.len(),
+        active_bsp: rt.active_bsp,
+        active_changed: active_changed,
+        loaded_count: loaded,
+        active_count: active,
+        queued_count: queued,
+        unloaded_count: unloaded,
+        total_loaded_bytes: mut_bytes,
+        generation: rt.generation,
+        focus_loaded: focus_loaded,
+    }
+}
+
+// Multi-BSP streaming pass: keep focus and required BSPs resident, queue
+// missing loads, activate the focus when loaded, unload the previous active
+// BSP when it is no longer required, and evict by LRU/minimum set when the
+// active-set limit or byte budget is exceeded.
+pub fn scenario_runtime_bsp_update(mut runtime: ScenarioRuntime,
+    focus_bsp: i32, required_mask: u64, tick: i32,
+    mut commands: Vec<ScenarioRuntimeCommand>)
+    -> ScenarioBspStreamSummary {
+    let count = runtime.bsps.len()
+    if focus_bsp < 0 || focus_bsp >= count.to_i32() {
+        return scenario_runtime_bsp_summary_empty()
+    }
+    let prior_active = runtime.active_bsp
+    let mut_activated = false
+    let mut_desired = required_mask | (1u64 << focus_bsp.to_u32())
+
+    // Queue every missing desired BSP once.
+    let i: u64 = 0
+    while i < count {
+        let idx = i.to_i32()
+        if sr_bsp_index_in_mask(mut_desired, idx) {
+            let bsp = runtime.bsps[i]
+            if bsp.state == SCENARIO_RUNTIME_BSP_UNLOADED ||
+                bsp.state == SCENARIO_RUNTIME_BSP_FAILED {
+                bsp.state = SCENARIO_RUNTIME_BSP_QUEUED
+                runtime.bsps[i] = bsp
+                commands.push(.LoadBsp {
+                    reference_index: idx,
+                    file_offset: bsp.file_offset,
+                    file_size: bsp.file_size,
+                    tag_index: bsp.tag_index,
+                })
+            } else if bsp.state == SCENARIO_RUNTIME_BSP_LOADED ||
+                bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE {
+                bsp.last_used_tick = tick
+                runtime.bsps[i] = bsp
+            }
+        }
+        i += 1
+    }
+
+    // Activate the focus once its load has completed.
+    let focus_index = focus_bsp.to_u64()
+    let focus = runtime.bsps[focus_index]
+    if focus.state == SCENARIO_RUNTIME_BSP_LOADED ||
+        focus.state == SCENARIO_RUNTIME_BSP_ACTIVE {
+        if focus.state != SCENARIO_RUNTIME_BSP_ACTIVE {
+            let mut_focus = focus
+            mut_focus.state = SCENARIO_RUNTIME_BSP_ACTIVE
+            mut_focus.active = true
+            mut_focus.last_used_tick = tick
+            runtime.bsps[focus_index] = mut_focus
+            runtime.active_bsp = focus_bsp
+            mut_activated = runtime.active_bsp != prior_active || true
+            commands.push(.ActivateBsp {
+                reference_index: focus_bsp,
+                generation: mut_focus.generation,
+            })
+        } else {
+            let mut_focus = focus
+            mut_focus.last_used_tick = tick
+            runtime.bsps[focus_index] = mut_focus
+            runtime.active_bsp = focus_bsp
+        }
+    } else {
+        // The focus load is still queued; keep the current active BSP active
+        // until the host marks the requested one loaded.
+        runtime.active_bsp = prior_active
+    }
+
+    // Deactivate every non-focus active slot.
+    let i2: u64 = 0
+    while i2 < count {
+        let bsp = runtime.bsps[i2]
+        if bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE &&
+            i2.to_i32() != focus_bsp {
+            let mut_bsp = bsp
+            mut_bsp.state = SCENARIO_RUNTIME_BSP_LOADED
+            mut_bsp.active = false
+            runtime.bsps[i2] = mut_bsp
+        }
+        i2 += 1
+    }
+
+    // Releasing the old active BSP when the new focus became active and the
+    // old BSP is not required keeps the transition bounded.
+    let mut_unloaded: i32 = 0
+    if runtime.active_bsp == focus_bsp && prior_active >= 0 &&
+        prior_active != focus_bsp &&
+        !sr_bsp_index_in_mask(mut_desired, prior_active) {
+        let old_index = prior_active.to_u64()
+        let old = runtime.bsps[old_index]
+        if old.state == SCENARIO_RUNTIME_BSP_LOADED {
+            let mut_old = old
+            mut_old.state = SCENARIO_RUNTIME_BSP_UNLOADED
+            mut_old.active = false
+            mut_old.loaded_bytes = 0
+            runtime.bsps[old_index] = mut_old
+            runtime.generation += 1
+            mut_unloaded += 1
+            commands.push(.UnloadBsp {
+                reference_index: prior_active,
+                generation: runtime.generation,
+            })
+        }
+    }
+
+    // Enforce the maximum active/loaded set and byte budget. Focus and
+    // required BSPs are never evicted.
+    let mut_keep = mut_desired
+    let mut_loaded: i32 = 0
+    let mut_bytes: u64 = 0
+    let s: u64 = 0
+    while s < count {
+        let bsp = runtime.bsps[s]
+        if bsp.state == SCENARIO_RUNTIME_BSP_LOADED ||
+            bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE {
+            mut_loaded += 1
+            mut_bytes += bsp.loaded_bytes.to_u64()
+        }
+        s += 1
+    }
+    loop {
+        if mut_loaded <= SCENARIO_RUNTIME_MAX_ACTIVE_BSPS.to_i32() &&
+            (runtime.budget_bytes == 0 || mut_bytes <= runtime.budget_bytes) {
+            break
+        }
+        let mut_victim: i32 = -1
+        let mut_victim_tick: i32 = 0x7fffffff
+        let mut_victim_size: u32 = 0
+        let j: u64 = 0
+        while j < count {
+            let idx = j.to_i32()
+            let bsp = runtime.bsps[j]
+            if bsp.state == SCENARIO_RUNTIME_BSP_LOADED &&
+                !sr_bsp_index_mask_keep(mut_keep, idx) &&
+                !sr_bsp_index_in_mask(mut_desired, idx) {
+                if mut_victim < 0 || bsp.last_used_tick < mut_victim_tick {
+                    mut_victim = idx
+                    mut_victim_tick = bsp.last_used_tick
+                    mut_victim_size = bsp.loaded_bytes
+                }
+            }
+            j += 1
+        }
+        if mut_victim < 0 { break }
+        let idx = mut_victim.to_u64()
+        let victim = runtime.bsps[idx]
+        let mut_victim_ref = victim
+        mut_victim_ref.state = SCENARIO_RUNTIME_BSP_UNLOADED
+        mut_victim_ref.loaded_bytes = 0
+        runtime.bsps[idx] = mut_victim_ref
+        runtime.generation += 1
+        mut_unloaded += 1
+        if mut_loaded > 0 { mut_loaded -= 1 }
+        if mut_bytes >= mut_victim_size.to_u64() {
+            mut_bytes -= mut_victim_size.to_u64()
+        } else {
+            mut_bytes = 0
+        }
+        commands.push(.UnloadBsp {
+            reference_index: mut_victim,
+            generation: runtime.generation,
+        })
+    }
+
+    let summary = sr_bsp_summary(runtime, mut_activated)
+    // Return a summary with the pass counters updated for unloads.
+    ScenarioBspStreamSummary {
+        unloaded_count: summary.unloaded_count + mut_unloaded,
+        ..summary
+    }
+}
+
+// Kept as a tiny helper so the LRU predicate reads clearly; required/focus
+// bits are always protected from eviction.
+fn sr_bsp_index_mask_keep(mask: u64, index: i32) -> bool {
+    sr_bsp_index_in_mask(mask, index)
+}
+
+pub fn scenario_runtime_bsp_loaded(runtime: ScenarioRuntime, index: i32)
+    -> bool {
+    if index < 0 || index.to_u64() >= runtime.bsps.len() { return false }
+    let bsp = runtime.bsps[index.to_u64()]
+    bsp.state == SCENARIO_RUNTIME_BSP_LOADED ||
+        bsp.state == SCENARIO_RUNTIME_BSP_ACTIVE
+}
+
+pub fn scenario_runtime_bsp_set_budget(mut runtime: ScenarioRuntime,
+    budget_bytes: u64) {
+    runtime.budget_bytes = budget_bytes
+}
+
+pub fn scenario_runtime_bsp_budget(runtime: ScenarioRuntime) -> u64 {
+    runtime.budget_bytes
+}
+
+pub fn scenario_runtime_reset(mut runtime: ScenarioRuntime) {
+    runtime.active_bsp = -1
+    runtime.instantiated = false
+    runtime.object_spawn_count = 0
+    runtime.player_start_count = 0
+    runtime.trigger_volume_count = 0
+    runtime.sky_reference_count = 0
+    let i: u64 = 0
+    while i < runtime.bsps.len() {
+        let mut_bsp = runtime.bsps[i]
+        mut_bsp.state = SCENARIO_RUNTIME_BSP_UNLOADED
+        mut_bsp.active = false
+        mut_bsp.loaded_bytes = 0
+        mut_bsp.last_used_tick = 0
+        runtime.bsps[i] = mut_bsp
+        i += 1
+    }
+}
+
+fn sr_test_u16(mut data: [u8], at: u64, value: u16) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+}
+
+fn sr_test_u32(mut data: [u8], at: u64, value: u32) {
+    data[at] = (value & 255).to_u8()
+    data[at + 1] = ((value >> 8) & 255).to_u8()
+    data[at + 2] = ((value >> 16) & 255).to_u8()
+    data[at + 3] = ((value >> 24) & 255).to_u8()
+}
+
+fn sr_test_f32(mut data: [u8], at: u64, value: f32) {
+    sr_test_u32(mut data, at, value.to_bits())
+}
+
+fn sr_test_build_scenario(mut tags: [u8]) {
+    let base = CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let root: u64 = 0
+    sr_test_u16(mut tags, root + 60, 0) // solo
+    sr_test_u16(mut tags, root + 62, 3)
+    sr_test_f32(mut tags, root + 76, 0.5)
+    sr_test_u32(mut tags, root + 516, 2)
+
+    // Scenery block at 528, palette at 540.
+    let scenery: u64 = 528
+    let rows: u64 = 2048
+    let palette: u64 = 3072
+    sr_test_u32(mut tags, root + scenery, 2)
+    sr_test_u32(mut tags, root + scenery + 4,
+        base + rows.to_u32())
+    sr_test_u32(mut tags, root + scenery + 12, 1)
+    sr_test_u32(mut tags, root + scenery + 16,
+        base + palette.to_u32())
+    sr_test_u32(mut tags, palette, 0x7363656e)
+    sr_test_u32(mut tags, palette + 12, 7)
+    sr_test_u16(mut tags, rows, 0)
+    sr_test_u16(mut tags, rows + 2, 1)
+    sr_test_u16(mut tags, rows + 4, 0)
+    sr_test_u16(mut tags, rows + 6, 2)
+    sr_test_f32(mut tags, rows + 8, 10.0)
+    sr_test_f32(mut tags, rows + 12, 20.0)
+    sr_test_f32(mut tags, rows + 16, 30.0)
+    sr_test_f32(mut tags, rows + 20, 1.0)
+    sr_test_f32(mut tags, rows + 24, 0.0)
+    sr_test_f32(mut tags, rows + 28, 0.0)
+    sr_test_u16(mut tags, rows + 32, 3)
+    // Second row on BSP 1 only, invalid palette index is skipped.
+    let row2 = rows + 72
+    sr_test_u16(mut tags, row2, 1)
+    sr_test_f32(mut tags, row2 + 8, 1.0)
+    sr_test_f32(mut tags, row2 + 12, 2.0)
+    sr_test_f32(mut tags, row2 + 16, 3.0)
+    sr_test_u16(mut tags, row2 + 32, 2)
+
+    // Player starts block at 852.
+    let players: u64 = 852
+    let start_at: u64 = 2304
+    sr_test_u32(mut tags, root + players, 1)
+    sr_test_u32(mut tags, root + players + 4,
+        base + start_at.to_u32())
+    sr_test_f32(mut tags, start_at, 5.0)
+    sr_test_f32(mut tags, start_at + 4, 6.0)
+    sr_test_f32(mut tags, start_at + 8, 7.0)
+    sr_test_f32(mut tags, start_at + 12, 1.5)
+    sr_test_u16(mut tags, start_at + 16, 0)
+    sr_test_u16(mut tags, start_at + 18, 1)
+    sr_test_u16(mut tags, start_at + 20, 1)
+    sr_test_u16(mut tags, start_at + 22, 2)
+
+    // One trigger volume at 864.
+    let triggers: u64 = 864
+    let trigger_at: u64 = 2560
+    sr_test_u32(mut tags, root + triggers, 1)
+    sr_test_u32(mut tags, root + triggers + 4,
+        base + trigger_at.to_u32())
+    sr_test_u16(mut tags, trigger_at, 0)
+    sr_test_f32(mut tags, trigger_at + 72, -1.0)
+    sr_test_f32(mut tags, trigger_at + 76, -2.0)
+    sr_test_f32(mut tags, trigger_at + 80, -3.0)
+    sr_test_f32(mut tags, trigger_at + 84, 1.0)
+    sr_test_f32(mut tags, trigger_at + 88, 2.0)
+    sr_test_f32(mut tags, trigger_at + 92, 3.0)
+
+    // Sky reference block at 48.
+    let skies: u64 = 48
+    let sky_at: u64 = 2432
+    sr_test_u32(mut tags, root + skies, 1)
+    sr_test_u32(mut tags, root + skies + 4,
+        base + sky_at.to_u32())
+    sr_test_u32(mut tags, sky_at + 12, 9)
+
+    // Two BSP references at 1444.
+    let bsps: u64 = 1444
+    let bsp_at: u64 = 2688
+    sr_test_u32(mut tags, root + bsps, 2)
+    sr_test_u32(mut tags, root + bsps + 4,
+        base + bsp_at.to_u32())
+    // BSP 0: raw offset 0x800, size 0x400, tag 10.
+    sr_test_u32(mut tags, bsp_at, 0x800)
+    sr_test_u32(mut tags, bsp_at + 4, 0x400)
+    sr_test_u32(mut tags, bsp_at + 8, base + 0x100)
+    sr_test_u32(mut tags, bsp_at + 28, 10)
+    // BSP 1: raw offset 0x1000, size 0x400, tag 11.
+    let bsp1 = bsp_at + 32
+    sr_test_u32(mut tags, bsp1, 0x1000)
+    sr_test_u32(mut tags, bsp1 + 4, 0x400)
+    sr_test_u32(mut tags, bsp1 + 8, base + 0x200)
+    sr_test_u32(mut tags, bsp1 + 28, 11)
+}
+
+fn sr_test_has_load(commands: [ScenarioRuntimeCommand], index: i32)
+    -> bool {
+    let i: u64 = 0
+    while i < commands.len() {
+        match commands[i] {
+            .LoadBsp { reference_index, .. } => {
+                if reference_index == index { return true }
+            },
+            _ => {},
+        }
+        i += 1
+    }
+    false
+}
+
+fn sr_test_has_activate(commands: [ScenarioRuntimeCommand], index: i32)
+    -> bool {
+    let i: u64 = 0
+    while i < commands.len() {
+        match commands[i] {
+            .ActivateBsp { reference_index, .. } => {
+                if reference_index == index { return true }
+            },
+            _ => {},
+        }
+        i += 1
+    }
+    false
+}
+
+test "scenario runtime parses placements starts triggers skies and bsps" {
+    let tags: [u8; 4096] = [0; 4096]
+    // scenario root is the first region; helpers write offsets from zero.
+    sr_test_build_scenario(mut tags)
+    let definition = scenario_runtime_definition_new()
+    assert scenario_runtime_parse_definition(tags, 0, mut definition)
+    assert definition.parsed && definition.scenario_type == 0 &&
+        definition.flags == 3
+    assert definition.object_names_count == 2
+    assert definition.sky_references.len() == 1 &&
+        definition.sky_references[0] == 9
+    // Only valid palette row is kept (row2 uses palette index 1 out of range).
+    assert definition.placements.len() == 1
+    let placement = definition.placements[0]
+    assert placement.object_type == 6 && placement.palette_index == 0 &&
+        placement.name_index == 1 && placement.variant == 2 &&
+        placement.definition_tag_index == 7 &&
+        placement.on_bsp_flags == 3
+    assert placement.position.x == 10.0 && placement.position.y == 20.0 &&
+        placement.position.z == 30.0
+    assert placement.rotation.yaw == 1.0
+    assert scenario_runtime_placement_on_bsp(placement, 0)
+    assert scenario_runtime_placement_on_bsp(placement, 1)
+    assert !scenario_runtime_placement_on_bsp(placement, 2)
+    assert definition.player_starts.len() == 1
+    let start = definition.player_starts[0]
+    assert start.position.x == 5.0 && start.facing == 1.5 &&
+        start.team_index == 0 && start.bsp_reference_index == 1 &&
+        start.game_types[0] == 1 && start.game_types[1] == 2
+    assert definition.trigger_volumes.len() == 1
+    let trigger = definition.trigger_volumes[0]
+    assert trigger.trigger_type == 0 && trigger.bounds.x0 == -1.0 &&
+        trigger.bounds.z1 == 3.0 && trigger.extents.i == 1.0
+    assert definition.bsp_references.len() == 2
+    assert definition.bsp_references[0].tag_index == 10 &&
+        definition.bsp_references[0].file_offset == 0x800u32 &&
+        definition.bsp_references[0].file_size == 0x400u32
+    assert definition.bsp_references[1].tag_index == 11
+
+    // Empty or short data is refused.
+    let bad = scenario_runtime_definition_new()
+    assert !scenario_runtime_parse_definition([], 0, mut bad)
+    assert !scenario_runtime_load_definition([], mut bad)
+}
+
+test "scenario runtime instantiates commands and streams multiple bsps" {
+    let tags: [u8; 4096] = [0; 4096]
+    sr_test_build_scenario(mut tags)
+    let runtime = scenario_runtime_new(0x600)
+    let definition = scenario_runtime_definition_new()
+    assert scenario_runtime_parse_definition(tags, 0, mut definition)
+    runtime.definition = definition.clone()
+    let commands = Vec.new<ScenarioRuntimeCommand>()
+    assert scenario_runtime_instantiate(mut runtime, 0x2000, mut commands)
+    assert scenario_runtime_instantiated(runtime)
+    assert runtime.active_bsp == 1
+    assert scenario_runtime_bsp_count(runtime) == 2
+    // Load BSP 1 (selected from first player start), spawn object, player
+    // start, trigger and sky commands.
+    assert sr_test_has_load(commands.view_of(), 1)
+    assert runtime.object_spawn_count == 1 &&
+        runtime.player_start_count == 1 &&
+        runtime.trigger_volume_count == 1 &&
+        runtime.sky_reference_count == 1
+    let spawns: i32 = 0
+    let starts: i32 = 0
+    let triggers: i32 = 0
+    let skies: i32 = 0
+    let i: u64 = 0
+    while i < commands.len() {
+        match commands[i] {
+            .SpawnObject { object_type, .. } => {
+                assert object_type == 6
+                spawns += 1
+            },
+            .PlacePlayerStart { bsp_reference_index, .. } => {
+                assert bsp_reference_index == 1
+                starts += 1
+            },
+            .EnableTriggerVolume { trigger_type, .. } => {
+                assert trigger_type == 0
+                triggers += 1
+            },
+            .SetSky { tag_index, .. } => {
+                assert tag_index == 9
+                skies += 1
+            },
+            _ => {},
+        }
+        i += 1
+    }
+    assert spawns == 1 && starts == 1 && triggers == 1 && skies == 1
+
+    // Loading fails if the raw map cannot hold the BSP payload.
+    let small = scenario_runtime_new(0)
+    small.definition = definition.clone()
+    let small_commands = Vec.new<ScenarioRuntimeCommand>()
+    assert !scenario_runtime_instantiate(mut small, 0x900, mut small_commands)
+
+    // Complete the queued load and activate BSP 1.
+    let stream_commands = Vec.new<ScenarioRuntimeCommand>()
+    // While still queued no activate command is emitted.
+    let pending = scenario_runtime_bsp_update(mut runtime, 1, 0, 10,
+        mut stream_commands)
+    assert pending.valid && pending.queued_count == 1 &&
+        !pending.focus_loaded && pending.active_count == 0
+    assert !sr_test_has_activate(stream_commands.view_of(), 1)
+    assert scenario_runtime_bsp_mark_loaded(mut runtime, 1, true)
+    assert scenario_runtime_bsp_loaded(runtime, 1)
+    let activate_commands = Vec.new<ScenarioRuntimeCommand>()
+    let activated = scenario_runtime_bsp_update(mut runtime, 1, 0, 11,
+        mut activate_commands)
+    assert activated.valid && activated.focus_loaded &&
+        activated.loaded_count == 1 && activated.active_count == 1 &&
+        activated.active_bsp == 1 && activated.active_changed
+    assert sr_test_has_activate(activate_commands.view_of(), 1)
+
+    // Required BSP 0 is queued, loaded and kept resident while focus changes.
+    let req_commands = Vec.new<ScenarioRuntimeCommand>()
+    let req = scenario_runtime_bsp_update(mut runtime, 1, 1, 12,
+        mut req_commands)
+    assert sr_test_has_load(req_commands.view_of(), 0)
+    assert req.queued_count == 1
+    assert scenario_runtime_bsp_mark_loaded(mut runtime, 0, true)
+    let both_commands = Vec.new<ScenarioRuntimeCommand>()
+    let both = scenario_runtime_bsp_update(mut runtime, 1, 1, 13,
+        mut both_commands)
+    assert both.loaded_count == 2 && both.active_bsp == 1
+
+    // Switch focus to BSP 0, then drop BSP 1 from the required set; the old
+    // active BSP unloads once BSP 0 is activated.
+    let switch_commands = Vec.new<ScenarioRuntimeCommand>()
+    let switched = scenario_runtime_bsp_update(mut runtime, 0, 2, 14,
+        mut switch_commands)
+    assert switched.valid && switched.active_bsp == 0
+    assert switched.active_count == 1 && switched.loaded_count == 2
+    let unload_commands = Vec.new<ScenarioRuntimeCommand>()
+    let unloaded = scenario_runtime_bsp_update(mut runtime, 0, 0, 15,
+        mut unload_commands)
+    assert unloaded.active_bsp == 0 && unloaded.loaded_count == 1 &&
+        unloaded.unloaded_count >= 1
+    assert !scenario_runtime_bsp_loaded(runtime, 1)
+    let unload_seen = false
+    let u: u64 = 0
+    while u < unload_commands.len() {
+        match unload_commands[u] {
+            .UnloadBsp { reference_index, .. } => {
+                if reference_index == 1 { unload_seen = true }
+            },
+            _ => {},
+        }
+        u += 1
+    }
+    assert unload_seen
+
+    // Budget eviction drops an unused loaded BSP by LRU while protecting
+    // focus and required entries.
+    let evict_runtime = scenario_runtime_new(0x500)
+    evict_runtime.definition = definition.clone()
+    let ec = Vec.new<ScenarioRuntimeCommand>()
+    assert scenario_runtime_instantiate(mut evict_runtime, 0x2000, mut ec)
+    assert scenario_runtime_bsp_mark_loaded(mut evict_runtime, 1, true)
+    let ec2 = Vec.new<ScenarioRuntimeCommand>()
+    assert scenario_runtime_bsp_update(mut evict_runtime, 1, 0, 1,
+        mut ec2).active_bsp == 1
+    // Queue and load BSP 0 as required, then release it; budget 0x500 means
+    // two 0x400 BSPs cannot stay resident.
+    let ec3 = Vec.new<ScenarioRuntimeCommand>()
+    assert scenario_runtime_bsp_update(mut evict_runtime, 1, 1, 2,
+        mut ec3).queued_count == 1
+    assert scenario_runtime_bsp_mark_loaded(mut evict_runtime, 0, true)
+    let ec4 = Vec.new<ScenarioRuntimeCommand>()
+    let evicted = scenario_runtime_bsp_update(mut evict_runtime, 0, 0, 3,
+        mut ec4)
+    assert evicted.active_bsp == 0 && evicted.loaded_count == 1 &&
+        evicted.unloaded_count >= 1
+    assert scenario_runtime_bsp_loaded(evict_runtime, 0)
+    assert !scenario_runtime_bsp_loaded(evict_runtime, 1)
+    scenario_runtime_reset(mut evict_runtime)
+    assert !scenario_runtime_bsp_loaded(evict_runtime, 0)
+}
+
+test "scenario runtime object-on-bsp policy and invalid streams" {
+    let p = scenario_runtime_placement_empty()
+    assert scenario_runtime_placement_on_bsp(p, 0)
+    assert scenario_runtime_placement_on_bsp(p, 15)
+    assert !scenario_runtime_placement_on_bsp(p, 16)
+    let mut_p = p
+    mut_p.on_bsp_flags = 4
+    assert scenario_runtime_placement_on_bsp(mut_p, 2)
+    assert !scenario_runtime_placement_on_bsp(mut_p, 0)
+
+    let rt = scenario_runtime_new(0)
+    let commands = Vec.new<ScenarioRuntimeCommand>()
+    let summary = scenario_runtime_bsp_update(mut rt, 0, 0, 0,
+        mut commands)
+    assert !summary.valid && summary.active_bsp == -1
+    assert !scenario_runtime_instantiate(mut rt, 0, mut commands)
+    assert !scenario_runtime_bsp_mark_loaded(mut rt, 0, true)
+    let lookup = scenario_runtime_bsp_at(rt, 4)
+    assert lookup.state == SCENARIO_RUNTIME_BSP_UNLOADED &&
+        lookup.tag_index == -1
+}
