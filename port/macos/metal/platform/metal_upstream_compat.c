@@ -13,6 +13,8 @@ link cleanly; the non-Metal macOS build carries the full implementations.
 
 #include <objc/objc.h>
 
+#include "port_config.h"
+
 #ifndef FALSE
 #define FALSE 0
 #endif
@@ -31,6 +33,11 @@ struct opensauce_model_draw;
 /* ---------- port_config.c ---------- */
 
 void (*config_renderer_written)(void) = NULL;
+
+int network_online_allowed(void)
+{
+	return config_boolean("network.online");
+}
 
 void config_read_only(void)
 {
@@ -370,12 +377,6 @@ int xgpu_opensauce_model_supported(void)
 const char *xgpu_renderer_word(void)
 {
 	return "metal";
-}
-
-BOOL d3d8_dynamic_vertex_data(uint32_t address)
-{
-	(void)address;
-	return FALSE;
 }
 
 /* ---------- hud_hires.c ---------- */

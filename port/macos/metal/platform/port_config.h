@@ -107,7 +107,7 @@ Direct3D 11 draws the world black on some GPUs (game issue #2205), and
 Vulkan is missing or bad on others. "bgfx" there is Vulkan, chosen on the
 RENDERER row. tools/test_port_config.py defines it on its own to check a
 Windows build's defaults */
-#if defined(HALO_BGFX_DEFAULT) && defined(_WIN32) && !defined(HALO_BGFX_D3D12_DEFAULT)
+#if defined(HALO_BGFX_DEFAULT) && defined(HALO_WINDOWS) && !defined(HALO_BGFX_D3D12_DEFAULT)
 #define HALO_BGFX_D3D12_DEFAULT
 #endif
 /* the Mac's one question about Metal (#2028): 0.9.1's setup screen offered

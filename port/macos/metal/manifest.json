@@ -1,8 +1,9 @@
 {
   "comment": [
     "The macOS Metal build's source manifest and upstream contract (tools/metal_manifest.py).",
-    "Upstream is ChupathingyCE (https://github.com/ChupathingyCE/chupathingyce); its platform layer is port/linux/src.",
-    "Every .c in port/linux/src is classified exactly once: shared (compiled unchanged), replaced (by a Mac file) or dropped.",
+    "Upstream platform sources live in port/linux/src and, after the port/common source move, in port/common/*/host.",
+    "Every upstream platform .c is classified exactly once: shared (compiled unchanged), replaced (by a Mac file) or dropped.",
+    "Moved shared files use repo-relative paths; replaced/dropped entries may name a moved upstream file in \"source\".",
     "Every source and header under port/macos/metal/{xbox_compat,shaders,platform,renderer} is listed exactly once.",
     "'base' pins the upstream git blob a Mac fork was last reconciled with; 'seen' (optional) an upstream blob whose changes are acknowledged but not yet reconciled. 'identical' copies must match upstream byte for byte.",
     "Initial historical base pins are content-history estimates, not a claim that every intervening change was reviewed or ported; seen keeps the current known backlog visible.",
@@ -263,8 +264,8 @@
     },
     "port_config.h": {
       "with": "platform/port_config.h",
-      "identical": true,
-      "why": "Byte-identical; kept beside port_config.c so its quoted include stays inside the fork."
+      "base": "d41df3126663991a63e0b389efb6e3e7a0030dfd",
+      "why": "Same declarations as upstream; the Windows-only default branch keys on HALO_WINDOWS because the Metal build is macOS-only."
     },
     "text_hires.h": {
       "with": "platform/text_hires.h",
@@ -385,6 +386,7 @@
     "xgpu_post_anti_alias": "OpenGL post-processing (xgpu_post.c); renderer/metal_post.inc.",
     "xgpu_shader_cache_compile": "GLSL cache (xgpu_shader_cache.c); Metal pipeline archive.",
     "xgpu_shader_cache_linked": "GLSL cache (xgpu_shader_cache.c); Metal pipeline archive.",
-    "xgpu_shader_cache_warm": "GLSL cache (xgpu_shader_cache.c); Metal shader-list warming."
+    "xgpu_shader_cache_warm": "GLSL cache (xgpu_shader_cache.c); Metal shader-list warming.",
+    "xgpu_shader_source": "OpenGL shader source upload; native Metal compiles MSL shader pipelines."
   }
 }

@@ -4083,6 +4083,8 @@ void platform_video_swap(void)
 	next_frame = now - next_frame > interval ? now + interval : next_frame + interval;
 }
 
+#endif /* !HALO_MACOS_METAL_EXPERIMENTAL */
+
 #ifdef HALO_ANDROID
 /* (Android) a quit's exit: exit's handlers run as everywhere - the game's
 own, registered as it runs (its logs, its crash reports, the last uploads),
@@ -4145,8 +4147,6 @@ void platform_release_window(void)
 	}
 }
 
-#endif /* !HALO_MACOS_METAL_EXPERIMENTAL */
-
 void platform_exit_window_closed(void)
 {
 #if !defined(_WIN32) && !defined(HALO_ANDROID)
@@ -4160,9 +4160,9 @@ void platform_exit_window_closed(void)
 		xgpu_bgfx_closing();
 #endif
 	platform_release_window();
+#endif /* Leave the native Metal view alive until process exit. */
 	PLATFORM_EXIT_SUCCESS();
 }
-#endif /* Leave the native Metal view alive until process exit. */
 
 SDL_Window *platform_sdl_window(void)
 {
