@@ -1288,11 +1288,10 @@ static pixel32 transparent_generic_constant_color0(
 	return real_argb_color_to_pixel32(&constant_color0);
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include <stdbool.h>
 #include "structures/native_bsp_runtime.h"
 #include "metal_bsp_opaque.h"
-
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
 /* Recognize the recipe, not tag names. The shield uses scratch alpha to
  * shape its edge before converting it to an RGB contribution in stage 6. */
 static bool transparent_additive_recipe(const struct shader_transparent_generic *generic,

@@ -3440,8 +3440,11 @@ static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
 			__unsafe_unretained id<MTLDepthStencilState> depth_stencil = depth_state(&draw->depth_stencil);
 			draw_profile_lap(&metal_profile, DRAW_PROFILE_DEPTH_STATE, &stage_started);
 			uint32_t reference = draw->depth_stencil.stencil_reference & 0xff;
+			/* the game's depth range is in D3D's near-0/far-1 convention; Metal
+			renders reversed-Z (near 1, far 0), so the range is mirrored */
 			MTLViewport viewport = { (double)draw->viewport.x, (double)draw->viewport.y,
-				(double)draw->viewport.width, (double)draw->viewport.height, draw->viewport.min_z, draw->viewport.max_z };
+				(double)draw->viewport.width, (double)draw->viewport.height,
+				1.0 - (double)draw->viewport.max_z, 1.0 - (double)draw->viewport.min_z };
 			MTLCullMode cull = draw->raster.cull_mode == GPU_CULL_FRONT ? MTLCullModeFront :
 				draw->raster.cull_mode == GPU_CULL_BACK ? MTLCullModeBack : MTLCullModeNone;
 			MTLWinding winding = draw->raster.front_face == GPU_FRONT_COUNTER_CLOCKWISE ?
