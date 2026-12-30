@@ -202,6 +202,8 @@ fn halo_walker_step(world: CollisionWorld,
     next.vertical_speed -= config.gravity * seconds
     let height = config.half_axis * 2.0
     let mut_center = sim_point_to_camera(next.center)
+    let mut_base = CameraPoint3 { x: mut_center.x, y: mut_center.y,
+        z: mut_center.z - config.half_axis.to_f32() }
     let delta = CameraVector3 { i: (vx * seconds).to_f32(),
         j: (vy * seconds).to_f32(),
         k: (next.vertical_speed * seconds).to_f32() }
@@ -210,10 +212,10 @@ fn halo_walker_step(world: CollisionWorld,
     let collisions: [CollisionPlaneResult; 16] = [
         collision_plane_result_empty(); 16]
     let collision_count = collision_move_pill_world(world,
-        COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, mut_center, delta,
+        COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, mut_base, delta,
         height.to_f32(), config.radius.to_f32(), -1,
         mut clipped_position, mut clipped_velocity, 16, mut collisions)
-    mut_center = clipped_position[0]
+    mut_base = clipped_position[0]
     let mut_grounded = false
     if collision_count > 0 {
         let mut_i: i32 = 0
@@ -241,7 +243,7 @@ fn halo_walker_step(world: CollisionWorld,
         let floor_planes: [CollisionPlaneResult; 4] = [
             collision_plane_result_empty(); 4]
         let floor_count = collision_move_pill_world(world,
-            COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, mut_center, down,
+            COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, mut_base, down,
             height.to_f32(), config.radius.to_f32(), -1,
             mut floor_pos, mut floor_vel, 4, mut floor_planes)
         if floor_count > 0 {
@@ -250,7 +252,7 @@ fn halo_walker_step(world: CollisionWorld,
                 if floor_planes[mut_i.to_u64()].plane_n.k >=
                     config.min_ground_z.to_f32() {
                     mut_grounded = true
-                    mut_center = floor_pos[0]
+                    mut_base = floor_pos[0]
                     next.vertical_speed = 0.0
                     break
                 }
@@ -259,7 +261,8 @@ fn halo_walker_step(world: CollisionWorld,
         }
     }
     next.grounded = mut_grounded
-    next.center = camera_to_sim_point(mut_center)
+    next.center = camera_to_sim_point(CameraPoint3 { x: mut_base.x,
+        y: mut_base.y, z: mut_base.z + config.half_axis.to_f32() })
     (true, next)
 }
 

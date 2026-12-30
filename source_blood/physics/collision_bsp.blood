@@ -1237,7 +1237,7 @@ fn col_bsp3d_test_sphere_recursive(bsp: CollisionBspData,
             if ctx[0].stack_depth > 0 { ctx[0].stack_depth -= 1 }
             return
         }
-        node_i = node.children[if reaches_first { 0u64 } else { 1u64 }]
+        node_i = node.children[if reaches_first { 1u64 } else { 0u64 }]
     }
     if node_i != -1 && col_valid_leaf(bsp, node_i & LONG_MAX) {
         let leaf_index = node_i & LONG_MAX
