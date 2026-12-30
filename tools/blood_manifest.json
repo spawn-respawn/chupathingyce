@@ -11599,6 +11599,6032 @@
       "pins": {
         "source/objects/objects.c": "abdc897670142884fb62a880adc5097d5aff64b3"
       }
+    },
+    "port_blood/android/guest/runtime/guest_memory_watch.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_memory_watch.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_memory_watch.c": "6b8d47749db561757b8dea3b0b34671b48a1e68d"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_misc.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_misc.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_misc.c": "e294514d23a60336f4109ee8385a95979df7d5d4"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_sdl.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_sdl.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_sdl.c": "bd33646f7b73f646a1953b412d9c0794096df1da"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_start.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_start.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_start.c": "6b11cfb20d0939d3cdcac7e96eecc19729adf2d2"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_string.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_string.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_string.c": "2d6de7b8231a55a51adc9afb8b8dc1b0fa4ad5c7"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_syscall.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_syscall.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_syscall.c": "e112da639df252df316cd559bedbfe40063cf0c9"
+      }
+    },
+    "port_blood/android/guest/runtime/guest_thread.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/guest/runtime/guest_thread.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/guest/runtime/guest_thread.c": "56223a1a158f9f23ef9a56f36ce6091a110cdcda"
+      }
+    },
+    "port_blood/android/host/host_gl.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_gl.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_gl.c": "404a5a0ac0e210036dc1f61bf9c8a7b0a5510764"
+      }
+    },
+    "port_blood/android/host/host_touch.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_touch.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_touch.c": "faabde84786b7ab9cab2ee7e8f1eef674a90b2a9"
+      }
+    },
+    "port_blood/android/host/host_vk.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk.c": "5fe77ff298376718c3384c1508ac0ffce9c58464"
+      }
+    },
+    "port_blood/android/host/host_vk_data.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_data.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_data.c": "197dcc54865b7283f439cebafc1f6660d3365541"
+      }
+    },
+    "port_blood/android/host/host_vk_draw.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_draw.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_draw.c": "f0ef6370a9459aab4dcf8ff8fd693138d088e931"
+      }
+    },
+    "port_blood/android/host/host_vk_driver.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_driver.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_driver.c": "7f569e3e6f82c01afba597a425132f81b253744b"
+      }
+    },
+    "port_blood/android/host/host_vk_present.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_present.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_present.c": "0505b147ffe5997a05fceb6d926c38c6add19a22"
+      }
+    },
+    "port_blood/android/host/host_vk_render.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_render.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_render.c": "ce7d70efa3296a050c706e6ffcfa0628ef020226"
+      }
+    },
+    "port_blood/android/host/host_vk_shaders.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_shaders.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_shaders.c": "f79ed62d695da47e233dd2817484109a8341f50b"
+      }
+    },
+    "port_blood/android/host/host_vk_texture.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_texture.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_texture.c": "4248ec24f8bd3f87e51054825adeafe662eae075"
+      }
+    },
+    "port_blood/android/host/host_vk_visibility.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/host/host_vk_visibility.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/host/host_vk_visibility.c": "8ef8ef65f91a58458d36e1d48b05e371d664ad1e"
+      }
+    },
+    "port_blood/android/native64/android64_main.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/native64/android64_main.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/native64/android64_main.c": "90adc23adbbff07676a45c49e264cefd94167e40"
+      }
+    },
+    "port_blood/android/native64/android64_spv3.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/native64/android64_spv3.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/native64/android64_spv3.c": "9b9862a29b547a050b7647c986651ba2b782c001"
+      }
+    },
+    "port_blood/android/native64/android64_vulkan.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/android/native64/android64_vulkan.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/android/native64/android64_vulkan.c": "4cb853a404078c03c298e0e5139ca24aea38cbd3"
+      }
+    },
+    "port_blood/console/game/bitmap_byte_order.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/bitmap_byte_order.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/bitmap_byte_order.c": "c2b27b6a7e1c8e2b14df8216d18d04cca1a443b1"
+      }
+    },
+    "port_blood/console/game/cache_byte_swap.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/cache_byte_swap.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/cache_byte_swap.c": "a4cb843b26f57d39eeae4928928362a35d3aaa2b"
+      }
+    },
+    "port_blood/console/game/console_perf_log.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/console_perf_log.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/console_perf_log.c": "4e254277746381c01b697a38293c902f9accad40"
+      }
+    },
+    "port_blood/console/game/map_load_timing.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/map_load_timing.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/map_load_timing.c": "f734a401d6691e11e3a21a2687f56e21a32d0bb1"
+      }
+    },
+    "port_blood/console/game/tag_byte_swap.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/tag_byte_swap.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/tag_byte_swap.c": "7c02a82a1c62d385d4bf2a2f98249f245feee2dc"
+      }
+    },
+    "port_blood/console/game/tag_byte_swap_tables.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/game/tag_byte_swap_tables.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/game/tag_byte_swap_tables.c": "79db1814cda9d557a50afb49bca54a196e793751"
+      }
+    },
+    "port_blood/console/https/console_https.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/https/console_https.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/https/console_https.c": "0c2d364348595480bee020cc8f7c554ec81d0296"
+      }
+    },
+    "port_blood/console/https/console_https_roots.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/https/console_https_roots.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/https/console_https_roots.c": "69b86616e630d218ced155eec634b7d725a5b5ca"
+      }
+    },
+    "port_blood/console/https/console_https_trust.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/https/console_https_trust.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/https/console_https_trust.c": "f63816cbc32cc47514a8061b3071a5d2b9f3d17a"
+      }
+    },
+    "port_blood/console/https/console_pins.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/https/console_pins.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/https/console_pins.c": "ecc9bc42b1ec5cf2c3e9c06eb40b5ad1346d9255"
+      }
+    },
+    "port_blood/console/link/console_link.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/link/console_link.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/link/console_link.c": "800f8de422a3a40b8233d701061134eaf3586afe"
+      }
+    },
+    "port_blood/console/link/console_link_panel.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/link/console_link_panel.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/link/console_link_panel.c": "92a7ae0af07277a03588f524d5c4e42b02bb635a"
+      }
+    },
+    "port_blood/console/reports/console_claims.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/reports/console_claims.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/reports/console_claims.c": "79d7946b960c37de71bebef3b9ff184c12df6cb6"
+      }
+    },
+    "port_blood/console/reports/console_reports.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/console/reports/console_reports.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/console/reports/console_reports.c": "60858e0d90f0d86a878d064466752770752c510a"
+      }
+    },
+    "port_blood/ios/src/ios_gl.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/ios/src/ios_gl.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/ios/src/ios_gl.c": "4fa9cc085dc009b225cae3f4d3eecd1ae5fcc3ab"
+      }
+    },
+    "port_blood/ios/src/ios_main.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/ios/src/ios_main.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/ios/src/ios_main.c": "ac6af24325b31a49a773324db092127c6f6c7560"
+      }
+    },
+    "port_blood/linux/game/browser_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/browser_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/browser_screen.c": "235b6c4a2dde4957507cf87d3d16d0f4487fa0e6"
+      }
+    },
+    "port_blood/linux/game/chat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/chat.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/chat.c": "0f5eb964c5690e65fe9788b0f7d52ff798a16098"
+      }
+    },
+    "port_blood/linux/game/conduct_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/conduct_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/conduct_rules.c": "e73bd30deeffd793ec4f72ceb509be14a58d8c18"
+      }
+    },
+    "port_blood/linux/game/console_shell.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/console_shell.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/console_shell.c": "a58148d9759e4bb9756a93a2d16778b9b17fdd03"
+      }
+    },
+    "port_blood/linux/game/controls_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/controls_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/controls_screen.c": "56d6694f00805f9638a9aa5fda2775189be62390"
+      }
+    },
+    "port_blood/linux/game/coop_enemies.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/coop_enemies.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/coop_enemies.c": "0e694c37a5df6d334c05da956d6e33b57c6ea0da"
+      }
+    },
+    "port_blood/linux/game/coop_progress.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/coop_progress.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/coop_progress.c": "a8e43c0fcd65c348b5b04b09eac9b12e5edfd6e1"
+      }
+    },
+    "port_blood/linux/game/coop_scripts.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/coop_scripts.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/coop_scripts.c": "1e09ca918863f467de4cfed7cfc7936dcff2ab63"
+      }
+    },
+    "port_blood/linux/game/coop_spectate.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/coop_spectate.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/coop_spectate.c": "53a8258aa3c4f1000062d05f8c415620e6f53a36"
+      }
+    },
+    "port_blood/linux/game/direct_join.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/direct_join.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/direct_join.c": "afdf99e8413949d92640439e418babfc99d17407"
+      }
+    },
+    "port_blood/linux/game/duct_tape_logo.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/duct_tape_logo.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/duct_tape_logo.c": "e397f5c0ca1305b5a0d44d25ad4f64f72b0c4ce8"
+      }
+    },
+    "port_blood/linux/game/forge.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/forge.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/forge.c": "dd506abf2b40c39d005393ae4ea8c8ef5ba86f4a"
+      }
+    },
+    "port_blood/linux/game/forge_ai_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/forge_ai_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/forge_ai_tags.c": "e18a31e6d79edf9728d51335868044eb21083f6c"
+      }
+    },
+    "port_blood/linux/game/forge_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/forge_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/forge_files.c": "b72a177488372a8b4ca49532595cfd706eea21db"
+      }
+    },
+    "port_blood/linux/game/forge_menu.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/forge_menu.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/forge_menu.c": "7043a6c64a0f9d20179113b54d1a5cb399e2e964"
+      }
+    },
+    "port_blood/linux/game/game_events.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/game_events.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/game_events.c": "0bfb4acd30939187dfb10e3e1a6734dd85a03374"
+      }
+    },
+    "port_blood/linux/game/game_stats.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/game_stats.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/game_stats.c": "729b9dc10bd39a44c5af48d278fd40b6d5da821a"
+      }
+    },
+    "port_blood/linux/game/gametype_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/gametype_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/gametype_files.c": "246fd144b24cbb54e7b88e4558f8d7c55d352a4b"
+      }
+    },
+    "port_blood/linux/game/guide.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/guide.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/guide.c": "cdc7f26f2238587553d153d30bf68ee856059e54"
+      }
+    },
+    "port_blood/linux/game/guide_logs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/guide_logs.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/guide_logs.c": "e374683aa32e8e3cf59325fa2175e9d366bba552"
+      }
+    },
+    "port_blood/linux/game/guide_record.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/guide_record.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/guide_record.c": "54603626badc011fb6b9ca121cf1967a6113d80a"
+      }
+    },
+    "port_blood/linux/game/guide_workshop.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/guide_workshop.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/guide_workshop.c": "aeb7197d3a166defcb5b636d959aab1c00fac1c8"
+      }
+    },
+    "port_blood/linux/game/halo2/fsb5.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/fsb5.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/fsb5.c": "c869edd0393f2c72b0bbe587622e5f868891826d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ai.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ai.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ai.c": "1aece0c77777be33514511d6adeb78b305abfbde"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ai_budget.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ai_budget.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ai_budget.c": "be7a00e11b5e57b9b69623a5f1d760ab64cc2251"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ai_melee.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ai_melee.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ai_melee.c": "f412f15788e2d7562ec7f2da3c6d83e536198852"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ai_wander.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ai_wander.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ai_wander.c": "f429c52d72e984b5bfddf3eec79863f54f111df0"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_animation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_animation.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_animation.c": "ccf8793af0fbdc91bf1026d87fb6586cc2eb2633"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_assault.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_assault.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_assault.c": "e5eedfbdc8de7f4dfe006ac8c049a0a86aa8d09f"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_biped.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_biped.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_biped.c": "1a34436ea8ddc670108e4d110c8b80a98ad4fa4b"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_bloom.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_bloom.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_bloom.c": "79f4317697d4a8760909551f87918b00ef1d7f60"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_board_net.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_board_net.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_board_net.c": "0176aabfe80d19ee57e6af73ac9a53c83356ff97"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_bugfix1.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_bugfix1.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_bugfix1.c": "08a4392679018fd962c349d2b30bd8f05f9d61aa"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_build_heap.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_build_heap.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_build_heap.c": "45a73ac769e2f70393bfb6d02fbd3c45a2cd37b5"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_burst.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_burst.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_burst.c": "7ddcd6ebce4d265de348bb9a69055d300318705c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_cache.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_cache.c": "9d68e7df82ddac96a83d63e00e5175be488a63a8"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_campaign.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_campaign.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_campaign.c": "ff7b6e52df7af179d1ca75ecaab79b2bba54c84f"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_caps.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_caps.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_caps.c": "43d70121aa030a43f88b349c5c77b5a26251c78c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_check.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_check.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_check.c": "7617cef3c26f442d3d981711418c97876f2af22b"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_convert.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_convert.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_convert.c": "33a5ce14f2a175cd60d3c6e7f8c019789bac9fc4"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_hud.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_hud.c": "48ff69dfe87501a880943218b20ae15588129174"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_map.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_map.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_map.c": "58a15b0f1357fdc43a77264012b4be764808ea33"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_mcc_sounds.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_mcc_sounds.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_mcc_sounds.c": "b32b6166e9af02f03ae78a995f4147026113488d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ce_pause_lists.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ce_pause_lists.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ce_pause_lists.c": "5598d5b37ce3e3f3680016603c3ed652c74ea34a"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_cinematics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_cinematics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_cinematics.c": "09b88145eef44dc8e7bce002fc37769a63cb70e6"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_collision_damage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_collision_damage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_collision_damage.c": "da0fca4d5ab71c7a48f8fa438981f2a0e071b556"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_damage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_damage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_damage.c": "68a3a63076950503ca5aa2a0df9a149b09b99e8a"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_dialogue.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_dialogue.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_dialogue.c": "1cd2e61bb3f9e17e7324c834ee33f53fbb40bd5c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_dual_fp.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_dual_fp.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_dual_fp.c": "dbedee6ef65c53e883c04f764595b796650bb044"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_dual_wield.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_dual_wield.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_dual_wield.c": "fc70652f893efc0596bc70bff6f9d8c677671686"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_effects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_effects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_effects.c": "3503aaa2678d994e66cd39fdf3c80ef08b1fe6a6"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_emblem.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_emblem.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_emblem.c": "237078e7ee53fb31fa62664001ba403cdac9a087"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_emblem_net.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_emblem_net.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_emblem_net.c": "7eb85731a0580f8cf3ffdc665732f6a53ba2bdd0"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_emblem_protocol.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_emblem_protocol.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_emblem_protocol.c": "db507c1db0d031faaf0a3f13c18fc81ef2484958"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_engine_stubs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_engine_stubs.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_engine_stubs.c": "6f2160ec653fb1ef231dc3c5b8fa7aee2aa8785b"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_font.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_font.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_font.c": "dd519a9138e56c63c00980cff857629f5d3562a6"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_gestalt.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_gestalt.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_gestalt.c": "9437c7c3b0eea04820596116261180e69239b7d7"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_glass.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_glass.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_glass.c": "da2bc47afca5eda6ba2b33a5b20583d03098bab1"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_host_compat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_host_compat.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_host_compat.c": "931a8ee69e6993768f736cd923f935e47bc6a952"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_hud.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_hud.c": "77e592af2d1208a9987bbb54a8b3c1d27b4c7f1d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_hud_make.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_hud_make.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_hud_make.c": "0dfa03eed3c6804fe5e7b79bb5435609ff3d7138"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_item_physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_item_physics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_item_physics.c": "1a2fe90c96bcaafc1608fabf871a81f093f9a4c0"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_jolt_hull.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_jolt_hull.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_jolt_hull.c": "ba69cc4254ca3411d89610843035f7eb71d6396e"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_jolt_ragdoll.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_jolt_ragdoll.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_jolt_ragdoll.c": "89e84d5fb3429a5e45fad37a50e95e86b906a654"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_level.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_level.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_level.c": "6e763e9d0eafc649265d3cc660e7fb15dacad400"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_lighting.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_lighting.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_lighting.c": "d9b3cf48ecb7e15e38b7d5f609e83d2a1544adcb"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_load_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_load_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_load_tags.c": "296b9ab83281c6165e33319616c00f4a370ee094"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_loading.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_loading.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_loading.c": "482527e4d3a09987186eed8092d9bdafdc909b06"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_lobby_info.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_lobby_info.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_lobby_info.c": "c6be879ac7872dde188c48c1691ebc9b61595ef5"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_machine_riders.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_machine_riders.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_machine_riders.c": "b1e22521879fcbbd0e56e28f0abe84411d6b3472"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_map_picture.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_map_picture.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_map_picture.c": "5f49706122ed6897ff90a7148ca7ded32a73937a"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_map_source.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_map_source.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_map_source.c": "e091968548ee78f07877c06c432cb210e487266c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_materials.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_materials.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_materials.c": "4ad6dc70acdd9d354983884e5935404aa103d778"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_materials_render.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_materials_render.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_materials_render.c": "fdcf73364bf179069d66ef8ee27380497e731ffa"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_medals.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_medals.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_medals.c": "2286728c7b2044fc6f6f8b91e8cde78d5f59a27d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_medals_protocol.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_medals_protocol.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_medals_protocol.c": "8cc80a1d294e15db9aadcd6bf15a85575a75a4e9"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_memory_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_memory_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_memory_files.c": "11a04cea7b3ba4e15480f4652ebe2643c158fbe8"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_menu.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_menu.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_menu.c": "6761216f115d83da25a6cd5c342a7cb5aa68a978"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_menu_make.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_menu_make.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_menu_make.c": "bbd92c5bed7bf8e5074b359104f6687d2d4efaa0"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_net_kinds.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_net_kinds.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_net_kinds.c": "1d171cac656d41ef4491ed3b784f15372e7aca4f"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_net_stamp.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_net_stamp.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_net_stamp.c": "a1afa259e067e707b54daa5119989c41db01d9fb"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_objanim.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_objanim.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_objanim.c": "6da4aeaf7a543a5d02d45c657567253439ff9745"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_object_lighting.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_object_lighting.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_object_lighting.c": "31fa32895d134c905c5f66815585c781a80b46bf"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_object_sleep.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_object_sleep.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_object_sleep.c": "b42707940e67e9e8ec0502aaeed3f35bfa4766a9"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_particle_draw.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_particle_draw.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_particle_draw.c": "fc19baa4b673a32ea2000ab4045f0f59deb44389"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_particle_styles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_particle_styles.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_particle_styles.c": "3c45af2a8628445aaf8ca68236eb76980da6cc50"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_phantoms.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_phantoms.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_phantoms.c": "0d42d0f62ebed1983a85b095e8025171e3dbd0b1"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_plasma_shield.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_plasma_shield.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_plasma_shield.c": "4e572808bea99bf1bbca13a2d5dd7e5a7eb8ba29"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_play_distance.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_play_distance.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_play_distance.c": "9fdff0486151b07881f8b11190bee2471e680b85"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_player_body.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_player_body.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_player_body.c": "f1fc486b84a6111ee419e0259a68d04cc1836ddb"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_player_models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_player_models.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_player_models.c": "c3fe516aead29f20689d53bef393261efa567483"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_player_physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_player_physics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_player_physics.c": "5a1b7bd63298eda147be0c18e45b3ade3c4b8ab4"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_playtest.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_playtest.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_playtest.c": "c27c80461a73fabb8552e93bbad4f588b78dde11"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_port_stubs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_port_stubs.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_port_stubs.c": "274ed9963d98d9fb0d59e7196ff8d217cf8ad64c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_progress.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_progress.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_progress.c": "a7fe7e96ec4158636c0061e5d74961c93ddd09e1"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_projectiles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_projectiles.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_projectiles.c": "f63e3a3bbeb6a75de653bf71409a09d987156343"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_ragdoll_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_ragdoll_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_ragdoll_rules.c": "f0985be5c1415e1925a1042ea882402af5143eb5"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_range.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_range.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_range.c": "aa1b5161e9f1788047524db35365843c0c23023f"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_recoil.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_recoil.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_recoil.c": "712a693437aa1d631d72380658b630ec6a18a349"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_render_nodes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_render_nodes.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_render_nodes.c": "4b82d70e82a9fd6404d820f6284af49410b5fd88"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_render_only.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_render_only.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_render_only.c": "e642e596f3dd1a601a9b14faaefd313bf5af0751"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_render_port.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_render_port.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_render_port.c": "741ac8182a0be7061f944a08b5ae0cdd588fc53d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_rules.c": "b356eab34b6245b43ad427fae3b71eff95de2bcf"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_run.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_run.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_run.c": "b404e7f8952250dfc9be60f4fa607e63a3a98c62"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_script_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_script_text.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_script_text.c": "3ca2cd4d856d6baea30c355eea3f07be14f7fa1b"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_scripts.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_scripts.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_scripts.c": "27f8ad41ec0c36fe673f5f1de9c19d526f70bd6e"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_shadows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_shadows.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_shadows.c": "10c0be068a1df30bba4feb5fb3f8ed3a722b1dcb"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_skulls.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_skulls.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_skulls.c": "a1482ae74f2fd9f7479b849ce893f89b4787bfbe"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_sound.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_sound.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_sound.c": "f75804694c328b9508d9915578864ceb0868d64c"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_sound_codec.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_sound_codec.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_sound_codec.c": "99b400aed8e0b72ce68a7ffac84915443b46c4de"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_spec_play.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_spec_play.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_spec_play.c": "462f49df8cbbf878d4660d43291cd96762c889bd"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_spec_probe.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_spec_probe.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_spec_probe.c": "57afd182bb4f3a0df18f844b714c89f13ab7b0dc"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_state_trace.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_state_trace.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_state_trace.c": "466374be5aeb6ca4ca51dbcc2d9af39d6e60b577"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_sword.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_sword.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_sword.c": "66c7d03eabc8fa813a9398546496a34a1d5e4e5a"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_tag_dump.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_tag_dump.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_tag_dump.c": "360bffbba1587e017934b2bd6f51e4f45bc3846d"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_territories.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_territories.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_territories.c": "44749e7c8b7053d4bfb289460373215fb51bd412"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_texture_sidecar.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_texture_sidecar.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_texture_sidecar.c": "83aa182cb5b93c08c70d0e768d5fbe8f9b7be6a6"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_texture_source.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_texture_source.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_texture_source.c": "61da5ec9359f2787a7446ed0f51fdbd8bc443d0b"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_texture_stream.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_texture_stream.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_texture_stream.c": "70333e9016964a3d1f803db04605c2bb942400d9"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_tlsf.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_tlsf.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_tlsf.c": "282bb9e11032908e8dbcb47e507c257ebee39f99"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_vehicle_boost.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_vehicle_boost.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_vehicle_boost.c": "a71985cd6d9aa57aa3a19c0b524c42df68da7ee4"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_vehicle_damage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_vehicle_damage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_vehicle_damage.c": "16d09e32c2dece87d967287bd8dfad3a418be352"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_vehicle_physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_vehicle_physics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_vehicle_physics.c": "e9dda98b1eb7740b2cd1ab00d7408571f91506da"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_vehicle_wrecks.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_vehicle_wrecks.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_vehicle_wrecks.c": "5ed5e52f6bed3ab98dd21b4abeafbdf049a374be"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_vehicles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_vehicles.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_vehicles.c": "c9d90266b05653255932252637433efaa1983cea"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_weapon_counter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_weapon_counter.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_weapon_counter.c": "5d32438c7161e2669125ecc9de6db583b64bba26"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_weapons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_weapons.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_weapons.c": "a580d94f13fcd5f003c7fedff1a36e384f7eb306"
+      }
+    },
+    "port_blood/linux/game/halo2/h2_xbox_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h2_xbox_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h2_xbox_tags.c": "2a5b8d14828f8cd3dde0c13fa3c01ea047213bd1"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_ai.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_ai.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_ai.c": "17f0e05f68faaf583fc071e1e4b8617a198533fd"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_ai_round1.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_ai_round1.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_ai_round1.c": "8c6c4fe2b6552d1b3079aba0dde53171bf25d5fd"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_ai_round2.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_ai_round2.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_ai_round2.c": "a49a295aca62ebcf1b41d6e6854aa3dd902c3f2c"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_anim.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_anim.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_anim.c": "0b6272eb15570bcddbcc0405fd9b949f41fbc4da"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_animation.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_animation.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_animation.c": "e2d4568e2c79dfe86f4a7eca7e04237e82e7dcc4"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_appearance.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_appearance.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_appearance.c": "5d4cf7e9b0a1fc6269a0c0e351c6291126c12c0b"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_auto_turret.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_auto_turret.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_auto_turret.c": "a375d5ac596101ca2a6a8b0eb0efa48392a47f10"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_cache.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_cache.c": "4a7f6f47ca3aecc94a857a538b6afe4f7e1a2c96"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_camo.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_camo.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_camo.c": "7fa7153f3ba2107b57da79299f891401b150e172"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_campaign.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_campaign.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_campaign.c": "acca4cc1c1f504eeef1ca43d8a0af7b1db2ad1a9"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_campaign_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_campaign_text.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_campaign_text.c": "38fe7446b9fe402dc9ac40bf06a10bf1835e0d11"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_characters.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_characters.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_characters.c": "61d68efedaaf2a53f09589903153c86c48a47dd5"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_equipment.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_equipment.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_equipment.c": "bbb663fccef98a823db7a50461a0dec3d144effa"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_foliage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_foliage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_foliage.c": "aba771632f1327f2b922c01475dea221abd3dcf1"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_font.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_font.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_font.c": "1487611b9f37a476e6355740e8798ec32c1b2f4e"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_forge.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_forge.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_forge.c": "17e1aaa9389c241dc919069cc6b12f741c26ef76"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_forge_ui.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_forge_ui.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_forge_ui.c": "1492b00a2ce674e3d1d380cd57e0393f97085716"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_frame.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_frame.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_frame.c": "c80f76452b34028404052e02fc20409e17153102"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_fx_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_fx_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_fx_tags.c": "b49676926b08c3c6406b71912ea6ee6e54cba8e6"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_gameplay.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_gameplay.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_gameplay.c": "95007cb83523a9d7a1794567a05f95e1c901ef56"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_gametypes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_gametypes.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_gametypes.c": "8da48032756d2adae061966b06bf40dfb829671d"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_grenades.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_grenades.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_grenades.c": "f0f4864e076f1520c1132885a56068477ac219b0"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud.c": "c4616ec96a6f599c191603269936089334935ce3"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud_anims.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud_anims.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud_anims.c": "9ffd6b5fd39373312431e001cf4628dbd3b0978e"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud_messages.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud_messages.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud_messages.c": "628122e1a5c46789c781a8c48a0ae10aa7176359"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud_scoreboard.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud_scoreboard.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud_scoreboard.c": "ca0833ee66ae68e2d41c39b9f95417533b00fa66"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud_tracker.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud_tracker.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud_tracker.c": "f676e999ed9b8726219dc5bfe4f1d92202620b35"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_hud_waypoints.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_hud_waypoints.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_hud_waypoints.c": "2e76dc9dba8a5303ac94bd252d967999a47a2ae8"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_level.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_level.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_level.c": "be7825c509a2ea9257170ffe90fdb481190d4c7f"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_medals.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_medals.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_medals.c": "1c50a2b2d1342200e4c245c2698d3fcacaf45c09"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_memory.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_memory.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_memory.c": "37264cc298089223d32fe8591b4cb872992de4dc"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_menu.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_menu.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_menu.c": "4cb6afee47b7191130e2860b9e05ef7ac2ab349e"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_menu_basic.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_menu_basic.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_menu_basic.c": "123b837c17236e054d9fe54ba8391fef4bfd2ff9"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_menu_basic_look.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_menu_basic_look.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_menu_basic_look.c": "df1a8d0443ab35cb36bc16da54a165160a58a67c"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_menu_characters.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_menu_characters.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_menu_characters.c": "4dc81db661c90279935337d74d93dd8fce3ab239"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_menu_scene.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_menu_scene.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_menu_scene.c": "2cf0e2e3e8c3cb39053faaac71cf1856c6039f29"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_net.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_net.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_net.c": "08020bb98fd5ce189931c0d025275188106dfd91"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_object_light.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_object_light.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_object_light.c": "48bc3485011a960424708b937c5df2a39f9d251f"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_objphys.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_objphys.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_objphys.c": "e953507bb1bef5c6bbfdb5021e101968e1f19a85"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_pause.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_pause.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_pause.c": "9152be7197e9d1b8441121852a0799e0ede64332"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_report.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_report.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_report.c": "a8b53997883154a622559cda44f6ea808022c51b"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_sandbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_sandbox.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_sandbox.c": "b7affb5841fb652a439c8a1c020f6e6bcfdb2f01"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_sound.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_sound.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_sound.c": "05e38c91846489aed0b249422edabc1199dc6ba1"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_sound1.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_sound1.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_sound1.c": "895df376cd0d7f23c179f6e72eaf9bb6ce130b2c"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spartan.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spartan.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spartan.c": "95d5342a6f461537e240285057b334d644704be7"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_ai.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_ai.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_ai.c": "e0016a26dc99938772a4299d48c77a7d27283275"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_ai3.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_ai3.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_ai3.c": "c3acb87225d770fe90e579ed8918d191cc2caab4"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_physics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_physics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_physics.c": "a4c490b4ff271aefd08218597ccffc93b9add05f"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_player.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_player.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_player.c": "8790c2c78643a0756acf36ec58de4ac6effbddc0"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_rules.c": "0fec9c09d4367dd3e0faad0ac0bc96e78b48173a"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_vehicles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_vehicles.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_vehicles.c": "bb6bfdb32fa609d95d7f4628d4e1d4378c12f088"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_spec_weapons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_spec_weapons.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_spec_weapons.c": "2c2733bd23a5e8f673b877e4bf00c8bb4abe8825"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_survival.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_survival.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_survival.c": "0febe9b28395c77e48b91e1337b8de4f1e078347"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_variants.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_variants.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_variants.c": "8184eaf49679a68696a2c88f211fcfe445125256"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_vehicle_stall.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_vehicle_stall.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_vehicle_stall.c": "ba03cba458db38f79bdbeefd46006fa1aafee1e8"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_vehicles.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_vehicles.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_vehicles.c": "449a7b6022ce09de636dcaea7bc82a898e1f9800"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_water.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_water.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_water.c": "3bcc98b2e9630c9fab9638e8b198851c7e549f5b"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_weapon_camera.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_weapon_camera.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_weapon_camera.c": "9b8f6f8a5fefda20b7d881e0a1ee287af425197b"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_weapons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_weapons.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_weapons.c": "d3b1b4adce4b2807775dd5efa20e3e6dfe33fa7f"
+      }
+    },
+    "port_blood/linux/game/halo2/h3_x360.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/h3_x360.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/h3_x360.c": "545832fd14c6b6475349872a372f9984f67d3fe5"
+      }
+    },
+    "port_blood/linux/game/halo2/hud1_zoom.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/hud1_zoom.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/hud1_zoom.c": "d5867b82bc49fe882de345250c5a74481b26b6b2"
+      }
+    },
+    "port_blood/linux/game/halo2/lang.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/lang.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/lang.c": "df6c3f8255cab2b2bdfeabec4cad772e546b7d11"
+      }
+    },
+    "port_blood/linux/game/halo2/map_loaders.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/map_loaders.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/map_loaders.c": "adf58da4f658a61288675448859db6e0262a04ab"
+      }
+    },
+    "port_blood/linux/game/halo2/mcc_content.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/mcc_content.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/mcc_content.c": "e24c3b02032bf6ab342168162b32d391dc711acc"
+      }
+    },
+    "port_blood/linux/game/halo2/mcc_sound.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/mcc_sound.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/mcc_sound.c": "0bddacca25332993713c71c685fb6f5e80eb2817"
+      }
+    },
+    "port_blood/linux/game/halo2/mcc_sound_list.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/mcc_sound_list.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/mcc_sound_list.c": "5a10974e3986d2e8456f5a6963198424fabce032"
+      }
+    },
+    "port_blood/linux/game/halo2/mt_pool.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/mt_pool.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/mt_pool.c": "6b6c49b1d4ff7a01c4b7463bd888713066d91525"
+      }
+    },
+    "port_blood/linux/game/halo2/ogg_sound.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/ogg_sound.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/ogg_sound.c": "b47e555be2497e31a985ad564199f6a4e8edc05e"
+      }
+    },
+    "port_blood/linux/game/halo2/player_models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/player_models.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/player_models.c": "18be11ea76dd1b60f3ccc612a485e6d194dddbe6"
+      }
+    },
+    "port_blood/linux/game/halo2/ragdolls_props.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/ragdolls_props.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/ragdolls_props.c": "4036af6879581712024782c8b07540da8e2324c2"
+      }
+    },
+    "port_blood/linux/game/halo2/ragdolls_solver.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/ragdolls_solver.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/ragdolls_solver.c": "3fa4fd9586bd7f11319d300a88010c767ed49207"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_pack.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_pack.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_pack.c": "906772b3f3fc5873d334f1c4f21370ae44fd4ac6"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_pack_blocks.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_pack_blocks.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_pack_blocks.c": "ad7c9ae3128d1540123a6740fc5442ca05ab9197"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_pack_ce.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_pack_ce.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_pack_ce.c": "c3ec5ab1d06d6e3ba0333b90bcd3b10bded9f4c3"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_pack_recipes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_pack_recipes.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_pack_recipes.c": "ed652d1e0ec6aa0517a5065bc8849f3255e652bd"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_pack_room.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_pack_room.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_pack_room.c": "d09b66c070f098e60926fe025d933855393b815d"
+      }
+    },
+    "port_blood/linux/game/halo2/scene_packs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/scene_packs.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/scene_packs.c": "f9462dd83eac5f903d2a52a3748ea5dbea4df1ba"
+      }
+    },
+    "port_blood/linux/game/halo2/tag_relocate.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/tag_relocate.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/tag_relocate.c": "eb5833cfb2df013c365ebfc17d72297435ada251"
+      }
+    },
+    "port_blood/linux/game/halo2/title_profile.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/title_profile.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/title_profile.c": "a682f9a5c8c19c61b6a921388e0439ed36a4aa30"
+      }
+    },
+    "port_blood/linux/game/halo2/xbox_adpcm_encoder.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2/xbox_adpcm_encoder.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2/xbox_adpcm_encoder.c": "8737a337b43857f6cc1dfe5815b3fe08082d6c65"
+      }
+    },
+    "port_blood/linux/game/halo2_mode.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halo2_mode.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halo2_mode.c": "060a762ac4935a7931bd497945a7614c089d3ece"
+      }
+    },
+    "port_blood/linux/game/halt_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/halt_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/halt_screen.c": "8a2ef41b00f1875116b91ed37152dfc77f638e66"
+      }
+    },
+    "port_blood/linux/game/host_evidence.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/host_evidence.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/host_evidence.c": "43d433e2e4e11272a40b08063ee2e3a2917451e4"
+      }
+    },
+    "port_blood/linux/game/host_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/host_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/host_rules.c": "557584b2bf5b1a1473ff0a7efde119bffefc5701"
+      }
+    },
+    "port_blood/linux/game/hud_buttons.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/hud_buttons.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/hud_buttons.c": "26eea7a381db97feb9a17eddad6c0acdd2970164"
+      }
+    },
+    "port_blood/linux/game/hud_hires_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/hud_hires_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/hud_hires_tags.c": "c1a367b1dfd89e73c67f100d11be15f41ce57ead"
+      }
+    },
+    "port_blood/linux/game/invite_prompt.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/invite_prompt.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/invite_prompt.c": "6a41932565d3066a96979c742524c43e8951961e"
+      }
+    },
+    "port_blood/linux/game/late_join.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/late_join.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/late_join.c": "b4a33c173a592c03041fb3ab32facceecbb87386"
+      }
+    },
+    "port_blood/linux/game/latency_meter.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/latency_meter.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/latency_meter.c": "5813cc66ee783528abf48927ac060c5e976f3cbf"
+      }
+    },
+    "port_blood/linux/game/loading_picture.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/loading_picture.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/loading_picture.c": "dd9cee732341052f0e373d8100648beba0b68ef2"
+      }
+    },
+    "port_blood/linux/game/loading_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/loading_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/loading_screen.c": "e0617aa25707cf23687b392136c4bc9e01577179"
+      }
+    },
+    "port_blood/linux/game/lobby_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lobby_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lobby_screen.c": "7bfc5e4b3871c69b9b1ce5363a90b935b5b2e22d"
+      }
+    },
+    "port_blood/linux/game/lua_chimera_api.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lua_chimera_api.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lua_chimera_api.c": "d160b8b5ff594d95533c06a10de737d2c885a419"
+      }
+    },
+    "port_blood/linux/game/lua_opensauce.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lua_opensauce.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lua_opensauce.c": "a5a803fdbb20b7c6666e7ea5c9607c271e4ffc7f"
+      }
+    },
+    "port_blood/linux/game/lua_scripting.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lua_scripting.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lua_scripting.c": "9bc40120e2601fd2d8772bdc9e9b2aad1f8b25af"
+      }
+    },
+    "port_blood/linux/game/lua_twiddlings.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lua_twiddlings.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lua_twiddlings.c": "4f79c515c37b54d59194c03bbcb83aea5d20e936"
+      }
+    },
+    "port_blood/linux/game/lua_twiddlings_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/lua_twiddlings_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/lua_twiddlings_objects.c": "ff7712627bc04aa082fad7b211286d1c7b3276c3"
+      }
+    },
+    "port_blood/linux/game/map_share_client.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/map_share_client.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/map_share_client.c": "bbd224afecd1d9d59f37f92fbbc0059b48c73db8"
+      }
+    },
+    "port_blood/linux/game/map_share_host.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/map_share_host.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/map_share_host.c": "bfce195a035d4e5ada732710409aa0e1815d118c"
+      }
+    },
+    "port_blood/linux/game/map_share_wire.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/map_share_wire.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/map_share_wire.c": "d344bfde0b6a7caba9ce014322f7e2f1d8fe347b"
+      }
+    },
+    "port_blood/linux/game/medal_hud.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/medal_hud.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/medal_hud.c": "8e89d235943574f00b77b56adb1b47103d54349e"
+      }
+    },
+    "port_blood/linux/game/media_catalog.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/media_catalog.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/media_catalog.c": "cb1dec770d81fad1976637558b9171035d42c6bf"
+      }
+    },
+    "port_blood/linux/game/menu_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/menu_functions.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/menu_functions.c": "02463141b3c6884a6a0a5d04575a7cdcae147cf2"
+      }
+    },
+    "port_blood/linux/game/menu_style.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/menu_style.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/menu_style.c": "1ac6228d39b556aa8d29b7c5489184bc29f0a84d"
+      }
+    },
+    "port_blood/linux/game/menu_tags.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/menu_tags.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/menu_tags.c": "8791a280388fb27f246c063518601563426981de"
+      }
+    },
+    "port_blood/linux/game/mod_sounds.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/mod_sounds.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/mod_sounds.c": "51d087d47a799d69fa90a306dc7d789f2856ce3f"
+      }
+    },
+    "port_blood/linux/game/moderation_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/moderation_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/moderation_screen.c": "c946ce1e00a4854a36e4a0a906b1bc6dcd72cb7e"
+      }
+    },
+    "port_blood/linux/game/modern_media.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/modern_media.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/modern_media.c": "3c0395e533a216ac0b9a52f740186b7a2ba385b6"
+      }
+    },
+    "port_blood/linux/game/mods.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/mods.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/mods.c": "f88ce5c5521845ba700d474cdc7e196850cad209"
+      }
+    },
+    "port_blood/linux/game/network_actors.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_actors.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_actors.c": "530f27507597d2fe72f5e8ed137f56b8e6f2d60f"
+      }
+    },
+    "port_blood/linux/game/network_coop.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_coop.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_coop.c": "c93a64782638623944a5f95a6f678555af224db0"
+      }
+    },
+    "port_blood/linux/game/network_damage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_damage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_damage.c": "0a2365f4f3d5f7c502101fd0670b13ecf77c0644"
+      }
+    },
+    "port_blood/linux/game/network_distributed.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_distributed.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_distributed.c": "04885eb0812ce220824135841f33568b594e47d3"
+      }
+    },
+    "port_blood/linux/game/network_game_layout.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_game_layout.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_game_layout.c": "d40c7a9a9e01447699e0f73bf6d96753c627e0e2"
+      }
+    },
+    "port_blood/linux/game/network_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_objects.c": "18f7f66def876ea5aa96590e7023ed8f66988f03"
+      }
+    },
+    "port_blood/linux/game/network_rules.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_rules.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_rules.c": "0f81f5662faaaa52c5fa73b05df3918f1548edd3"
+      }
+    },
+    "port_blood/linux/game/network_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_test.c": "fcba2949d99198e1682df291e21415d9d5b1ad69"
+      }
+    },
+    "port_blood/linux/game/opence_welcome.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/opence_welcome.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/opence_welcome.c": "be2fa63c93262d712920139dc67b3af147c9a0e3"
+      }
+    },
+    "port_blood/linux/game/party_teams.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/party_teams.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/party_teams.c": "59167385b6833c91b71a2665dfd17989f19fdea0"
+      }
+    },
+    "port_blood/linux/game/powerup_timers.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/powerup_timers.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/powerup_timers.c": "19d7e1e36b95503e3daba9c14be6ca26c1cc70b5"
+      }
+    },
+    "port_blood/linux/game/profile_names.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/profile_names.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/profile_names.c": "579f82a4fa98854b47df05084ddabe1818d8b25a"
+      }
+    },
+    "port_blood/linux/game/profile_screen.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/profile_screen.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/profile_screen.c": "d9323935f0e4ec1d10b76d296d21da6839a5b05e"
+      }
+    },
+    "port_blood/linux/game/server_browser.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/server_browser.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/server_browser.c": "bc0bc8dbd44aad01392b276d08d8efb18fb6c67b"
+      }
+    },
+    "port_blood/linux/game/shadowrun_abilities.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_abilities.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_abilities.c": "8f5c4cc746f1d1c00a82168cb2fe6fdeb0f5eb7c"
+      }
+    },
+    "port_blood/linux/game/shadowrun_buy_menu.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_buy_menu.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_buy_menu.c": "43c5d28d3a9948899899d655b9db2deff60d225b"
+      }
+    },
+    "port_blood/linux/game/shadowrun_console_link.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_console_link.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_console_link.c": "5a26c908024c4b48c066bcf29dc43ac0b6cccdea"
+      }
+    },
+    "port_blood/linux/game/shadowrun_content.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_content.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_content.c": "55df993b9e3ac7032c7fc3af8f62973752bbde64"
+      }
+    },
+    "port_blood/linux/game/shadowrun_enemies.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_enemies.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_enemies.c": "a51bd8df13f21a1878ebf8264552256b16ccc525"
+      }
+    },
+    "port_blood/linux/game/shadowrun_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_functions.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_functions.c": "c2ce45310ed0f2096304f660532b2f66d64f60f8"
+      }
+    },
+    "port_blood/linux/game/shadowrun_grapple.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_grapple.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_grapple.c": "51403e8fc8e511388eafbd17ad3bf8ed8419469b"
+      }
+    },
+    "port_blood/linux/game/shadowrun_layouts.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_layouts.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_layouts.c": "0e77dc181f07bd89e7c9b726183fdb8d7f0050ef"
+      }
+    },
+    "port_blood/linux/game/shadowrun_mode.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_mode.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_mode.c": "dd181c73aed5a4dc285558e2a540708d0e2cbbe1"
+      }
+    },
+    "port_blood/linux/game/shadowrun_network.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_network.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_network.c": "23d18edd76c0329107e00391aa3b8af6ee8ec60a"
+      }
+    },
+    "port_blood/linux/game/shadowrun_test_carry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/shadowrun_test_carry.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/shadowrun_test_carry.c": "969345a35c92bc4bdc52ac1f2159b4c34c9067df"
+      }
+    },
+    "port_blood/linux/game/stats_log.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/stats_log.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/stats_log.c": "d8b4cfa8bf4ebf4140302c2759d71a197c0dfb2b"
+      }
+    },
+    "port_blood/linux/game/tag_schema_shadowrun.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/tag_schema_shadowrun.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/tag_schema_shadowrun.c": "993f0014c51a9425d61d32d34e12e485ba4a4603"
+      }
+    },
+    "port_blood/linux/game/team_change.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/team_change.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/team_change.c": "3026314587bc77c82213e1800f6a240f29197b1a"
+      }
+    },
+    "port_blood/linux/game/ui_map_list.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/ui_map_list.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/ui_map_list.c": "43662238e8086f8eee63ab208a4565f66013a972"
+      }
+    },
+    "port_blood/linux/game/v5/bitmap_catalog.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/v5/bitmap_catalog.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/v5/bitmap_catalog.c": "2cd74d00ff3cc9b87df8fb767e6efd33668b22fc"
+      }
+    },
+    "port_blood/linux/game/v5/blood_glb.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/v5/blood_glb.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/v5/blood_glb.c": "47477fd4fe28c920ef25411d561130ff869ebdb0"
+      }
+    },
+    "port_blood/linux/game/v5/blood_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/v5/blood_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/v5/blood_objects.c": "497f38b45bb99003bd5b5c5be9a05f34f52931a9"
+      }
+    },
+    "port_blood/linux/game/v5/blood_texture.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/v5/blood_texture.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/v5/blood_texture.c": "755ba811c38518dff40e50a5f0213763f9b2c1d1"
+      }
+    },
+    "port_blood/linux/game/v5/sample_catalog.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/v5/sample_catalog.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/v5/sample_catalog.c": "bb72d014887dbbbec3b686c1d1f0063602d269b6"
+      }
+    },
+    "port_blood/linux/src/halo2_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/src/halo2_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/src/halo2_files.c": "43212151b9f7d500704e970b4e629c8104df9f1b"
+      }
+    },
+    "port_blood/linux/tests/ce_client_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_client_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_client_fuzz.c": "17b7ed2115e979ee3f904df71291e1c6b20444d9"
+      }
+    },
+    "port_blood/linux/tests/ce_client_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_client_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_client_test.c": "628503691f67507a2e23fa0c6d14a2f1a2b9d7d7"
+      }
+    },
+    "port_blood/linux/tests/ce_correction_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_correction_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_correction_fuzz.c": "f6e46c1072df54ffb9339ad47190b7895cb06662"
+      }
+    },
+    "port_blood/linux/tests/ce_correction_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_correction_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_correction_test.c": "cda1886e6a899fae539ef5707db0844612e22e87"
+      }
+    },
+    "port_blood/linux/tests/ce_deltas_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_deltas_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_deltas_fuzz.c": "eb9aa4039f5119869730d69ae781a0bb7b7beb88"
+      }
+    },
+    "port_blood/linux/tests/ce_game_state_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_game_state_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_game_state_fuzz.c": "2f872cf874023200b1c567b12dd46867f415b976"
+      }
+    },
+    "port_blood/linux/tests/ce_game_state_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_game_state_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_game_state_test.c": "d66b07726207f5cd06944642196859cc25412b51"
+      }
+    },
+    "port_blood/linux/tests/ce_input_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_input_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_input_test.c": "6d41235e053bade59a42d8a7b73e6157c6c29e3b"
+      }
+    },
+    "port_blood/linux/tests/ce_join_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_join_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_join_fuzz.c": "21b66322bb507c4b7ccbbd7cf28f09032a20a0a9"
+      }
+    },
+    "port_blood/linux/tests/ce_join_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_join_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_join_test.c": "c8297181ab0f6f30195690731afbd7eae0267a51"
+      }
+    },
+    "port_blood/linux/tests/ce_map_checksum_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_map_checksum_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_map_checksum_fuzz.c": "24cf8ffae2e3cd8ba48145eb65104fb02a530eb1"
+      }
+    },
+    "port_blood/linux/tests/ce_objects_read_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_objects_read_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_objects_read_fuzz.c": "df14069d7acd43632d3466a8c398382bd33b38de"
+      }
+    },
+    "port_blood/linux/tests/ce_objects_read_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_objects_read_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_objects_read_test.c": "7dc835c3b7fa16bb3ed91d5be17932ae8f0c13cd"
+      }
+    },
+    "port_blood/linux/tests/ce_reader_dump.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_reader_dump.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_reader_dump.c": "97f9e6db7f0c366e5dd79076c5752908f0b88f01"
+      }
+    },
+    "port_blood/linux/tests/ce_reader_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_reader_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_reader_fuzz.c": "b4b5269508ae5cc52a10cfbafea95590e0db67e6"
+      }
+    },
+    "port_blood/linux/tests/ce_settings_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_settings_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_settings_fuzz.c": "1e8d907fb3f3f1b1e1d68ae85ec967caf8490723"
+      }
+    },
+    "port_blood/linux/tests/ce_settings_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ce_settings_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ce_settings_test.c": "c1f19e0ed5d4c0c05a9ca5f50062c129bfdf6000"
+      }
+    },
+    "port_blood/linux/tests/d3d9_effect_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/d3d9_effect_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/d3d9_effect_fuzz.c": "25f7e8ca73fab5105f4ed44ab9a3595f7f61e4e2"
+      }
+    },
+    "port_blood/linux/tests/delta_compat_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/delta_compat_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/delta_compat_fuzz.c": "88d10fd350052949e44b8a01b18ce036c8a247b2"
+      }
+    },
+    "port_blood/linux/tests/delta_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/delta_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/delta_fuzz.c": "a5e24a80fc395709d8ea9cabbb47250627932011"
+      }
+    },
+    "port_blood/linux/tests/delta_profile_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/delta_profile_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/delta_profile_fuzz.c": "eb001c80b22108a7ae8962188f0e1e7bf9f853b5"
+      }
+    },
+    "port_blood/linux/tests/map_download_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/map_download_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/map_download_fuzz.c": "14252634f589fe0b9f96c18e77f1ef724d17ed2b"
+      }
+    },
+    "port_blood/linux/tests/map_quick_check_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/map_quick_check_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/map_quick_check_fuzz.c": "accd54225c347e95e521dd256fbf241ad8a98ec1"
+      }
+    },
+    "port_blood/linux/tests/mcc_cache_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/mcc_cache_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/mcc_cache_fuzz.c": "0a1125da169c9e6f0a00bbff0866134e53dab035"
+      }
+    },
+    "port_blood/linux/tests/mcc_prepare_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/mcc_prepare_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/mcc_prepare_fuzz.c": "80f31c988abe4b1eef238e3e7a0948357a2a4b5d"
+      }
+    },
+    "port_blood/linux/tests/mcc_preview_png_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/mcc_preview_png_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/mcc_preview_png_fuzz.c": "c6f8cb92fbf5456a3076420b71822d8a24525396"
+      }
+    },
+    "port_blood/linux/tests/network_rules_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/network_rules_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/network_rules_fuzz.c": "ba1839ab8ef63390ae6640ea7e8898ce07e23881"
+      }
+    },
+    "port_blood/linux/tests/network_wire_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/network_wire_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/network_wire_fuzz.c": "450755ef55665de14ada19fbbaf9e6b438047a68"
+      }
+    },
+    "port_blood/linux/tests/p2p_crypto_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_crypto_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_crypto_fuzz.c": "59a973fb403593d500bc1ef199898f1241aed6fe"
+      }
+    },
+    "port_blood/linux/tests/p2p_lobby_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_lobby_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_lobby_fuzz.c": "3617e94b73480f1526254d839c27db0043455e32"
+      }
+    },
+    "port_blood/linux/tests/p2p_probe_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_probe_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_probe_fuzz.c": "dfec33dccdbf08ea1204dd61d71a3e5a5666c8ae"
+      }
+    },
+    "port_blood/linux/tests/p2p_signal_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_signal_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_signal_fuzz.c": "3b0dae8e87fd6dd492f4db1f056e35bbea4f3a24"
+      }
+    },
+    "port_blood/linux/tests/p2p_tunnel_check.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_tunnel_check.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_tunnel_check.c": "6e9eeaca2dd7844fb52a55ea664b53e4db68f921"
+      }
+    },
+    "port_blood/linux/tests/p2p_tunnel_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/p2p_tunnel_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/p2p_tunnel_fuzz.c": "f0223d7c0da00d1ca5f74ecb8cab2b0ebda7de91"
+      }
+    },
+    "port_blood/linux/tests/service_record_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/service_record_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/service_record_test.c": "885aba8b0f22313342219291c4631b56ce7b634d"
+      }
+    },
+    "port_blood/linux/tests/spv3_release_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/spv3_release_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/spv3_release_fuzz.c": "330317b1befd5c4d51bbd3fa1e6b3e58e1de63b2"
+      }
+    },
+    "port_blood/linux/tests/steam_content/fake_libsecret.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_content/fake_libsecret.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_content/fake_libsecret.c": "38051bb67ebca5229b5912340e7c9065a39731ad"
+      }
+    },
+    "port_blood/linux/tests/steam_content_download_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_content_download_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_content_download_test.c": "1437d5ac8b008de55b5f333b7f81c6c5506d7879"
+      }
+    },
+    "port_blood/linux/tests/steam_content_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_content_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_content_fuzz.c": "abcceaee0e438317b0fdde552f2bbd79105c23a3"
+      }
+    },
+    "port_blood/linux/tests/steam_content_live.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_content_live.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_content_live.c": "8837d4dd6e0b7b501c7a7efac9f50baed69ee506"
+      }
+    },
+    "port_blood/linux/tests/steam_content_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_content_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_content_test.c": "e5478979ded2a0d35a4d506c85173d1641987383"
+      }
+    },
+    "port_blood/linux/tests/steam_net_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/steam_net_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/steam_net_fuzz.c": "6fb4712c65b4d8cf108404a80987ef10503ecb03"
+      }
+    },
+    "port_blood/linux/tests/toml_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/toml_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/toml_fuzz.c": "a1feaa1febe0e48c5346db6cc5aeb41459203b2c"
+      }
+    },
+    "port_blood/linux/tests/ui_image_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/ui_image_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/ui_image_fuzz.c": "a21dd1a8ae95e9ff9e7e3a587c72c94e2f34feeb"
+      }
+    },
+    "port_blood/linux/tests/update_manifest_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/update_manifest_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/update_manifest_fuzz.c": "f318654f505dcde3acb94b66de37704b0e2e9a2f"
+      }
+    },
+    "port_blood/linux/tests/workshop_json_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/workshop_json_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/workshop_json_fuzz.c": "99ab2a171936daaaf30a52d492820e63f8d4087a"
+      }
+    },
+    "port_blood/linux/tests/workshop_list_fuzz.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/workshop_list_fuzz.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/workshop_list_fuzz.c": "0502855fdc7dd03f83243315e9f8a1133c3cfda9"
+      }
+    },
+    "port_blood/linux/tests/workshop_list_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/workshop_list_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/workshop_list_test.c": "5c341b69ab3dced5d4d5c36bea322f51967b361a"
+      }
+    },
+    "port_blood/linux/tests/workshop_list_threads_test.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/workshop_list_threads_test.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/workshop_list_threads_test.c": "6126db8b78e8d42459046da99f73be0bdb16d5cc"
+      }
+    },
+    "port_blood/linux/tests/xiso_tool.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/tests/xiso_tool.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/tests/xiso_tool.c": "aaf91dbe69a82e7cdefe742a30bdcd3d35d80cb7"
+      }
+    },
+    "port_blood/macos/metal/platform/hud_hires.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/hud_hires.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/hud_hires.c": "5a6ad33e626738c9c4352b1f4d0c56f957c2658d"
+      }
+    },
+    "port_blood/macos/metal/platform/menu_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/menu_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/menu_files.c": "bf310c7625d0fbfa5219e769c962b445ffa58565"
+      }
+    },
+    "port_blood/macos/metal/platform/mono.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/mono.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/mono.c": "ff15d069092e713ae4e053d1ded4ea4c519380ac"
+      }
+    },
+    "port_blood/macos/metal/platform/port_config.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/port_config.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/port_config.c": "cadd69bc6a547fed2029c3578ca9528eedd06716"
+      }
+    },
+    "port_blood/macos/metal/platform/text_hires.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/text_hires.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/text_hires.c": "d8af25b1435db7267b2abde3adf6115c01a0c364"
+      }
+    },
+    "port_blood/macos/metal/platform/ui_overlay.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/ui_overlay.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/ui_overlay.c": "bc3d42518379c02b06040db91831453ddc1fa5ed"
+      }
+    },
+    "port_blood/macos/metal_optional/chupa_live.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/chupa_live.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/chupa_live.c": "3ed4a07285fe41834304d21b789a1b299892f87d"
+      }
+    },
+    "port_blood/macos/metal_optional/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "port_blood/macos/metal_optional/platform/metal_compat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/metal_compat.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/metal_compat.c": "4e86e0e9cd500ce044509b899890b28ba5560522"
+      }
+    },
+    "port_blood/macos/metal_optional/platform/metal_frame_limit.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/metal_frame_limit.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/metal_frame_limit.c": "10fa264838105322ef06e530520d097854534590"
+      }
+    },
+    "port_blood/macos/metal_optional/platform/metal_upstream_compat.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/platform/metal_upstream_compat.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/platform/metal_upstream_compat.c": "415fe5bdbe98b55e7473b04387679e8d92d36e98"
+      }
+    },
+    "port_blood/macos/metal_optional/renderer/gpu_dispatch.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/renderer/gpu_dispatch.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/renderer/gpu_dispatch.c": "93a2d1e237c2fad06633f606b8a6e1a38f5d1751"
+      }
+    },
+    "port_blood/macos/metal_optional/renderer/metal_report.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/renderer/metal_report.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/renderer/metal_report.c": "d51bfe2cb647f80151a3f6284e7871878130e1c7"
+      }
+    },
+    "port_blood/macos/metal_optional/renderer/metal_world_schedule.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/renderer/metal_world_schedule.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/renderer/metal_world_schedule.c": "2426f8d6e4213381a88811bcc318baf25df96ae3"
+      }
+    },
+    "port_blood/macos/metal_optional/shaders/nv2a_msl.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/shaders/nv2a_msl.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/shaders/nv2a_msl.c": "73f7349634af049c85379a7371718215c3fa002d"
+      }
+    },
+    "port_blood/macos/metal_optional/shaders/nv2a_pixel.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/shaders/nv2a_pixel.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/shaders/nv2a_pixel.c": "139f2fa63e56afd3d7996362dc246410b87211a6"
+      }
+    },
+    "port_blood/macos/metal_optional/shaders/nv2a_vertex.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/shaders/nv2a_vertex.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/shaders/nv2a_vertex.c": "6c852440aa2d4730e12263fc3132ef1d25d7f28b"
+      }
+    },
+    "port_blood/macos/metal_optional/xbox_compat/xbox_device.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/xbox_compat/xbox_device.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/xbox_compat/xbox_device.c": "215c016735250f7b3a37361f2e3da6180725912e"
+      }
+    },
+    "port_blood/macos/metal_optional/xbox_compat/xbox_resources.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/xbox_compat/xbox_resources.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/xbox_compat/xbox_resources.c": "45313baee9ac1a510f52ae3e8eb93e5792d1e95b"
+      }
+    },
+    "port_blood/macos/metal_optional/xbox_compat/xbox_state.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/xbox_compat/xbox_state.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/xbox_compat/xbox_state.c": "314f6c7035d85d2db57bdb10e1beedf2e843c183"
+      }
+    },
+    "port_blood/macos/metal_optional/xbox_compat/xbox_textures.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/xbox_compat/xbox_textures.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/xbox_compat/xbox_textures.c": "02447b23fc9970fb87323998542e286132784b50"
+      }
+    },
+    "port_blood/macos/metal_optional/xbox_compat/xgpu_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/metal/xbox_compat/xgpu_text.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/metal/xbox_compat/xgpu_text.c": "0af7e1548271abb5b9d293540e498fecf9b9b87f"
+      }
+    },
+    "port_blood/macos/src/macos_discord.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/src/macos_discord.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/src/macos_discord.c": "8e5c96b70757be3248d9107f22b6af1f21fab0c3"
+      }
+    },
+    "port_blood/macos/src/macos_video.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/macos/src/macos_video.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/macos/src/macos_video.c": "7d44958b0df49e6f4e188a5f8e5bc59516e93ad5"
+      }
+    },
+    "port_blood/tools/mcc_cache_report.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/mcc_cache.c",
+        "port/linux/game/mcc_cache.h",
+        "port/linux/game/mcc_cache_format.c",
+        "port/linux/game/mcc_cache_format.h",
+        "port/tools/mcc_cache_report.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/mcc_cache.c": "dd2d5f70e20a3649929bd87f7f36515b03f55a54",
+        "port/linux/game/mcc_cache.h": "1c178e80439a33f283b470118704aefc1b28db59",
+        "port/linux/game/mcc_cache_format.c": "2be9773585fee4eec342da7c1efd81684da99a63",
+        "port/linux/game/mcc_cache_format.h": "d0ce5f524221327754b0ae9ca8fdb2fe91c8959d",
+        "port/tools/mcc_cache_report.c": "fbab0fbb1a190d3a05d091824ccd42c025080341"
+      }
+    },
+    "port_blood/tools/mcc_cache_report_tests.blood": {
+      "kind": "test",
+      "status": "test",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "port_blood/tools/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "port_blood/unix/include/halo_unix_host.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/unix/include/halo_unix_host.h",
+        "port/unix/src/unix_host.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/unix/include/halo_unix_host.h": "51df6012c11136875eb40c0189abdf83229d7a79",
+        "port/unix/src/unix_host.c": "d1810a4781d7bd1c735c291c530b613537a470b2"
+      }
+    },
+    "port_blood/unix/include/halo_unix_prefix.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/unix/include/halo_unix_prefix.h"
+      ],
+      "reference": [],
+      "pins": {
+        "port/unix/include/halo_unix_prefix.h": "df319ce6703b56a38c32e82191d2b50823f997a1"
+      }
+    },
+    "port_blood/unix/package.blood": {
+      "kind": "package",
+      "status": "package",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "port_blood/unix/src/unix_host.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/unix/src/unix_host.c",
+        "port/unix/include/halo_unix_host.h"
+      ],
+      "reference": [],
+      "pins": {
+        "port/unix/src/unix_host.c": "d1810a4781d7bd1c735c291c530b613537a470b2",
+        "port/unix/include/halo_unix_host.h": "51df6012c11136875eb40c0189abdf83229d7a79"
+      }
+    },
+    "port_blood/windows/pgo/halo_profile_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/pgo/halo_profile_runtime.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/pgo/halo_profile_runtime.c": "607df38e43acf6088125aab8d22febaf4285668a"
+      }
+    },
+    "port_blood/windows/src/win32_crash.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_crash.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_crash.c": "1b815d6a32c377b6d4e9e9ced8b6db346e6b6b72"
+      }
+    },
+    "port_blood/windows/src/win32_files.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_files.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_files.c": "2aff96790328bf14d341952aceafb1b2b8c06065"
+      }
+    },
+    "port_blood/windows/src/win32_memory_watch.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_memory_watch.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_memory_watch.c": "80021a8800e989dbde63a2918fd5393af527bbfb"
+      }
+    },
+    "port_blood/windows/src/win32_net.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_net.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_net.c": "6806f53086977fd8bd73538193c5e3051b430112"
+      }
+    },
+    "port_blood/windows/src/win32_p2p.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_p2p.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_p2p.c": "2b430338eb97c9b1ea82687afcf97375eeb5fdcf"
+      }
+    },
+    "port_blood/windows/src/win32_posix.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_posix.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_posix.c": "52b67398030164d6100140e3b97542230345ff83"
+      }
+    },
+    "port_blood/windows/src/win32_steam_bridge.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_steam_bridge.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_steam_bridge.c": "d6319e8e1bc9fd84973b70549eb18f7049ec1c04"
+      }
+    },
+    "port_blood/windows/src/win32_steam_workshop.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_steam_workshop.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_steam_workshop.c": "8878b5b93ca179d5c9852399070121c2c42980f7"
+      }
+    },
+    "port_blood/windows/src/win32_update.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_update.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_update.c": "0ab57747a33333e92d8817bfb4275066724e0cad"
+      }
+    },
+    "port_blood/windows/src/win32_upnp.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_upnp.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_upnp.c": "d0b508a7ee54dcc7c625f527fd96c540b1188d63"
+      }
+    },
+    "port_blood/windows/src/win32_window.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/win32_window.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/win32_window.c": "c882e61f7e5478f57aafd7a82f8341c601744227"
+      }
+    },
+    "port_blood/windows/src/windows_crt.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/windows/src/windows_crt.c"
+      ],
+      "reference": [],
+      "pins": {
+        "port/windows/src/windows_crt.c": "1a00242749a758a7562b0edd172610a3a5666809"
+      }
+    },
+    "source_blood/bink/bink_playback.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/bink/bink_playback.c",
+        "source/bink/bink_playback.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/bink/bink_playback.c": "a401d15f1f9ef43b103ca1d8f8fface56d49c48c",
+        "source/bink/bink_playback.h": "66100205eee6d5da057356dbf46f6fbd1495aabc"
+      }
+    },
+    "source_blood/cseries/build_number.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/build_number.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/build_number.h": "5d59c92f1a4f5581587bd9d48ca9ddd3375826f6"
+      }
+    },
+    "source_blood/cseries/cseries.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/cseries.c",
+        "source/cseries/cseries.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/cseries.c": "82e33538e5f01b5035dc445db7f9855d998710f5",
+        "source/cseries/cseries.h": "cb4c38ac17f338428f7a48a345a39ac7dc59669a"
+      }
+    },
+    "source_blood/cseries/cseries_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/cseries_windows.c",
+        "source/cseries/cseries_windows.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/cseries_windows.c": "22e3f5966c49d134e5a6eec1d235d9078114c96b",
+        "source/cseries/cseries_windows.h": "4e173b3eee691b1f7313459a053aec861ae302e5"
+      }
+    },
+    "source_blood/cseries/debug_memory.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/debug_memory.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/debug_memory.c": "309de572b6eb78d3b20e2b1b23397422b641dfd3"
+      }
+    },
+    "source_blood/cseries/errors.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/errors.c",
+        "source/cseries/errors.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/errors.c": "1198b6af7452bc274b44164293541197905289ce",
+        "source/cseries/errors.h": "ce9881a8ea9e31ba770d726d9efa0092b8ba0e8d"
+      }
+    },
+    "source_blood/cseries/frame_profile.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/frame_profile.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/frame_profile.h": "15318980d0fdb4512c417aa5f3f32f6790127993"
+      }
+    },
+    "source_blood/cseries/headers.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/headers.c",
+        "source/cseries/headers.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/headers.c": "076cd019dc28615bdcabda4ec172c6038ec9dd83",
+        "source/cseries/headers.h": "b870c2cc7da159ebaf8e94544b312ec9fadd3abd"
+      }
+    },
+    "source_blood/cseries/platform.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/platform.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/platform.h": "178b08445ddcb777335b1ae184e10e99c72a70a0"
+      }
+    },
+    "source_blood/cseries/profile.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/profile.c",
+        "source/cseries/profile.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/profile.c": "dceedf82e7cf25be4b19defdadd6051bd220d7fd",
+        "source/cseries/profile.h": "eb29887ac6706450df138f1ac0f55d6118ad76a5"
+      }
+    },
+    "source_blood/cseries/profile_rasterizer.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/profile_rasterizer.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/profile_rasterizer.h": "7c52d101bc374d90dc6f47247b123b46d7d27bdd"
+      }
+    },
+    "source_blood/cseries/progress.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/progress.c",
+        "source/cseries/progress.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/progress.c": "3082b877d48702c7d5c520558d141c0c91c48dea",
+        "source/cseries/progress.h": "51f2ad9b8b8e0a93a785aa54062c94f7c7ca6a8c"
+      }
+    },
+    "source_blood/cseries/sort.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/sort.c",
+        "source/cseries/sort.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/sort.c": "49acca26f759043fdbc870b8ea02f2d986bf9ec4",
+        "source/cseries/sort.h": "821a5ce023fae20d325f267a163dede71ee6728d"
+      }
+    },
+    "source_blood/cseries/stack_walk_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/stack_walk_windows.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/stack_walk_windows.c": "f23466474341fefe8f311c311d7b2e1a87bc748f"
+      }
+    },
+    "source_blood/cseries/xbox_address.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/cseries/xbox_address.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/cseries/xbox_address.h": "d6b897b259c4ead5cd86b77bb4df5cbc3f42c8fd"
+      }
+    },
+    "source_blood/dialogs/button_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/button_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/button_control.c": "8279ab17e564c6b609aa750a0d0402f8280ea5e0"
+      }
+    },
+    "source_blood/dialogs/dialog_controls.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/dialog_controls.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/dialog_controls.c": "65fd0b8ebda4f495679aabc5e5caaad7434d4a00"
+      }
+    },
+    "source_blood/dialogs/dialog_templates.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/dialog_templates.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/dialog_templates.c": "eb5aa5c2af8541ff1c6a9c7dc27865fd85ad78aa"
+      }
+    },
+    "source_blood/dialogs/dialogs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/dialogs.c",
+        "source/dialogs/dialogs.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/dialogs.c": "cb6102426b9da1670768f23b81c09ddbaadc2c99",
+        "source/dialogs/dialogs.h": "1bbe187cf4968f3bdc998bfed0b4a5a799421e11"
+      }
+    },
+    "source_blood/dialogs/edit_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/edit_text.c",
+        "source/dialogs/edit_text.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/edit_text.c": "887c0e60cecbe666c02b73ca6fce64542eb9f41d",
+        "source/dialogs/edit_text.h": "7f744fc29dbb557bd220c8f9b67df76fcea246f9"
+      }
+    },
+    "source_blood/dialogs/edit_text_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/edit_text_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/edit_text_control.c": "c1662fc5d24b7a8e9d37c6016c2e19d2db5ef58a"
+      }
+    },
+    "source_blood/dialogs/list_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/list_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/list_control.c": "f3969dc20de4e1f86c2cb8413e423b9da3a0a522"
+      }
+    },
+    "source_blood/dialogs/picture_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/picture_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/picture_control.c": "23c520b429c668c7e668cfcf01b481b272731c6e"
+      }
+    },
+    "source_blood/dialogs/static_text_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/static_text_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/static_text_control.c": "2e0672c58d7af9026e2570c4cf665cd13e75ec7b"
+      }
+    },
+    "source_blood/dialogs/value_control.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/dialogs/value_control.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/dialogs/value_control.c": "3a8a59769fd46fafef95ac68b6046b24e57ee340"
+      }
+    },
+    "source_blood/editor/editor_stubs.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/editor/editor_stubs.c",
+        "source/editor/editor_stubs.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/editor/editor_stubs.c": "a6b8914e10976461f5063adb8ebd42d055a648a7",
+        "source/editor/editor_stubs.h": "da6b4804c2b43814f668a5c916c2cb248adf0cbf"
+      }
+    },
+    "source_blood/extensions/extension_api.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/extensions/extension_api.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/extensions/extension_api.h": "fe2d6317cea6ed4f11e3c0d6db65967c0abff35d"
+      }
+    },
+    "source_blood/extensions/extension_dispatch.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/extensions/extension_dispatch.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/extensions/extension_dispatch.c": "904806687108f45d3d9780fa5a871e7366d32bb0"
+      }
+    },
+    "source_blood/extensions/extension_tests.blood": {
+      "kind": "test",
+      "status": "test",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/features/bots/bot_extension.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/features/bots/bots.c",
+        "source/features/bots/bots.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/features/bots/bots.c": "276e56471a7596e1973ae2875672209e86796a96",
+        "source/features/bots/bots.h": "90df19138c8aa9b1c7400d52bc2b9cf489411158"
+      }
+    },
+    "source_blood/features/bots/bot_feature_tests.blood": {
+      "kind": "test",
+      "status": "test",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/features/bots/bot_goal_policy_ce.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/features/bots/bot_goal_policy_ce.c",
+        "source/features/bots/bot_goal_policy_ce.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/features/bots/bot_goal_policy_ce.c": "dce7f32d6f02d9eba8b54460c21bc219a62e25d5",
+        "source/features/bots/bot_goal_policy_ce.h": "72000c20771c9fda3c826eac1624f7c8b4c83fe9"
+      }
+    },
+    "source_blood/features/bots/bot_route_solver_ce.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/features/bots/bot_route_solver_ce.c",
+        "source/features/bots/bot_route_solver_ce.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/features/bots/bot_route_solver_ce.c": "a69665aaa87ca34a303129d072e00cdc27627fbe",
+        "source/features/bots/bot_route_solver_ce.h": "753999878f55684b39aa21ac0f567c8fb2131fa3"
+      }
+    },
+    "source_blood/features/bots/settings.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/features/bots/settings.inc"
+      ],
+      "reference": [],
+      "pins": {
+        "source/features/bots/settings.inc": "b01a5e18bb370c0ee0c63942262d6f850e76f69f"
+      }
+    },
+    "source_blood/game/game_engine_shadowrun.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/game/game_engine_shadowrun.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/game/game_engine_shadowrun.c": "b53ac5d3a9ef1d7891c49fbf69c2597851254ec3"
+      }
+    },
+    "source_blood/game/state/live_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/game/state/live_objects.c",
+        "source/game/state/live_objects.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/game/state/live_objects.c": "edd42cc64238607b27f9c445034153fef9fc19c1",
+        "source/game/state/live_objects.h": "abf5eaf2b79e285481c7052832f7262a18a1e7ed"
+      }
+    },
+    "source_blood/input/HaloAutoTest.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/HaloAutoTest.c",
+        "source/input/HaloAutoTest.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/HaloAutoTest.c": "b12b5cf96ea44a264de2eeffc81155d9bd31cd48",
+        "source/input/HaloAutoTest.h": "cce0b143a6c28f82a094d895d27472d25974a945"
+      }
+    },
+    "source_blood/input/input.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input.h": "bbc1253eb339a3019430d937b99548205508cb04"
+      }
+    },
+    "source_blood/input/input_abstraction.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input_abstraction.c",
+        "source/input/input_abstraction.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input_abstraction.c": "a93879aceae66c0a294757351f821de861e9ed3f",
+        "source/input/input_abstraction.h": "fd2af5a7a7f71fba598e94c12e56a483b84c9013"
+      }
+    },
+    "source_blood/input/input_device_defaults.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input_device_defaults.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input_device_defaults.h": "ca9989e7beed2de5b709c83e9e8dea305f6ca85a"
+      }
+    },
+    "source_blood/input/input_prompts.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input_abstraction.c",
+        "source/input/input_abstraction.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input_abstraction.c": "a93879aceae66c0a294757351f821de861e9ed3f",
+        "source/input/input_abstraction.h": "fd2af5a7a7f71fba598e94c12e56a483b84c9013"
+      }
+    },
+    "source_blood/input/input_tests.blood": {
+      "kind": "test",
+      "status": "test",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/input/input_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input_windows.c",
+        "source/input/input_windows.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input_windows.c": "7341cbe0df50ed88f56f0fd0e9d46fde0366d8ce",
+        "source/input/input_windows.h": "c18cd27c0468ec68bc440b183c9b49e38bb33da3"
+      }
+    },
+    "source_blood/input/input_xbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/input/input_xbox.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/input/input_xbox.c": "09054739e34c7e8021aac5d8d52f71997efc47ad"
+      }
+    },
+    "source_blood/interface/ui_map.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/interface/ui_map_render.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/math/geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/geometry.c",
+        "source/math/geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/geometry.c": "dbb0222c1ccd6e03e802a922a62a9382f92ab0a5",
+        "source/math/geometry.h": "3e88229634837c29252782a9fdb72635428264a0"
+      }
+    },
+    "source_blood/math/integer_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/integer_math.c",
+        "source/math/integer_math.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/integer_math.c": "91e429519f4f43f025a29b74677e92cd2c3a21b6",
+        "source/math/integer_math.h": "222f43a2d02f8a22123839256dc8d559137705e5"
+      }
+    },
+    "source_blood/math/matrix_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/matrix_math.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/matrix_math.c": "7bd936967bde5180171c8d3d42200bfc21676f16"
+      }
+    },
+    "source_blood/math/periodic_functions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/periodic_functions.c",
+        "source/math/periodic_functions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/periodic_functions.c": "c0c9817acdfa0ac7ac0223ab3b87d0c4247d4bdd",
+        "source/math/periodic_functions.h": "66db254a35ca1a0f1edc6b493cdf3c1c642e02ed"
+      }
+    },
+    "source_blood/math/probability.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/probability.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/probability.c": "34452b56016ba84fd3135230aaf0801975924c31"
+      }
+    },
+    "source_blood/math/random_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/random_math.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/random_math.c": "bc84d3bc37fb40460b205506c100a6e4656cc694"
+      }
+    },
+    "source_blood/math/real_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/real_math.c",
+        "source/math/real_math.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/real_math.c": "5f72b5549eda073d00ada879a37a8634e7a36ddc",
+        "source/math/real_math.h": "afd3e6bbb886d184c1713f8ed9bfb385b7ca2762"
+      }
+    },
+    "source_blood/math/real_math_cones.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/real_math_cones.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/real_math_cones.h": "99e6578d10b174814612df5d1aff6c53ffddbdf6"
+      }
+    },
+    "source_blood/math/real_math_declarations.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/real_math_declarations.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/real_math_declarations.h": "513a59d51f735023a1ca942504d7fb18884cee4a"
+      }
+    },
+    "source_blood/math/real_math_planes.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/real_math_planes.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/real_math_planes.h": "1f74a420085b349395a2370d3fbd91fec8182060"
+      }
+    },
+    "source_blood/math/trig_math.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/trig_math.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/trig_math.c": "c93012f71b136bbc79e627b4163f6b153684601c"
+      }
+    },
+    "source_blood/math/vector_tree.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/math/vector_tree.c",
+        "source/math/vector_tree.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/math/vector_tree.c": "6336ca55e060d6183ecb5268efe7837cc918dafb",
+        "source/math/vector_tree.h": "856b4cbff5a866c7f7cf19ab36e6c026cba88a69"
+      }
+    },
+    "source_blood/memory/array.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/array.c",
+        "source/memory/array.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/array.c": "d6669425d759bfbe9dab61d38205689ae1bb52ba",
+        "source/memory/array.h": "aa026f5a966b28e2d4f4a4e1d0f020dbdf692142"
+      }
+    },
+    "source_blood/memory/byte_swapping.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/byte_swapping.c",
+        "source/memory/byte_swapping.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/byte_swapping.c": "105a563de2fc0a7b5d57a7b0c671259cb3a6cf59",
+        "source/memory/byte_swapping.h": "6319e5d4a4fa87a3896a2c29eaec1d2a802e801d"
+      }
+    },
+    "source_blood/memory/circular_queue.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/circular_queue.c",
+        "source/memory/circular_queue.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/circular_queue.c": "6ed5c483e80677012167ec5f5cee205572972912",
+        "source/memory/circular_queue.h": "f3b6db599584afda168e4b9d85f0364cda86d9ac"
+      }
+    },
+    "source_blood/memory/crc.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/crc.c",
+        "source/memory/crc.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/crc.c": "25e9d0aa5b3dda56e29849d704fa7b950e963a48",
+        "source/memory/crc.h": "6aaeb1cf0eacd43331173ba0eae2b9f314309b9d"
+      }
+    },
+    "source_blood/memory/data.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data.c",
+        "source/memory/data.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data.c": "9b3d337ce5f63cd802cb0c7ba5e003210f1808a9",
+        "source/memory/data.h": "f61199a79144619c068262606318cb8ed40e5527"
+      }
+    },
+    "source_blood/memory/data_compress.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data_compress.c",
+        "source/memory/data_compress.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data_compress.c": "f18096209c8f31ea7fa11c9f77021ad1c18d2ffb",
+        "source/memory/data_compress.h": "35d764856262bc933d7d0e9ae062402cc3725b82"
+      }
+    },
+    "source_blood/memory/data_encoding.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data_encoding.c",
+        "source/memory/data_encoding.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data_encoding.c": "8d0b9f9ccc36ca44cc1ca027d4a3c0ad8bfb2d11",
+        "source/memory/data_encoding.h": "262ce0dacceb3b02d27e79e59d7281cf29c62c0a"
+      }
+    },
+    "source_blood/memory/data_packet_groups.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data_packet_groups.c",
+        "source/memory/data_packet_groups.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data_packet_groups.c": "6e8a4716012210605b9707cfe2059d5df379c615",
+        "source/memory/data_packet_groups.h": "4dd8db24a40ffcc8562a0d7a3bd456a2c6e3f4bf"
+      }
+    },
+    "source_blood/memory/data_packets.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data_packets.c",
+        "source/memory/data_packets.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data_packets.c": "388b0aed53a257e0dc5a3b3f40472a49bb706d57",
+        "source/memory/data_packets.h": "ffd3a9f7187543c652abdd53de8fe4c523273dbd"
+      }
+    },
+    "source_blood/memory/fibonacci_heap.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/fibonacci_heap.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/fibonacci_heap.c": "b3fbe57e5622a36b1f9be9e8b3590e0dedecee58"
+      }
+    },
+    "source_blood/memory/hashtable.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/hashtable.c",
+        "source/memory/hashtable.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/hashtable.c": "25e1c66bff8b2e174d515446d8020eef23c17e2a",
+        "source/memory/hashtable.h": "1026287e0c551d7221bc629de4fded3d75831efe"
+      }
+    },
+    "source_blood/memory/lra_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/lra_cache.c",
+        "source/memory/lra_cache.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/lra_cache.c": "e359593d518d7b78761c1233b8985264d2d04e61",
+        "source/memory/lra_cache.h": "95b13bb7c029253bb2e174130a10e980baf2ac82"
+      }
+    },
+    "source_blood/memory/lrar_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/lrar_cache.c",
+        "source/memory/lrar_cache.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/lrar_cache.c": "eb0396eef8951b88fc3779075b1f0abbb520fc3f",
+        "source/memory/lrar_cache.h": "719cd3f9b84aaf28f4a10d8a725792b3a79b7c74"
+      }
+    },
+    "source_blood/memory/lru_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/lru_cache.c",
+        "source/memory/lru_cache.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/lru_cache.c": "2ad64ce17792382846b4e16c461c73af69982dff",
+        "source/memory/lru_cache.h": "fd92b81dc5cea8e730018f18cece1cfd4ec7436f"
+      }
+    },
+    "source_blood/memory/lruv_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/lruv_cache.c",
+        "source/memory/lruv_cache.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/lruv_cache.c": "de4790cf74f90ef773db80e55c404a6daadf10b5",
+        "source/memory/lruv_cache.h": "9e1e0844b3e742e99c4e9ba6962d8c0ed3b49e5a"
+      }
+    },
+    "source_blood/memory/memory_pool.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/memory_pool.c",
+        "source/memory/memory_pool.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/memory_pool.c": "d41927db767dbf6214b1a34108aff93398258255",
+        "source/memory/memory_pool.h": "5aa125e4c3b6b0634f8038c21d507be513d6c4de"
+      }
+    },
+    "source_blood/memory/sl_list.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/sl_list.c",
+        "source/memory/sl_list.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/sl_list.c": "32c377fab52d411b6d957846f296973af8e3851e",
+        "source/memory/sl_list.h": "fd854e2e3e02177d08fd12c870f8bc1da9178d3a"
+      }
+    },
+    "source_blood/memory/stack_memory_pool.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/stack_memory_pool.c",
+        "source/memory/stack_memory_pool.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/stack_memory_pool.c": "b398df9a4c549432c85943e14b2b16e8e3d49e46",
+        "source/memory/stack_memory_pool.h": "0256f2c4f95d7234ed08aa4f8a84c03bb977eaeb"
+      }
+    },
+    "source_blood/memory/texture_page.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/texture_page.c",
+        "source/memory/texture_page.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/texture_page.c": "488ab8a8784fba10223cfdafeb9f283b3ffbe9fe",
+        "source/memory/texture_page.h": "49c4bc0d3de80a6b2457b6057531b64ab56cff9c"
+      }
+    },
+    "source_blood/models/model_animation_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/models/model_animations.c",
+        "port/linux/game/chupa/model_catalog.c",
+        "port/linux/game/chupa/model_catalog.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/models/model_animations.c": "fdffe699fd7d9e776580d0094d85fd8ffdb1236b",
+        "port/linux/game/chupa/model_catalog.c": "9423c8c5e6af5562f67c63aabb1370aa5027ebe2",
+        "port/linux/game/chupa/model_catalog.h": "c11a7247c0ce8e9cf233ada6839b9e34fc37058e"
+      }
+    },
+    "source_blood/networking/opence_wire.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/networking/opence_wire.c",
+        "source/networking/opence_wire.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/networking/opence_wire.c": "29cfee80cbcf5faf5916b1930a249e4f2cd90b2f",
+        "source/networking/opence_wire.h": "44668697b011f5cdb10d8f7351c55a01ce24e145"
+      }
+    },
+    "source_blood/networking/opence_wire_game.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/networking/opence_wire_game.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/networking/opence_wire_game.c": "2f0c7b87a61de3f0e1817db60ab790e1467ad36a"
+      }
+    },
+    "source_blood/objects/object_types.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/objects/object_types.c",
+        "source/objects/object_types.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/objects/object_types.c": "e992cb41122e40c1034a9c44d4c96a8751de6432",
+        "source/objects/object_types.h": "39d9931bf73a3ea7dd72379485fa963e04047f3b"
+      }
+    },
+    "source_blood/physics/point_leaf_cache.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/physics/point_leaf_cache.c",
+        "source/physics/point_leaf_cache.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/physics/point_leaf_cache.c": "5ed7e9a5cdd297253fa52aff2037ab99cc964d19",
+        "source/physics/point_leaf_cache.h": "f53c0b69f3247f7c1ef1b4dcbab9ac173bbaa98c"
+      }
+    },
+    "source_blood/rasterizer/common/rasterizer_common.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/common/rasterizer_common.c",
+        "source/rasterizer/common/rasterizer_common.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/common/rasterizer_common.c": "42d341e1961113997b300399b68956720a67d701",
+        "source/rasterizer/common/rasterizer_common.h": "55d193febe9aea468c17099dff098492763f348b"
+      }
+    },
+    "source_blood/rasterizer/rasterizer.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer.c",
+        "source/rasterizer/rasterizer.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer.c": "b299cf138c54acdfc48e393fc79d047d178cc12d",
+        "source/rasterizer/rasterizer.h": "828d91574352c8421d598fcf5a2aa7d84b830f93"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_cinematics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_cinematics.c",
+        "source/rasterizer/rasterizer_cinematics.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_cinematics.c": "1696042d2a49ff4eee8905a721ec760a42ff8c0f",
+        "source/rasterizer/rasterizer_cinematics.h": "2ce8a80f308e3cf4773bab6d0bf061d386016d0d"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_debug.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_debug.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_debug.c": "453f6cc50695f63e0bd1fffb4eb7373086ed9bff"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_frame_statistics.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_frame_statistics.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_frame_statistics.c": "7001a7bef2b829c5a007611cc77a382f9ca35aec"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_geometry.c",
+        "source/rasterizer/rasterizer_geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_geometry.c": "7f380a1731691231bda00e12ae65607235bcba4c",
+        "source/rasterizer/rasterizer_geometry.h": "3d571f9781015ccefada08f8643084727e77d6e7"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_lights.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_lights.c",
+        "source/rasterizer/rasterizer_lights.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_lights.c": "ccbd049b37fe3344fe5e24248a2dd8da853d1644",
+        "source/rasterizer/rasterizer_lights.h": "aaa670c2097553cbfb405d220940247aecffc9b8"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_memory_pool.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_memory_pool.c",
+        "source/rasterizer/rasterizer_memory_pool.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_memory_pool.c": "8a9476ae68329c52106a3c592da74f1da7571273",
+        "source/rasterizer/rasterizer_memory_pool.h": "29ec4acfe23fd4f6044b206341692f424fd55f92"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_swizzle.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_swizzle.c",
+        "source/rasterizer/rasterizer_swizzle.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_swizzle.c": "64301b10c6540b158a0ea13aa486692d1f8aeb79",
+        "source/rasterizer/rasterizer_swizzle.h": "f03f2dabf2786cd3667d89f2a62fd0e0e1c6d552"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_text.c",
+        "source/rasterizer/rasterizer_text.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_text.c": "bb41c514bafe07d958557faea819c5598a7cc514",
+        "source/rasterizer/rasterizer_text.h": "e382c58780cb7a91f88e6815ccc0917345f49a55"
+      }
+    },
+    "source_blood/rasterizer/rasterizer_transparent_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/rasterizer_transparent_geometry.c",
+        "source/rasterizer/rasterizer_transparent_geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/rasterizer_transparent_geometry.c": "fff46f9f54e9f6a5e9e961e54af7a8e6d17676c7",
+        "source/rasterizer/rasterizer_transparent_geometry.h": "e7734916762ccbd53a44b29823f37b7d61da2777"
+      }
+    },
+    "source_blood/rasterizer/render_device_d3d8.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/render_device_d3d8.c",
+        "source/rasterizer/render_device_d3d8.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/render_device_d3d8.c": "859d043a73f52f9316870e2459054588c74e2980",
+        "source/rasterizer/render_device_d3d8.h": "d7d4a7eac0ee02d57373139e529ecc759237c88a"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox.c",
+        "source/rasterizer/xbox/rasterizer_xbox.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox.c": "944ad12824b86a3eb1f4f8b1cf52966ddec88385",
+        "source/rasterizer/xbox/rasterizer_xbox.h": "734e692d419891a891d0004d0275935631917a20"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_active_camouflage.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_active_camouflage.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_active_camouflage.c": "8ffc417fb3bccf6b1e95165e32afdb1b8ab02094"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_debug.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_debug.c",
+        "source/rasterizer/xbox/rasterizer_xbox_debug.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_debug.c": "3f3204397f7daf347439b4dff3957209ec39ed9c",
+        "source/rasterizer/xbox/rasterizer_xbox_debug.h": "2f871c648174811587a782d0f6b9f595b508fe39"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_decals.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_decals.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_decals.c": "e3bf5383ec5bd1a15d183e64f2b210aa05fd3ca0"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_detail_objects.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_detail_objects.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_detail_objects.c": "4dd1d3f8645daaf4b5bf46cbc034844ec5d97963"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_draw_primitives.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_draw_primitives.c",
+        "source/rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_draw_primitives.c": "4959fb55e79c0f0a1afd002f77bc5597204e160e",
+        "source/rasterizer/xbox/rasterizer_xbox_draw_primitives.h": "cbccabed9e9bf810dfb5b439458ecfc329b72c71"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_dynavobgeom.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.c",
+        "source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.c": "cfc2dfacf1ccaad80bc57a3bb3066f05e3813bfc",
+        "source/rasterizer/xbox/rasterizer_xbox_dynavobgeom.h": "a78f7f60011ad01888169998c8067ccead391868"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_environment.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_environment.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_environment.c": "65e3c8f4750ae799654512830faa82a4ef6bcbd2"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_environment_fog.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_environment_fog.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_environment_fog.c": "392b9f97400c5a01d478d67e26d2ebb8aa39f1ed"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_errors.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_errors.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_errors.c": "bdc149b681af8b79ecc9eef0420bcf8ff669719b"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.c",
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.c": "f5f0e0816af0b5bf38ab8bb76b34e10cd581face",
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.h": "290bb47bdebd88955cb1dbbd282ece4e869f977e"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_hardware_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_geometry.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_hardware_geometry.c": "201166d9b617bd2ec2e20de1df7eaaf4f63f82f8"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_lights.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_lights.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_lights.c": "f81ae65a87776b14f6e1035fe8e3d5245cdbea11"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_models.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_models.c",
+        "source/rasterizer/xbox/rasterizer_xbox_models.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_models.c": "82949dba68083a025925135561e5376b7654a7f5",
+        "source/rasterizer/xbox/rasterizer_xbox_models.h": "216f8f350fe90cf86248b8b583266f2665a4649a"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_motion_sensor.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_motion_sensor.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_motion_sensor.c": "b583c57b19a2784d44a697336031d31c9a426150"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_plasma_energy.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c",
+        "source/rasterizer/xbox/rasterizer_xbox_plasma_energy.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_plasma_energy.c": "660cd764a5d982c64f3c0516cae35a03e3e00192",
+        "source/rasterizer/xbox/rasterizer_xbox_plasma_energy.h": "6ce82852a91b4f25f8e11333c0a03b14440c459d"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_profile.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_profile.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_profile.c": "abe3563fd3d9ccdd3a5cb817ba977fdcddf7c87d"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_screen_effect.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_screen_effect.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_screen_effect.c": "cceab18ca4e4f091842671351b8c32f1eb245a40"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_shadows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_shadows.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_shadows.c": "f8b4a543d214fab3c7ef0011149590cb22d4e073"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_text.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_text.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_text.c": "7642bd2aaea9554a4ed45f8fe8a7a86b9c5e577f"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_transparent_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_transparent_geometry.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_transparent_geometry.c": "6ae573c5902fa322e9fbc06b641dcfd4eb738b58"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_vertex_shaders.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders.c",
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders.c": "a442953a879f36103c7cbfa8b0adf8f1620cbebe",
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders.h": "fdcd3b5945a36ed7c9af0cebc220fd63b75e9f40"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_vertex_shaders_initialize.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders_initialize.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders_initialize.c": "df9a1eb497272a2673126bbb431e47e8226f795d"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_vertex_shaders_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders_runtime.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_vertex_shaders_runtime.c": "a69278d18960b88155b10ad1e1d086888f9d7610"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_water.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_water.c",
+        "source/rasterizer/xbox/rasterizer_xbox_water.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_water.c": "8d9eda98d2888d649ffe6d17411cb3b6ad061c4e",
+        "source/rasterizer/xbox/rasterizer_xbox_water.h": "0bf2ebd321e863b6948be24459bef4cee3ca2d9a"
+      }
+    },
+    "source_blood/rasterizer/xbox/rasterizer_xbox_widgets.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/rasterizer_xbox_widgets.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/rasterizer_xbox_widgets.c": "540e183e2181cb2dc6fbcdece939730760e5220c"
+      }
+    },
+    "source_blood/rasterizer/xbox/shader_transparent_chicago_preprocessor.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/shader_transparent_chicago_preprocessor.c",
+        "source/rasterizer/xbox/shader_transparent_chicago_preprocessor.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/shader_transparent_chicago_preprocessor.c": "cf89a37989fd670637e3caaa8c0d6c86018aa5a3",
+        "source/rasterizer/xbox/shader_transparent_chicago_preprocessor.h": "a3b8ee08cf9320387801ec8e98db45e9f34a7367"
+      }
+    },
+    "source_blood/rasterizer/xbox/shader_transparent_generic_preprocessor.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/rasterizer/xbox/shader_transparent_generic_preprocessor.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/rasterizer/xbox/shader_transparent_generic_preprocessor.c": "4b7d6aa5a5438e6fce54dd04ff5a8f0eab3b2d7f"
+      }
+    },
+    "source_blood/shaders/shader_definitions.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/shaders/shader_definitions.c",
+        "source/shaders/shader_definitions.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/shaders/shader_definitions.c": "ca295069be38a2228e916e5f608306b9d6589fa4",
+        "source/shaders/shader_definitions.h": "ebbc7e7a3041b2a7b947ee9398a3df2ab48b2fbf"
+      }
+    },
+    "source_blood/shaders/shaders.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/shaders/shaders.c",
+        "source/shaders/shaders.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/shaders/shaders.c": "e6e22148b2c399c60cf6f2c2a2ea0ab7ab9aa90d",
+        "source/shaders/shaders.h": "4634f716540db875195adfc8cacbd9f65b18fa21"
+      }
+    },
+    "source_blood/shell/shell_windows.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/shell/shell_windows.c",
+        "source/shell/shell_windows.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/shell/shell_windows.c": "37e86ee542157855556d6de388d857d7b3337a8e",
+        "source/shell/shell_windows.h": "7375799b8e497508fa50d9387193ea655346cd63"
+      }
+    },
+    "source_blood/text/draw_string.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/text/draw_string.c",
+        "source/text/draw_string.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/text/draw_string.c": "a0997f7d1f01659fe6715c6b4cab7d9d30fdeb24",
+        "source/text/draw_string.h": "f1a4841bcffcc087185c182820b2e7609404a5a4"
+      }
+    },
+    "source_blood/text/font_group.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/text/font_group.c",
+        "source/text/font_group.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/text/font_group.c": "ddc2c51eca36cb31260a4d72b1ec884ddb365285",
+        "source/text/font_group.h": "674cfcc40cd08738982d669e2fdf09d1e7469ce0"
+      }
+    },
+    "source_blood/text/international_strings.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/text/international_strings.c",
+        "source/text/international_strings.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/text/international_strings.c": "c6111b8e06631953e5e09237e1d987cfac53f763",
+        "source/text/international_strings.h": "10fe5930837d6bfcceb1014f9cb4ee96760f6b16"
+      }
+    },
+    "source_blood/text/text_group.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/text/text_group.c",
+        "source/text/text_group.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/text/text_group.c": "ad24ff2578f4f6b72ab85c662bff2f26e4f12426",
+        "source/text/text_group.h": "702b3682e4967fe5d53251397a7ab0687d1bcc60"
+      }
+    },
+    "source_blood/text/unicode.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/text/unicode.c",
+        "source/text/unicode.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/text/unicode.c": "9f59beca890ec4ef2f3daeb68e4e192b42e820ed",
+        "source/text/unicode.h": "acb4dc16beeb7bb3a6e3c7a37a7839fe1a10a23a"
+      }
+    },
+    "source_blood/tool/connected_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/tool/connected_geometry.c",
+        "source/tool/connected_geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/tool/connected_geometry.c": "d24a044acb27b37a1135d316b7145d1492f212eb",
+        "source/tool/connected_geometry.h": "fa8ee96c71d36eca650f5ed524925514504d92b6"
+      }
+    },
+    "source_blood/tool/error_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/tool/error_geometry.c",
+        "source/tool/error_geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/tool/error_geometry.c": "eaf669e1b6e34c61c9fb08969491ed6ee3425428",
+        "source/tool/error_geometry.h": "e730df1b9c4b14926209426d4c145e5a32483769"
+      }
+    },
+    "source_blood/tool/intermediate_geometry.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/tool/intermediate_geometry.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/tool/intermediate_geometry.h": "22cd0756cd4375472865749e80e69be74bc42a6b"
+      }
     }
   }
 }

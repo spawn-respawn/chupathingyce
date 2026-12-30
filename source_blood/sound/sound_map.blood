@@ -333,3 +333,157 @@ pub fn load_map_bank(path: str) -> SoundBank needs { std.sys.Fs, MapCompression 
     if !unpack_sound_map(data.view_of(), mut bank) { return empty_bank() }
     bank
 }
+
+
+// Tag-table inspection helpers used by the live playback/cache runtimes.
+pub fn sound_map_tag_count(bank: SoundBank) -> u32 {
+    if bank.tags < 36 || bank.tags > bank.data.len() ||
+        bank.tags + 16 > bank.data.len() {
+        return 0
+    }
+    let data = bank.data.view_of()
+    let count = chupa.halo.u32_le(data, bank.tags - 36 + 12)
+    if count > 65535 { 0 } else { count }
+}
+
+pub fn sound_map_tag_index_valid(bank: SoundBank, tag_index: i32) -> bool {
+    tag_index >= 0 && tag_index.to_u32() < sound_map_tag_count(bank)
+}
+
+pub fn sound_map_tag_group(bank: SoundBank, tag_index: i32) -> u32 {
+    if !sound_map_tag_index_valid(bank, tag_index) { return 0 }
+    let data = bank.data.view_of()
+    chupa.halo.u32_le(data, bank.tags +
+        tag_index.to_u64() * 32)
+}
+
+pub fn sound_map_tag_name_offset(bank: SoundBank, tag_index: i32) -> u64 {
+    if !sound_map_tag_index_valid(bank, tag_index) { return 0 }
+    let data = bank.data.view_of()
+    sound_ptr(data, bank.tags + tag_index.to_u64() * 32 + 16,
+        bank.base, 1)
+}
+
+pub fn sound_map_tag_name(bank: SoundBank, tag_index: i32) -> str {
+    let start = sound_map_tag_name_offset(bank, tag_index)
+    if start == 0 || start >= bank.data.len() { return "" }
+    let data = bank.data.view_of()
+    let mut_end = start
+    while mut_end < data.len() && data[mut_end] != 0 {
+        mut_end += 1
+    }
+    if mut_end <= start { return "" }
+    std.text.from_utf8_lossy(data[start..mut_end])
+}
+
+pub fn sound_map_tag_name_equals(bank: SoundBank, tag_index: i32,
+    name: str) -> bool {
+    let start = sound_map_tag_name_offset(bank, tag_index)
+    if start == 0 || start >= bank.data.len() { return false }
+    let data = bank.data.view_of()
+    sound_name(data, start, name)
+}
+
+pub fn sound_map_lookup_tag_name(bank: SoundBank, name: str) -> i32 {
+    let count = sound_map_tag_count(bank)
+    let mut_i: i32 = 0
+    while mut_i.to_u32() < count {
+        if sound_map_tag_name_equals(bank, mut_i, name) {
+            return mut_i
+        }
+        mut_i += 1
+    }
+    -1
+}
+
+pub fn sound_map_group_for_tag(bank: SoundBank, tag_index: i32) -> i32 {
+    if !sound_map_tag_index_valid(bank, tag_index) { return -1 }
+    let cue = (MAP_TAG_BASE + tag_index.to_u64()).to_i32()
+    if cue >= 0 && cue.to_u64() < bank.groups.len() &&
+        bank.groups[cue.to_u64()].count > 0 {
+        cue
+    } else { -1 }
+}
+
+pub fn sound_map_group_fragments(bank: SoundBank, group_index: i32)
+    -> (i32, i32) {
+    if group_index < 0 ||
+        group_index.to_u64() >= bank.groups.len() {
+        return (-1, 0)
+    }
+    let group = bank.groups[group_index.to_u64()]
+    if group.count == 0 || group.first >= bank.ranges.len() {
+        return (-1, 0)
+    }
+    let range = bank.ranges[group.first]
+    if range.count == 0 || range.first >= bank.samples.len() {
+        return (-1, 0)
+    }
+    let sample = bank.samples[range.first]
+    (sample.start.to_i32(), sample.frames.to_i32())
+}
+
+pub fn sound_map_total_cache_bytes(bank: SoundBank) -> i64 {
+    let mut_total: i64 = 0
+    let mut_i: u64 = 0
+    while mut_i < bank.samples.len() {
+        mut_total += (bank.samples[mut_i].frames * 2).to_i64()
+        mut_i += 1
+    }
+    mut_total
+}
+
+test "sound map tag inspection and lookup helpers" {
+    let bank = empty_bank()
+    let data = Vec.with_capacity<u8>(8192)
+    while data.len() < 8192 { data.push(0) }
+    // Header at tag_data_offset - 36: count at +12.
+    bank.tags = 36
+    bank.base = 0
+    data[12] = 2
+    data[36] = 0x21
+    data[37] = 0x64
+    data[38] = 0x6e
+    data[39] = 0x73
+    data[52] = 0x00
+    data[53] = 0x10
+    data[54] = 0x00
+    data[55] = 0x00
+    let path = "sound\\sfx\\test"
+    let bytes = std.bytes.of_str(path)
+    let mut_k: u64 = 0
+    while mut_k < bytes.len() {
+        data[4096 + mut_k] = bytes[mut_k]
+        mut_k += 1
+    }
+    data[4096 + bytes.len()] = 0
+    bank.data = data
+    assert sound_map_tag_count(bank) == 2
+    assert sound_map_tag_index_valid(bank, 0)
+    assert !sound_map_tag_index_valid(bank, 2)
+    assert sound_map_tag_group(bank, 0) == 0x736e6421
+    assert sound_map_tag_name(bank, 0) == "sound\\sfx\\test"
+    assert sound_map_tag_name(bank, 1) == ""
+    assert sound_map_tag_name_equals(bank, 0, "sound\\sfx\\test")
+    assert sound_map_lookup_tag_name(bank, "sound\\sfx\\test") == 0
+    assert sound_map_lookup_tag_name(bank, "missing") == -1
+    let group = SoundGroup {
+        first: 0, count: 1, sound_class: 4, gain: 1.0, fade: 0,
+        minimum_distance: 1.0, maximum_distance: 10.0, looping: false,
+    }
+    bank.groups.push(group)
+    bank.ranges.push(SoundRange {
+        lower: 1.0, upper: 1.0, first: 0, count: 2,
+    })
+    bank.samples.push(SoundSample {
+        start: 0, frames: 441, rate: 22050, gain: 1.0, channels: 0,
+    })
+    bank.samples.push(SoundSample {
+        start: 1, frames: 220, rate: 22050, gain: 1.0, channels: 0,
+    })
+    assert sound_map_group_for_tag(bank, 0) == 32
+    assert sound_map_group_for_tag(bank, 1) == -1
+    assert sound_map_group_fragments(bank, 32) == (0, 441)
+    assert sound_map_group_fragments(bank, 99) == (-1, 0)
+    assert sound_map_total_cache_bytes(bank) == 441 * 2 + 220 * 2
+}

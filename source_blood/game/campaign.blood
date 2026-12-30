@@ -587,22 +587,21 @@ fn actor_collision_radius(actor: AiActor) -> f64 {
     }
 }
 
-fn campaign_line_of_sight(collision: [u8], from: chupa.simulation.SimPoint,
+fn campaign_line_of_sight(world: CollisionWorld, from: chupa.simulation.SimPoint,
                           from_lift: f64, to: chupa.simulation.SimPoint,
                           to_lift: f64) -> bool {
-    if collision.len() == 0 { return true }
-    let start = chupa.physics.BspPoint {
-        x: from.x, y: from.y, z: from.z + from_lift,
-    }
-    let delta = chupa.physics.BspPoint {
-        x: to.x - from.x, y: to.y - from.y, z: to.z - from.z,
-    }
-    let sweep = chupa.physics.sweep_valid(collision, start, delta, 0.0, 0.0)
-    if !sweep.ok { return true }
-    !sweep.hit.hit
+    if world.structure.nodes.len() == 0 { return true }
+    let start = CameraPoint3 { x: from.x.to_f32(), y: from.y.to_f32(),
+        z: (from.z + from_lift).to_f32() }
+    let delta = CameraVector3 { i: (to.x - from.x).to_f32(),
+        j: (to.y - from.y).to_f32(),
+        k: (to.z + to_lift - from.z - from_lift).to_f32() }
+    let collision: [CollisionResult; 1] = [collision_result_empty()]
+    !collision_test_vector_world(world, COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS,
+        start, delta, -1, mut collision)
 }
 
-fn actor_step_allowed(objects: chupa.halo.ObjectMap, collision: [u8],
+fn actor_step_allowed(objects: chupa.halo.ObjectMap, world: CollisionWorld,
                       self_id: u32, actor: AiActor,
                       from: chupa.simulation.SimPoint,
                       to: chupa.simulation.SimPoint) -> bool {
@@ -614,21 +613,20 @@ fn actor_step_allowed(objects: chupa.halo.ObjectMap, collision: [u8],
         CAMPAIGN_ACTOR_COLLISION_MASK) {
         return false
     }
-    if collision.len() != 0 {
-        let start = chupa.physics.BspPoint {
-            x: from.x, y: from.y, z: from.z + 0.5,
-        }
-        let delta = chupa.physics.BspPoint {
-            x: to.x - from.x, y: to.y - from.y, z: 0.0,
-        }
-        let sweep = chupa.physics.sweep_valid(collision, start, delta,
-            radius, 0.0)
-        if sweep.ok && sweep.hit.hit { return false }
+    if world.structure.nodes.len() != 0 {
+        let start = CameraPoint3 { x: from.x.to_f32(), y: from.y.to_f32(),
+            z: (from.z + 0.5).to_f32() }
+        let delta = CameraVector3 { i: (to.x - from.x).to_f32(),
+            j: (to.y - from.y).to_f32(), k: 0.0 }
+        let collision: [CollisionResult; 1] = [collision_result_empty()]
+        if collision_test_pill_world(world,
+            COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, start, delta,
+            radius.to_f32(), -1, mut collision) { return false }
     }
     true
 }
 
-fn actor_try_step(objects: chupa.halo.ObjectMap, collision: [u8],
+fn actor_try_step(objects: chupa.halo.ObjectMap, world: CollisionWorld,
                   self_id: u32, actor: AiActor,
                   from: chupa.simulation.SimPoint,
                   destination: chupa.simulation.SimPoint,
@@ -645,7 +643,7 @@ fn actor_try_step(objects: chupa.halo.ObjectMap, collision: [u8],
     let full = chupa.simulation.SimPoint {
         x: from.x + step_x, y: from.y + step_y, z: from.z,
     }
-    if actor_step_allowed(objects, collision, self_id, actor, from, full) {
+    if actor_step_allowed(objects, world, self_id, actor, from, full) {
         return (full, chupa.simulation.SimPoint {
             x: step_x, y: step_y, z: 0.0,
         }, true)
@@ -654,7 +652,7 @@ fn actor_try_step(objects: chupa.halo.ObjectMap, collision: [u8],
         let x_only = chupa.simulation.SimPoint {
             x: from.x + step_x, y: from.y, z: from.z,
         }
-        if actor_step_allowed(objects, collision, self_id, actor, from, x_only) {
+        if actor_step_allowed(objects, world, self_id, actor, from, x_only) {
             return (x_only, chupa.simulation.SimPoint {
                 x: step_x, y: 0.0, z: 0.0,
             }, true)
@@ -664,7 +662,7 @@ fn actor_try_step(objects: chupa.halo.ObjectMap, collision: [u8],
         let y_only = chupa.simulation.SimPoint {
             x: from.x, y: from.y + step_y, z: from.z,
         }
-        if actor_step_allowed(objects, collision, self_id, actor, from, y_only) {
+        if actor_step_allowed(objects, world, self_id, actor, from, y_only) {
             return (y_only, chupa.simulation.SimPoint {
                 x: 0.0, y: step_y, z: 0.0,
             }, true)
@@ -745,7 +743,7 @@ fn mark_actor_dead(mut state: CampaignState,
 
 fn player_fire(mut state: CampaignState, mut objects: chupa.halo.ObjectMap,
                player: chupa.simulation.SimPoint, facing: f64,
-               facing_known: bool, collision: [u8]) {
+               facing_known: bool, world: CollisionWorld) {
     let mut_best = state.actors.len()
     let mut_best_distance = CAMPAIGN_PLAYER_FIRE_RANGE
     let ai: u64 = 0
@@ -773,7 +771,7 @@ fn player_fire(mut state: CampaignState, mut objects: chupa.halo.ObjectMap,
                         mut_candidate = false
                     }
                 }
-                if mut_candidate && campaign_line_of_sight(collision, player,
+                if mut_candidate && campaign_line_of_sight(world, player,
                     0.23, position, 0.4) {
                     mut_best = ai
                     mut_best_distance = distance
@@ -1027,7 +1025,7 @@ fn campaign_tick_internal(mut state: CampaignState,
                           mut gear: ScenarioGear,
                           player: chupa.simulation.SimPoint,
                           player_facing: f64, facing_known: bool,
-                          fired: bool, collision: [u8]) -> (u32, bool) {
+                          fired: bool, world: CollisionWorld) -> (u32, bool) {
     state.ticks += 1
     ensure_runtime(mut state)
     sync_encounter_activation(mut state)
@@ -1111,7 +1109,7 @@ fn campaign_tick_internal(mut state: CampaignState,
 
     if fired {
         player_fire(mut state, mut objects, player, player_facing,
-            facing_known, collision)
+            facing_known, world)
     }
 
     // Per-actor awareness, movement, firing and object datum updates.
@@ -1244,7 +1242,7 @@ fn campaign_tick_internal(mut state: CampaignState,
                         mut_in_cone = false
                     }
                 }
-                if mut_in_cone && campaign_line_of_sight(collision, position,
+                if mut_in_cone && campaign_line_of_sight(world, position,
                     0.4, mut_target, if mut_target_is_player { 0.23 } else { 0.4 }) {
                     mut_visible = true
                 }
@@ -1341,7 +1339,7 @@ fn campaign_tick_internal(mut state: CampaignState,
         let mut_moved = false
         if mut_move {
             let (next_position, velocity, moved) = actor_try_step(objects,
-                collision, id, actor, position, mut_destination,
+                world, id, actor, position, mut_destination,
                 CAMPAIGN_ACTOR_MOVE_STEP)
             mut_position = next_position
             mut_velocity = velocity
@@ -1473,7 +1471,7 @@ pub fn campaign_tick(mut state: CampaignState,
                     player: chupa.simulation.SimPoint,
                     fired: bool) -> (u32, bool) {
     campaign_tick_internal(mut state, mut objects, mut gear, player,
-        0.0, false, fired, [])
+        0.0, false, fired, collision_world_empty())
 }
 
 // World aware tick: uses the player's aim and BSP collision for line of sight
@@ -1482,9 +1480,9 @@ pub fn campaign_tick_world(mut state: CampaignState,
                            mut objects: chupa.halo.ObjectMap,
                            mut gear: ScenarioGear,
                            player: chupa.simulation.SimPlayer,
-                           fired: bool, collision: [u8]) -> (u32, bool) {
+                           fired: bool, world: CollisionWorld) -> (u32, bool) {
     campaign_tick_internal(mut state, mut objects, mut gear,
-        player.walker.center, player.facing, true, fired, collision)
+        player.walker.center, player.facing, true, fired, world)
 }
 
 test "empty campaign tables summarize and reset" {
@@ -1717,13 +1715,13 @@ test "campaign actors fire on cooldown and player hits nearest target in front" 
     targets.encounters.push(campaign_test_encounter(2, 32.0))
     let target_gear = empty_gear()
     let _ = campaign_tick_world(mut targets, mut target_map, mut target_gear,
-        campaign_test_player(0.0, 0.0, 0.0), true, [])
+        campaign_test_player(0.0, 0.0, 0.0), true, collision_world_empty())
     let near_id = targets.actors[0].object_id
     let far_id = targets.actors[1].object_id
     assert chupa.halo.object_datum_body_vitality(target_map, near_id) == 22.0
     assert chupa.halo.object_datum_body_vitality(target_map, far_id) == 40.0
     let _ = campaign_tick_world(mut targets, mut target_map, mut target_gear,
-        campaign_test_player(0.0, 0.0, 3.1415927), true, [])
+        campaign_test_player(0.0, 0.0, 3.1415927), true, collision_world_empty())
     assert chupa.halo.object_datum_body_vitality(target_map, near_id) == 22.0
     assert chupa.halo.object_datum_body_vitality(target_map, far_id) == 40.0
 }

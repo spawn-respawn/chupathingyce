@@ -208,25 +208,31 @@ pub fn sound_pending(scene: SoundScene) -> bool {
 // Re-evaluate attached voices from authoritative transforms, not render poses.
 // Local weapon and UI sounds remain head-relative.
 pub fn sound_track(mut scene: SoundScene, bank: SoundBank, state: chupa.simulation.SimState,
-                   previous: chupa.simulation.SimPoint, collision: [u8]) {
+                   previous: chupa.simulation.SimPoint, world: CollisionWorld) {
     let p = state.player.walker.center
     let travel = std.f64.hypot(p.x - previous.x, p.y - previous.y)
     if state.player.walker.grounded && travel < 1.0 {
         scene.step_distance += travel
         if scene.step_distance >= 0.35 {
             scene.step_distance -= 0.35
-            let down = chupa.physics.BspPoint { x: 0.0, y: 0.0, z: -1.0 }
-            let from = chupa.physics.BspPoint { x: p.x, y: p.y, z: p.z }
-            let floor = chupa.physics.raycast_valid(collision, from, down, 0.75)
-            let cue = if floor.ok && floor.hit.hit { step_cue(floor.hit.material) } else { STEP }
+            let from = CameraPoint3 { x: p.x.to_f32(), y: p.y.to_f32(),
+                z: p.z.to_f32() }
+            let down = CameraVector3 { i: 0.0, j: 0.0, k: -0.75 }
+            let floor: [CollisionResult; 1] = [collision_result_empty()]
+            let floor_hit = collision_test_vector_world(world,
+                COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS, from, down, -1,
+                mut floor)
+            let cue = if floor_hit { step_cue(floor[0].material_type.to_i32()) } else { STEP }
             start_cue(mut scene, bank, if bank.groups[cue].count > 0 { cue } else { STEP })
         }
     }
     let target = state.encounter.target
-    let position = chupa.physics.BspPoint { x: target.x, y: target.y,
-        z: target.z + state.encounter.height * 0.5 }
-    let eye = chupa.physics.BspPoint { x: p.x, y: p.y, z: p.z + 0.18 }
-    sound_position(mut scene, bank, TARGET_EMITTER, eye, state.player.facing, position, collision)
+    let position = CameraPoint3 { x: target.x.to_f32(), y: target.y.to_f32(),
+        z: (target.z + state.encounter.height * 0.5).to_f32() }
+    let eye = CameraPoint3 { x: p.x.to_f32(), y: p.y.to_f32(),
+        z: (p.z + 0.18).to_f32() }
+    sound_position(mut scene, bank, TARGET_EMITTER, eye, state.player.facing,
+        position, world)
     let i: u64 = 0
     while i < scene.cues.len() {
         if scene.mixer.voices[i].active && is_step(scene.cues[i]) {
@@ -239,13 +245,16 @@ pub fn sound_track(mut scene: SoundScene, bank: SoundBank, state: chupa.simulati
 }
 
 pub fn sound_position(mut scene: SoundScene, bank: SoundBank, owner: u64,
-                      eye: chupa.physics.BspPoint, yaw: f64, position: chupa.physics.BspPoint,
-                      collision: [u8]) {
+                      eye: CameraPoint3, yaw: f64, position: CameraPoint3,
+                      world: CollisionWorld) {
     if owner == 0 { return }
-    let delta = chupa.physics.BspPoint { x: position.x - eye.x, y: position.y - eye.y,
-        z: position.z - eye.z }
-    let distance = std.f64.hypot(std.f64.hypot(delta.x, delta.y), delta.z)
-    let pan = (-delta.x * std.f64.sin(yaw) + delta.y * std.f64.cos(yaw)) /
+    let delta = CameraVector3 { i: position.x - eye.x,
+        j: position.y - eye.y, k: position.z - eye.z }
+    let delta_x = delta.i.to_f64()
+    let delta_y = delta.j.to_f64()
+    let delta_z = delta.k.to_f64()
+    let distance = std.f64.hypot(std.f64.hypot(delta_x, delta_y), delta_z)
+    let pan = (-delta_x * std.f64.sin(yaw) + delta_y * std.f64.cos(yaw)) /
         std.f64.max(0.01, distance)
     let blocked = false
     let i: u64 = 0
@@ -266,9 +275,12 @@ pub fn sound_position(mut scene: SoundScene, bank: SoundBank, owner: u64,
                         (max_distance.to_f64() - min_distance.to_f64())
                 } else if distance >= max_distance.to_f64() && max_distance > 0.0 { 0.0 }
                 else { 1.0 / std.f64.max(1.0, distance / 4.0) }
-            if !blocked && distance > 0.01 && collision.len() != 0 {
-                let ray = chupa.physics.raycast_valid(collision, eye, delta, distance)
-                blocked = ray.ok && ray.hit.hit
+            if !blocked && distance > 0.01 &&
+                world.structure.nodes.len() != 0 {
+                let ray: [CollisionResult; 1] = [collision_result_empty()]
+                blocked = collision_test_vector_world(world,
+                    COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS, eye, delta, -1,
+                    mut ray)
             }
             let occlusion = if blocked { 0.25 } else { 1.0 }
             let base = bank.samples[scene.sample[i]].gain.to_f64() * group.gain.to_f64() *
@@ -530,14 +542,14 @@ test "moving emitters pan, attenuate and detach by generation" {
     cache_clip(mut bank, HIT, data)
     let scene = sound_scene()
     let pcm: [i16; 2] = [0; 2]
-    let eye = chupa.physics.BspPoint { x: 0.0, y: 0.0, z: 0.0 }
-    let point = chupa.physics.BspPoint { x: 0.0, y: 2.0, z: 0.0 }
-    let collision: [u8; 0] = []
+    let eye = CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    let point = CameraPoint3 { x: 0.0, y: 2.0, z: 0.0 }
+    let world = collision_world_empty()
     sound_emit(mut scene, bank, HIT, 65537)
-    sound_position(mut scene, bank, 65537, eye, 0.0, point, collision)
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, world)
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 0 && pcm[1] == 40
     point.y = -2.0
-    sound_position(mut scene, bank, 65537, eye, 0.0, point, collision)
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, world)
     sound_detach(mut scene, 1)
     assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 40 && pcm[1] == 0
     sound_emit(mut scene, bank, HIT, 65537)

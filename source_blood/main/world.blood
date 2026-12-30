@@ -5,6 +5,7 @@ namespace chupa.halo
 pub struct World {
     scene: [chupa.platform.GlbScene; 1],
     collision: Vec<u8>,
+    physics: HaloPhysicsWorld,
     objects: chupa.halo.ObjectMap,
     config: chupa.simulation.SimConfig,
     state: chupa.simulation.SimState,
@@ -221,10 +222,11 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         animation_pose_base: animation_pose_base,
         animation_pose_capacity: animation_pose_capacity_for(scene[0]),
         skin: Vec.new<u8>(), skin_joint_count: 0,
-        scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
+        scene: scene, collision: world_data.collision.into_vec(),
+        physics: halo_physics_world_empty(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }
-    if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
+    if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     game
 }
 
@@ -335,7 +337,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     let skin_data = assets.skin
     let scene_data = raw_world_scene(assets.tags.view_of(),
         assets.pixels.view_of(), assets.geometry.view_of(),
-        instances.view_of(), instance_count)
+        assets.environment.view_of(), instances.view_of(), instance_count)
     if scene_data.len() == 0 {
         out("native: raw scene rebuild failed\n")?
         fail LoadError.Invalid
@@ -363,6 +365,8 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
     let (animation_arena, animation_pose_base) =
         animation_pose_storage_create(animation_pose_capacity_for(scene[0]))
     errdefer animation_pose_storage_free(animation_arena)
+    let physics_world = physics_world_load(assets.tags.view_of(), assets.structures.view_of())
+    physics_world_populate_objects(mut physics_world, objects, object_definitions)
     let game = World {
         objects: objects, definitions: definitions,
         object_definitions: object_definitions, gear: gear,
@@ -375,20 +379,26 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         animation_pose_capacity: animation_pose_capacity_for(scene[0]),
         skin: skin_data,
         skin_joint_count: if skin_data.len() == 0 { 0 } else { 60 },
-        scene: scene, collision: assets.collision, config: config, state: state,
-        bank: bank, sound: chupa.halo.sound_scene(),
+        scene: scene, collision: assets.collision, physics: physics_world,
+        config: config, state: state, bank: bank, sound: chupa.halo.sound_scene(),
     }
-    if !settle_player(mut game.state, game.collision.view_of(), game.config) { fail LoadError.Invalid }
+    if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
     game
 }
 
 // Some authored starts are more than half a second above the terrain.
 // Run only movement while settling, not live damage, sounds or pickups.
-fn settle_player(mut state: chupa.simulation.SimState, collision: [u8],
+fn settle_player(mut state: chupa.simulation.SimState,
+                 world: CollisionWorld, fallback_collision: [u8],
                  config: chupa.simulation.SimConfig) -> bool {
     let tick: u32 = 0
     while tick < 600 && !state.player.walker.grounded {
-        let result = chupa.simulation.sim_tick(collision, config, state, zero_input())
+        let result = if world.structure.nodes.len() != 0 {
+            halo_simulation_step(world, config, state, zero_input())
+        } else {
+            chupa.simulation.sim_tick(fallback_collision, config, state,
+                zero_input())
+        }
         if !result.ok { return false }
         state = result.state
         tick += 1
@@ -418,7 +428,7 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
             grounded: false, jump_held: false },
         facing: spawn.facing, pitch: 0.0, trigger_held: false,
     }
-    if !settle_player(mut candidate, game.collision.view_of(), game.config) { return false }
+    if !settle_player(mut candidate, game.physics.collision, game.collision.view_of(), game.config) { return false }
     game.state = candidate
     reset_gear(mut game.gear)
     reset_scenario_objects(mut game.objects, game.scenario_objects)

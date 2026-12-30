@@ -579,6 +579,1051 @@ pub fn collision_surface_test_line2d(
     (mut_result.enter_t > mut_result.exit_t, mut_result)
 }
 
+
+// ---------------------------------------------------------------------------
+// Full collision BSP traversal (collision_bsp.c). Data is owned by
+// CollisionBspData; every traversal walks real bsp3d/bsp2d trees and leaf
+// surface references with the reference depth/node budgets.
+
+pub const COLLISION_LEAF_CONTAINS_TWO_SIDED: u16 = 1
+
+@repr(C) @derive(Copy)
+pub struct CollisionLeaf {
+    flags: u16,
+    bsp2d_reference_count: i16,
+    first_bsp2d_reference_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct Bsp2dReference {
+    plane_designator: i32,
+    root_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionBspTestVectorResult {
+    t: f32,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    surface_index: i32,
+    plane_designator: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+    leaf_count: i32,
+    leaf_indices: [i32; 256],
+}
+
+@repr(C) @derive(Copy)
+pub struct CollisionBspTestPillResult {
+    t: f32,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    surface_index: i32,
+    flags: u8,
+    breakable_surface_index: u8,
+    material_index: i16,
+    leaf_count: i32,
+    leaf_indices: [i32; 256],
+}
+
+pub struct CollisionBspData {
+    nodes: Vec<Bsp3dNode>,
+    planes: Vec<CollisionPlane3>,
+    leaves: Vec<CollisionLeaf>,
+    references: Vec<Bsp2dReference>,
+    bsp2d_nodes: Vec<Bsp2dNode>,
+    surfaces: Vec<CollisionSurface>,
+    edges: Vec<CollisionEdge>,
+    vertices: Vec<CollisionVertex>,
+}
+
+pub fn collision_bsp_data_empty() -> CollisionBspData {
+    CollisionBspData {
+        nodes: Vec.new<Bsp3dNode>(), planes: Vec.new<CollisionPlane3>(),
+        leaves: Vec.new<CollisionLeaf>(),
+        references: Vec.new<Bsp2dReference>(),
+        bsp2d_nodes: Vec.new<Bsp2dNode>(),
+        surfaces: Vec.new<CollisionSurface>(),
+        edges: Vec.new<CollisionEdge>(),
+        vertices: Vec.new<CollisionVertex>(),
+    }
+}
+
+pub fn collision_bsp_test_vector_result_empty()
+    -> CollisionBspTestVectorResult {
+    CollisionBspTestVectorResult {
+        t: COLLISION_REAL_MAX, plane_n: cam_zero_vector(), plane_d: 0.0,
+        surface_index: -1, plane_designator: -1, flags: 0,
+        breakable_surface_index: 0, material_index: -1,
+        leaf_count: 0, leaf_indices: [-1; 256],
+    }
+}
+
+pub fn collision_bsp_test_pill_result_empty()
+    -> CollisionBspTestPillResult {
+    CollisionBspTestPillResult {
+        t: COLLISION_REAL_MAX, plane_n: cam_zero_vector(), plane_d: 0.0,
+        surface_index: -1, flags: 0, breakable_surface_index: 0,
+        material_index: -1, leaf_count: 0, leaf_indices: [-1; 256],
+    }
+}
+
+fn col_plane_distance(plane: CollisionPlane3, point: CameraPoint3) -> f32 {
+    plane.n.i * point.x + plane.n.j * point.y + plane.n.k * point.z - plane.d
+}
+
+fn col_plane_from_designator(planes: [CollisionPlane3], designator: i32)
+    -> CollisionPlane3 {
+    let index = (designator & LONG_MAX).to_u64()
+    if index >= planes.len() {
+        return CollisionPlane3 { n: cam_zero_vector(), d: 0.0 }
+    }
+    let plane = planes[index]
+    if (designator & LONG_MIN) != 0 {
+        CollisionPlane3 { n: cam_vec_neg(plane.n), d: -plane.d }
+    } else { plane }
+}
+
+fn col_breakable_allows(flags: [u8], index: u8) -> bool {
+    let bit = index.to_u32()
+    let byte_index = (bit >> 3).to_u64()
+    if byte_index >= flags.len() { return true }
+    (flags[byte_index].to_u32() & (1u32 << (bit & 7))) != 0
+}
+
+fn col_valid_leaf(bsp: CollisionBspData, leaf_index: i32) -> bool {
+    if leaf_index < 0 || leaf_index.to_u64() >= bsp.leaves.len() {
+        return false
+    }
+    let leaf = bsp.leaves[leaf_index.to_u64()]
+    leaf.bsp2d_reference_count == 0 ||
+        (leaf.bsp2d_reference_count > 0 &&
+         leaf.first_bsp2d_reference_index >= 0 &&
+         leaf.first_bsp2d_reference_index <=
+             bsp.references.len().to_i32() - leaf.bsp2d_reference_count.to_i32())
+}
+
+fn col_enter_node(node_count: u64, node_index: i32, depth: i16,
+                  nodes_left: i32, max_depth: i16) -> (bool, i32) {
+    if node_index >= 0 && node_index.to_u64() < node_count && depth < max_depth &&
+        nodes_left > 0 {
+        return (true, nodes_left - 1)
+    }
+    (false, nodes_left)
+}
+
+fn col_surface_test_pill(bsp: CollisionBspData, surface_index: i32,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    mut result: [CollisionBspTestPillResult; 1]) -> bool {
+    if !collision_bsp_valid_surface_index(surface_index,
+        bsp.surfaces.len().to_i32()) { return false }
+    let surface = bsp.surfaces[surface_index.to_u64()]
+    let first_edge = surface.first_edge_index
+    if !collision_surface_edge_ring_continues(first_edge, 0,
+        bsp.edges.len().to_i32()) { return false }
+    let hit = false
+    let edge_index = first_edge
+    let edge_count: i32 = 0
+    while true {
+        if edge_index < 0 || edge_index.to_u64() >= bsp.edges.len() { break }
+        let edge = bsp.edges[edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let v0i = edge.vertex_indices[if reverse { 1 } else { 0 }]
+        let v1i = edge.vertex_indices[if reverse { 0 } else { 1 }]
+        if v0i < 0 || v1i < 0 || v0i.to_u64() >= bsp.vertices.len() ||
+            v1i.to_u64() >= bsp.vertices.len() { break }
+        let v0 = bsp.vertices[v0i.to_u64()].point
+        let v1 = bsp.vertices[v1i.to_u64()].point
+        let edge_vector = cam_vector_from_points3d(v0, v1)
+        let base = point
+        let delta = cam_vector_from_points3d(base, v0)
+        let edge_len2 = cam_vec_magnitude_squared(edge_vector)
+        let edge_dot_vec = cam_vec_dot(edge_vector, vector)
+        let vec_len2 = cam_vec_magnitude_squared(vector)
+        let denominator = vec_len2 * edge_len2 - edge_dot_vec * edge_dot_vec
+        let hit_t: f32 = 0.0
+        let edge_t: f32 = 0.0
+        let pill_hit = false
+        if denominator != 0.0 {
+            let delta_dot_edge = cam_vec_dot(delta, edge_vector)
+            let delta_dot_vec = cam_vec_dot(delta, vector)
+            let linear = delta_dot_edge * edge_dot_vec - delta_dot_vec * edge_len2
+            let constant = (cam_vec_magnitude_squared(delta) - radius * radius) *
+                edge_len2 - delta_dot_edge * delta_dot_edge
+            let discriminant = linear * linear - constant * denominator
+            if discriminant >= 0.0 {
+                let root = cam_sqrt(discriminant)
+                let inverse = 1.0 / denominator
+                let t0 = -((root + linear) * inverse)
+                if t0 <= 1.0 {
+                    let t1 = -((linear - root) * inverse)
+                    if t1 >= 0.0 {
+                        let candidate = if t0 > 0.0 { t0 } else { 0.0 }
+                        let edge_projection = edge_dot_vec * candidate + delta_dot_edge
+                        if edge_projection < 0.0 {
+                            let probe = col_sphere_test_vector(v0, radius, base, vector)
+                            if probe.0 { hit_t = probe.1; edge_t = 0.0; pill_hit = true }
+                        } else if edge_projection > edge_len2 {
+                            let end = CameraPoint3 { x: v0.x + edge_vector.i,
+                                y: v0.y + edge_vector.j, z: v0.z + edge_vector.k }
+                            let probe = col_sphere_test_vector(end, radius, base, vector)
+                            if probe.0 { hit_t = probe.1; edge_t = 1.0; pill_hit = true }
+                        } else {
+                            hit_t = candidate
+                            edge_t = edge_projection / edge_len2
+                            pill_hit = true
+                        }
+                    }
+                }
+            }
+        }
+        if pill_hit && result[0].t > hit_t {
+            result[0].t = hit_t
+            let edge_point = cam_point_from_line3d(v0, edge_vector, edge_t)
+            let pill_point = cam_point_from_line3d(base, vector, hit_t)
+            let normal_vec = cam_vector_from_points3d(edge_point, pill_point)
+            let (normal, magnitude) = cam_vec_normalize(normal_vec)
+            result[0].plane_n = if magnitude > 0.0 { normal } else { cam_zero_vector() }
+            result[0].plane_d = COLLISION_REAL_MAX
+            result[0].surface_index = surface_index
+            result[0].material_index = surface.material_index
+            hit = true
+        }
+        edge_index = edge.edge_indices[if reverse { 1u64 } else { 0u64 }]
+        edge_count += 1
+        if edge_index == first_edge ||
+            !collision_surface_edge_ring_continues(edge_index, edge_count,
+                bsp.edges.len().to_i32()) { break }
+    }
+    hit
+}
+
+fn col_pill_test_vector(base: CameraPoint3, edge: CameraVector3, radius: f32,
+    point: CameraPoint3, vector: CameraVector3) -> (bool, f32, f32) {
+    let delta = cam_vector_from_points3d(base, point)
+    let edge_len2 = cam_vec_magnitude_squared(edge)
+    let edge_dot_vec = cam_vec_dot(edge, vector)
+    let vec_len2 = cam_vec_magnitude_squared(vector)
+    let denominator = vec_len2 * edge_len2 - edge_dot_vec * edge_dot_vec
+    if denominator != 0.0 {
+        let delta_dot_edge = cam_vec_dot(delta, edge)
+        let delta_dot_vec = cam_vec_dot(delta, vector)
+        let linear = delta_dot_edge * edge_dot_vec - delta_dot_vec * edge_len2
+        let constant = (cam_vec_magnitude_squared(delta) - radius * radius) *
+            edge_len2 - delta_dot_edge * delta_dot_edge
+        let discriminant = linear * linear - constant * denominator
+        if discriminant >= 0.0 {
+            let root = cam_sqrt(discriminant)
+            let inverse = 1.0 / denominator
+            let t0 = -((root + linear) * inverse)
+            if t0 <= 1.0 {
+                let t1 = -((linear - root) * inverse)
+                if t1 >= 0.0 {
+                    let hit_t = if t0 > 0.0 { t0 } else { 0.0 }
+                    let edge_projection = edge_dot_vec * hit_t + delta_dot_edge
+                    if edge_projection < 0.0 {
+                        let probe = col_sphere_test_vector(base, radius, point, vector)
+                        if probe.0 { return (true, probe.1, 0.0) }
+                    } else if edge_projection > edge_len2 {
+                        let end = CameraPoint3 { x: base.x + edge.i,
+                            y: base.y + edge.j, z: base.z + edge.k }
+                        let probe = col_sphere_test_vector(end, radius, point, vector)
+                        if probe.0 { return (true, probe.1, 1.0) }
+                    } else {
+                        return (true, hit_t, edge_projection / edge_len2)
+                    }
+                }
+            }
+        }
+    }
+    (false, 0.0, 0.0)
+}
+
+fn col_sphere_test_vector(center: CameraPoint3, radius: f32,
+    point: CameraPoint3, vector: CameraVector3) -> (bool, f32) {
+    let delta = cam_vector_from_points3d(point, center)
+    let outside = cam_vec_magnitude_squared(delta) - radius * radius
+    if outside <= 0.0 { return (true, 0.0) }
+    let projection = cam_vec_dot(delta, vector)
+    if projection > 0.0 {
+        let length_squared = cam_vec_magnitude_squared(vector)
+        if length_squared == 0.0 { return (false, 0.0) }
+        let discriminant = projection * projection - length_squared * outside
+        if discriminant >= 0.0 {
+            let hit_t = (projection - cam_sqrt(discriminant)) / length_squared
+            if hit_t <= 1.0 { return (true, hit_t) }
+        }
+    }
+    (false, 0.0)
+}
+
+fn col_segment_intersects_sphere(point: CameraPoint3, vector: CameraVector3,
+    center: CameraPoint3, radius: f32) -> bool {
+    col_sphere_test_vector(center, radius, point, vector).0
+}
+
+fn col_add_feature(mut result: [CollisionBspTestSphereResult; 1],
+    kind: i32, index: i32) {
+    if kind == 0 {
+        let i: i32 = 0
+        while i < result[0].surface_count {
+            if result[0].surface_indices[i.to_u64()] == index { return }
+            i += 1
+        }
+        if result[0].surface_count < 256 {
+            result[0].surface_indices[result[0].surface_count.to_u64()] = index
+            result[0].surface_count += 1
+        }
+    } else if kind == 1 {
+        let i: i32 = 0
+        while i < result[0].edge_count {
+            if result[0].edge_indices[i.to_u64()] == index { return }
+            i += 1
+        }
+        if result[0].edge_count < 256 {
+            result[0].edge_indices[result[0].edge_count.to_u64()] = index
+            result[0].edge_count += 1
+        }
+    } else {
+        let i: i32 = 0
+        while i < result[0].vertex_count {
+            if result[0].vertex_indices[i.to_u64()] == index { return }
+            i += 1
+        }
+        if result[0].vertex_count < 256 {
+            result[0].vertex_indices[result[0].vertex_count.to_u64()] = index
+            result[0].vertex_count += 1
+        }
+    }
+}
+
+fn col_surface_test_sphere(bsp: CollisionBspData, breakable_flags: [u8],
+    surface_index: i32, center: CameraPoint3, radius: f32,
+    projection: i16, sign: bool, center2d: [f32; 2],
+    mut result: [CollisionBspTestSphereResult; 1]) {
+    if !collision_bsp_valid_surface_index(surface_index,
+        bsp.surfaces.len().to_i32()) { return }
+    let surface = bsp.surfaces[surface_index.to_u64()]
+    if !collision_surface_edge_ring_continues(surface.first_edge_index, 0,
+        bsp.edges.len().to_i32()) { return }
+    if (surface.flags & COLLISION_SURFACE_BREAKABLE) != 0 &&
+        !col_breakable_allows(breakable_flags, surface.breakable_surface_index) {
+        return
+    }
+    let radius2 = radius * radius
+    let first_edge = surface.first_edge_index
+    let edge_index = first_edge
+    let edge_count: i32 = 0
+    let hit_feature = false
+    while true {
+        if edge_index < 0 || edge_index.to_u64() >= bsp.edges.len() { break }
+        let edge = bsp.edges[edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let vertex_index = edge.vertex_indices[if reverse { 1 } else { 0 }]
+        if vertex_index < 0 || vertex_index.to_u64() >= bsp.vertices.len() { break }
+        let vertex = bsp.vertices[vertex_index.to_u64()].point
+        let dx = vertex.x - center.x
+        let dy = vertex.y - center.y
+        let dz = vertex.z - center.z
+        if dx * dx + dy * dy + dz * dz <= radius2 {
+            col_add_feature(mut result, 2, vertex_index)
+            hit_feature = true
+        }
+        edge_index = edge.edge_indices[if reverse { 1u64 } else { 0u64 }]
+        edge_count += 1
+        if edge_index == first_edge ||
+            !collision_surface_edge_ring_continues(edge_index, edge_count,
+                bsp.edges.len().to_i32()) { break }
+    }
+    edge_index = first_edge
+    edge_count = 0
+    while true {
+        if edge_index < 0 || edge_index.to_u64() >= bsp.edges.len() { break }
+        let edge = bsp.edges[edge_index.to_u64()]
+        let reverse = edge.surface_indices[1] == surface_index
+        let v0i = edge.vertex_indices[if reverse { 1 } else { 0 }]
+        let v1i = edge.vertex_indices[if reverse { 0 } else { 1 }]
+        if v0i < 0 || v1i < 0 || v0i.to_u64() >= bsp.vertices.len() ||
+            v1i.to_u64() >= bsp.vertices.len() { break }
+        let p0 = bsp.vertices[v0i.to_u64()].point
+        let p1 = bsp.vertices[v1i.to_u64()].point
+        let edge_vector = cam_vector_from_points3d(p0, p1)
+        if col_segment_intersects_sphere(p0, edge_vector, center, radius) {
+            col_add_feature(mut result, 1, edge_index)
+            hit_feature = true
+        }
+        edge_index = edge.edge_indices[if reverse { 1u64 } else { 0u64 }]
+        edge_count += 1
+        if edge_index == first_edge ||
+            !collision_surface_edge_ring_continues(edge_index, edge_count,
+                bsp.edges.len().to_i32()) { break }
+    }
+    if !hit_feature {
+        edge_index = first_edge
+        edge_count = 0
+        while true {
+            if edge_index < 0 || edge_index.to_u64() >= bsp.edges.len() { break }
+            let edge = bsp.edges[edge_index.to_u64()]
+            let reverse = edge.surface_indices[1] == surface_index
+            let v0i = edge.vertex_indices[if reverse { 1 } else { 0 }]
+            let v1i = edge.vertex_indices[if reverse { 0 } else { 1 }]
+            if v0i < 0 || v1i < 0 || v0i.to_u64() >= bsp.vertices.len() ||
+                v1i.to_u64() >= bsp.vertices.len() { break }
+            let p0 = collision_project_2d(bsp.vertices[v0i.to_u64()].point,
+                projection, sign)
+            let p1 = collision_project_2d(bsp.vertices[v1i.to_u64()].point,
+                projection, sign)
+            let v0x = p0[0] - center2d[0]
+            let v0y = p0[1] - center2d[1]
+            let v1x = p1[0] - center2d[0]
+            let v1y = p1[1] - center2d[1]
+            if v0x * v1y - v0y * v1x < 0.0 { return }
+            edge_index = edge.edge_indices[if reverse { 1u64 } else { 0u64 }]
+            edge_count += 1
+            if edge_index == first_edge ||
+                !collision_surface_edge_ring_continues(edge_index, edge_count,
+                    bsp.edges.len().to_i32()) { break }
+        }
+    }
+    col_add_feature(mut result, 0, surface_index)
+}
+
+fn col_surface_test_point2(bsp: CollisionBspData, breakable_flags: [u8],
+    surface_index: i32, projection: i16, sign: bool, point: [f32; 2]) -> bool {
+    collision_surface_test_point(bsp.surfaces, bsp.edges, bsp.vertices,
+        surface_index, breakable_flags, projection, sign, point)
+}
+
+fn col_leaf_test_vector(bsp: CollisionBspData, breakable_flags: [u8],
+    point: CameraPoint3, vector: CameraVector3, leaf_index: i32,
+    plane_index: i32, t: f32, test_surface: bool) -> i32 {
+    if leaf_index < 0 || leaf_index.to_u64() >= bsp.leaves.len() { return -1 }
+    let leaf = bsp.leaves[leaf_index.to_u64()]
+    let start = leaf.first_bsp2d_reference_index
+    let end = start + leaf.bsp2d_reference_count.to_i32()
+    let ref_index = start
+    while ref_index < end {
+        if ref_index >= 0 && ref_index.to_u64() < bsp.references.len() {
+            let reference = bsp.references[ref_index.to_u64()]
+            if (reference.plane_designator & LONG_MAX) == plane_index &&
+                plane_index >= 0 && plane_index.to_u64() < bsp.planes.len() {
+                let plane = bsp.planes[plane_index.to_u64()]
+                let abs_i = std.f32.abs(plane.n.i)
+                let abs_j = std.f32.abs(plane.n.j)
+                let abs_k = std.f32.abs(plane.n.k)
+                let projection: i16 = if abs_k >= abs_j && abs_k >= abs_i { 2 }
+                    else if abs_j >= abs_i { 1 } else { 0 }
+                let sign = (collision_vector_component(plane.n, projection.to_i32()) > 0.0) !=
+                    ((reference.plane_designator & LONG_MIN) != 0)
+                let hit_point = cam_point_from_line3d(point, vector, t)
+                let p2d = collision_project_2d(hit_point, projection, sign)
+                let surface_index = bsp2d_test_point(bsp.bsp2d_nodes,
+                    Bsp2dPoint { x: p2d[0], y: p2d[1] }, reference.root_index)
+                if collision_bsp_valid_surface_index(surface_index,
+                    bsp.surfaces.len().to_i32()) &&
+                    (!test_surface || col_surface_test_point2(bsp, breakable_flags,
+                        surface_index, projection, sign, p2d)) {
+                    return surface_index
+                }
+            }
+        }
+        ref_index += 1
+    }
+    -1
+}
+
+@derive(Copy)
+struct ColVectorCtx {
+    flags: u32,
+    last_leaf_index: i32,
+    last_plane_index: i32,
+    last_contents: u8,
+    nodes_left: i32,
+}
+
+fn col_test_vector_recursive(bsp: CollisionBspData, breakable_flags: [u8],
+    point: CameraPoint3, vector: CameraVector3, t0: f32, t1: f32,
+    depth: i16, node_index: i32, mut ctx: [ColVectorCtx; 1],
+    mut result: [CollisionBspTestVectorResult; 1]) -> bool {
+    if (node_index & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.nodes.len(), node_index, depth,
+            ctx[0].nodes_left, BSP3D_MAXIMUM_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return false }
+        ctx[0].nodes_left = entered.1
+        if node_index < 0 || node_index.to_u64() >= bsp.nodes.len() { return false }
+        let node = bsp.nodes[node_index.to_u64()]
+        let plane_index = node.plane_designator & LONG_MAX
+        if plane_index < 0 || plane_index.to_u64() >= bsp.planes.len() { return false }
+        let plane = bsp.planes[plane_index.to_u64()]
+        let distance = col_plane_distance(plane, point)
+        let dot = cam_vec_dot(vector, plane.n)
+        let distance0 = dot * t0 + distance
+        let distance1 = dot * t1 + distance
+        let reaches_back = distance0 < 0.0 || distance1 < 0.0
+        let reaches_front = distance0 >= 0.0 || distance1 >= 0.0
+        if reaches_back && reaches_front {
+            let front = dot > 0.0
+            let t = -distance / dot
+            let near_child = node.children[if front { 0u64 } else { 1u64 }]
+            if col_test_vector_recursive(bsp, breakable_flags, point, vector,
+                t0, t, depth + 1, near_child, mut ctx, mut result) { return true }
+            if result[0].t <= t { return false }
+            ctx[0].last_plane_index = node.plane_designator
+            let far_child = node.children[if front { 1u64 } else { 0u64 }]
+            return col_test_vector_recursive(bsp, breakable_flags, point, vector,
+                t, t1, depth + 1, far_child, mut ctx, mut result)
+        }
+        let child = node.children[if reaches_front { 1u64 } else { 0u64 }]
+        return col_test_vector_recursive(bsp, breakable_flags, point, vector,
+            t0, t1, depth + 1, child, mut ctx, mut result)
+    }
+    let leaf_index: i32 = -1
+    let contents: u8 = 3
+    if node_index != -1 && col_valid_leaf(bsp, node_index & LONG_MAX) {
+        leaf_index = node_index & LONG_MAX
+        let leaf = bsp.leaves[leaf_index.to_u64()]
+        contents = if (leaf.flags.to_u32() & COLLISION_LEAF_CONTAINS_TWO_SIDED.to_u32()) != 0 {
+            2
+        } else { 1 }
+    }
+    let test_leaf_index: i32 = -1
+    let test_surface = false
+    let front_flag = (ctx[0].flags & COLLISION_TEST_FRONT_FACING_SURFACES) != 0
+    let back_flag = (ctx[0].flags & COLLISION_TEST_BACK_FACING_SURFACES) != 0
+    if front_flag && (ctx[0].last_contents == 1 || ctx[0].last_contents == 2) &&
+        contents == 3 {
+        test_leaf_index = ctx[0].last_leaf_index
+    } else if back_flag && ctx[0].last_contents == 3 &&
+        (contents == 1 || contents == 2) {
+        test_leaf_index = leaf_index
+    } else if (ctx[0].flags & COLLISION_TEST_IGNORE_TWO_SIDED) == 0 &&
+        ctx[0].last_contents == 2 && contents == 2 {
+        test_leaf_index = if front_flag { ctx[0].last_leaf_index } else { leaf_index }
+        test_surface = true
+    }
+    if test_leaf_index != -1 {
+        let surface_index = col_leaf_test_vector(bsp, breakable_flags, point,
+            vector, test_leaf_index, ctx[0].last_plane_index, t0, test_surface)
+        if surface_index != -1 {
+            let surface = bsp.surfaces[surface_index.to_u64()]
+            let invisible_ignored = (surface.flags & COLLISION_SURFACE_INVISIBLE) == 0 ||
+                (ctx[0].flags & COLLISION_TEST_IGNORE_INVISIBLE) == 0
+            let breakable_ignored = (surface.flags & COLLISION_SURFACE_BREAKABLE) == 0 ||
+                (ctx[0].flags & COLLISION_TEST_IGNORE_BREAKABLE) == 0
+            if invisible_ignored && breakable_ignored {
+                result[0].t = t0
+                if ctx[0].last_plane_index >= 0 &&
+                    ctx[0].last_plane_index.to_u64() < bsp.planes.len() {
+                    let plane = bsp.planes[ctx[0].last_plane_index.to_u64()]
+                    result[0].plane_n = plane.n
+                    result[0].plane_d = plane.d
+                }
+                result[0].surface_index = surface_index
+                result[0].plane_designator = surface.plane_designator
+                result[0].flags = surface.flags
+                result[0].breakable_surface_index = surface.breakable_surface_index
+                result[0].material_index = surface.material_index
+                return true
+            }
+        }
+    }
+    if leaf_index != -1 {
+        if result[0].leaf_count < 256 {
+            result[0].leaf_indices[result[0].leaf_count.to_u64()] = leaf_index
+            result[0].leaf_count += 1
+        } else {
+            result[0].leaf_indices[255] = leaf_index
+        }
+    }
+    ctx[0].last_leaf_index = leaf_index
+    ctx[0].last_contents = contents
+    false
+}
+
+pub fn collision_bsp_test_vector(flags: u32, bsp: CollisionBspData,
+    breakable_flags: [u8], point: CameraPoint3, vector: CameraVector3,
+    maximum_t: f32, mut result: [CollisionBspTestVectorResult; 1]) -> bool {
+    let mut_limit = if maximum_t < 0.0 { 0.0 } else { maximum_t }
+    result[0] = collision_bsp_test_vector_result_empty()
+    result[0].t = mut_limit
+    let ctx: [ColVectorCtx; 1] = [ColVectorCtx {
+        flags: flags, last_leaf_index: -1, last_plane_index: -1,
+        last_contents: 0, nodes_left: bsp.nodes.len().to_i32(),
+    }]
+    let t1 = cam_pin(maximum_t, 0.0, 1.0)
+    col_test_vector_recursive(bsp, breakable_flags, point, vector, 0.0, t1,
+        0, 0, mut ctx, mut result)
+}
+
+@derive(Copy)
+struct ColSphereCtx {
+    stack: [i32; 128],
+    stack_depth: i32,
+    nodes_left: i32,
+    bsp2d_nodes_left: i32,
+    projection_axis: i16,
+    projection_sign: bool,
+    center2d: [f32; 2],
+}
+
+fn col_bsp2d_test_sphere_recursive(bsp: CollisionBspData,
+    breakable_flags: [u8], center: CameraPoint3, radius: f32,
+    child_index: i32, depth: i16, mut ctx: [ColSphereCtx; 1],
+    mut result: [CollisionBspTestSphereResult; 1]) {
+    let child = child_index
+    let current_depth = depth
+    while (child & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.bsp2d_nodes.len(), child,
+            current_depth, ctx[0].bsp2d_nodes_left,
+            MAXIMUM_BSP2D_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return }
+        ctx[0].bsp2d_nodes_left = entered.1
+        current_depth += 1
+        let node = bsp.bsp2d_nodes[child.to_u64()]
+        let distance = node.nx * ctx[0].center2d[0] + node.ny * ctx[0].center2d[1] -
+            node.distance
+        let reaches_first = distance <= radius
+        let reaches_second = distance >= -radius
+        if reaches_first {
+            col_bsp2d_test_sphere_recursive(bsp, breakable_flags, center,
+                radius, node.child_indices[0], current_depth, mut ctx,
+                mut result)
+        }
+        if !reaches_second { return }
+        child = node.child_indices[1]
+    }
+    let surface_index = child & LONG_MAX
+    col_surface_test_sphere(bsp, breakable_flags, surface_index, center,
+        radius, ctx[0].projection_axis, ctx[0].projection_sign,
+        ctx[0].center2d, mut result)
+}
+
+fn col_bsp3d_test_sphere_recursive(bsp: CollisionBspData,
+    breakable_flags: [u8], center: CameraPoint3, radius: f32,
+    node_index: i32, depth: i16, mut ctx: [ColSphereCtx; 1],
+    mut result: [CollisionBspTestSphereResult; 1]) {
+    let node_i = node_index
+    let current_depth = depth
+    while (node_i & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.nodes.len(), node_i, current_depth,
+            ctx[0].nodes_left, BSP3D_MAXIMUM_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return }
+        ctx[0].nodes_left = entered.1
+        current_depth += 1
+        let node = bsp.nodes[node_i.to_u64()]
+        let plane_index = node.plane_designator & LONG_MAX
+        if plane_index < 0 || plane_index.to_u64() >= bsp.planes.len() { return }
+        let plane = bsp.planes[plane_index.to_u64()]
+        let distance = col_plane_distance(plane, center)
+        let reaches_first = distance > -radius
+        let reaches_second = distance < radius
+        if reaches_first && reaches_second {
+            if ctx[0].stack_depth < 127 {
+                ctx[0].stack[ctx[0].stack_depth.to_u64()] =
+                    node.plane_designator | LONG_MIN
+                ctx[0].stack_depth += 1
+            }
+            col_bsp3d_test_sphere_recursive(bsp, breakable_flags, center, radius,
+                node.children[0], current_depth, mut ctx, mut result)
+            if ctx[0].stack_depth > 0 { ctx[0].stack_depth -= 1 }
+            if ctx[0].stack_depth < 127 {
+                ctx[0].stack[ctx[0].stack_depth.to_u64()] =
+                    node.plane_designator & LONG_MAX
+                ctx[0].stack_depth += 1
+            }
+            col_bsp3d_test_sphere_recursive(bsp, breakable_flags, center, radius,
+                node.children[1], current_depth, mut ctx, mut result)
+            if ctx[0].stack_depth > 0 { ctx[0].stack_depth -= 1 }
+            return
+        }
+        node_i = node.children[if reaches_first { 0u64 } else { 1u64 }]
+    }
+    if node_i != -1 && col_valid_leaf(bsp, node_i & LONG_MAX) {
+        let leaf_index = node_i & LONG_MAX
+        let leaf = bsp.leaves[leaf_index.to_u64()]
+        if result[0].leaf_count < 256 {
+            result[0].leaf_indices[result[0].leaf_count.to_u64()] = leaf_index
+            result[0].leaf_count += 1
+        }
+        let start = leaf.first_bsp2d_reference_index
+        let end = start + leaf.bsp2d_reference_count.to_i32()
+        let ref_index = start
+        while ref_index < end {
+            if ref_index >= 0 && ref_index.to_u64() < bsp.references.len() {
+                let reference = bsp.references[ref_index.to_u64()]
+                let stack_index: i32 = 0
+                while stack_index < ctx[0].stack_depth {
+                    if ctx[0].stack[stack_index.to_u64()] == reference.plane_designator {
+                        let plane_index = (reference.plane_designator & LONG_MAX).to_u64()
+                        if plane_index < bsp.planes.len() {
+                            let plane = bsp.planes[plane_index]
+                            let plane_distance = -col_plane_distance(plane, center)
+                            let projected = CameraPoint3 {
+                                x: plane.n.i * plane_distance + center.x,
+                                y: plane.n.j * plane_distance + center.y,
+                                z: plane.n.k * plane_distance + center.z,
+                            }
+                            let abs_i = std.f32.abs(plane.n.i)
+                            let abs_j = std.f32.abs(plane.n.j)
+                            let abs_k = std.f32.abs(plane.n.k)
+                            let projection: i16 = if abs_k >= abs_j && abs_k >= abs_i { 2 }
+                                else if abs_j >= abs_i { 1 } else { 0 }
+                            let sign = (collision_vector_component(plane.n,
+                                projection.to_i32()) > 0.0) !=
+                                ((reference.plane_designator & LONG_MIN) != 0)
+                            let p2d = collision_project_2d(projected, projection, sign)
+                            ctx[0].projection_axis = projection
+                            ctx[0].projection_sign = sign
+                            ctx[0].center2d = p2d
+                            ctx[0].bsp2d_nodes_left = bsp.bsp2d_nodes.len().to_i32()
+                            col_bsp2d_test_sphere_recursive(bsp,
+                                breakable_flags, center, radius,
+                                reference.root_index, 0, mut ctx, mut result)
+                        }
+                        break
+                    }
+                    stack_index += 1
+                }
+            }
+            ref_index += 1
+        }
+    }
+}
+
+pub fn collision_bsp_test_sphere(bsp: CollisionBspData,
+    breakable_flags: [u8], center: CameraPoint3, radius: f32,
+    mut result: [CollisionBspTestSphereResult; 1]) -> bool {
+    result[0] = collision_bsp_test_sphere_result_empty()
+    let ctx: [ColSphereCtx; 1] = [ColSphereCtx {
+        stack: [0; 128], stack_depth: 0,
+        nodes_left: bsp.nodes.len().to_i32(), bsp2d_nodes_left: 0,
+        projection_axis: 0, projection_sign: false, center2d: [0.0, 0.0],
+    }]
+    col_bsp3d_test_sphere_recursive(bsp, breakable_flags, center, radius,
+        0, 0, mut ctx, mut result)
+    result[0].surface_count > 0 || result[0].edge_count > 0
+}
+
+@derive(Copy)
+struct ColPillNewCtx {
+    last_plane_designator: i32,
+    nodes_left: i32,
+}
+
+fn col_test_pill_new_recursive(bsp: CollisionBspData,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    node_index: i32, t0: f32, t1: f32, depth: i16,
+    mut ctx: [ColPillNewCtx; 1], mut t_out: [f32; 1],
+    mut normal_out: [CameraVector3; 1]) -> bool {
+    let node_i = node_index
+    let near_t_in = t0
+    let far_t_in = t1
+    let current_depth = depth
+    while (node_i & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.nodes.len(), node_i, current_depth,
+            ctx[0].nodes_left, BSP3D_MAXIMUM_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return false }
+        ctx[0].nodes_left = entered.1
+        current_depth += 1
+        if node_i < 0 || node_i.to_u64() >= bsp.nodes.len() { return false }
+        let node = bsp.nodes[node_i.to_u64()]
+        let plane_index = node.plane_designator & LONG_MAX
+        if plane_index < 0 || plane_index.to_u64() >= bsp.planes.len() { return false }
+        let plane = bsp.planes[plane_index.to_u64()]
+        let distance = col_plane_distance(plane, point)
+        let dot = cam_vec_dot(vector, plane.n)
+        let distance0 = dot * near_t_in + distance
+        let distance1 = dot * far_t_in + distance
+        let reaches_back = distance0 < radius || distance1 < radius
+        let reaches_front = distance0 > -radius || distance1 > -radius
+        if reaches_back && reaches_front {
+            let front = dot > 0.0
+            let near_t = 0.0
+            let far_t = 0.0
+            if dot != 0.0 {
+                let inverse = 1.0 / dot
+                let back_t = -((distance + radius) * inverse)
+                let front_t = -((distance - radius) * inverse)
+                near_t = if back_t > front_t { back_t } else { front_t }
+                far_t = if back_t < front_t { back_t } else { front_t }
+                near_t = cam_pin(near_t, near_t_in, far_t_in)
+                far_t = cam_pin(far_t, near_t_in, far_t_in)
+            } else {
+                near_t = far_t_in
+                far_t = near_t_in
+            }
+            let near_child = node.children[if front { 0u64 } else { 1u64 }]
+            let hit = col_test_pill_new_recursive(bsp, point, vector, radius,
+                near_child, near_t_in, near_t, current_depth, mut ctx,
+                mut t_out, mut normal_out)
+            if hit {
+                if far_t >= t_out[0] { return true }
+                far_t_in = t_out[0]
+            }
+            ctx[0].last_plane_designator = if front {
+                node.plane_designator | LONG_MIN
+            } else { node.plane_designator & LONG_MAX }
+            let far_child = node.children[if front { 1u64 } else { 0u64 }]
+            let far_hit = col_test_pill_new_recursive(bsp, point, vector, radius,
+                far_child, far_t, far_t_in, current_depth, mut ctx,
+                mut t_out, mut normal_out)
+            return hit || far_hit
+        }
+        node_i = node.children[if reaches_front { 1u64 } else { 0u64 }]
+    }
+    if node_i == -1 && ctx[0].last_plane_designator != -1 {
+        let plane_index = (ctx[0].last_plane_designator & LONG_MAX).to_u64()
+        if plane_index >= bsp.planes.len() { return false }
+        let plane = bsp.planes[plane_index]
+        t_out[0] = near_t_in
+        if (ctx[0].last_plane_designator & LONG_MIN) != 0 {
+            normal_out[0] = cam_vec_neg(plane.n)
+        } else { normal_out[0] = plane.n }
+        return true
+    }
+    false
+}
+
+pub fn collision_bsp_test_pill_new(bsp: CollisionBspData,
+    breakable_flags: [u8], point: CameraPoint3, vector: CameraVector3,
+    radius: f32, mut t_out: [f32; 1], mut normal_out: [CameraVector3; 1])
+    -> bool {
+    let _ = breakable_flags
+    let ctx: [ColPillNewCtx; 1] = [ColPillNewCtx {
+        last_plane_designator: -1, nodes_left: bsp.nodes.len().to_i32(),
+    }]
+    t_out[0] = COLLISION_REAL_MAX
+    normal_out[0] = cam_zero_vector()
+    col_test_pill_new_recursive(bsp, point, vector, radius, 0, 0.0, 1.0, 0,
+        mut ctx, mut t_out, mut normal_out)
+}
+
+@derive(Copy)
+struct ColPillCtx {
+    stack: [i32; 128],
+    stack_depth: i32,
+    nodes_left: i32,
+    bsp2d_nodes_left: i32,
+    projection_axis: i16,
+    projection_sign: bool,
+    point2d: [f32; 2],
+    vector2d: [f32; 2],
+}
+
+fn col_bsp2d_test_pill_recursive(bsp: CollisionBspData,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    child_index: i32, depth: i16, mut ctx: [ColPillCtx; 1],
+    mut result: [CollisionBspTestPillResult; 1]) -> bool {
+    if (child_index & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.bsp2d_nodes.len(), child_index, depth,
+            ctx[0].bsp2d_nodes_left, MAXIMUM_BSP2D_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return false }
+        ctx[0].bsp2d_nodes_left = entered.1
+        if child_index < 0 || child_index.to_u64() >= bsp.bsp2d_nodes.len() {
+            return false
+        }
+        let node = bsp.bsp2d_nodes[child_index.to_u64()]
+        let distance0 = node.nx * ctx[0].point2d[0] +
+            node.ny * ctx[0].point2d[1] - node.distance
+        let distance1 = node.nx * ctx[0].vector2d[0] +
+            node.ny * ctx[0].vector2d[1] + distance0
+        let eps: f32 = 1.0 / 8192.0
+        let reaches_back = distance0 <= radius + eps || distance1 <= radius + eps
+        let reaches_front = distance0 >= -radius - eps || distance1 >= -radius - eps
+        let hit = false
+        if reaches_back && col_bsp2d_test_pill_recursive(bsp, point, vector,
+            radius, node.child_indices[0], depth + 1, mut ctx, mut result) {
+            hit = true
+        }
+        if reaches_front && col_bsp2d_test_pill_recursive(bsp, point, vector,
+            radius, node.child_indices[1], depth + 1, mut ctx, mut result) {
+            hit = true
+        }
+        hit
+    } else {
+        col_surface_test_pill(bsp, child_index & LONG_MAX, point, vector,
+            radius, mut result)
+    }
+}
+
+fn col_bsp3d_test_pill_recursive(bsp: CollisionBspData,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    child_index: i32, depth: i16, mut ctx: [ColPillCtx; 1],
+    mut result: [CollisionBspTestPillResult; 1]) -> bool {
+    let hit = false
+    if (child_index & LONG_MIN) == 0 {
+        let entered = col_enter_node(bsp.nodes.len(), child_index, depth,
+            ctx[0].nodes_left, BSP3D_MAXIMUM_TRAVERSAL_DEPTH.to_i16())
+        if !entered.0 { return false }
+        ctx[0].nodes_left = entered.1
+        if child_index < 0 || child_index.to_u64() >= bsp.nodes.len() {
+            return false
+        }
+        let node = bsp.nodes[child_index.to_u64()]
+        let plane_index = node.plane_designator & LONG_MAX
+        if plane_index < 0 || plane_index.to_u64() >= bsp.planes.len() {
+            return false
+        }
+        let plane = bsp.planes[plane_index.to_u64()]
+        let distance0 = col_plane_distance(plane, point)
+        let dot = cam_vec_dot(vector, plane.n)
+        let distance1 = dot + distance0
+        let eps: f32 = 1.0 / 4096.0
+        let reaches_back = distance0 <= radius + eps || distance1 <= radius + eps
+        let reaches_front = distance0 >= -radius - eps || distance1 >= -radius - eps
+        if reaches_back && reaches_front {
+            let front = dot > 0.0
+            if ctx[0].stack_depth < 127 {
+                ctx[0].stack[ctx[0].stack_depth.to_u64()] = if front {
+                    node.plane_designator | LONG_MIN
+                } else { node.plane_designator & LONG_MAX }
+                ctx[0].stack_depth += 1
+            }
+            let near_child = node.children[if front { 0u64 } else { 1u64 }]
+            if col_bsp3d_test_pill_recursive(bsp, point, vector, radius,
+                near_child, depth + 1, mut ctx, mut result) { hit = true }
+            if ctx[0].stack_depth > 0 { ctx[0].stack_depth -= 1 }
+            let far_child = node.children[if front { 1u64 } else { 0u64 }]
+            if col_bsp3d_test_pill_recursive(bsp, point, vector, radius,
+                far_child, depth + 1, mut ctx, mut result) { hit = true }
+        } else {
+            let next_child = node.children[if reaches_front { 1u64 } else { 0u64 }]
+            if col_bsp3d_test_pill_recursive(bsp, point, vector, radius,
+                next_child, depth + 1, mut ctx, mut result) { hit = true }
+        }
+    } else if child_index != -1 &&
+        col_valid_leaf(bsp, child_index & LONG_MAX) {
+        let leaf_index = child_index & LONG_MAX
+        let leaf = bsp.leaves[leaf_index.to_u64()]
+        let start = leaf.first_bsp2d_reference_index
+        let end = start + leaf.bsp2d_reference_count.to_i32()
+        let ref_index = start
+        while ref_index < end {
+            if ref_index >= 0 && ref_index.to_u64() < bsp.references.len() {
+                let reference = bsp.references[ref_index.to_u64()]
+                let stack_index: i32 = 0
+                while stack_index < ctx[0].stack_depth {
+                    if ctx[0].stack[stack_index.to_u64()] == reference.plane_designator {
+                        let plane_index = (reference.plane_designator & LONG_MAX).to_u64()
+                        if plane_index < bsp.planes.len() {
+                            let plane = bsp.planes[plane_index]
+                            let distance0 = col_plane_distance(plane, point)
+                            let dot = cam_vec_dot(vector, plane.n)
+                            let t: f32 = 0.0
+                            if dot != 0.0 {
+                                let inverse = 1.0 / dot
+                                let candidate = -(inverse * distance0) -
+                                    std.f32.abs(inverse) * radius
+                                t = cam_pin(candidate, 0.0, 1.0)
+                            }
+                            if result[0].t > t {
+                                let abs_i = std.f32.abs(plane.n.i)
+                                let abs_j = std.f32.abs(plane.n.j)
+                                let abs_k = std.f32.abs(plane.n.k)
+                                let projection: i16 = if abs_k >= abs_j && abs_k >= abs_i { 2 }
+                                    else if abs_j >= abs_i { 1 } else { 0 }
+                                let sign = (collision_vector_component(plane.n,
+                                    projection.to_i32()) > 0.0) !=
+                                    ((reference.plane_designator & LONG_MIN) != 0)
+                                ctx[0].projection_axis = projection
+                                ctx[0].projection_sign = sign
+                                let pill_point = cam_point_from_line3d(point,
+                                    vector, t)
+                                let plane_distance = -col_plane_distance(plane,
+                                    pill_point)
+                                let projected_point = CameraPoint3 {
+                                    x: plane.n.i * plane_distance + pill_point.x,
+                                    y: plane.n.j * plane_distance + pill_point.y,
+                                    z: plane.n.k * plane_distance + pill_point.z,
+                                }
+                                let p2d = collision_project_2d(projected_point,
+                                    projection, sign)
+                                let surface_index = bsp2d_test_point(
+                                    bsp.bsp2d_nodes,
+                                    Bsp2dPoint { x: p2d[0], y: p2d[1] },
+                                    reference.root_index)
+                                if collision_surface_test_point(bsp.surfaces,
+                                    bsp.edges, bsp.vertices, surface_index, [],
+                                    projection, sign, p2d) {
+                                    let surface = bsp.surfaces[surface_index.to_u64()]
+                                    result[0].t = t
+                                    if (reference.plane_designator & LONG_MIN) != 0 {
+                                        result[0].plane_n = cam_vec_neg(plane.n)
+                                        result[0].plane_d = -plane.d
+                                    } else {
+                                        result[0].plane_n = plane.n
+                                        result[0].plane_d = plane.d
+                                    }
+                                    result[0].surface_index = surface_index
+                                    result[0].material_index = surface.material_index
+                                    hit = true
+                                }
+                                let negative_distance = -distance0
+                                let start_point = CameraPoint3 {
+                                    x: plane.n.i * negative_distance + point.x,
+                                    y: plane.n.j * negative_distance + point.y,
+                                    z: plane.n.k * negative_distance + point.z,
+                                }
+                                let start2d = collision_project_2d(start_point,
+                                    projection, sign)
+                                let sweep_point = CameraPoint3 {
+                                    x: plane.n.i * (-dot) + vector.i,
+                                    y: plane.n.j * (-dot) + vector.j,
+                                    z: plane.n.k * (-dot) + vector.k,
+                                }
+                                let sweep2d = collision_project_2d(sweep_point,
+                                    projection, sign)
+                                ctx[0].point2d = start2d
+                                ctx[0].vector2d = sweep2d
+                                ctx[0].bsp2d_nodes_left =
+                                    bsp.bsp2d_nodes.len().to_i32()
+                                if col_bsp2d_test_pill_recursive(bsp, point,
+                                    vector, radius, reference.root_index, 0,
+                                    mut ctx, mut result) { hit = true }
+                            }
+                        }
+                        break
+                    }
+                    stack_index += 1
+                }
+            }
+            ref_index += 1
+        }
+        if result[0].leaf_count < 256 {
+            result[0].leaf_indices[result[0].leaf_count.to_u64()] = leaf_index
+            result[0].leaf_count += 1
+        } else {
+            result[0].leaf_indices[255] = leaf_index
+        }
+    }
+    hit
+}
+
+pub fn collision_bsp_test_pill(bsp: CollisionBspData,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    maximum_t: f32, mut result: [CollisionBspTestPillResult; 1]) -> bool {
+    result[0] = collision_bsp_test_pill_result_empty()
+    result[0].t = if maximum_t < 0.0 { 0.0 } else { maximum_t }
+    let ctx: [ColPillCtx; 1] = [ColPillCtx {
+        stack: [0; 128], stack_depth: 0,
+        nodes_left: bsp.nodes.len().to_i32(), bsp2d_nodes_left: 0,
+        projection_axis: 0, projection_sign: false,
+        point2d: [0.0, 0.0], vector2d: [0.0, 0.0],
+    }]
+    col_bsp3d_test_pill_recursive(bsp, point, vector, radius, 0, 0,
+        mut ctx, mut result)
+}
+
+pub fn collision_bsp_data_get_features_in_sphere(bsp: CollisionBspData,
+    result: CollisionBspTestSphereResult, matrix: CameraMatrix4x3,
+    has_matrix: bool, height: f32, width: f32, object_index: i32,
+    mut features: CollisionFeatureList) {
+    collision_bsp_get_features_in_sphere(mut features, bsp.surfaces, bsp.edges,
+        bsp.vertices, bsp.planes, result, matrix, has_matrix, height, width,
+        object_index)
+}
+
 test "collision bsp surface ring helpers" {
     assert collision_surface_edge_ring_continues(0, 0, 2)
     assert !collision_surface_edge_ring_continues(0, 8, 2)
@@ -654,4 +1699,72 @@ test "collision bsp surface geometry helpers" {
     assert std.f32.abs(line.enter_t - 0.5) < 0.0001
     assert std.f32.abs(line.exit_t - 0.9) < 0.0001
     assert line.enter_edge_index == 2 && line.exit_edge_index == 1
+}
+
+fn collision_test_floor_bsp() -> CollisionBspData {
+    let bsp = collision_bsp_data_empty()
+    bsp.nodes.push(Bsp3dNode {
+        plane_designator: 0, children: [-1, 0x80000000u32.to_i32()],
+    })
+    bsp.planes.push(CollisionPlane3 {
+        n: cam_vector3(0.0, 0.0, 1.0), d: 0.0,
+    })
+    bsp.leaves.push(CollisionLeaf {
+        flags: 0, bsp2d_reference_count: 1,
+        first_bsp2d_reference_index: 0,
+    })
+    bsp.references.push(Bsp2dReference {
+        plane_designator: 0, root_index: 0x80000000u32.to_i32(),
+    })
+    bsp.surfaces.push(CollisionSurface {
+        plane_designator: 0, first_edge_index: 0, flags: 0,
+        breakable_surface_index: 0, material_index: 0,
+    })
+    bsp.vertices.push(CollisionVertex {
+        point: cam_point3(0.0, 0.0, 0.0), first_edge_index: 0 })
+    bsp.vertices.push(CollisionVertex {
+        point: cam_point3(4.0, 0.0, 0.0), first_edge_index: 1 })
+    bsp.vertices.push(CollisionVertex {
+        point: cam_point3(0.0, 4.0, 0.0), first_edge_index: 2 })
+    bsp.edges.push(CollisionEdge {
+        vertex_indices: [0, 1], edge_indices: [1, 0],
+        surface_indices: [0, 1] })
+    bsp.edges.push(CollisionEdge {
+        vertex_indices: [1, 2], edge_indices: [2, 0],
+        surface_indices: [0, 1] })
+    bsp.edges.push(CollisionEdge {
+        vertex_indices: [2, 0], edge_indices: [0, 0],
+        surface_indices: [0, 1] })
+    bsp
+}
+
+test "collision bsp recursive vector sphere and pill traversal" {
+    let bsp = collision_test_floor_bsp()
+    let vector: [CollisionBspTestVectorResult; 1] = [
+        collision_bsp_test_vector_result_empty()]
+    assert collision_bsp_test_vector(
+        COLLISION_TEST_FRONT_FACING_SURFACES | COLLISION_TEST_BACK_FACING_SURFACES,
+        bsp, [], cam_point3(0.2, 0.2, 2.0),
+        cam_vector3(0.0, 0.0, -4.0), COLLISION_REAL_MAX, mut vector)
+    assert vector[0].surface_index == 0
+    assert std.f32.abs(vector[0].t - 0.5) < 0.0001
+    assert vector[0].leaf_count >= 1
+
+    let sphere: [CollisionBspTestSphereResult; 1] = [
+        collision_bsp_test_sphere_result_empty()]
+    assert collision_bsp_test_sphere(bsp, [], cam_point3(0.2, 0.2, 0.1),
+        0.2, mut sphere)
+    assert sphere[0].surface_count == 1 &&
+        sphere[0].surface_indices[0] == 0
+
+    let pill: [CollisionBspTestPillResult; 1] = [
+        collision_bsp_test_pill_result_empty()]
+    assert collision_bsp_test_pill(bsp, cam_point3(0.0, 0.0, 2.0),
+        cam_vector3(0.0, 0.0, -4.0), 0.05, COLLISION_REAL_MAX, mut pill)
+    assert pill[0].surface_index == 0
+    let mut_t: [f32; 1] = [COLLISION_REAL_MAX]
+    let mut_normal: [CameraVector3; 1] = [cam_zero_vector()]
+    assert collision_bsp_test_pill_new(bsp, [], cam_point3(0.0, 0.0, 2.0),
+        cam_vector3(0.0, 0.0, -4.0), 0.05, mut mut_t, mut mut_normal)
+    assert mut_t[0] < 1.0 && mut_normal[0].k > 0.9
 }

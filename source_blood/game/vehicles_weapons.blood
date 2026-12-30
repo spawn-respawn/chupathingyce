@@ -31,6 +31,12 @@ pub struct RuntimeVehicle {
     object_id: u32,
     occupied: bool,
     speed: f64,
+    vehicle_type: i16 = VEHICLE_TYPE_HUMAN_JEEP,
+    slide: f64 = 0.0,
+    turn: f64 = 0.0,
+    hover: f64 = 0.0,
+    thrust: f64 = 0.0,
+    stop_time: i16 = -1,
 }
 
 pub struct VehicleWeapons {
@@ -106,6 +112,11 @@ pub fn reset_vehicle_weapons(mut state: VehicleWeapons) {
     while i < state.vehicles.len() {
         state.vehicles[i].occupied = false
         state.vehicles[i].speed = 0.0
+        state.vehicles[i].slide = 0.0
+        state.vehicles[i].turn = 0.0
+        state.vehicles[i].hover = 0.0
+        state.vehicles[i].thrust = 0.0
+        state.vehicles[i].stop_time = -1
         i += 1
     }
     state.in_vehicle = -1
@@ -183,7 +194,7 @@ fn sync_vehicle_to_player(objects: chupa.halo.ObjectMap,
     }
 }
 
-fn vehicle_exit_position(objects: chupa.halo.ObjectMap, collision: [u8],
+fn vehicle_exit_position(objects: chupa.halo.ObjectMap, world: CollisionWorld,
                            vehicle_id: u32, vpos: chupa.simulation.SimPoint,
                            facing: f64) -> chupa.simulation.SimPoint {
     let forward_x = std.f64.cos(facing) * VEHICLE_EXIT_DISTANCE
@@ -218,15 +229,18 @@ fn vehicle_exit_position(objects: chupa.halo.ObjectMap, collision: [u8],
             vehicle_id, candidate, VEHICLE_EXIT_RADIUS,
             VEHICLE_COLLISION_OBJECT_MASK)
         if !blocked {
-            if collision.len() == 0 { return candidate }
-            let delta = chupa.physics.BspPoint {
-                x: candidate.x - vpos.x, y: candidate.y - vpos.y, z: 0.0,
+            if world.structure.nodes.len() == 0 { return candidate }
+            let start = CameraPoint3 { x: vpos.x.to_f32(),
+                y: vpos.y.to_f32(),
+                z: (vpos.z + VEHICLE_EXIT_LIFT).to_f32() }
+            let delta = CameraVector3 { i: (candidate.x - vpos.x).to_f32(),
+                j: (candidate.y - vpos.y).to_f32(), k: 0.0 }
+            let collision: [CollisionResult; 1] = [collision_result_empty()]
+            if !collision_test_pill_world(world,
+                COLLISION_TEST_FOR_BIPEDS_LIVING_FLAGS, start, delta,
+                VEHICLE_EXIT_RADIUS.to_f32(), -1, mut collision) {
+                return candidate
             }
-            let sweep = chupa.physics.sweep_valid(collision,
-                chupa.physics.BspPoint { x: vpos.x, y: vpos.y,
-                    z: vpos.z + VEHICLE_EXIT_LIFT },
-                delta, VEHICLE_EXIT_RADIUS, 0.0)
-            if !sweep.ok || !sweep.hit.hit { return candidate }
         }
         i += 1
     }
@@ -237,7 +251,8 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
                             mut state: VehicleWeapons,
                             mut gear: ScenarioGear,
                             mut player: chupa.simulation.SimPlayer,
-                            input: chupa.simulation.SimInput, collision: [u8]) -> bool {
+                            input: chupa.simulation.SimInput,
+                            world: CollisionWorld) -> bool {
     if input.interact {
         if state.in_vehicle >= 0 {
             let old_index = state.in_vehicle.to_u64()
@@ -248,7 +263,7 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
             state.vehicles[old_index].speed = 0.0
             state.in_vehicle = -1
             state.exits += 1
-            player.walker.center = vehicle_exit_position(objects, collision,
+            player.walker.center = vehicle_exit_position(objects, world,
                 id, vpos, facing)
             chupa.halo.object_datum_set_translational_velocity(mut objects, id,
                 chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
@@ -287,40 +302,59 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
         let id = state.vehicles[idx].object_id
         let position = chupa.halo.object_datum_position(objects, id)
         let facing = chupa.halo.object_datum_facing(objects, id)
-        let mut_speed = state.vehicles[idx].speed
-        if input.y != 0 {
-            mut_speed += if input.y > 0 {
-                VEHICLE_ACCELERATION
-            } else { -VEHICLE_ACCELERATION }
-            if mut_speed > VEHICLE_MAX_FORWARD_SPEED {
-                mut_speed = VEHICLE_MAX_FORWARD_SPEED
-            }
-            if mut_speed < VEHICLE_MAX_REVERSE_SPEED {
-                mut_speed = VEHICLE_MAX_REVERSE_SPEED
-            }
-        } else {
-            mut_speed *= VEHICLE_BRAKE_DRAG
-            if std.f64.abs(mut_speed) < VEHICLE_STOP_SPEED { mut_speed = 0.0 }
-        }
-        let mut_facing = if input.x != 0 {
-            if input.x > 0 {
-                facing + VEHICLE_TURN_STEP.to_f32()
-            } else { facing - VEHICLE_TURN_STEP.to_f32() }
-        } else { facing }
-        let dx = std.f64.cos(mut_facing.to_f64()) * mut_speed
-        let dy = std.f64.sin(mut_facing.to_f64()) * mut_speed
+        let up = chupa.halo.object_datum_up(objects, id)
+        let forward = chupa.halo.object_datum_forward(objects, id)
+        let mut_vehicle = chupa.halo.vehicle_runtime_new(id,
+            chupa.halo.object_datum_definition_index(objects, id),
+            state.vehicles[idx].vehicle_type, 0,
+            cam_point3(position.x.to_f32(), position.y.to_f32(),
+                position.z.to_f32()),
+            cam_vector3(forward.x.to_f32(), forward.y.to_f32(),
+                forward.z.to_f32()),
+            cam_vector3(up.x.to_f32(), up.y.to_f32(), up.z.to_f32()))
+        mut_vehicle.facing = facing
+        mut_vehicle.speed = state.vehicles[idx].speed.to_f32()
+        mut_vehicle.slide = state.vehicles[idx].slide.to_f32()
+        mut_vehicle.turn = state.vehicles[idx].turn.to_f32()
+        mut_vehicle.hover = state.vehicles[idx].hover.to_f32()
+        mut_vehicle.thrust = state.vehicles[idx].thrust.to_f32()
+        mut_vehicle.stop_time = state.vehicles[idx].stop_time
+        let physics_input = chupa.halo.vehicle_physics_input_new()
+        physics_input.throttle = if input.y > 0 { 1.0 }
+            else if input.y < 0 { -1.0 } else { 0.0 }
+        physics_input.steering = if input.x > 0 { 1.0 }
+            else if input.x < 0 { -1.0 } else { 0.0 }
+        physics_input.brake = input.y == 0
+        physics_input.grounded = true
+        physics_input.forward_speed_max = VEHICLE_MAX_FORWARD_SPEED.to_f32()
+        physics_input.reverse_speed_max = -VEHICLE_MAX_REVERSE_SPEED.to_f32()
+        physics_input.acceleration = VEHICLE_ACCELERATION.to_f32()
+        physics_input.braking = VEHICLE_BRAKE_DRAG.to_f32()
+        physics_input.left_turn_max = VEHICLE_TURN_STEP.to_f32()
+        physics_input.right_turn_max = VEHICLE_TURN_STEP.to_f32()
+        let physics = chupa.halo.vehicle_update_physics(mut_vehicle,
+            physics_input)
+        let mut_rt = physics.runtime
         let next = chupa.simulation.SimPoint {
-            x: position.x + dx, y: position.y + dy, z: position.z,
+            x: mut_rt.position.x.to_f64(), y: mut_rt.position.y.to_f64(),
+            z: position.z,
         }
+        let dx = next.x - position.x
+        let dy = next.y - position.y
         let mut_allowed = dx.is_finite() && dy.is_finite() &&
             next.x.is_finite() && next.y.is_finite()
-        if mut_allowed && collision.len() != 0 {
-            let delta = chupa.physics.BspPoint { x: dx, y: dy, z: 0.0 }
-            let sweep = chupa.physics.sweep_valid(collision,
-                chupa.physics.BspPoint { x: position.x, y: position.y,
-                    z: position.z + VEHICLE_EXIT_LIFT },
-                delta, VEHICLE_COLLISION_RADIUS, 0.0)
-            if sweep.ok && sweep.hit.hit { mut_allowed = false }
+        if mut_allowed && world.structure.nodes.len() != 0 {
+            let start = CameraPoint3 { x: position.x.to_f32(),
+                y: position.y.to_f32(),
+                z: (position.z + VEHICLE_EXIT_LIFT).to_f32() }
+            let delta = CameraVector3 { i: dx.to_f32(), j: dy.to_f32(),
+                k: 0.0 }
+            let collision: [CollisionResult; 1] = [collision_result_empty()]
+            if collision_test_pill_world(world,
+                COLLISION_TEST_FOR_VEHICLES_FLAGS, start, delta,
+                VEHICLE_COLLISION_RADIUS.to_f32(), -1, mut collision) {
+                mut_allowed = false
+            }
         }
         if mut_allowed && chupa.halo.object_map_collides_sphere(objects, id,
             next, VEHICLE_COLLISION_RADIUS,
@@ -330,15 +364,25 @@ pub fn vehicle_weapons_tick(mut objects: chupa.halo.ObjectMap,
         let mut_velocity = chupa.simulation.SimPoint {
             x: 0.0, y: 0.0, z: 0.0,
         }
+        let mut_speed = if mut_allowed { mut_rt.speed.to_f64() } else { 0.0 }
         if mut_allowed {
             chupa.halo.object_datum_set_position(mut objects, id, next)
-            chupa.halo.object_datum_set_facing(mut objects, id, mut_facing)
+            chupa.halo.object_datum_set_facing(mut objects, id,
+                mut_rt.facing)
             mut_velocity.x = dx
             mut_velocity.y = dy
-        } else { mut_speed = 0.0 }
+        } else {
+            mut_rt.slide = 0.0
+            mut_rt.turn = 0.0
+        }
         chupa.halo.object_datum_set_translational_velocity(mut objects, id,
             mut_velocity)
         state.vehicles[idx].speed = mut_speed
+        state.vehicles[idx].slide = mut_rt.slide.to_f64()
+        state.vehicles[idx].turn = mut_rt.turn.to_f64()
+        state.vehicles[idx].hover = mut_rt.hover.to_f64()
+        state.vehicles[idx].thrust = mut_rt.thrust.to_f64()
+        state.vehicles[idx].stop_time = mut_rt.stop_time
         sync_vehicle_to_player(objects, state, mut player)
     }
     true
@@ -398,18 +442,18 @@ test "vehicle movement and weapon pickup update real scenario objects" {
         jump: false, interact: true, fire: false, guide: false, walk: false,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert state.in_vehicle == 0 && state.enters == 1
     let drive = chupa.simulation.SimInput {
         x: 0, y: 1, turn: 0, tilt: 0, rise: 0,
         jump: false, interact: false, fire: false, guide: false, walk: false,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        drive, [])
+        drive, collision_world_empty())
     assert chupa.halo.object_datum_position(map, vehicle_id).x > 1.0
     assert state.vehicles[0].speed > 0.0
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert state.in_vehicle == -1 && state.exits == 1
     assert player.walker.center.x >
         chupa.halo.object_datum_position(map, vehicle_id).x
@@ -417,7 +461,7 @@ test "vehicle movement and weapon pickup update real scenario objects" {
     assert !gear.equipped && !campaign_weapon_taken(state, weapon_id)
     player.walker.center = chupa.halo.object_datum_position(map, weapon_id)
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert gear.equipped && state.weapon_definition == 101
     assert state.weapon_pickups == 1 && state.weapons[0].taken
     assert campaign_weapon_taken(state, weapon_id)
@@ -464,11 +508,11 @@ test "vehicle drives turns and stops against an object obstacle" {
         jump: false, interact: false, fire: false, guide: false, walk: false,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     let ticks: u32 = 0
     while ticks < 80 && state.vehicles[0].speed > 0.0 || ticks == 0 {
         assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-            drive, [])
+            drive, collision_world_empty())
         ticks += 1
         if ticks > 1 && state.vehicles[0].speed == 0.0 { break }
     }
@@ -496,13 +540,13 @@ test "vehicle drives turns and stops against an object obstacle" {
         facing: 0.0, pitch: 0.0, trigger_held: false,
     }
     assert vehicle_weapons_tick(mut turn_map, mut turn_state, mut gear, mut near,
-        interact, [])
+        interact, collision_world_empty())
     let turn_drive = chupa.simulation.SimInput {
         x: 1, y: 1, turn: 0, tilt: 0, rise: 0,
         jump: false, interact: false, fire: false, guide: false, walk: false,
     }
     assert vehicle_weapons_tick(mut turn_map, mut turn_state, mut gear, mut near,
-        turn_drive, [])
+        turn_drive, collision_world_empty())
     let turned = chupa.halo.object_datum_facing(turn_map, turn_id)
     assert turned > 0.0
     let moved = chupa.halo.object_datum_position(turn_map, turn_id)
@@ -543,22 +587,22 @@ test "vehicle and weapon reach use vertical bounds and reset clears counters" {
         jump: false, interact: true, fire: false, guide: false, walk: false,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert state.in_vehicle == -1 && !gear.equipped
     player.walker.center = chupa.simulation.SimPoint {
         x: 0.0, y: 0.0, z: 0.0,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert state.in_vehicle == 0 && state.enters == 1
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert state.in_vehicle == -1 && state.exits == 1
     player.walker.center = chupa.simulation.SimPoint {
         x: 5.0, y: 0.0, z: 0.0,
     }
     assert vehicle_weapons_tick(mut map, mut state, mut gear, mut player,
-        interact, [])
+        interact, collision_world_empty())
     assert gear.equipped && state.weapon_pickups == 1
     reset_vehicle_weapons(mut state)
     assert state.in_vehicle == -1 && state.weapon_slot == 0xffffffff

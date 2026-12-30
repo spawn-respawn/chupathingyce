@@ -9,6 +9,7 @@ struct RawWorldAssets {
     pixels: Vec<u8>,
     structures: Vec<u8>,
     geometry: Vec<u8>,
+    environment: Vec<u8>,
     collision: Vec<u8>,
     skin: Vec<u8>,
 }
@@ -278,7 +279,8 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
     needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { tags: Vec.new<u8>(), pixels: Vec.new<u8>(),
-        structures: Vec.new<u8>(), geometry: Vec.new<u8>(), collision: Vec.new<u8>(),
+        structures: Vec.new<u8>(), geometry: Vec.new<u8>(),
+        environment: Vec.new<u8>(), collision: Vec.new<u8>(),
         skin: Vec.new<u8>() }
     let raw = bank.data.view_of()
     if bank.tags < 36 { return empty }
@@ -295,29 +297,43 @@ fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldA
     let tags_view = tags.view_of()
     let structures_view = structures.view_of()
     let none: [u8; 0] = []
-    let scene_size = chupa.halo_banks.live_skinned_geometry_pipeline(tags_view,
+    let env_size = chupa.halo_banks.world_environment_pipeline(tags_view,
         structures_view, 2048, mut none)
+    let environment = if env_size != 0 && env_size <= 0x40000000 {
+        let buffer = std.Vec.zeroed_u8(env_size)
+        if chupa.halo_banks.world_environment_pipeline(tags_view,
+            structures_view, 2048, mut buffer.view_of_mut()) != env_size {
+            return empty
+        }
+        buffer
+    } else { Vec.new<u8>() }
+    let environment_view = environment.view_of()
+    let scene_size = chupa.halo_banks.live_skinned_world_geometry_pipeline(
+        tags_view, structures_view, 2048, environment_view, mut none)
     let skinned = true
     if scene_size == 0 || scene_size > 0x20000000 {
         skinned = false
-        scene_size = chupa.halo_banks.live_geometry_pipeline(tags_view,
-            structures_view, 2048, mut none)
+        scene_size = chupa.halo_banks.live_world_geometry_pipeline(tags_view,
+            structures_view, 2048, environment_view, mut none)
     }
     if scene_size == 0 || scene_size > 0x20000000 { return empty }
     let geometry = std.Vec.zeroed_u8(scene_size)
     if skinned {
-        if chupa.halo_banks.live_skinned_geometry_pipeline(tags_view,
-            structures_view, 2048, mut geometry.view_of_mut()) != scene_size {
+        if chupa.halo_banks.live_skinned_world_geometry_pipeline(tags_view,
+            structures_view, 2048, environment_view,
+            mut geometry.view_of_mut()) != scene_size {
             return empty
         }
-    } else if chupa.halo_banks.live_geometry_pipeline(tags_view,
-        structures_view, 2048, mut geometry.view_of_mut()) != scene_size { return empty }
+    } else if chupa.halo_banks.live_world_geometry_pipeline(tags_view,
+        structures_view, 2048, environment_view,
+        mut geometry.view_of_mut()) != scene_size { return empty }
     let skin = if skinned { raw_world_skin(geometry.view_of()) } else { Vec.new<u8>() }
     let collision = rm_catalog_collision(tags_view, structures_view)
     if collision.len() == 0 { return empty }
     let _ = map_path
     RawWorldAssets { tags: tags, pixels: pixels, structures: structures,
-        geometry: geometry, collision: collision, skin: skin }
+        geometry: geometry, environment: environment, collision: collision,
+        skin: skin }
 }
 
 fn rm_push_u32(mut data: Vec<u8>, value: u32) {
@@ -392,16 +408,16 @@ fn rm_model_prim_count(bindings: [RawModelBinding], model_index: i32) -> u64 {
     bindings[i.to_u64()].count.to_u64()
 }
 
-fn raw_world_scene(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
-    instance_count: u32) -> Vec<u8> needs { chupa.halo_banks.ScnHost } {
+fn raw_world_scene(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    instances: [u8], instance_count: u32) -> Vec<u8> needs { chupa.halo_banks.ScnHost } {
     let empty = Vec.new<u8>()
     let none: [u8; 0] = []
-    let size = chupa.halo_banks.live_scene_build(tags, pixels, geometry,
-        instances, instance_count, mut none)
+    let size = chupa.halo_banks.live_scene_build_env(tags, pixels, geometry,
+        environment, instances, instance_count, mut none)
     if size == 0 || size > 0x40000000 { return empty }
     let scene = std.Vec.zeroed_u8(size)
-    if chupa.halo_banks.live_scene_build(tags, pixels, geometry,
-        instances, instance_count, mut scene.view_of_mut()) != size { return empty }
+    if chupa.halo_banks.live_scene_build_env(tags, pixels, geometry,
+        environment, instances, instance_count, mut scene.view_of_mut()) != size { return empty }
     scene
 }
 
@@ -431,10 +447,11 @@ fn raw_world_instances(geometry: [u8],
         needed += rm_model_prim_count(bindings, gear.rifles[ri].model_index)
         ri += 1
     }
-    let bsp = table.bsp_prims.to_u64()
-    if bsp > 65536 { return (Vec.new<u8>(), 0, table.bsp_prims, bindings) }
+    let sky_prims = chupa.halo_banks.live_model_sky_prims(geometry)
+    let bsp = table.bsp_prims.to_u64() + sky_prims
+    if bsp > 65536 { return (Vec.new<u8>(), 0, bsp.to_u32(), bindings) }
     let available = 65536 - bsp
-    if needed > available { return (Vec.new<u8>(), 0, table.bsp_prims, bindings) }
+    if needed > available { return (Vec.new<u8>(), 0, bsp.to_u32(), bindings) }
     let mut_pool = needed + 1024
     if mut_pool > available { mut_pool = available }
     let total = bsp + mut_pool
@@ -442,7 +459,7 @@ fn raw_world_instances(geometry: [u8],
     let identity: [f32; 16] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
         -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
     let p: u32 = 0
-    while p < table.bsp_prims {
+    while p.to_u64() < bsp {
         rm_push_instance(mut data, p, identity)
         p += 1
     }
@@ -451,7 +468,7 @@ fn raw_world_instances(geometry: [u8],
         rm_push_instance(mut data, 0, identity)
         slot += 1
     }
-    (data, total.to_u32(), table.bsp_prims, bindings)
+    (data, total.to_u32(), bsp.to_u32(), bindings)
 }
 
 test "object matrix converts map placement into renderer world axes" {

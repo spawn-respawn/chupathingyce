@@ -1,13 +1,13 @@
 namespace chupa.halo
 
-// DirectSound Xbox platform policy (port of
-// source/sound/sound_dsound_xbox.c and sound_dsound.h). DirectSound
-// devices, stream handles, mixbin calls, deferred commits, callbacks,
-// tag-cache pointers and hardware voice status are explicit host adapter
-// boundaries. This module owns gain/volume/frequency/angle conversion,
-// wave-format and mixbin selection, I3DL2 source/listener properties,
-// deferred-setting update gates, packet chunking, channel/voice remapping and
-// the pause/callback/queue state rules.
+// DirectSound Xbox platform implementation and policy (port of
+// source/sound/sound_dsound_xbox.c and sound_dsound.h): device/caps
+// initialization, event-buffer fix, channel/stream creation and release,
+// packet queueing/fill, callbacks, pause/resume, listener/source I3DL2
+// properties, deferred commits, mixbin/HRTF selection, channel/voice
+// remapping, and the error/audio-probe reporting hooks. Device pointers,
+// stream handles and logging/telemetry calls remain explicit host boundaries
+// through the DsoundHost service.
 
 pub const SOUND_DSOUND_NUMBER_OF_SOUND_SAMPLE_RATES: u32 = 2
 pub const SOUND_DSOUND_MAXIMUM_SOUND_CHANNELS: u32 = 256

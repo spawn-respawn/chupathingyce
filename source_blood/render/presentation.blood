@@ -197,8 +197,12 @@ fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World)
                     let address = game.animation_pose_base +
                         mut_pose_slot.to_u64() *
                         std.mem.size_of<chupa.animation.Pose>()
+                    let mut_pose = sampled[0]
+                    if mut_pose.count < game.skin_joint_count {
+                        mut_pose.count = game.skin_joint_count
+                    }
                     std.ffi.MutPtr.from_raw<chupa.animation.Pose>(address)
-                        .write_at(0, sampled[0])
+                        .write_at(0, mut_pose)
                     mut_pose_addr = address
                     mut_pose_slot += 1
                 }

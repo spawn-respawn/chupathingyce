@@ -340,6 +340,1081 @@ pub fn physics_rotate_vectors3d_by_angular_velocity(
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Full rigid-body and mass-point physics runtime (physics.c). The functions
+// below implement mass point force integration, ground/water/air friction,
+// powered mass points, collision sweeps and velocity response. Object/collision
+// world state is supplied explicitly through CollisionWorld and PhysicsBody.
+
+pub const PHYSICS_POINT_AT_REST_BIT: u32 = 1 << 0
+pub const PHYSICS_POINT_ON_GROUND_BIT: u32 = 1 << 1
+pub const PHYSICS_POINT_ON_VOLATILE_SURFACE_BIT: u32 = 1 << 2
+pub const PHYSICS_POINT_IN_WATER_BIT: u32 = 1 << 3
+pub const PHYSICS_POINT_ANTIGRAVING_BIT: u32 = 1 << 4
+
+pub const POWERED_GROUND_FRICTION_BIT: u32 = 1 << 0
+pub const POWERED_WATER_FRICTION_BIT: u32 = 1 << 1
+pub const POWERED_AIR_FRICTION_BIT: u32 = 1 << 2
+pub const POWERED_WATER_LIFT_BIT: u32 = 1 << 3
+pub const POWERED_AIR_LIFT_BIT: u32 = 1 << 4
+pub const POWERED_THRUST_BIT: u32 = 1 << 5
+pub const POWERED_ANTIGRAV_BIT: u32 = 1 << 6
+
+pub const PHYSICS_OBJECT_FLAG_ON_GROUND: u32 = 1 << 1
+pub const PHYSICS_OBJECT_FLAG_ON_MEDIA: u32 = 1 << 2
+pub const PHYSICS_OBJECT_FLAG_PARTIALLY_UNDER_MEDIA: u32 = 1 << 3
+pub const PHYSICS_OBJECT_FLAG_WHOLLY_UNDER_MEDIA: u32 = 1 << 4
+pub const PHYSICS_OBJECT_FLAG_AT_REST: u32 = 1 << 5
+
+@repr(C) @derive(Copy)
+pub struct PoweredMassPointDefinition {
+    name: [u8; 32],
+    flags: u32,
+    antigrav_strength: f32,
+    antigrav_offset: f32,
+    antigrav_height: f32,
+    antigrav_damp_fraction: f32,
+    antigrav_normal_k1: f32,
+    antigrav_normal_k0: f32,
+    unused: [f32; 17],
+}
+
+@repr(C) @derive(Copy)
+pub struct PoweredMassPointDatum {
+    ground_friction_velocity: f32,
+    water_friction_velocity: f32,
+    air_friction_velocity: f32,
+    water_lift_ratio: f32,
+    air_lift_ratio: f32,
+    thrust_fraction: f32,
+    antigrav_fraction: f32,
+    rotation_v: CameraVector3,
+    rotation_w: f32,
+    rotation_matrix: CameraMatrix4x3,
+}
+
+@repr(C) @derive(Copy)
+pub struct MassPointDatum {
+    flags: u32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    left: CameraVector3,
+    up: CameraVector3,
+    location: PointPhysicsLocation,
+    radius: CameraVector3,
+    velocity: CameraVector3,
+    velocity_relative_to_ground: CameraVector3,
+    ground_plane_n: CameraVector3,
+    ground_plane_d: f32,
+    ground_material_type: i16,
+    pad0: i16,
+    ground_depth: f32,
+    water_material_type: i16,
+    pad1: i16,
+    water_depth: f32,
+    normal_force_magnitude: f32,
+    normal_force: CameraVector3,
+    ground_friction: FrictionDatum,
+    water_pressure_magnitude: f32,
+    water_pressure: CameraVector3,
+    water_friction: FrictionDatum,
+    air_friction: FrictionDatum,
+    powered_force: CameraVector3,
+    force: CameraVector3,
+    torque: CameraVector3,
+}
+
+@derive(Copy)
+pub struct PhysicsMaterialScales {
+    friction_scale: f32,
+    normal_k1_scale: f32,
+    normal_k0_scale: f32,
+    depth_scale: f32,
+    damp_fraction_scale: f32,
+}
+
+pub struct PhysicsEnvironment {
+    material_scales: Vec<PhysicsMaterialScales>,
+    has_water_plane: bool,
+    water_plane_n: CameraVector3,
+    water_plane_d: f32,
+}
+
+pub struct PhysicsModel {
+    definition: PhysicsDefinition,
+    inertial_matrices: Vec<RealMatrix3x3>,
+    powered_mass_points: Vec<PoweredMassPointDefinition>,
+    mass_points: Vec<MassPointDefinition>,
+}
+
+@repr(C) @derive(Copy)
+pub struct PhysicsInstance {
+    object_index: i32,
+    valid: bool,
+    pad0: u8,
+    pad1: u16,
+    world_matrix: CameraMatrix4x3,
+    body_position: CameraPoint3,
+    translational_velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+}
+
+pub struct PhysicsBody {
+    object_index: i32,
+    object_type: i16,
+    pad: i16,
+    flags: u32,
+    position: CameraPoint3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    translational_velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+    collision_force: CameraVector3,
+    collision_torque: CameraVector3,
+    stuck_mass_point_flags: u32,
+    powered_mass_points: Vec<PoweredMassPointDatum>,
+    mass_points: Vec<MassPointDatum>,
+}
+
+pub fn powered_mass_point_definition_empty()
+    -> PoweredMassPointDefinition {
+    PoweredMassPointDefinition {
+        name: [0; 32], flags: 0, antigrav_strength: 0.0,
+        antigrav_offset: 0.0, antigrav_height: 0.0,
+        antigrav_damp_fraction: 0.0, antigrav_normal_k1: 0.0,
+        antigrav_normal_k0: 0.0, unused: [0.0; 17],
+    }
+}
+
+pub fn powered_mass_point_datum_empty() -> PoweredMassPointDatum {
+    PoweredMassPointDatum {
+        ground_friction_velocity: 0.0, water_friction_velocity: 0.0,
+        air_friction_velocity: 0.0, water_lift_ratio: 0.0,
+        air_lift_ratio: 0.0, thrust_fraction: 0.0, antigrav_fraction: 0.0,
+        rotation_v: cam_zero_vector(), rotation_w: 1.0,
+        rotation_matrix: cam_matrix4x3_rotation_from_vectors(
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+    }
+}
+
+pub fn mass_point_datum_empty() -> MassPointDatum {
+    MassPointDatum {
+        flags: 0, position: cam_zero_point(), forward: cam_zero_vector(),
+        left: cam_zero_vector(), up: cam_zero_vector(),
+        location: point_physics_location_empty(),
+        radius: cam_zero_vector(), velocity: cam_zero_vector(),
+        velocity_relative_to_ground: cam_zero_vector(),
+        ground_plane_n: cam_vector3(0.0, 0.0, 1.0),
+        ground_plane_d: -256.0, ground_material_type: -1, pad0: 0,
+        ground_depth: 0.0, water_material_type: -1, pad1: 0,
+        water_depth: 0.0, normal_force_magnitude: 0.0,
+        normal_force: cam_zero_vector(), ground_friction: friction_datum_empty(),
+        water_pressure_magnitude: 0.0, water_pressure: cam_zero_vector(),
+        water_friction: friction_datum_empty(), air_friction: friction_datum_empty(),
+        powered_force: cam_zero_vector(), force: cam_zero_vector(),
+        torque: cam_zero_vector(),
+    }
+}
+
+pub fn physics_material_scales_empty() -> PhysicsMaterialScales {
+    PhysicsMaterialScales { friction_scale: 0.0, normal_k1_scale: 0.0,
+        normal_k0_scale: 0.0, depth_scale: 0.0, damp_fraction_scale: 0.0 }
+}
+
+pub fn physics_environment_empty() -> PhysicsEnvironment {
+    PhysicsEnvironment {
+        material_scales: Vec.new<PhysicsMaterialScales>(),
+        has_water_plane: false, water_plane_n: cam_vector3(0.0, 0.0, 1.0),
+        water_plane_d: 0.0,
+    }
+}
+
+pub fn physics_model_empty() -> PhysicsModel {
+    PhysicsModel {
+        definition: PhysicsDefinition {
+            radius: 0.0, moment: 1.0, mass: 1.0,
+            center_of_mass: cam_zero_point(), density: 0.0,
+            gravity_scale: 1.0, ground_friction: 0.0, ground_depth: 0.0,
+            ground_damp_fraction: 0.0, ground_normal_k1: 0.0,
+            ground_normal_k0: 0.0, ground_unused: 0.0,
+            water_friction: 0.0, water_depth: 0.0, water_density: 0.0,
+            water_unused: 0.0, air_friction: 0.0, air_unused: 0.0,
+            xx_moment: 1.0, yy_moment: 1.0, zz_moment: 1.0,
+            inertial_matrix_count: 0, powered_mass_points_count: 0,
+            mass_points_count: 0,
+        },
+        inertial_matrices: Vec.new<RealMatrix3x3>(),
+        powered_mass_points: Vec.new<PoweredMassPointDefinition>(),
+        mass_points: Vec.new<MassPointDefinition>(),
+    }
+}
+
+pub fn physics_instance_empty() -> PhysicsInstance {
+    PhysicsInstance {
+        object_index: -1, valid: false, pad0: 0, pad1: 0,
+        world_matrix: cam_matrix4x3_rotation_from_vectors(
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+        body_position: cam_zero_point(), translational_velocity: cam_zero_vector(),
+        angular_velocity: cam_zero_vector(),
+    }
+}
+
+pub fn physics_body_empty() -> PhysicsBody {
+    PhysicsBody {
+        object_index: -1, object_type: -1, pad: 0, flags: 0,
+        position: cam_zero_point(),
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+        translational_velocity: cam_zero_vector(),
+        angular_velocity: cam_zero_vector(),
+        collision_force: cam_zero_vector(), collision_torque: cam_zero_vector(),
+        stuck_mass_point_flags: 0,
+        powered_mass_points: Vec.new<PoweredMassPointDatum>(),
+        mass_points: Vec.new<MassPointDatum>(),
+    }
+}
+
+pub fn physics_body_for_model(object_index: i32, object_type: i16,
+    position: CameraPoint3, forward: CameraVector3, up: CameraVector3,
+    model: PhysicsModel) -> PhysicsBody {
+    let body = physics_body_empty()
+    body.object_index = object_index
+    body.object_type = object_type
+    body.position = position
+    body.forward = forward
+    body.up = up
+    let mass_count = physics_mass_point_count(model.definition.mass_points_count)
+    let mut_i: i32 = 0
+    while mut_i < mass_count.to_i32() {
+        body.mass_points.push(mass_point_datum_empty())
+        mut_i += 1
+    }
+    let powered_count = physics_powered_mass_point_count(
+        model.definition.powered_mass_points_count)
+    mut_i = 0
+    while mut_i < powered_count.to_i32() {
+        body.powered_mass_points.push(powered_mass_point_datum_empty())
+        mut_i += 1
+    }
+    body
+}
+
+pub fn physics_instance_new_model(object_index: i32, has_physics: bool,
+    position: CameraPoint3, forward: CameraVector3, up: CameraVector3,
+    model: PhysicsModel) -> PhysicsInstance {
+    let instance = physics_instance_empty()
+    if !has_physics { return instance }
+    instance.object_index = object_index
+    instance.valid = true
+    instance.body_position = position
+    instance.world_matrix = physics_instance_world_matrix(forward, up,
+        position, model.definition.center_of_mass)
+    instance
+}
+
+fn physics_set_flag(value: u32, bit: u32, enabled: bool) -> u32 {
+    if enabled { value | (1u32 << bit) }
+    else { value & (0xffffffffu32 ^ (1u32 << bit)) }
+}
+
+fn physics_real_vec(vector: CameraVector3) -> RealVector3D {
+    RealVector3D { i: vector.i, j: vector.j, k: vector.k }
+}
+
+fn physics_cam_vec(vector: RealVector3D) -> CameraVector3 {
+    CameraVector3 { i: vector.i, j: vector.j, k: vector.k }
+}
+
+fn physics_real_mat3_to_cam(vector: RealVector3D) -> CameraVector3 {
+    physics_cam_vec(vector)
+}
+
+fn physics_mass_point_definition_count(model: PhysicsModel) -> i16 {
+    let count = physics_mass_point_count(model.definition.mass_points_count)
+    if count.to_i32() > model.mass_points.len().to_i32() {
+        model.mass_points.len().to_i16()
+    } else { count }
+}
+
+fn physics_powered_definition_count(model: PhysicsModel) -> i16 {
+    let count = physics_powered_mass_point_count(
+        model.definition.powered_mass_points_count)
+    if count.to_i32() > model.powered_mass_points.len().to_i32() {
+        model.powered_mass_points.len().to_i16()
+    } else { count }
+}
+
+fn physics_feature_material_type(world: CollisionWorld, object_index: i32,
+    material_index: i16) -> i16 {
+    if material_index == -1 { return -1 }
+    if object_index != -1 {
+        let i: u64 = 0
+        while i < world.objects.len() {
+            let object = world.objects[i]
+            if object.object_index == object_index {
+                if object.model_index >= 0 &&
+                    object.model_index.to_u64() < world.models.len() {
+                    let model = world.models[object.model_index.to_u64()]
+                    return collision_model_get_material_type(
+                        model.material_types.view_of(), material_index).to_i16()
+                }
+                return -1
+            }
+            i += 1
+        }
+    } else if material_index >= 0 &&
+        material_index.to_u64() < world.structure_material_types.len() {
+        return world.structure_material_types[material_index.to_u64()]
+    }
+    -1
+}
+
+fn physics_compute_ground_plane(instance: PhysicsInstance,
+    model: PhysicsModel, world: CollisionWorld, definition: MassPointDefinition,
+    mut mass_point: [MassPointDatum; 1]) {
+    mass_point[0].ground_plane_n = cam_vector3(0.0, 0.0, 1.0)
+    mass_point[0].ground_plane_d = -256.0
+    mass_point[0].ground_material_type = -1
+    let plane_distance = mass_point[0].position.z -
+        mass_point[0].ground_plane_d
+    mass_point[0].ground_depth = definition.radius - plane_distance
+    let features = collision_feature_list_empty()
+    let has = collision_get_features_in_sphere_world(world,
+        COLLISION_TEST_FOR_BIPEDS_DEAD_FLAGS, mass_point[0].position,
+        definition.radius, 0.0, definition.radius, instance.object_index,
+        mut features)
+    if has {
+        let hit = collision_features_test_point(features,
+            mass_point[0].position)
+        if hit.0 {
+            let collision = hit.1
+            mass_point[0].ground_plane_n = collision.plane_n
+            mass_point[0].ground_plane_d = collision.plane_d
+            mass_point[0].ground_depth = collision.t
+            mass_point[0].ground_material_type =
+                physics_feature_material_type(world, collision.object_index,
+                    collision.material_index)
+            let mut_volatile = (collision.flags & COLLISION_SURFACE_BREAKABLE) != 0
+            if collision.object_index != -1 {
+                let i: u64 = 0
+                while i < world.objects.len() {
+                    let obj = world.objects[i]
+                    if obj.object_index == collision.object_index {
+                        mut_volatile = mut_volatile ||
+                            obj.object_type != COLLISION_OBJECT_TYPE_SCENERY
+                        break
+                    }
+                    i += 1
+                }
+            }
+            mass_point[0].flags = physics_set_flag(mass_point[0].flags,
+                2, mut_volatile)
+        }
+    }
+    let _ = model
+}
+
+fn physics_water_depth(env: PhysicsEnvironment, point: CameraPoint3) -> f32 {
+    if !env.has_water_plane { return 0.0 }
+    let distance = env.water_plane_n.i * point.x +
+        env.water_plane_n.j * point.y + env.water_plane_n.k * point.z -
+        env.water_plane_d
+    if distance < 0.0 { -distance } else { 0.0 }
+}
+
+fn physics_compute_mass_points(instance: PhysicsInstance, model: PhysicsModel,
+    powered_mass_points: [PoweredMassPointDatum],
+    mut mass_points: [MassPointDatum], world: CollisionWorld,
+    env: PhysicsEnvironment, old_mode: bool) -> (CameraVector3, CameraVector3) {
+    let definition = model.definition
+    let gravity = definition.gravity_scale * PHYSICS_GLOBAL_GRAVITY
+    let mut_total_force = CameraVector3 { i: 0.0, j: 0.0,
+        k: -definition.mass * gravity }
+    let mut_total_torque = cam_zero_vector()
+    let mass_count = physics_mass_point_definition_count(model).to_i32()
+    let powered_count = physics_powered_definition_count(model).to_i32()
+    let mut_i: i32 = 0
+    while mut_i < mass_count {
+        if mut_i.to_u64() < mass_points.len() &&
+            mut_i.to_u64() < model.mass_points.len() {
+            let mpd = model.mass_points[mut_i.to_u64()]
+            let mp = mass_point_datum_empty()
+            mp.flags = 0
+            mp.position = cam_matrix4x3_transform_point(instance.world_matrix,
+                mpd.position)
+            let powered_index = physics_powered_mass_point_index(
+                powered_count.to_i16(), mpd.powered_mass_point_index)
+            let has_powered = powered_index != -1 &&
+                powered_index.to_u64() < powered_mass_points.len() &&
+                powered_index.to_u64() < model.powered_mass_points.len()
+            let powered_def = if has_powered {
+                model.powered_mass_points[powered_index.to_u64()]
+            } else { powered_mass_point_definition_empty() }
+            let powered_datum = if has_powered {
+                powered_mass_points[powered_index.to_u64()]
+            } else { powered_mass_point_datum_empty() }
+            if has_powered {
+                let powered_world = cam_matrix4x3_multiply(instance.world_matrix,
+                    powered_datum.rotation_matrix)
+                mp.forward = cam_matrix4x3_transform_normal(powered_world,
+                    mpd.forward)
+                mp.up = cam_matrix4x3_transform_normal(powered_world, mpd.up)
+            } else {
+                mp.forward = cam_matrix4x3_transform_normal(instance.world_matrix,
+                    mpd.forward)
+                mp.up = cam_matrix4x3_transform_normal(instance.world_matrix,
+                    mpd.up)
+            }
+            let leaf = collision_world_bsp_point_leaf(world.structure, mp.position)
+            mp.location = PointPhysicsLocation {
+                leaf_index: leaf,
+                cluster_index: collision_cluster_from_leaf(world, leaf).to_i16(),
+                bonus: 65535,
+            }
+            mp.radius = cam_vector_from_points3d(instance.body_position,
+                mp.position)
+            mp.velocity = cam_vec_add(instance.translational_velocity,
+                cam_vec_cross(instance.angular_velocity, mp.radius))
+            let mp_arr: [MassPointDatum; 1] = [mp]
+            physics_compute_ground_plane(instance, model, world, mpd,
+                mut mp_arr)
+            let mut_mp = mp_arr[0]
+            mut_mp.water_depth = physics_water_depth(env, mut_mp.position)
+            mut_mp.ground_material_type = mut_mp.ground_material_type
+            let apply_ground = mut_mp.ground_depth > 0.0 &&
+                (!old_mode || definition.ground_depth > 0.0)
+            if apply_ground {
+                let mut_ground_friction = definition.ground_friction
+                let mut_k1 = definition.ground_normal_k1
+                let mut_k0 = definition.ground_normal_k0
+                let mut_ground_depth = definition.ground_depth
+                let mut_damp = definition.ground_damp_fraction
+                if !old_mode && mut_mp.ground_material_type >= 0 &&
+                    mut_mp.ground_material_type.to_u64() < env.material_scales.len() {
+                    let scales = env.material_scales[
+                        mut_mp.ground_material_type.to_u64()]
+                    if scales.friction_scale > 0.0 && definition.mass <= 7500.0 {
+                        mut_ground_friction *= scales.friction_scale
+                    }
+                    if scales.normal_k1_scale > 0.0 { mut_k1 *= scales.normal_k1_scale }
+                    if scales.normal_k0_scale > 0.0 { mut_k0 *= scales.normal_k0_scale }
+                    if scales.depth_scale > 0.0 { mut_ground_depth *= scales.depth_scale }
+                    if scales.damp_fraction_scale > 0.0 {
+                        mut_damp *= scales.damp_fraction_scale
+                    }
+                }
+                let normal_velocity = cam_vec_dot(mut_mp.velocity,
+                    mut_mp.ground_plane_n)
+                mut_mp.normal_force_magnitude = definition.mass *
+                    (PHYSICS_GLOBAL_GRAVITY / mut_ground_depth *
+                        mut_mp.ground_depth - normal_velocity * mut_damp)
+                mut_mp.normal_force = cam_vec_scale(mut_mp.ground_plane_n,
+                    mut_mp.normal_force_magnitude)
+                mut_mp.velocity_relative_to_ground = cam_vec_add(mut_mp.velocity,
+                    cam_vec_scale(mut_mp.ground_plane_n, -normal_velocity))
+                let ground_scale = -mpd.mass * mut_ground_friction
+                mut_mp.ground_friction = friction_datum_empty()
+                mut_mp.ground_friction.friction = cam_vec_scale(
+                    mut_mp.velocity_relative_to_ground, ground_scale)
+                if has_powered &&
+                    (powered_def.flags & POWERED_GROUND_FRICTION_BIT) != 0 &&
+                    powered_datum.ground_friction_velocity != 0.0 {
+                    let fraction = pin_fraction(mut_mp.ground_plane_n.k, mut_k0,
+                        mut_k1)
+                    let alignment = cam_pin(cam_vec_dot(mut_mp.up,
+                        mut_mp.ground_plane_n), 0.0, 1.0)
+                    let weight = alignment * alignment * fraction * fraction *
+                        ground_scale
+                    let powered_velocity = cam_vec_scale(mut_mp.forward,
+                        -powered_datum.ground_friction_velocity)
+                    let projected = cam_vec_add(powered_velocity,
+                        cam_vec_scale(mut_mp.ground_plane_n,
+                            -cam_vec_dot(powered_velocity,
+                                mut_mp.ground_plane_n)))
+                    mut_mp.velocity_relative_to_ground = cam_vec_add(
+                        mut_mp.velocity_relative_to_ground, projected)
+                    mut_mp.ground_friction.friction = cam_vec_add(
+                        mut_mp.ground_friction.friction,
+                        cam_vec_scale(projected, weight))
+                }
+                let mut_parallel = mpd.friction_parallel_scale
+                let mut_perp = mpd.friction_perpendicular_scale
+                if old_mode && mut_mp.ground_material_type ==
+                    GAME_GLOBALS_MATERIAL_ICE {
+                    mut_parallel *= 0.125
+                    mut_perp *= 0.125
+                }
+                mut_mp.ground_friction = physics_friction_evaluate(
+                    mpd.friction_type, mut_parallel, mut_perp,
+                    mut_mp.ground_friction.friction, mut_mp.forward, mut_mp.up)
+            }
+            if mut_mp.water_depth > 0.0 && definition.water_depth > 0.0 {
+                let depth_fraction = if mut_mp.water_depth < definition.water_depth {
+                    mut_mp.water_depth / definition.water_depth
+                } else { 1.0 }
+                let water_scale = -mpd.mass * definition.water_friction
+                if mpd.density > 0.0 && definition.water_depth > 0.0 {
+                    mut_mp.water_pressure_magnitude = mpd.mass / mpd.density *
+                        definition.water_density * depth_fraction * gravity
+                    mut_mp.water_pressure = cam_vector3(0.0, 0.0,
+                        mut_mp.water_pressure_magnitude)
+                }
+                if has_powered &&
+                    (powered_def.flags & POWERED_WATER_FRICTION_BIT) != 0 &&
+                    powered_datum.water_friction_velocity != 0.0 {
+                    let powered_velocity = cam_vec_add(mut_mp.velocity,
+                        cam_vec_scale(mut_mp.forward,
+                            -powered_datum.water_friction_velocity))
+                    mut_mp.water_friction.friction = cam_vec_scale(
+                        powered_velocity, water_scale)
+                } else {
+                    mut_mp.water_friction.friction = cam_vec_scale(
+                        mut_mp.velocity, water_scale)
+                }
+                mut_mp.water_friction = physics_friction_evaluate(
+                    mpd.friction_type, mpd.friction_parallel_scale,
+                    mpd.friction_perpendicular_scale,
+                    mut_mp.water_friction.friction, mut_mp.forward, mut_mp.up)
+                if has_powered &&
+                    (powered_def.flags & POWERED_WATER_LIFT_BIT) != 0 &&
+                    powered_datum.water_lift_ratio != 0.0 {
+                    let lift = std.f32.abs(cam_vec_dot(mut_mp.forward,
+                        mut_mp.velocity)) * powered_datum.water_lift_ratio *
+                        definition.mass * depth_fraction
+                    mut_mp.powered_force = cam_vec_add(mut_mp.powered_force,
+                        cam_vec_scale(mut_mp.up, lift))
+                }
+            }
+            let air_scale = -mpd.mass * definition.air_friction
+            if has_powered &&
+                (powered_def.flags & POWERED_AIR_FRICTION_BIT) != 0 &&
+                powered_datum.air_friction_velocity != 0.0 {
+                let powered_velocity = cam_vec_add(mut_mp.velocity,
+                    cam_vec_scale(mut_mp.forward,
+                        -powered_datum.air_friction_velocity))
+                mut_mp.air_friction.friction = cam_vec_scale(powered_velocity,
+                    air_scale)
+            } else {
+                mut_mp.air_friction.friction = cam_vec_scale(mut_mp.velocity,
+                    air_scale)
+            }
+            mut_mp.air_friction = physics_friction_evaluate(mpd.friction_type,
+                mpd.friction_parallel_scale, mpd.friction_perpendicular_scale,
+                mut_mp.air_friction.friction, mut_mp.forward, mut_mp.up)
+            if has_powered &&
+                (powered_def.flags & POWERED_AIR_LIFT_BIT) != 0 &&
+                powered_datum.air_lift_ratio != 0.0 {
+                let lift = std.f32.abs(cam_vec_dot(mut_mp.forward,
+                    mut_mp.velocity)) * definition.mass *
+                    powered_datum.air_lift_ratio
+                mut_mp.powered_force = cam_vec_add(mut_mp.powered_force,
+                    cam_vec_scale(mut_mp.up, lift))
+            }
+            mut_mp.flags = physics_set_flag(mut_mp.flags, 0,
+                cam_vec_magnitude_squared(mut_mp.velocity) < 0.0011111111)
+            mut_mp.flags = physics_set_flag(mut_mp.flags, 1,
+                mut_mp.ground_depth > 0.0)
+            mut_mp.flags = physics_set_flag(mut_mp.flags, 3,
+                mut_mp.water_depth > 0.0)
+            if has_powered {
+                if (powered_def.flags & POWERED_THRUST_BIT) != 0 {
+                    mut_mp.powered_force = cam_vec_add(mut_mp.powered_force,
+                        cam_vec_scale(mut_mp.forward,
+                            powered_datum.thrust_fraction * definition.mass))
+                }
+                if (powered_def.flags & POWERED_ANTIGRAV_BIT) != 0 {
+                    let probe_length = mpd.radius + powered_def.antigrav_height
+                    let probe_vector = cam_vec_scale(cam_vector3(0.0, 0.0, -1.0),
+                        probe_length)
+                    let collision: [CollisionResult; 1] = [
+                        collision_result_empty()]
+                    if collision_test_vector_world(world,
+                        COLLISION_TEST_FOR_BIPEDS_DEAD_FLAGS,
+                        mut_mp.position, probe_vector, instance.object_index,
+                        mut collision) {
+                        let coll = collision[0]
+                        let height = probe_length * coll.t - mpd.radius
+                        let alignment = pin_fraction(mut_mp.up.k,
+                            powered_def.antigrav_normal_k0,
+                            powered_def.antigrav_normal_k1)
+                        let ground_effect = if height > 0.0 {
+                            1.0 - height / powered_def.antigrav_height
+                        } else { 1.0 }
+                        let magnitude = (ground_effect * ground_effect *
+                            PHYSICS_GLOBAL_GRAVITY - cam_vec_dot(coll.plane_n,
+                                mut_mp.velocity) *
+                                powered_def.antigrav_damp_fraction) *
+                            powered_datum.antigrav_fraction *
+                            powered_def.antigrav_strength * definition.mass *
+                            alignment
+                        mut_mp.powered_force = cam_vec_add(mut_mp.powered_force,
+                            cam_vec_scale(coll.plane_n, magnitude))
+                        mut_mp.flags = physics_set_flag(mut_mp.flags, 4, true)
+                    }
+                }
+            }
+            mut_mp.force = cam_vec_add(mut_mp.normal_force,
+                mut_mp.ground_friction.friction)
+            mut_mp.force = cam_vec_add(mut_mp.force, mut_mp.water_pressure)
+            mut_mp.force = cam_vec_add(mut_mp.force,
+                mut_mp.water_friction.friction)
+            mut_mp.force = cam_vec_add(mut_mp.force,
+                mut_mp.air_friction.friction)
+            mut_mp.force = cam_vec_add(mut_mp.force, mut_mp.powered_force)
+            mut_mp.torque = cam_vec_cross(mut_mp.radius, mut_mp.force)
+            mass_points[mut_i.to_u64()] = mut_mp
+            mut_total_force = cam_vec_add(mut_total_force, mut_mp.force)
+            mut_total_torque = cam_vec_add(mut_total_torque, mut_mp.torque)
+        }
+        mut_i += 1
+    }
+    (mut_total_force, mut_total_torque)
+}
+
+pub fn physics_compute_new(instance: PhysicsInstance, model: PhysicsModel,
+    powered_mass_points: [PoweredMassPointDatum],
+    mut mass_points: [MassPointDatum], world: CollisionWorld,
+    env: PhysicsEnvironment) -> (CameraVector3, CameraVector3) {
+    physics_compute_mass_points(instance, model, powered_mass_points,
+        mut mass_points, world, env, false)
+}
+
+fn physics_rotate_powered_mass_points(
+    mut powered_mass_points: [PoweredMassPointDatum], count: i32) {
+    let i: i32 = 0
+    while i < count && i.to_u64() < powered_mass_points.len() {
+        let datum = powered_mass_points[i.to_u64()]
+        let quaternion = CameraQuaternion {
+            v: datum.rotation_v, w: datum.rotation_w,
+        }
+        let real_q = RealQuaternion {
+            v: RealVector3D { i: quaternion.v.i, j: quaternion.v.j,
+                k: quaternion.v.k }, w: quaternion.w }
+        let rot = matrix4x3_rotation_from_quaternion(real_q)
+        let transposed = matrix4x3_transpose(rot)
+        let mut_matrix = cam_matrix4x3_rotation_from_vectors(
+            cam_vector3(transposed.forward.i, transposed.forward.j,
+                transposed.forward.k),
+            cam_vector3(transposed.up.i, transposed.up.j, transposed.up.k))
+        mut_matrix.left = cam_vector3(transposed.left.i, transposed.left.j,
+            transposed.left.k)
+        datum.rotation_matrix = mut_matrix
+        powered_mass_points[i.to_u64()] = datum
+        i += 1
+    }
+}
+
+pub fn physics_update_new(instance: PhysicsInstance, model: PhysicsModel,
+    powered_mass_points: [PoweredMassPointDatum],
+    mass_points: [MassPointDatum], total_force: CameraVector3,
+    total_torque: CameraVector3, mut body: [PhysicsBody; 1],
+    world: CollisionWorld) {
+    let definition = model.definition
+    let mass_count = physics_mass_point_definition_count(model).to_i32()
+    let linear_acceleration = if definition.mass > 0.0 {
+        cam_vec_scale(total_force, 1.0 / definition.mass)
+    } else { cam_zero_vector() }
+    let mut_linear_velocity = cam_vec_add(body[0].translational_velocity,
+        linear_acceleration)
+    let mut_position = cam_vec_add_point(body[0].position, mut_linear_velocity)
+    let mut_angular_acceleration = cam_zero_vector()
+    if model.inertial_matrices.len() >= 2 {
+        let frame = matrix3x3_from_forward_and_up(
+            physics_real_vec(body[0].forward), physics_real_vec(body[0].up))
+        let world_inverse = matrix3x3_multiply(frame,
+            model.inertial_matrices[1])
+        let world_inverse = matrix3x3_multiply(world_inverse,
+            matrix3x3_transpose(frame))
+        mut_angular_acceleration = physics_cam_vec(
+            matrix3x3_transform_vector(world_inverse,
+                physics_real_vec(total_torque)))
+    }
+    let mut_angular_velocity = cam_vec_add(body[0].angular_velocity,
+        mut_angular_acceleration)
+    let rotated = physics_rotate_vectors3d_by_angular_velocity(body[0].forward,
+        body[0].up, mut_angular_velocity)
+    let mut_forward = rotated.0
+    let mut_up = rotated.1
+    body[0].translational_velocity = mut_linear_velocity
+    body[0].angular_velocity = mut_angular_velocity
+    let mut_stuck_flags: u32 = 0
+    let mut_passes: i32 = 0
+    while mut_passes < 4 {
+        let mut_found = false
+        let mut_worst_delta = cam_zero_vector()
+        let mut_worst_collision = collision_result_empty()
+        let world_matrix = physics_instance_world_matrix(mut_forward, mut_up,
+            mut_position, definition.center_of_mass)
+        let mut_mp_index: i32 = 0
+        while mut_mp_index < mass_count &&
+            mut_mp_index.to_u64() < model.mass_points.len() &&
+            mut_mp_index.to_u64() < mass_points.len() {
+            let mpd = model.mass_points[mut_mp_index.to_u64()]
+            let swept = cam_matrix4x3_transform_point(world_matrix, mpd.position)
+            let delta = cam_vector_from_points3d(
+                mass_points[mut_mp_index.to_u64()].position, swept)
+            let collision: [CollisionResult; 1] = [collision_result_empty()]
+            if collision_test_vector_world(world,
+                COLLISION_TEST_FOR_VEHICLES_FLAGS |
+                    COLLISION_TEST_FRONT_FACING_SURFACES,
+                mass_points[mut_mp_index.to_u64()].position, delta,
+                body[0].object_index, mut collision) {
+                mut_stuck_flags = mut_stuck_flags |
+                    (1u32 << mut_mp_index.to_u32())
+                if !mut_found || mut_worst_collision.t > collision[0].t {
+                    mut_found = true
+                    mut_worst_delta = delta
+                    mut_worst_collision = collision[0]
+                }
+            }
+            mut_mp_index += 1
+        }
+        if !mut_found {
+            body[0].position = mut_position
+            body[0].forward = mut_forward
+            body[0].up = mut_up
+            break
+        }
+        let normal_dot_delta = cam_vec_dot(mut_worst_delta,
+            mut_worst_collision.plane_n)
+        let epsilon = if normal_dot_delta != 0.0 {
+            0.0078125 / std.f32.abs(normal_dot_delta)
+        } else { 0.03125 }
+        let t = if mut_worst_collision.t - epsilon > 0.0 {
+            mut_worst_collision.t - epsilon
+        } else { 0.0 }
+        let normal_dot_velocity = cam_vec_dot(mut_worst_collision.plane_n,
+            mut_linear_velocity)
+        if normal_dot_velocity < 0.0 {
+            mut_linear_velocity = cam_vec_add(mut_linear_velocity,
+                cam_vec_scale(mut_worst_collision.plane_n,
+                    (t - 1.0) * normal_dot_velocity))
+            body[0].translational_velocity = mut_linear_velocity
+            mut_position = cam_vec_add_point(body[0].position,
+                mut_linear_velocity)
+        }
+        mut_angular_velocity = cam_vec_scale(mut_angular_velocity, t)
+        body[0].angular_velocity = mut_angular_velocity
+        let rotated2 = physics_rotate_vectors3d_by_angular_velocity(
+            body[0].forward, body[0].up, mut_angular_velocity)
+        mut_forward = rotated2.0
+        mut_up = rotated2.1
+        mut_passes += 1
+    }
+    body[0].stuck_mass_point_flags = mut_stuck_flags
+    let mut_at_rest: i32 = 0
+    let mut_on_ground: i32 = 0
+    let mut_volatile: i32 = 0
+    let mut_in_water: i32 = 0
+    let mut_count: i32 = 0
+    while mut_count < mass_count &&
+        mut_count.to_u64() < mass_points.len() {
+        let mp = mass_points[mut_count.to_u64()]
+        if (mp.flags & PHYSICS_POINT_AT_REST_BIT) != 0 { mut_at_rest += 1 }
+        if (mp.flags & PHYSICS_POINT_ON_GROUND_BIT) != 0 { mut_on_ground += 1 }
+        if (mp.flags & PHYSICS_POINT_ON_VOLATILE_SURFACE_BIT) != 0 {
+            mut_volatile += 1
+        }
+        if (mp.flags & PHYSICS_POINT_IN_WATER_BIT) != 0 { mut_in_water += 1 }
+        mut_count += 1
+    }
+    let at_rest = mut_at_rest == mass_count && mut_on_ground >= 3 &&
+        mut_volatile == 0 &&
+        cam_vec_magnitude_squared(mut_linear_velocity) <= 0.0011111111 &&
+        cam_vec_magnitude_squared(mut_angular_velocity) <= 0.0027415568 &&
+        cam_vec_magnitude_squared(linear_acceleration) <= 0.00000030864197 &&
+        cam_vec_magnitude_squared(mut_angular_acceleration) <= 0.0000030461742
+    body[0].flags = physics_set_flag(body[0].flags, 5, at_rest)
+    body[0].flags = physics_set_flag(body[0].flags, 1, mut_on_ground > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 2, mut_in_water > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 3, mut_in_water > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 4,
+        mut_in_water == mass_count)
+    let _ = instance
+    let _ = powered_mass_points
+}
+
+fn cam_vec_add_point(point: CameraPoint3, vector: CameraVector3) -> CameraPoint3 {
+    CameraPoint3 { x: point.x + vector.i, y: point.y + vector.j,
+        z: point.z + vector.k }
+}
+
+pub fn physics_update_old(instance: PhysicsInstance, model: PhysicsModel,
+    powered_mass_points: [PoweredMassPointDatum],
+    mut mass_points: [MassPointDatum], magic_force: CameraVector3,
+    has_magic_force: bool, magic_torque: CameraVector3,
+    has_magic_torque: bool, mut body: [PhysicsBody; 1],
+    world: CollisionWorld, env: PhysicsEnvironment) {
+    let computed = physics_compute_mass_points(instance, model,
+        powered_mass_points, mut mass_points, world, env, true)
+    let total_force = computed.0
+    let total_torque = computed.1
+    if has_magic_force { total_force = cam_vec_add(total_force, magic_force) }
+    if has_magic_torque { total_torque = magic_torque }
+    let definition = model.definition
+    let mass_count = physics_mass_point_definition_count(model).to_i32()
+    let translational_acceleration = cam_zero_vector()
+    if definition.mass != 0.0 {
+        translational_acceleration = cam_vec_scale(total_force,
+            1.0 / definition.mass)
+    }
+    let angular_acceleration = cam_zero_vector()
+    let normalized_axis = cam_vec_normalize(total_torque)
+    if normalized_axis.1 != 0.0 {
+        let torque_axis = normalized_axis.0
+        let moment: f32 = 0.0
+        let mut_i: i32 = 0
+        while mut_i < mass_count &&
+            mut_i.to_u64() < mass_points.len() &&
+            mut_i.to_u64() < model.mass_points.len() {
+            let mpd = model.mass_points[mut_i.to_u64()]
+            let mp = mass_points[mut_i.to_u64()]
+            let projection = -cam_vec_dot(mp.radius, torque_axis)
+            let perp_radius = cam_vec_add(mp.radius,
+                cam_vec_scale(torque_axis, projection))
+            moment += (cam_vec_magnitude_squared(perp_radius) +
+                mpd.radius * mpd.radius * 0.4) * mpd.mass * definition.moment
+            mut_i += 1
+        }
+        if moment != 0.0 {
+            angular_acceleration = cam_vec_scale(total_torque, 1.0 / moment)
+        }
+    }
+    body[0].translational_velocity = cam_vec_add(
+        body[0].translational_velocity, translational_acceleration)
+    body[0].angular_velocity = cam_vec_add(body[0].angular_velocity,
+        angular_acceleration)
+    body[0].position = cam_vec_add_point(body[0].position,
+        body[0].translational_velocity)
+    let rotated = physics_rotate_vectors3d_by_angular_velocity(
+        body[0].forward, body[0].up, body[0].angular_velocity)
+    body[0].forward = rotated.0
+    body[0].up = rotated.1
+    let mut_rest: i32 = 0
+    let mut_ground: i32 = 0
+    let mut_volatile: i32 = 0
+    let mut_water: i32 = 0
+    let mut_i: i32 = 0
+    while mut_i < mass_count && mut_i.to_u64() < mass_points.len() {
+        let mp = mass_points[mut_i.to_u64()]
+        if (mp.flags & PHYSICS_POINT_AT_REST_BIT) != 0 { mut_rest += 1 }
+        if (mp.flags & PHYSICS_POINT_ON_GROUND_BIT) != 0 { mut_ground += 1 }
+        if (mp.flags & PHYSICS_POINT_ON_VOLATILE_SURFACE_BIT) != 0 {
+            mut_volatile += 1
+        }
+        if (mp.flags & PHYSICS_POINT_IN_WATER_BIT) != 0 { mut_water += 1 }
+        mut_i += 1
+    }
+    let at_rest = mut_rest == mass_count && mut_ground >= 3 &&
+        mut_volatile == 0 &&
+        cam_vec_magnitude_squared(body[0].translational_velocity) <= 0.0011111111 &&
+        cam_vec_magnitude_squared(body[0].angular_velocity) <= 0.0027415568 &&
+        cam_vec_magnitude_squared(translational_acceleration) <= 0.00000030864197 &&
+        cam_vec_magnitude_squared(angular_acceleration) <= 0.0000030461742
+    body[0].flags = physics_set_flag(body[0].flags, 5, at_rest)
+    body[0].flags = physics_set_flag(body[0].flags, 1, mut_ground > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 2, mut_water > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 3, mut_water > 0)
+    body[0].flags = physics_set_flag(body[0].flags, 4, mut_water == mass_count)
+}
+
+pub fn physics_update_body(mut body: [PhysicsBody; 1], model: PhysicsModel,
+    world: CollisionWorld, env: PhysicsEnvironment,
+    magic_force: CameraVector3, has_magic_force: bool,
+    magic_torque: CameraVector3, has_magic_torque: bool) -> bool {
+    let powered = Vec.new<PoweredMassPointDatum>()
+    let p: u64 = 0
+    while p < body[0].powered_mass_points.len() {
+        powered.push(body[0].powered_mass_points[p])
+        p += 1
+    }
+    let powered_count = physics_powered_definition_count(model).to_i32()
+    physics_rotate_powered_mass_points(mut powered.view_of_mut(), powered_count)
+    let mass_points = Vec.new<MassPointDatum>()
+    let m: u64 = 0
+    while m < body[0].mass_points.len() {
+        mass_points.push(body[0].mass_points[m])
+        m += 1
+    }
+    let mass_count = physics_mass_point_definition_count(model).to_i32()
+    while mass_points.len().to_i32() < mass_count {
+        mass_points.push(mass_point_datum_empty())
+    }
+    let has_physics = model.definition.mass > 0.0 ||
+        model.mass_points.len() != 0
+    if !has_physics { return false }
+    let instance = physics_instance_new_model(body[0].object_index, true,
+        body[0].position, body[0].forward, body[0].up, model)
+    if model.definition.radius > 0.0 {
+        physics_update_old(instance, model, powered.view_of(),
+            mut mass_points.view_of_mut(), magic_force, has_magic_force,
+            magic_torque, has_magic_torque, mut body, world, env)
+    } else {
+        let computed = physics_compute_new(instance, model, powered.view_of(),
+            mut mass_points.view_of_mut(), world, env)
+        let total_force = cam_vec_add(computed.0,
+            body[0].collision_force)
+        let total_torque = cam_vec_add(computed.1,
+            body[0].collision_torque)
+        body[0].collision_force = cam_zero_vector()
+        body[0].collision_torque = cam_zero_vector()
+        if has_magic_force {
+            total_force = cam_vec_add(total_force, magic_force)
+        }
+        if has_magic_torque {
+            total_torque = cam_vec_add(total_torque, magic_torque)
+        }
+        physics_update_new(instance, model, powered.view_of(),
+            mass_points.view_of(), total_force, total_torque, mut body, world)
+    }
+    body[0].powered_mass_points = powered
+    body[0].mass_points = mass_points
+    true
+}
+
+pub fn physics_update_with_forces(mut body: [PhysicsBody; 1],
+    model: PhysicsModel, world: CollisionWorld, env: PhysicsEnvironment,
+    passive_mass_points: u32, touching_mass_points: u32, hull_friction: f32,
+    force: CameraVector3, has_force: bool, torque: CameraVector3,
+    has_torque: bool) {
+    let mass_points = Vec.new<MassPointDatum>()
+    let i: u64 = 0
+    while i < body[0].mass_points.len() {
+        mass_points.push(body[0].mass_points[i])
+        i += 1
+    }
+    let count = physics_mass_point_definition_count(model).to_i32()
+    while mass_points.len() < count.to_u64() {
+        mass_points.push(mass_point_datum_empty())
+    }
+    let instance = physics_instance_new_model(body[0].object_index, true,
+        body[0].position, body[0].forward, body[0].up, model)
+    let computed = physics_compute_new(instance, model, [],
+        mut mass_points.view_of_mut(), world, env)
+    let total_force = computed.0
+    let total_torque = computed.1
+    let index: i32 = 0
+    while index < count && index < 32 &&
+        index.to_u64() < mass_points.len() {
+        let mp = mass_points[index.to_u64()]
+        let bit = 1u32 << index.to_u32()
+        if (passive_mass_points & bit) != 0 {
+            let limit = hull_friction * cam_vec_magnitude(mp.normal_force)
+            let friction = cam_vec_magnitude(
+                mp.ground_friction.friction)
+            if hull_friction > 0.0 {
+                total_force = cam_vec_sub(total_force,
+                    mp.air_friction.friction)
+                total_torque = cam_vec_sub(total_torque,
+                    cam_vec_cross(mp.radius, mp.air_friction.friction))
+            }
+            if hull_friction > 0.0 && friction > limit && friction > 0.0 {
+                let change = cam_vec_scale(mp.ground_friction.friction,
+                    limit / friction - 1.0)
+                mass_points[index.to_u64()].ground_friction.friction =
+                    cam_vec_add(mp.ground_friction.friction, change)
+                mass_points[index.to_u64()].force =
+                    cam_vec_add(mp.force, change)
+                mass_points[index.to_u64()].torque =
+                    cam_vec_add(mp.torque, cam_vec_cross(mp.radius, change))
+                total_force = cam_vec_add(total_force, change)
+                total_torque = cam_vec_add(total_torque,
+                    cam_vec_cross(mp.radius, change))
+            }
+        } else {
+            total_force = cam_vec_sub(total_force, mp.force)
+            total_torque = cam_vec_sub(total_torque, mp.torque)
+            let on_ground = (touching_mass_points & bit) != 0
+            mass_points[index.to_u64()].flags = physics_set_flag(
+                mass_points[index.to_u64()].flags, 1, on_ground)
+            mass_points[index.to_u64()].flags = physics_set_flag(
+                mass_points[index.to_u64()].flags, 2, false)
+            mass_points[index.to_u64()].flags = physics_set_flag(
+                mass_points[index.to_u64()].flags, 3, false)
+        }
+        index += 1
+    }
+    total_force = cam_vec_add(total_force, body[0].collision_force)
+    total_torque = cam_vec_add(total_torque, body[0].collision_torque)
+    body[0].collision_force = cam_zero_vector()
+    body[0].collision_torque = cam_zero_vector()
+    if has_force { total_force = cam_vec_add(total_force, force) }
+    if has_torque { total_torque = cam_vec_add(total_torque, torque) }
+    physics_update_new(instance, model, [], mass_points.view_of(),
+        total_force, total_torque, mut body, world)
+    body[0].mass_points = mass_points
+}
+
+pub fn physics_hull_move(mut body: [PhysicsBody; 1], model: PhysicsModel,
+    world: CollisionWorld, to: CameraPoint3, to_forward: CameraVector3,
+    to_up: CameraVector3, mut velocity: [CameraVector3; 1],
+    mut angular_velocity: [CameraVector3; 1]) {
+    let position = to
+    let forward = to_forward
+    let up = to_up
+    let count = physics_mass_point_definition_count(model).to_i32()
+    let mut_passes: i32 = 0
+    while mut_passes < 4 {
+        let found = false
+        let worst_t: f32 = 2.0
+        let worst_delta = cam_zero_vector()
+        let worst_collision = collision_result_empty()
+        let dst_matrix = physics_instance_world_matrix(forward, up, position,
+            model.definition.center_of_mass)
+        let src_matrix = physics_instance_world_matrix(body[0].forward,
+            body[0].up, body[0].position, model.definition.center_of_mass)
+        let index: i32 = 0
+        while index < count && index.to_u64() < model.mass_points.len() {
+            let mpd = model.mass_points[index.to_u64()]
+            let from = cam_matrix4x3_transform_point(src_matrix, mpd.position)
+            let swept = cam_matrix4x3_transform_point(dst_matrix, mpd.position)
+            let delta = cam_vector_from_points3d(from, swept)
+            let collision: [CollisionResult; 1] = [collision_result_empty()]
+            let flags = COLLISION_TEST_FRONT_FACING_SURFACES |
+                COLLISION_TEST_OBJECTS | COLLISION_TEST_OBJECTS_SCENERY |
+                COLLISION_TEST_OBJECTS_MACHINES
+            if collision_test_vector_world(world, flags, from, delta,
+                body[0].object_index, mut collision) &&
+                collision[0].t < worst_t {
+                found = true
+                worst_t = collision[0].t
+                worst_delta = delta
+                worst_collision = collision[0]
+            }
+            index += 1
+        }
+        if !found { break }
+        let normal_dot_delta = cam_vec_dot(worst_delta,
+            worst_collision.plane_n)
+        let epsilon = if normal_dot_delta != 0.0 {
+            0.0078125 / std.f32.abs(normal_dot_delta)
+        } else { 0.03125 }
+        let t = if worst_t - epsilon > 0.0 { worst_t - epsilon } else { 0.0 }
+        let normal_dot_velocity = cam_vec_dot(worst_collision.plane_n,
+            velocity[0])
+        if normal_dot_velocity < 0.0 {
+            velocity[0] = cam_vec_add(velocity[0],
+                cam_vec_scale(worst_collision.plane_n,
+                    (t - 1.0) * normal_dot_velocity))
+        }
+        position = CameraPoint3 {
+            x: body[0].position.x + (position.x - body[0].position.x) * t,
+            y: body[0].position.y + (position.y - body[0].position.y) * t,
+            z: body[0].position.z + (position.z - body[0].position.z) * t,
+        }
+        angular_velocity[0] = cam_vec_scale(angular_velocity[0], t)
+        if t <= 0.0 {
+            forward = body[0].forward
+            up = body[0].up
+        }
+        mut_passes += 1
+    }
+    body[0].position = position
+    body[0].forward = forward
+    body[0].up = up
+}
+
 test "physics pin fraction and sphere queries" {
     assert pin_fraction(5.0, 0.0, 10.0) == 0.5
     assert pin_fraction(0.0, 10.0, 0.0) == 1.0
@@ -452,4 +1527,54 @@ test "physics instance world matrix and mass point features" {
     assert sphere.object_index == 7 && sphere.surface_index == -1
     assert sphere.breakable_surface_index == 255
     assert sphere.material_index == -1
+}
+
+test "physics mass point force integration and body update" {
+    let model = physics_model_empty()
+    let definition = model.definition
+    definition.radius = 0.0
+    definition.moment = 1.0
+    definition.mass = 2.0
+    definition.gravity_scale = 1.0
+    definition.air_friction = 0.0
+    definition.ground_depth = 0.0
+    definition.ground_friction = 0.0
+    definition.ground_damp_fraction = 0.0
+    definition.water_depth = 0.0
+    definition.water_density = 0.0
+    definition.water_friction = 0.0
+    definition.center_of_mass = cam_zero_point()
+    definition.powered_mass_points_count = 0
+    definition.mass_points_count = 1
+    definition.inertial_matrix_count = 0
+    model.definition = definition
+    let point_def = MassPointDefinition {
+        name: [0; 32], powered_mass_point_index: -1,
+        model_node_index: -1, flags: 0, relative_mass: 1.0, mass: 1.0,
+        relative_density: 1.0, density: 1.0, position: cam_zero_point(),
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0), friction_type: 0, pad: 0,
+        friction_parallel_scale: 1.0, friction_perpendicular_scale: 1.0,
+        radius: 0.5, reserved6c: [0; 20],
+    }
+    model.mass_points.push(point_def)
+    let world = collision_world_empty()
+    let env = physics_environment_empty()
+    let instance = physics_instance_new_model(1, true, cam_zero_point(),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), model)
+    assert instance.valid
+    let points: [MassPointDatum; 1] = [mass_point_datum_empty()]
+    let powered: [PoweredMassPointDatum; 0] = []
+    let totals = physics_compute_new(instance, model, powered, mut points,
+        world, env)
+    assert std.f32.abs(totals.0.k + 2.0 * PHYSICS_GLOBAL_GRAVITY) < 0.00001
+    assert totals.1.i == 0.0 && totals.1.j == 0.0 && totals.1.k == 0.0
+    let body = physics_body_for_model(1, 6, cam_point3(0.0, 0.0, 2.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), model)
+    let body_arr: [PhysicsBody; 1] = [body]
+    assert physics_update_body(mut body_arr, model, world, env,
+        cam_zero_vector(), false, cam_zero_vector(), false)
+    assert body_arr[0].translational_velocity.k < 0.0
+    assert body_arr[0].position.z < 2.0
+    assert body_arr[0].mass_points.len() == 1
 }

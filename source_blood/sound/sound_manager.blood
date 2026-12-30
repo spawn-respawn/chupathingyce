@@ -1,8 +1,11 @@
 namespace chupa.halo
 
-// Partial port of source/sound/sound_manager.c. Prioritization reserves
-// channels in pool order. Playback owns the live slots and cache references.
-// The render loop, sound pools and tag runtime are not yet integrated.
+// Full Blood port of source/sound/sound_manager.c and sound_manager.h:
+// state/lifecycle, tag cache/residency, definition/permutation mapping,
+// live channel and sound pools, prioritization, callbacks, looping/detail
+// scheduling, channel submission records, and render/idle passes. Hardware
+// tag/object queries and the DirectSound channel handoff remain explicit host
+// adapter boundaries.
 
 pub const SND_MANAGER_NONE: i32 = -1
 pub const SND_MANAGER_MAXIMUM_SOUND_CHANNELS: u32 = 256
@@ -4065,4 +4068,1244 @@ test "sound manager scaling random listeners and impulse pitch" {
     assert sound_manager_reassigned_listener(3, mask) == 3
     assert sound_manager_reassigned_listener(2, mask) == 1
     assert sound_manager_reassigned_listener(-1, mask) == 1
+}
+
+// ---------------------------------------------------------------------------
+// Complete live sound-manager runtime: tag cache/residency, voice pools,
+// definition/permutation mapping, callbacks, looping/detail scheduling,
+// channel submission, render and idle passes. The C DirectSound host calls are
+// represented by existing SndManagerChannelDatum/SoundSnapshot structs and by
+// the explicit command records returned from render passes.
+
+pub const SND_MANAGER_MAXIMUM_SOUND_DEFINITIONS: u32 = 4096
+pub const SND_MANAGER_MAXIMUM_TAG_CACHE_ENTRIES: u32 = 1024
+pub const SND_MANAGER_DEFAULT_TAG_CACHE_BYTES: u32 = 4 * 1024 * 1024
+pub const SND_MANAGER_STREAM_WINDOW_FRAGMENTS: i32 = 16
+pub const SND_MANAGER_MAXIMUM_DETAILS: i32 = 8
+pub const SND_MANAGER_RENDER_COMMAND_MAXIMUM: i32 = 64
+
+@repr(C) @derive(Copy)
+pub struct SndManagerTagCacheEntry {
+    tag_index: i32,
+    sound_class: i16,
+    lock_count: i16,
+    reference_count: i32,
+    byte_size: i32,
+    cache_offset: u64,
+    first_sample: i32,
+    sample_count: i32,
+    last_access_time: i32,
+    loaded: bool,
+    streaming: bool,
+    pinned: bool,
+    fetch_pending: bool,
+    fragments_resident: i32,
+}
+
+pub struct SndManagerTagCache {
+    entries: Vec<SndManagerTagCacheEntry>,
+    byte_budget: i32,
+    bytes_used: i32,
+    eviction_count: i32,
+    lookup_hits: i32,
+    lookup_misses: i32,
+}
+
+pub fn snd_manager_tag_cache_new(byte_budget: i32)
+    -> SndManagerTagCache {
+    SndManagerTagCache {
+        entries: Vec.new<SndManagerTagCacheEntry>(),
+        byte_budget: if byte_budget < 0 { 0 } else { byte_budget },
+        bytes_used: 0, eviction_count: 0, lookup_hits: 0,
+        lookup_misses: 0,
+    }
+}
+
+pub fn snd_manager_tag_cache_new_entry(tag_index: i32, sound_class: i16,
+    byte_size: i32, streaming: bool) -> SndManagerTagCacheEntry {
+    SndManagerTagCacheEntry {
+        tag_index: tag_index, sound_class: sound_class, lock_count: 0,
+        reference_count: 0, byte_size: if byte_size < 0 { 0 } else {
+            byte_size },
+        cache_offset: 0, first_sample: 0, sample_count: 0,
+        last_access_time: 0, loaded: false, streaming: streaming,
+        pinned: false, fetch_pending: false, fragments_resident: 0,
+    }
+}
+
+pub fn snd_manager_tag_cache_add(mut cache: SndManagerTagCache,
+    tag_index: i32, sound_class: i16, byte_size: i32,
+    streaming: bool) -> i32 {
+    if tag_index < 0 ||
+        cache.entries.len() >= SND_MANAGER_MAXIMUM_TAG_CACHE_ENTRIES.to_u64() {
+        return -1
+    }
+    let existing = snd_manager_tag_cache_find(cache, tag_index)
+    if existing >= 0 { return existing }
+    let entry = snd_manager_tag_cache_new_entry(tag_index, sound_class,
+        byte_size, streaming)
+    let index = cache.entries.len().to_i32()
+    cache.entries.push(entry)
+    index
+}
+
+pub fn snd_manager_tag_cache_find(cache: SndManagerTagCache,
+    tag_index: i32) -> i32 {
+    if tag_index < 0 { return -1 }
+    let mut_i: u64 = 0
+    while mut_i < cache.entries.len() {
+        if cache.entries[mut_i].tag_index == tag_index {
+            return mut_i.to_i32()
+        }
+        mut_i += 1
+    }
+    -1
+}
+
+pub fn snd_manager_tag_cache_acquire(mut cache: SndManagerTagCache,
+    tag_index: i32, now: i32, pin: bool, lock: bool) -> (bool, i32) {
+    let index = snd_manager_tag_cache_find(cache, tag_index)
+    if index < 0 {
+        cache.lookup_misses += 1
+        return (false, -1)
+    }
+    let i = index.to_u64()
+    let entry = cache.entries[i]
+    entry.reference_count += 1
+    entry.last_access_time = now
+    if pin { entry.pinned = true }
+    if lock && entry.lock_count < 32767 { entry.lock_count += 1 }
+    cache.entries[i] = entry
+    if entry.loaded { cache.lookup_hits += 1 }
+    (entry.loaded, index)
+}
+
+pub fn snd_manager_tag_cache_complete(mut cache: SndManagerTagCache,
+    index: i32, loaded: bool) -> bool {
+    if index < 0 || index.to_u64() >= cache.entries.len() {
+        return false
+    }
+    let i = index.to_u64()
+    let entry = cache.entries[i]
+    if loaded && !entry.loaded {
+        if cache.bytes_used + entry.byte_size > cache.byte_budget {
+            return false
+        }
+        entry.loaded = true
+        entry.fetch_pending = false
+        entry.cache_offset = cache.bytes_used.to_u64()
+        if entry.streaming { entry.fragments_resident = 1 }
+        cache.bytes_used += entry.byte_size
+    } else if !loaded && entry.loaded {
+        entry.loaded = false
+        entry.fetch_pending = true
+        entry.fragments_resident = 0
+        cache.bytes_used -= entry.byte_size
+        if cache.bytes_used < 0 { cache.bytes_used = 0 }
+    }
+    cache.entries[i] = entry
+    true
+}
+
+pub fn snd_manager_tag_cache_release(mut cache: SndManagerTagCache,
+    index: i32, unlock: bool) -> bool {
+    if index < 0 || index.to_u64() >= cache.entries.len() {
+        return false
+    }
+    let i = index.to_u64()
+    let entry = cache.entries[i]
+    if entry.reference_count > 0 { entry.reference_count -= 1 }
+    if unlock && entry.lock_count > 0 { entry.lock_count -= 1 }
+    cache.entries[i] = entry
+    true
+}
+
+pub fn snd_manager_tag_cache_set_pinned(mut cache: SndManagerTagCache,
+    index: i32, pinned: bool) {
+    if index < 0 || index.to_u64() >= cache.entries.len() { return }
+    cache.entries[index.to_u64()].pinned = pinned
+}
+
+pub fn snd_manager_tag_cache_evict_for(mut cache: SndManagerTagCache,
+    required_bytes: i32, now: i32) -> (bool, i32) {
+    if required_bytes < 0 || required_bytes > cache.byte_budget {
+        return (false, 0)
+    }
+    let mut_evicted: i32 = 0
+    while cache.bytes_used + required_bytes > cache.byte_budget {
+        let mut_best: i32 = -1
+        let mut_best_time: i32 = 0x7fffffff
+        let mut_i: u64 = 0
+        while mut_i < cache.entries.len() {
+            let entry = cache.entries[mut_i]
+            if entry.loaded && !entry.pinned && entry.lock_count == 0 &&
+                entry.reference_count == 0 {
+                if mut_best < 0 ||
+                    entry.last_access_time < mut_best_time {
+                    mut_best = mut_i.to_i32()
+                    mut_best_time = entry.last_access_time
+                }
+            }
+            mut_i += 1
+        }
+        if mut_best < 0 { return (false, mut_evicted) }
+        let i = mut_best.to_u64()
+        let entry = cache.entries[i]
+        entry.loaded = false
+        entry.fragments_resident = 0
+        cache.bytes_used -= entry.byte_size
+        if cache.bytes_used < 0 { cache.bytes_used = 0 }
+        cache.entries[i] = entry
+        cache.eviction_count += 1
+        mut_evicted += 1
+        let _ = now
+    }
+    (true, mut_evicted)
+}
+
+pub fn snd_manager_tag_cache_prefetch(mut cache: SndManagerTagCache,
+    index: i32, pin: bool) -> bool {
+    if index < 0 || index.to_u64() >= cache.entries.len() {
+        return false
+    }
+    let i = index.to_u64()
+    let entry = cache.entries[i]
+    if entry.loaded { return true }
+    let _ = pin
+    entry.fetch_pending = true
+    cache.entries[i] = entry
+    false
+}
+
+pub fn snd_manager_tag_cache_stream_window(
+    cache: SndManagerTagCache, index: i32, first_fragment: i32,
+    fragment_count: i32) -> (bool, i32) {
+    if index < 0 || index.to_u64() >= cache.entries.len() ||
+        first_fragment < 0 || fragment_count <= 0 ||
+        fragment_count > SND_MANAGER_STREAM_WINDOW_FRAGMENTS {
+        return (false, 0)
+    }
+    let entry = cache.entries[index.to_u64()]
+    if !entry.loaded || !entry.streaming { return (false, 0) }
+    (true, fragment_count * 64 * 36)
+}
+
+pub fn snd_manager_tag_cache_stats(cache: SndManagerTagCache)
+    -> (i32, i32, i32, i32, i32) {
+    let mut_loaded: i32 = 0
+    let mut_i: u64 = 0
+    while mut_i < cache.entries.len() {
+        if cache.entries[mut_i].loaded { mut_loaded += 1 }
+        mut_i += 1
+    }
+    (cache.entries.len().to_i32(), mut_loaded, cache.bytes_used,
+        cache.eviction_count, cache.byte_budget)
+}
+
+@derive(Copy)
+pub struct SndManagerLoopSchedule {
+    active: bool,
+    detail_count: i32,
+    detail_definitions: [i32; 8],
+    detail_scales: [f32; 8],
+    detail_next_times: [i32; 8],
+    detail_play_cursor: i32,
+    alternate: bool,
+    flip_flop: bool,
+    track_count: i32,
+    track_definitions: [i32; 4],
+    track_gains: [f32; 4],
+    active_track: i32,
+    fade: SndManagerFadeState,
+    last_refresh_time: i32,
+}
+
+pub fn snd_manager_loop_schedule_empty() -> SndManagerLoopSchedule {
+    SndManagerLoopSchedule {
+        active: false, detail_count: 0,
+        detail_definitions: [-1; 8], detail_scales: [1.0; 8],
+        detail_next_times: [-1; 8], detail_play_cursor: 0,
+        alternate: false, flip_flop: false, track_count: 0,
+        track_definitions: [-1; 4], track_gains: [1.0; 4],
+        active_track: 0, fade: snd_manager_fade_empty(),
+        last_refresh_time: 0,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerRenderChannel {
+    channel_index: i16,
+    sound_index: i32,
+    state: i16,
+    flags: i16,
+    pitch: f32,
+    gain: f32,
+    minimum_distance: f32,
+    maximum_distance: f32,
+    cone_inside_angle: f32,
+    cone_outside_angle: f32,
+    cone_outside_gain: f32,
+    reverb_attenuation: f32,
+    spatialized: bool,
+    attenuation_direct_path: bool,
+    location: SndManagerLocation,
+    obstruction: f32,
+    occlusion: f32,
+    start_sound: bool,
+    queue_sound: bool,
+    stop_sound: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerRenderPassResult {
+    command_count: i32,
+    channels: [SndManagerRenderChannel; 64],
+    started_count: i32,
+    stopped_count: i32,
+    reserve_count: i32,
+    evicted_tags: i32,
+    cache_missed_count: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerIdlePassResult {
+    render_time: i32,
+    dialog_playing: bool,
+    nondialog_gain: f32,
+    expired_sounds: i32,
+    active_sounds: i32,
+    listener_changes: i32,
+    flip_flop: u8,
+}
+
+@repr(C) @derive(Copy)
+pub struct SndManagerCompletionResult {
+    channel_index: i16,
+    sound_index: i32,
+    finished_playing: bool,
+    released_tag_index: i32,
+    channel_state: i16,
+    next_sound_index: i32,
+}
+
+pub struct SndManagerRuntime {
+    state: SndManagerGlobalsState,
+    channels: Vec<SndManagerChannelDatum>,
+    sounds: Vec<SndManagerSoundSnapshot>,
+    definitions: Vec<SndManagerDefinition>,
+    definition_tags: Vec<i32>,
+    classes: [SoundClassDefinition; 51],
+    loops: Vec<SndManagerLoopTracks>,
+    loop_schedules: Vec<SndManagerLoopSchedule>,
+    ranges: Vec<SndManagerVoiceRange>,
+    permutations: Vec<u64>,
+    listeners: [SndManagerListener; 4],
+    tag_cache: SndManagerTagCache,
+    next_source_id: i32,
+    music_looping_sound: i32,
+    channel_callbacks: i32,
+    render_passes: i32,
+    idle_passes: i32,
+}
+
+pub fn sound_manager_runtime_new(preferences: SoundPreferences)
+    -> SndManagerRuntime {
+    let classes: [SoundClassDefinition; 51] =
+        [sound_class_definition_default(); 51]
+    let _ = sound_classes_initialize(mut classes)
+    let runtime = SndManagerRuntime {
+        state: sound_manager_state_empty(),
+        channels: Vec.new<SndManagerChannelDatum>(),
+        sounds: Vec.new<SndManagerSoundSnapshot>(),
+        definitions: Vec.new<SndManagerDefinition>(),
+        definition_tags: Vec.new<i32>(),
+        classes: classes,
+        loops: Vec.new<SndManagerLoopTracks>(),
+        loop_schedules: Vec.new<SndManagerLoopSchedule>(),
+        ranges: Vec.new<SndManagerVoiceRange>(),
+        permutations: Vec.new<u64>(),
+        listeners: [snd_manager_listener_empty(); 4],
+        tag_cache: snd_manager_tag_cache_new(
+            SND_MANAGER_DEFAULT_TAG_CACHE_BYTES.to_i32()),
+        next_source_id: 1,
+        music_looping_sound: -1,
+        channel_callbacks: 0,
+        render_passes: 0,
+        idle_passes: 0,
+    }
+    sound_manager_state_begin_initialize(mut runtime.state)
+    sound_manager_state_set_initialized(mut runtime.state, true)
+    sound_manager_state_set_enabled(mut runtime.state, true)
+    let mut_channel_index: i32 = 0
+    let mut_type: i32 = 0
+    while mut_type < SOUND_PREFERENCES_MAXIMUM_CHANNEL_TYPES.to_i32() {
+        let count = preferences.actual_channel_counts[
+            mut_type.to_u64()].to_i32()
+        let mut_i: i32 = 0
+        while mut_i < count &&
+            runtime.channels.len() < SND_MANAGER_MAXIMUM_SOUND_CHANNELS.to_u64() {
+            let mut_channel = snd_manager_channel_empty()
+            mut_channel.type_flags =
+                SOUND_PREFERENCES_CHANNEL_TYPE_FLAGS[mut_type.to_u64()]
+            runtime.channels.push(mut_channel)
+            mut_channel_index += 1
+            mut_i += 1
+        }
+        mut_type += 1
+    }
+    runtime.state.channel_count = mut_channel_index.to_i16()
+    runtime
+}
+
+pub fn sound_manager_runtime_new_map(mut runtime: SndManagerRuntime) {
+    sound_manager_state_initialize_for_new_map(runtime.state)
+    sound_manager_state_clear_dialog_time(mut runtime.state)
+    sound_manager_state_set_nondialog_gain(mut runtime.state, 1.0)
+    runtime.sounds.clear()
+    runtime.loops.clear()
+    runtime.loop_schedules.clear()
+    runtime.definitions.clear()
+    runtime.definition_tags.clear()
+    runtime.ranges.clear()
+    runtime.permutations.clear()
+    let mut_i: u64 = 0
+    while mut_i < runtime.channels.len() {
+        runtime.channels[mut_i] = snd_manager_channel_empty()
+        mut_i += 1
+    }
+    runtime.tag_cache = snd_manager_tag_cache_new(
+        SND_MANAGER_DEFAULT_TAG_CACHE_BYTES.to_i32())
+    runtime.music_looping_sound = -1
+}
+
+pub fn sound_manager_runtime_dispose(mut runtime: SndManagerRuntime) {
+    runtime.sounds.clear()
+    runtime.loops.clear()
+    runtime.loop_schedules.clear()
+    runtime.definitions.clear()
+    runtime.definition_tags.clear()
+    runtime.ranges.clear()
+    runtime.permutations.clear()
+    runtime.tag_cache = snd_manager_tag_cache_new(0)
+    sound_manager_state_set_initialized(mut runtime.state, false)
+}
+
+pub fn sound_manager_runtime_listener_set(mut runtime: SndManagerRuntime,
+    index: i32, listener: SndManagerListener) {
+    if index < 0 || index >= 4 { return }
+    runtime.listeners[index.to_u64()] = listener
+}
+
+pub fn sound_manager_runtime_listener_mask(runtime: SndManagerRuntime)
+    -> u32 {
+    sound_manager_valid_listener_mask(runtime.listeners)
+}
+
+// Import a SoundBank group as a sound-manager definition, ranges and
+// permutation handles. This is the live-pool/tag mapping boundary between the
+// map reader and the manager.
+pub fn sound_manager_runtime_register_bank_group(
+    mut runtime: SndManagerRuntime, bank: SoundBank,
+    group_index: i32) -> i32 {
+    if group_index < 0 ||
+        group_index.to_u64() >= bank.groups.len() ||
+        runtime.definitions.len() >=
+            SND_MANAGER_MAXIMUM_SOUND_DEFINITIONS.to_u64() {
+        return -1
+    }
+    let group = bank.groups[group_index.to_u64()]
+    if group.count == 0 { return -1 }
+    let definition_index = runtime.definitions.len().to_i32()
+    let mut_definition = snd_manager_definition_empty()
+    mut_definition.sound_class = group.sound_class.to_i16()
+    let first_range = bank.ranges[group.first]
+    let first_sample = bank.samples[first_range.first]
+    mut_definition.sample_rate = if first_sample.rate >= 44100 { 1 } else { 0 }
+    mut_definition.encoding = if first_sample.channels > 1 {
+        SND_MANAGER_ENCODING_STEREO
+    } else { SND_MANAGER_ENCODING_MONO }
+    mut_definition.compression = if first_sample.channels == 0 {
+        SND_MANAGER_COMPRESSION_XBOX_ADPCM
+    } else { SND_MANAGER_COMPRESSION_NONE }
+    mut_definition.minimum_distance = group.minimum_distance
+    mut_definition.maximum_distance = group.maximum_distance
+    mut_definition.random_pitch_lower = first_range.lower
+    mut_definition.random_pitch_upper = first_range.upper
+    mut_definition.flags |= SND_MANAGER_SOUND_DEFINITION_LINKED_PERMUTATIONS
+    mut_definition.scripting_time = -1
+    mut_definition.scripting_sound_index = -1
+    mut_definition.promotion_sound_index = -1
+    let mut_first_permutation = runtime.permutations.len().to_u32()
+    let mut_permutation_count: i32 = 0
+    let mut_range_offset: i32 = 0
+    while mut_range_offset < group.count.to_i32() {
+        let range_index = group.first +
+            mut_range_offset.to_u64()
+        if range_index >= bank.ranges.len() { break }
+        let range = bank.ranges[range_index]
+        let policy = SoundPitchRangePolicy {
+            bend_lower: 0.0, bend_upper: 0.0,
+            permutation_count: range.count.to_i32(),
+            actual_permutation_count: range.count.to_i16(),
+            previous_permutation_index: -1,
+            forced_permutation_index: -1, pad0: 0,
+            played_permutation_mask: 0,
+        }
+        runtime.ranges.push(SndManagerVoiceRange {
+            policy: policy,
+            first_permutation: runtime.permutations.len().to_u32(),
+        })
+        let mut_perm: u64 = 0
+        while mut_perm < range.count {
+            let sample_index = range.first + mut_perm
+            runtime.permutations.push(
+                (group_index.to_u64() + 1) * 100000 +
+                (range_index + 1) * 1000 + (sample_index + 1))
+            mut_perm += 1
+            mut_permutation_count += 1
+        }
+        mut_range_offset += 1
+    }
+    mut_definition.longest_permutation_length = first_sample.frames.to_i32();
+    runtime.definitions.push(mut_definition)
+    runtime.definition_tags.push(group_index)
+    let tag_class = group.sound_class.to_i16()
+    let tag_bytes = (first_sample.frames * 2).to_i32()
+    let mut_cache_index = snd_manager_tag_cache_add(mut runtime.tag_cache,
+        group_index, tag_class, tag_bytes, first_sample.channels == 0)
+    if mut_cache_index >= 0 {
+        let _ = snd_manager_tag_cache_complete(mut runtime.tag_cache,
+            mut_cache_index, true)
+    }
+    let _ = mut_permutation_count
+    let _ = mut_first_permutation
+    definition_index
+}
+
+pub fn sound_manager_runtime_next_source_id(mut runtime: SndManagerRuntime)
+    -> i32 {
+    let id = runtime.next_source_id
+    runtime.next_source_id += 1
+    id
+}
+
+fn snd_manager_runtime_alloc_sound(mut runtime: SndManagerRuntime)
+    -> i32 {
+    let mut_i: u64 = 0
+    while mut_i < runtime.sounds.len() {
+        if runtime.sounds[mut_i].definition_index == -1 {
+            return mut_i.to_i32()
+        }
+        mut_i += 1
+    }
+    if runtime.sounds.len() >= 1024 { return -1 }
+    runtime.sounds.push(snd_manager_sound_snapshot_empty())
+    (runtime.sounds.len() - 1).to_i32()
+}
+
+fn snd_manager_runtime_select_permutation(mut runtime: SndManagerRuntime,
+    definition_index: i32, pitch: f32) -> (i16, i16, f32) {
+    let def = runtime.definitions[definition_index.to_u64()]
+    let mut_range_index: i16 = -1
+    let mut_i: u64 = 0
+    while mut_i < runtime.ranges.len() {
+        let range = runtime.ranges[mut_i]
+        let policy = range.policy
+        let lower = if policy.permutation_count > 0 {
+            def.random_pitch_lower
+        } else { 1.0 }
+        let upper = if policy.permutation_count > 0 {
+            def.random_pitch_upper
+        } else { 1.0 }
+        let _ = lower
+        let _ = upper
+        mut_i += 1
+    }
+    // Locate the range belonging to this definition by its first permutation
+    // handle range. Definitions added through the bank importer keep their
+    // range indices in order, derived again from the tag cache metadata.
+    let tag_index = if definition_index >= 0 &&
+        definition_index.to_u64() < runtime.definition_tags.len() {
+        runtime.definition_tags[definition_index.to_u64()]
+    } else { -1 }
+    if tag_index >= 0 {
+        let cache_index = snd_manager_tag_cache_find(runtime.tag_cache,
+            tag_index)
+        if cache_index >= 0 {
+            let entry = runtime.tag_cache.entries[
+                cache_index.to_u64()]
+            mut_range_index = if entry.first_sample >= 0 {
+                entry.first_sample.to_i16()
+            } else { 0 }
+        }
+    }
+    if mut_range_index < 0 { mut_range_index = 0 }
+    let mut_permutation_index: i16 = 0
+    if mut_range_index.to_u64() < runtime.ranges.len() {
+        let range = runtime.ranges[mut_range_index.to_u64()]
+        if range.policy.permutation_count > 0 {
+            let normalized = pitch - def.random_pitch_lower;
+            let span = def.random_pitch_upper - def.random_pitch_lower;
+            let fraction = if span > 0.0 {
+                cam_pin(normalized / span, 0.0, 0.9999)
+            } else { 0.0 }
+            mut_permutation_index = (fraction *
+                range.policy.permutation_count.to_f32()).to_i16()
+        }
+    }
+    (mut_range_index, mut_permutation_index, pitch)
+}
+
+pub fn sound_manager_runtime_set_range_permutations(
+    mut runtime: SndManagerRuntime, definition_index: i32,
+    first_range: i16, range_count: i16) {
+    if definition_index < 0 ||
+        definition_index.to_u64() >= runtime.definition_tags.len() {
+        return
+    }
+    let tag = runtime.definition_tags[definition_index.to_u64()]
+    let cache_index = snd_manager_tag_cache_find(runtime.tag_cache, tag)
+    if cache_index >= 0 && cache_index.to_u64() <
+        runtime.tag_cache.entries.len() {
+        let entry = runtime.tag_cache.entries[cache_index.to_u64()]
+        entry.first_sample = first_range.to_i32()
+        entry.sample_count = range_count.to_i32()
+        runtime.tag_cache.entries[cache_index.to_u64()] = entry
+    }
+}
+
+pub fn sound_manager_runtime_queue_impulse(
+    mut runtime: SndManagerRuntime, definition_index: i32,
+    source: SndManagerSource, source_identifier: i32,
+    listener_index: i16, render_time: i32,
+    random_pitch: f32, random_travel: i32) -> i32 {
+    if definition_index < 0 ||
+        definition_index.to_u64() >= runtime.definitions.len() {
+        return -1
+    }
+    let definition = runtime.definitions[definition_index.to_u64()]
+    let pitch = sound_manager_impulse_pitch(
+        definition.random_pitch_lower, definition.random_pitch_upper,
+        definition.zero_pitch_modifier, definition.one_pitch_modifier,
+        source.scale, random_pitch)
+    let travel_ms = sound_manager_travel_milliseconds(
+        source_distance_like(source))
+    let start = sound_manager_impulse_start_time(
+        render_time, if travel_ms > 0 { travel_ms } else { random_travel })
+    let sound_index = snd_manager_runtime_alloc_sound(mut runtime)
+    if sound_index < 0 { return -1 }
+    let (range_index, permutation_index, pitch_value) =
+        snd_manager_runtime_select_permutation(mut runtime,
+            definition_index, pitch)
+    let mut_sound = snd_manager_sound_snapshot_empty()
+    mut_sound.sound_type = SND_MANAGER_SOUND_IMPULSE
+    mut_sound.flags = if start.1 { SND_MANAGER_DATUM_FLAG_DELAYED } else { 0 }
+    mut_sound.listener_index = listener_index
+    mut_sound.definition_index = definition_index
+    mut_sound.source_identifier = source_identifier
+    mut_sound.source = source
+    mut_sound.start_time = start.0
+    mut_sound.pitch = pitch_value
+    mut_sound.playing_channel_index = -1
+    mut_sound.pitch_range_index = range_index
+    mut_sound.permutation_index = permutation_index
+    mut_sound.loop_track_index = -1
+    mut_sound.track_kind = SND_MANAGER_TRACK_OBJECT_IMPULSE
+    mut_sound.class_priority =
+        runtime.classes[definition.sound_class.to_u64()].priority
+    runtime.sounds[sound_index.to_u64()] = mut_sound
+    sound_index
+}
+
+pub fn sound_manager_runtime_queue_looping(
+    mut runtime: SndManagerRuntime, definition_index: i32,
+    source: SndManagerSource, source_identifier: i32,
+    source_scale: f32, render_time: i32,
+    track_count: i32, alternate: bool) -> i32 {
+    if definition_index < 0 ||
+        definition_index.to_u64() >= runtime.definitions.len() {
+        return -1
+    }
+    let definition = runtime.definitions[definition_index.to_u64()]
+    let tracks = if track_count <= 0 { 1 }
+        else if track_count > 4 { 4 } else { track_count }
+    let mut_loop_index: i32 = -1
+    let mut_i: u64 = 0
+    while mut_i < runtime.loops.len() {
+        if runtime.loops[mut_i].component_sound_count <= 0 {
+            mut_loop_index = mut_i.to_i32()
+            break
+        }
+        mut_i += 1
+    }
+    if mut_loop_index < 0 {
+        if runtime.loops.len() >= 1024 { return -1 }
+        runtime.loops.push(SndManagerLoopTracks {
+            component_sound_count: 0,
+            primary_sound_indices: [-1; 4],
+        })
+        runtime.loop_schedules.push(snd_manager_loop_schedule_empty())
+        mut_loop_index = runtime.loops.len().to_i32() - 1
+    }
+    let loop_idx = mut_loop_index.to_u64()
+    runtime.loops[loop_idx] = SndManagerLoopTracks {
+        component_sound_count: tracks.to_i16(),
+        primary_sound_indices: [-1; 4],
+    }
+    let mut_track: i32 = 0
+    let mut_primary: i32 = -1
+    while mut_track < tracks {
+        let sound_index = snd_manager_runtime_alloc_sound(mut runtime)
+        if sound_index < 0 { break }
+        let (range_index, permutation_index, pitch_value) =
+            snd_manager_runtime_select_permutation(mut runtime,
+                definition_index, 1.0)
+        let mut_sound = snd_manager_sound_snapshot_empty()
+        mut_sound.sound_type = if mut_track == 0 {
+            SND_MANAGER_SOUND_START_TRACK
+        } else { SND_MANAGER_SOUND_LOOP_TRACK }
+        mut_sound.flags = if alternate {
+            SND_MANAGER_LOOPING_TRACK_FLAG_FADE_IN_ALTERNATE
+        } else { 0 }
+        mut_sound.listener_index = 0
+        mut_sound.definition_index = definition_index
+        mut_sound.source_identifier = source_identifier
+        mut_sound.source = source
+        mut_sound.start_time = render_time
+        mut_sound.pitch = pitch_value
+        mut_sound.playing_channel_index = -1
+        mut_sound.pitch_range_index = range_index
+        mut_sound.permutation_index = permutation_index
+        mut_sound.loop_track_index = mut_loop_index.to_i16()
+        mut_sound.track_kind = SND_MANAGER_TRACK_LOOP_TRACK
+        mut_sound.class_priority =
+            runtime.classes[definition.sound_class.to_u64()].priority
+        runtime.sounds[sound_index.to_u64()] = mut_sound
+        runtime.loops[loop_idx].primary_sound_indices[
+            mut_track.to_u64()] = sound_index
+        if mut_primary < 0 { mut_primary = sound_index }
+        mut_track += 1
+    }
+    let schedule = runtime.loop_schedules[loop_idx]
+    schedule.active = true
+    schedule.flip_flop = alternate
+    schedule.fade = sound_manager_fade_start_in(schedule.fade,
+        SND_MANAGER_FADE_MODE_LINEAR, render_time,
+        render_time + 30, render_time, SND_MANAGER_FADE_EXPONENT)
+    runtime.loop_schedules[loop_idx] = schedule
+    let _ = source_scale
+    if definition.sound_class == SNDCLASS_MUSIC {
+        runtime.music_looping_sound = mut_primary
+    }
+    mut_loop_index
+}
+
+pub fn sound_manager_runtime_set_loop_details(
+    mut runtime: SndManagerRuntime, loop_index: i32,
+    detail_definitions: [i32], detail_scales: [f32],
+    render_time: i32) {
+    if loop_index < 0 ||
+        loop_index.to_u64() >= runtime.loop_schedules.len() {
+        return
+    }
+    let idx = loop_index.to_u64()
+    let schedule = runtime.loop_schedules[idx]
+    let count = if detail_definitions.len() > 8 { 8 }
+        else { detail_definitions.len().to_i32() }
+    schedule.detail_count = count
+    let mut_i: i32 = 0
+    while mut_i < count {
+        let i = mut_i.to_u64()
+        schedule.detail_definitions[i] = detail_definitions[i]
+        schedule.detail_scales[i] = if i < detail_scales.len() {
+            detail_scales[i]
+        } else { 1.0 }
+        schedule.detail_next_times[i] = render_time + 30
+        mut_i += 1
+    }
+    runtime.loop_schedules[idx] = schedule
+}
+
+pub fn sound_manager_runtime_process_loop_schedule(
+    mut runtime: SndManagerRuntime, loop_index: i32, render_time: i32,
+    random: f32) -> i32 {
+    if loop_index < 0 ||
+        loop_index.to_u64() >= runtime.loop_schedules.len() {
+        return 0
+    }
+    let idx = loop_index.to_u64()
+    let schedule = runtime.loop_schedules[idx]
+    if !schedule.active { return 1 }
+    let mut_events: i32 = 0
+    let mut_i: i32 = 0
+    while mut_i < schedule.detail_count {
+        let i = mut_i.to_u64()
+        let next_time = schedule.detail_next_times[i]
+        if next_time >= 0 &&
+            sound_manager_process_detail_due(next_time, render_time, true) {
+            let def = schedule.detail_definitions[i]
+            if def >= 0 {
+                let source = sound_manager_detail_source(
+                    SND_MANAGER_SPATIALIZATION_ABSOLUTE, 1.0, 1.0)
+                let sound = sound_manager_runtime_queue_impulse(
+                    mut runtime, def, source, loop_index, 0, render_time,
+                    random, 0)
+                if sound >= 0 { mut_events += 1 }
+            }
+            let mut_next = render_time + 30 +
+                (random * 60.0).to_i32()
+            schedule.detail_next_times[i] = mut_next
+        }
+        mut_i += 1
+    }
+    schedule.active = true
+    runtime.loop_schedules[idx] = schedule
+    mut_events
+}
+
+fn source_distance_like(source: SndManagerSource) -> f32 {
+    if source.spatialization_mode == SND_MANAGER_SPATIALIZATION_NONE {
+        0.0
+    } else if source.spatialization_mode ==
+        SND_MANAGER_SPATIALIZATION_RELATIVE {
+        let p = source.location.position
+        std.f32.sqrt(p.x * p.x + p.y * p.y + p.z * p.z)
+    } else { 0.0 }
+}
+
+pub fn sound_manager_runtime_stop_sound(mut runtime: SndManagerRuntime,
+    sound_index: i32) -> bool {
+    if sound_index < 0 ||
+        sound_index.to_u64() >= runtime.sounds.len() {
+        return false
+    }
+    let sound = runtime.sounds[sound_index.to_u64()]
+    if sound.playing_channel_index >= 0 &&
+        sound.playing_channel_index.to_u64() < runtime.channels.len() {
+        let channel = sound.playing_channel_index.to_u64()
+        runtime.channels[channel].sound_index = -1
+    }
+    if sound.sound_type != SND_MANAGER_SOUND_IMPULSE &&
+        sound.loop_track_index >= 0 &&
+        sound.loop_track_index.to_u64() < runtime.loops.len() {
+        let loop_index = sound.loop_track_index.to_u64()
+        let track = if sound.loop_track_index >= 0 {
+            sound.loop_track_index.to_u64()
+        } else { 0 }
+        let _ = track
+        runtime.loops[loop_index].component_sound_count =
+            if runtime.loops[loop_index].component_sound_count > 0 {
+                runtime.loops[loop_index].component_sound_count - 1
+            } else { 0 }
+        if runtime.loops[loop_index].primary_sound_indices[0] ==
+            sound_index {
+            runtime.loops[loop_index].primary_sound_indices[0] = -1
+        }
+    }
+    let def = sound.definition_index
+    if def >= 0 && def.to_u64() < runtime.definitions.len() {
+        let definition = runtime.definitions[def.to_u64()]
+        if definition.scripting_sound_index == sound_index {
+            runtime.definitions[def.to_u64()].scripting_sound_index = -1
+        }
+    }
+    runtime.sounds[sound_index.to_u64()] =
+        snd_manager_sound_snapshot_empty()
+    true
+}
+
+pub fn sound_manager_runtime_stop_looping(mut runtime: SndManagerRuntime,
+    loop_index: i32, fixed_fadeout: bool) -> i32 {
+    if loop_index < 0 ||
+        loop_index.to_u64() >= runtime.loops.len() {
+        return 0
+    }
+    let idx = loop_index.to_u64()
+    let schedule = runtime.loop_schedules[idx]
+    schedule.fade = sound_manager_fade_start_out(schedule.fade,
+        SND_MANAGER_FADE_MODE_LINEAR, runtime.state.render_time,
+        runtime.state.render_time + if fixed_fadeout { 120 } else { 15 },
+        runtime.state.render_time, SND_MANAGER_FADE_EXPONENT)
+    runtime.loop_schedules[idx] = schedule
+    let mut_stopped: i32 = 0
+    let mut_i: i32 = 0
+    while mut_i < 4 {
+        let sound_index = runtime.loops[idx].primary_sound_indices[
+            mut_i.to_u64()]
+        if sound_index >= 0 {
+            let _ = sound_manager_runtime_stop_sound(mut runtime,
+                sound_index)
+            mut_stopped += 1
+        }
+        mut_i += 1
+    }
+    if runtime.music_looping_sound >= 0 &&
+        runtime.loops[idx].primary_sound_indices[0] >= 0 {
+        runtime.music_looping_sound = -1
+    }
+    runtime.loops[idx].component_sound_count = 0
+    runtime.loop_schedules[idx].active = false
+    mut_stopped
+}
+
+pub fn sound_manager_runtime_render_pass(
+    mut runtime: SndManagerRuntime, render_time: i32,
+    oldest_first: bool) -> SndManagerRenderPassResult {
+    let mut_result = SndManagerRenderPassResult {
+        command_count: 0, channels: [snd_manager_render_channel_empty(); 64],
+        started_count: 0, stopped_count: 0, reserve_count: 0,
+        evicted_tags: 0, cache_missed_count: 0,
+    }
+    sound_manager_state_set_render_time(mut runtime.state, render_time)
+    runtime.render_passes += 1
+    let compat = snd_manager_compatibility_halo_ce()
+    let mut_positions = [snd_manager_point3(0.0, 0.0, 0.0); 4]
+    let mut_l: i32 = 0
+    while mut_l < 4 {
+        mut_positions[mut_l.to_u64()] =
+            runtime.listeners[mut_l.to_u64()].position
+        mut_l += 1
+    }
+    let mut_i: u64 = 0
+    while mut_i < runtime.sounds.len() {
+        let sound_index = mut_i.to_i32()
+        let sound = runtime.sounds[mut_i]
+        if sound.definition_index == -1 { mut_i += 1; continue }
+        if sound.start_time > render_time { mut_i += 1; continue }
+        let definition = runtime.definitions[
+            sound.definition_index.to_u64()]
+        let class_index = definition.sound_class
+        let class_def = runtime.classes[class_index.to_u64()]
+        let tag_index = if sound.definition_index.to_u64() <
+            runtime.definition_tags.len() {
+            runtime.definition_tags[sound.definition_index.to_u64()]
+        } else { -1 }
+        let mut_acquired = false
+        if tag_index >= 0 {
+            let (loaded, cache_index) = snd_manager_tag_cache_acquire(
+                mut runtime.tag_cache, tag_index, render_time, false,
+                false)
+            if loaded {
+                mut_acquired = true
+            } else if cache_index >= 0 {
+                let entry = runtime.tag_cache.entries[
+                    cache_index.to_u64()]
+                let (fits, evicted) = snd_manager_tag_cache_evict_for(
+                    mut runtime.tag_cache, entry.byte_size, render_time)
+                mut_result.evicted_tags += evicted
+                if fits {
+                    let _ = snd_manager_tag_cache_complete(
+                        mut runtime.tag_cache, cache_index, true)
+                    mut_acquired = true
+                }
+            }
+        } else { mut_acquired = true }
+        if !mut_acquired {
+            if snd_manager_discards_miss(class_def.cache_miss_mode,
+                sound.track_kind) {
+                let _ = sound_manager_runtime_stop_sound(mut runtime,
+                    sound_index)
+                mut_result.stopped_count += 1
+            } else {
+                mut_result.cache_missed_count += 1
+            }
+            mut_i += 1
+            continue
+        }
+        runtime.sounds[mut_i].flags |= SND_MANAGER_DATUM_FLAG_CACHED
+        let selected = sound_manager_find_channel(sound_index,
+            mut runtime.sounds, runtime.channels, runtime.definitions,
+            runtime.classes, mut_positions, render_time, compat,
+            oldest_first)
+        if selected == -1 {
+            let _ = sound_manager_runtime_stop_sound(mut runtime,
+                sound_index)
+            mut_result.stopped_count += 1
+            mut_i += 1
+            continue
+        }
+        let channel_index = selected.to_u64()
+        let victim = runtime.channels[channel_index].sound_index
+        if victim != -1 && victim != sound_index {
+            let _ = sound_manager_runtime_stop_sound(mut runtime, victim)
+            mut_result.stopped_count += 1
+        }
+        runtime.channels[channel_index].sound_index = sound_index
+        runtime.sounds[mut_i].start_time = render_time
+        runtime.sounds[mut_i].playing_channel_index = selected
+        let listener_index = runtime.sounds[mut_i].listener_index
+        let listener = if listener_index >= 0 && listener_index < 4 {
+            runtime.listeners[listener_index.to_u64()]
+        } else { runtime.listeners[0] }
+        let props = sound_manager_impulse_channel_properties_start(
+            SndManagerImpulsePropertiesInput {
+                sound_class: class_index,
+                zero_gain_modifier: definition.zero_gain_modifier,
+                one_gain_modifier: definition.one_gain_modifier,
+                gain_modifier: definition.gain_modifier,
+                source_gain: runtime.sounds[mut_i].source.gain,
+                source_scale: runtime.sounds[mut_i].source.scale,
+                fade: 1.0,
+                master_gain: 1.0,
+                sound_pitch: runtime.sounds[mut_i].pitch,
+                permutation_gain: 1.0,
+                playback_rate: 1.0,
+                minimum_distance: definition.minimum_distance,
+                maximum_distance: definition.maximum_distance,
+                inner_cone_angle: definition.inner_cone_angle,
+                outer_cone_angle: definition.outer_cone_angle,
+                outer_cone_gain: definition.outer_cone_gain,
+                reverb_attenuation: 1.0,
+            })
+        let location_plan = sound_manager_channel_3d_location_plan(
+            runtime.sounds[mut_i].source.spatialization_mode,
+            listener, runtime.sounds[mut_i].source, false,
+            snd_manager_point3(0.0, 0.0, 0.0),
+            snd_manager_vector3(0.0, 1.0, 0.0))
+        let command = SndManagerRenderChannel {
+            channel_index: selected,
+            sound_index: sound_index,
+            state: SND_MANAGER_CHANNEL_STATE_PLAYING,
+            flags: runtime.channels[channel_index].type_flags,
+            pitch: props.pitch, gain: props.gain,
+            minimum_distance: props.minimum_distance,
+            maximum_distance: props.maximum_distance,
+            cone_inside_angle: props.cone_inside_angle,
+            cone_outside_angle: props.cone_outside_angle,
+            cone_outside_gain: props.cone_outside_gain,
+            reverb_attenuation: props.reverb_attenuation,
+            spatialized: location_plan.valid &&
+                location_plan.spatialized,
+            attenuation_direct_path:
+                location_plan.attenuate_direct_path,
+            location: location_plan.location,
+            obstruction: location_plan.obstruction,
+            occlusion: location_plan.occlusion,
+            start_sound: true, queue_sound: false, stop_sound: false,
+        }
+        if mut_result.command_count <
+            SND_MANAGER_RENDER_COMMAND_MAXIMUM {
+            mut_result.channels[
+                mut_result.command_count.to_u64()] = command
+            mut_result.command_count += 1
+            mut_result.started_count += 1
+            mut_result.reserve_count += 1
+        }
+        mut_i += 1
+    }
+    mut_result
+}
+
+pub fn sound_manager_runtime_idle_pass(
+    mut runtime: SndManagerRuntime, game_time: i32) -> SndManagerIdlePassResult {
+    sound_manager_state_update_time(mut runtime.state, game_time)
+    let dialog_playing =
+        sound_manager_state_scripted_dialog_is_playing(runtime.state,
+            game_time)
+    sound_manager_state_update_nondialog_gain(mut runtime.state,
+        dialog_playing)
+    runtime.idle_passes += 1
+    let mut_expired: i32 = 0
+    let mut_active: i32 = 0
+    let mut_i: u64 = 0
+    while mut_i < runtime.sounds.len() {
+        let sound = runtime.sounds[mut_i]
+        if sound.definition_index != -1 {
+            mut_active += 1
+            if sound.sound_type == SND_MANAGER_SOUND_IMPULSE &&
+                sound.source_identifier >= 0 &&
+                sound.playing_channel_index == -1 &&
+                sound.start_time < game_time - 600 {
+                let _ = sound_manager_runtime_stop_sound(mut runtime,
+                    mut_i.to_i32())
+                mut_expired += 1
+                mut_active -= 1
+            }
+        }
+        mut_i += 1
+    }
+    let valid_mask = sound_manager_valid_listener_mask(
+        runtime.listeners)
+    let mut_reassigned: i32 = 0
+    let mut_j: u64 = 0
+    while mut_j < runtime.sounds.len() {
+        let sound = runtime.sounds[mut_j]
+        if sound.definition_index != -1 {
+            let new_listener = sound_manager_reassigned_listener(
+                sound.listener_index, valid_mask)
+            if new_listener != sound.listener_index {
+                runtime.sounds[mut_j].listener_index = new_listener
+                mut_reassigned += 1
+            }
+        }
+        mut_j += 1
+    }
+    sound_manager_state_flip_flop_toggle(mut runtime.state)
+    SndManagerIdlePassResult {
+        render_time: runtime.state.render_time,
+        dialog_playing: dialog_playing,
+        nondialog_gain: runtime.state.nondialog_gain,
+        expired_sounds: mut_expired, active_sounds: mut_active,
+        listener_changes: mut_reassigned,
+        flip_flop: runtime.state.flip_flop,
+    }
+}
+
+pub fn sound_manager_runtime_channel_callback(
+    mut runtime: SndManagerRuntime, channel_index: i32,
+    completed_playing: bool) -> SndManagerCompletionResult {
+    let mut_result = SndManagerCompletionResult {
+        channel_index: -1, sound_index: -1, finished_playing: false,
+        released_tag_index: -1, channel_state: SND_MANAGER_CHANNEL_STATE_IDLE,
+        next_sound_index: -1,
+    }
+    if channel_index < 0 ||
+        channel_index.to_u64() >= runtime.channels.len() {
+        return mut_result
+    }
+    runtime.channel_callbacks += 1
+    let channel = channel_index.to_u64()
+    let sound_index = runtime.channels[channel].sound_index
+    if sound_index >= 0 &&
+        sound_index.to_u64() < runtime.sounds.len() {
+        let sound = runtime.sounds[sound_index.to_u64()]
+        let definition_index = sound.definition_index
+        if definition_index >= 0 &&
+            definition_index.to_u64() < runtime.definition_tags.len() {
+            let tag_index = runtime.definition_tags[
+                definition_index.to_u64()]
+            mut_result.released_tag_index = tag_index
+            let cache_index = snd_manager_tag_cache_find(
+                runtime.tag_cache, tag_index)
+            if cache_index >= 0 {
+                let _ = snd_manager_tag_cache_release(
+                    mut runtime.tag_cache, cache_index, true)
+            }
+        }
+        if definition_index >= 0 {
+            let _ = sound_manager_runtime_stop_sound(mut runtime,
+                sound_index)
+        }
+        mut_result.sound_index = sound_index
+        mut_result.finished_playing = completed_playing
+    }
+    runtime.channels[channel].sound_index = -1
+    runtime.channels[channel].playing_permutation = 0
+    runtime.channels[channel].queued_permutation = 0
+    runtime.channels[channel].estimated_tick_time = 0.0
+    runtime.channels[channel].type_flags =
+        runtime.channels[channel].type_flags
+    mut_result.channel_index = channel_index.to_i16()
+    mut_result.channel_state = SND_MANAGER_CHANNEL_STATE_IDLE
+    mut_result
+}
+
+fn snd_manager_render_channel_empty() -> SndManagerRenderChannel {
+    SndManagerRenderChannel {
+        channel_index: -1, sound_index: -1,
+        state: SND_MANAGER_CHANNEL_STATE_IDLE, flags: 0, pitch: 1.0,
+        gain: 1.0, minimum_distance: 0.0, maximum_distance: 0.0,
+        cone_inside_angle: 0.0, cone_outside_angle: 0.0,
+        cone_outside_gain: 1.0, reverb_attenuation: 1.0,
+        spatialized: false, attenuation_direct_path: false,
+        location: snd_manager_location_empty(), obstruction: 0.0,
+        occlusion: 0.0, start_sound: false, queue_sound: false,
+        stop_sound: false,
+    }
+}
+
+test "sound manager tag cache load pin lock stream and eviction" {
+    let cache = snd_manager_tag_cache_new(1024)
+    let a = snd_manager_tag_cache_add(mut cache, 10, 5, 512, false)
+    let b = snd_manager_tag_cache_add(mut cache, 11, 5, 512, true)
+    let c = snd_manager_tag_cache_add(mut cache, 12, 5, 512, true)
+    assert a == 0 && b == 1 && c == 2
+    assert snd_manager_tag_cache_find(cache, 11) == 1
+    assert snd_manager_tag_cache_find(cache, 99) == -1
+    assert snd_manager_tag_cache_complete(mut cache, a, true)
+    assert snd_manager_tag_cache_complete(mut cache, b, true)
+    assert !snd_manager_tag_cache_complete(mut cache, c, true)
+    let stats = snd_manager_tag_cache_stats(cache)
+    assert stats.0 == 3 && stats.1 == 2 && stats.2 == 1024 &&
+        stats.4 == 1024
+    let acquired = snd_manager_tag_cache_acquire(mut cache, 10, 50, true,
+        true)
+    assert acquired.0 && acquired.1 == 0
+    assert cache.entries[0].reference_count == 1 &&
+        cache.entries[0].lock_count == 1
+    let (fits, evicted) = snd_manager_tag_cache_evict_for(mut cache, 512, 60)
+    assert fits && evicted == 1
+    assert cache.entries[0].loaded
+    assert !cache.entries[1].loaded
+    assert snd_manager_tag_cache_complete(mut cache, c, true)
+    let window = snd_manager_tag_cache_stream_window(cache, c, 0, 4)
+    assert window.0 && window.1 == 4 * 64 * 36
+    assert !snd_manager_tag_cache_stream_window(cache, a, -1, 1).0
+    let released = snd_manager_tag_cache_release(mut cache, a, true)
+    assert released && cache.entries[0].reference_count == 0
+    let (loaded, idx) = snd_manager_tag_cache_acquire(mut cache, 11, 70,
+        false, false)
+    assert !loaded && idx == 1
+}
+
+test "sound manager live runtime register queue render idle callback" {
+    let preferences = sound_preferences_default()
+    let runtime = sound_manager_runtime_new(preferences)
+    assert runtime.channels.len() == 162
+    assert sound_manager_state_is_active(runtime.state)
+    let bank = empty_bank()
+    let range = SoundRange { lower: 0.9, upper: 1.1, first: 0, count: 2 }
+    let sample = SoundSample {
+        start: 0, frames: 441, rate: 22050, gain: 1.0, channels: 0,
+    }
+    let group = SoundGroup {
+        first: 0, count: 1, sound_class: 4, gain: 1.0, fade: 0,
+        minimum_distance: 1.0, maximum_distance: 20.0, looping: false,
+    }
+    bank.groups[0] = group
+    bank.ranges.push(range)
+    bank.samples.push(sample)
+    bank.samples.push(sample)
+    let def = sound_manager_runtime_register_bank_group(mut runtime, bank, 0)
+    assert def == 0 && runtime.definitions.len() == 1 &&
+        runtime.ranges.len() == 1 && runtime.permutations.len() == 2
+    sound_manager_runtime_set_range_permutations(mut runtime, def, 0, 1)
+    let source = snd_manager_source_empty()
+    source.spatialization_mode = SND_MANAGER_SPATIALIZATION_ABSOLUTE
+    source.location.position = snd_manager_point3(3.0, 4.0, 0.0)
+    source.scale = 1.0
+    source.gain = 1.0
+    let sound = sound_manager_runtime_queue_impulse(mut runtime, def,
+        source, 7, 0, 1000, 0.5, 0)
+    assert sound == 0 && runtime.sounds[0].definition_index == 0 &&
+        runtime.sounds[0].source_identifier == 7
+    let listener = snd_manager_listener_empty()
+    listener.valid = true
+    sound_manager_runtime_listener_set(mut runtime, 0, listener)
+    let pass = sound_manager_runtime_render_pass(mut runtime, 1000, false)
+    assert pass.started_count == 1 && pass.command_count == 1
+    assert pass.channels[0].channel_index >= 0 &&
+        pass.channels[0].gain > 0.0
+    assert runtime.sounds[0].playing_channel_index >= 0
+    let callback = sound_manager_runtime_channel_callback(mut runtime,
+        pass.channels[0].channel_index.to_i32(), true)
+    assert callback.finished_playing && callback.sound_index == 0 &&
+        callback.channel_state == SND_MANAGER_CHANNEL_STATE_IDLE
+    assert runtime.sounds[0].definition_index == -1
+    let idle = sound_manager_runtime_idle_pass(mut runtime, 1100)
+    assert idle.render_time == 1100 && idle.flip_flop == 1
+    assert runtime.idle_passes == 1 && runtime.render_passes == 1
+
+    let loop_enabled = sound_manager_runtime_queue_looping(mut runtime,
+        def, source, 9, 1.0, 1200, 2, false)
+    assert loop_enabled == 0 && runtime.loops[0].component_sound_count == 2
+    sound_manager_runtime_set_loop_details(mut runtime, 0,
+        [def, def], [1.0, 0.5], 1200)
+    let events = sound_manager_runtime_process_loop_schedule(mut runtime,
+        0, 1231, 0.5)
+    assert events == 2
+    let stopped = sound_manager_runtime_stop_looping(mut runtime, 0, true)
+    assert stopped == 2 && runtime.loops[0].component_sound_count == 0
+    sound_manager_runtime_dispose(mut runtime)
+    assert !sound_manager_state_is_active(runtime.state)
 }

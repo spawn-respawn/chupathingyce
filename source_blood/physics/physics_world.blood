@@ -1,0 +1,745 @@
+namespace chupa.halo
+
+// Portable raw Xbox v5 tag loader for the Halo collision/physics runtime.
+// Parses coll, phys and the selected structure BSP collision BSP into the
+// Blood collision/physics data model without C tag pointers.
+
+pub const PHYSICS_WORLD_TAG_COLLISION: u32 = 0x636f6c6c
+pub const PHYSICS_WORLD_TAG_PHYSICS: u32 = 0x70687973
+pub const PHYSICS_WORLD_TAG_STRUCTURE_BSP: u32 = 0x73627370
+pub const PHYSICS_WORLD_TAG_SCENARIO: u32 = 0x73636e72
+
+pub struct HaloPhysicsWorld {
+    collision: CollisionWorld,
+    physics_models: Vec<PhysicsModel>,
+    collision_slots: Vec<i32>,
+    physics_slots: Vec<i32>,
+    env: PhysicsEnvironment,
+}
+
+pub fn halo_physics_world_empty() -> HaloPhysicsWorld {
+    HaloPhysicsWorld {
+        collision: collision_world_empty(),
+        physics_models: Vec.new<PhysicsModel>(),
+        collision_slots: Vec.new<i32>(),
+        physics_slots: Vec.new<i32>(),
+        env: physics_environment_empty(),
+    }
+}
+
+fn pw_u16(data: [u8], at: u64) -> u16 {
+    (data[at].to_u32() | (data[at + 1].to_u32() << 8)).to_u16()
+}
+
+fn pw_i16(data: [u8], at: u64) -> i16 {
+    pw_u16(data, at).to_i32().to_i16()
+}
+
+fn pw_u32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() | (data[at + 1].to_u32() << 8) |
+        (data[at + 2].to_u32() << 16) | (data[at + 3].to_u32() << 24)
+}
+
+fn pw_i32(data: [u8], at: u64) -> i32 {
+    pw_u32(data, at).to_i32()
+}
+
+fn pw_f32(data: [u8], at: u64) -> f32 {
+    std.f32.from_bits(pw_u32(data, at))
+}
+
+fn pw_offset(tags: [u8], base: u32, address: u32, bytes: u64) -> u64 {
+    if address < base { return 0xffffffffffffffff }
+    let offset = (address - base).to_u64()
+    if offset + bytes > tags.len() { return 0xffffffffffffffff }
+    offset
+}
+
+fn pw_block_offset(tags: [u8], base: u32, block_root: u64,
+    count_offset: u64, stride: u64) -> (u32, u64) {
+    if block_root + count_offset + 8 > tags.len() { return (0, 0xffffffffffffffff) }
+    let count = pw_u32(tags, block_root + count_offset)
+    if count == 0 { return (0, 0) }
+    let address = pw_u32(tags, block_root + count_offset + 4)
+    let offset = pw_offset(tags, base, address, count.to_u64() * stride)
+    (count, offset)
+}
+
+fn pw_parse_bsp2d_nodes(tags: [u8], base: u32, count: u32, offset: u64)
+    -> Vec<Bsp2dNode> {
+    let out = Vec.with_capacity<Bsp2dNode>(count.to_u64())
+    if count == 0 || offset == 0xffffffffffffffff { return out }
+    let i: u32 = 0
+    while i < count {
+        let at = offset + i.to_u64() * 20
+        if at + 20 > tags.len() { break }
+        out.push(Bsp2dNode {
+            nx: pw_f32(tags, at), ny: pw_f32(tags, at + 4),
+            distance: pw_f32(tags, at + 8),
+            child_indices: [pw_i32(tags, at + 12), pw_i32(tags, at + 16)],
+        })
+        i += 1
+    }
+    out
+}
+
+pub fn physics_parse_collision_bsp(tags: [u8], base: u32, root: u64)
+    -> CollisionBspData {
+    let bsp = collision_bsp_data_empty()
+    if root + 96 > tags.len() { return bsp }
+    let node_info = pw_block_offset(tags, base, root, 0, 12)
+    let plane_info = pw_block_offset(tags, base, root, 12, 16)
+    let leaf_info = pw_block_offset(tags, base, root, 24, 8)
+    let ref_info = pw_block_offset(tags, base, root, 36, 8)
+    let bsp2d_info = pw_block_offset(tags, base, root, 48, 20)
+    let surface_info = pw_block_offset(tags, base, root, 60, 12)
+    let edge_info = pw_block_offset(tags, base, root, 72, 24)
+    let vertex_info = pw_block_offset(tags, base, root, 84, 16)
+
+    if node_info.0 != 0 && node_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < node_info.0 && i < 131072 {
+            let at = node_info.1 + i.to_u64() * 12
+            if at + 12 > tags.len() { break }
+            bsp.nodes.push(Bsp3dNode {
+                plane_designator: pw_i32(tags, at),
+                children: [pw_i32(tags, at + 4), pw_i32(tags, at + 8)],
+            })
+            i += 1
+        }
+    }
+    if plane_info.0 != 0 && plane_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < plane_info.0 && i < 131072 {
+            let at = plane_info.1 + i.to_u64() * 16
+            if at + 16 > tags.len() { break }
+            bsp.planes.push(CollisionPlane3 {
+                n: cam_vector3(pw_f32(tags, at), pw_f32(tags, at + 4),
+                    pw_f32(tags, at + 8)),
+                d: pw_f32(tags, at + 12),
+            })
+            i += 1
+        }
+    }
+    if leaf_info.0 != 0 && leaf_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < leaf_info.0 && i < 131072 {
+            let at = leaf_info.1 + i.to_u64() * 8
+            if at + 8 > tags.len() { break }
+            bsp.leaves.push(CollisionLeaf {
+                flags: pw_u16(tags, at),
+                bsp2d_reference_count: pw_i16(tags, at + 2),
+                first_bsp2d_reference_index: pw_i32(tags, at + 4),
+            })
+            i += 1
+        }
+    }
+    if ref_info.0 != 0 && ref_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < ref_info.0 && i < 131072 {
+            let at = ref_info.1 + i.to_u64() * 8
+            if at + 8 > tags.len() { break }
+            bsp.references.push(Bsp2dReference {
+                plane_designator: pw_i32(tags, at),
+                root_index: pw_i32(tags, at + 4),
+            })
+            i += 1
+        }
+    }
+    bsp.bsp2d_nodes = pw_parse_bsp2d_nodes(tags, base, bsp2d_info.0,
+        bsp2d_info.1)
+    if surface_info.0 != 0 && surface_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < surface_info.0 && i < 131072 {
+            let at = surface_info.1 + i.to_u64() * 12
+            if at + 12 > tags.len() { break }
+            bsp.surfaces.push(CollisionSurface {
+                plane_designator: pw_i32(tags, at),
+                first_edge_index: pw_i32(tags, at + 4),
+                flags: tags[at + 8], breakable_surface_index: tags[at + 9],
+                material_index: pw_i16(tags, at + 10),
+            })
+            i += 1
+        }
+    }
+    if edge_info.0 != 0 && edge_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < edge_info.0 && i < 262144 {
+            let at = edge_info.1 + i.to_u64() * 24
+            if at + 24 > tags.len() { break }
+            bsp.edges.push(CollisionEdge {
+                vertex_indices: [pw_i32(tags, at), pw_i32(tags, at + 4)],
+                edge_indices: [pw_i32(tags, at + 8), pw_i32(tags, at + 12)],
+                surface_indices: [pw_i32(tags, at + 16), pw_i32(tags, at + 20)],
+            })
+            i += 1
+        }
+    }
+    if vertex_info.0 != 0 && vertex_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < vertex_info.0 && i < 131072 {
+            let at = vertex_info.1 + i.to_u64() * 16
+            if at + 16 > tags.len() { break }
+            bsp.vertices.push(CollisionVertex {
+                point: cam_point3(pw_f32(tags, at), pw_f32(tags, at + 4),
+                    pw_f32(tags, at + 8)),
+                first_edge_index: pw_i32(tags, at + 12),
+            })
+            i += 1
+        }
+    }
+    bsp
+}
+
+fn pw_parse_collision_model(tags: [u8], base: u32, root: u64)
+    -> CollisionModelData {
+    let model = collision_model_data_empty()
+    if root + 664 > tags.len() { return model }
+    let material_count = pw_u32(tags, root + 564)
+    let material_addr = pw_u32(tags, root + 568)
+    let material_offset = pw_offset(tags, base, material_addr,
+        material_count.to_u64() * 48)
+    if material_count != 0 && material_offset != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < material_count && i < 65536 {
+            let at = material_offset + i.to_u64() * 48
+            if at + 48 > tags.len() { break }
+            model.material_types.push(pw_i16(tags, at + 36))
+            i += 1
+        }
+    }
+    let mut_b = 0u64
+    while mut_b < 6 {
+        model.pathfinding_box[mut_b] = pw_f32(tags, root + 616 +
+            mut_b * 4)
+        mut_b += 1
+    }
+    let node_info = pw_block_offset(tags, base, root, 652, 64)
+    if node_info.0 != 0 && node_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < node_info.0 && i < 1024 {
+            let at = node_info.1 + i.to_u64() * 64
+            if at + 64 > tags.len() { break }
+            let node = collision_model_node_empty()
+            let mut_name: u64 = 0
+            while mut_name < 32 {
+                node.name[mut_name] = tags[at + mut_name]
+                mut_name += 1
+            }
+            node.region_index = pw_i16(tags, at + 32)
+            node.parent_node_index = pw_i16(tags, at + 34)
+            node.next_sibling_node_index = pw_i16(tags, at + 36)
+            node.first_child_node_index = pw_i16(tags, at + 38)
+            let bsp_count = pw_u32(tags, at + 52)
+            let bsp_addr = pw_u32(tags, at + 56)
+            let bsp_offset = pw_offset(tags, base, bsp_addr,
+                bsp_count.to_u64() * 96)
+            if bsp_count != 0 && bsp_offset != 0xffffffffffffffff {
+                let j: u32 = 0
+                while j < bsp_count && j < 64 {
+                    let bsp_at = bsp_offset + j.to_u64() * 96
+                    if bsp_at + 96 > tags.len() { break }
+                    node.bsps.push(physics_parse_collision_bsp(tags, base,
+                        bsp_at))
+                    j += 1
+                }
+            }
+            model.nodes.push(node)
+            i += 1
+        }
+    }
+    model
+}
+
+pub fn physics_parse_model(tags: [u8], base: u32, root: u64) -> PhysicsModel {
+    let model = physics_model_empty()
+    if root + 128 > tags.len() { return model }
+    let definition = model.definition
+    definition.radius = pw_f32(tags, root)
+    definition.moment = pw_f32(tags, root + 4)
+    definition.mass = pw_f32(tags, root + 8)
+    definition.center_of_mass = cam_point3(pw_f32(tags, root + 12),
+        pw_f32(tags, root + 16), pw_f32(tags, root + 20))
+    definition.density = pw_f32(tags, root + 24)
+    definition.gravity_scale = pw_f32(tags, root + 28)
+    definition.ground_friction = pw_f32(tags, root + 32)
+    definition.ground_depth = pw_f32(tags, root + 36)
+    definition.ground_damp_fraction = pw_f32(tags, root + 40)
+    definition.ground_normal_k1 = pw_f32(tags, root + 44)
+    definition.ground_normal_k0 = pw_f32(tags, root + 48)
+    definition.ground_unused = pw_f32(tags, root + 52)
+    definition.water_friction = pw_f32(tags, root + 56)
+    definition.water_depth = pw_f32(tags, root + 60)
+    definition.water_density = pw_f32(tags, root + 64)
+    definition.water_unused = pw_f32(tags, root + 68)
+    definition.air_friction = pw_f32(tags, root + 72)
+    definition.air_unused = pw_f32(tags, root + 76)
+    definition.xx_moment = pw_f32(tags, root + 80)
+    definition.yy_moment = pw_f32(tags, root + 84)
+    definition.zz_moment = pw_f32(tags, root + 88)
+    let inertial_info = pw_block_offset(tags, base, root, 92, 36)
+    definition.inertial_matrix_count = inertial_info.0.to_i32()
+    if inertial_info.0 != 0 && inertial_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < inertial_info.0 && i < 8 {
+            let at = inertial_info.1 + i.to_u64() * 36
+            if at + 36 > tags.len() { break }
+            model.inertial_matrices.push(RealMatrix3x3 {
+                forward: RealVector3D { i: pw_f32(tags, at),
+                    j: pw_f32(tags, at + 4), k: pw_f32(tags, at + 8) },
+                left: RealVector3D { i: pw_f32(tags, at + 12),
+                    j: pw_f32(tags, at + 16), k: pw_f32(tags, at + 20) },
+                up: RealVector3D { i: pw_f32(tags, at + 24),
+                    j: pw_f32(tags, at + 28), k: pw_f32(tags, at + 32) },
+            })
+            i += 1
+        }
+    }
+    let powered_info = pw_block_offset(tags, base, root, 104, 128)
+    definition.powered_mass_points_count = powered_info.0.to_i32()
+    if powered_info.0 != 0 && powered_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < powered_info.0 && i < 32 {
+            let at = powered_info.1 + i.to_u64() * 128
+            if at + 128 > tags.len() { break }
+            let def = powered_mass_point_definition_empty()
+            let mut_n: u64 = 0
+            while mut_n < 32 { def.name[mut_n] = tags[at + mut_n]; mut_n += 1 }
+            def.flags = pw_u32(tags, at + 32)
+            def.antigrav_strength = pw_f32(tags, at + 36)
+            def.antigrav_offset = pw_f32(tags, at + 40)
+            def.antigrav_height = pw_f32(tags, at + 44)
+            def.antigrav_damp_fraction = pw_f32(tags, at + 48)
+            def.antigrav_normal_k1 = pw_f32(tags, at + 52)
+            def.antigrav_normal_k0 = pw_f32(tags, at + 56)
+            model.powered_mass_points.push(def)
+            i += 1
+        }
+    }
+    let mass_info = pw_block_offset(tags, base, root, 116, 128)
+    definition.mass_points_count = mass_info.0.to_i32()
+    if mass_info.0 != 0 && mass_info.1 != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < mass_info.0 && i < 32 {
+            let at = mass_info.1 + i.to_u64() * 128
+            if at + 128 > tags.len() { break }
+            let mut_def = MassPointDefinition {
+                name: [0; 32], powered_mass_point_index: -1,
+                model_node_index: -1, flags: 0,
+                relative_mass: 0.0, mass: 0.0, relative_density: 0.0,
+                density: 0.0, position: cam_zero_point(),
+                forward: cam_vector3(1.0, 0.0, 0.0),
+                up: cam_vector3(0.0, 0.0, 1.0),
+                friction_type: 0, pad: 0,
+                friction_parallel_scale: 1.0,
+                friction_perpendicular_scale: 1.0, radius: 0.0,
+                reserved6c: [0; 20],
+            }
+            let mut_n: u64 = 0
+            while mut_n < 32 { mut_def.name[mut_n] = tags[at + mut_n]; mut_n += 1 }
+            mut_def.powered_mass_point_index = pw_i16(tags, at + 32)
+            mut_def.model_node_index = pw_i16(tags, at + 34)
+            mut_def.flags = pw_u32(tags, at + 36)
+            mut_def.relative_mass = pw_f32(tags, at + 40)
+            mut_def.mass = pw_f32(tags, at + 44)
+            mut_def.relative_density = pw_f32(tags, at + 48)
+            mut_def.density = pw_f32(tags, at + 52)
+            mut_def.position = cam_point3(pw_f32(tags, at + 56),
+                pw_f32(tags, at + 60), pw_f32(tags, at + 64))
+            mut_def.forward = cam_vector3(pw_f32(tags, at + 68),
+                pw_f32(tags, at + 72), pw_f32(tags, at + 76))
+            mut_def.up = cam_vector3(pw_f32(tags, at + 80),
+                pw_f32(tags, at + 84), pw_f32(tags, at + 88))
+            mut_def.friction_type = pw_i16(tags, at + 92)
+            mut_def.friction_parallel_scale = pw_f32(tags, at + 96)
+            mut_def.friction_perpendicular_scale = pw_f32(tags, at + 100)
+            mut_def.radius = pw_f32(tags, at + 104)
+            model.mass_points.push(mut_def)
+            i += 1
+        }
+    }
+    let _ = definition
+    model.definition = definition
+    model
+}
+
+fn pw_find_structure_bsp(tags: [u8], base: u32, tag_count: u64) -> u64 {
+    let scenario_id = pw_u32(tags, 4)
+    let entry = chupa.halo.resolve_tag(tags, 36, tag_count, scenario_id,
+        PHYSICS_WORLD_TAG_SCENARIO)
+    if entry != 0 {
+        let root = pw_offset(tags, base, pw_u32(tags, entry + 20), 1456)
+        if root != 0xffffffffffffffff {
+            let refs_count = pw_u32(tags, root + 1444).to_u64()
+            if refs_count != 0 && refs_count <= 16 {
+                let refs = pw_offset(tags, base, pw_u32(tags, root + 1448),
+                    refs_count * 32)
+                if refs != 0xffffffffffffffff {
+                    let bsp_id = pw_u32(tags, refs + 28)
+                    let bsp_entry = chupa.halo.resolve_tag(tags, 36, tag_count,
+                        bsp_id, PHYSICS_WORLD_TAG_STRUCTURE_BSP)
+                    if bsp_entry != 0 {
+                        let bsp_root = pw_offset(tags, base,
+                            pw_u32(tags, bsp_entry + 20), 1)
+                        if bsp_root != 0xffffffffffffffff { return bsp_root }
+                    }
+                }
+            }
+        }
+    }
+    let i: u64 = 0
+    while i < tag_count {
+        let tag = 36 + i * 32
+        if tag + 32 > tags.len() { break }
+        if pw_u32(tags, tag) == PHYSICS_WORLD_TAG_STRUCTURE_BSP {
+            let root = pw_offset(tags, base, pw_u32(tags, tag + 20), 1)
+            if root != 0xffffffffffffffff { return root }
+        }
+        i += 1
+    }
+    0xffffffffffffffff
+}
+
+fn pw_parse_structure_collision(tags: [u8], base: u32, root: u64,
+    mut world: CollisionWorld) -> bool {
+    if root + 380 > tags.len() { return false }
+    let bsp_count = pw_u32(tags, root + 176)
+    let bsp_addr = pw_u32(tags, root + 180)
+    let bsp_offset = pw_offset(tags, base, bsp_addr, bsp_count.to_u64() * 96)
+    if bsp_count == 0 || bsp_offset == 0xffffffffffffffff { return false }
+    world.structure = physics_parse_collision_bsp(tags, base, bsp_offset)
+    if world.structure.nodes.len() == 0 { return false }
+
+    let material_count = pw_u32(tags, root + 164)
+    let material_addr = pw_u32(tags, root + 168)
+    let material_offset = pw_offset(tags, base, material_addr,
+        material_count.to_u64() * 20)
+    if material_count != 0 && material_offset != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < material_count && i < 65536 {
+            let at = material_offset + i.to_u64() * 20
+            if at + 20 > tags.len() { break }
+            world.structure_material_types.push(pw_i16(tags, at + 18))
+            i += 1
+        }
+    }
+    let leaf_count = pw_u32(tags, root + 224)
+    let leaf_addr = pw_u32(tags, root + 228)
+    let leaf_offset = pw_offset(tags, base, leaf_addr, leaf_count.to_u64() * 16)
+    if leaf_count != 0 && leaf_offset != 0xffffffffffffffff {
+        let i: u32 = 0
+        while i < leaf_count && i < 131072 {
+            let at = leaf_offset + i.to_u64() * 16
+            if at + 16 > tags.len() { break }
+            world.leaf_clusters.push(pw_i16(tags, at + 8))
+            i += 1
+        }
+    }
+    world.breakable_flags = Vec.with_capacity<u8>(32)
+    let bi: i32 = 0
+    while bi < 32 { world.breakable_flags.push(255); bi += 1 }
+    true
+}
+
+pub fn physics_world_load(tags: [u8], structures: [u8]) -> HaloPhysicsWorld {
+    let world = halo_physics_world_empty()
+    if tags.len() < 36 { return world }
+    let base = chupa.halo.CACHE_FILES_TAG_CACHE_BASE_XBOX
+    let tag_count = pw_u32(tags, 12).to_u64()
+    if tag_count == 0 || tag_count > 65535 ||
+        36 + tag_count * 32 > tags.len() { return world }
+    let mut_slot: u64 = 0
+    while mut_slot < tag_count {
+        world.collision_slots.push(-1)
+        world.physics_slots.push(-1)
+        mut_slot += 1
+    }
+    let slot_i: u64 = 0
+    while slot_i < tag_count {
+        let entry = 36 + slot_i * 32
+        if entry + 32 > tags.len() { break }
+        let group = pw_u32(tags, entry)
+        let root = pw_offset(tags, base, pw_u32(tags, entry + 20), 1)
+        if root != 0xffffffffffffffff {
+            if group == PHYSICS_WORLD_TAG_COLLISION && root + 664 <= tags.len() {
+                let model = pw_parse_collision_model(tags, base, root)
+                world.collision_slots[slot_i] = world.collision.models.len().to_i32()
+                world.collision.models.push(model)
+            } else if group == PHYSICS_WORLD_TAG_PHYSICS &&
+                root + 128 <= tags.len() {
+                let model = physics_parse_model(tags, base, root)
+                world.physics_slots[slot_i] = world.physics_models.len().to_i32()
+                world.physics_models.push(model)
+            }
+        }
+        slot_i += 1
+    }
+    let mut_structures_ok = false
+    if structures.len() >= 24 && tag_count != 0 {
+        let scenario_entry = chupa.halo.resolve_tag(tags, 36, tag_count,
+            pw_u32(tags, 4), PHYSICS_WORLD_TAG_SCENARIO)
+        if scenario_entry != 0 {
+            let scenario_root = pw_offset(tags, base,
+                pw_u32(tags, scenario_entry + 20), 1456)
+            if scenario_root != 0xffffffffffffffff {
+                let refs_count = pw_u32(tags, scenario_root + 1444)
+                let refs_offset = pw_offset(tags, base,
+                    pw_u32(tags, scenario_root + 1448),
+                    refs_count.to_u64() * 32)
+                if refs_count != 0 && refs_count <= 16 &&
+                    refs_offset != 0xffffffffffffffff {
+                    let mut_cursor: u64 = 0
+                    let mut_r: u32 = 0
+                    while mut_r < refs_count && !mut_structures_ok {
+                        let ref = refs_offset + mut_r.to_u64() * 32
+                        if ref + 32 > tags.len() { break }
+                        let section_size = pw_u32(tags, ref + 4).to_u64()
+                        let section_base = pw_u32(tags, ref + 8)
+                        if section_size >= 24 &&
+                            mut_cursor + section_size <= structures.len() {
+                            let section = Vec.with_capacity<u8>(section_size)
+                            let mut_b: u64 = 0
+                            while mut_b < section_size {
+                                section.push(structures[mut_cursor + mut_b])
+                                mut_b += 1
+                            }
+                            let view = section.view_of()
+                            let root_address = pw_u32(view, 0)
+                            if root_address >= section_base {
+                                let root_offset =
+                                    (root_address - section_base).to_u64()
+                                if root_offset + 380 <= section_size {
+                                    mut_structures_ok = pw_parse_structure_collision(
+                                        view, section_base, root_offset,
+                                        mut world.collision)
+                                }
+                            }
+                        }
+                        mut_cursor += section_size
+                        mut_r += 1
+                    }
+                }
+            }
+        }
+    }
+    if !mut_structures_ok {
+        let bsp_root = pw_find_structure_bsp(tags, base, tag_count)
+        if bsp_root != 0xffffffffffffffff {
+            let _ = pw_parse_structure_collision(tags, base, bsp_root,
+                mut world.collision)
+        }
+    }
+    let _ = world
+    world
+}
+
+pub fn physics_world_collision_slot(world: HaloPhysicsWorld, tag_id: i32)
+    -> i32 {
+    let slot = (tag_id.to_u32() & 65535).to_u64()
+    if slot < world.collision_slots.len() {
+        world.collision_slots[slot]
+    } else { -1 }
+}
+
+pub fn physics_world_physics_slot(world: HaloPhysicsWorld, tag_id: i32)
+    -> i32 {
+    let slot = (tag_id.to_u32() & 65535).to_u64()
+    if slot < world.physics_slots.len() {
+        world.physics_slots[slot]
+    } else { -1 }
+}
+
+pub fn physics_world_collision_model(world: HaloPhysicsWorld, model_index: i32)
+    -> CollisionModelData {
+    if model_index >= 0 &&
+        model_index.to_u64() < world.collision.models.len() {
+        world.collision.models[model_index.to_u64()].clone()
+    } else { collision_model_data_empty() }
+}
+
+pub fn physics_world_add_object(mut world: HaloPhysicsWorld,
+    object_index: i32, object_type: i16, definition: ObjectDefinitionData,
+    position: CameraPoint3, forward: CameraVector3, up: CameraVector3,
+    object_flags: u32, damage_flags: u32, bounding_radius: f32,
+    player_index: i32, parent_object_index: i32, parent_seat_index: i16) {
+    let object = collision_object_empty()
+    object.object_index = object_index
+    object.object_type = object_type
+    object.object_flags = object_flags
+    object.damage_flags = damage_flags
+    object.bounding_sphere_center = position
+    object.bounding_sphere_radius = bounding_radius
+    object.player_index = player_index
+    object.parent_object_index = parent_object_index
+    object.parent_seat_index = parent_seat_index
+    let model_index = physics_world_collision_slot(world,
+        definition.collision_model_index)
+    object.model_index = model_index
+    if model_index >= 0 &&
+        model_index.to_u64() < world.collision.models.len() {
+        let model = world.collision.models[model_index.to_u64()]
+        let node_count = model.nodes.len()
+        let world_matrix = cam_matrix4x3_from_point_and_vectors(position,
+            forward, up)
+        let mut_i: u64 = 0
+        while mut_i < node_count {
+            object.matrices.push(world_matrix)
+            mut_i += 1
+        }
+        let mut_r: i32 = 0
+        while mut_r < 8 { object.region_permutations[mut_r.to_u64()] = 0;
+            mut_r += 1 }
+    }
+    let physics_index = physics_world_physics_slot(world,
+        definition.physics_index)
+    if physics_index >= 0 &&
+        physics_index.to_u64() < world.physics_models.len() {
+        let model = world.physics_models[physics_index.to_u64()]
+        object.has_physics = true
+        object.physics_model_index = physics_index
+        let mut_i: u64 = 0
+        while mut_i < model.mass_points.len() {
+            object.mass_points.push(model.mass_points[mut_i])
+            mut_i += 1
+        }
+        object.physics_world = physics_instance_world_matrix(forward, up,
+            position, model.definition.center_of_mass)
+    }
+    if object_type == COLLISION_OBJECT_TYPE_BIPED {
+        object.biped_base = position
+        object.biped_height = bounding_radius * 1.8
+        object.biped_width = bounding_radius * 0.45
+    }
+    world.collision.objects.push(object)
+}
+
+pub fn physics_world_object_count(world: HaloPhysicsWorld) -> u64 {
+    world.collision.objects.len()
+}
+
+pub fn physics_world_set_environment(mut world: HaloPhysicsWorld,
+    move env: PhysicsEnvironment) {
+    world.env = env
+}
+
+fn physics_world_object_from_datum(world: HaloPhysicsWorld,
+    objects: ObjectMap, definitions: ObjectDefinitionTable, id: u32)
+    -> CollisionObject {
+    let object = collision_object_empty()
+    let object_index = id.to_i32()
+    let definition_index = object_datum_definition_index(objects, id)
+    let definition = object_definition_table_lookup(definitions,
+        definition_index)
+    let position_sim = object_datum_position(objects, id)
+    let forward_sim = object_datum_forward(objects, id)
+    let up_sim = object_datum_up(objects, id)
+    let position = CameraPoint3 { x: position_sim.x.to_f32(),
+        y: position_sim.y.to_f32(), z: position_sim.z.to_f32() }
+    let forward = cam_vector3(forward_sim.x.to_f32(),
+        forward_sim.y.to_f32(), forward_sim.z.to_f32())
+    let up = cam_vector3(up_sim.x.to_f32(), up_sim.y.to_f32(),
+        up_sim.z.to_f32())
+    let object_type = object_datum_object_type(objects, id)
+    let flags = object_datum_flags(objects, id)
+    let damage_flags = object_datum_damage_flags(objects, id).to_u32()
+    let bounding_radius = object_datum_bounding_radius(objects, id)
+    let player_index = object_datum_owner_player_index(objects, id)
+    let parent_id = object_datum_parent(objects, id)
+    let parent_object_index: i32 = if parent_id == 0xffffffff { -1 }
+        else { parent_id.to_i32() }
+    object.object_index = object_index
+    object.object_type = object_type
+    object.object_flags = flags
+    object.damage_flags = damage_flags
+    object.bounding_sphere_center = position
+    object.bounding_sphere_radius = bounding_radius
+    object.player_index = player_index
+    object.parent_object_index = parent_object_index
+    object.parent_seat_index = -1
+    let model_index = physics_world_collision_slot(world,
+        definition.collision_model_index)
+    object.model_index = model_index
+    if model_index >= 0 &&
+        model_index.to_u64() < world.collision.models.len() {
+        let model = world.collision.models[model_index.to_u64()]
+        let world_matrix = cam_matrix4x3_from_point_and_vectors(position,
+            forward, up)
+        let mut_i: u64 = 0
+        while mut_i < model.nodes.len() {
+            object.matrices.push(world_matrix)
+            mut_i += 1
+        }
+        let mut_r: i32 = 0
+        while mut_r < 8 { object.region_permutations[mut_r.to_u64()] = 0;
+            mut_r += 1 }
+    }
+    let physics_index = physics_world_physics_slot(world,
+        definition.physics_index)
+    if physics_index >= 0 &&
+        physics_index.to_u64() < world.physics_models.len() {
+        let model = world.physics_models[physics_index.to_u64()]
+        object.has_physics = true
+        object.physics_model_index = physics_index
+        let mut_i: u64 = 0
+        while mut_i < model.mass_points.len() {
+            object.mass_points.push(model.mass_points[mut_i])
+            mut_i += 1
+        }
+        object.physics_world = physics_instance_world_matrix(forward, up,
+            position, model.definition.center_of_mass)
+    }
+    if object_type == COLLISION_OBJECT_TYPE_BIPED {
+        object.biped_base = position
+        object.biped_height = bounding_radius * 1.8
+        object.biped_width = bounding_radius * 0.45
+        object.biped_passes_through = false
+    }
+    object
+}
+
+pub fn physics_world_sync_objects(mut world: HaloPhysicsWorld,
+    objects: ObjectMap, definitions: ObjectDefinitionTable) {
+    // The object map is small enough for a direct refresh; matching records
+    // are updated in place and newly spawned objects are appended.
+    let id = object_map_first(objects)
+    while id != 0xffffffff {
+        let fresh = physics_world_object_from_datum(world, objects,
+            definitions, id)
+        let found: i64 = -1
+        let i: u64 = 0
+        while i < world.collision.objects.len() {
+            if world.collision.objects[i].object_index == fresh.object_index {
+                found = i.to_i64()
+                break
+            }
+            i += 1
+        }
+        if found >= 0 {
+            let idx = found.to_u64()
+            world.collision.objects[idx].object_flags = fresh.object_flags
+            world.collision.objects[idx].damage_flags = fresh.damage_flags
+            world.collision.objects[idx].bounding_sphere_center =
+                fresh.bounding_sphere_center
+            world.collision.objects[idx].bounding_sphere_radius =
+                fresh.bounding_sphere_radius
+            world.collision.objects[idx].physics_world = fresh.physics_world
+            let mut_m: u64 = 0
+            while mut_m < fresh.matrices.len() &&
+                mut_m < world.collision.objects[idx].matrices.len() {
+                world.collision.objects[idx].matrices[mut_m] =
+                    fresh.matrices[mut_m]
+                mut_m += 1
+            }
+        } else {
+            world.collision.objects.push(fresh)
+        }
+        let next = object_map_next(objects, id)
+        if next == id { break }
+        id = next
+    }
+}
+
+pub fn physics_world_populate_objects(mut world: HaloPhysicsWorld,
+    objects: ObjectMap, definitions: ObjectDefinitionTable) {
+    physics_world_sync_objects(mut world, objects, definitions)
+}

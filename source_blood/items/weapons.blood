@@ -1709,3 +1709,360 @@ test "weapon runtime validates definitions and sanitizes state" {
     }
     assert weapon_runtime_cooldown_ticks(penalized, 1.0) == 6
 }
+
+
+// ---------------------------------------------------------------------------
+// Weapon object runtime: object-owned lifecycle around WeaponRuntimeState,
+// total/loaded ammunition, firing/projectile distribution and network sync.
+
+@repr(C) @derive(Copy)
+pub struct WeaponObjectDefinition {
+    definition_index: i32,
+    runtime: WeaponRuntimeDefinition,
+    magazine_count: i16,
+    trigger_count: i16,
+    projectile_count: i16,
+    projectile_spread: f32,
+    projectile_definition_index: i32,
+    weapon_flags: u32,
+    trigger_distribution_function: i16,
+    trigger_distribution_angle: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponObjectRuntime {
+    object_id: u32,
+    definition_index: i32,
+    owner_object_index: u32,
+    owner_player_index: i32,
+    state: WeaponRuntimeState,
+    rounds_total: i16,
+    rounds_loaded_maximum: i16,
+    age: f32,
+    last_fired_tick: u32,
+    current_tick: u32,
+    put_away: bool,
+    integrated_light_power: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponObjectUpdate {
+    runtime: WeaponObjectRuntime,
+    events: WeaponRuntimeEvents,
+    projectile_count: u32,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponNetworkState {
+    trigger_state: i16,
+    magazine_state: i16,
+    rounds_loaded: i16,
+    rounds_total: i16,
+    age: f32,
+    heat: f32,
+    overheated: bool,
+    flags: u32,
+    owner_object_index: u32,
+    owner_player_index: i32,
+    last_fired_tick: u32,
+    put_away: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct WeaponProjectilePlan {
+    count: u32,
+    directions: [CameraVector3; 8],
+}
+
+pub fn weapon_runtime_definition_default() -> WeaponRuntimeDefinition {
+    WeaponRuntimeDefinition {
+        magazine_size: 32, rounds_per_shot: 1, firing_rate: 15.0,
+        reload_ticks: 40, heat_per_shot: 0.0,
+        heat_loss_per_second: 0.0, heat_overheated_threshold: 1.0,
+        heat_recovery_threshold: 0.5, age_per_shot: 0.0,
+        age_rate_of_fire_penalty: 0.0, age_heat_recovery_penalty: 0.0,
+        cannot_fire_at_maximum_age: false,
+    }
+}
+
+pub fn weapon_object_definition_new(definition_index: i32)
+    -> WeaponObjectDefinition {
+    WeaponObjectDefinition {
+        definition_index: definition_index,
+        runtime: weapon_runtime_definition_default(),
+        magazine_count: 1, trigger_count: 1,
+        projectile_count: 1, projectile_spread: 0.0,
+        projectile_definition_index: -1, weapon_flags: 0,
+        trigger_distribution_function: WEAPON_TRIGGER_DISTRIBUTION_POINT,
+        trigger_distribution_angle: 0.0,
+    }
+}
+
+pub fn weapon_object_new(object_id: u32, owner_object_index: u32,
+                         owner_player_index: i32,
+                         definition: WeaponObjectDefinition,
+                         rounds_total: i16, rounds_loaded: i16)
+    -> WeaponObjectRuntime {
+    let loaded = if rounds_loaded < 0 { 0 }
+        else if rounds_loaded > definition.runtime.magazine_size {
+            definition.runtime.magazine_size
+        } else { rounds_loaded }
+    let total = if rounds_total < loaded { loaded } else { rounds_total }
+    WeaponObjectRuntime {
+        object_id: object_id,
+        definition_index: definition.definition_index,
+        owner_object_index: owner_object_index,
+        owner_player_index: owner_player_index,
+        state: weapon_runtime_state_new(loaded),
+        rounds_total: total,
+        rounds_loaded_maximum: definition.runtime.magazine_size,
+        age: 0.0, last_fired_tick: 0xffffffff, current_tick: 0,
+        put_away: false, integrated_light_power: 0.0,
+    }
+}
+
+pub fn weapon_object_ammo_valid(weapon: WeaponObjectRuntime) -> bool {
+    weapon.rounds_total >= 0 && weapon.rounds_loaded_maximum >= 0 &&
+        weapon.state.rounds >= 0 &&
+        weapon.state.rounds <= weapon.rounds_loaded_maximum &&
+        weapon.state.rounds <= weapon.rounds_total &&
+        weapon_runtime_state_valid(weapon.state)
+}
+
+pub fn weapon_object_update(weapon: WeaponObjectRuntime,
+                            definition: WeaponObjectDefinition,
+                            trigger_down: bool) -> WeaponObjectUpdate {
+    let mut_rt = weapon
+    let result = WeaponObjectUpdate {
+        runtime: weapon, events: weapon_runtime_events_empty(),
+        projectile_count: 0,
+    }
+    if !weapon_runtime_definition_valid(definition.runtime) ||
+        !weapon_object_ammo_valid(mut_rt) {
+        result.runtime = mut_rt
+        return result
+    }
+    let mut_state = mut_rt.state
+    let mut_events = weapon_runtime_tick(mut mut_state, definition.runtime,
+        trigger_down)
+    mut_rt.state = mut_state
+    mut_rt.current_tick += 1
+    if mut_events.fired {
+        mut_rt.rounds_total -= definition.runtime.rounds_per_shot
+        if mut_rt.rounds_total < 0 { mut_rt.rounds_total = 0 }
+        if mut_rt.state.rounds > mut_rt.rounds_total {
+            mut_rt.state.rounds = mut_rt.rounds_total
+        }
+        mut_rt.last_fired_tick = mut_rt.current_tick
+        mut_rt.age = mut_rt.state.age
+        result.projectile_count = if definition.projectile_count > 8 {
+            8
+        } else if definition.projectile_count < 0 { 0 }
+        else { definition.projectile_count.to_u32() }
+    }
+    if mut_events.reload_completed {
+        let cap = if mut_rt.rounds_total < definition.runtime.magazine_size {
+            mut_rt.rounds_total
+        } else { definition.runtime.magazine_size }
+        if cap < 0 { mut_rt.state.rounds = 0 }
+        else { mut_rt.state.rounds = cap }
+    }
+    result.runtime = mut_rt
+    result.events = mut_events
+    result
+}
+
+pub fn weapon_object_pickup(weapon: WeaponObjectRuntime,
+                            owner_object_index: u32,
+                            owner_player_index: i32) -> WeaponObjectRuntime {
+    let mut_rt = weapon
+    mut_rt.owner_object_index = owner_object_index
+    mut_rt.owner_player_index = owner_player_index
+    mut_rt.put_away = false
+    mut_rt
+}
+
+pub fn weapon_object_drop(weapon: WeaponObjectRuntime) -> WeaponObjectRuntime {
+    let mut_rt = weapon
+    mut_rt.owner_object_index = 0xffffffff
+    mut_rt.owner_player_index = -1
+    mut_rt.put_away = false
+    mut_rt
+}
+
+pub fn weapon_object_put_away(weapon: WeaponObjectRuntime, away: bool,
+                              definition: WeaponObjectDefinition)
+    -> WeaponObjectRuntime {
+    let mut_rt = weapon
+    let immediate = !weapon_put_away_policy(false, false, false) ||
+        away
+    let _ = immediate
+    mut_rt.put_away = away
+    if away {
+        mut_rt.state.trigger_state = WEAPONS_TRIGGER_IDLE
+        let _ = definition
+    }
+    mut_rt
+}
+
+pub fn weapon_object_projectile_plan(definition: WeaponObjectDefinition,
+                                     forward: CameraVector3,
+                                     up: CameraVector3,
+                                     projectile_count: i16)
+    -> WeaponProjectilePlan {
+    let plan = WeaponProjectilePlan {
+        count: 0,
+        directions: [forward; 8],
+    }
+    let count = if projectile_count < 0 { 0 }
+        else if projectile_count > 8 { 8 } else { projectile_count }
+    plan.count = count.to_u32()
+    let i: u64 = 0
+    while i < count.to_u64() {
+        plan.directions[i] = weapon_projectile_distribute_forward(forward,
+            up, definition.trigger_distribution_function,
+            definition.trigger_distribution_angle, i.to_i16(), count)
+        i += 1
+    }
+    plan
+}
+
+pub fn weapon_object_network_state(weapon: WeaponObjectRuntime)
+    -> WeaponNetworkState {
+    let flags: u32 =
+        (if weapon.state.overheated { WEAPONS_FLAG_OVERHEATED } else { 0 }) |
+        (if weapon.put_away { 1u32 << 31 } else { 0 })
+    WeaponNetworkState {
+        trigger_state: weapon.state.trigger_state,
+        magazine_state: weapon.state.magazine_state,
+        rounds_loaded: weapon.state.rounds,
+        rounds_total: weapon.rounds_total,
+        age: weapon.age, heat: weapon.state.heat,
+        overheated: weapon.state.overheated, flags: flags,
+        owner_object_index: weapon.owner_object_index,
+        owner_player_index: weapon.owner_player_index,
+        last_fired_tick: weapon.last_fired_tick,
+        put_away: weapon.put_away,
+    }
+}
+
+pub fn weapon_object_apply_network_state(weapon: WeaponObjectRuntime,
+                                         state: WeaponNetworkState)
+    -> WeaponObjectRuntime {
+    let mut_rt = weapon
+    mut_rt.state.trigger_state = state.trigger_state
+    mut_rt.state.magazine_state = state.magazine_state
+    mut_rt.state.rounds = state.rounds_loaded
+    mut_rt.rounds_total = state.rounds_total
+    mut_rt.age = state.age
+    mut_rt.state.age = state.age
+    mut_rt.state.heat = state.heat
+    mut_rt.state.overheated = state.overheated
+    mut_rt.owner_object_index = state.owner_object_index
+    mut_rt.owner_player_index = state.owner_player_index
+    mut_rt.last_fired_tick = state.last_fired_tick
+    mut_rt.put_away = state.put_away
+    mut_rt
+}
+
+pub fn weapon_new(mut map: ObjectMap, placement: ObjectPlacement,
+                  definition: ObjectDefinitionData,
+                  weapon_definition: WeaponObjectDefinition)
+    -> (u32, WeaponObjectRuntime) {
+    let empty = weapon_object_new(0xffffffff, 0xffffffff, -1,
+        weapon_definition, 0, 0)
+    let id = object_create_from_placement(mut map, placement, definition)
+    if id == 0xffffffff { return (0xffffffff, empty) }
+    let rounds_total = if placement.definition_index >= 0 {
+        definition.weapon_rounds_loaded_maximum
+    } else { weapon_definition.runtime.magazine_size }
+    let runtime = weapon_object_new(id, placement.owner_object_index.to_u32(),
+        placement.owner_player_index, weapon_definition, rounds_total,
+        rounds_total)
+    (id, runtime)
+}
+
+pub fn weapon_place(mut map: ObjectMap, runtime: WeaponObjectRuntime,
+                    placement: ObjectPlacement) -> WeaponObjectRuntime {
+    let mut_rt = runtime
+    if mut_rt.object_id == 0xffffffff ||
+        object_datum_offset(map, mut_rt.object_id) == 0 { return mut_rt }
+    let px = placement.position.i + placement.up.i * placement.height
+    let py = placement.position.j + placement.up.j * placement.height
+    let pz = placement.position.k + placement.up.k * placement.height
+    object_datum_set_position(mut map, mut_rt.object_id,
+        chupa.simulation.SimPoint { x: px.to_f64(), y: py.to_f64(),
+            z: pz.to_f64() })
+    object_datum_set_orientation(mut map, mut_rt.object_id,
+        placement.forward.i, placement.forward.j, placement.forward.k,
+        placement.up.i, placement.up.j, placement.up.k)
+    mut_rt
+}
+
+pub fn weapon_delete(mut map: ObjectMap, runtime: WeaponObjectRuntime) -> u32 {
+    if runtime.object_id == 0xffffffff { return 0 }
+    object_delete(mut map, runtime.object_id)
+}
+
+test "weapon object lifecycle ammo reload and network" {
+    let definition = weapon_object_definition_new(30)
+    definition.runtime.magazine_size = 2
+    definition.runtime.firing_rate = 30.0
+    definition.runtime.reload_ticks = 2
+    definition.projectile_count = 3
+    definition.trigger_distribution_function =
+        WEAPON_TRIGGER_DISTRIBUTION_HORIZONTAL_FAN
+    definition.trigger_distribution_angle = 0.5
+    let weapon = weapon_object_new(1, 0xffffffff, 7, definition, 4, 2)
+    assert weapon_object_ammo_valid(weapon)
+    assert weapon.rounds_total == 4 && weapon.state.rounds == 2
+    let first = weapon_object_update(weapon, definition, true)
+    assert first.events.fired && first.projectile_count == 3
+    assert first.runtime.rounds_total == 3
+    assert first.runtime.state.rounds == 1
+    let second = weapon_object_update(first.runtime, definition, true)
+    assert second.events.fired && second.runtime.state.rounds == 0
+    let reloading = weapon_object_update(second.runtime, definition, false)
+    assert reloading.events.reload_started
+    let reloading2 = weapon_object_update(reloading.runtime, definition, false)
+    assert !reloading2.events.reload_completed
+    let reloading3 = weapon_object_update(reloading2.runtime, definition, false)
+    assert reloading3.events.reload_completed
+    assert reloading3.runtime.state.rounds == 2
+    assert reloading3.runtime.rounds_total == 2
+    let plan = weapon_object_projectile_plan(definition,
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), 4)
+    assert plan.count == 4 && plan.directions[0].i > 0.0
+    assert std.f32.abs(plan.directions[1].j) > 0.0
+    let net = weapon_object_network_state(reloading3.runtime)
+    assert net.rounds_loaded == 2 && net.rounds_total == 2
+    let picked = weapon_object_pickup(reloading3.runtime, 44, 3)
+    assert picked.owner_object_index == 44 && picked.owner_player_index == 3
+    let dropped = weapon_object_drop(picked)
+    assert dropped.owner_object_index == 0xffffffff &&
+        dropped.owner_player_index == -1
+    let restored = weapon_object_apply_network_state(weapon, net)
+    assert restored.state.rounds == 2 && restored.rounds_total == 2
+    let map = objects_initialize_sized(8, 8192)
+    let object_definition = ObjectDefinitionData {
+        definition_index: 30, object_type: 2, object_flags: 0,
+        bounding_radius: 0.4, render_bounding_radius: 0.4,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 0.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 2,
+        weapon_interval: 3,
+    }
+    let placement = object_placement_data_scenario(30, 0, 0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let (id, object_weapon) = weapon_new(mut map, placement,
+        object_definition, definition)
+    assert id != 0xffffffff && object_weapon.object_id == id
+    let moved = weapon_place(mut map, object_weapon,
+        object_placement_data_scenario(30, 0, 0,
+            4.0, 5.0, 6.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0))
+    assert object_datum_position(map, id).x == 4.0
+    assert weapon_delete(mut map, moved) == 1
+    assert object_datum_offset(map, id) == 0
+}

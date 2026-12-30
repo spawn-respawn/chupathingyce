@@ -1,92 +1,239 @@
 #pragma GCC visibility push(hidden)
-#define CHUPA_BLOOD_RENDER 1
-#define chupa_blood_render_submission_validate native_submission_validate
-#define chupa_blood_render_submission_populate native_submission_populate
-#define chupa_blood_render_frame_begin native_frame_begin
-#define chupa_blood_render_frame_shadow native_frame_shadow
-#define chupa_blood_render_frame_color native_frame_color
-#define chupa_blood_render_frame_particle native_frame_particle
 #include "../../../engine/render/submission3.c"
-#undef chupa_blood_render_submission_validate
-#undef chupa_blood_render_submission_populate
-#undef chupa_blood_render_frame_begin
-#undef chupa_blood_render_frame_shadow
-#undef chupa_blood_render_frame_color
-#undef chupa_blood_render_frame_particle
 
-/* Single exported host bridge into the Blood submission policy. Hidden C
- * wrappers below only marshal the Metal backend's calls into this descriptor. */
+/* The native host uses the shared C submission policy directly. The Blood
+ * policy remains the differential reference and is reachable through the
+ * exported descriptor below on toolchains that link Blood library roots. */
 struct native_render_call {
     uint32_t op, status;
     uint64_t a[9];
     float f0, f1;
 };
-static_assert(sizeof(struct native_render_call) == 88, "render call ABI");
+_Static_assert(sizeof(struct native_render_call) == 88, "render call ABI");
 
-extern uint32_t chupa_host_render_policy(uint64_t call_addr);
+struct host_sub_counts {
+    uint64_t instance_count, primitive_count;
+    uint16_t joints;
+};
+_Static_assert(sizeof(struct host_sub_counts) == 24, "counts ABI");
 
-static bool call_policy(struct native_render_call *call)
+struct host_sub_packet {
+    uint32_t ok, pass;
+    uint64_t primitive_index;
+    uint64_t pose;
+    int64_t program_index;
+    float clip[16], relative[16];
+    struct chupa_surface3 surface;
+};
+_Static_assert(sizeof(struct host_sub_packet) == 360, "packet ABI");
+
+struct host_sub_particle {
+    uint32_t ok;
+    uint64_t index;
+    float v[12];
+};
+_Static_assert(sizeof(struct host_sub_particle) == 64, "particle ABI");
+
+static void fill_packet(struct host_sub_packet *out,
+    const struct chupa_packet3 *p, const struct chupa_submission3 *r)
 {
-    call->status = chupa_host_render_policy((uint64_t)(uintptr_t)call);
-    return call->status != 0;
+    memset(out, 0, sizeof(*out));
+    out->ok = 1;
+    out->pass = (uint32_t)p->pass;
+    out->primitive_index = p->primitive ?
+        (uint64_t)(p->primitive - r->primitives) : 0;
+    out->pose = (uint64_t)(uintptr_t)p->pose;
+    if (p->pass != CHUPA_PASS_SHADOW && p->program &&
+        r->streams[CHUPA_PROGRAMS].data &&
+        p->program >= r->streams[CHUPA_PROGRAMS].data &&
+        p->program < r->streams[CHUPA_PROGRAMS].data +
+            r->streams[CHUPA_PROGRAMS].count * CHUPA_PROGRAM_FLOATS)
+    {
+        out->program_index =
+            (int64_t)((p->program - r->streams[CHUPA_PROGRAMS].data) /
+                CHUPA_PROGRAM_FLOATS) + 1;
+    }
+    memcpy(out->clip, p->clip, sizeof(out->clip));
+    memcpy(out->relative, p->relative, sizeof(out->relative));
+    out->surface = p->surface;
 }
 
-static uint64_t ptr(const void *value)
+static uint32_t host_policy_validate(const struct native_render_call *call)
 {
-    return (uint64_t)(uintptr_t)value;
+    const struct chupa_scene3 *scene =
+        (const struct chupa_scene3 *)(uintptr_t)call->a[0];
+    const struct chupa_skin_stream *skin =
+        (const struct chupa_skin_stream *)(uintptr_t)call->a[1];
+    bool has_skin = call->a[2] != 0;
+    struct host_sub_counts *counts =
+        (struct host_sub_counts *)(uintptr_t)call->a[3];
+    if (!scene || !counts || call->a[4] != 1 || !valid_scene(scene) ||
+        !valid_skin(has_skin ? skin : NULL, scene->mesh.count))
+        return 0;
+    for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++)
+        if (scene->streams[k].count > chupa_stream_limit[k])
+            return 0;
+    counts->instance_count = scene->instance_count;
+    counts->primitive_count = scene->primitive_count;
+    counts->joints = has_skin ? skin->joint_count : 0;
+    return 1;
 }
 
-bool native_submission_validate(const void *scene, const void *skin,
-    size_t has_skin, struct chupa_blood_sub_counts *counts, size_t counts_len)
+static uint32_t host_policy_populate(const struct native_render_call *call)
 {
-    struct native_render_call call = {.op = 0, .a = {
-        ptr(scene), ptr(skin), (uint64_t)has_skin, ptr(counts), (uint64_t)counts_len}};
-    return call_policy(&call);
+    const struct chupa_scene3 *scene =
+        (const struct chupa_scene3 *)(uintptr_t)call->a[0];
+    const struct chupa_skin_stream *skin =
+        (const struct chupa_skin_stream *)(uintptr_t)call->a[1];
+    bool has_skin = call->a[2] != 0;
+    struct chupa_submission3 *r =
+        (struct chupa_submission3 *)(uintptr_t)call->a[3];
+    struct chupa_instance3 *instances =
+        (struct chupa_instance3 *)(uintptr_t)call->a[5];
+    struct chupa_primitive3 *primitives =
+        (struct chupa_primitive3 *)(uintptr_t)call->a[7];
+    if (!scene || !r || call->a[4] != 1 || !valid_scene(scene) ||
+        !valid_skin(has_skin ? skin : NULL, scene->mesh.count) ||
+        (scene->instance_count && (!instances ||
+            call->a[6] < scene->instance_count)) ||
+        (scene->primitive_count && (!primitives ||
+            call->a[8] < scene->primitive_count)))
+        return 0;
+    for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++)
+    {
+        const struct chupa_stream_data3 *stream = &scene->streams[k];
+        if (!stream->count) continue;
+        if (!stream->data || stream->count > chupa_stream_limit[k] ||
+            !r->streams[k].data)
+            return 0;
+    }
+    if (scene->instance_count)
+        memcpy(instances, scene->instances,
+            scene->instance_count * sizeof(*instances));
+    if (scene->primitive_count)
+        memcpy(primitives, scene->primitives,
+            scene->primitive_count * sizeof(*primitives));
+    for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++)
+    {
+        const struct chupa_stream_data3 *stream = &scene->streams[k];
+        if (!stream->count) continue;
+        size_t bytes = stream->count * chupa_stream_width[k] * sizeof(float);
+        memcpy(r->streams[k].data, stream->data, bytes);
+        r->streams[k].count = stream->count;
+    }
+    r->instances = instances;
+    r->primitives = primitives;
+    r->instance_count = scene->instance_count;
+    r->primitive_count = scene->primitive_count;
+    r->joints = has_skin ? skin->joint_count : 0;
+    r->lastTime = 0;
+    r->zoneSet = false;
+    memset(&r->bounds, 0, sizeof(r->bounds));
+    bool first = true;
+    for (size_t i = 0; i < scene->instance_count; i++)
+    {
+        const struct chupa_instance3 *instance = &scene->instances[i];
+        const struct chupa_primitive3 *p =
+            &scene->primitives[instance->primitive];
+        if (p->material.surface.sky) continue;
+        struct chupa_bounds3 box =
+            chupa_world_bounds(p->bounds, instance->world);
+        for (int j = 0; j < 3; j++)
+        {
+            if (first || box.min[j] < r->bounds.min[j])
+                r->bounds.min[j] = box.min[j];
+            if (first || box.max[j] > r->bounds.max[j])
+                r->bounds.max[j] = box.max[j];
+        }
+        first = false;
+    }
+    r->clear[0] = .08f;
+    r->clear[1] = .12f;
+    r->clear[2] = .19f;
+    for (size_t i = 0; i < scene->primitive_count; i++)
+    {
+        const float *fog = scene->primitives[i].material.surface.fog;
+        if (fog[5] > 0)
+        {
+            memcpy(r->clear, fog, sizeof(r->clear));
+            break;
+        }
+    }
+    return 1;
 }
 
-bool native_submission_populate(const void *scene, const void *skin,
-    size_t has_skin, void *submission, size_t submission_len,
-    void *instances, size_t instances_len, void *primitives, size_t primitives_len)
+static uint32_t host_policy_frame_begin(const struct native_render_call *call)
 {
-    struct native_render_call call = {.op = 1, .a = {
-        ptr(scene), ptr(skin), (uint64_t)has_skin, ptr(submission),
-        (uint64_t)submission_len, ptr(instances), (uint64_t)instances_len,
-        ptr(primitives), (uint64_t)primitives_len}};
-    return call_policy(&call);
+    struct chupa_frame3 *frame =
+        (struct chupa_frame3 *)(uintptr_t)call->a[1];
+    struct chupa_submission3 *r =
+        (struct chupa_submission3 *)(uintptr_t)call->a[0];
+    const struct chupa_camera3 *camera =
+        (const struct chupa_camera3 *)(uintptr_t)call->a[3];
+    const struct chupa_draw_pose *poses =
+        (const struct chupa_draw_pose *)(uintptr_t)call->a[4];
+    if (!frame || !r || !camera || call->a[2] != 1) return 0;
+    return chupa_frame3_begin(frame, r, *camera, call->f0, call->f1,
+        poses, (size_t)call->a[5]) ? 1 : 0;
 }
 
-bool native_frame_begin(uint64_t scene_addr, void *frame, size_t frame_len,
-    const void *camera, float aspect, float elapsed, uint64_t poses_addr,
-    uint64_t pose_count)
+static uint32_t host_policy_shadow(const struct native_render_call *call)
 {
-    struct native_render_call call = {.op = 2, .a = {
-        scene_addr, ptr(frame), (uint64_t)frame_len, ptr(camera), poses_addr,
-        pose_count}, .f0 = aspect, .f1 = elapsed};
-    return call_policy(&call);
+    struct chupa_frame3 *frame =
+        (struct chupa_frame3 *)(uintptr_t)call->a[0];
+    struct host_sub_packet *out =
+        (struct host_sub_packet *)(uintptr_t)call->a[2];
+    if (!frame || !out || call->a[1] != 1 || call->a[3] != 1) return 0;
+    struct chupa_packet3 packet;
+    if (!chupa_frame3_shadow(frame, &packet)) return 0;
+    fill_packet(out, &packet, frame->scene);
+    return 1;
 }
 
-bool native_frame_shadow(void *frame, size_t frame_len,
-    struct chupa_blood_sub_packet *packet, size_t packet_len)
+static uint32_t host_policy_color(const struct native_render_call *call)
 {
-    struct native_render_call call = {.op = 3, .a = {
-        ptr(frame), (uint64_t)frame_len, ptr(packet), (uint64_t)packet_len}};
-    return call_policy(&call);
+    struct chupa_frame3 *frame =
+        (struct chupa_frame3 *)(uintptr_t)call->a[0];
+    struct host_sub_packet *out =
+        (struct host_sub_packet *)(uintptr_t)call->a[2];
+    if (!frame || !out || call->a[1] != 1 || call->a[3] != 1) return 0;
+    struct chupa_packet3 packet;
+    if (!chupa_frame3_color(frame, &packet)) return 0;
+    fill_packet(out, &packet, frame->scene);
+    return 1;
 }
 
-bool native_frame_color(void *frame, size_t frame_len,
-    struct chupa_blood_sub_packet *packet, size_t packet_len)
+static uint32_t host_policy_particle(const struct native_render_call *call)
 {
-    struct native_render_call call = {.op = 4, .a = {
-        ptr(frame), (uint64_t)frame_len, ptr(packet), (uint64_t)packet_len}};
-    return call_policy(&call);
+    struct chupa_frame3 *frame =
+        (struct chupa_frame3 *)(uintptr_t)call->a[0];
+    struct host_sub_particle *out =
+        (struct host_sub_particle *)(uintptr_t)call->a[2];
+    if (!frame || !out || call->a[1] != 1 || call->a[3] != 1) return 0;
+    float v[12];
+    size_t index = 0;
+    if (!chupa_frame3_particle(frame, v, &index)) return 0;
+    memset(out, 0, sizeof(*out));
+    out->ok = 1;
+    out->index = (uint64_t)index;
+    memcpy(out->v, v, sizeof(v));
+    return 1;
 }
 
-struct chupa_blood_sub_particle native_frame_particle(void *frame,
-    size_t frame_len)
+__attribute__((visibility("default"), weak, used))
+uint32_t chupa_host_render_policy(uint64_t call_addr)
 {
-    struct chupa_blood_sub_particle result = {0};
-    struct native_render_call call = {.op = 5, .a = {
-        ptr(frame), (uint64_t)frame_len, ptr(&result), 1}};
-    if (!call_policy(&call)) return (struct chupa_blood_sub_particle){0};
-    return result;
+    const struct native_render_call *call =
+        (const struct native_render_call *)(uintptr_t)call_addr;
+    if (!call) return 0;
+    switch (call->op)
+    {
+    case 0: return host_policy_validate(call);
+    case 1: return host_policy_populate(call);
+    case 2: return host_policy_frame_begin(call);
+    case 3: return host_policy_shadow(call);
+    case 4: return host_policy_color(call);
+    case 5: return host_policy_particle(call);
+    default: return 0;
+    }
 }

@@ -426,6 +426,862 @@ pub fn collision_move_point(
     (mut_collision_count, mut_new_position, mut_new_velocity)
 }
 
+
+// ---------------------------------------------------------------------------
+// Full Halo collision world traversal. The caller supplies the parsed
+// structure collision BSP, breakable flags, leaf->cluster mapping, cluster fog
+// media, collision model table and live collision objects. These functions
+// mirror collisions.c without C global state.
+
+@repr(C) @derive(Copy)
+pub struct CollisionClusterFog {
+    enabled: bool,
+    plane_n: CameraVector3,
+    plane_d: f32,
+    material_type: i16,
+    pad: i16,
+}
+
+@repr(C)
+pub struct CollisionObject {
+    object_index: i32,
+    object_type: i16,
+    pad: i16,
+    object_flags: u32,
+    damage_flags: u32,
+    bounding_sphere_center: CameraPoint3,
+    bounding_sphere_radius: f32,
+    model_index: i32,
+    physics_model_index: i32,
+    has_physics: bool,
+    physics_flag_pad: u8,
+    parent_seat_pad: i16,
+    parent_object_index: i32,
+    parent_seat_index: i16,
+    player_index: i32,
+    biped_passes_through: bool,
+    biped_base: CameraPoint3,
+    biped_height: f32,
+    biped_width: f32,
+    physics_world: CameraMatrix4x3,
+    mass_points: Vec<MassPointDefinition>,
+    matrices: Vec<CameraMatrix4x3>,
+    region_permutations: [i32; 8],
+}
+
+pub struct CollisionWorld {
+    structure: CollisionBspData,
+    breakable_flags: Vec<u8>,
+    leaf_clusters: Vec<i16>,
+    structure_material_types: Vec<i16>,
+    cluster_fog: Vec<CollisionClusterFog>,
+    models: Vec<CollisionModelData>,
+    objects: Vec<CollisionObject>,
+}
+
+pub fn collision_world_empty() -> CollisionWorld {
+    CollisionWorld {
+        structure: collision_bsp_data_empty(),
+        breakable_flags: Vec.new<u8>(),
+        leaf_clusters: Vec.new<i16>(),
+        structure_material_types: Vec.new<i16>(),
+        cluster_fog: Vec.new<CollisionClusterFog>(),
+        models: Vec.new<CollisionModelData>(),
+        objects: Vec.new<CollisionObject>(),
+    }
+}
+
+pub fn collision_cluster_fog_empty() -> CollisionClusterFog {
+    CollisionClusterFog {
+        enabled: false, plane_n: cam_zero_vector(), plane_d: 0.0,
+        material_type: -1, pad: 0,
+    }
+}
+
+pub fn collision_object_empty() -> CollisionObject {
+    CollisionObject {
+        object_index: -1, object_type: -1, pad: 0,
+        object_flags: 0, damage_flags: 0,
+        bounding_sphere_center: cam_zero_point(),
+        bounding_sphere_radius: 0.0, model_index: -1,
+        physics_model_index: -1, has_physics: false, physics_flag_pad: 0, parent_seat_pad: 0,
+        parent_object_index: -1, parent_seat_index: -1, player_index: -1,
+        biped_passes_through: false, biped_base: cam_zero_point(),
+        biped_height: 0.0, biped_width: 0.0,
+        physics_world: cam_matrix4x3_rotation_from_vectors(
+            cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0)),
+        mass_points: Vec.new<MassPointDefinition>(),
+        matrices: Vec.new<CameraMatrix4x3>(),
+        region_permutations: [-1; 8],
+    }
+}
+
+pub const COLLISION_OBJECT_FLAG_INVISIBLE: u32 = 1 << 0
+pub const COLLISION_OBJECT_FLAG_NO_COLLISIONS: u32 = 1 << 24
+pub const COLLISION_OBJECT_FLAG_FORGE_PHASED: u32 = 1 << 28
+pub const COLLISION_DAMAGE_FLAG_DEAD: u32 = 1 << 2
+pub const COLLISION_TEST_OBJECTS_FORGE_PHASED: u32 = 1 << 23
+pub const COLLISION_OBJECT_TYPE_BIPED: i16 = 0
+pub const COLLISION_OBJECT_TYPE_VEHICLE: i16 = 1
+pub const COLLISION_OBJECT_TYPE_WEAPON: i16 = 2
+pub const COLLISION_OBJECT_TYPE_EQUIPMENT: i16 = 3
+pub const COLLISION_OBJECT_TYPE_GARBAGE: i16 = 4
+pub const COLLISION_OBJECT_TYPE_PROJECTILE: i16 = 5
+pub const COLLISION_OBJECT_TYPE_SCENERY: i16 = 6
+pub const COLLISION_OBJECT_TYPE_MACHINE: i16 = 7
+pub const COLLISION_OBJECT_TYPE_CONTROL: i16 = 8
+pub const COLLISION_OBJECT_TYPE_LIGHT_FIXTURE: i16 = 9
+pub const COLLISION_OBJECT_TYPE_PLACEHOLDER: i16 = 10
+pub const COLLISION_OBJECT_TYPE_SOUND_SCENERY: i16 = 11
+
+fn collision_cluster_from_leaf(world: CollisionWorld, leaf_index: i32) -> i32 {
+    if leaf_index == -1 { return -1 }
+    let index = (leaf_index & LONG_MAX).to_u64()
+    if index >= world.leaf_clusters.len() { return -1 }
+    world.leaf_clusters[index].to_i32()
+}
+
+fn collision_structure_material_type(world: CollisionWorld,
+    material_index: i16) -> i32 {
+    if material_index < 0 ||
+        material_index.to_u64() >= world.structure_material_types.len() {
+        return -1
+    }
+    world.structure_material_types[material_index.to_u64()].to_i32()
+}
+
+fn collision_world_bsp_point_leaf(bsp: CollisionBspData,
+    point: CameraPoint3) -> i32 {
+    let node_index: i32 = 0
+    let depth: i32 = 0
+    while true {
+        if node_index < 0 || node_index.to_u64() >= bsp.nodes.len() ||
+            depth >= BSP3D_MAXIMUM_TRAVERSAL_DEPTH.to_i32() { return -1 }
+        depth += 1
+        let node = bsp.nodes[node_index.to_u64()]
+        let plane_index = node.plane_designator & LONG_MAX
+        if plane_index < 0 || plane_index.to_u64() >= bsp.planes.len() {
+            return -1
+        }
+        let plane = bsp.planes[plane_index.to_u64()]
+        let distance = plane.n.i * point.x + plane.n.j * point.y +
+            plane.n.k * point.z - plane.d
+        node_index = node.children[if distance >= 0.0 { 1u64 } else { 0u64 }]
+        if (node_index & LONG_MIN) != 0 { break }
+    }
+    if node_index == -1 { -1 } else { node_index & LONG_MAX }
+}
+
+fn collision_fast_vector_sphere(point: CameraPoint3, vector: CameraVector3,
+    center: CameraPoint3, radius: f32) -> bool {
+    let delta = cam_vector_from_points3d(point, center)
+    let outside = cam_vec_magnitude_squared(delta) - radius * radius
+    if outside <= 0.0 { return true }
+    let projection = cam_vec_dot(delta, vector)
+    if projection <= 0.0 { return false }
+    let length_squared = cam_vec_magnitude_squared(vector)
+    if length_squared == 0.0 { return false }
+    let discriminant = projection * projection - length_squared * outside
+    if discriminant < 0.0 { return false }
+    let hit_t = (projection - cam_sqrt(discriminant)) / length_squared
+    hit_t >= 0.0 && hit_t <= 1.0
+}
+
+fn collision_transform_plane(matrix: CameraMatrix4x3,
+    plane_n: CameraVector3, plane_d: f32) -> (CameraVector3, f32) {
+    let transformed = cam_matrix4x3_transform_normal(matrix, plane_n)
+    let (normal, magnitude) = cam_vec_normalize(transformed)
+    let normal = if magnitude > 0.0 { normal } else { transformed }
+    let d = plane_d * matrix.scale + cam_vec_dot(CameraVector3 {
+        i: matrix.position.x, j: matrix.position.y, k: matrix.position.z },
+        normal)
+    (normal, d)
+}
+
+fn collision_object_point_test(world: CollisionWorld, object: CollisionObject,
+    flags: u32, point: CameraPoint3, ignore_object_index: i32) -> bool {
+    if object.object_index == ignore_object_index ||
+        (object.object_flags & COLLISION_OBJECT_FLAG_INVISIBLE) != 0 {
+        return false
+    }
+    if object.object_type < 0 || object.object_type >= 32 { return false }
+    let type_bit = 1u32 << (object.object_type.to_u32() + 8)
+    if (flags & type_bit) == 0 { return false }
+    if !collision_fast_vector_sphere(point, cam_zero_vector(),
+        object.bounding_sphere_center, object.bounding_sphere_radius) {
+        if !collision_object_point_in_sphere(point,
+            object.bounding_sphere_center, object.bounding_sphere_radius) {
+            return false
+        }
+    }
+    if (flags & COLLISION_TEST_USE_VEHICLE_PHYSICS) != 0 &&
+        object.object_type == COLLISION_OBJECT_TYPE_VEHICLE &&
+        object.has_physics {
+        let local = cam_matrix4x3_inverse_transform_point(object.physics_world,
+            point)
+        let count = if object.mass_points.len() > 32 { 32 }
+            else { object.mass_points.len() }
+        let i: u64 = 0
+        while i < count {
+            let mass_point = object.mass_points[i]
+            let dx = local.x - mass_point.position.x
+            let dy = local.y - mass_point.position.y
+            let dz = local.z - mass_point.position.z
+            if dx * dx + dy * dy + dz * dz <=
+                mass_point.radius * mass_point.radius { return true }
+            i += 1
+        }
+        return false
+    }
+    if object.model_index < 0 ||
+        object.model_index.to_u64() >= world.models.len() { return false }
+    if object.matrices.len() == 0 { return false }
+    let model = world.models[object.model_index.to_u64()]
+    let instance = collision_model_instance_new(true, object.object_index,
+        model, object.matrices.view_of(), object.region_permutations)
+    collision_model_test_point(model, instance, point)
+}
+
+fn collision_object_point_in_sphere(point: CameraPoint3, center: CameraPoint3,
+    radius: f32) -> bool {
+    let dx = point.x - center.x
+    let dy = point.y - center.y
+    let dz = point.z - center.z
+    dx * dx + dy * dy + dz * dz <= radius * radius
+}
+
+fn collision_object_vector_test(world: CollisionWorld, object: CollisionObject,
+    flags: u32, bsp_flags: u32, point: CameraPoint3, vector: CameraVector3,
+    ignore_object_index: i32, mut collision: [CollisionResult; 1]) -> bool {
+    if object.object_index == ignore_object_index ||
+        (object.object_flags & COLLISION_OBJECT_FLAG_INVISIBLE) != 0 {
+        return false
+    }
+    if object.object_type < 0 || object.object_type >= 32 { return false }
+    let type_bit = 1u32 << (object.object_type.to_u32() + 8)
+    if (flags & type_bit) == 0 { return false }
+    if (object.object_flags & COLLISION_OBJECT_FLAG_FORGE_PHASED) != 0 &&
+        (flags & COLLISION_TEST_OBJECTS_FORGE_PHASED) == 0 {
+        return false
+    }
+    if !collision_fast_vector_sphere(point, vector,
+        object.bounding_sphere_center, object.bounding_sphere_radius) {
+        return false
+    }
+    let hit = false
+    if (flags & COLLISION_TEST_USE_VEHICLE_PHYSICS) != 0 &&
+        object.object_type == COLLISION_OBJECT_TYPE_VEHICLE &&
+        object.has_physics {
+        let (ok, result) = physics_test_vector(object.physics_world,
+            object.mass_points.view_of(), point, vector)
+        if ok && collision[0].t > result.t {
+            collision[0].collision_type = COLLISION_RESULT_OBJECT
+            collision[0].t = result.t
+            collision[0].plane_n = result.plane_n
+            collision[0].plane_d = result.plane_d
+            collision[0].material_type = -1
+            collision[0].object_index = object.object_index
+            collision[0].region_index = -1
+            collision[0].node_index = -1
+            collision[0].bsp_index = -1
+            collision[0].surface_index = -1
+            collision[0].plane_designator = -1
+            collision[0].flags = 0
+            collision[0].breakable_surface_index = 0
+            collision[0].material_index = -1
+            hit = true
+        }
+    } else if object.model_index >= 0 &&
+        object.model_index.to_u64() < world.models.len() &&
+        object.matrices.len() != 0 {
+        let model = world.models[object.model_index.to_u64()]
+        let instance = collision_model_instance_new(true, object.object_index,
+            model, object.matrices.view_of(), object.region_permutations)
+        let probe: [CollisionModelTestVectorResult; 1] = [
+            collision_model_test_vector_result_empty()]
+        if collision_model_test_vector(model, instance, bsp_flags, point,
+            vector, mut probe) && collision[0].t > probe[0].bsp_result.t {
+            let bsp = probe[0].bsp_result
+            let matrix = object.matrices[probe[0].node_index.to_u64()]
+            let plane = collision_transform_plane(matrix, bsp.plane_n,
+                bsp.plane_d)
+            let plane_n = plane.0
+            let plane_d = plane.1
+            if (bsp.plane_designator & LONG_MIN) != 0 {
+                plane_n = cam_vec_neg(plane_n)
+                plane_d = -plane_d
+            }
+            collision[0].collision_type = COLLISION_RESULT_OBJECT
+            collision[0].t = bsp.t
+            collision[0].plane_n = plane_n
+            collision[0].plane_d = plane_d
+            collision[0].material_type = collision_model_get_material_type(
+                model.material_types.view_of(), bsp.material_index).to_i16()
+            collision[0].object_index = object.object_index
+            collision[0].region_index = probe[0].region_index
+            collision[0].node_index = probe[0].node_index
+            collision[0].bsp_index = probe[0].bsp_index
+            collision[0].surface_index = bsp.surface_index
+            collision[0].plane_designator = bsp.plane_designator
+            collision[0].flags = bsp.flags
+            collision[0].breakable_surface_index = bsp.breakable_surface_index
+            collision[0].material_index = bsp.material_index
+            hit = true
+        }
+    }
+    hit
+}
+
+fn collision_object_features(world: CollisionWorld, object: CollisionObject,
+    flags: u32, center: CameraPoint3, radius: f32, height: f32, width: f32,
+    ignore_object_index: i32, mut features: CollisionFeatureList) {
+    if object.object_index == ignore_object_index ||
+        (object.object_flags & COLLISION_OBJECT_FLAG_INVISIBLE) != 0 ||
+        (object.object_flags & COLLISION_OBJECT_FLAG_NO_COLLISIONS) != 0 {
+        return
+    }
+    if object.object_type == COLLISION_OBJECT_TYPE_BIPED &&
+        (object.damage_flags & COLLISION_DAMAGE_FLAG_DEAD) != 0 {
+        return
+    }
+    let reach = object.bounding_sphere_radius + radius
+    if !collision_object_point_in_sphere(center,
+        object.bounding_sphere_center, reach) { return }
+    if object.object_type < 0 || object.object_type >= 32 { return }
+    let type_bit = 1u32 << (object.object_type.to_u32() + 8)
+    if (flags & type_bit) == 0 { return }
+    if object.object_type == COLLISION_OBJECT_TYPE_BIPED {
+        if (flags & COLLISION_TEST_SKIP_PASSTHROUGH_BIPEDS) != 0 &&
+            object.biped_passes_through { return }
+        if (flags & COLLISION_TEST_SKIP_PLAYER_BIPEDS) != 0 &&
+            object.player_index != -1 { return }
+        if object.parent_object_index != -1 && object.parent_seat_index != -1 {
+            return
+        }
+        let base = CameraPoint3 { x: object.biped_base.x,
+            y: object.biped_base.y,
+            z: object.biped_base.z + object.biped_height }
+        collision_features_from_point(mut features, base,
+            object.biped_height + height, object.biped_width + width,
+            object.object_index, -1, 0, 255, -1)
+    } else if object.object_type == COLLISION_OBJECT_TYPE_VEHICLE ||
+        object.object_type == COLLISION_OBJECT_TYPE_SCENERY ||
+        object.object_type == COLLISION_OBJECT_TYPE_MACHINE ||
+        object.object_type == COLLISION_OBJECT_TYPE_CONTROL {
+        if (flags & COLLISION_TEST_USE_VEHICLE_PHYSICS) != 0 &&
+            object.object_type == COLLISION_OBJECT_TYPE_VEHICLE &&
+            object.has_physics {
+            let _ = physics_get_features_in_sphere(mut features, object.physics_world,
+                object.mass_points.view_of(), object.object_index, center,
+                radius, height, width)
+        } else if object.model_index >= 0 &&
+            object.model_index.to_u64() < world.models.len() &&
+            object.matrices.len() != 0 {
+            let model = world.models[object.model_index.to_u64()]
+            let instance = collision_model_instance_new(true,
+                object.object_index, model, object.matrices.view_of(),
+                object.region_permutations)
+            let _ = collision_model_get_features_in_sphere(model, instance, center,
+                radius, height, width, mut features)
+        }
+    }
+}
+
+pub fn collision_test_point_world(world: CollisionWorld, flags: u32,
+    point: CameraPoint3, ignore_object_index: i32) -> bool {
+    if (flags & COLLISION_TEST_ENVIRONMENT_FLAGS) == 0 { return false }
+    let leaf_index = collision_world_bsp_point_leaf(world.structure, point)
+    if leaf_index == -1 { return true }
+    if (flags & COLLISION_TEST_OBJECTS) == 0 { return false }
+    let i: u64 = 0
+    while i < world.objects.len() {
+        if collision_object_point_test(world, world.objects[i], flags, point,
+            ignore_object_index) { return true }
+        i += 1
+    }
+    false
+}
+
+pub fn collision_test_sphere_world(world: CollisionWorld,
+    center: CameraPoint3, radius: f32, ignore_object_index: i32) -> bool {
+    let _ = ignore_object_index
+    let leaf = collision_world_bsp_point_leaf(world.structure, center)
+    if leaf != -1 {
+        let probe: [CollisionBspTestSphereResult; 1] = [
+            collision_bsp_test_sphere_result_empty()]
+        if !collision_bsp_test_sphere(world.structure,
+            world.breakable_flags.view_of(), center, radius, mut probe) {
+            return false
+        }
+    }
+    true
+}
+
+pub fn collision_test_vector_world(world: CollisionWorld, flags_in: u32,
+    point: CameraPoint3, vector: CameraVector3, ignore_object_index: i32,
+    mut collision: [CollisionResult; 1]) -> bool {
+    let flags = flags_in
+    let test_environment = (flags & (COLLISION_TEST_STRUCTURE |
+        COLLISION_TEST_MEDIA | COLLISION_TEST_OBJECTS)) != 0
+    collision[0] = collision_result_empty()
+    collision[0].collision_type = -1
+    collision[0].t = 1.0
+    if !test_environment {
+        collision[0].point = CameraPoint3 {
+            x: point.x + vector.i, y: point.y + vector.j, z: point.z + vector.k,
+        }
+        let leaf = collision_world_bsp_point_leaf(world.structure,
+            collision[0].point)
+        collision[0].location.leaf_index = leaf
+        collision[0].location.cluster_index =
+            collision_cluster_from_leaf(world, leaf).to_i16()
+        return false
+    }
+    let hit = false
+    if (flags & (COLLISION_TEST_FRONT_FACING_SURFACES |
+        COLLISION_TEST_BACK_FACING_SURFACES)) == 0 {
+        flags |= COLLISION_TEST_FRONT_FACING_SURFACES |
+            COLLISION_TEST_BACK_FACING_SURFACES
+    }
+    let bsp_flags = flags & (COLLISION_TEST_FRONT_FACING_SURFACES |
+        COLLISION_TEST_BACK_FACING_SURFACES |
+        COLLISION_TEST_IGNORE_TWO_SIDED |
+        COLLISION_TEST_IGNORE_INVISIBLE |
+        COLLISION_TEST_IGNORE_BREAKABLE)
+    let probe: [CollisionBspTestVectorResult; 1] = [
+        collision_bsp_test_vector_result_empty()]
+    let structure_met = collision_bsp_test_vector(bsp_flags, world.structure,
+        world.breakable_flags.view_of(), point, vector, COLLISION_REAL_MAX,
+        mut probe)
+    if structure_met && (flags & COLLISION_TEST_STRUCTURE) != 0 {
+        let bsp = probe[0]
+        let plane_n = bsp.plane_n
+        let plane_d = bsp.plane_d
+        if (bsp.plane_designator & LONG_MIN) != 0 {
+            plane_n = cam_vec_neg(plane_n)
+            plane_d = -plane_d
+        }
+        collision[0].t = bsp.t
+        collision[0].collision_type = COLLISION_RESULT_STRUCTURE
+        collision[0].plane_n = plane_n
+        collision[0].plane_d = plane_d
+        collision[0].material_type =
+            collision_structure_material_type(world,
+                bsp.material_index).to_i16()
+        collision[0].surface_index = bsp.surface_index
+        collision[0].plane_designator = bsp.plane_designator
+        collision[0].flags = bsp.flags
+        collision[0].breakable_surface_index = bsp.breakable_surface_index
+        collision[0].material_index = bsp.material_index
+        hit = true
+    }
+    if probe[0].leaf_count > 0 {
+        let first_leaf = probe[0].leaf_indices[0]
+        collision[0].start_location.leaf_index = first_leaf
+        collision[0].start_location.cluster_index =
+            collision_cluster_from_leaf(world, first_leaf).to_i16()
+        let last_leaf = probe[0].leaf_indices[
+            (probe[0].leaf_count - 1).to_u64()]
+        collision[0].location.leaf_index = last_leaf
+        collision[0].location.cluster_index =
+            collision_cluster_from_leaf(world, last_leaf).to_i16()
+    }
+    if (flags & COLLISION_TEST_MEDIA) != 0 &&
+        collision[0].location.cluster_index != -1 &&
+        collision[0].location.cluster_index.to_u64() < world.cluster_fog.len() {
+        let fog = world.cluster_fog[
+            collision[0].location.cluster_index.to_u64()]
+        if fog.enabled {
+            let point_distance = collision_plane_distance(fog.plane_n,
+                fog.plane_d, point)
+            let vector_dot = cam_vec_dot(fog.plane_n, vector)
+            if (point_distance > 0.0) != (vector_dot > 0.0) &&
+                std.f32.abs(point_distance) < std.f32.abs(vector_dot) &&
+                std.f32.abs(vector_dot) >= CAM_EPSILON {
+                let t = -(point_distance / vector_dot)
+                if t < collision[0].t {
+                    collision[0].t = t
+                    collision[0].collision_type = COLLISION_RESULT_MEDIA
+                    if point_distance < 0.0 {
+                        collision[0].plane_n = cam_vec_neg(fog.plane_n)
+                        collision[0].plane_d = -fog.plane_d
+                        collision[0].material_type = 0
+                    } else {
+                        collision[0].plane_n = fog.plane_n
+                        collision[0].plane_d = fog.plane_d
+                        collision[0].material_type = fog.material_type
+                    }
+                    hit = true
+                }
+            }
+        }
+    }
+    if (flags & COLLISION_TEST_OBJECTS) != 0 {
+        if (flags & COLLISION_TEST_OBJECTS_ALL_TYPES_FLAGS) == 0 {
+            flags |= COLLISION_TEST_OBJECTS_ALL_TYPES_FLAGS
+        }
+        let i: u64 = 0
+        while i < world.objects.len() {
+            if collision_object_vector_test(world, world.objects[i], flags,
+                bsp_flags, point, vector, ignore_object_index, mut collision) {
+                hit = true
+            }
+            i += 1
+        }
+    }
+    if !hit { collision[0].t = 1.0 }
+    collision[0].point = collision_point_from_line3d(point, vector,
+        collision[0].t)
+    if (flags & COLLISION_TEST_TRY_TO_KEEP_LOCATION_VALID) != 0 && hit &&
+        collision[0].location.leaf_index != -1 {
+        let leaf = collision_world_bsp_point_leaf(world.structure,
+            collision[0].point)
+        if leaf != collision[0].location.leaf_index {
+            collision[0].point = cam_point_from_line3d(collision[0].point,
+                collision[0].plane_n, 0.00024414062)
+            let mut_test_leaf = collision_world_bsp_point_leaf(world.structure,
+                collision[0].point)
+            if mut_test_leaf == -1 {
+                let vector_dot = cam_vec_dot(vector, collision[0].plane_n)
+                let step = if vector_dot != 0.0 {
+                    0.00024414062 / std.f32.abs(vector_dot)
+                } else { 0.03125 }
+                while true {
+                    collision[0].t = if collision[0].t - step > 0.0 {
+                        collision[0].t - step
+                    } else { 0.0 }
+                    collision[0].point = collision_point_from_line3d(point,
+                        vector, collision[0].t)
+                    mut_test_leaf = collision_world_bsp_point_leaf(
+                        world.structure, collision[0].point)
+                    if mut_test_leaf != -1 || collision[0].t <= 0.0 { break }
+                }
+            }
+            collision[0].location.leaf_index = mut_test_leaf
+            collision[0].location.cluster_index =
+                collision_cluster_from_leaf(world, mut_test_leaf).to_i16()
+        }
+    }
+    hit
+}
+
+pub fn collision_test_pill_world(world: CollisionWorld, flags: u32,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    ignore_object_index: i32, mut collision: [CollisionResult; 1]) -> bool {
+    let _ = ignore_object_index
+    collision[0] = collision_result_empty()
+    collision[0].collision_type = -1
+    collision[0].t = COLLISION_REAL_MAX
+    let probe: [CollisionBspTestPillResult; 1] = [
+        collision_bsp_test_pill_result_empty()]
+    let hit = false
+    if collision_bsp_test_pill(world.structure, point, vector, radius,
+        COLLISION_REAL_MAX, mut probe) {
+        collision[0].t = probe[0].t
+        if (flags & COLLISION_TEST_STRUCTURE) != 0 {
+            collision[0].plane_n = probe[0].plane_n
+            collision[0].plane_d = probe[0].plane_d
+            collision[0].flags = 0
+            collision[0].breakable_surface_index = 0
+            collision[0].collision_type = COLLISION_RESULT_STRUCTURE
+            collision[0].material_type = probe[0].material_index
+            collision[0].surface_index = probe[0].surface_index
+            collision[0].plane_designator = -1
+            collision[0].material_index = probe[0].material_index
+            hit = true
+        }
+    }
+    if probe[0].leaf_count > 0 {
+        let first = probe[0].leaf_indices[0]
+        collision[0].start_location.leaf_index = first
+        collision[0].start_location.cluster_index =
+            collision_cluster_from_leaf(world, first).to_i16()
+        let last = probe[0].leaf_indices[
+            (probe[0].leaf_count - 1).to_u64()]
+        collision[0].location.leaf_index = last
+        collision[0].location.cluster_index =
+            collision_cluster_from_leaf(world, last).to_i16()
+    }
+    if !hit { collision[0].t = 1.0 }
+    collision[0].point = collision_point_from_line3d(point, vector,
+        collision[0].t)
+    let leaf = collision_world_bsp_point_leaf(world.structure,
+        collision[0].point)
+    collision[0].location.leaf_index = leaf
+    collision[0].location.cluster_index =
+        collision_cluster_from_leaf(world, leaf).to_i16()
+    hit
+}
+
+pub fn collision_test_pill_new_world(world: CollisionWorld, flags: u32,
+    point: CameraPoint3, vector: CameraVector3, radius: f32,
+    ignore_object_index: i32, mut collision: [CollisionResult; 1]) -> bool {
+    let _ = ignore_object_index
+    collision[0] = collision_result_empty()
+    collision[0].collision_type = -1
+    collision[0].t = 1.0
+    let t_out: [f32; 1] = [COLLISION_REAL_MAX]
+    let normal_out: [CameraVector3; 1] = [cam_zero_vector()]
+    let result = false
+    if collision_bsp_test_pill_new(world.structure, [],
+        point, vector, radius, mut t_out, mut normal_out) {
+        collision[0].t = t_out[0]
+        collision[0].plane_n = normal_out[0]
+        collision[0].collision_type = COLLISION_RESULT_STRUCTURE
+        collision[0].plane_d = COLLISION_REAL_MAX
+        collision[0].material_type = -1
+        collision[0].surface_index = -1
+        collision[0].plane_designator = -1
+        collision[0].flags = 0
+        collision[0].breakable_surface_index = 0
+        collision[0].material_index = -1
+        result = true
+    }
+    collision[0].point = collision_point_from_line3d(point, vector,
+        collision[0].t)
+    result
+}
+
+pub fn collision_test_vector_exit_world(world: CollisionWorld,
+    previous_collision: CollisionResult, point: CameraPoint3,
+    vector: CameraVector3, mut exit_collision: [CollisionResult; 1]) -> bool {
+    exit_collision[0] = collision_result_empty()
+    exit_collision[0].collision_type = -1
+    exit_collision[0].t = COLLISION_REAL_MAX
+    if previous_collision.collision_type != COLLISION_RESULT_OBJECT {
+        return false
+    }
+    let object_index: i64 = -1
+    let i: u64 = 0
+    while i < world.objects.len() {
+        if world.objects[i].object_index == previous_collision.object_index {
+            object_index = i.to_i64()
+            break
+        }
+        i += 1
+    }
+    if object_index < 0 { return false }
+    let object = world.objects[object_index.to_u64()]
+    if object.model_index < 0 ||
+        object.model_index.to_u64() >= world.models.len() ||
+        object.matrices.len() == 0 { return false }
+    let model = world.models[object.model_index.to_u64()]
+    let instance = collision_model_instance_new(true, object.object_index,
+        model, object.matrices.view_of(), object.region_permutations)
+    let reverse_origin = CameraPoint3 { x: point.x + vector.i,
+        y: point.y + vector.j, z: point.z + vector.k }
+    let reverse_vector = cam_vec_neg(vector)
+    let probe: [CollisionModelTestVectorResult; 1] = [
+        collision_model_test_vector_result_empty()]
+    if !collision_model_test_vector(model, instance,
+        COLLISION_TEST_FRONT_FACING_SURFACES, reverse_origin, reverse_vector,
+        mut probe) { return false }
+    let bsp = probe[0].bsp_result
+    let plane = collision_transform_plane(
+        object.matrices[probe[0].node_index.to_u64()], bsp.plane_n, bsp.plane_d)
+    let plane_n = plane.0
+    let plane_d = plane.1
+    if (bsp.plane_designator & LONG_MIN) != 0 {
+        plane_n = cam_vec_neg(plane_n)
+        plane_d = -plane_d
+    }
+    exit_collision[0].collision_type = COLLISION_RESULT_OBJECT
+    exit_collision[0].t = 1.0 - bsp.t
+    exit_collision[0].plane_n = plane_n
+    exit_collision[0].plane_d = plane_d
+    exit_collision[0].material_type = collision_model_get_material_type(
+        model.material_types.view_of(), bsp.material_index).to_i16()
+    exit_collision[0].object_index = previous_collision.object_index
+    exit_collision[0].region_index = probe[0].region_index
+    exit_collision[0].node_index = probe[0].node_index
+    exit_collision[0].bsp_index = probe[0].bsp_index
+    exit_collision[0].surface_index = bsp.surface_index
+    exit_collision[0].plane_designator = bsp.plane_designator
+    exit_collision[0].flags = bsp.flags
+    exit_collision[0].breakable_surface_index = bsp.breakable_surface_index
+    exit_collision[0].material_index = bsp.material_index
+    exit_collision[0].point = collision_point_from_line3d(point, vector,
+        exit_collision[0].t)
+    true
+}
+
+pub fn collision_get_features_in_sphere_world(world: CollisionWorld,
+    flags: u32, center: CameraPoint3, radius_in: f32, height: f32,
+    width: f32, ignore_object_index: i32,
+    mut features: CollisionFeatureList) -> bool {
+    collision_features_new(mut features)
+    let structure_flags = flags & COLLISION_TEST_STRUCTURE
+    if structure_flags != 0 || (flags & (COLLISION_TEST_MEDIA |
+        COLLISION_TEST_OBJECTS)) != 0 {
+        let radius = radius_in + 0.0625
+        let probe: [CollisionBspTestSphereResult; 1] = [
+            collision_bsp_test_sphere_result_empty()]
+        let result = collision_bsp_test_sphere(world.structure,
+            world.breakable_flags.view_of(), center, radius, mut probe)
+        if result && structure_flags != 0 {
+            let identity = cam_matrix4x3_rotation_from_vectors(
+                cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+            collision_bsp_data_get_features_in_sphere(world.structure,
+                probe[0], identity, false, height, width, -1,
+                mut features)
+        }
+        if (flags & COLLISION_TEST_OBJECTS) != 0 {
+            let flags_all = flags | COLLISION_TEST_OBJECTS_ALL_TYPES_FLAGS
+            let i: u64 = 0
+            while i < world.objects.len() {
+                collision_object_features(world, world.objects[i], flags_all,
+                    center, radius, height, width, ignore_object_index,
+                    mut features)
+                i += 1
+            }
+        }
+    }
+    features.count[0] != 0 || features.count[1] != 0 ||
+        features.count[2] != 0
+}
+
+pub fn collision_fix_pill_world(world: CollisionWorld, flags: u32,
+    old_position: CameraPoint3, distance: f32, height: f32, width: f32,
+    ignore_object_index: i32, mut new_position: [CameraPoint3; 1]) -> bool {
+    let offsets: [CameraVector3; 17] = [
+        CameraVector3 { i: -1.0, j: 0.0, k: 0.0 },
+        CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        CameraVector3 { i: 0.0, j: -1.0, k: 0.0 },
+        CameraVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        CameraVector3 { i: -0.70710677, j: -0.70710677, k: 0.0 },
+        CameraVector3 { i: 0.70710677, j: 0.70710677, k: 0.0 },
+        CameraVector3 { i: 0.70710677, j: -0.70710677, k: 0.0 },
+        CameraVector3 { i: -0.70710677, j: 0.70710677, k: 0.0 },
+        CameraVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        CameraVector3 { i: -0.70710677, j: 0.0, k: 0.70710677 },
+        CameraVector3 { i: 0.70710677, j: 0.0, k: 0.70710677 },
+        CameraVector3 { i: 0.0, j: -0.70710677, k: 0.70710677 },
+        CameraVector3 { i: 0.0, j: 0.70710677, k: 0.70710677 },
+        CameraVector3 { i: -0.57735026, j: -0.57735026, k: 0.57735026 },
+        CameraVector3 { i: 0.57735026, j: 0.57735026, k: 0.57735026 },
+        CameraVector3 { i: 0.57735026, j: -0.57735026, k: 0.57735026 },
+        CameraVector3 { i: -0.57735026, j: 0.57735026, k: 0.57735026 },
+    ]
+    let center = CameraPoint3 { x: old_position.x, y: old_position.y,
+        z: height * 0.5 + old_position.z }
+    let features = collision_feature_list_empty()
+    collision_get_features_in_sphere_world(world, flags, center,
+        height * 0.5 + distance + width, height, width, ignore_object_index,
+        mut features)
+    let first_collision = collision_features_test_point(features,
+        old_position)
+    if !first_collision.0 &&
+        !collision_test_point_world(world, flags, old_position,
+            ignore_object_index) {
+        new_position[0] = old_position
+        return true
+    }
+    let have_fallback = false
+    let fallback = old_position
+    let result = false
+    let i: u64 = 0
+    while i < 17 {
+        let offset = offsets[i]
+        let candidate = CameraPoint3 {
+            x: offset.i * distance + old_position.x,
+            y: offset.j * distance + old_position.y,
+            z: offset.k * distance + old_position.z,
+        }
+        let feature_hit = collision_features_test_point(features, candidate)
+        if !feature_hit.0 &&
+            !collision_test_point_world(world, flags, candidate,
+                ignore_object_index) {
+            let ground_vector = CameraVector3 { i: 0.0, j: 0.0,
+                k: -distance }
+            let probe = collision_features_test_vector(features, candidate,
+                ground_vector)
+            if probe.0 && probe.1.plane_n.k > 0.76604444 {
+                let collision = probe.1
+                collision_fix_pill_nudge_collision(world, flags, candidate,
+                    ground_vector, ignore_object_index, mut collision)
+                new_position[0] = collision.point
+                result = true
+                break
+            }
+            if !have_fallback {
+                fallback = candidate
+                have_fallback = true
+            }
+        }
+        i += 1
+    }
+    if !result && have_fallback {
+        let ground_vector = cam_vector_from_points3d(fallback, old_position)
+        let probe = collision_features_test_vector(features, fallback,
+            ground_vector)
+        if probe.0 {
+            let collision = probe.1
+            collision_fix_pill_nudge_collision(world, flags, fallback,
+                ground_vector, ignore_object_index, mut collision)
+            new_position[0] = collision.point
+            result = true
+        }
+    }
+    result
+}
+
+fn collision_fix_pill_nudge_collision(world: CollisionWorld, flags: u32,
+    point: CameraPoint3, vector: CameraVector3, ignore_object_index: i32,
+    mut collision: CollisionPlaneResult) {
+    if collision.t > 0.0 {
+        let contact = collision.point
+        while true {
+            if !collision_test_point_world(world, flags, contact,
+                ignore_object_index) { break }
+            let t = collision.t - 0.03125
+            collision.t = t
+            contact = collision_point_from_line3d(point, vector, t)
+            if collision.t <= 0.0 { break }
+        }
+        collision.point = contact
+    }
+    if collision.t <= 0.0 {
+        collision.point = point
+    }
+}
+
+pub fn collision_move_pill_world(world: CollisionWorld, flags: u32,
+    position: CameraPoint3, velocity: CameraVector3, height: f32,
+    radius: f32, ignore_object_index: i32, mut clipped_position: [CameraPoint3; 1],
+    mut clipped_velocity: [CameraVector3; 1], maximum_collision_count: i16,
+    mut collisions: [CollisionPlaneResult]) -> i16 {
+    let center = CameraPoint3 {
+        x: position.x + velocity.i * 0.5,
+        y: position.y + velocity.j * 0.5,
+        z: height * 0.5 + position.z + velocity.k * 0.5,
+    }
+    let reach = cam_vec_magnitude(velocity) * 0.5 + height * 0.5 + radius
+    let features = collision_feature_list_empty()
+    let has_features = collision_get_features_in_sphere_world(world, flags,
+        center, reach, height, radius, ignore_object_index, mut features)
+    if has_features {
+        let result = collision_move_point(position, velocity, features,
+            maximum_collision_count, mut collisions)
+        clipped_position[0] = result.1
+        clipped_velocity[0] = result.2
+        return result.0
+    }
+    clipped_position[0] = CameraPoint3 { x: position.x + velocity.i,
+        y: position.y + velocity.j, z: position.z + velocity.k }
+    clipped_velocity[0] = velocity
+    0
+}
+
+pub fn collision_move_sphere_world(world: CollisionWorld, flags: u32,
+    position: CameraPoint3, velocity: CameraVector3, radius: f32,
+    ignore_object_index: i32, mut clipped_position: [CameraPoint3; 1],
+    mut clipped_velocity: [CameraVector3; 1], maximum_collision_count: i16,
+    mut collisions: [CollisionPlaneResult]) -> i16 {
+    collision_move_pill_world(world, flags, position, velocity, 0.0, radius,
+        ignore_object_index, mut clipped_position, mut clipped_velocity,
+        maximum_collision_count, mut collisions)
+}
+
 test "collision result flags and environment test policy" {
     let result = collision_result_empty()
     assert result.collision_type == -1 && result.t == 1.0
@@ -499,4 +1355,68 @@ test "collision move point moves freely and stops at a sphere" {
     assert blocked[0].object_index == 9 && blocked[0].surface_index == 4
     assert std.f32.abs(blocked[0].t - 0.25) < 0.0001
     assert std.f32.abs(blocked[0].plane_n.i + 1.0) < 0.0001
+}
+
+test "collision world traverses structure and object collision geometry" {
+    let world = collision_world_empty()
+    world.structure = collision_test_floor_bsp()
+    world.structure_material_types.push(7)
+    let bi: i32 = 0
+    while bi < 32 { world.breakable_flags.push(255); bi += 1 }
+    let leaves: i32 = 0
+    while leaves < 4 { world.leaf_clusters.push(0); leaves += 1 }
+    let collision: [CollisionResult; 1] = [collision_result_empty()]
+    assert collision_test_vector_world(world,
+        COLLISION_TEST_STRUCTURE | COLLISION_TEST_FRONT_FACING_SURFACES,
+        cam_point3(0.2, 0.2, 2.0), cam_vector3(0.0, 0.0, -4.0), -1,
+        mut collision)
+    assert collision[0].collision_type == COLLISION_RESULT_STRUCTURE
+    assert collision[0].surface_index == 0 && collision[0].material_type == 7
+    assert std.f32.abs(collision[0].t - 0.5) < 0.0001
+    assert collision_test_point_world(world, COLLISION_TEST_STRUCTURE,
+        cam_point3(0.2, 0.2, -0.5), -1)
+    assert !collision_test_point_world(world, COLLISION_TEST_STRUCTURE,
+        cam_point3(0.2, 0.2, 0.5), -1)
+
+    let model = collision_model_data_empty()
+    let node = collision_model_node_empty()
+    node.region_index = 0
+    node.bsps.push(collision_test_floor_bsp())
+    model.nodes.push(node)
+    model.material_types.push(7)
+    world.models.push(model)
+    let object = collision_object_empty()
+    object.object_index = 77
+    object.object_type = COLLISION_OBJECT_TYPE_SCENERY
+    object.bounding_sphere_center = cam_point3(0.0, 0.0, 0.0)
+    object.bounding_sphere_radius = 1.0
+    object.model_index = 0
+    object.matrices.push(cam_matrix4x3_from_point_and_vectors(
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0)))
+    object.region_permutations[0] = 0
+    world.objects.push(object)
+    let object_collision: [CollisionResult; 1] = [collision_result_empty()]
+    assert collision_test_vector_world(world,
+        COLLISION_TEST_OBJECTS | COLLISION_TEST_OBJECTS_SCENERY |
+            COLLISION_TEST_FRONT_FACING_SURFACES,
+        cam_point3(0.2, 0.2, 0.9), cam_vector3(0.0, 0.0, -1.8), -1,
+        mut object_collision)
+    assert object_collision[0].collision_type == COLLISION_RESULT_OBJECT
+    assert object_collision[0].object_index == 77
+    assert collision_test_point_world(world,
+        COLLISION_TEST_STRUCTURE | COLLISION_TEST_OBJECTS |
+            COLLISION_TEST_OBJECTS_SCENERY,
+        cam_point3(0.2, 0.2, -0.5), 77) ==
+        collision_test_point_world(world,
+            COLLISION_TEST_STRUCTURE, cam_point3(0.2, 0.2, -0.5), -1)
+    let sphere_world = collision_test_sphere_world(world,
+        cam_point3(0.2, 0.2, -0.5), 0.1, -1)
+    assert sphere_world
+    let feature_list = collision_feature_list_empty()
+    let has_features = collision_get_features_in_sphere_world(world,
+        COLLISION_TEST_STRUCTURE | COLLISION_TEST_OBJECTS,
+        cam_point3(0.2, 0.2, 0.1), 0.2, 0.0, 0.0, -1,
+        mut feature_list)
+    assert has_features
 }

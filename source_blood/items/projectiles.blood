@@ -1755,3 +1755,341 @@ test "projectile runtime validates finite state, parameters and collision" {
     let hit = projectile_runtime_step(state, params, valid_hit)
     assert hit.ok && hit.has_hit && hit.retired
 }
+
+
+// ---------------------------------------------------------------------------
+// Projectile object runtime: object-owned flight state plus collision,
+// target handling, tracer/attachment state, detonation damage and effects.
+// Damage application delegates to the object damage runtime.
+
+@repr(C) @derive(Copy)
+pub struct ProjectileObjectRuntime {
+    object_id: u32,
+    definition_index: i32,
+    owner_object_index: u32,
+    owner_player_index: i32,
+    owner_team_index: i16,
+    target_object_index: i32,
+    state: ProjectileRuntimeState,
+    damage_amount: f32,
+    damage_definition_index: i32,
+    damage_flags: u32,
+    tracer: bool,
+    attached: bool,
+    area_of_effect: bool,
+    detonated: bool,
+    retired: bool,
+    last_hit_object_index: u32,
+    last_impact: ProjectileRuntimeHit,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileObjectStepResult {
+    ok: bool,
+    runtime: ProjectileObjectRuntime,
+    step: ProjectileRuntimeStepResult,
+    damage: ObjectDamageOutcome,
+    has_damage: bool,
+    removed: bool,
+    effects: DamageEffectList,
+}
+
+@repr(C) @derive(Copy)
+pub struct ProjectileNetworkState {
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    remaining_range: f32,
+    radius: f32,
+    lifetime: f32,
+    arming_time: f32,
+    flags: u32,
+    action: i16,
+    odometer: f32,
+    target_object_index: i32,
+    owner_object_index: u32,
+    owner_player_index: i32,
+    owner_team_index: i16,
+    damage_amount: f32,
+    damage_definition_index: i32,
+    detonated: bool,
+}
+
+pub fn projectile_object_new(object_id: u32, definition_index: i32,
+                             owner_object_index: u32, owner_player_index: i32,
+                             owner_team_index: i16,
+                             target_object_index: i32,
+                             position: CameraPoint3,
+                             velocity: CameraVector3,
+                             remaining_range: f32, radius: f32,
+                             damage_amount: f32,
+                             damage_definition_index: i32)
+    -> ProjectileObjectRuntime {
+    ProjectileObjectRuntime {
+        object_id: object_id, definition_index: definition_index,
+        owner_object_index: owner_object_index,
+        owner_player_index: owner_player_index,
+        owner_team_index: owner_team_index,
+        target_object_index: target_object_index,
+        state: projectile_runtime_state_new(position, velocity,
+            remaining_range, radius),
+        damage_amount: if damage_amount.is_finite() && damage_amount > 0.0 {
+            damage_amount
+        } else { 0.0 },
+        damage_definition_index: damage_definition_index,
+        damage_flags: 0, tracer: false, attached: false,
+        area_of_effect: false, detonated: false, retired: false,
+        last_hit_object_index: 0xffffffff,
+        last_impact: ProjectileRuntimeHit {
+            position: position, normal: cam_zero_vector(),
+            material: -1, surface: 0,
+        },
+    }
+}
+
+pub fn projectile_object_tracer(projectile: ProjectileObjectRuntime)
+    -> bool {
+    projectile.tracer ||
+        (projectile.state.flags & PROJECTILE_FLAG_TRACER) != 0
+}
+
+pub fn projectile_object_set_tracer(projectile: ProjectileObjectRuntime,
+                                    tracer: bool)
+    -> ProjectileObjectRuntime {
+    let mut_rt = projectile
+    mut_rt.tracer = tracer
+    mut_rt.state.flags = projectile_set_tracer_flags(mut_rt.state.flags,
+        tracer)
+    mut_rt
+}
+
+pub fn projectile_object_set_target(projectile: ProjectileObjectRuntime,
+                                    target_object_index: i32)
+    -> ProjectileObjectRuntime {
+    let mut_rt = projectile
+    mut_rt.target_object_index = target_object_index
+    mut_rt.state.flags = projectile_set_tracer_flags(mut_rt.state.flags,
+        projectile.tracer)
+    mut_rt
+}
+
+pub fn projectile_object_handle_deleted(projectile: ProjectileObjectRuntime,
+                                        deleted_object_index: i32)
+    -> ProjectileObjectRuntime {
+    let mut_rt = projectile
+    let previous = mut_rt.target_object_index
+    mut_rt.target_object_index = projectile_target_cleared(previous,
+        deleted_object_index)
+    if previous != -1 && mut_rt.target_object_index == -1 {
+        let restarted = projectile_parent_destroyed(mut_rt.state.flags)
+        mut_rt.state.lifetime = restarted.0
+        mut_rt.state.arming_time = restarted.1
+        mut_rt.state.flags = restarted.2
+        mut_rt.attached = false
+    }
+    if mut_rt.owner_object_index.to_i32() == deleted_object_index {
+        mut_rt.owner_object_index = 0xffffffff
+    }
+    mut_rt
+}
+
+pub fn projectile_object_step(mut map: ObjectMap,
+                             projectile: ProjectileObjectRuntime,
+                             parameters: ProjectileRuntimeParameters,
+                             collision: ProjectileRuntimeCollision,
+                             hit_object_index: u32,
+                             profile: ObjectDamageProfile)
+    -> ProjectileObjectStepResult {
+    let mut_rt = projectile
+    let empty_damage = object_damage_outcome_new()
+    let result = ProjectileObjectStepResult {
+        ok: false, runtime: projectile, step: projectile_runtime_invalid_result(
+            projectile.state), damage: empty_damage, has_damage: false,
+        removed: false, effects: damage_effect_list_empty(),
+    }
+    let step = projectile_runtime_step(mut_rt.state, parameters, collision)
+    if !step.ok {
+        result.runtime = mut_rt
+        return result
+    }
+    mut_rt.state = step.state
+    mut_rt.attached = (mut_rt.state.flags & PROJECTILE_FLAG_ATTACHED) != 0
+    mut_rt.tracer = projectile_object_tracer(mut_rt)
+    let result = ProjectileObjectStepResult {
+        ok: true, runtime: mut_rt, step: step, damage: empty_damage,
+        has_damage: false, removed: false, effects: damage_effect_list_empty(),
+    }
+    if step.has_hit {
+        mut_rt.last_impact = step.hit
+        mut_rt.last_hit_object_index = hit_object_index
+        mut_rt.detonated = step.detonated
+    }
+    if step.detonated { mut_rt.detonated = true }
+    let mut_damage = empty_damage
+    let mut_has_damage = false
+    let mut_effects = damage_effect_list_empty()
+    let target = if hit_object_index != 0xffffffff {
+        hit_object_index
+    } else if mut_rt.target_object_index >= 0 {
+        mut_rt.target_object_index.to_u32()
+    } else { 0xffffffff }
+    if (step.has_hit || step.detonated) && target != 0xffffffff &&
+        mut_rt.damage_amount > 0.0 && object_datum_offset(map, target) != 0 {
+        let request = object_damage_request_new(mut_rt.damage_amount)
+        request.definition_index = mut_rt.damage_definition_index
+        request.flags = mut_rt.damage_flags
+        request.owner_object_index = mut_rt.owner_object_index.to_i32()
+        request.owner_player_index = mut_rt.owner_player_index
+        request.owner_team_index = mut_rt.owner_team_index
+        request.epicenter = if projectile.area_of_effect {
+            step.state.position
+        } else { step.hit.position }
+        let direction = if step.has_hit { step.hit.normal }
+            else { cam_zero_vector() }
+        request.direction = direction
+        if projectile.area_of_effect {
+            mut_damage = area_of_effect_cause_damage_to_object(mut map,
+                target, request, profile)
+        } else {
+            mut_damage = object_cause_damage(mut map, target, request,
+                profile)
+        }
+        mut_has_damage = mut_damage.applied
+        mut_effects = mut_damage.effects
+    }
+    if step.retired || step.detonated || step.expired ||
+        mut_rt.state.action == PROJECTILE_ACTION_DISAPPEAR {
+        mut_rt.retired = true
+    }
+    let mut_removed = false
+    if mut_rt.retired && mut_rt.object_id != 0xffffffff &&
+        object_datum_offset(map, mut_rt.object_id) != 0 {
+        let _ = object_delete(mut map, mut_rt.object_id)
+        mut_removed = true
+    }
+    result.runtime = mut_rt
+    result.damage = mut_damage
+    result.has_damage = mut_has_damage
+    result.removed = mut_removed
+    result.effects = mut_effects
+    result
+}
+
+pub fn projectile_object_network_state(projectile: ProjectileObjectRuntime)
+    -> ProjectileNetworkState {
+    ProjectileNetworkState {
+        position: projectile.state.position,
+        velocity: projectile.state.velocity,
+        remaining_range: projectile.state.remaining_range,
+        radius: projectile.state.radius,
+        lifetime: projectile.state.lifetime,
+        arming_time: projectile.state.arming_time,
+        flags: projectile.state.flags,
+        action: projectile.state.action,
+        odometer: projectile.state.odometer,
+        target_object_index: projectile.target_object_index,
+        owner_object_index: projectile.owner_object_index,
+        owner_player_index: projectile.owner_player_index,
+        owner_team_index: projectile.owner_team_index,
+        damage_amount: projectile.damage_amount,
+        damage_definition_index: projectile.damage_definition_index,
+        detonated: projectile.detonated,
+    }
+}
+
+pub fn projectile_object_apply_network_state(
+    projectile: ProjectileObjectRuntime, state: ProjectileNetworkState)
+    -> ProjectileObjectRuntime {
+    let mut_rt = projectile
+    mut_rt.state.position = state.position
+    mut_rt.state.velocity = state.velocity
+    mut_rt.state.remaining_range = state.remaining_range
+    mut_rt.state.radius = state.radius
+    mut_rt.state.lifetime = state.lifetime
+    mut_rt.state.arming_time = state.arming_time
+    mut_rt.state.flags = state.flags
+    mut_rt.state.action = state.action
+    mut_rt.state.odometer = state.odometer
+    mut_rt.target_object_index = state.target_object_index
+    mut_rt.owner_object_index = state.owner_object_index
+    mut_rt.owner_player_index = state.owner_player_index
+    mut_rt.owner_team_index = state.owner_team_index
+    mut_rt.damage_amount = state.damage_amount
+    mut_rt.damage_definition_index = state.damage_definition_index
+    mut_rt.detonated = state.detonated
+    mut_rt.tracer = projectile_object_tracer(mut_rt)
+    mut_rt.retired = state.action == PROJECTILE_ACTION_DISAPPEAR ||
+        state.action == PROJECTILE_ACTION_DETONATE
+    mut_rt
+}
+
+test "projectile object target tracer network and damage step" {
+    let map = objects_initialize_sized(8, 8192)
+    let definition = ObjectDefinitionData {
+        definition_index: 300, object_type: 0, object_flags: 0,
+        bounding_radius: 1.0, render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: 1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 100.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(300, 0, 0,
+        4.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let target = object_create_from_placement(mut map, placement, definition)
+    assert target != 0xffffffff
+    let projectile_def = ObjectDefinitionData {
+        definition_index: 301, object_type: 5, object_flags: 0,
+        bounding_radius: 0.1, render_bounding_radius: 0.1,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 0.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let proj_placement = object_placement_data_scenario(301, 0, 0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let proj_id = object_create_from_placement(mut map, proj_placement,
+        projectile_def)
+    let projectile = projectile_object_new(proj_id, 301, target, 1,
+        0, target.to_i32(), cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(0.1, 0.0, 0.0), 4.0, 0.05, 50.0, 77)
+    assert projectile.state.position.x == 0.0
+    assert !projectile_object_tracer(projectile)
+    let traced = projectile_object_set_tracer(projectile, true)
+    assert traced.tracer && projectile_object_tracer(traced)
+    let retargeted = projectile_object_set_target(traced, -1)
+    assert retargeted.target_object_index == -1
+    let restored = projectile_object_set_target(retargeted, target.to_i32())
+    let network = projectile_object_network_state(restored)
+    assert network.damage_amount == 50.0 &&
+        network.damage_definition_index == 77
+    let applied = projectile_object_apply_network_state(projectile, network)
+    assert applied.tracer && applied.state.position.x == 0.0
+    let deleted = projectile_object_handle_deleted(applied, target.to_i32())
+    assert deleted.target_object_index == -1 && !deleted.attached
+    // One tick reaches the target at x=4 (10 ticks at 0.4 per tick) with
+    // a target hit supplied by the collision query.
+    let parameters = projectile_runtime_parameters_default()
+    parameters.tick_seconds = 1.0
+    parameters.maximum_range = 4.0
+    let profile = object_damage_profile_new(77)
+    profile.resistance.maximum_body_vitality = 100.0
+    profile.resistance.body_destroyed_threshold = -1.0
+    profile.resistance.body_damaged_effect_threshold = 0.5
+    let tick_input = projectile_object_set_target(restored, target.to_i32())
+    let fast = tick_input
+    fast.state.velocity = cam_vector3(4.0, 0.0, 0.0)
+    let collision = projectile_runtime_collision_none()
+    collision.hit = true
+    collision.fraction = 1.0
+    collision.normal = cam_vector3(-1.0, 0.0, 0.0)
+    collision.response = PROJECTILE_RESPONSE_DETONATE
+    let stepped = projectile_object_step(mut map, fast, parameters, collision,
+        target, profile)
+    assert stepped.ok && stepped.step.has_hit
+    assert stepped.has_damage && stepped.damage.body_damage > 0.0
+    assert object_datum_body_vitality(map, target) < 100.0
+    assert stepped.runtime.retired || stepped.runtime.detonated
+}

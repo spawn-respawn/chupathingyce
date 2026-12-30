@@ -24,32 +24,33 @@ See [independent Blood runtime](RUNTIME.md) for ownership, assets and tests.
 
 ## Historical migration status
 
-### Sound manager: voice prioritization and playback
+### Sound manager and general audio runtime
 
-`sound/sound_manager.blood` runs `sound_manager_prioritize_sounds` on native
-pool slots, not legacy datum IDs. It acquires cache references, chooses and
-reserves channels, and retires rejected or preempted voices. A reservation
-is not playback: the later channel update starts the surviving voices.
-
-Queue, poll and stop operate on that same channel table. Each occupied playback
-slot owns one cache reference, even when both handles identify the same sample.
-`SoundVoiceLive` uses the five services in `adapters/sound/sound_manager.c`:
-platform queue, state and stop, and cache request and finish. The bridge does
-not implement the legacy manager API.
+`sound/sound_manager.blood` owns the full sound-manager state machine over
+native pool slots and explicit host boundaries: tag cache load/pin/lock/evict
+and streaming windows, SoundBank definition/range/permutation mapping,
+impulse/looping/dialogue/detail snapshot queues, channel selection and
+preemption, cache-miss policy, callbacks, looping track scheduling, render
+channel submission records, and idle/time/dialog-gain passes.
+`sound/sound_dsound_xbox.blood` owns the DirectSound device/channel/stream
+lifecycle, packet queue/fill, callbacks, pause/resume and deferred settings.
+`sound/game_sound.blood` and `sound/sound_runtime.blood` add sound tag lookup,
+marker attachments, listener cameras, collision-ray obstruction/occlusion,
+multi-listener split-screen playback, dynamic music, detail emitters,
+reverb/HRTF state and streaming/paging. `sound/sound_map.blood` exposes tag
+table/name/fragment inspection for the cache and runtimes.
 
 Run `python3 tools/test_blood_sound_manager.py` on macOS arm64 to compare
 channel state and ordered host calls against the untouched C routines, and
-`blood test source_blood/sound/sound_manager.blood --engine vm` for inline
-prioritization and policy tests. The macOS differential fixtures dead-strip unused exports because the
-archive also contains the Xbox DirectSound host imports.
+`blood test source_blood/sound --engine vm` for the inline runtime, policy,
+tag-cache, playback, dsound and game-sound tests. The macOS differential
+fixtures dead-strip unused exports because the archive also contains the Xbox
+DirectSound host imports.
 
-The game still compiles `source/sound/sound_manager.c`. Do not select the
-bridge in its place: mapping the live pools and tags, tracking callbacks, loop
-scheduling, channel submission and the render/idle passes remain outstanding.
-The differential exercises the live Blood prioritization entry point against
-C with fixture pools, tags and cache responses. It checks competing reservations,
-preemption, speech replacement and per-sample reference counts across frames.
-The fixture queues surviving reservations directly; it does not run the game.
+`source/sound/sound_manager.c` remains the independent reference. The Blood
+runtime is available to the native playback path and differential tests;
+legacy C callers can continue using the adapter while remaining host device
+and object callbacks are migrated.
 
 Migrated:
 

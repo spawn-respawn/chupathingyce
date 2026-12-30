@@ -349,8 +349,8 @@ fn scn_write_glow(tags: [u8], pixels: [u8], shader: GlbShader,
 }
 
 fn scn_write_material_parts(tags: [u8], pixels: [u8], geometry: [u8],
-    info: GlbGeometry, shader: GlbShader, m: u64, program_index: u32,
-    keys_tag: [u32], keys_image: [u32], image_count: u32,
+    environment: [u8], info: GlbGeometry, shader: GlbShader, m: u64, p: u32,
+    program_index: u32, keys_tag: [u32], keys_image: [u32], image_count: u32,
     mut out: [u8], at_prim: u64) -> bool {
     let light_tag = word(geometry, m + 4) ?? return false
     let light_image = word(geometry, m + 8) ?? return false
@@ -425,6 +425,15 @@ fn scn_write_material_parts(tags: [u8], pixels: [u8], geometry: [u8],
     while zero < 200 {
         if !scn_put_u32(mut out, surf + zero, 0) { return false }
         zero += 4
+    }
+    let env = glb_env_info(environment) ?? return false
+    let fog_info = glb_material_fog(environment, env) ?? return false
+    if p.to_u64() < info.bsp_prims.to_u64() && fog_info.0 {
+        let fi: u64 = 0
+        while fi < 6 {
+            if !scn_put_f32(mut out, surf + fi * 4, fog_info.1[fi]) { return false }
+            fi += 1
+        }
     }
     if shader.motion_active {
         if !scn_put_f32(mut out, surf + 24, shader.motion_u) ||
@@ -571,8 +580,8 @@ fn scn_scan_prims(tags: [u8], pixels: [u8], geometry: [u8], info: GlbGeometry,
     GlbScan { images: mut_count, programs: mut_programs }
 }
 
-fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
-    instance_count: u32, mut out: [u8], write: bool) -> u64 needs { ScnHost } {
+fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
+    instances: [u8], instance_count: u32, mut out: [u8], write: bool) -> u64 needs { ScnHost } {
     if instance_count > 65536 || instances.len() < instance_count.to_u64() * 68 { return 0 }
     let info = glb_geometry_info(geometry) ?? return 0
     if tags.len() < 36 || !class_at(tags, 32, 115, 103, 97, 116) { return 0 }
@@ -584,8 +593,41 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
     let lengths: [u64; 256] = [0; 256]
     let scan = scn_scan_prims(tags, pixels, geometry, info,
         mut keys_tag, mut keys_image, mut lengths) ?? return 0
-    let image_count = scan.images
+    let env = glb_env_info(environment) ?? return 0
+    let mut_image_count = scan.images
+    if env.valid {
+        let epi: u32 = 0
+        while epi < env.particles {
+            let at = env.particles_at + epi.to_u64() * 48
+            let tag_f = std.f32.from_bits(word(environment, at + 40) ?? return 0)
+            if !tag_f.is_finite() || tag_f < 0.0 || tag_f > 65535.0 { return 0 }
+            let tag_i = tag_f.to_u64()
+            if tag_f.to_f64() != tag_i.to_f64() { return 0 }
+            mut_image_count = glb_add_image(tags, pixels, tag_i.to_u32(), 0,
+                mut keys_tag, mut keys_image, mut lengths, mut_image_count) ?? return 0
+            epi += 1
+        }
+    }
+    let image_count = mut_image_count
     let programs = scan.programs
+    let env_stream_width: [u64; 10] = [6, 8, 8, 12, 5, 452, 7, 10, 3, 3]
+    let env_counts: [u32; 10] = [0; 10]
+    let mut_env_counts = env_counts
+    let mut_env_bytes: u64 = 0
+    if env.valid {
+        mut_env_counts[0] = env.planes
+        mut_env_counts[1] = env.zones
+        mut_env_counts[2] = env.lights
+        mut_env_counts[3] = env.particles
+        mut_env_counts[4] = env.rotations
+        mut_env_counts[6] = env.suns
+        mut_env_counts[7] = env.volumes
+        let si: u64 = 0
+        while si < 10 {
+            mut_env_bytes += mut_env_counts[si].to_u64() * env_stream_width[si] * 4
+            si += 1
+        }
+    }
     let dims: [u32; 512] = [0; 512]
     let image_bytes: [u64; 256] = [0; 256]
     let i: u32 = 0
@@ -605,12 +647,15 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
     let program_offset = image_offset + image_count.to_u64() * SCN_IMAGE_BYTES
     let pixel_offset = program_offset + programs.to_u64() * 1808
     let pixel_total_instances = pixel_total + instance_count.to_u64() * 68
-    let total = pixel_offset + pixel_total_instances
+    let env_at = pixel_offset + pixel_total_instances
+    let env_meta: u64 = if env.valid { 48 } else { 0 }
+    let total = env_at + env_meta + mut_env_bytes
     if total > 0x40000000 { return 0 }
     if !write { return total }
     if out.len() < total { return total }
+    let version: u32 = if env.valid { 3 } else if instance_count != 0 { 2 } else { 1 }
     if !scn_put_u32(mut out, 0, SCN_MAGIC) ||
-        !scn_put_u32(mut out, 4, if instance_count != 0 { 2 } else { 1 }) ||
+        !scn_put_u32(mut out, 4, version) ||
         !scn_put_u32(mut out, 8, info.prims) ||
         !scn_put_u32(mut out, 12, info.vertices) ||
         !scn_put_u32(mut out, 16, info.indices) ||
@@ -692,8 +737,9 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
                 !scn_put_f32(mut out, at_prim + 20 + axis * 4, mut_max[axis]) { return 0 }
             axis += 1
         }
-        if !scn_write_material_parts(tags, pixels, geometry, info, shader, m,
-            mut_program, keys_tag, keys_image, image_count, mut out, at_prim) {
+        if !scn_write_material_parts(tags, pixels, geometry, environment, info,
+            shader, m, p, mut_program, keys_tag, keys_image, image_count,
+            mut out, at_prim) {
             return 0
         }
         if shader.program_kind != 0 {
@@ -752,6 +798,57 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], instances: [u8],
             inst += 1
         }
     }
+    if env.valid {
+        out[env_at] = 67; out[env_at + 1] = 78
+        out[env_at + 2] = 69; out[env_at + 3] = 86
+        if !scn_put_u32(mut out, env_at + 4, 10) { return 0 }
+        let ci: u64 = 0
+        while ci < 10 {
+            if !scn_put_u32(mut out, env_at + 8 + ci * 4, mut_env_counts[ci]) { return 0 }
+            ci += 1
+        }
+        let ecursor = env_at + 48
+        if env.planes != 0 {
+            if !scn_copy_bytes(environment, env.data, mut out, ecursor, env.planes_len) { return 0 }
+            ecursor += env.planes_len
+        }
+        if env.zones != 0 {
+            if !scn_copy_bytes(environment, env.zones_at, mut out, ecursor, env.zones_len) { return 0 }
+            ecursor += env.zones_len
+        }
+        if env.lights != 0 {
+            if !scn_copy_bytes(environment, env.lights_at, mut out, ecursor, env.lights_len) { return 0 }
+            ecursor += env.lights_len
+        }
+        if env.particles != 0 {
+            let epi: u32 = 0
+            while epi < env.particles {
+                let src = env.particles_at + epi.to_u64() * 48
+                let dst = ecursor + epi.to_u64() * 48
+                if !scn_copy_bytes(environment, src, mut out, dst, 40) ||
+                    !scn_copy_bytes(environment, src + 44, mut out, dst + 44, 4) { return 0 }
+                let tag_f = std.f32.from_bits(word(environment, src + 40) ?? return 0)
+                let tag_i = tag_f.to_u64()
+                let image = glb_find_image(tag_i.to_u32(), 0, keys_tag, keys_image, image_count)
+                if image == 0xffffffff { return 0 }
+                if !scn_put_f32(mut out, dst + 40, image.to_f64().to_f32()) { return 0 }
+                epi += 1
+            }
+            ecursor += env.particles_len
+        }
+        if env.rotations != 0 {
+            if !scn_copy_bytes(environment, env.rotations_at, mut out, ecursor, env.rotations_len) { return 0 }
+            ecursor += env.rotations_len
+        }
+        if env.suns != 0 {
+            if !scn_copy_bytes(environment, env.suns_at, mut out, ecursor, env.suns_len) { return 0 }
+            ecursor += env.suns_len
+        }
+        if env.volumes != 0 {
+            if !scn_copy_bytes(environment, env.volumes_at, mut out, ecursor, env.volumes_len) { return 0 }
+            ecursor += env.volumes_len
+        }
+    }
     total
 }
 
@@ -761,23 +858,36 @@ pub fn ffi_bsp_scene(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) ->
 }
 
 pub fn bsp_scene(tags: [u8], pixels: [u8], geometry: [u8], mut out: [u8]) -> u64 needs { ScnHost } {
+    let env_empty: [u8; 0] = []
     let empty: [u8; 0] = []
     let none: [u8; 0] = []
-    let required = scn_build(tags, pixels, geometry, empty, 0, mut none, false)
+    let required = scn_build(tags, pixels, geometry, env_empty, empty, 0, mut none, false)
     if required == 0 { return 0 }
     if out.len() < required { return required }
-    let written = scn_build(tags, pixels, geometry, empty, 0, mut out, true)
+    let written = scn_build(tags, pixels, geometry, env_empty, empty, 0, mut out, true)
     if written != required { return 0 }
     written
 }
 
 pub fn scene_instances(tags: [u8], pixels: [u8], geometry: [u8],
     instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
+    let env_empty: [u8; 0] = []
     let empty: [u8; 0] = []
-    let required = scn_build(tags, pixels, geometry, instances, instance_count, mut empty, false)
+    let required = scn_build(tags, pixels, geometry, env_empty, instances, instance_count, mut empty, false)
     if required == 0 { return 0 }
     if out.len() < required { return required }
-    let written = scn_build(tags, pixels, geometry, instances, instance_count, mut out, true)
+    let written = scn_build(tags, pixels, geometry, env_empty, instances, instance_count, mut out, true)
+    if written != required { return 0 }
+    written
+}
+
+pub fn scene_instances_env(tags: [u8], pixels: [u8], geometry: [u8],
+    environment: [u8], instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
+    let empty: [u8; 0] = []
+    let required = scn_build(tags, pixels, geometry, environment, instances, instance_count, mut empty, false)
+    if required == 0 { return 0 }
+    if out.len() < required { return required }
+    let written = scn_build(tags, pixels, geometry, environment, instances, instance_count, mut out, true)
     if written != required { return 0 }
     written
 }

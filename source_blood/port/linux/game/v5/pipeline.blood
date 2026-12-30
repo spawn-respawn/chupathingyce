@@ -236,7 +236,40 @@ pub fn live_skinned_geometry_pipeline(tags: [u8], structures: [u8],
     live_skinned_model_geometry(tags, geometry.view_of(), mut out)
 }
 
+pub fn world_environment_pipeline(tags: [u8], structures: [u8],
+    bank_start: u32, mut out: [u8]) -> u64 {
+    let environment = pipeline_environment(tags, structures, bank_start)
+    if environment.len() == 0 { return 0 }
+    if out.len() < environment.len() { return environment.len() }
+    let source = environment.view_of()
+    let i: u64 = 0
+    while i < environment.len() {
+        out[i] = source[i]
+        i += 1
+    }
+    environment.len()
+}
+
+pub fn live_skinned_world_geometry_pipeline(tags: [u8], structures: [u8],
+    bank_start: u32, environment: [u8], mut out: [u8]) -> u64 {
+    let geometry = pipeline_geometry(tags, structures, bank_start)
+    if geometry.len() == 0 { return 0 }
+    live_skinned_model_geometry_env(tags, geometry.view_of(), environment, mut out)
+}
+
+pub fn live_world_geometry_pipeline(tags: [u8], structures: [u8],
+    bank_start: u32, environment: [u8], mut out: [u8]) -> u64 {
+    let geometry = pipeline_geometry(tags, structures, bank_start)
+    if geometry.len() == 0 { return 0 }
+    live_model_geometry_env(tags, geometry.view_of(), environment, mut out)
+}
+
 pub fn live_scene_build(tags: [u8], pixels: [u8], geometry: [u8],
     instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
     scene_instances(tags, pixels, geometry, instances, instance_count, mut out)
+}
+
+pub fn live_scene_build_env(tags: [u8], pixels: [u8], geometry: [u8],
+    environment: [u8], instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
+    scene_instances_env(tags, pixels, geometry, environment, instances, instance_count, mut out)
 }
