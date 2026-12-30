@@ -30,7 +30,9 @@ void h2_medals_player_killed(int32_t killing_player_index, int32_t dead_player_i
 /* (damage.c, units.c) a unit's damage as the marks above (a Halo 1
 level's: category as it is) */
 struct damage_data;
-short h2_medals_damage_marks(int32_t unit_index, struct damage_data const *damage, short category);
+short h2_medals_damage_marks(long unit_index, struct damage_data const *damage, short category);
+/* (title_results_game.c) whether the player carried a flag at the last tick */
+boolean h2_medals_carrying(long player_index);
 /* (game_engine_ctf.c) a flag taken from its stand or returned */
 void h2_medals_flag_grabbed(int32_t player_index);
 void h2_medals_flag_returned(int32_t player_index);

@@ -5,21 +5,19 @@ You need two things:
 - Chupathingy for your device, from the [Releases page](https://github.com/ChupathingyCE/chupathingyce/releases/latest).
 - Your own copy of Halo: Combat Evolved for the original Xbox, as a disc image (`.iso` or `.xiso`). Any region works.
 
-Chupathingy doesn't include any game files, and it never downloads Microsoft's files for you.
-
 ## Downloads
 
 | Device | Download | You need |
 | --- | --- | --- |
-| Windows | `chupathingyce-windows64-release.zip` | Windows 10 or later, 64-bit |
-| Mac | `chupathingyce-macos-release.zip` | macOS 13 or later, Apple silicon or Intel |
-| Linux | `chupathingyce-linux64-release.AppImage` (or the `.zip`) | 64-bit, glibc 2.31 or later (Ubuntu 20.04, Debian 11 or newer) |
-| Steam Deck | `chupathingyce-linux64-release.AppImage` | |
-| Android | `chupathingyce-android64-release.zip` | Android 9 or later, 64-bit |
-| FreeBSD | `chupathingyce-freebsd64-release.zip` | FreeBSD 15 or later, amd64 |
+| Windows | `Chupathingy-<version>-Windows-x64.zip` | Windows 10 or later, 64-bit |
+| Mac | `Chupathingy-<version>-macOS.zip` | macOS 13 or later, Apple silicon or Intel |
+| Linux | `Chupathingy-<version>-Linux-x86_64.AppImage` (or the `.zip`) | 64-bit, glibc 2.31 or later (Ubuntu 20.04, Debian 11 or newer) |
+| Steam Deck | `Chupathingy-<version>-Linux-x86_64.AppImage` | |
+| Android | `Chupathingy-<version>-Android-arm64.apk` | Android 9 or later, 64-bit |
+| FreeBSD | `Chupathingy-<version>-FreeBSD-x86_64.zip` | FreeBSD 15 or later, amd64 |
 | Consoles | see [Consoles](consoles.md) | |
 
-The Releases page also has 32-bit builds for Windows and Linux. On a PC running 32-bit Windows, use [Chupathingy32](https://github.com/ChupathingyCE/chupathingy32/releases).
+On a 32-bit PC, stay on [0.9.3](https://github.com/ChupathingyCE/chupathingyce/releases/tag/v0.9.3) for now: its updater offers 0.9.3a, then stops without changing anything. [Chupathingy32](https://github.com/ChupathingyCE/chupathingy32/releases) will have the 32-bit builds.
 
 ## Install it
 
@@ -38,11 +36,11 @@ The Releases page also has 32-bit builds for Windows and Linux. On a PC running 
 
 The Steam button opens Steam's menu, not the Delta Guide. Use **DELTA** in the pause menu instead.
 
-**Android.** Unzip the download and install the `.apk` inside. Your phone may ask you to allow installs from your browser or file manager first. Copy your disc image to the phone, start Chupathingy and pick the disc image. A new version installs over the old one and keeps your saves.
+**Android.** Open the `.apk` to install it. Your phone may ask you to allow installs from your browser or file manager first. Copy your disc image to the phone, start Chupathingy and pick the disc image. A new version installs over the old one and keeps your saves.
 
 **FreeBSD.** Run `pkg install sdl3`, unzip the download and start `chupathingy`.
 
-Every step, in full: [Getting started](https://github.com/ChupathingyCE/chupathingyce/blob/main/docs/play/getting-started.md) and [install.md](https://github.com/ChupathingyCE/chupathingyce/blob/main/docs/install.md).
+Every step is in [Getting started](https://github.com/ChupathingyCE/chupathingyce/blob/main/docs/play/getting-started.md) and [install.md](https://github.com/ChupathingyCE/chupathingyce/blob/main/docs/install.md).
 
 ## The first start
 

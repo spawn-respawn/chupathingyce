@@ -53,6 +53,7 @@ no lights (a test of the model path's scale).
 #include "ai/actor_definitions.h"
 #include "objects/object_definitions.h"
 #include "render/render.h"
+#include "scenario/scenario.h"
 #include "render/render_cameras.h"
 #include "render/render_cameras_internal.h"
 #include "tag_files/tag_groups.h"
@@ -81,6 +82,8 @@ static struct
 	int32_t count, capacity;
 	float exposure;
 	short atlas;
+	/* (the structure BSP the lightprobe texture kept is of: the first one in after the make, NONE until then) */
+	short lightprobe_structure;
 	boolean ready;
 } globals;
 
@@ -121,7 +124,30 @@ void h3_object_light_end(float exposure, short lightprobe_atlas)
 {
 	globals.exposure = exposure > 0.0f ? exposure : 1.0f;
 	globals.atlas = lightprobe_atlas;
+	globals.lightprobe_structure = NONE;
 	globals.ready = TRUE;
+}
+
+/* A mission made in parts (h3_level_parts.inc) keeps one lightprobe texture,
+that of the structure BSP the level was made on; a part put in later draws
+with its own, of which there is no copy here. A lightmap coordinate under an
+object in such a part read from the first structure's texture gave it
+another place's light: on Halo, of the samples taken in the two structures
+after the first, 18% had their light from below and 11% an ambient under
+0.04 (none in the first) - the Flood, the held weapon and the arms drawn
+black on lit snow. The texture is read only in the structure it is of; in
+the others an object takes the air probes nearest it, the scenario's. */
+void h3_object_light_structure_loaded(void)
+{
+	if (globals.ready && globals.lightprobe_structure == NONE)
+		globals.lightprobe_structure = global_structure_bsp_index_get();
+}
+
+static boolean lightprobe_is_this_structure(void)
+{
+	boolean h3_level_parts_on(void);
+
+	return !h3_level_parts_on() || globals.lightprobe_structure == NONE || globals.lightprobe_structure == global_structure_bsp_index_get();
 }
 
 /* Halo 3's diffuse light at a normal from nine coefficients a channel
@@ -215,12 +241,15 @@ static boolean dominant_direction(float const terms[][3], float d[3])
 	return TRUE;
 }
 
-static float env_value(char const *name, float fallback)
+static float env_value_of(char const *value, float fallback)
 {
-	char const *value = getenv(name);
-
 	return value && *value ? (float)atof(value) : fallback;
 }
+
+/* (a setting's text is read from the environment once, and again when the
+settings change, by the line that asks: HALO_ENV_TICK. The name is a string
+literal) */
+#define env_value(name, fallback) env_value_of(HALO_ENV_TICK("" name), (fallback))
 
 /* (first_person_weapons.c: the black first-person
 weapon at the spawns it missed) the first-person weapon and arms are lit by
@@ -1106,8 +1135,8 @@ static boolean h3_object_light_own(int32_t object_index, struct render_lighting 
 		}
 	}
 	/* the lightprobe texture under it */
-	if (!source && sampled && lightmap_bitmap == globals.atlas && h3_level_lightprobe_at(u, v, sh, intensity) &&
-		sh[0][0] + sh[0][1] + sh[0][2] > 1e-5f)
+	if (!source && sampled && lightmap_bitmap == globals.atlas && lightprobe_is_this_structure() &&
+		h3_level_lightprobe_at(u, v, sh, intensity) && sh[0][0] + sh[0][1] + sh[0][2] > 1e-5f)
 	{
 		order_3 = FALSE;
 		source = "lightprobe under it";
@@ -1188,8 +1217,10 @@ static boolean h3_object_light_own(int32_t object_index, struct render_lighting 
 	}
 	if (!source)
 	{
-		if (log_on && getenv("HALO_H3_OBJECT_LIGHT_LOG") && atoi(getenv("HALO_H3_OBJECT_LIGHT_LOG")) >= 2)
-			platform_log("h3 object light: %s at %.2f %.2f %.2f: no source (sampled %d, bitmap %d, atlas %d, uv %.3f %.3f, %d probes); engine's ambient %.3f %.3f %.3f, lights %.3f %.3f %.3f | %.3f %.3f %.3f",
+		char const *log_level = log_on ? getenv("HALO_H3_OBJECT_LIGHT_LOG") : NULL;
+
+		if (log_level && atoi(log_level) >= 2)
+			platform_log("h3 object light: %s at %.2f %.2f %.2f: no source (sampled %d, bitmap %d, atlas %d, uv %.3f %.3f, %ld probes); engine's ambient %.3f %.3f %.3f, lights %.3f %.3f %.3f | %.3f %.3f %.3f",
 				tag_get_name(object->definition_index), object->object.position.x, object->object.position.y, object->object.position.z,
 				(int)sampled, (int)lightmap_bitmap, (int)globals.atlas, u, v, globals.count, lighting->ambient_color.red,
 				lighting->ambient_color.green, lighting->ambient_color.blue, lighting->distant_lights[0].color.red,
@@ -1298,8 +1329,12 @@ void h3_object_light_end(float exposure, short lightprobe_atlas)
 	(void)exposure; (void)lightprobe_atlas;
 }
 
-struct render_lighting *h3_first_person_lighting(int32_t unit_index, struct render_lighting *cached) { (void)unit_index; return cached; }
-boolean h3_object_light(int32_t object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
+void h3_object_light_structure_loaded(void)
+{
+}
+
+struct render_lighting *h3_first_person_lighting(long unit_index, struct render_lighting *cached) { (void)unit_index; return cached; }
+boolean h3_object_light(long object_index, struct render_lighting *lighting, boolean sampled, short lightmap_bitmap,
 	float u, float v, float const ground[3])
 {
 	(void)object_index; (void)lighting; (void)sampled; (void)lightmap_bitmap; (void)u; (void)v;

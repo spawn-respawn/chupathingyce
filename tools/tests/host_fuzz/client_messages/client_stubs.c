@@ -247,56 +247,58 @@ int32_t network_game_server_playing(void);
 int32_t network_game_server_playing(void) { return 0; }
 unsigned short network_game_server_local_port(void);
 unsigned short network_game_server_local_port(void) { return 0x141E; }
-int32_t network_game_set_random_seed(void);
-int32_t network_game_set_random_seed(void) { return 0; }
-int32_t object_iterator_new(void);
-int32_t object_iterator_new(void) { return 0; }
-int32_t object_iterator_next(void);
-int32_t object_iterator_next(void) { return 0; }
-int32_t opensauce_maps_join_refusal(void);
-int32_t opensauce_maps_join_refusal(void) { return 0; }
-int32_t p2p_hardware_id(void);
-int32_t p2p_hardware_id(void) { return 0; }
-int32_t p2p_joining_host(void);
-int32_t p2p_joining_host(void) { return 0; }
-int32_t platform_show_message(void);
-int32_t platform_show_message(void) { return 0; }
-int32_t player_delete(void);
-int32_t player_delete(void) { return 0; }
-int32_t player_new(void);
-int32_t player_new(void) { return 0; }
-int32_t player_ui_get_active_player_profile(void);
-int32_t player_ui_get_active_player_profile(void) { return 0; }
-int32_t player_ui_local_player_wants_to_play_multiplayer(void);
-int32_t player_ui_local_player_wants_to_play_multiplayer(void) { return 0; }
-int32_t profile_names_local_game_name(void);
-int32_t profile_names_local_game_name(void) { return 0; }
-int32_t transport_client_start(void);
-int32_t transport_client_start(void) { return 0; }
-int32_t transport_network_available(void);
-int32_t transport_network_available(void) { return 0; }
-int32_t transport_nonce_is_equal(void);
-int32_t transport_nonce_is_equal(void) { return 0; }
-int32_t ui_widgets_close_all(void);
-int32_t ui_widgets_close_all(void) { return 0; }
-int32_t update_client_add_player(void);
-int32_t update_client_add_player(void) { return 0; }
-int32_t update_server_add_player(void);
-int32_t update_server_add_player(void) { return 0; }
-int32_t network_distributed_mcc_share_message(void);
-int32_t network_distributed_mcc_share_message(void) { return 0; }
-int32_t stubbs_multiplayer_join_refused(void);
-int32_t stubbs_multiplayer_join_refused(void) { return 0; }
-int32_t mcc_level_name(void);
-int32_t mcc_level_name(void) { return 0; }
-int32_t cache_files_map_loadable(void);
-int32_t cache_files_map_loadable(void) { return 0; }
-int32_t game_precache_new_map_refusable(void);
-int32_t game_precache_new_map_refusable(void) { return 0; }
-int32_t errors_clear(void);
-int32_t errors_clear(void) { return 0; }
-int32_t main_goto_main_menu(void);
-int32_t main_goto_main_menu(void) { return 0; }
+long network_game_set_random_seed(void);
+long network_game_set_random_seed(void) { return 0; }
+long object_iterator_new(void);
+long object_iterator_new(void) { return 0; }
+long object_iterator_next(void);
+long object_iterator_next(void) { return 0; }
+long opensauce_maps_join_refusal(void);
+long opensauce_maps_join_refusal(void) { return 0; }
+long p2p_hardware_id(void);
+long p2p_hardware_id(void) { return 0; }
+long p2p_joining_host(void);
+long p2p_joining_host(void) { return 0; }
+long platform_show_message(void);
+long platform_show_message(void) { return 0; }
+long player_delete(void);
+long player_delete(void) { return 0; }
+long player_new(void);
+long player_new(void) { return 0; }
+long player_ui_get_active_player_profile(void);
+long player_ui_get_active_player_profile(void) { return 0; }
+long player_ui_local_player_wants_to_play_multiplayer(void);
+long player_ui_local_player_wants_to_play_multiplayer(void) { return 0; }
+long player_ui_get_active_player_profile_index(void);
+long player_ui_get_active_player_profile_index(void) { return -1; }
+long profile_names_local_game_name(void);
+long profile_names_local_game_name(void) { return 0; }
+long transport_client_start(void);
+long transport_client_start(void) { return 0; }
+long transport_network_available(void);
+long transport_network_available(void) { return 0; }
+long transport_nonce_is_equal(void);
+long transport_nonce_is_equal(void) { return 0; }
+long ui_widgets_close_all(void);
+long ui_widgets_close_all(void) { return 0; }
+long update_client_add_player(void);
+long update_client_add_player(void) { return 0; }
+long update_server_add_player(void);
+long update_server_add_player(void) { return 0; }
+long network_distributed_mcc_share_message(void);
+long network_distributed_mcc_share_message(void) { return 0; }
+long stubbs_multiplayer_join_refused(void);
+long stubbs_multiplayer_join_refused(void) { return 0; }
+long mcc_level_name(void);
+long mcc_level_name(void) { return 0; }
+long cache_files_map_loadable(void);
+long cache_files_map_loadable(void) { return 0; }
+long game_precache_new_map_refusable(void);
+long game_precache_new_map_refusable(void) { return 0; }
+long errors_clear(void);
+long errors_clear(void) { return 0; }
+long main_goto_main_menu(void);
+long main_goto_main_menu(void) { return 0; }
 /* the OpenCE compatibility wire's game side (opence_wire_game.c): no host
 of this harness reads join features, and the round's note is a log line */
 int opence_wire_host_reads_features(void);
@@ -343,3 +345,6 @@ unsigned char shadowrun_network_console_host(void) { return 0; }
 /* (Shadowrun mode, shadowrun_mode.c: off; the listing's log line is Shadowrun's) */
 unsigned char shadowrun_mode_active(void);
 unsigned char shadowrun_mode_active(void) { return 0; }
+/* (the Guide's: no Delta match here) */
+unsigned char guide_match_in_game(void);
+unsigned char guide_match_in_game(void) { return 0; }

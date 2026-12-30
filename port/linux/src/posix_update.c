@@ -25,6 +25,7 @@ Built with the host's ABI, as the other posix_*.c.
 
 #include "update.h"
 #include "build_identity.h"
+#include "network_gate.h"
 #ifdef HALO_GAME_BROWSER
 #include "browser_http.h"
 #endif
@@ -603,6 +604,18 @@ int update_download(const char *url, const char *path, unsigned long long maximu
 {
 	int succeeded;
 
+	/* (internet play off: only the player's own Check Now and the update it
+	offers, network_gate.h) */
+#ifdef HALO_GAME_BROWSER
+	if (!network_request_allowed(url))
+#else
+	if (!network_online_allowed())
+#endif
+	{
+		if (error && error_size > 0)
+			snprintf(error, (size_t)error_size, "%s", NETWORK_GATE_REFUSED);
+		return 0;
+	}
 	/* (in turn with the game list's requests, which use the same Mbed TLS:
 	it has no locks of its own, and two threads setting up its PSA crypto
 	or drawing on its random generator at once crash it) */
@@ -876,6 +889,22 @@ int update_can_start(const char *path, char *reason, int reason_size)
 	{
 		snprintf(reason, (size_t)reason_size, "it isn't executable");
 		return 0;
+	}
+	/* (a program, by its first bytes: an ELF file, or a script; an empty or
+	cut-short file is caught here, before the restart, and the old version
+	is put back: updater.c) */
+	{
+		unsigned char start[4] = { 0 };
+		FILE *file = fopen(path, "rb");
+		size_t got = file ? fread(start, 1, sizeof(start), file) : 0;
+
+		if (file)
+			fclose(file);
+		if (!(got == 4 && !memcmp(start, "\x7f" "ELF", 4)) && !(got >= 2 && start[0] == '#' && start[1] == '!'))
+		{
+			snprintf(reason, (size_t)reason_size, "it isn't a program");
+			return 0;
+		}
 	}
 	return 1;
 }

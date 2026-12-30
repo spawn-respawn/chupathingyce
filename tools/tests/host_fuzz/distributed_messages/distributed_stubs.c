@@ -94,36 +94,39 @@ void opence_wire_shield_look_heard(int allowed);
 void opence_wire_shield_look_heard(int allowed) { (void)allowed; }
 void opence_wire_shield_look_new_game(void);
 void opence_wire_shield_look_new_game(void) { }
-int32_t chat_host_console_notice(void);
-int32_t chat_host_console_notice(void) { return 0; }
-int32_t chat_host_notice_to_machine(void);
-int32_t chat_host_notice_to_machine(void) { return 0; }
-int32_t chat_host_announce(void);
-int32_t chat_host_announce(void) { return 0; }
-int32_t cinematic_can_be_skipped(void);
-int32_t cinematic_can_be_skipped(void) { return 0; }
-int32_t cinematic_in_progress(void);
-int32_t cinematic_in_progress(void) { return 0; }
-int32_t cinematic_set_title_delayed(void);
-int32_t cinematic_set_title_delayed(void) { return 0; }
-int32_t cinematic_show_letterbox(void);
-int32_t cinematic_show_letterbox(void) { return 0; }
-int32_t cinematic_start(void);
-int32_t cinematic_start(void) { return 0; }
-int32_t cinematic_stop(void);
-int32_t cinematic_stop(void) { return 0; }
-int32_t collision_model_instance_new(void);
-int32_t collision_model_instance_new(void) { return 0; }
-int32_t collision_model_test_pill(void);
-int32_t collision_model_test_pill(void) { return 0; }
-int32_t collision_model_test_vector(void);
-int32_t collision_model_test_vector(void) { return 0; }
-int32_t collision_test_vector(void);
-int32_t collision_test_vector(void) { return 0; }
-int32_t conduct_input_active(void);
-int32_t conduct_input_active(void) { return 0; }
-int32_t config_boolean(void);
-int32_t config_boolean(void) { return 0; }
+/* (no machine joined with the lobby bit, so no 113 is sent) */
+int opence_wire_host_machine_reads_shield_look(long machine_index);
+int opence_wire_host_machine_reads_shield_look(long machine_index) { (void)machine_index; return 0; }
+long chat_host_console_notice(void);
+long chat_host_console_notice(void) { return 0; }
+long chat_host_notice_to_machine(void);
+long chat_host_notice_to_machine(void) { return 0; }
+long chat_host_announce(void);
+long chat_host_announce(void) { return 0; }
+long cinematic_can_be_skipped(void);
+long cinematic_can_be_skipped(void) { return 0; }
+long cinematic_in_progress(void);
+long cinematic_in_progress(void) { return 0; }
+long cinematic_set_title_delayed(void);
+long cinematic_set_title_delayed(void) { return 0; }
+long cinematic_show_letterbox(void);
+long cinematic_show_letterbox(void) { return 0; }
+long cinematic_start(void);
+long cinematic_start(void) { return 0; }
+long cinematic_stop(void);
+long cinematic_stop(void) { return 0; }
+long collision_model_instance_new(void);
+long collision_model_instance_new(void) { return 0; }
+long collision_model_test_pill(void);
+long collision_model_test_pill(void) { return 0; }
+long collision_model_test_vector(void);
+long collision_model_test_vector(void) { return 0; }
+long collision_test_vector(void);
+long collision_test_vector(void) { return 0; }
+long conduct_input_active(void);
+long conduct_input_active(void) { return 0; }
+long config_boolean(void);
+long config_boolean(void) { return 0; }
 char const *config_string(void);
 char const *config_string(void) { return ""; }
 int32_t config_integer(void);
@@ -159,212 +162,212 @@ int32_t damage_set_network_state(void) { return 0; }
 /* (network_coop.c's play-once sounds: a host that draws, not a dedicated
 server, so they are resent as before) */
 unsigned char debug_no_drawing;
-int32_t dedicated_server_active(void);
-int32_t dedicated_server_active(void) { return 0; }
-int32_t delta_legacy_announce(void);
-int32_t delta_legacy_announce(void) { return 0; }
-int32_t delta_peer_game_machine_identity_text(void);
-int32_t delta_peer_game_machine_identity_text(void) { return 0; }
-int32_t delta_peer_game_machine_platform(void);
-int32_t delta_peer_game_machine_platform(void) { return 0; }
-int32_t delta_peer_game_objects_clients(void);
-int32_t delta_peer_game_objects_clients(void) { return 0; }
-int32_t delta_peer_game_objects_ready(void);
-int32_t delta_peer_game_objects_ready(void) { return 0; }
-int32_t delta_peer_game_send_object_names(void);
-int32_t delta_peer_game_send_object_names(void) { return 0; }
-int32_t delta_peer_game_send_unit_vitals(void);
-int32_t delta_peer_game_send_unit_vitals(void) { return 0; }
-int32_t delta_peer_game_set_objects_client(void);
-int32_t delta_peer_game_set_objects_client(void) { return 0; }
-int32_t device_group_network_get(void);
-int32_t device_group_network_get(void) { return 0; }
-int32_t device_group_network_set(void);
-int32_t device_group_network_set(void) { return 0; }
-int32_t device_port_set_state(void);
-int32_t device_port_set_state(void) { return 0; }
-int32_t director_camera_scripted(void);
-int32_t director_camera_scripted(void) { return 0; }
-int32_t director_script_camera(void);
-int32_t director_script_camera(void) { return 0; }
-int32_t effect_delete(void);
-int32_t effect_delete(void) { return 0; }
-int32_t find_netgame_flag(void);
-int32_t find_netgame_flag(void) { return 0; }
-int32_t game_allegiance_get_teams(void);
-int32_t game_allegiance_get_teams(void) { return 0; }
-int32_t game_allegiance_set_teams(void);
-int32_t game_allegiance_set_teams(void) { return 0; }
-int32_t game_engine_bomb_silent_death(void);
-int32_t game_engine_bomb_silent_death(void) { return 0; }
-int32_t game_engine_client_respawned(void);
-int32_t game_engine_client_respawned(void) { return 0; }
-int32_t game_engine_network_player_score(void);
-int32_t game_engine_network_player_score(void) { return 0; }
-int32_t game_engine_objective_weapon_deleted(void);
-int32_t game_engine_objective_weapon_deleted(void) { return 0; }
-int32_t game_engine_read_network_state(void);
-int32_t game_engine_read_network_state(void) { return 0; }
-int32_t game_engine_traits_active(void);
-int32_t game_engine_traits_active(void) { return 0; }
-int32_t game_mode_no_aim_assist(void);
-int32_t game_mode_no_aim_assist(void) { return 0; }
-int32_t game_engine_write_network_state(void);
-int32_t game_engine_write_network_state(void) { return 0; }
-int32_t game_players_are_double_speed(void);
-int32_t game_players_are_double_speed(void) { return 0; }
-int32_t game_state_port_restamp_revert_time(void);
-int32_t game_state_port_restamp_revert_time(void) { return 0; }
-int32_t game_time_set_distributed(void);
-int32_t game_time_set_distributed(void) { return 0; }
-int32_t global_structure_bsp_index_get(void);
-int32_t global_structure_bsp_index_get(void) { return 0; }
-int32_t halo_asin(void);
-int32_t halo_asin(void) { return 0; }
-int32_t halo_atan2(void);
-int32_t halo_atan2(void) { return 0; }
-int32_t halo_cos(void);
-int32_t halo_cos(void) { return 0; }
-int32_t halo_sin(void);
-int32_t halo_sin(void) { return 0; }
-int32_t halo_tan(void);
-int32_t halo_tan(void) { return 0; }
-int32_t host_evidence_note(void);
-int32_t host_evidence_note(void) { return 0; }
-int32_t host_evidence_reset(void);
-int32_t host_evidence_reset(void) { return 0; }
-int32_t host_evidence_reset_machine(void);
-int32_t host_evidence_reset_machine(void) { return 0; }
-int32_t hs_effect_new(void);
-int32_t hs_effect_new(void) { return 0; }
-int32_t hs_effect_new_from_object_marker(void);
-int32_t hs_effect_new_from_object_marker(void) { return 0; }
-int32_t hs_runtime_port_shift_sleep_times(void);
-int32_t hs_runtime_port_shift_sleep_times(void) { return 0; }
-int32_t hud_activate_team_nav_point_with_flag(void);
-int32_t hud_activate_team_nav_point_with_flag(void) { return 0; }
-int32_t hud_activate_team_nav_point_with_object(void);
-int32_t hud_activate_team_nav_point_with_object(void) { return 0; }
-int32_t hud_autosave(void);
-int32_t hud_autosave(void) { return 0; }
-int32_t hud_deactivate_team_nav_point_with_flag(void);
-int32_t hud_deactivate_team_nav_point_with_flag(void) { return 0; }
-int32_t hud_deactivate_team_nav_point_with_object(void);
-int32_t hud_deactivate_team_nav_point_with_object(void) { return 0; }
-int32_t hud_messaging_port_message_count(void);
-int32_t hud_messaging_port_message_count(void) { return 0; }
-int32_t hud_messaging_port_timer_get(void);
-int32_t hud_messaging_port_timer_get(void) { return 0; }
-int32_t hud_messaging_port_timer_set(void);
-int32_t hud_messaging_port_timer_set(void) { return 0; }
-int32_t hud_unit_activate_nav_point_with_flag(void);
-int32_t hud_unit_activate_nav_point_with_flag(void) { return 0; }
-int32_t hud_unit_activate_nav_point_with_object(void);
-int32_t hud_unit_activate_nav_point_with_object(void) { return 0; }
-int32_t hud_unit_deactivate_nav_point_with_flag(void);
-int32_t hud_unit_deactivate_nav_point_with_flag(void) { return 0; }
-int32_t hud_unit_deactivate_nav_point_with_object(void);
-int32_t hud_unit_deactivate_nav_point_with_object(void) { return 0; }
-int32_t hud_unit_port_script_flags(void);
-int32_t hud_unit_port_script_flags(void) { return 0; }
-int32_t hud_unit_port_set_script_flags(void);
-int32_t hud_unit_port_set_script_flags(void) { return 0; }
-int32_t hud_weapon_port_script_flags(void);
-int32_t hud_weapon_port_script_flags(void) { return 0; }
-int32_t hud_weapon_port_set_script_flags(void);
-int32_t hud_weapon_port_set_script_flags(void) { return 0; }
-int32_t line_of_sight_explosion(void);
-int32_t line_of_sight_explosion(void) { return 0; }
-int32_t line_of_sight_rewind_window(void);
-int32_t line_of_sight_rewind_window(void) { return 0; }
-int32_t line_of_sight_flight_ticks(void);
-int32_t line_of_sight_flight_ticks(void) { return 0; }
-int32_t line_of_sight_flight_lands(void);
-int32_t line_of_sight_flight_lands(void) { return 0; }
-int32_t line_of_sight_log_allowed(void);
-int32_t line_of_sight_log_allowed(void) { return 0; }
-int32_t line_of_sight_shot(void);
-int32_t line_of_sight_shot(void) { return 0; }
-int32_t line_of_sight_summary_due(void);
-int32_t line_of_sight_summary_due(void) { return 0; }
-int32_t line_of_sight_verdict(void);
-int32_t line_of_sight_verdict(void) { return 0; }
-int32_t main_get_window_count(void);
-int32_t main_get_window_count(void) { return 0; }
-int32_t main_menu_is_active(void);
-int32_t main_menu_is_active(void) { return 0; }
-int32_t main_saving_map(void);
-int32_t main_saving_map(void) { return 0; }
-int32_t main_skip_cinematic(void);
-int32_t main_skip_cinematic(void) { return 0; }
-int32_t main_switch_structure_bsp(void);
-int32_t main_switch_structure_bsp(void) { return 0; }
-int32_t matrix4x3_rotation_from_axis_and_angle(void);
-int32_t matrix4x3_rotation_from_axis_and_angle(void) { return 0; }
-int32_t mcc_cache_tags_loaded(void);
-int32_t mcc_cache_tags_loaded(void) { return 0; }
-int32_t mcc_game_speed_clock(void);
-int32_t mcc_game_speed_clock(void) { return 0; }
-int32_t mcc_game_speed_receive(void);
-int32_t mcc_game_speed_receive(void) { return 0; }
-int32_t mcc_grenades_active(void);
-int32_t mcc_grenades_active(void) { return 0; }
-int32_t mcc_grenades_type_count(void);
-int32_t mcc_grenades_type_count(void) { return 0; }
-int32_t mcc_network_campaign_entry_size(void);
-int32_t mcc_network_campaign_entry_size(void) { return 0; }
-int32_t mcc_network_client_tick(void);
-int32_t mcc_network_client_tick(void) { return 0; }
-int32_t mcc_network_handle_campaign(void);
-int32_t mcc_network_handle_campaign(void) { return 0; }
-int32_t mcc_network_handle_inventories(void);
-int32_t mcc_network_handle_inventories(void) { return 0; }
-int32_t mcc_network_host_tick(void);
-int32_t mcc_network_host_tick(void) { return 0; }
-int32_t mcc_network_inventory_entry_size(void);
-int32_t mcc_network_inventory_entry_size(void) { return 0; }
-int32_t mcc_network_new_game(void);
-int32_t mcc_network_new_game(void) { return 0; }
-int32_t mcc_object_names_active(void);
-int32_t mcc_object_names_active(void) { return 0; }
-int32_t mcc_object_names_entry_size(void);
-int32_t mcc_object_names_entry_size(void) { return 0; }
-int32_t mcc_object_names_receive(void);
-int32_t mcc_object_names_receive(void) { return 0; }
-int32_t mcc_script_effects_host_movement(void);
-int32_t mcc_script_effects_host_movement(void) { return 0; }
-int32_t mcc_script_effects_preserve_body(void);
-int32_t mcc_script_effects_preserve_body(void) { return 0; }
-int32_t model_find_marker(void);
-int32_t model_find_marker(void) { return 0; }
-int32_t net_monitor_correction(void);
-int32_t net_monitor_correction(void) { return 0; }
-int32_t net_monitor_layout_bytes(void);
-int32_t net_monitor_layout_bytes(void) { return 0; }
-int32_t net_monitor_message_in(void);
-int32_t net_monitor_message_in(void) { return 0; }
-int32_t net_monitor_message_out(void);
-int32_t net_monitor_message_out(void) { return 0; }
-int32_t net_monitor_notice(void);
-int32_t net_monitor_notice(void) { return 0; }
-int32_t net_monitor_unit_state(void);
-int32_t net_monitor_unit_state(void) { return 0; }
-int32_t net_monitor_warning(void);
-int32_t net_monitor_warning(void) { return 0; }
-int32_t network_distributed_client_send(void);
-int32_t network_distributed_client_send(void) { return 0; }
-int32_t network_distributed_client_send_reliably(void);
-int32_t network_distributed_client_send_reliably(void) { return 0; }
-int32_t network_distributed_server_machines(void);
-int32_t network_distributed_server_machines(void) { return 0; }
-int32_t network_distributed_server_send_to_all_reliably(void);
-int32_t network_distributed_server_send_to_all_reliably(void) { return 0; }
-int32_t network_distributed_server_send_to_machine(void);
-int32_t network_distributed_server_send_to_machine(void) { return 0; }
-int32_t network_distributed_server_send_to_machine_reliably(void);
-int32_t network_distributed_server_send_to_machine_reliably(void) { return 0; }
-int32_t network_game_client_host_network_version(void);
-int32_t network_game_client_host_network_version(void) { return 0; }
+long dedicated_server_active(void);
+long dedicated_server_active(void) { return 0; }
+long delta_legacy_announce(void);
+long delta_legacy_announce(void) { return 0; }
+long delta_peer_game_machine_identity_text(void);
+long delta_peer_game_machine_identity_text(void) { return 0; }
+long delta_peer_game_machine_platform(void);
+long delta_peer_game_machine_platform(void) { return 0; }
+long delta_peer_game_objects_clients(void);
+long delta_peer_game_objects_clients(void) { return 0; }
+long delta_peer_game_objects_ready(void);
+long delta_peer_game_objects_ready(void) { return 0; }
+long delta_peer_game_send_object_names(void);
+long delta_peer_game_send_object_names(void) { return 0; }
+long delta_peer_game_send_unit_vitals(void);
+long delta_peer_game_send_unit_vitals(void) { return 0; }
+long delta_peer_game_set_objects_client(void);
+long delta_peer_game_set_objects_client(void) { return 0; }
+long device_group_network_get(void);
+long device_group_network_get(void) { return 0; }
+long device_group_network_set(void);
+long device_group_network_set(void) { return 0; }
+long device_port_set_state(void);
+long device_port_set_state(void) { return 0; }
+long director_camera_scripted(void);
+long director_camera_scripted(void) { return 0; }
+long director_script_camera(void);
+long director_script_camera(void) { return 0; }
+long effect_delete(void);
+long effect_delete(void) { return 0; }
+long find_netgame_flag(void);
+long find_netgame_flag(void) { return 0; }
+long game_allegiance_get_teams(void);
+long game_allegiance_get_teams(void) { return 0; }
+long game_allegiance_set_teams(void);
+long game_allegiance_set_teams(void) { return 0; }
+long game_engine_bomb_silent_death(void);
+long game_engine_bomb_silent_death(void) { return 0; }
+long game_engine_client_respawned(void);
+long game_engine_client_respawned(void) { return 0; }
+long game_engine_network_player_score(void);
+long game_engine_network_player_score(void) { return 0; }
+long game_engine_objective_weapon_deleted(void);
+long game_engine_objective_weapon_deleted(void) { return 0; }
+long game_engine_read_network_state(void);
+long game_engine_read_network_state(void) { return 0; }
+long game_mode_traits_active(void);
+long game_mode_traits_active(void) { return 0; }
+long game_mode_no_aim_assist(void);
+long game_mode_no_aim_assist(void) { return 0; }
+long game_engine_write_network_state(void);
+long game_engine_write_network_state(void) { return 0; }
+long game_players_are_double_speed(void);
+long game_players_are_double_speed(void) { return 0; }
+long game_state_port_restamp_revert_time(void);
+long game_state_port_restamp_revert_time(void) { return 0; }
+long game_time_set_distributed(void);
+long game_time_set_distributed(void) { return 0; }
+long global_structure_bsp_index_get(void);
+long global_structure_bsp_index_get(void) { return 0; }
+long halo_asin(void);
+long halo_asin(void) { return 0; }
+long halo_atan2(void);
+long halo_atan2(void) { return 0; }
+long halo_cos(void);
+long halo_cos(void) { return 0; }
+long halo_sin(void);
+long halo_sin(void) { return 0; }
+long halo_tan(void);
+long halo_tan(void) { return 0; }
+long host_evidence_note(void);
+long host_evidence_note(void) { return 0; }
+long host_evidence_reset(void);
+long host_evidence_reset(void) { return 0; }
+long host_evidence_reset_machine(void);
+long host_evidence_reset_machine(void) { return 0; }
+long hs_effect_new(void);
+long hs_effect_new(void) { return 0; }
+long hs_effect_new_from_object_marker(void);
+long hs_effect_new_from_object_marker(void) { return 0; }
+long hs_runtime_port_shift_sleep_times(void);
+long hs_runtime_port_shift_sleep_times(void) { return 0; }
+long hud_activate_team_nav_point_with_flag(void);
+long hud_activate_team_nav_point_with_flag(void) { return 0; }
+long hud_activate_team_nav_point_with_object(void);
+long hud_activate_team_nav_point_with_object(void) { return 0; }
+long hud_autosave(void);
+long hud_autosave(void) { return 0; }
+long hud_deactivate_team_nav_point_with_flag(void);
+long hud_deactivate_team_nav_point_with_flag(void) { return 0; }
+long hud_deactivate_team_nav_point_with_object(void);
+long hud_deactivate_team_nav_point_with_object(void) { return 0; }
+long hud_messaging_port_message_count(void);
+long hud_messaging_port_message_count(void) { return 0; }
+long hud_messaging_port_timer_get(void);
+long hud_messaging_port_timer_get(void) { return 0; }
+long hud_messaging_port_timer_set(void);
+long hud_messaging_port_timer_set(void) { return 0; }
+long hud_unit_activate_nav_point_with_flag(void);
+long hud_unit_activate_nav_point_with_flag(void) { return 0; }
+long hud_unit_activate_nav_point_with_object(void);
+long hud_unit_activate_nav_point_with_object(void) { return 0; }
+long hud_unit_deactivate_nav_point_with_flag(void);
+long hud_unit_deactivate_nav_point_with_flag(void) { return 0; }
+long hud_unit_deactivate_nav_point_with_object(void);
+long hud_unit_deactivate_nav_point_with_object(void) { return 0; }
+long hud_unit_port_script_flags(void);
+long hud_unit_port_script_flags(void) { return 0; }
+long hud_unit_port_set_script_flags(void);
+long hud_unit_port_set_script_flags(void) { return 0; }
+long hud_weapon_port_script_flags(void);
+long hud_weapon_port_script_flags(void) { return 0; }
+long hud_weapon_port_set_script_flags(void);
+long hud_weapon_port_set_script_flags(void) { return 0; }
+long line_of_sight_explosion(void);
+long line_of_sight_explosion(void) { return 0; }
+long line_of_sight_rewind_window(void);
+long line_of_sight_rewind_window(void) { return 0; }
+long line_of_sight_flight_ticks(void);
+long line_of_sight_flight_ticks(void) { return 0; }
+long line_of_sight_flight_lands(void);
+long line_of_sight_flight_lands(void) { return 0; }
+long line_of_sight_log_allowed(void);
+long line_of_sight_log_allowed(void) { return 0; }
+long line_of_sight_shot(void);
+long line_of_sight_shot(void) { return 0; }
+long line_of_sight_summary_due(void);
+long line_of_sight_summary_due(void) { return 0; }
+long line_of_sight_verdict(void);
+long line_of_sight_verdict(void) { return 0; }
+long main_get_window_count(void);
+long main_get_window_count(void) { return 0; }
+long main_menu_is_active(void);
+long main_menu_is_active(void) { return 0; }
+long main_saving_map(void);
+long main_saving_map(void) { return 0; }
+long main_skip_cinematic(void);
+long main_skip_cinematic(void) { return 0; }
+long main_switch_structure_bsp(void);
+long main_switch_structure_bsp(void) { return 0; }
+long matrix4x3_rotation_from_axis_and_angle(void);
+long matrix4x3_rotation_from_axis_and_angle(void) { return 0; }
+long mcc_cache_tags_loaded(void);
+long mcc_cache_tags_loaded(void) { return 0; }
+long mcc_game_speed_clock(void);
+long mcc_game_speed_clock(void) { return 0; }
+long mcc_game_speed_receive(void);
+long mcc_game_speed_receive(void) { return 0; }
+long mcc_grenades_active(void);
+long mcc_grenades_active(void) { return 0; }
+long mcc_grenades_type_count(void);
+long mcc_grenades_type_count(void) { return 0; }
+long mcc_network_campaign_entry_size(void);
+long mcc_network_campaign_entry_size(void) { return 0; }
+long mcc_network_client_tick(void);
+long mcc_network_client_tick(void) { return 0; }
+long mcc_network_handle_campaign(void);
+long mcc_network_handle_campaign(void) { return 0; }
+long mcc_network_handle_inventories(void);
+long mcc_network_handle_inventories(void) { return 0; }
+long mcc_network_host_tick(void);
+long mcc_network_host_tick(void) { return 0; }
+long mcc_network_inventory_entry_size(void);
+long mcc_network_inventory_entry_size(void) { return 0; }
+long mcc_network_new_game(void);
+long mcc_network_new_game(void) { return 0; }
+long mcc_object_names_active(void);
+long mcc_object_names_active(void) { return 0; }
+long mcc_object_names_entry_size(void);
+long mcc_object_names_entry_size(void) { return 0; }
+long mcc_object_names_receive(void);
+long mcc_object_names_receive(void) { return 0; }
+long mcc_script_effects_host_movement(void);
+long mcc_script_effects_host_movement(void) { return 0; }
+long mcc_script_effects_preserve_body(void);
+long mcc_script_effects_preserve_body(void) { return 0; }
+long model_find_marker(void);
+long model_find_marker(void) { return 0; }
+long net_monitor_correction(void);
+long net_monitor_correction(void) { return 0; }
+long net_monitor_layout_bytes(void);
+long net_monitor_layout_bytes(void) { return 0; }
+long net_monitor_message_in(void);
+long net_monitor_message_in(void) { return 0; }
+long net_monitor_message_out(void);
+long net_monitor_message_out(void) { return 0; }
+long net_monitor_notice(void);
+long net_monitor_notice(void) { return 0; }
+long net_monitor_unit_state(void);
+long net_monitor_unit_state(void) { return 0; }
+long net_monitor_warning(void);
+long net_monitor_warning(void) { return 0; }
+long network_distributed_client_send(void);
+long network_distributed_client_send(void) { return 0; }
+long network_distributed_client_send_reliably(void);
+long network_distributed_client_send_reliably(void) { return 0; }
+long network_distributed_server_machines(void);
+long network_distributed_server_machines(void) { return 0; }
+long network_distributed_server_send_to_all_reliably(void);
+long network_distributed_server_send_to_all_reliably(void) { return 0; }
+long network_distributed_server_send_to_machine(void);
+long network_distributed_server_send_to_machine(void) { return 0; }
+long network_distributed_server_send_to_machine_reliably(void);
+long network_distributed_server_send_to_machine_reliably(void) { return 0; }
+long network_game_client_host_network_version(void);
+long network_game_client_host_network_version(void) { return 0; }
 int network_game_client_host_fork_get(void);
 int network_game_client_host_fork_get(void) { return -1; }
 int32_t network_game_server_kick_machine(void);
@@ -618,10 +621,10 @@ void *tag_get_name(void);
 void *tag_get_name(void) { return distributed_stubs_zero; }
 void *update_server_update_actions(void);
 void *update_server_update_actions(void) { return distributed_stubs_zero; }
-float game_engine_traits_gravity_multiplier(void);
-float game_engine_traits_gravity_multiplier(void) { return 0.0f; }
-float game_engine_traits_jump_multiplier(void);
-float game_engine_traits_jump_multiplier(void) { return 0.0f; }
+float game_mode_gravity_multiplier(void);
+float game_mode_gravity_multiplier(void) { return 0.0f; }
+float game_mode_jump_multiplier(void);
+float game_mode_jump_multiplier(void) { return 0.0f; }
 float object_get_maximum_body_vitality(void);
 float object_get_maximum_body_vitality(void) { return 0.0f; }
 int32_t halo_linux_fopen(void);

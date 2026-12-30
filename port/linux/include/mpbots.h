@@ -1,4 +1,4 @@
-/* mpbots.h: computer players for multiplayer games (port/linux/game/mpbots.c)
+/* mpbots.h: computer players for multiplayer games (port/common/modes/mpbots/game/mpbots.c)
 
 A bot is a player whose controls come from code instead of a controller: it
 is in the lobby, the scores and the game's rules as any player is, spawns
@@ -43,8 +43,9 @@ int32_t mpbots_bot_of_machine(int32_t machine_index);
 int mpbots_machine_is_bot(int32_t machine_index);
 int mpbots_player_is_bot(int32_t player_index);
 /* bots are never players of the statistics: whether bots are in this game
-or were since its map loaded (Delta Stats and the game list report leave
-such a game out: game_events.c, game_engine.c) */
+or were since its map loaded (the game list report leaves such a game out,
+game_engine.c; Delta Stats records it with the bots' lines marked,
+game_events.c) */
 int mpbots_game_has_bots(void);
 /* the network player for bot number `bot_index`: its name, its machine
 (mpbots_machine), controller 0, no team or colour yet */

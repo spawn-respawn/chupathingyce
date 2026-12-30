@@ -87,6 +87,33 @@ Details: [Ports](https://github.com/ChupathingyCE/chupathingyce/blob/main/server
 
 Custom Edition, Halo PC, HaloMD and map pack maps go in folders beside `maps` in the data folder. A playlist names them with `@ce`, `@pc`, `@md` or the pack's tag. See [Playlists](https://github.com/ChupathingyCE/chupathingyce/blob/main/server/docs/playlists.md).
 
+### Custom game types
+
+A dedicated server plays your own game types, not only the built-in ones. Each is a small file in the data folder's `admin/gametypes/`. It starts from a built-in and changes what you like, and a playlist names it like a built-in. Players need nothing new.
+
+On a VPS, over SSH, in the data folder with the server running:
+
+```sh
+chupathingyce-server cmd sv_gametype_new my_snipers team_slayer
+chupathingyce-server cmd sv_gametype_set my_snipers items.weapon_set sniping
+chupathingyce-server cmd sv_gametype_set my_snipers score_limit 25
+chupathingyce-server cmd sv_playlist_new weekend
+chupathingyce-server cmd sv_playlist_add weekend bloodgulch my_snipers
+chupathingyce-server cmd sv_playlist_use weekend
+```
+
+`sv_gametype my_snipers` lists every setting. The control panel makes and edits them too.
+
+A game type you made in the game works as well. The game saves each one as `gametypes/<name>.toml` in its save folder. Team Snipers is `team_snipers.toml`. Copy that file into the server's `admin/gametypes/`:
+
+```sh
+scp team_snipers.toml you@your-server:/path/to/data/admin/gametypes/
+```
+
+The server writes an example at its first start, `admin/gametypes/example_snipers.toml`, and the download has a playlist that plays it.
+
+All the steps: [Custom game types](https://github.com/ChupathingyCE/chupathingyce/blob/main/server/docs/playlists.md#custom-game-types).
+
 ## Halo 2 and Halo 3 servers
 
 Halo 2 and Halo 3 servers are new in 0.9.3 and still in beta.
@@ -99,6 +126,21 @@ Halo 2 and Halo 3 servers are new in 0.9.3 and still in beta.
 - A Halo 3 server loads its level when the first person joins, which can take about a minute.
 
 The steps: [Halo 2 and Halo 3 servers](https://github.com/ChupathingyCE/chupathingyce/blob/main/server/docs/quickstart.md#halo-2-and-halo-3-servers) in the server quick start.
+
+## Donate a server
+
+You can give a dedicated server to Chupathingy matchmaking. It plays our playlists and our matches, and we look after its players and bans. For now this is invite only: ask the staff on Discord for an invite.
+
+- You need a dedicated server of the current release in matchmaking mode, on a machine that stays up, with `HALO_NET_TUNNEL_PORT=2302` set and UDP 2302 open, and your own files for the playlists it plays.
+- The staff send the playlists' game types with your invite. Put them in the server's `admin/gametypes` folder.
+- Start it with the invite: `--donate chupathingy.org --donor YourName --donate-invite ABCD-EFGH`, and `HALO_DEDICATED_MATCHMAKING` naming the playlists. Then link it to your Delta profile with `sv_link`.
+- The server checks its maps against ours and the site checks that players can reach it. Then it waits for the staff to approve it. Until then it gets no matches.
+- Once your name is approved, players who join see "This matchmaking server was donated by YourName."
+- Ranked playlists don't run on donated servers.
+- The server's own welcome line is turned off, and players' addresses in its logs are cut short.
+- The staff can suspend a server at any time. To stop donating, stop the server or tell the staff.
+
+The settings: [Server settings](https://github.com/ChupathingyCE/chupathingyce/blob/main/server/docs/settings.md).
 
 ## Bots on a server
 

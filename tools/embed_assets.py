@@ -16,7 +16,7 @@ and the checksum of its pixels, from port/assets/hud/layout.json and
 port/assets/titles/titles.json), as port/linux/src/hud_hires.h declares
 them, and the text's fonts, as port/linux/src/text_hires.h does; with
 --fonts, the overlay's fonts (port/linux/ui/fonts, the game browser's), as
-port/linux/src/posix_ui_font.c declares them. Some of the controllers'
+port/common/ui/host/posix_ui_font.c declares them. Some of the controllers'
 prompt fonts are for a few devices (PROMPT_FONTS); --prompt-fonts names the
 ones a build embeds (none: "none"), and the rest are left empty, their
 buttons drawn as pills. Without it, a build embeds them all. The builds generate them
@@ -64,7 +64,7 @@ SMAA_FILES = (("SMAA.hlsl", "xgpu_smaa_shader"), ("area_tex.zlib", "xgpu_smaa_ar
 # the stock maps' shader key list (port/linux/src/xgpu_shader_keys.c; made
 # by tools/shader_keys.py)
 SHADER_KEYS_FILE = Path("port/assets/shaders/stock.keys")
-# Chupathingy's loading picture (port/linux/game/loading_picture.c)
+# Chupathingy's loading picture (port/common/content/game/loading_picture.c)
 LOADING_PICTURE_FILE = Path("port/assets/loading/chupathingy_loading.tga")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # the overlay's fonts (the game browser's; posix_ui_font.c), in its order

@@ -54,9 +54,6 @@ boolean mcc_pause_owns(int32_t handle);
 boolean mcc_pause_text_wrap_needed(int32_t handle);
 int32_t mcc_pause_select(boolean campaign, boolean network, boolean host, boolean teams,
     short local_count, boolean first_player);
-/* Read-only layout adapters; callers gate the optional PC keyboard mode. */
-short mcc_pause_key_button(int32_t parent, int32_t child);
-short mcc_pause_key_offset(int32_t parent, int32_t child, short accept_width, short back_width);
 void mcc_pause_dispose(void);
 void mcc_pause_friendly_fire(boolean enabled);
 /* whether online co-op friendly fire is on (mcc_ui.c: network.coop_friendly_fire not "off") */

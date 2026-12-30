@@ -27,7 +27,6 @@ float plasma_lighting_radius(int32_t light_index, int32_t object_index, float ra
 int light_port_attachment_radius(int32_t light_index, int32_t object_index, float *radius, int restore);
 int plasma_lighting_vehicle_occlusion(int32_t light_index);
 void plasma_lighting_frame_end(void);
-void plasma_lighting_reset(void);
 void plasma_lighting_window_begin(void);
 void plasma_lighting_submitted(int32_t light_index, int32_t rasterizer_index);
 int plasma_lighting_selected(int32_t rasterizer_index);

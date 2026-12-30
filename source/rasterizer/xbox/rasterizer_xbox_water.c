@@ -613,64 +613,7 @@ void rasterizer_water_build_bumpmap(
 	return;
 }
 
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-void rasterizer_native_bsp_preload_water(const struct shader *shader, short permutation)
-{
-	const struct shader_transparent_water_definition *water = (const void *)shader;
-	structure_render_native_bsp_preload_map(&water->reflection_map, permutation, false);
-	if (TEST_FLAG(water->flags, _shader_transparent_water_base_map_alpha_modulates_reflection_bit) ||
-		TEST_FLAG(water->flags, _shader_transparent_water_base_map_color_modulates_background_bit))
-		structure_render_native_bsp_preload_map(&water->base_map, permutation, true);
-}
-
-static boolean rasterizer_water_draw_native(const struct transparent_geometry_group *group,
-	const struct shader_transparent_water_definition *water, boolean depth_only)
-{
-	if (!structure_render_native_bsp_water_enabled() ||
-		TEST_FLAG(group->geometry_flags, _rasterizer_geometry_sky_bit))
-		return FALSE;
-	if (!depth_only && water_needs_update_flag)
-	{
-		rasterizer_water_build_bumpmap(group->shader);
-		water_needs_update_flag = FALSE;
-	}
-	struct metal_bsp_water params = {
-		.ripple = {water->ripple_scale, water->ripple_scale,
-			(real)cos(water->ripple_animation_angle) * water->ripple_animation_velocity *
-				global_frame_parameters.game_time_sec,
-			(real)sin(water->ripple_animation_angle) * water->ripple_animation_velocity *
-				global_frame_parameters.game_time_sec},
-		.tint = {1, 1, 1},
-		.opacity = {0, 0, -water->ripple_mipmap_lod_bias,
-			TEST_FLAG(water->flags, _shader_transparent_water_atmospheric_fog_bit) != FALSE},
-		.alpha_mask = TEST_FLAG(water->flags, _shader_transparent_water_base_map_alpha_modulates_reflection_bit) != FALSE,
-		.background = TEST_FLAG(water->flags, _shader_transparent_water_base_map_color_modulates_background_bit) != FALSE,
-		.depth_only = depth_only != FALSE,
-		.write_depth = depth_only || !TEST_FLAG(water->flags, _shader_transparent_water_draw_before_fog_bit),
-	};
-	if (params.alpha_mask)
-	{
-		params.opacity[0] = ((real_alpha_to_pixel32(water->view_parallel_tint_color.alpha) >> 24) & 255) / 255.0f;
-		params.opacity[1] = ((real_alpha_to_pixel32(water->view_perpendicular_tint_color.alpha) >> 24) & 255) / 255.0f;
-	}
-	if (magnitude3d(&group->plane.n) > 0)
-	{
-		const struct render_camera *camera = &global_window_parameters.camera;
-		const real amount = PIN(-dot_product3d(&camera->forward, &group->plane.n), 0.0f, 1.0f);
-		real_rgb_color tint_color;
-		for (unsigned i = 0; i < 3; ++i)
-			tint_color.n[i] = (1.0f - amount) * water->view_parallel_tint_color.rgb.n[i] +
-				amount * water->view_perpendicular_tint_color.rgb.n[i];
-		const pixel32 tint = real_rgb_color_to_pixel32(&tint_color);
-		params.tint[0] = ((tint >> 16) & 255) / 255.0f;
-		params.tint[1] = ((tint >> 8) & 255) / 255.0f;
-		params.tint[2] = (tint & 255) / 255.0f;
-	}
-	const unsigned ripples = depth_only ? 0 :
-		rasterizer_native_bsp_water_ripples(MIN(water->ripple_mipmap_levels, NUMBER_OF_WATER_RIPPLES));
-	return structure_render_native_bsp_water(group, &water->base_map, &water->reflection_map, ripples, &params);
-}
-#endif
+HALO2(boolean rasterizer_halo2_water_reflection_2d(struct shader_transparent_water_definition const *water);)
 
 void rasterizer_water_draw(
 	struct transparent_geometry_group const *group)
@@ -975,7 +918,7 @@ void rasterizer_water_draw(
 				D3DTEXF_LINEAR);
 			rasterizer_set_texture(
 				3,
-				2,
+				HALO2(rasterizer_halo2_water_reflection_2d(water) ? 0 :) 2,
 				0,
 				water->reflection_map.index,
 				group->shader_permutation_index);
@@ -2242,6 +2185,16 @@ void rasterizer_halo2_water_begin(struct transparent_geometry_group const *group
 	image - a renderer that sets the slots alone draws the water as before) */
 	halo3_water_pass = !halo2_water_pass && TEST_FLAG(water->flags, _shader_transparent_water_h3_pass_bit) && halo3_mode_active() &&
 		halo_custom_fragment_program && halo_custom_fragment_extra && halo_custom_fragment_image && rasterizer_halo2_copy_screen();
+}
+
+/* (rasterizer_water_draw) whether the reflection map, bound
+before Halo 2's pass takes the draw, is a pool's own 2D map: bound as a 2D
+texture, not asked for as a cube - the pass binds it again as its kind
+(h2_water_pass_draw); asked as a cube, 07a's garden and Gravemind pools
+logged "2d texture expected cube map" every frame */
+boolean rasterizer_halo2_water_reflection_2d(struct shader_transparent_water_definition const *water)
+{
+	return halo2_water_pass && water->reflection_map.index != NONE && !h2_water_reflection_cube(water);
 }
 
 boolean rasterizer_halo2_water_draw(struct transparent_geometry_group const *group,

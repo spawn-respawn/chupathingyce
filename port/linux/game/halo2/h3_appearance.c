@@ -27,6 +27,9 @@ the lobby on, for the machines still in it.
 #include "bungie_net/common/message_header.h"
 
 #include "h3_appearance.h"
+#include "h3_armor.h"
+#include "h3_emblem.h"
+#include "appearance_sync.h"
 #include "h2_emblem_protocol.h"
 #include "title_profile.h"
 #include "player_models.h"
@@ -39,8 +42,8 @@ the lobby on, for the machines still in it.
 #include <string.h>
 
 void platform_log(char const *format, ...);
-uint32_t system_milliseconds(void);
-int bots_player_is_bot(int32_t player_index);
+unsigned long system_milliseconds(void);
+int delta_peer_game_machine_is_bot(int machine_index);
 
 /* ---------- constants */
 
@@ -264,7 +267,11 @@ boolean h3_appearance_profile_set(int32_t profile_index, struct h3_appearance co
 	title_profile_set(profile_index, TITLE_PROFILE_HALO3, "colors", text);
 	snprintf(text, sizeof(text), "%u %u %u %u %u %u", appearance->emblem[0], appearance->emblem[1], appearance->emblem[2],
 		appearance->emblem[3], appearance->emblem[4], appearance->emblem[5]);
-	return title_profile_set(profile_index, TITLE_PROFILE_HALO3, "emblem", text);
+	if (!title_profile_set(profile_index, TITLE_PROFILE_HALO3, "emblem", text))
+		return FALSE;
+	/* (Delta's copy a few seconds later: appearance_sync.c) */
+	appearance_sync_edited(profile_index, TITLE_PROFILE_HALO3);
+	return TRUE;
 }
 
 /* (tests, HALO_H3_TEST_PROFILE="<appearance>[;<appearance>...]": a copy with no profile makes one for its first player and
@@ -273,7 +280,8 @@ store's file is written and read as a player's is) */
 static void h3_appearance_test_profile(void)
 {
 	static boolean tried;
-	char const *setting = getenv("HALO_H3_TEST_PROFILE"), *address = getenv("HALO_NET_ADDRESS"), *dot;
+	/* (asked with every local player's appearance, every frame) */
+	char const *setting = HALO_ENV_TICK("HALO_H3_TEST_PROFILE"), *address, *dot;
 	char text[512], *entry, *rest;
 	char const *picked[8];
 	struct h3_appearance appearance;
@@ -282,6 +290,7 @@ static void h3_appearance_test_profile(void)
 
 	if (tried || !setting || !*setting)
 		return;
+	address = getenv("HALO_NET_ADDRESS");
 	tried = TRUE;
 	if (player_models_first_profile() != NONE)
 		return;
@@ -305,21 +314,54 @@ static void h3_appearance_test_profile(void)
 		h3_appearance_profile_set(profile_index, &appearance) ? "kept in its store" : "not kept");
 }
 
-void h3_appearance_local(short local_player_index, struct h3_appearance *appearance)
+/* (tests) the appearance asked for a local player: HALO_H3_APPEARANCE_<its
+number from 1>, else everyone's, HALO_H3_APPEARANCE; NULL none */
+static char const *h3_appearance_test_text(short local_player_index)
 {
 	char name[32];
+	char const *test;
+
+	snprintf(name, sizeof(name), "HALO_H3_APPEARANCE_%d", (int)local_player_index + 1);
+	test = getenv(name);
+	return test ? test : getenv("HALO_H3_APPEARANCE");
+}
+
+void h3_appearance_local(short local_player_index, struct h3_appearance *appearance)
+{
+	/* (asked for every frame: the tests' text is read from the environment
+	once for each of the four local players, and again when the settings
+	change) */
+	static unsigned long seen[4];
+	static char const *kept[4];
+	unsigned long now = halo_settings_generation;
 	char const *test;
 
 	if (local_player_index == 0)
 		h3_appearance_test_profile();
 	h3_appearance_profile_get(local_player_index == 0 ? player_models_first_profile() :
 		player_ui_get_active_player_profile_index(local_player_index), appearance);
-	snprintf(name, sizeof(name), "HALO_H3_APPEARANCE_%d", (int)local_player_index + 1);
-	test = getenv(name);
-	if (!test)
-		test = getenv("HALO_H3_APPEARANCE");
+	if (local_player_index < 0 || local_player_index >= 4)
+		test = h3_appearance_test_text(local_player_index);
+	else
+	{
+		if (seen[local_player_index] != now)
+		{
+			kept[local_player_index] = h3_appearance_test_text(local_player_index);
+			seen[local_player_index] = now;
+		}
+		test = kept[local_player_index];
+	}
 	if (test)
 		h3_appearance_parse(test, appearance);
+	/* (a piece its player can't prove worn as base: h3_armor.c - offline and on system link too, where only a signed
+	proof of its own opens one) */
+#ifdef HALO_IDENTITY_TEST_KEY
+	/* (a test's build alone: HALO_H3_ARMOR_TEST_UNGATED=1 sends the look as asked, a changed copy's, for its host to
+	put back) */
+	if (getenv("HALO_H3_ARMOR_TEST_UNGATED"))
+		return;
+#endif
+	h3_armor_gate(appearance, h3_armor_proofs_local(local_player_index), "a local player");
 }
 
 static struct h3_appearance const *h3_appearance_table_get(int machine, int controller)
@@ -332,7 +374,38 @@ static struct h3_appearance const *h3_appearance_table_get(int machine, int cont
 	return &h3_appearance_net.entries[machine][controller].appearance;
 }
 
-boolean h3_appearance_player(int32_t player_index, struct h3_appearance *appearance)
+/* a bot's own look (Halo 3 has no bots, so the rule is this engine's): its armour colours and its emblem's three
+colours from the level's profile colours (its globals' list), stepped by the bot's player number so bots differ from each
+other and from a new profile's green; its emblem's icon and background the next ones along. Every machine works it out
+the same way from the same level and player. No profile colours read: a new profile's look */
+static void h3_appearance_bot(long player_index, struct h3_appearance *appearance)
+{
+	unsigned long palette[H3_EMBLEM_PALETTE];
+	long count = h3_emblem_level_palette(palette, H3_EMBLEM_PALETTE);
+	long number = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	long picked[H3_APPEARANCE_COLORS];
+	int k;
+
+	h3_appearance_default(appearance);
+	if (count <= 1)
+		return;
+	/* (steps of 7 through the list - none of its sizes a multiple of 7 -, the three colours a third of it apart) */
+	for (k = 0; k < H3_APPEARANCE_COLORS; k++)
+	{
+		picked[k] = (1 + 7 * number + k * (count / 3)) % count;
+		appearance->colors[k][0] = (uint8_t)(palette[picked[k]] >> 16);
+		appearance->colors[k][1] = (uint8_t)(palette[picked[k]] >> 8);
+		appearance->colors[k][2] = (uint8_t)palette[picked[k]];
+	}
+	appearance->emblem[0] = (uint8_t)(1 + number % 32);
+	appearance->emblem[1] = (uint8_t)(1 + number % 23);
+	appearance->emblem[2] = 0;
+	appearance->emblem[3] = (uint8_t)picked[1];
+	appearance->emblem[4] = (uint8_t)picked[2];
+	appearance->emblem[5] = (uint8_t)picked[0];
+}
+
+boolean h3_appearance_player(long player_index, struct h3_appearance *appearance)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct h3_appearance const *known;
@@ -340,19 +413,23 @@ boolean h3_appearance_player(int32_t player_index, struct h3_appearance *appeara
 	h3_appearance_default(appearance);
 	if (!player)
 		return FALSE;
-	if (bots_player_is_bot(player_index))
+	/* (the multiplayer bots: this machine's own, or a host's as a joiner's Delta link tells it) */
+	if (player->local_player_index == NONE && delta_peer_game_machine_is_bot((int)player->network_player_data.machine_index))
 	{
+		h3_appearance_bot(player_index, appearance);
 		/* (tests: every bot's) */
 		if (getenv("HALO_H3_BOT_APPEARANCE"))
 			h3_appearance_parse(getenv("HALO_H3_BOT_APPEARANCE"), appearance);
 		return TRUE;
 	}
-	if (player->local_player_index != NONE)
+	known = h3_appearance_table_get(player->network_player_data.machine_index, player->network_player_data.controller_index);
+	/* (a joiner's own players: as its host has them, once it has told them, so a piece the host put back is base on
+	this machine too; till then, and on the host or offline, its own look, checked by its own proofs) */
+	if (player->local_player_index != NONE && !(game_connection() == _game_connection_network_client && known))
 	{
 		h3_appearance_local(player->local_player_index, appearance);
 		return TRUE;
 	}
-	known = h3_appearance_table_get(player->network_player_data.machine_index, player->network_player_data.controller_index);
 	if (known)
 		*appearance = *known;
 	return known != NULL;
@@ -413,6 +490,23 @@ boolean h3_appearance_player_model(int32_t definition_index)
 	return (definition_index == known[0] && made[0]) || (definition_index == known[1] && made[1]);
 }
 
+/* the kit's and the Elite's bipeds on this map (NONE: not on it), found by name once a map: tag_loaded walks every
+tag's name, and these are asked for with each held weapon each tick and with each frame */
+static long h3_appearance_biped(int which)
+{
+	extern unsigned long halo_map_generation;
+	static unsigned long generation;
+	static long known[2] = { NONE, NONE };
+
+	if (generation != halo_map_generation)
+	{
+		known[0] = tag_loaded('bipd', H3_APPEARANCE_KIT_BIPED);
+		known[1] = tag_loaded('bipd', H3_APPEARANCE_ELITE_BIPED);
+		generation = halo_map_generation;
+	}
+	return known[which];
+}
+
 /* (first_person_weapons.c, h2_dual_fp.c) a held weapon's definition as its holder sees it in first person: an Elite's
 copy names the weapon's second first-person set, his own arms and the graph made for them (h3_weapons.c). The copies go
 round, more of them than a frame's weapons */
@@ -431,7 +525,7 @@ struct weapon_definition *h3_first_person_definition(struct weapon_datum const *
 	animations = definition->weapon.port_elite_first_person_animations;
 	if (!model || model == NONE || !animations || animations == NONE || weapon->object.parent_object_index == NONE ||
 		!(holder = object_try_and_get(weapon->object.parent_object_index)) || holder->object.type != _object_type_biped ||
-		holder->definition_index != tag_loaded('bipd', H3_APPEARANCE_ELITE_BIPED))
+		holder->definition_index != h3_appearance_biped(1))
 	{
 		return definition;
 	}
@@ -475,8 +569,8 @@ void h3_appearance_update(void)
 
 	if (halo2_mode_game() != 3 || !player_data || !game_in_progress())
 		return;
-	kit = tag_loaded('bipd', H3_APPEARANCE_KIT_BIPED);
-	elite = tag_loaded('bipd', H3_APPEARANCE_ELITE_BIPED);
+	kit = h3_appearance_biped(0);
+	elite = h3_appearance_biped(1);
 	if (kit == NONE)
 		return;
 	data_iterator_new(&iterator, player_data);
@@ -796,6 +890,14 @@ void h3_appearance_net_handle(void const *entries, short count, int32_t machine_
 				continue;
 			}
 			machine = (int)machine_index;
+			/* (the host's word: a piece its player can't prove is base, so a changed copy's reaches no one -
+			h3_armor.c) */
+			{
+				char who[48];
+
+				snprintf(who, sizeof(who), "machine %d player %d", machine, controller);
+				h3_armor_gate(&appearance, h3_armor_proofs_player(machine, (short)controller), who);
+			}
 		}
 		else if (host)
 			continue;

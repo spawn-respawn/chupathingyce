@@ -47,8 +47,11 @@ ninja) and these items:
 is the Gradle module in `port/android/app`.
 
 The app is `dev.horrible.chupathingyce`, and its name on the device is
-Chupathingy. Refer to "App ID, signing and versions". Its updates come from
-the release asset `chupathingyce-android64-<config>.zip`.
+Chupathingy. Refer to "App ID, signing and versions". From 0.9.3a a release
+has the signed APK itself, `Chupathingy-<version>-Android-arm64.apk`, and the
+app's updater installs it (kind `apk` in `updates.json`). Builds before
+0.9.3a update from `chupathingyce-android64-release.zip`, the APK in a zip,
+which is on the release's `-debug` pre-release from 0.9.3a.
 
 The game does not use fixed addresses. Its Xbox address space (4 GB,
 `source/cseries/xbox_address.h`) is reserved wherever the process has room,
@@ -231,7 +234,7 @@ The buttons at the top of the screen:
   - "General": the phone's vibration (on by default; it follows the
     vibration setting of the game's profile), aiming with the phone's
     gyroscope (off by default; its motion goes through the same filter as
-    a controller's gyro aim, `port/linux/src/gyro_aim.c`, with the
+    a controller's gyro aim, `port/common/input/host/gyro_aim.c`, with the
     default deadzone of 0.75 degrees a second, and turns the view by
     `input.gyro_sensitivity_*` and `input.gyro_invert_*` as a controller's
     does; `input.gyro_aim`, `input.gyro_horizontal_axis` and

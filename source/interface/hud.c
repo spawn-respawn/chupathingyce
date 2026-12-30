@@ -115,15 +115,16 @@ symbols in this file:
 #include "text/draw_string.h"
 #include "coop_spectate.h" /* port: port/linux/game/coop_spectate.c */
 #include "headhunter.h" /* port: port/linux/game/headhunter.c */
-#include "follow_camera.h" /* port: port/linux/game/follow_camera.c */
-#include "powerup_timers.h" /* port: port/linux/game/powerup_timers.c */
+#include "follow_camera.h" /* port: port/common/ui/game/follow_camera.c */
+#include "powerup_timers.h" /* port: port/common/ui/game/powerup_timers.c */
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
 #ifdef HALO_PORT_CHAT
 #include "chat.h" /* port: port/linux/game/chat.c */
 #endif
-#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
-#include "stubbs_player.h" /* port: port/linux/game/stubbs_player.c */
-#include "shadowrun_mode.h" /* port: port/linux/game/shadowrun_mode.c */
+#include "stubbs_mode.h" /* port: port/common/modes/stubbs/game/stubbs_mode.c */
+#include "stubbs_functions.h" /* port: port/common/modes/stubbs/game/stubbs_functions.c */
+#include "stubbs_player.h" /* port: port/common/modes/stubbs/game/stubbs_player.c */
+#include "shadowrun_mode.h" /* port: port/common/modes/shadowrun/game/shadowrun_mode.c */
 #include "text/font_group.h"
 #include "text/text_group.h"
 #include "units/unit_definitions.h"
@@ -311,6 +312,12 @@ boolean scripted_show_hud_help_text(
 	boolean show)
 {
 	hud_scripted_globals->show_hud_help_text = show;
+	/* port: Stubbs mode only: for every player, as the retail Stubbs game
+	keeps it (port/common/modes/stubbs/game/stubbs_functions.c) */
+	if (stubbs_mode_active())
+	{
+		stubbs_functions_help_text_shown_to_all(show);
+	}
 	return hud_scripted_globals->show_hud_help_text;
 }
 
@@ -379,7 +386,7 @@ static void hud_show_action_response(
 	short item_name_index; HALO2(extern void hud_h2_prompt_tail_set(short local_player_index, wchar_t const *tail); extern wchar_t const *h2_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict); hud_h2_prompt_tail_set(render.local_player_index, NULL);) HALO2({ boolean hud1_zoom_hides_prompt(short); /* port (hud1): no prompt over a Halo 3 scope (hud1_zoom.c) */ if (hud1_zoom_hides_prompt(render.local_player_index)) { hud_enable_custom_state_message(render.local_player_index, FALSE); return; } })
 
 #ifndef HALO_CONSOLE_NO_FORGE
-	/* port: Forge's monitor (port/linux/game/forge.c): its hidden unit's
+	/* port: Forge's monitor (port/common/modes/forge/game/forge.c): its hidden unit's
 	prompt is not its to act on, and one shown as the monitor started (a
 	weapon at the player's feet) is taken off the screen */
 	{
@@ -420,6 +427,19 @@ static void hud_show_action_response(
 				render.local_player_index,
 				_hud_message_respawn_failed_vehicle);
 			return;
+
+		case 5:
+			/* port: Stubbs mode only: the level's script has turned co-op
+			respawns off (player_enable_respawn; players_respawn_coop gives
+			this reason). Which message the retail Stubbs game shows for it
+			is not worked out, so none is shown. Halo never has this
+			reason and still falls to its assert. */
+			if (stubbs_mode_active())
+			{
+				hud_enable_custom_state_message(render.local_player_index, FALSE);
+				return;
+			}
+			/* fallthrough */
 
 		default:
 			match_assert(
@@ -623,7 +643,8 @@ static void hud_show_action_response(
 			render.local_player_index,
 			1,
 			hud_vehicle_name_index(player->action_object_index),
-			FALSE); HALO2({ /* port: a Halo 3 vehicle's seat prompt names the Halo 3 vehicle, not its stand-in ("driver seat of Ghost" on a Wraith; h3_spec_vehicles.c) */ wchar_t const *h3_vehicle_seat_prompt(int32_t vehicle_index, short seat_index, boolean evict); wchar_t const *h2_tail = h2_vehicle_seat_prompt(player->action_object_index, player->action_seat_index, player->action_result == _player_action_result_evict_from_vehicle); hud_h2_prompt_tail_set(render.local_player_index, h2_tail ? h2_tail : h3_vehicle_seat_prompt(player->action_object_index, player->action_seat_index, player->action_result == _player_action_result_evict_from_vehicle)); })
+			FALSE); HALO2({ /* port: a Halo 3 vehicle's seat prompt names the Halo 3 vehicle, not its stand-in ("driver seat of Ghost" on a Wraith; h3_spec_vehicles.c) */ wchar_t const *h3_vehicle_seat_prompt(long vehicle_index, short seat_index, boolean evict); wchar_t const *h2_tail = h2_vehicle_seat_prompt(player->action_object_index, player->action_seat_index, player->action_result == _player_action_result_evict_from_vehicle); hud_h2_prompt_tail_set(render.local_player_index, h2_tail ? h2_tail : h3_vehicle_seat_prompt(player->action_object_index, player->action_seat_index, player->action_result == _player_action_result_evict_from_vehicle)); })
+		HALO2({ /* port: Halo 3 takes this seat with the button held, and its prompt says so - "Hold RB to drive Warthog", not "Press" (h3_spec_rules.c) */ boolean halo3_mode_active(void); boolean h3_spec_seat_held(long unit_index); void hud_h3_prompt_hold_set(short local_player_index, boolean hold); if (halo3_mode_active()) hud_h3_prompt_hold_set(render.local_player_index, h3_spec_seat_held(player->unit_index)); })
 		return;
 	}
 
@@ -635,13 +656,16 @@ static void hud_show_action_response(
 			render.local_player_index,
 			0,
 			hud_vehicle_name_index(player->action_object_index),
-			FALSE); HALO2({ /* port: a Halo 3 vehicle's own name, not its stand-in's ("flip Ghost" on a Wraith); h3_spec_vehicles.c */ wchar_t const *h3_vehicle_flip_prompt(int32_t vehicle_index); void hud_h2_prompt_tail_set(short local_player_index, wchar_t const *tail); hud_h2_prompt_tail_set(render.local_player_index, h3_vehicle_flip_prompt(player->action_object_index)); })
+			FALSE); HALO2({ /* port: a Halo 2 or Halo 3 vehicle's own name, not its stand-in's ("flip Ghost" on a Wraith), in one run of text; h2_vehicle_damage.c, h3_spec_vehicles.c (both answer NULL off their levels) */ wchar_t const *h2_vehicle_flip_prompt(long vehicle_index); wchar_t const *h3_vehicle_flip_prompt(long vehicle_index); void hud_h2_prompt_tail_set(short local_player_index, wchar_t const *tail); wchar_t const *h3_flip = h3_vehicle_flip_prompt(player->action_object_index); hud_h2_prompt_tail_set(render.local_player_index, h3_flip ? h3_flip : h2_vehicle_flip_prompt(player->action_object_index)); })
 		return;
 
 	default:
 	{
 		wchar_t state_message[1024]; HALO2(extern boolean h2_rules_level(void);)
 
+		/* (port: a dead player's line on a Halo 2 level is drawn where Halo 2
+		writes it, h2_hud.c's h2_hud_draw_status) */
+		HALO2(if (h2_rules_level() && player->unit_index == NONE) { hud_enable_custom_state_message(render.local_player_index, FALSE); return; })
 		if (game_engine_get_state_message(
 			player_index,
 			state_message,
@@ -1318,6 +1342,24 @@ static void hud_draw_player_name(
 	/* (centred: 2; scaled about its bottom's middle, over the head) */
 	draw_string_set_draw_mode(font_index, NONE, 2, 0, &color);
 	rasterizer_text_set_scale(hud_player_name_scale(), (real)x, (real)y);
+#ifdef HALO_PORT_CHAT
+	/* port (#2974): an ally's name with color codes in their colors, as
+	chat draws it (chat.colors); an enemy's stays red */
+	{
+		boolean chat_name_colored(wchar_t const *name);
+		void chat_draw_name(rectangle2d const *bounds, long font_index, real_argb_color const *color, wchar_t const *name,
+			boolean centered);
+		wchar_t coded[GAME_ENGINE_SHOWN_NAME_LENGTH + 2];
+		wchar_t const *with_codes = game_engine_player_shown_name_with_codes(player_index, coded, NUMBEROF(coded));
+
+		if (ally && !headhunter_player_skulls(player_index) && chat_name_colored(with_codes))
+		{
+			chat_draw_name(&bounds, font_index, &color, with_codes, TRUE);
+			rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
+			return;
+		}
+	}
+#endif
 	rasterizer_draw_unicode_string(&bounds, NULL, NULL, 0, name);
 	rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
 
@@ -1562,7 +1604,7 @@ void hud_draw_screen(
 			chat_draw(render.local_player_index);
 #endif
 #ifndef HALO_CONSOLE_NO_FORGE
-		/* port: Forge's monitor's HUD (port/linux/game/forge.c) */
+		/* port: Forge's monitor's HUD (port/common/modes/forge/game/forge.c) */
 		if (!cinematic_in_progress())
 		{
 			extern void forge_draw(short local_player_index);
@@ -1586,14 +1628,14 @@ void hud_draw_screen(
 			{
 				/* port: Stubbs's weapon HUDs are laid out his own way (the dam's
 				track halted drawing one): his HUD is stubbs_player_hud_draw's
-				(Stubbs mode only: port/linux/game/stubbs_player.c) */
+				(Stubbs mode only: port/common/modes/stubbs/game/stubbs_player.c) */
 				if (!stubbs_mode_active() && !shadowrun_mode_hud_replaces_stock() &&
 					!HALO2_HUD_DRAWN(render.local_player_index, player->unit_index))
 					hud_render_weapon_interface(player);
 				hud_show_action_response(player_index);
 				hud_play_unit_sounds(player, hud_scripted_globals->show_hud);
 				/* port: the Shadowrun prototype's 2005 HUD style draws its own
-				in their place (port/linux/game/shadowrun_buy_menu.c) */
+				in their place (port/common/modes/shadowrun/game/shadowrun_buy_menu.c) */
 				if (!shadowrun_mode_hud_replaces_stock() && !HALO2_HUD_SHOWN())
 					hud_render_unit_interface(player);
 				hud_render_nav_points(render.local_player_index);
@@ -1609,7 +1651,7 @@ void hud_draw_screen(
 		{
 			hud_play_unit_sounds(player, FALSE);
 		}
-		/* port: Stubbs mode's HUD (port/linux/game/stubbs_player.c) */
+		/* port: Stubbs mode's HUD (port/common/modes/stubbs/game/stubbs_player.c) */
 		if (stubbs_mode_active() && hud_scripted_globals->show_hud && player->unit_index != NONE &&
 			!cinematic_in_progress())
 		{

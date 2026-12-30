@@ -22,7 +22,7 @@ void platform_heap_usage(uint32_t *in_use, uint32_t *capacity)
 	(void)capacity;
 }
 
-/* (port/linux/game/tag_validate.c) */
+/* (port/common/content/game/tag_validate.c) */
 void tag_validate_pack_allow_globals(boolean allowed)
 {
 	(void)allowed;
@@ -205,7 +205,7 @@ int xbox_files_read_fallback_directory(const char *host_directory, char *out, ui
 	return 0;
 }
 
-/* (port/linux/game/tag_validate.c) */
+/* (port/common/content/game/tag_validate.c) */
 void tag_validate_pack_allow_structure(boolean allowed)
 {
 	(void)allowed;
@@ -300,7 +300,7 @@ void halo_progress_heartbeat(void)
 {
 }
 
-/* (port/linux/src/menu_files.c) */
+/* (port/common/ui/host/menu_files.c) */
 void halo_menus_file_free(unsigned char *data)
 {
 	(void)data;
@@ -338,13 +338,6 @@ int halo_file_identity(const char *xbox_path, uint32_t *size, uint32_t *seconds,
 void halo_custom_edition_memory_free(void *address)
 {
 	(void)address;
-}
-
-/* (port/linux/src/fsb_celt.c) */
-size_t fsb_celt_decoder_bytes(int channels)
-{
-	(void)channels;
-	return 0;
 }
 
 /* (emblem_net_player: h2_emblem_net.c) */
@@ -390,20 +383,20 @@ real weapon_illumination_get(int32_t weapon_index)
 
 /* (source/sound/game_sound.c) unattached_impulse_sound_new_gain: now game_sound.c's own (a HALO2 line) */
 
-/* (port/linux/game/tag_validate.c) */
-void tag_validate_reserve_after_tags(uint32_t bytes)
+/* (port/common/content/game/tag_validate.c) */
+void tag_validate_reserve_after_tags(unsigned long bytes)
 {
 	(void)bytes;
 }
 
-/* (port/linux/game/tag_validate.c) */
-void tag_validate_reserve_after_bsps(uint32_t offset)
+/* (port/common/content/game/tag_validate.c) */
+void tag_validate_reserve_after_bsps(unsigned long offset)
 {
 	(void)offset;
 }
 
-/* (port/linux/game/tag_validate.c) */
-boolean tag_validate_pack_tags(void *tag_header, int32_t size, uint32_t file_offset, uint32_t file_size, char const *name, int32_t *corrections)
+/* (port/common/content/game/tag_validate.c) */
+boolean tag_validate_pack_tags(void *tag_header, long size, unsigned long file_offset, unsigned long file_size, char const *name, long *corrections)
 {
 	/* (port, Halo 2 mode for now: a pack the builder made from the player's
 	files is not checked here; the level made from it is, as every map is, as
@@ -414,13 +407,13 @@ boolean tag_validate_pack_tags(void *tag_header, int32_t size, uint32_t file_off
 	return TRUE;
 }
 
-/* (port/linux/game/tag_validate.c) */
+/* (port/common/content/game/tag_validate.c) */
 void tag_validate_extra_buffers_clear(void)
 {
 }
 
-/* (port/linux/game/tag_validate.c) */
-boolean tag_validate_extra_buffers_add(void *vertex_buffers, int32_t vertex_buffer_count, void *index_buffers, int32_t index_buffer_count)
+/* (port/common/content/game/tag_validate.c) */
+boolean tag_validate_extra_buffers_add(void *vertex_buffers, long vertex_buffer_count, void *index_buffers, long index_buffer_count)
 {
 	(void)vertex_buffers; (void)vertex_buffer_count; (void)index_buffers; (void)index_buffer_count;
 	return TRUE;
@@ -583,8 +576,8 @@ int halo_stall_trace_on(void)
 /* (port/linux/src/stall_trace.c) */
 int halo_stall_trace_enabled;
 
-/* (port/linux/src/menu_files.c) */
-unsigned char* halo_packs_file_read(char const *path, uint32_t *size)
+/* (port/common/ui/host/menu_files.c) */
+unsigned char* halo_packs_file_read(char const *path, unsigned long *size)
 {
 	(void)path;
 	(void)size;
@@ -657,25 +650,6 @@ int32_t game_engine_in_game_ranking(int32_t *player_indices, int32_t *places, bo
 	(void)places;
 	(void)tied;
 	(void)maximum;
-	return 0;
-}
-
-/* (port/linux/src/fsb_celt.c) */
-int fsb_celt_decoder_start(void *memory, size_t bytes, int channels)
-{
-	(void)memory;
-	(void)bytes;
-	(void)channels;
-	return 0;
-}
-
-/* (port/linux/src/fsb_celt.c) */
-int fsb_celt_decode(void *decoder, uint8_t const *payload, uint32_t payload_bytes, int16_t *pcm)
-{
-	(void)decoder;
-	(void)payload;
-	(void)payload_bytes;
-	(void)pcm;
 	return 0;
 }
 

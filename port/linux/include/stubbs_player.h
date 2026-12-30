@@ -2,8 +2,8 @@
 STUBBS_PLAYER.H
 
 Stubbs mode's player: the camera behind Stubbs and his HUD
-(port/linux/game/stubbs_player.c), and the image effects of the scripts'
-image_effect_* functions (port/linux/game/stubbs_image_effects.c). Each
+(port/common/modes/stubbs/game/stubbs_player.c), and the image effects of the scripts'
+image_effect_* functions (port/common/modes/stubbs/game/stubbs_image_effects.c). Each
 hook is called only in Stubbs mode (stubbs_mode_active); until a body is
 written, each does nothing.
 
@@ -67,6 +67,11 @@ boolean stubbs_player_never_crouches(int32_t biped_index);
 three Halo icons his maps use for them */
 short stubbs_player_hud_message_icon(short icon);
 
+/* Controls Setup's name for one of Halo's actions (controls_screen.c): in
+Stubbs mode, what the button does for Stubbs where that is something else
+(JUMP is his FLATULENCE); the same name otherwise */
+char const *stubbs_player_control_title(char const *title);
+
 /* draws a living player's Stubbs HUD over Halo's (hud.c's hud_draw_screen,
 inside the HUD's begin and end): nothing for now */
 void stubbs_player_hud_draw(short local_player_index, int32_t unit_index);
@@ -113,7 +118,8 @@ static __inline void stubbs_player_note_unit_definition(void const *tag_instance
 static __inline boolean stubbs_player_sprint(int32_t biped_index, short *state_desired) { (void)biped_index; (void)state_desired; return FALSE; }
 static __inline boolean stubbs_player_never_crouches(int32_t biped_index) { (void)biped_index; return FALSE; }
 static __inline short stubbs_player_hud_message_icon(short icon) { return icon; }
-static __inline void stubbs_player_hud_draw(short local_player_index, int32_t unit_index) { (void)local_player_index; (void)unit_index; }
+static __inline char const *stubbs_player_control_title(char const *title) { return title; }
+static __inline void stubbs_player_hud_draw(short local_player_index, long unit_index) { (void)local_player_index; (void)unit_index; }
 static __inline void stubbs_player_hud_show_special_attack(short special_attack, boolean show) { (void)special_attack; (void)show; }
 static __inline void stubbs_player_tags_new_map(void) { }
 static __inline void stubbs_player_hud_state_initialize(void) { }

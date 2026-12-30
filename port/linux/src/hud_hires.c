@@ -38,8 +38,8 @@ the port's zlib (port/third_party/zlib: a menus folder's PNGs are anyone's).
 /* the game's (port/linux/game/hud_hires_tags.c) */
 int32_t hud_hires_asset_at(uint32_t address, int32_t width, int32_t height);
 #ifdef HALO_MODS
-/* (port/linux/game/mod_hud_pictures.c) */
-int32_t mod_hud_picture_at(uint32_t address, int32_t width, int32_t height);
+/* (port/common/content/game/mod_hud_pictures.c) */
+long mod_hud_picture_at(unsigned long address, long width, long height);
 #endif
 
 /* (the HUD's, both sets of titles and the MCC maps' sheets: 84, 35, 35
@@ -150,7 +150,7 @@ uint32_t hud_hires_settings(void)
 /* ---------- the mods' pictures
 
 A mod's high-res picture of one of the map's HUD bitmaps
-(port/linux/game/mod_hud_pictures.c) stands for it as the HUD's own
+(port/common/content/game/mod_hud_pictures.c) stands for it as the HUD's own
 textures do, as asset MOD_PICTURES + its slot here: read from its file when
 first asked for, made a texture when first drawn, and kept while its file
 is as it was (a few: a mod replaces few HUD bitmaps). Based on work by Guven

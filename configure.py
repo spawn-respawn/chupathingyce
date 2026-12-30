@@ -113,21 +113,13 @@ parser.add_argument(
     "up for itself",
 )
 parser.add_argument(
-    "--ark",
-    action=argparse.BooleanOptionalAction,
-    default=False,
-    help="the 32-bit Linux desktop build (ninja linux): Project Ark, an early mode (HALO_ARK; "
-    "port/linux/game/ark_mode.c and port/linux/game/ark), built in only with --ark; without it every unit "
-    "is as it is without the mode",
-)
-parser.add_argument(
     "--halo2",
     action=argparse.BooleanOptionalAction,
     default=False,
     help="the 64-bit desktop builds, the 64-bit Android app (android64) and the 64-bit dedicated servers: Project Ark's "
     "Halo 2 and Halo 3 modes, an early look (HALO_HALO2; "
-    "port/linux/game/halo2_mode.c and port/linux/game/halo2), built in only with --halo2 and never with "
-    "--ark; without it every unit is as it is without the mode",
+    "port/linux/game/halo2_mode.c and port/linux/game/halo2), built in only with --halo2; "
+    "without it every unit is as it is without the mode",
 )
 parser.add_argument(
     "--packaged",
@@ -135,6 +127,15 @@ parser.add_argument(
     help="desktop builds: a package manager's build (HALO_PACKAGED; port/linux/src/packaged_install.h): "
     "the game never updates itself, and on Linux keeps its data and settings in ~/.local/share/chupathingyce. "
     "A package of a release's own executable sets HALO_PACKAGED=1 or puts a file named packaged beside it instead",
+)
+parser.add_argument(
+    "--steam-deck",
+    action="store_true",
+    help="`ninja linux64` as the Steam Deck's own build (HALO_STEAM_DECK; docs/steamdeck.md): code for the Deck's "
+    "Zen 2 processor (-march=znver2) rather than any x86-64's, the Deck's defaults (1280x800, Vulkan through bgfx, "
+    "the frame rates of its refresh slider, a menu frame cap, a sleeping frame limit), a STEAM DECK page in the "
+    "settings, and no updates of its own (its data and settings in ~/.local/share/chupathingyce, as the AppImage's). "
+    "With --portable (tools/ci_build.py steamdeck), against Debian 11's glibc as the Linux build is",
 )
 parser.add_argument(
     "--lto",
@@ -198,7 +199,7 @@ parser.add_argument(
     "--without-ragdolls",
     dest="with_ragdolls",
     action="store_false",
-    help="the desktop builds without ragdolls (display.ragdolls; port/linux/game/ragdolls.c) and the Jolt "
+    help="the desktop builds without ragdolls (display.ragdolls; port/common/modes/ragdolls/game/ragdolls.c) and the Jolt "
     "Physics they need (Rukus, port/third_party/rukus, C++17): for a toolchain that cannot build Jolt. The setting and "
     "its menu rows are left out too",
 )
@@ -217,12 +218,7 @@ for port in console_ports:
     if hasattr(port.module, "add_arguments"):
         port.module.add_arguments(parser.add_argument_group(f"{port.name} ({port.root})"))
 args = parser.parse_args()
-if args.ark and args.halo2:
-    parser.error("--ark and --halo2 are two builds of Project Ark's mode: pick one")
-if args.with_blood and (sys.platform != "darwin" or platform.machine() != "arm64" or args.portable):
-    parser.error("--with-blood currently requires native macOS arm64 (not --portable)")
-if args.chupa_live and (args.engine_only or sys.platform != "darwin" or args.macos_metal):
-    parser.error("--chupa-live requires the macOS game build with --no-macos-metal")
+
 # (a release's build updates itself, so it must check the updates'
 # signatures: never one whose update keys are all zero)
 if not args.engine_only and release_build() and not header_keys():
@@ -239,9 +235,9 @@ sln = SimpleNamespace(
     **({} if args.engine_only else features.selection(args)),
     console_limits=args.console_limits,
     window_rebase=args.window_rebase,
-    ark=args.ark,
     halo2=args.halo2,
     packaged=args.packaged,
+    steam_deck=args.steam_deck,
     port_lto=args.lto,
     with_bgfx=args.with_bgfx,
     port_portable=args.portable,

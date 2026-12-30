@@ -199,7 +199,7 @@ symbols in this file:
 #endif
 #include "units/units.h"
 #include "structure_culling.h" /* port: port/linux/game/structure_culling.c */
-#include "opensauce_bsp_sets.h" /* port: port/linux/game/opensauce_bsp_sets.c */
+#include "opensauce_bsp_sets.h" /* port: port/common/modes/opensauce/game/opensauce_bsp_sets.c */
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 #include "physics/point_leaf_cache.h"
 #endif
@@ -550,12 +550,12 @@ int32_t scenario_get_sky_definition_index(
 
 		definition_index = sky_reference->index;
 		/* port: an OpenSauce map's sky set's sky for this index
-		(port/linux/game/opensauce_bsp_sets.c); any other map, the scenario's */
+		(port/common/modes/opensauce/game/opensauce_bsp_sets.c); any other map, the scenario's */
 		definition_index = opensauce_bsp_sets_sky(sky_index, definition_index);
 	}
 #ifndef HALO_CONSOLE_NO_FORGE
 	/* port: a Forge layout's sky in place of the map's
-	(port/linux/game/forge_environment.inc) */
+	(port/common/modes/forge/game/forge_environment.inc) */
 	{
 		int32_t forge_sky_definition_index(int32_t definition_index);
 
@@ -1265,7 +1265,7 @@ boolean scenario_switch_structure_bsp(
 			structure_culling_load_settings();
 			structure_culling_structure_bsp_loaded();
 			/* port: an OpenSauce map's lightmap and sky sets chosen for this
-			bsp (port/linux/game/opensauce_bsp_sets.c); any other map, none */
+			bsp (port/common/modes/opensauce/game/opensauce_bsp_sets.c); any other map, none */
 			opensauce_bsp_sets_structure_bsp_loaded(structure_bsp_index);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 			if (!mcc_cache_tags_loaded() && reference->file_size > 0)
@@ -1327,7 +1327,7 @@ boolean scenario_load(
 	check_memory_status(scenario_memory_status_attributed, "scenario_load");
 	global_scenario_index = scenario_tags_load(name);
 #ifndef HALO_CONSOLE_NO_FORGE
-	/* port: Forge (port/linux/game/forge.c): a Forge game asked for on
+	/* port: Forge (port/common/modes/forge/game/forge.c): a Forge game asked for on
 	this map starts; anything of the last map's is gone. Every map load
 	(an Xbox map, a Custom Edition map, an MCC map, one refused), so that
 	no Forge state outlives its map */
@@ -1657,7 +1657,7 @@ void scenario_get_atmospheric_fog(
 			fog = &sky->outdoor_fog;
 #ifndef HALO_CONSOLE_NO_FORGE
 			/* port: a Forge layout's fog outdoors
-			(port/linux/game/forge_environment.inc) */
+			(port/common/modes/forge/game/forge_environment.inc) */
 			{
 				struct sky_atmospheric_fog const *forge_outdoor_fog(struct sky_atmospheric_fog const *fog);
 
@@ -1782,6 +1782,12 @@ void scenario_structure_bsp_loaded_halo3(
 	ui map, a cache file of its own, and the made level's bitmap records
 	name tags that map doesn't have - it halted as no tag index) */
 	if (halo3_mode_active() && cache_file_open_is_direct())
+	{
+		void h3_object_light_structure_loaded(void);
+
 		h3_level_native_bitmaps_warm();
+		/* (the structure the objects' lightprobe texture is of, h3_object_light.h) */
+		h3_object_light_structure_loaded();
+	}
 }
 #endif

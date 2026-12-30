@@ -1271,7 +1271,7 @@ static void vehicle_remove(int32_t i, char const *who)
 		return;
 	/* (a dropship there: it climbs away over its nose for 8 s, then goes -
 	vehicles_update) */
-	if (v->dropship && v->leaving_since == NONE && vehicle_there(v) && !(getenv("HALO_H3_DROPSHIP_LEAVE") && !atoi(getenv("HALO_H3_DROPSHIP_LEAVE"))))
+	if (v->dropship && v->leaving_since == NONE && vehicle_there(v) && !(HALO_ENV_TICK("HALO_H3_DROPSHIP_LEAVE") && !atoi(HALO_ENV_TICK("HALO_H3_DROPSHIP_LEAVE"))))
 	{
 		v->leaving_since = h3s.clock;
 		v->path_plus = 0;
@@ -1298,7 +1298,7 @@ static void vehicle_remove(int32_t i, char const *who)
 		lost the game when frigate_landing took away the Ghost the harness had
 		put him in, and began the mission again) */
 		if (o && o->object.parent_object_index == v->object &&
-			!(getenv("HALO_H3_VEHICLE_KEEP_PLAYER") && !atoi(getenv("HALO_H3_VEHICLE_KEEP_PLAYER"))))
+			!(HALO_ENV_TICK("HALO_H3_VEHICLE_KEEP_PLAYER") && !atoi(HALO_ENV_TICK("HALO_H3_VEHICLE_KEEP_PLAYER"))))
 		{
 			v->squad = NONE;
 			run_event("vehicle", "%s: the %s kept: the player is in it", who, vehicle_short_name(v->palette));
@@ -1310,7 +1310,7 @@ static void vehicle_remove(int32_t i, char const *who)
 		"#0 is not a valid index" - its chopper and shade crews, when
 		070_monitor_progression took them away. HALO_H3_VEHICLE_RIDERS_FIRST=0:
 		as before) */
-		if (!(getenv("HALO_H3_VEHICLE_RIDERS_FIRST") && !atoi(getenv("HALO_H3_VEHICLE_RIDERS_FIRST"))))
+		if (!(HALO_ENV_TICK("HALO_H3_VEHICLE_RIDERS_FIRST") && !atoi(HALO_ENV_TICK("HALO_H3_VEHICLE_RIDERS_FIRST"))))
 		{
 			int32_t riders[16], count = 0, child = object_get(v->object)->object.first_child_object_index, k;
 
@@ -1407,8 +1407,8 @@ static void vehicles_place(int32_t squad, char const *who)
 vehicle alone (HALO_H3_DROPSHIP_LOCATIONS=0: the squad's, as before) */
 static void vehicles_place_ai(int32_t squad, uint32_t ai, char const *who)
 {
-	vehicles_place_only = (ai >> 29) == 4 && !(getenv("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(getenv("HALO_H3_DROPSHIP_LOCATIONS"))) ?
-		(int32_t)(ai & 0xFFFF) : NONE;
+	vehicles_place_only = (ai >> 29) == 4 && !(HALO_ENV_TICK("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(HALO_ENV_TICK("HALO_H3_DROPSHIP_LOCATIONS"))) ?
+		(long)(ai & 0xFFFF) : NONE;
 	vehicles_place(squad, who);
 	vehicles_place_only = NONE;
 }
@@ -1422,9 +1422,9 @@ static int32_t vehicle_for_command(uint32_t ai, int32_t squad)
 	int32_t i;
 	float handle;
 
-	if ((ai >> 29) == 4 && ((ai >> 16) & 0x1FFF) == (uint32_t)squad && vehicle_of_ai(ai, &handle) &&
-		!(getenv("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(getenv("HALO_H3_DROPSHIP_LOCATIONS"))))
-		return (int32_t)handle - H3SV_HANDLE;
+	if ((ai >> 29) == 4 && ((ai >> 16) & 0x1FFF) == (unsigned long)squad && vehicle_of_ai(ai, &handle) &&
+		!(HALO_ENV_TICK("HALO_H3_DROPSHIP_LOCATIONS") && !atoi(HALO_ENV_TICK("HALO_H3_DROPSHIP_LOCATIONS"))))
+		return (long)handle - H3SV_HANDLE;
 	for (i = 0; i < h3sv.vehicle_count; i++)
 	{
 		if (h3sv.vehicles[i].live && h3sv.vehicles[i].squad == squad)
@@ -1684,7 +1684,7 @@ static void vehicle_reserve_seat(uint32_t vehicle_datum, uint32_t seat_datum, st
 	struct h3sv_vehicle const *v;
 
 	/* (HALO_H3_RESERVE_SEATS=0: none kept, as before) */
-	if (vehicle == NONE || !label[0] || (getenv("HALO_H3_RESERVE_SEATS") && !atoi(getenv("HALO_H3_RESERVE_SEATS"))))
+	if (vehicle == NONE || !label[0] || (HALO_ENV_TICK("HALO_H3_RESERVE_SEATS") && !atoi(HALO_ENV_TICK("HALO_H3_RESERVE_SEATS"))))
 		return;
 	v = &h3sv.vehicles[vehicle];
 	if (!vehicle_there(v))
@@ -1740,7 +1740,7 @@ static int32_t vehicle_seat_squad(int32_t vehicle, struct h3s_squad const *s, ch
 
 	if (!vehicle_there(v) || !s->placed || s->encounter == NONE)
 		return 0;
-	if (!vehicle_seatable(v->object) && !(getenv("HALO_H3_SEAT_ANY") && atoi(getenv("HALO_H3_SEAT_ANY"))))
+	if (!vehicle_seatable(v->object) && !(HALO_ENV_TICK("HALO_H3_SEAT_ANY") && atoi(HALO_ENV_TICK("HALO_H3_SEAT_ANY"))))
 	{
 		static int32_t told;
 
@@ -1755,7 +1755,7 @@ static int32_t vehicle_seat_squad(int32_t vehicle, struct h3s_squad const *s, ch
 		int32_t unit = actor->meta.unit_index;
 		short k, chosen = NONE;
 
-		if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) == s->encounter && getenv("HALO_H3_SEAT_LOG") && (unit == NONE || !object_try_and_get(unit) ||
+		if ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.encounter_index) == s->encounter && HALO_ENV_TICK("HALO_H3_SEAT_LOG") && (unit == NONE || !object_try_and_get(unit) ||
 			object_get(unit)->object.parent_object_index != NONE))
 			platform_log("h3 seats: %s: an actor of unit %x %s", s->name, unit, unit == NONE || !object_try_and_get(unit) ? "(none)" :
 				object_get(unit)->object.parent_object_index == v->object ? "in this vehicle" : "in another object");
@@ -1781,7 +1781,7 @@ static int32_t vehicle_seat_squad(int32_t vehicle, struct h3s_squad const *s, ch
 		{
 			/* (by the seat's kind too - Halo 3's warthog_g is the kit Warthog's W-gunner) */
 			if (seat && seat[0] && (!_stricmp(TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, k, struct unit_seat)->label, seat) ||
-				(!(getenv("HALO_H3_SEAT_KINDS") && !atoi(getenv("HALO_H3_SEAT_KINDS"))) &&
+				(!(HALO_ENV_TICK("HALO_H3_SEAT_KINDS") && !atoi(HALO_ENV_TICK("HALO_H3_SEAT_KINDS"))) &&
 				vehicle_seat_is(TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, k, struct unit_seat), seat))) &&
 				!unit_seat_filled(v->object, k) && unit_seat_boarding_target(v->object, k) == NONE &&
 				!vehicle_seat_reserved(v->object, TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, k, struct unit_seat)->label))
@@ -1799,13 +1799,13 @@ static int32_t vehicle_seat_squad(int32_t vehicle, struct h3s_squad const *s, ch
 			break;
 		unit_scripting_enter_vehicle(unit, v->object, TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, chosen, struct unit_seat)->label);
 		seated += object_get(unit)->object.parent_object_index == v->object;
-		if (getenv("HALO_H3_SEAT_LOG"))
-			platform_log("h3 seats: %s actor unit %x into seat %s of %s: %s", s->name, unit,
+		if (HALO_ENV_TICK("HALO_H3_SEAT_LOG"))
+			platform_log("h3 seats: %s actor unit %lx into seat %s of %s: %s", s->name, unit,
 				TAG_BLOCK_GET_ELEMENT(&definition->unit.seats, chosen, struct unit_seat)->label, vehicle_short_name(v->palette),
 				object_get(unit)->object.parent_object_index == v->object ? "seated" : "refused");
 	}
-	if (getenv("HALO_H3_SEAT_LOG") && !seated)
-		platform_log("h3 seats: %s into %s: none seated (squad placed %d encounter %d, %d actors on foot, the nearest %.1f away)", s->name,
+	if (HALO_ENV_TICK("HALO_H3_SEAT_LOG") && !seated)
+		platform_log("h3 seats: %s into %s: none seated (squad placed %d encounter %d, %ld actors on foot, the nearest %.1f away)", s->name,
 			vehicle_short_name(v->palette), (int)s->placed, (int)s->encounter, members, (double)sqrtf(nearest));
 	return seated;
 }
@@ -1881,8 +1881,8 @@ static void vehicle_unload(int32_t vehicle, char const *seat, char const *who)
 
 	if (vehicle == NONE || !(v = &h3sv.vehicles[vehicle])->live)
 	{
-		if (getenv("HALO_H3_SEAT_LOG"))
-			run_event("vehicle", "%s: an unload (%s) of no vehicle made here (%d)", who, seat ? seat : "", vehicle);
+		if (HALO_ENV_TICK("HALO_H3_SEAT_LOG"))
+			run_event("vehicle", "%s: an unload (%s) of no vehicle made here (%ld)", who, seat ? seat : "", vehicle);
 		return;
 	}
 	if (vehicle_there(v))
@@ -1951,7 +1951,7 @@ static void vehicle_unload(int32_t vehicle, char const *seat, char const *who)
 		run_event("vehicle", "%s: the %s unloads %d squads (%s) at %.1f %.1f %.1f", who, vehicle_short_name(v->palette), n, seat ? seat : "",
 			ground.x, ground.y, ground.z);
 	}
-	else if (getenv("HALO_H3_SEAT_LOG"))
+	else if (HALO_ENV_TICK("HALO_H3_SEAT_LOG"))
 	{
 		int32_t riding = 0;
 
@@ -2038,8 +2038,8 @@ static void vehicles_exit(uint32_t ai, char const *who)
 {
 	int32_t squad;
 
-	if (getenv("HALO_H3_AI2_LOG"))
-		platform_log("h3 campaign: %s: ai_vehicle_exit of ai value %08x (kind %u) at tick %d", who, ai, ai >> 29, (int32_t)game_time_get());
+	if (HALO_ENV_TICK("HALO_H3_AI2_LOG"))
+		platform_log("h3 campaign: %s: ai_vehicle_exit of ai value %08lx (kind %lu) at tick %ld", who, ai, ai >> 29, (long)game_time_get());
 	for (squad = 0; squad < h3s.squad_count; squad++)
 	{
 		struct h3s_squad *s = &h3s.squads[squad];
@@ -2277,8 +2277,8 @@ static void vehicle_path_step(struct h3sv_vehicle *v)
 	f.i = forward[0], f.j = forward[1], f.k = forward[2];
 	u.i = up[0], u.j = up[1], u.k = up[2];
 	object_set_position(v->object, &p, &f, &u);
-	if (getenv("HALO_H3_VIGNETTE_LOG") && frame % 30 == 0)
-		platform_log("h3 campaign: vignette %s frame %d: %.2f %.2f %.2f facing %.1f up %.2f %.2f %.2f", path->animation, frame, position[0],
+	if (HALO_ENV_TICK("HALO_H3_VIGNETTE_LOG") && frame % 30 == 0)
+		platform_log("h3 campaign: vignette %s frame %ld: %.2f %.2f %.2f facing %.1f up %.2f %.2f %.2f", path->animation, frame, position[0],
 			position[1], position[2], (double)(v->facing * 57.29578f), up[0], up[1], up[2]);
 	if (!v->path_loop && frame >= path->frames - 1)
 	{
@@ -2309,7 +2309,7 @@ static void dropship_gun(struct h3sv_vehicle *v)
 	struct collision_result collision;
 	struct object_placement_data data;
 
-	if (h3s.clock < v->gun_next || (getenv("HALO_H3_DROPSHIP_GUNS") && !atoi(getenv("HALO_H3_DROPSHIP_GUNS"))))
+	if (h3s.clock < v->gun_next || (HALO_ENV_TICK("HALO_H3_DROPSHIP_GUNS") && !atoi(HALO_ENV_TICK("HALO_H3_DROPSHIP_GUNS"))))
 		return;
 	if (!h3sv.bolt_looked)
 	{
@@ -2442,7 +2442,7 @@ static void dropship_pilots_update(void)
 {
 	int32_t i, squad;
 
-	if (getenv("HALO_H3_DROPSHIP_PILOTS") && !atoi(getenv("HALO_H3_DROPSHIP_PILOTS")))
+	if (HALO_ENV_TICK("HALO_H3_DROPSHIP_PILOTS") && !atoi(HALO_ENV_TICK("HALO_H3_DROPSHIP_PILOTS")))
 		return;
 	/* (each dropship without a pilot: the nearest of its squad's actors to its starting location) */
 	for (i = 0; i < h3sv.vehicle_count; i++)
@@ -2610,7 +2610,7 @@ static void vehicles_update(void)
 		ending _d), the rest as they come. HALO_H3_CREWS=0: none) */
 		if (!v->dropship && !v->flown && !v->crewed && v->squad != NONE && v->squad < h3s.squad_count && h3s.squads[v->squad].placed &&
 			h3s.clock - v->made_tick < 120 * 30 && h3s.clock - v->made_tick >= 2 && (h3s.clock - v->made_tick) % 15 == 2 &&
-			!(getenv("HALO_H3_CREWS") && !atoi(getenv("HALO_H3_CREWS"))))
+			!(HALO_ENV_TICK("HALO_H3_CREWS") && !atoi(HALO_ENV_TICK("HALO_H3_CREWS"))))
 		{
 			struct unit_definition *definition = unit_definition_get(object_get(v->object)->definition_index);
 			char const *driver = NULL;
@@ -2909,8 +2909,8 @@ static void giant_test_shot(char const *what)
 {
 	extern char halo_screenshot_name[64];
 
-	if (getenv("HALO_H3_GIANT_SHOTS") && atoi(getenv("HALO_H3_GIANT_SHOTS")) && !halo_screenshot_name[0])
-		snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "giant-%s-%d", what, h3s.clock);
+	if (HALO_ENV_TICK("HALO_H3_GIANT_SHOTS") && atoi(HALO_ENV_TICK("HALO_H3_GIANT_SHOTS")) && !halo_screenshot_name[0])
+		snprintf(halo_screenshot_name, sizeof(halo_screenshot_name), "giant-%s-%ld", what, h3s.clock);
 }
 
 /* (a test's: HALO_H3_GIANT_CAM="DIST:HEIGHT:ANGLE" - the camera (the scripted one: no HUD, no first-person
@@ -2920,8 +2920,8 @@ first sees it standing, "kneel" when down (giant_test_shot), "rear" from behind 
 dies, "explosion". The rear shot and the 4 s before it are taken from behind, 30 across) */
 static void giant_camera_update(void)
 {
-	static int32_t first = -1, rear_at = -1, core_at = -1, walk_shots = 0;
-	char const *setting = getenv("HALO_H3_GIANT_CAM");
+	static long first = -1, rear_at = -1, core_at = -1, walk_shots = 0;
+	char const *setting = HALO_ENV_TICK("HALO_H3_GIANT_CAM");
 	float dist = 45.0f, height = 12.0f, angle = 60.0f, a, d, h, yaw, pitch;
 	struct h3sv_vehicle const *v = NULL;
 	int32_t i;
@@ -3029,7 +3029,7 @@ static void giant_crew_killed(struct h3sv_vehicle const *v)
 {
 	struct h3s_squad const *q;
 
-	if (getenv("HALO_H3_GIANT_DEAD") && !atoi(getenv("HALO_H3_GIANT_DEAD")))
+	if (HALO_ENV_TICK("HALO_H3_GIANT_DEAD") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_DEAD")))
 		return;
 	if (!v->live || v->palette < H3SV_GIANT_FIRST || v->squad == NONE || v->squad >= h3s.squad_count)
 		return;
@@ -3057,8 +3057,8 @@ static void giant_destroy(struct h3sv_vehicle *v, char const *how)
 	/* (measured in the original game: "the other crew member died when the core was destroyed (count 2 -> 1 at
 	+1)": of its squad's living actors all but one are killed now, the last with the explosion. Which one stays is not
 	measured: the first found (inferred). HALO_H3_GIANT_CREW_AT_CORE=0: all at the explosion, the earlier rule) */
-	if (!(getenv("HALO_H3_GIANT_CREW_AT_CORE") && !atoi(getenv("HALO_H3_GIANT_CREW_AT_CORE"))) && v->squad != NONE && v->squad < h3s.squad_count &&
-		h3s.squads[v->squad].placed && h3s.squads[v->squad].encounter != NONE && !(getenv("HALO_H3_GIANT_DEAD") && !atoi(getenv("HALO_H3_GIANT_DEAD"))))
+	if (!(HALO_ENV_TICK("HALO_H3_GIANT_CREW_AT_CORE") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_CREW_AT_CORE"))) && v->squad != NONE && v->squad < h3s.squad_count &&
+		h3s.squads[v->squad].placed && h3s.squads[v->squad].encounter != NONE && !(HALO_ENV_TICK("HALO_H3_GIANT_DEAD") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_DEAD"))))
 	{
 		struct data_iterator iterator;
 		struct actor_datum *actor;
@@ -3111,7 +3111,7 @@ static int32_t giant_of_name(int32_t name)
 	/* (the name fallback is off by default - every giant on the retail maps is tied to its
 	body by its squad location's Giant Body Index (040/070/100: scarab_giant, bb_scarab, cin_scarab_a/b). A name not tied
 	is "not destroyed". HALO_H3_GIANT_NAME_FALLBACK=1: a one-giant level's name with "scarab"/"giant" in it, the earlier rule) */
-	if (!(getenv("HALO_H3_GIANT_NAME_FALLBACK") && atoi(getenv("HALO_H3_GIANT_NAME_FALLBACK"))))
+	if (!(HALO_ENV_TICK("HALO_H3_GIANT_NAME_FALLBACK") && atoi(HALO_ENV_TICK("HALO_H3_GIANT_NAME_FALLBACK"))))
 		return NONE;
 	for (i = 0; i < h3sv.location_count; i++)
 		locations += h3sv.locations[i].palette >= H3SV_GIANT_FIRST;
@@ -3155,7 +3155,7 @@ static boolean giant_player_on(struct h3sv_vehicle const *v, real_point3d const 
 		if (dx * dx + dy * dy < 14.0f * 14.0f && here->z > deck - 1.5f && here->z < deck + 6.0f)
 			return TRUE;
 	}
-	if (getenv("HALO_H3_GIANT_ON_LOG") && h3s.clock % 30 == 0)
+	if (HALO_ENV_TICK("HALO_H3_GIANT_ON_LOG") && h3s.clock % 30 == 0)
 		run_event("giant", "not on it: the ray down from %.1f %.1f %.1f meets %s", here->x, here->y, here->z, hit.type == _collision_result_object ?
 			"an object (not the giant)" : hit.type == _collision_result_structure ? "the structure" : "nothing");
 	return FALSE;
@@ -3419,8 +3419,8 @@ static void giant_hit(struct h3sv_vehicle *v, int32_t g, int32_t t, float damage
 		v->gs.leg_broken_ever = TRUE;
 		/* (walking, the current walk cycle plays to its end first (60 frames, a frame an update here), then
 		the kneel. HALO_H3_GIANT_FINISH_CYCLE=0: at once, the earlier rule) */
-		if (v->gs.buckle_phase == 0 && v->flying && !(getenv("HALO_H3_GIANT_FINISH_CYCLE") && !atoi(getenv("HALO_H3_GIANT_FINISH_CYCLE"))))
-			v->gs.buckle_phase = 5, v->gs.buckle_since = h3s.clock + (int32_t)(60.0f - v->gs.walk_frame);
+		if (v->gs.buckle_phase == 0 && v->flying && !(HALO_ENV_TICK("HALO_H3_GIANT_FINISH_CYCLE") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_FINISH_CYCLE"))))
+			v->gs.buckle_phase = 5, v->gs.buckle_since = h3s.clock + (long)(60.0f - v->gs.walk_frame);
 		else
 			v->flying = FALSE;
 		if (v->gs.buckle_phase == 0)
@@ -3468,7 +3468,7 @@ static struct h3sv_giant_state const *giants_saved_for(int32_t i)
 	struct h3sv_vehicle const *v = &h3sv.vehicles[i];
 	int32_t k;
 
-	if (getenv("HALO_H3_GIANT_SAVED_BY_SLOT") && atoi(getenv("HALO_H3_GIANT_SAVED_BY_SLOT")))
+	if (HALO_ENV_TICK("HALO_H3_GIANT_SAVED_BY_SLOT") && atoi(HALO_ENV_TICK("HALO_H3_GIANT_SAVED_BY_SLOT")))
 		return &h3sv_giants_saved.state[i];
 	if (h3sv_giants_saved.squad[i] == v->squad && h3sv_giants_saved.palette[i] == v->palette && !h3sv_giants_saved.used[i])
 		return h3sv_giants_saved.used[i] = TRUE, &h3sv_giants_saved.state[i];
@@ -3486,7 +3486,7 @@ static void giants_checkpoint(boolean restore)
 {
 	int32_t i;
 
-	if (getenv("HALO_H3_GIANT_CHECKPOINT") && !atoi(getenv("HALO_H3_GIANT_CHECKPOINT")))
+	if (HALO_ENV_TICK("HALO_H3_GIANT_CHECKPOINT") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_CHECKPOINT")))
 		return;
 	if (!restore)
 	{
@@ -3566,7 +3566,7 @@ static void giant_walk(struct h3sv_vehicle *v, real_point3d const *here)
 	float best_score = -1.0f;
 
 	if (v->flying || v->path_plus || v->gs.destroyed || v->gs.buckle_phase || v->squad == NONE || v->squad >= h3s.squad_count ||
-		(getenv("HALO_H3_GIANT_WALK") && !atoi(getenv("HALO_H3_GIANT_WALK"))))
+		(HALO_ENV_TICK("HALO_H3_GIANT_WALK") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_WALK"))))
 	{
 		return;
 	}
@@ -3630,13 +3630,13 @@ static void giants_update(void)
 	real_point3d here;
 	int32_t i, k, player = local_player_get_player_index(0);
 	boolean near = FALSE;
-	float wanted = getenv("HALO_H3_GIANT_ENGINE") ? (float)atof(getenv("HALO_H3_GIANT_ENGINE")) : 40.0f;
+	float wanted = HALO_ENV_TICK("HALO_H3_GIANT_ENGINE") ? (float)atof(HALO_ENV_TICK("HALO_H3_GIANT_ENGINE")) : 40.0f;
 
 	if (!h3sv.giant_count || !player_position(&here))
 		return;
 	giant_camera_update();
 	/* (HALO_H3_GIANT_DROP's test: the player's height over the giant's middle, a second apart) */
-	if (getenv("HALO_H3_GIANT_DROP") && h3s.clock % 30 == 0)
+	if (HALO_ENV_TICK("HALO_H3_GIANT_DROP") && h3s.clock % 30 == 0)
 	{
 		for (i = 0; i < h3sv.vehicle_count; i++)
 		{
@@ -3657,7 +3657,7 @@ static void giants_update(void)
 		static int32_t exploded_at = NONE;
 		static boolean done;
 
-		if (getenv("HALO_H3_TEST_GIANT_REVERT") && atoi(getenv("HALO_H3_TEST_GIANT_REVERT")) && !done)
+		if (HALO_ENV_TICK("HALO_H3_TEST_GIANT_REVERT") && atoi(HALO_ENV_TICK("HALO_H3_TEST_GIANT_REVERT")) && !done)
 		{
 			boolean any = FALSE;
 
@@ -3884,7 +3884,7 @@ static void giants_update(void)
 		int32_t last_weapon, unit;
 		short last_rounds;
 
-		if (slot_of < 0 || slot_of >= 16 || (getenv("HALO_H3_GIANT_PLAYER0") && atoi(getenv("HALO_H3_GIANT_PLAYER0")) && player_iterator.datum_index != player))
+		if (slot_of < 0 || slot_of >= 16 || (HALO_ENV_TICK("HALO_H3_GIANT_PLAYER0") && atoi(HALO_ENV_TICK("HALO_H3_GIANT_PLAYER0")) && player_iterator.datum_index != player))
 			continue;
 		last_weapon = last_weapons[slot_of], last_rounds = last_rounds_of[slot_of];
 		unit = shooter->unit_index;
@@ -3936,11 +3936,11 @@ static void giants_update(void)
 						int32_t g = giant_kind(v), t;
 
 						if (!v->live || v->palette < H3SV_GIANT_FIRST || v->gs.destroyed || g == NONE ||
-							(getenv("HALO_H3_GIANT_PARTS") && !atoi(getenv("HALO_H3_GIANT_PARTS"))) ||
+							(HALO_ENV_TICK("HALO_H3_GIANT_PARTS") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_PARTS"))) ||
 							(t = giant_ray_target(v, &eye, &unit_along, hull)) == NONE)
 							continue;
-						if (getenv("HALO_H3_GIANT_TRACE_LOG"))
-							run_event("giant", "a traced round's line meets target %d before or at the hull (%.1f on)", t, hull);
+						if (HALO_ENV_TICK("HALO_H3_GIANT_TRACE_LOG"))
+							run_event("giant", "a traced round's line meets target %ld before or at the hull (%.1f on)", t, hull);
 						giant_hit(v, g, t, (float)n * giant_shot_damage(projectile, FALSE), FALSE);
 						met = FALSE;
 						break;
@@ -3957,13 +3957,13 @@ static void giants_update(void)
 						int32_t g = giant_kind(v), t;
 
 						if (!v->live || v->palette < H3SV_GIANT_FIRST || v->gs.destroyed || g == NONE ||
-							(getenv("HALO_H3_GIANT_PARTS") && !atoi(getenv("HALO_H3_GIANT_PARTS"))))
+							(HALO_ENV_TICK("HALO_H3_GIANT_PARTS") && !atoi(HALO_ENV_TICK("HALO_H3_GIANT_PARTS"))))
 							continue;
 						float scale;
 
 						if ((t = giant_shot_target(v, end, 0.0f, &scale)) == NONE)
 						{
-							if (getenv("HALO_H3_GIANT_TRACE_LOG") && h3s.clock % 15 == 0)
+							if (HALO_ENV_TICK("HALO_H3_GIANT_TRACE_LOG") && h3s.clock % 15 == 0)
 								run_event("giant", "a traced round ends at %.1f %.1f %.1f: no part (%.1f from its middle)", end[0], end[1], end[2],
 									sqrtf((end[0] - v->position[0]) * (end[0] - v->position[0]) + (end[1] - v->position[1]) * (end[1] - v->position[1])));
 							continue;

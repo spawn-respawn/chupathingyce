@@ -19,7 +19,7 @@ DISTRIBUTED = (ROOT / "games" / "halo" / "multiplayer" / "native" / "network_dis
 ENGINE = (ROOT / "games" / "halo" / "multiplayer" / "game_engine.c").read_text(encoding="utf-8")
 CHAT = (ROOT / "games" / "halo" / "ui" / "native" / "chat.c").read_text(encoding="utf-8")
 CONFIG = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text(encoding="utf-8")
-SERVER_CONFIG = (ROOT / "port" / "linux" / "host" / "server_config.c").read_text(encoding="utf-8")
+SERVER_CONFIG = (ROOT / "port" / "common" / "server" / "host" / "server_config.c").read_text(encoding="utf-8")
 
 
 def function(source, name):
