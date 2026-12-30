@@ -41,13 +41,6 @@ pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_SCALE_TO_FIT_BOUNDS: i16 = 2
 pub const OBJECT_DEFINITION_FUNCTION_BOUNDS_MODE_COUNT: i32 = 3
 
 @repr(C) @derive(Copy)
-pub struct ObjectDefinitionRgbColor {
-    red: f32,
-    green: f32,
-    blue: f32,
-}
-
-@repr(C) @derive(Copy)
 pub struct ObjectDefinitionTagReference {
     group_tag: u32,
     name: [u8; 32],

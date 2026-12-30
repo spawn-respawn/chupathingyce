@@ -44,17 +44,26 @@ def test_native_consumer_keeps_legacy_halo_out_of_runtime():
         return dict(re.findall(r'Dep \{ name: "([^"]+)", source: \.Path \{ path: "([^"]+)"', package))
 
     assert dependencies("sound") == {
-        "chupa.engine": "../../engine/chupa",
         "chupa.halo.tags": "../tag_files",
         "chupa.halo.cache": "../cache",
+        "chupa.halo.focus": "../camera/focus",
+        "chupa_audio_blood": "../../engine/audio",
+        "chupa_math_blood": "../../engine/math",
     }
     objects = "objects/storage"
-    assert dependencies(objects) == {"chupa.engine": "../../../engine/chupa"}
-    assert dependencies("cache") == {}
+    assert dependencies(objects) == {
+        "chupa_entities_blood": "../../../engine/entities",
+        "chupa_memory_blood": "../../../engine/memory",
+        "chupa_simulation_blood": "../../../engine/simulation",
+    }
+    assert dependencies("cache") == {"chupa.halo.tags": "../tag_files"}
     assert dependencies("tag_files") == {}
     root = dependencies(".")
-    assert root["chupa.engine"] == "../engine/chupa"
+    assert "chupa.engine" not in root
+    assert root["chupa_audio_blood"] == "../engine/audio"
+    assert root["chupa_simulation_blood"] == "../engine/simulation"
     assert root["chupa.app"] == "../engine/app"
+    assert root["chupa.macos"] == "../port_blood/macos"
     assert root["chupa.halo.objects"] == objects
     assert root["chupa.halo.classes"] == "sound"
     assert root["chupa.halo.focus"] == "camera/focus"

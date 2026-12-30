@@ -3927,7 +3927,7 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
         out("frontend: main menu\n")?
     } else { chupa.halo.sound_begin(mut game.sound, game.bank) }
     let pointer: [u32; 4] = [0; 4]
-    let cache: [u64; 1] = [0xffffffffffffffff]
+    let cache: [u64; 2] = [0xffffffffffffffff, 0]
     let dirty = true
     let wait_release = false
     let escape_prev = false

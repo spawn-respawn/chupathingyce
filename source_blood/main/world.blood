@@ -851,6 +851,9 @@ pub fn world_advance_runtime(mut game: World)
     let tick = game.campaign_state.ticks.to_i32()
     world_cutscene_tick(mut game, tick)
     world_bsp_service(mut game, tick)
+    if !game.state.encounter.active {
+        campaign_hud_tick(mut game.campaign_state.hud, game.gear, tick)
+    }
 }
 
 fn plan_world_assets(world_data: chupa.platform.WorldData, include_entities: bool) -> bool {

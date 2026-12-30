@@ -182,6 +182,65 @@ fn render_bitmap_format_bits(format: i32) -> i32 {
     BITMAP_FORMAT_BITS[format.to_u64()]
 }
 
+// Shared bitmap layout for source/bitmaps/bitmaps.c and the Xbox texture cache.
+pub fn bitmaps_mipmap_dimension(base: i16, mipmap_index: i16,
+                                compressed: bool) -> i16 {
+    if base <= 0 || mipmap_index < 0 { return 0 }
+    let width: i32 = if mipmap_index >= 30 {
+        1
+    } else {
+        base.to_i32() >> mipmap_index.to_i32()
+    }
+    let clamped = if width < 1 { 1 } else { width }
+    let padded = if compressed { clamped + ((4 - (clamped & 3)) & 3) } else { clamped }
+    padded.to_i16()
+}
+
+pub fn bitmaps_mipmap_depth(base: i16, mipmap_index: i16) -> i16 {
+    if base <= 0 || mipmap_index < 0 { return 0 }
+    let value: i32 = if mipmap_index >= 30 {
+        1
+    } else {
+        base.to_i32() >> mipmap_index.to_i32()
+    }
+    (if value < 1 { 1 } else { value }).to_i16()
+}
+
+pub fn bitmaps_mipmap_pixel_count(width: i16, height: i16, depth: i16,
+                                  bitmap_type: i16, flags: u16,
+                                  mipmap_index: i16) -> i64 {
+    let compressed = (flags & BITMAP_COMPRESSED_BIT) != 0
+    let w = bitmaps_mipmap_dimension(width, mipmap_index, compressed)
+    let h = bitmaps_mipmap_dimension(height, mipmap_index, compressed)
+    let d = bitmaps_mipmap_depth(depth, mipmap_index)
+    let mut_count = w.to_i64() * h.to_i64() * d.to_i64()
+    if bitmap_type == BITMAP_TYPE_CUBE_MAP { mut_count *= 6 }
+    mut_count
+}
+
+pub fn bitmaps_get_pixel_count(width: i16, height: i16, depth: i16,
+                               bitmap_type: i16, flags: u16,
+                               mipmap_count: i16) -> i64 {
+    if mipmap_count < 0 { return 0 }
+    let total: i64 = 0
+    let mipmap_index: i16 = 0
+    while mipmap_index <= mipmap_count {
+        total += bitmaps_mipmap_pixel_count(width, height, depth, bitmap_type,
+            flags, mipmap_index)
+        mipmap_index += 1
+    }
+    total
+}
+
+pub fn bitmaps_get_pixel_data_size(width: i16, height: i16, depth: i16,
+                                   bitmap_type: i16, format: i16, flags: u16,
+                                   mipmap_count: i16) -> i64 {
+    let bpp = render_bitmap_format_bits(format.to_i32())
+    if bpp <= 0 { return 0 }
+    bitmaps_get_pixel_count(width, height, depth, bitmap_type, flags,
+        mipmap_count) * bpp.to_i64() / 8
+}
+
 fn render_bitmap_read_pixel_data_size(tags: [u8], base: u32) -> i32 {
     let flags = tag_validate_read_u16(tags, base + BITMAP_DATA_FLAGS_OFFSET)
     let mut_compressed = (flags & BITMAP_COMPRESSED_BIT) != 0

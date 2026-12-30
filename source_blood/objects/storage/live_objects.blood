@@ -9,6 +9,7 @@ namespace chupa.halo
 
 pub const LIVE_ROW_BYTES: u64 = 16
 pub const LIVE_NONE: u32 = 0xffffffff
+pub const HALO_WIDGET_LIMIT: u32 = 2048
 
 @repr(C) @derive(Copy)
 pub struct LiveObjects {

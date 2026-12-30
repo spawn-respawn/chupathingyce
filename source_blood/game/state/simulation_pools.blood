@@ -15,7 +15,6 @@ pub const HALO_POOL_COUNT: u32 = 4
 pub const HALO_WIDGET_VOLUME: u32 = 3
 pub const HALO_WIDGET_LIGHTNING: u32 = 4
 pub const HALO_WIDGET_TYPES: u32 = 5
-pub const HALO_WIDGET_LIMIT: u32 = 2048
 
 // Legacy little-endian data_array slot layout.
 pub const HALO_DATUM_COUNTS: u64 = 44

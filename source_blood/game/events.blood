@@ -1,5 +1,9 @@
 namespace chupa.halo
 
+// The current scenario has one damage target. Other entities can use the
+// same interface without passing pointers or mutating the simulation.
+const TARGET_EMITTER: u64 = 1
+
 fn fixed1(value: f64) -> str {
     let scaled = (value * 10.0).to_i64()
     let whole = scaled / 10
@@ -20,5 +24,169 @@ fn dispatch_tick(mut scene: chupa.halo.SoundScene, bank: chupa.halo.SoundBank, e
     if events.hit {
         out("Hit: ${fixed1(encounter.damage)} damage, target shield ${fixed1(encounter.shield)} health ${fixed1(encounter.health)}\n")?
         chupa.halo.sound_emit(mut scene, bank, chupa.halo.HIT, chupa.halo.TARGET_EMITTER)
+    }
+}
+
+fn step_cue(material: i32) -> u64 {
+    if material == 0 { return STEP_BASE }
+    if material == 1 { return STEP_BASE + 1 }
+    if material == 2 { return STEP_BASE + 2 }
+    if material == 3 || material == 31 { return STEP_BASE + 3 }
+    if material == 4 { return STEP_BASE + 4 }
+    if material == 5 || material == 6 { return STEP_BASE + 5 }
+    if material == 7 { return STEP_BASE + 6 }
+    if material == 9 { return STEP_BASE + 7 }
+    if material == 28 { return STEP_BASE + 8 }
+    STEP
+}
+
+fn is_step(cue: u64) -> bool { cue == STEP || (cue >= STEP_BASE && cue < MAP_TAG_BASE) }
+
+// Re-evaluate attached voices from authoritative transforms, not render poses.
+// Local weapon and UI sounds remain head-relative.
+pub fn sound_track(mut scene: SoundScene, bank: SoundBank, state: chupa.simulation.SimState,
+                   previous: chupa.simulation.SimPoint, world: CollisionWorld) {
+    let p = state.player.walker.center
+    let travel = std.f64.hypot(p.x - previous.x, p.y - previous.y)
+    if state.player.walker.grounded && travel < 1.0 {
+        scene.step_distance += travel
+        if scene.step_distance >= 0.35 {
+            scene.step_distance -= 0.35
+            let from = CameraPoint3 { x: p.x.to_f32(), y: p.y.to_f32(),
+                z: p.z.to_f32() }
+            let down = CameraVector3 { i: 0.0, j: 0.0, k: -0.75 }
+            let floor: [CollisionResult; 1] = [collision_result_empty()]
+            let floor_hit = collision_test_vector_world(world,
+                COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS, from, down, -1,
+                mut floor)
+            let cue = if floor_hit { step_cue(floor[0].material_type.to_i32()) } else { STEP }
+            start_cue(mut scene, bank, if bank.groups[cue].count > 0 { cue } else { STEP })
+        }
+    }
+    let target = state.encounter.target
+    let position = CameraPoint3 { x: target.x.to_f32(), y: target.y.to_f32(),
+        z: (target.z + state.encounter.height * 0.5).to_f32() }
+    let eye = CameraPoint3 { x: p.x.to_f32(), y: p.y.to_f32(),
+        z: (p.z + 0.18).to_f32() }
+    sound_position(mut scene, bank, TARGET_EMITTER, eye, state.player.facing,
+        position, world)
+    let i: u64 = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active && is_step(scene.cues[i]) {
+            let rate = bank.samples[scene.sample[i]].rate
+            scene.mixer.voices[i].source_rate =
+                (rate.to_f64() * (0.9 + std.f64.min(0.3, travel * 2.0))).to_u32()
+        }
+        i += 1
+    }
+}
+
+pub fn sound_position(mut scene: SoundScene, bank: SoundBank, owner: u64,
+                      eye: CameraPoint3, yaw: f64, position: CameraPoint3,
+                      world: CollisionWorld) {
+    if owner == 0 { return }
+    let delta = CameraVector3 { i: position.x - eye.x,
+        j: position.y - eye.y, k: position.z - eye.z }
+    let delta_x = delta.i.to_f64()
+    let delta_y = delta.j.to_f64()
+    let delta_z = delta.k.to_f64()
+    let distance = std.f64.hypot(std.f64.hypot(delta_x, delta_y), delta_z)
+    let pan = (-delta_x * std.f64.sin(yaw) + delta_y * std.f64.cos(yaw)) /
+        std.f64.max(0.01, distance)
+    let blocked = false
+    let i: u64 = 0
+    while i < scene.cues.len() {
+        if scene.mixer.voices[i].active && scene.emitter[i] == owner {
+            let cue = scene.cues[i]
+            let group = bank.groups[cue]
+            let class_i = class_index(bank, cue)
+            let policy = scene.classes[class_i.to_u64()]
+            let min_distance = if group.minimum_distance > 0.0 { group.minimum_distance }
+                else { policy.minimum_distance }
+            let max_distance = if group.maximum_distance > 0.0 { group.maximum_distance }
+                else { policy.maximum_distance }
+            let attenuation = if distance <= min_distance.to_f64() { 1.0 }
+                else if max_distance.to_f64() > min_distance.to_f64() &&
+                    distance < max_distance.to_f64() {
+                    1.0 - (distance - min_distance.to_f64()) /
+                        (max_distance.to_f64() - min_distance.to_f64())
+                } else if distance >= max_distance.to_f64() && max_distance > 0.0 { 0.0 }
+                else { 1.0 / std.f64.max(1.0, distance / 4.0) }
+            if !blocked && distance > 0.01 &&
+                world.structure.nodes.len() != 0 {
+                let ray: [CollisionResult; 1] = [collision_result_empty()]
+                blocked = collision_test_vector_world(world,
+                    COLLISION_TEST_FOR_LINE_OF_SIGHT_FLAGS, eye, delta, -1,
+                    mut ray)
+            }
+            let occlusion = if blocked { 0.25 } else { 1.0 }
+            let base = bank.samples[scene.sample[i]].gain.to_f64() * group.gain.to_f64() *
+                scene.class_gain[class_i.to_u64()].gain.to_f64()
+            let gain = base * attenuation * occlusion
+            scene.mixer.voices[i].left_gain = (gain * std.f64.min(1.0, 1.0 - pan)).to_f32()
+            scene.mixer.voices[i].right_gain = (gain * std.f64.min(1.0, 1.0 + pan)).to_f32()
+        }
+        i += 1
+    }
+}
+
+test "moving emitters pan, attenuate and detach by generation" {
+    let bank = empty_bank()
+    let data: [i16; 4] = [100, 100, 100, 100]
+    cache_clip(mut bank, HIT, data)
+    let scene = sound_scene()
+    let pcm: [i16; 2] = [0; 2]
+    let eye = CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 }
+    let point = CameraPoint3 { x: 0.0, y: 2.0, z: 0.0 }
+    let world = collision_world_empty()
+    sound_emit(mut scene, bank, HIT, 65537)
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, world)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 0 && pcm[1] == 40
+    point.y = -2.0
+    sound_position(mut scene, bank, 65537, eye, 0.0, point, world)
+    sound_detach(mut scene, 1)
+    assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 40 && pcm[1] == 0
+    sound_emit(mut scene, bank, HIT, 65537)
+    sound_detach(mut scene, 65537)
+    assert sound_mix(mut scene, bank, mut pcm) == 0
+}
+
+test "repeated shots overlap across blocks and retire independently" {
+    provide { std.sys.Stdio.Null } {
+        let bank = empty_bank()
+        let shot: [i16; 4] = [100, -100, 200, -200]
+        cache_clip(mut bank, SHOT, shot)
+        let scene = sound_scene()
+        let events = chupa.simulation.SimEffects {
+            picked_up: false, shot: true, empty: false, hit: false,
+        }
+        let pcm: [i16; 2] = [0; 2]
+        dispatch_tick(mut scene, bank, empty_encounter(), events, 0)?
+        assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 100
+        dispatch_tick(mut scene, bank, empty_encounter(), events, 0)?
+        assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 300 && pcm[1] == -300
+        assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] == 200
+        assert sound_mix(mut scene, bank, mut pcm) == 0 && pcm[0] == 0
+    }
+}
+
+test "a pickup and shot are both dispatched in the same tick" {
+    provide { std.sys.Stdio.Null } {
+        let bank = empty_bank()
+        let data: [i16; 4] = [10, 20, 30, 40]
+        cache_clip(mut bank, PICKUP, data)
+        cache_clip(mut bank, SHOT, data)
+        cache_clip(mut bank, HIT, data)
+        let scene = sound_scene()
+        let encounter = chupa.simulation.SimEncounter {
+            equipped: true, ..empty_encounter()
+        }
+        let events = chupa.simulation.SimEffects {
+            picked_up: true, shot: true, empty: false, hit: true,
+        }
+        dispatch_tick(mut scene, bank, encounter, events, encounter.rounds)?
+        assert chupa.audio.mixer_active_count(scene.mixer) == 3
+        let pcm: [i16; 2] = [0; 2]
+        assert sound_mix(mut scene, bank, mut pcm) == 2 && pcm[0] != 0
     }
 }

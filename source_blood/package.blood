@@ -3,6 +3,7 @@ Package {
     version: "0.1.0"
     entry: "chupa.halo.main"
     deps: [
+        Dep { name: "chupa.macos", source: .Path { path: "../port_blood/macos" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../engine/app" }, allow_ffi: true }
         Dep { name: "chupa.halo.focus", source: .Path { path: "camera/focus" } }
         Dep { name: "chupa.halo.cache", source: .Path { path: "cache" } }

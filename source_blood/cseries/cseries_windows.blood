@@ -127,7 +127,7 @@ pub fn exception_code_get_string(code: u32) -> str {
         0xc0000095 => "EXCEPTION_INT_OVERFLOW",
         0xc0000096 => "EXCEPTION_PRIV_INSTRUCTION",
         _ => {
-            let message = std.bytes.Writer.new()
+            let message = Vec.new<u8>()
             message.push_bytes(b"unknown exception ")
             message.push_hex(code.to_u64(), 8, .Upper)
             std.text.from_utf8_lossy(message.view_of())

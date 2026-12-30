@@ -5,7 +5,6 @@ namespace chupa.halo
 // reset and next-permutation selection. Tag lookup, sound classes, error
 // reporting and host random seed storage are adapter inputs.
 
-pub const SOUND_DEFINITION_TAG: u32 = 0x736e6421
 pub const LOOPING_SOUND_DEFINITION_TAG: u32 = 0x6c736e64
 pub const SOUND_DEFINITION_VERSION: i32 = 4
 pub const MAXIMUM_PROMOTION_RULES_PER_SOUND: i32 = 4

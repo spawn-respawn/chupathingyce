@@ -674,47 +674,12 @@ pub fn bitmaps_real_argb_color_valid(alpha: f32, red: f32, green: f32,
         blue >= 0.0 && blue <= 1.0
 }
 
-pub fn bitmaps_mipmap_dimension(base: i16, mipmap_index: i16,
-                                compressed: bool) -> i16 {
-    if base <= 0 || mipmap_index < 0 { return 0 }
-    let width: i32 = if mipmap_index >= 30 {
-        1
-    } else {
-        base.to_i32() >> mipmap_index.to_i32()
-    }
-    let clamped = if width < 1 { 1 } else { width }
-    let padded = if compressed { clamped + ((4 - (clamped & 3)) & 3) } else { clamped }
-    padded.to_i16()
-}
-
-pub fn bitmaps_mipmap_depth(base: i16, mipmap_index: i16) -> i16 {
-    if base <= 0 || mipmap_index < 0 { return 0 }
-    let value: i32 = if mipmap_index >= 30 {
-        1
-    } else {
-        base.to_i32() >> mipmap_index.to_i32()
-    }
-    (if value < 1 { 1 } else { value }).to_i16()
-}
-
 pub fn bitmaps_max_mipmap_count(width: i16, height: i16, depth: i16,
                                 flags: u16) -> i16 {
     if (flags & BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS) == 0 { return 0 }
     let maximum = bitmaps_max_u16(width.to_u16(),
         bitmaps_max_u16(height.to_u16(), depth.to_u16()))
     bitmaps_floor_log2(maximum.to_u32())
-}
-
-pub fn bitmaps_mipmap_pixel_count(width: i16, height: i16, depth: i16,
-                                  bitmap_type: i16, flags: u16,
-                                  mipmap_index: i16) -> i64 {
-    let compressed = (flags & BITMAPS_FLAG_COMPRESSED) != 0
-    let w = bitmaps_mipmap_dimension(width, mipmap_index, compressed)
-    let h = bitmaps_mipmap_dimension(height, mipmap_index, compressed)
-    let d = bitmaps_mipmap_depth(depth, mipmap_index)
-    let mut_count = w.to_i64() * h.to_i64() * d.to_i64()
-    if bitmap_type == BITMAPS_TYPE_CUBE_MAP { mut_count *= 6 }
-    mut_count
 }
 
 pub fn bitmaps_mipmap_pixel_data_size(width: i16, height: i16, depth: i16,
@@ -724,29 +689,6 @@ pub fn bitmaps_mipmap_pixel_data_size(width: i16, height: i16, depth: i16,
     if bpp <= 0 { return 0 }
     bitmaps_mipmap_pixel_count(width, height, depth, bitmap_type, flags,
         mipmap_index) * bpp.to_i64() / 8
-}
-
-pub fn bitmaps_get_pixel_count(width: i16, height: i16, depth: i16,
-                               bitmap_type: i16, flags: u16,
-                               mipmap_count: i16) -> i64 {
-    if mipmap_count < 0 { return 0 }
-    let total: i64 = 0
-    let mipmap_index: i16 = 0
-    while mipmap_index <= mipmap_count {
-        total += bitmaps_mipmap_pixel_count(width, height, depth, bitmap_type,
-            flags, mipmap_index)
-        mipmap_index += 1
-    }
-    total
-}
-
-pub fn bitmaps_get_pixel_data_size(width: i16, height: i16, depth: i16,
-                                   bitmap_type: i16, format: i16, flags: u16,
-                                   mipmap_count: i16) -> i64 {
-    let bpp = bitmaps_format_bits_per_pixel(format)
-    if bpp <= 0 { return 0 }
-    bitmaps_get_pixel_count(width, height, depth, bitmap_type, flags,
-        mipmap_count) * bpp.to_i64() / 8
 }
 
 pub fn bitmaps_mipmap_row_pitch(width: i16, format: i16, flags: u16,
@@ -1331,6 +1273,13 @@ test "bitmap mip dimensions counts sizes and row pitch" {
     assert bitmaps_get_pixel_count(4, 4, 1, BITMAPS_TYPE_2D, flags, 2) == 21
     assert bitmaps_get_pixel_data_size(4, 4, 1, BITMAPS_TYPE_2D,
         BITMAPS_FORMAT_A8R8G8B8, flags, 2) == 84
+    // The shared tag/cache layout and the bitmap format table must agree.
+    let format: i16 = -1
+    while format <= BITMAPS_FORMAT_COUNT {
+        assert bitmaps_get_pixel_data_size(4, 4, 1, BITMAPS_TYPE_2D, format, flags, 0) ==
+            bitmaps_mipmap_pixel_data_size(4, 4, 1, BITMAPS_TYPE_2D, format, flags, 0)
+        format += 1
+    }
     let cube = bitmaps_mipmap_pixel_count(4, 4, 1, BITMAPS_TYPE_CUBE_MAP,
         flags, 0)
     assert cube == 96

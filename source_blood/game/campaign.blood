@@ -110,6 +110,7 @@ pub struct CampaignState {
     save_requested: bool,
     current_bsp: i32,
     bsp_switch_requested: i32,
+    hud: CampaignHud,
     cinematic_active: bool,
     bsp_count: i32,
     cinematic_start_requested: bool,
@@ -141,6 +142,7 @@ pub fn empty_campaign() -> CampaignState {
         save_requested: false,
         current_bsp: 0,
         bsp_switch_requested: -1,
+        hud: campaign_hud_new(),
         cinematic_active: false,
         bsp_count: 0,
         cinematic_start_requested: false,
@@ -527,6 +529,7 @@ pub fn campaign_reset(mut state: CampaignState,
     }
     state.actor_runtime.clear()
     state.encounter_runtime.clear()
+    state.hud = campaign_hud_new()
     state.ticks = 0
     state.shots = 0
     state.kills = 0

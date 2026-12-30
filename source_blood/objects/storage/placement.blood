@@ -8,6 +8,13 @@ pub struct ObjectVector3 {
     k: f32,
 }
 
+@repr(C) @derive(Copy)
+pub struct ObjectDefinitionRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
 pub struct ObjectPlacement {
     definition_index: i32,
     flags: u32,

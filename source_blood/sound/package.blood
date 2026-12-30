@@ -7,7 +7,6 @@ Package {
         Dep { name: "chupa.halo.focus", source: .Path { path: "../camera/focus" } }
         Dep { name: "chupa_audio_blood", source: .Path { path: "../../engine/audio" }, allow_ffi: true }
         Dep { name: "chupa_math_blood", source: .Path { path: "../../engine/math" }, allow_ffi: true }
-        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../engine/simulation" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_blood_halo_sound_file_is_wave",

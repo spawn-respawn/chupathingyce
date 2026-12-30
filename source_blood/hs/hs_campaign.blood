@@ -546,6 +546,31 @@ fn hc_ai_actor_list(mut state: CampaignState,
     handle
 }
 
+fn hc_hud_command(mut hud: CampaignHud, function_index: i32, enabled: bool) -> bool {
+    if function_index == HS_FUNC_SHOW_HUD {
+        let _ = scripted_show_hud(mut hud.script, enabled)
+    } else if function_index == HS_FUNC_SHOW_HUD_HELP_TEXT {
+        let _ = scripted_show_hud_help_text(mut hud.script, enabled)
+    } else if function_index == HS_FUNC_HUD_SHOW_HEALTH {
+        scripted_hud_show_health(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_BLINK_HEALTH {
+        scripted_hud_blink_health(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_SHOW_SHIELD {
+        scripted_hud_show_shield(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_BLINK_SHIELD {
+        scripted_hud_blink_shield(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_SHOW_MOTION_SENSOR {
+        scripted_hud_show_motion_sensor(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_BLINK_MOTION_SENSOR {
+        scripted_hud_blink_motion_sensor(mut hud.unit, enabled)
+    } else if function_index == HS_FUNC_HUD_SHOW_CROSSHAIR {
+        scripted_hud_show_crosshair(mut hud.weapon, enabled)
+    } else {
+        return false
+    }
+    true
+}
+
 fn hc_host_dispatch(mut state: CampaignState,
                     mut objects: chupa.halo.ObjectMap,
                     mut gear: ScenarioGear,
@@ -953,6 +978,9 @@ fn hc_host_dispatch(mut state: CampaignState,
         return hc_result_real(result_type, 0.0f32)
     } else if function_index == HS_FUNC_CAMERA_TIME {
         return hc_result_bits(result_type, state.camera_time_ticks)
+    } else if arg_count == 1 && hc_hud_command(mut state.hud, function_index,
+        hc_value_truthy(args[0])) {
+        return hc_result_bits(result_type, 0)
     } else if function_index == HS_FUNC_CAMERA_CONTROL {
         let scripted = if arg_count >= 1 {
             hc_value_truthy(args[0])
@@ -1837,6 +1865,19 @@ fn hc_test_object_definition() -> ObjectDefinitionData {
         max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
         weapon_interval: 0,
     }
+}
+
+test "campaign host dispatch applies HUD commands and resets them on restart" {
+    let objects = objects_initialize_sized(8, 4096)
+    let state = empty_campaign()
+    let gear = empty_gear()
+    let player = chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 }
+    let args = [hc_result_bool(HS_COMPILE_TYPE_BOOLEAN, false); 8]
+    let _ = hc_host_dispatch(mut state, mut objects, mut gear, player, 0.0, false,
+        collision_world_empty(), HS_FUNC_SHOW_HUD, 1, args, HS_COMPILE_TYPE_VOID)
+    assert campaign_hud_panels(state.hud, false, 0) == 0
+    campaign_reset(mut state, mut objects)
+    assert campaign_hud_panels(state.hud, false, 0) != 0
 }
 
 test "hs campaign host cast resolves object names and lists" {

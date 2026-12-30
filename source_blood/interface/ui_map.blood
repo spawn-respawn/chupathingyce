@@ -878,11 +878,9 @@ fn ui_map_rect_contains(r: UiMapRect, x: i32, y: i32) -> bool {
 }
 
 fn ui_map_screen_to_design(px: u32, py: u32) -> (i32, i32) {
-    if px == 0xffffffffu32 || py == 0xffffffffu32 { return (-1, -1) }
-    let x = 0
-    if px > 160 { x = ((px - 160) * 2 / 3).to_i32() }
-    let y = (py * 2 / 3).to_i32()
-    (x, y)
+    // The 640x480 widget canvas is centered in the host's 1280x720 overlay.
+    if px < 160 || px >= 1120 || py >= 720 { return (-1, -1) }
+    (((px - 160) * 2 / 3).to_i32(), (py * 2 / 3).to_i32())
 }
 
 fn ui_map_child_focusable(map: UiMap, rt: UiMapRuntime, child: i32) -> bool {
@@ -1296,10 +1294,10 @@ fn ui_map_process_node(mut rt: UiMapRuntime, map: UiMap, node: i32,
 fn ui_map_trigger_event(mut rt: UiMapRuntime, map: UiMap, event: i16,
                         now_ms: u64) -> bool {
     if rt.root < 0 { return false }
-    // Main menu is the desktop port's quit entry when B/Escape is pressed
-    // outside a sub-screen.
+    // Mouse and keyboard activation both use the desktop QUIT row.
     if rt.screen_kind == UI_MAP_SCREEN_MAIN_MENU &&
-        (event == UI_MAP_EVENT_B || event == UI_MAP_EVENT_BACK) {
+        (event == UI_MAP_EVENT_B || event == UI_MAP_EVENT_BACK ||
+         (event == UI_MAP_EVENT_A && rt.quit_row >= 0 && rt.focused == rt.quit_row)) {
         rt.request_confirm_quit = true
         return true
     }
@@ -1319,11 +1317,16 @@ fn ui_map_trigger_event(mut rt: UiMapRuntime, map: UiMap, event: i16,
             return true
         }
         if event == UI_MAP_EVENT_A || event == UI_MAP_EVENT_START {
+            // The desktop quit prompt may borrow another dialog's layout,
+            // not its tag actions (e.g. confirm_delete_profile).
+            if rt.confirm_from_main {
+                if rt.confirm_focus == 1 { rt.request_confirm_cancel = true }
+                else { rt.quit_requested = true }
+                return true
+            }
             if rt.confirm_focus == 1 {
                 if ui_map_node_has_event(map, rt.nodes[root.to_u64()], UI_MAP_EVENT_B) {
                     let _ = ui_map_handle_events(mut rt, map, root, UI_MAP_EVENT_B, now_ms)
-                } else if rt.confirm_from_main {
-                    rt.request_confirm_cancel = true
                 } else {
                     ui_map_go_back(mut rt, map, now_ms)
                 }
@@ -1335,13 +1338,6 @@ fn ui_map_trigger_event(mut rt: UiMapRuntime, map: UiMap, event: i16,
                     UI_MAP_EVENT_A
                 } else { UI_MAP_EVENT_START }
                 let _ = ui_map_handle_events(mut rt, map, root, ev, now_ms)
-                if rt.root < 0 && rt.confirm_from_main { rt.quit_requested = true }
-                return true
-            }
-            if rt.confirm_from_main {
-                rt.quit_requested = true
-            } else {
-                let _ = ui_map_handle_events(mut rt, map, root, UI_MAP_EVENT_A, now_ms)
             }
             return true
         }
@@ -1622,9 +1618,12 @@ pub fn ui_map_hit_test(rt: UiMapRuntime, map: UiMap, px: u32, py: u32)
 
 pub fn ui_map_buttons(input: chupa.app.AppInput, pointer: [u32]) -> u32 {
     let mask: u32 = 0
-    if pointer[3] != 0 || input.guide != 0 { mask = mask | UI_MAP_INPUT_BACK }
-    if pointer[2] != 0 || input.jump != 0 || input.interact != 0 { mask = mask | UI_MAP_INPUT_SELECT }
-    if pointer[2] == 2 { mask = mask | UI_MAP_INPUT_CLICK }
+    // blood_ui_pointer reports Return as 1 and left mouse as 2. AppInput.fire
+    // samples the same mouse button; neither mouse sample is a focused select.
+    let action = if pointer.len() >= 3 { pointer[2] } else { 0u32 }
+    if (pointer.len() >= 4 && pointer[3] != 0) || input.guide != 0 { mask = mask | UI_MAP_INPUT_BACK }
+    if action == 1 || input.jump != 0 || input.interact != 0 { mask = mask | UI_MAP_INPUT_SELECT }
+    if action == 2 || input.fire != 0 { mask = mask | UI_MAP_INPUT_CLICK }
     if input.y < 0 { mask = mask | UI_MAP_INPUT_UP }
     if input.y > 0 { mask = mask | UI_MAP_INPUT_DOWN }
     if input.x < 0 { mask = mask | UI_MAP_INPUT_LEFT }
@@ -1644,30 +1643,17 @@ pub fn ui_map_input(mut rt: UiMapRuntime, map: UiMap, buttons: u32,
     rt.pointer_y = pointer_y
     rt.pointer_valid = x >= 0
     if rt.screen_kind == UI_MAP_SCREEN_CONFIRM {
-        let i: u64 = 0
-        while i < rt.nodes.len() {
-            let n = rt.nodes[i]
-            if n.visible && ui_map_rect_contains(ui_map_node_bounds(map, rt, i.to_i32()), x, y) {
-                if ui_map_tag_path_ends(map, n.definition, "\\=accept_sm") ||
-                    ui_map_tag_path_ends(map, n.definition, "\\=accept") {
-                    if rt.confirm_focus != 0 { rt.confirm_focus = 0; changed = true }
-                } else if ui_map_tag_path_ends(map, n.definition, "\\=cancel_sm") ||
-                    ui_map_tag_path_ends(map, n.definition, "\\=cancel") {
-                    if rt.confirm_focus != 1 { rt.confirm_focus = 1; changed = true }
-                }
-            }
-            i += 1
-        }
-        if pressed & UI_MAP_INPUT_CLICK != 0 {
+        let clicked = pressed & UI_MAP_INPUT_CLICK != 0
+        if rt.pointer_valid && (moved || clicked) {
             let hit = ui_map_button_hit(rt, map, x, y)
-            if hit == 1 {
-                rt.confirm_focus = 0
-                let _ = ui_map_trigger_event(mut rt, map, UI_MAP_EVENT_A, now_ms)
-                return true
-            } else if hit == 2 {
-                rt.confirm_focus = 1
-                let _ = ui_map_trigger_event(mut rt, map, UI_MAP_EVENT_B, now_ms)
-                return true
+            if hit != 0 {
+                changed = rt.confirm_focus != hit - 1
+                rt.confirm_focus = hit - 1
+                if clicked {
+                    let event = if hit == 1 { UI_MAP_EVENT_A } else { UI_MAP_EVENT_B }
+                    let _ = ui_map_trigger_event(mut rt, map, event, now_ms)
+                    return true
+                }
             }
         }
         if pressed & UI_MAP_INPUT_BACK != 0 {
@@ -1752,11 +1738,6 @@ pub fn ui_map_input(mut rt: UiMapRuntime, map: UiMap, buttons: u32,
         changed = true
     }
     if pressed & UI_MAP_INPUT_SELECT != 0 {
-        if rt.screen_kind == UI_MAP_SCREEN_MAIN_MENU && rt.quit_row >= 0 &&
-            rt.focused == rt.quit_row {
-            rt.request_confirm_quit = true
-            return true
-        }
         let _ = ui_map_trigger_event(mut rt, map, UI_MAP_EVENT_A, now_ms)
         changed = true
     }
@@ -1890,30 +1871,30 @@ fn ui_map_test_widget(mut data: Vec<u8>, d: u64, kind: i16, text_slot: i16,
     ui_map_test_u32(mut data, d + 0x58, handler_at.to_u32())
 }
 
-test "ui map runtime parses widgets strings focus hit testing and actions" {
+fn ui_map_test_rows(root: str, first: str, second: str) -> Vec<u8> {
     let data = Vec.with_capacity<u8>(0x1800)
     while data.len() < 0x1800 { data.push(0) }
     let base: u64 = 0x1000
-    ui_map_test_set(mut data, 0x20, "root")
-    ui_map_test_set(mut data, 0x28, "strings")
-    ui_map_test_set(mut data, 0x30, "row1")
-    ui_map_test_set(mut data, 0x38, "row2")
+    ui_map_test_set(mut data, 0x1100, root)
+    ui_map_test_set(mut data, 0x1180, "strings")
+    ui_map_test_set(mut data, 0x1200, first)
+    ui_map_test_set(mut data, 0x1280, second)
     // tag table
     let t0 = 36
     ui_map_test_u32(mut data, t0, UI_MAP_TAG_DE_LA)
-    ui_map_test_u32(mut data, t0 + 16, (base + 0x20).to_u32())
+    ui_map_test_u32(mut data, t0 + 16, (base + 0x1100).to_u32())
     ui_map_test_u32(mut data, t0 + 20, (base + 0x100).to_u32())
     let t1 = 68
     ui_map_test_u32(mut data, t1, UI_MAP_TAG_USTR)
-    ui_map_test_u32(mut data, t1 + 16, (base + 0x28).to_u32())
+    ui_map_test_u32(mut data, t1 + 16, (base + 0x1180).to_u32())
     ui_map_test_u32(mut data, t1 + 20, (base + 0x600).to_u32())
     let t2 = 100
     ui_map_test_u32(mut data, t2, UI_MAP_TAG_DE_LA)
-    ui_map_test_u32(mut data, t2 + 16, (base + 0x30).to_u32())
+    ui_map_test_u32(mut data, t2 + 16, (base + 0x1200).to_u32())
     ui_map_test_u32(mut data, t2 + 20, (base + 0x800).to_u32())
     let t3 = 132
     ui_map_test_u32(mut data, t3, UI_MAP_TAG_DE_LA)
-    ui_map_test_u32(mut data, t3 + 16, (base + 0x38).to_u32())
+    ui_map_test_u32(mut data, t3 + 16, (base + 0x1280).to_u32())
     ui_map_test_u32(mut data, t3 + 20, (base + 0xc00).to_u32())
     // root widget: column list with two text children.
     ui_map_test_widget(mut data, 0x100, 3, -1, 0, base + 0x1000)
@@ -1959,7 +1940,12 @@ test "ui map runtime parses widgets strings focus hit testing and actions" {
     ui_map_test_u16(mut data, 0x1084, 0u16)
     ui_map_test_u16(mut data, 0x1086, 0u16)
 
-    let map2 = UiMap { valid: true, data: data.view_of(), base: base, table: 36, count: 4 }
+    data
+}
+
+test "ui map runtime parses widgets strings focus hit testing and actions" {
+    let data = ui_map_test_rows("root", "row1", "row2")
+    let map2 = UiMap { valid: true, data: data.view_of(), base: 0x1000, table: 36, count: 4 }
     let rt = ui_map_runtime_new()
     assert ui_map_open_slot(mut rt, map2, 0, UI_MAP_SOURCE_FRONTEND, false, 0)
     assert ui_map_active(rt) && rt.root == 0
@@ -1976,4 +1962,94 @@ test "ui map runtime parses widgets strings focus hit testing and actions" {
     // back without a B handler closes the top screen
     let _ = ui_map_input(mut rt, map2, UI_MAP_INPUT_BACK, 0xffffffffu32, 0xffffffffu32, 30)
     assert !ui_map_active(rt)
+}
+
+fn ui_map_test_input() -> chupa.app.AppInput {
+    chupa.app.AppInput {
+        x: 0, y: 0, rise: 0, mouse_dx: 0, mouse_dy: 0,
+        jump: 0, interact: 0, fire: 0, guide: 0, walk: 0, quit: 0,
+    }
+}
+
+test "ui map buttons distinguish host keyboard selection and left mouse" {
+    let input = ui_map_test_input()
+    let pointer: [u32; 4] = [280, 165, 0, 0]
+    assert ui_map_buttons(input, pointer) == 0
+    pointer[2] = 1
+    assert ui_map_buttons(input, pointer) == UI_MAP_INPUT_SELECT
+    pointer[2] = 2
+    assert ui_map_buttons(input, pointer) == UI_MAP_INPUT_CLICK
+    input.fire = 1
+    assert ui_map_buttons(input, pointer) == UI_MAP_INPUT_CLICK
+    pointer[2] = 0
+    assert ui_map_buttons(input, pointer) == UI_MAP_INPUT_CLICK
+    input.fire = 0
+    pointer[3] = 1
+    assert ui_map_buttons(input, pointer) == UI_MAP_INPUT_BACK
+    input.x = -1
+    input.y = 1
+    input.jump = 1
+    assert ui_map_buttons(input, pointer[0..2]) ==
+        (UI_MAP_INPUT_LEFT | UI_MAP_INPUT_DOWN | UI_MAP_INPUT_SELECT)
+    input.x = 1
+    input.y = -1
+    input.jump = 0
+    input.interact = 1
+    input.guide = 1
+    assert ui_map_buttons(input, pointer[0..2]) ==
+        (UI_MAP_INPUT_RIGHT | UI_MAP_INPUT_UP | UI_MAP_INPUT_SELECT | UI_MAP_INPUT_BACK)
+}
+
+test "ui map host click on quit requests confirmation once like Return" {
+    let data = ui_map_test_rows("ui\\shell\\main_menu\\main_menu", "row1",
+        "ui\\shell\\main_menu\\main_menu_item_game_demos")
+    let map = UiMap { valid: true, data: data.view_of(), base: 0x1000, table: 36, count: 4 }
+    let rt = ui_map_runtime_new()
+    assert ui_map_open_slot(mut rt, map, 0, UI_MAP_SOURCE_FRONTEND, false, 0)
+    let input = ui_map_test_input()
+    let pointer: [u32; 4] = [280, 315, 2, 0]
+    input.fire = 1
+    let click = ui_map_buttons(input, pointer)
+    assert ui_map_input(mut rt, map, click, pointer[0], pointer[1], 10)
+    assert rt.focused == rt.quit_row && rt.request_confirm_quit && !rt.quit_requested
+    ui_map_reset_requests(mut rt)
+    pointer[2] = 0
+    assert !ui_map_input(mut rt, map, ui_map_buttons(input, pointer), 280, 315, 20)
+    assert !rt.request_confirm_quit
+    input.fire = 0
+    pointer[2] = 1
+    assert ui_map_input(mut rt, map, ui_map_buttons(input, pointer), 280, 315, 30)
+    assert rt.request_confirm_quit && !rt.quit_requested
+}
+
+test "ui map confirmation ignores host click misses and respects keyboard focus" {
+    let data = ui_map_test_rows("ui\\shell\\error\\confirm_delete_profile",
+        "ui\\=accept_sm", "ui\\=cancel_sm")
+    // This fallback layout's own A action is not the desktop quit action.
+    ui_map_test_u32(mut data, 0x100 + 0x54, 1)
+    ui_map_test_u16(mut data, 0x1006, 11u16)
+    let map = UiMap { valid: true, data: data.view_of(), base: 0x1000, table: 36, count: 4 }
+    let rt = ui_map_runtime_new()
+    assert ui_map_open_slot(mut rt, map, 0, UI_MAP_SOURCE_FRONTEND, false, 0)
+    ui_map_set_confirm_from_main(mut rt)
+    let input = ui_map_test_input()
+    let pointer: [u32; 4] = [800, 400, 2, 0]
+    let click = ui_map_buttons(input, pointer)
+    assert !ui_map_input(mut rt, map, click, pointer[0], pointer[1], 10)
+    assert !ui_map_input(mut rt, map, 0, 280, 165, 20)
+    input.x = 1
+    pointer[2] = 0
+    assert ui_map_input(mut rt, map, ui_map_buttons(input, pointer), 280, 165, 30)
+    assert rt.confirm_focus == 1
+    input.x = 0
+    pointer[2] = 1
+    assert ui_map_input(mut rt, map, ui_map_buttons(input, pointer), 280, 165, 40)
+    assert rt.request_confirm_cancel && !rt.quit_requested && !rt.request_restart
+    ui_map_reset_requests(mut rt)
+    assert !ui_map_input(mut rt, map, click, 0xffffffffu32, 0xffffffffu32, 50)
+    assert !rt.pointer_valid && !rt.request_confirm_cancel && !rt.quit_requested
+    assert !ui_map_input(mut rt, map, 0, 159, 165, 60)
+    assert !rt.pointer_valid
+    assert ui_map_input(mut rt, map, click, 280, 165, 70)
+    assert rt.quit_requested && !rt.request_restart
 }

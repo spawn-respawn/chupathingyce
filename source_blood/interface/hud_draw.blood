@@ -534,22 +534,142 @@ fn draw_hud_number(x: u32, y: u32, value: u32) needs { Overlay } {
     }
 }
 
+pub struct CampaignHud {
+    script: HudScriptedGlobals,
+    unit: UnitHudGlobals,
+    weapon: HudWeaponGlobals,
+}
+
+fn campaign_hud_new() -> CampaignHud {
+    let unit = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut unit)
+    CampaignHud { script: hud_scripted_globals_new(), unit: unit,
+        weapon: hud_initialize_weapon_interface() }
+}
+
+fn campaign_hud_fraction(value: f64, maximum: f64) -> f32 {
+    if maximum <= 0.0 || value <= 0.0 { return 0.0 }
+    (value / maximum).to_f32()
+}
+
+fn campaign_hud_tick(mut state: CampaignHud, gear: ScenarioGear, tick: i32) {
+    let _ = hud_unit_update_player_state(mut state.unit.hud_states[0], HudUnitUpdateInput {
+        local_player_exists: true, unit_exists: gear.max_health > 0.0,
+        body_vitality: campaign_hud_fraction(gear.health, gear.max_health),
+        shield_vitality: campaign_hud_fraction(gear.shield, gear.max_shield),
+        game_time: tick,
+    })
+}
+
+fn campaign_hud_shield(state: CampaignHud, gear: ScenarioGear) -> HudUnitShieldMeterEntry {
+    let player = state.unit.hud_states[0]
+    return hud_unit_shield_meter_entry(campaign_hud_fraction(gear.shield, gear.max_shield),
+        player.last_shield_vitality, 0, player.fade_time, 100)
+}
+
+test "campaign HUD tracks committed shield damage and expires the hit on simulation ticks" {
+    let state = campaign_hud_new()
+    let gear = empty_gear()
+    gear.max_health = 75.0
+    gear.health = 75.0
+    gear.max_shield = 50.0
+    gear.shield = 50.0
+    campaign_hud_tick(mut state, gear, 1)
+    gear.shield = 25.0
+    campaign_hud_tick(mut state, gear, 2)
+    let hit = campaign_hud_shield(state, gear)
+    assert hit.shield_fading && hit.min_value == 50 && hit.max_value == 100
+    campaign_hud_tick(mut state, gear, 18)
+    assert !campaign_hud_shield(state, gear).shield_fading
+    assert campaign_hud_fraction(1.0, 0.0) == 0.0
+}
+
+const LIVE_HUD_BASE: u32 = 1
+const LIVE_HUD_HEALTH: u32 = 2
+const LIVE_HUD_SHIELD: u32 = 4
+const LIVE_HUD_SENSOR: u32 = 8
+const LIVE_HUD_CROSSHAIR: u32 = 16
+const LIVE_HUD_STATE_MESSAGES: u32 = 32
+
+fn campaign_hud_panels(hud_state: CampaignHud, cinematic: bool, ticks: u32) -> u32 {
+    if cinematic || !hud_state.script.show_hud { return 0 }
+    let flags = hud_unit_player_script_flags(hud_state.unit, 0).to_u32()
+    // The retained atlas has no tag flash colors. Blink at the simulation
+    // clock's half-second boundary, not once per presentation frame.
+    let off = (ticks / 15) % 2 != 0
+    let panels = LIVE_HUD_BASE
+    // Scripted help owns the message area instead of interaction prompts.
+    if !hud_state.script.show_hud_help_text { panels |= LIVE_HUD_STATE_MESSAGES }
+    if !hud_unit_flag_test_u32(flags, HUD_PANEL_HEALTH_DONT_SHOW_BIT) &&
+        !(off && hud_unit_flag_test_u32(flags, HUD_PANEL_HEALTH_BLINK_BIT)) {
+        panels |= LIVE_HUD_HEALTH
+    }
+    if !hud_unit_flag_test_u32(flags, HUD_PANEL_SHIELD_DONT_SHOW_BIT) &&
+        !(off && hud_unit_flag_test_u32(flags, HUD_PANEL_SHIELD_BLINK_BIT)) {
+        panels |= LIVE_HUD_SHIELD
+    }
+    if !hud_unit_flag_test_u32(flags, HUD_PANEL_MOTION_SENSOR_DONT_SHOW_BIT) &&
+        !(off && hud_unit_flag_test_u32(flags, HUD_PANEL_MOTION_SENSOR_BLINK_BIT)) {
+        panels |= LIVE_HUD_SENSOR
+    }
+    if hud_weapon_test_flag(hud_state.weapon.script_flags, HUD_CROSSHAIR_SHOW_BIT) {
+        panels |= LIVE_HUD_CROSSHAIR
+    }
+    panels
+}
+
+test "campaign HUD applies script commands and cinematic visibility without stale panels" {
+    let state = campaign_hud_new()
+    let all = campaign_hud_panels(state, false, 0)
+    assert all == 63
+    assert hc_hud_command(mut state, HS_FUNC_SHOW_HUD_HELP_TEXT, true)
+    assert campaign_hud_panels(state, false, 0) == 31
+    assert hc_hud_command(mut state, HS_FUNC_HUD_SHOW_HEALTH, false)
+    assert hc_hud_command(mut state, HS_FUNC_HUD_SHOW_CROSSHAIR, false)
+    assert hc_hud_command(mut state, HS_FUNC_HUD_BLINK_SHIELD, true)
+    assert campaign_hud_panels(state, false, 14) == (LIVE_HUD_BASE | LIVE_HUD_SHIELD | LIVE_HUD_SENSOR)
+    assert campaign_hud_panels(state, false, 15) == (LIVE_HUD_BASE | LIVE_HUD_SENSOR)
+    assert campaign_hud_panels(state, true, 30) == 0
+    assert hc_hud_command(mut state, HS_FUNC_SHOW_HUD, false)
+    assert campaign_hud_panels(state, false, 30) == 0
+    assert hc_hud_command(mut state, HS_FUNC_SHOW_HUD, true)
+    assert campaign_hud_panels(state, false, 30) == campaign_hud_panels(state, false, 0)
+    assert !hc_hud_command(mut state, HS_FUNC_CAMERA_CONTROL, true)
+}
+
 fn hud(renderer: u64, game: World, mut cache: [u64]) -> bool needs { Overlay } {
     let health = meter(game.gear.health, game.gear.max_health)
-    let shield = meter(game.gear.shield, game.gear.max_shield)
+    let entry = campaign_hud_shield(game.campaign_state.hud, game.gear)
+    let shield = if entry.min_value == 0 && entry.shield_vitality > 0.0 {
+        1u32
+    } else { entry.min_value.to_u32() }
+    let reference = entry.max_value.to_u32()
     let ammo = game.gear.rounds
     let armed = game.gear.equipped
-    let prompt = rifle_in_reach(game)
-    let vehicle_prompt = vehicle_in_reach(game)
-    let weapon_prompt = campaign_weapon_in_reach(game)
-    let driving = game.vehicles.in_vehicle >= 0
+    let panels = campaign_hud_panels(game.campaign_state.hud,
+        game.campaign_state.cinematic_active, game.campaign_state.ticks)
+    let messages = (panels & LIVE_HUD_STATE_MESSAGES) != 0
+    let prompt = messages && rifle_in_reach(game)
+    let vehicle_prompt = messages && vehicle_in_reach(game)
+    let weapon_prompt = messages && campaign_weapon_in_reach(game)
+    let driving = messages && game.vehicles.in_vehicle >= 0
+    let speed = if driving {
+        (game.vehicles.vehicles[game.vehicles.in_vehicle.to_u64()].speed * 100.0).to_i32()
+    } else { 0 }
+    let detail = (speed.to_u32().to_u64() << 32) | (reference.to_u64() << 8) | panels.to_u64()
     let key = health.to_u64() | (shield.to_u64() << 8) | (ammo.to_u64() << 16) |
         (if armed { 1u64 << 48 } else { 0 }) | (if prompt { 1u64 << 49 } else { 0 }) |
-        (if vehicle_prompt || driving { 1u64 << 50 } else { 0 }) |
+        (if vehicle_prompt { 1u64 << 50 } else { 0 }) |
         (if weapon_prompt { 1u64 << 51 } else { 0 }) |
-        (if game.campaign { 1u64 << 52 } else { 0 })
-    if cache[0] == key { return true }
+        (if driving { 1u64 << 52 } else { 0 })
+    if cache[0] == key && cache[1] == detail { return true }
     if !Overlay.begin(renderer) { return false }
+    cache[1] = detail
+    if panels == 0 {
+        cache[0] = key
+        Overlay.end(renderer)
+        return true
+    }
     if health == 0 {
         Overlay.rect(0, 0, 1280, 720, 0x000000c0)
         cache[0] = key
@@ -559,25 +679,40 @@ fn hud(renderer: u64, game: World, mut cache: [u64]) -> bool needs { Overlay } {
     let hud_dir = "port/assets/hud"
     // Full-screen 480-line HUD: safe-area inset, 4x atlas texels, 1.5x logical pixels.
     let meters = "${hud_dir}/hud_unit_meters__0.png"
-    let _ = Overlay.mask(993, 56, 192, 48, 0, 0, 512, 128, 0x9fd7ffed,
-        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__0.png"))
-    if shield > 0 {
-        let _ = Overlay.mask(1004, 56, 168 * shield / 100, 46, 40, 136, 448 * shield / 100, 124,
-            0x3095ff99, std.bytes.of_str(meters))
+    if (panels & LIVE_HUD_SHIELD) != 0 {
+        let _ = Overlay.mask(993, 56, 192, 48, 0, 0, 512, 128, 0x9fd7ffed,
+            std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__0.png"))
+        if reference > shield {
+            let left = 168 * shield / 100
+            let source_left = 448 * shield / 100
+            let _ = Overlay.mask(1004 + left, 56, 168 * reference / 100 - left, 46,
+                40 + source_left, 136, 448 * reference / 100 - source_left, 124,
+                0x9fd7ff99, std.bytes.of_str(meters))
+        }
+        if shield > 0 {
+            let _ = Overlay.mask(1004, 56, 168 * shield / 100, 46, 40, 136, 448 * shield / 100, 124,
+                0x3095ff99, std.bytes.of_str(meters))
+        }
     }
-    let _ = Overlay.mask(1001, 83, 192, 24, 0, 0, 512, 64, 0x9fd7ffed,
-        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__2.png"))
-    let cells = (health * 8 + 99) / 100
-    let _ = Overlay.mask(1017, 81, 114 * cells / 8, 21, 488, 136, 304 * cells / 8, 56,
-        if cells <= 2 { 0xff6959ff } else { 0x56baffef }, std.bytes.of_str(meters))
-    let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0x246ab458,
-        std.bytes.of_str("${hud_dir}/hud_weapon_backgrounds__3.png"))
-    let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0xa8d9ff99,
-        std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__6.png"))
+    if (panels & LIVE_HUD_HEALTH) != 0 {
+        let _ = Overlay.mask(1001, 83, 192, 24, 0, 0, 512, 64, 0x9fd7ffed,
+            std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__2.png"))
+        let cells = (health * 8 + 99) / 100
+        let _ = Overlay.mask(1017, 81, 114 * cells / 8, 21, 488, 136, 304 * cells / 8, 56,
+            if cells <= 2 { 0xff6959ff } else { 0x56baffef }, std.bytes.of_str(meters))
+    }
+    if (panels & LIVE_HUD_SENSOR) != 0 {
+        let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0x246ab458,
+            std.bytes.of_str("${hud_dir}/hud_weapon_backgrounds__3.png"))
+        let _ = Overlay.mask(96, 474, 192, 192, 0, 0, 512, 512, 0xa8d9ff99,
+            std.bytes.of_str("${hud_dir}/hud_unit_backgrounds__6.png"))
+    }
     if armed {
         draw_hud_number(110, 60, ammo)
-        let _ = Overlay.mask(592, 312, 96, 96, 0, 0, 256, 256, 0x87d3ffff,
-            std.bytes.of_str("${hud_dir}/hud_reticles__0.png"))
+        if (panels & LIVE_HUD_CROSSHAIR) != 0 {
+            let _ = Overlay.mask(592, 312, 96, 96, 0, 0, 256, 256, 0x87d3ffff,
+                std.bytes.of_str("${hud_dir}/hud_reticles__0.png"))
+        }
     }
     if prompt {
         label(520, 500, 20, 0xe1f5ffff, "Press E to pick up assault rifle")
@@ -587,7 +722,6 @@ fn hud(renderer: u64, game: World, mut cache: [u64]) -> bool needs { Overlay } {
         label(520, 500, 20, 0xe1f5ffff, "Press E to enter vehicle")
     }
     if driving {
-        let speed = (game.vehicles.vehicles[game.vehicles.in_vehicle.to_u64()].speed * 100.0).to_i32()
         label(520, 536, 20, 0xe1f5ffff, "Press E to exit vehicle   ${speed}")
     }
     cache[0] = key
