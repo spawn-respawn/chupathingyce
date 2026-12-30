@@ -421,6 +421,389 @@ pub fn object_datum_set_shield_vitality(mut map: ObjectMap, id: u32, value: f32)
     oc_put_f32(mut map.bytes, at + OD_SHIELD, value)
 }
 
+pub fn object_datum_max_body_vitality(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_MAX_BODY) }
+}
+
+pub fn object_datum_max_shield_vitality(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_MAX_SHIELD) }
+}
+
+// _object_datum.damage_flags (_object_dead_bit = 2), used by unit death and
+// presentation to distinguish a corpse from a living unit.
+pub const OBJECT_DATUM_DAMAGE_DEAD_BIT: u16 = 1 << 2
+
+pub fn object_datum_damage_flags(map: ObjectMap, id: u32) -> u16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0 } else { oc_read_u16(map.bytes, at + OD_DAMAGE_FLAGS) }
+}
+
+pub fn object_datum_set_damage_flags(mut map: ObjectMap, id: u32, value: u16) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u16(mut map.bytes, at + OD_DAMAGE_FLAGS, value)
+}
+
+pub fn object_datum_dead(map: ObjectMap, id: u32) -> bool {
+    (object_datum_damage_flags(map, id) & OBJECT_DATUM_DAMAGE_DEAD_BIT) != 0
+}
+
+pub fn object_datum_mark_dead(mut map: ObjectMap, id: u32) {
+    let flags = object_datum_damage_flags(map, id)
+    object_datum_set_damage_flags(mut map, id, flags | OBJECT_DATUM_DAMAGE_DEAD_BIT)
+}
+
+
+// Additional datum fields used by the object damage/lifecycle runtime. The
+// C datum stores normalized vitality; this native Blood storage keeps actual
+// body/shield amounts, matching ScenarioGear and the existing tests.
+
+pub fn object_datum_owner_player_index(map: ObjectMap, id: u32) -> i32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else { oc_read_u32(map.bytes, at + OD_OWNER_PLAYER).to_i32() }
+}
+
+pub fn object_datum_set_owner_player_index(mut map: ObjectMap, id: u32,
+                                           value: i32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_OWNER_PLAYER, value.to_u32())
+}
+
+pub fn object_datum_owner_object_index(map: ObjectMap, id: u32) -> i32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else { oc_read_u32(map.bytes, at + OD_OWNER_OBJECT).to_i32() }
+}
+
+pub fn object_datum_set_owner_object_index(mut map: ObjectMap, id: u32,
+                                           value: i32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_OWNER_OBJECT, value.to_u32())
+}
+
+pub fn object_datum_parent(map: ObjectMap, id: u32) -> u32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { OD_NONE }
+    else { oc_read_u32(map.bytes, at + OD_PARENT) }
+}
+
+pub fn object_datum_set_parent(mut map: ObjectMap, id: u32, parent: u32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_PARENT, parent)
+}
+
+pub fn object_datum_first_child(map: ObjectMap, id: u32) -> u32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { OD_NONE }
+    else { oc_read_u32(map.bytes, at + OD_FIRST_CHILD) }
+}
+
+pub fn object_datum_set_first_child(mut map: ObjectMap, id: u32, child: u32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_FIRST_CHILD, child)
+}
+
+pub fn object_datum_next_object(map: ObjectMap, id: u32) -> u32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { OD_NONE }
+    else { oc_read_u32(map.bytes, at + OD_NEXT_OBJECT) }
+}
+
+pub fn object_datum_set_next_object(mut map: ObjectMap, id: u32, next: u32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_NEXT_OBJECT, next)
+}
+
+pub fn object_datum_name_index(map: ObjectMap, id: u32) -> i16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else {
+        oc_read_u16(map.bytes, at + OD_NAME_INDEX).to_i32().to_i16()
+    }
+}
+
+pub fn object_datum_shield_stun_ticks(map: ObjectMap, id: u32) -> i16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0 } else {
+        oc_read_u16(map.bytes, at + OD_SHIELD_STUN).to_i32().to_i16()
+    }
+}
+
+pub fn object_datum_set_shield_stun_ticks(mut map: ObjectMap, id: u32,
+                                          value: i16) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u16(mut map.bytes, at + OD_SHIELD_STUN, value.to_u16())
+}
+
+pub fn object_datum_current_body_damage(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_CURRENT_BODY_DAMAGE) }
+}
+
+pub fn object_datum_set_current_body_damage(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_CURRENT_BODY_DAMAGE, value)
+}
+
+pub fn object_datum_recent_body_damage(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_RECENT_BODY_DAMAGE) }
+}
+
+pub fn object_datum_set_recent_body_damage(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_RECENT_BODY_DAMAGE, value)
+}
+
+pub fn object_datum_current_shield_damage(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_CURRENT_SHIELD_DAMAGE) }
+}
+
+pub fn object_datum_set_current_shield_damage(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_CURRENT_SHIELD_DAMAGE, value)
+}
+
+pub fn object_datum_recent_shield_damage(map: ObjectMap, id: u32) -> f32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0.0 } else { oc_read_f32(map.bytes, at + OD_RECENT_SHIELD_DAMAGE) }
+}
+
+pub fn object_datum_set_recent_shield_damage(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_RECENT_SHIELD_DAMAGE, value)
+}
+
+pub fn object_datum_body_damage_decay_timer(map: ObjectMap, id: u32) -> i32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else { oc_read_u32(map.bytes, at + OD_BODY_DAMAGE_DECAY).to_i32() }
+}
+
+pub fn object_datum_set_body_damage_decay_timer(mut map: ObjectMap, id: u32, value: i32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_BODY_DAMAGE_DECAY, value.to_u32())
+}
+
+pub fn object_datum_shield_damage_decay_timer(map: ObjectMap, id: u32) -> i32 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else { oc_read_u32(map.bytes, at + OD_SHIELD_DAMAGE_DECAY).to_i32() }
+}
+
+pub fn object_datum_set_shield_damage_decay_timer(mut map: ObjectMap, id: u32, value: i32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u32(mut map.bytes, at + OD_SHIELD_DAMAGE_DECAY, value.to_u32())
+}
+
+pub fn object_datum_set_max_body_vitality(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_MAX_BODY, value)
+}
+
+pub fn object_datum_set_max_shield_vitality(mut map: ObjectMap, id: u32, value: f32) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_MAX_SHIELD, value)
+}
+
+pub fn object_datum_regions_destroyed(map: ObjectMap, id: u32) -> u16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { 0 } else { oc_read_u16(map.bytes, at + OD_REGIONS_DESTROYED) }
+}
+
+pub fn object_datum_set_regions_destroyed(mut map: ObjectMap, id: u32, value: u16) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u16(mut map.bytes, at + OD_REGIONS_DESTROYED, value)
+}
+
+pub fn object_datum_region_damage(map: ObjectMap, id: u32, region_index: i16) -> u8 {
+    let at = object_datum_at(map, id)
+    if at == 0 || region_index < 0 || region_index >= 8 { 0 }
+    else { map.bytes[at + OD_REGION_DAMAGE + region_index.to_u64()] }
+}
+
+pub fn object_datum_set_region_damage(mut map: ObjectMap, id: u32, region_index: i16, value: u8) {
+    let at = object_datum_at(map, id)
+    if at == 0 || region_index < 0 || region_index >= 8 { return }
+    map.bytes[at + OD_REGION_DAMAGE + region_index.to_u64()] = value
+}
+
+pub fn object_datum_set_flag(mut map: ObjectMap, id: u32, flag: u32, enabled: bool) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    let flags = oc_read_u32(map.bytes, at + OD_FLAGS)
+    let next = if enabled { flags | flag }
+        else { flags & (0xffffffffu32 ^ flag) }
+    oc_put_u32(mut map.bytes, at + OD_FLAGS, next)
+}
+
+pub fn object_datum_has_collision_model(map: ObjectMap, id: u32) -> bool {
+    let at = object_datum_at(map, id)
+    if at == 0 { return false }
+    // The Blood object definition table records collision model index, but a
+    // datum alone cannot resolve it. The cached collision flag is mirrored at
+    // bit 25 by object creation/init; allow explicit flag inspection instead.
+    (oc_read_u32(map.bytes, at + OD_FLAGS) & (1u32 << 25)) != 0
+}
+
+pub fn object_datum_initialize_vitality(mut map: ObjectMap, id: u32,
+                                         maximum_body: f32, maximum_shield: f32) -> bool {
+    let at = object_datum_at(map, id)
+    if at == 0 || !maximum_body.is_finite() || maximum_body < 0.0 ||
+        !maximum_shield.is_finite() || maximum_shield < 0.0 {
+        return false
+    }
+    oc_put_f32(mut map.bytes, at + OD_MAX_BODY, maximum_body)
+    oc_put_f32(mut map.bytes, at + OD_MAX_SHIELD, maximum_shield)
+    oc_put_f32(mut map.bytes, at + OD_BODY,
+        if maximum_body > 0.0 { maximum_body } else { 0.0 })
+    oc_put_f32(mut map.bytes, at + OD_SHIELD,
+        if maximum_shield > 0.0 { maximum_shield } else { 0.0 })
+    oc_put_f32(mut map.bytes, at + OD_CURRENT_BODY_DAMAGE, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_CURRENT_SHIELD_DAMAGE, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_RECENT_BODY_DAMAGE, 0.0)
+    oc_put_f32(mut map.bytes, at + OD_RECENT_SHIELD_DAMAGE, 0.0)
+    oc_put_u16(mut map.bytes, at + OD_SHIELD_STUN, 0)
+    oc_put_u16(mut map.bytes, at + OD_DAMAGE_FLAGS, 0)
+    oc_put_u32(mut map.bytes, at + OD_SHIELD_DAMAGE_DECAY, OD_NONE)
+    oc_put_u32(mut map.bytes, at + OD_BODY_DAMAGE_DECAY, OD_NONE)
+    true
+}
+
+// Link a child object into its parent's child list (head insertion, matching
+// objects.c's object_attach_to_node/object_create_attachments first-child
+// chain). The child must not already be attached.
+pub fn object_datum_attach_child(mut map: ObjectMap, parent: u32, child: u32) -> bool {
+    if parent == LIVE_NONE || child == LIVE_NONE || parent == child ||
+        object_datum_offset(map, parent) == 0 ||
+        object_datum_offset(map, child) == 0 { return false }
+    if object_datum_parent(map, child) != OD_NONE { return false }
+    let previous = object_datum_first_child(map, parent)
+    object_datum_set_parent(mut map, child, parent)
+    object_datum_set_next_object(mut map, child, previous)
+    object_datum_set_first_child(mut map, parent, child)
+    true
+}
+
+pub fn object_datum_detach_child(mut map: ObjectMap, child: u32) -> bool {
+    if child == LIVE_NONE || object_datum_offset(map, child) == 0 { return false }
+    let parent = object_datum_parent(map, child)
+    if parent == OD_NONE { return false }
+    let mut_prev = OD_NONE
+    let mut_current = object_datum_first_child(map, parent)
+    while mut_current != OD_NONE && object_datum_offset(map, mut_current) != 0 {
+        if mut_current == child {
+            let next = object_datum_next_object(map, child)
+            if mut_prev == OD_NONE {
+                object_datum_set_first_child(mut map, parent, next)
+            } else {
+                object_datum_set_next_object(mut map, mut_prev, next)
+            }
+            object_datum_set_parent(mut map, child, OD_NONE)
+            object_datum_set_next_object(mut map, child, OD_NONE)
+            return true
+        }
+        mut_prev = mut_current
+        mut_current = object_datum_next_object(map, mut_current)
+    }
+    false
+}
+
+fn object_delete_recursive_inner(mut map: ObjectMap, id: u32,
+                                 delete_siblings: bool, mut budget: u32) -> u32 {
+    if id == LIVE_NONE || budget == 0 || object_datum_offset(map, id) == 0 {
+        return 0
+    }
+    let child = object_datum_first_child(map, id)
+    let sibling = object_datum_next_object(map, id)
+    let parent = object_datum_parent(map, id)
+    let mut_deleted: u32 = 0
+    if child != OD_NONE && child != id {
+        let next_budget = budget - 1
+        mut_deleted += object_delete_recursive_inner(mut map, child, true,
+            mut next_budget)
+        budget = budget - mut_deleted
+    }
+    if parent != OD_NONE {
+        let _ = object_datum_detach_child(mut map, id)
+    }
+    object_name_list_delete(mut map, id, OBJECTS_MAX_OBJECT_NAMES.to_i32())
+    object_datum_set_parent(mut map, id, OD_NONE)
+    object_datum_set_first_child(mut map, id, OD_NONE)
+    object_datum_set_next_object(mut map, id, OD_NONE)
+    if object_header_delete(mut map, id) { mut_deleted += 1 }
+    if delete_siblings && sibling != OD_NONE && sibling != id && budget > 0 {
+        let next_budget = budget - 1
+        mut_deleted += object_delete_recursive_inner(mut map, sibling, true,
+            mut next_budget)
+    }
+    mut_deleted
+}
+
+// objects.c: object_delete/object_delete_initial_recursive. Releases the
+// target, every attached child and, when requested, the sibling chain.
+pub fn object_delete(mut map: ObjectMap, id: u32) -> u32 {
+    let budget = OBJECTS_MAXIMUM_OBJECTS_PER_MAP + 1
+    object_delete_recursive_inner(mut map, id, false, mut budget)
+}
+
+pub fn object_delete_recursive(mut map: ObjectMap, id: u32,
+                               delete_siblings: bool) -> u32 {
+    let budget = OBJECTS_MAXIMUM_OBJECTS_PER_MAP + 1
+    object_delete_recursive_inner(mut map, id, delete_siblings, mut budget)
+}
+
+
+pub fn object_datum_translational_velocity(map: ObjectMap, id: u32)
+    -> chupa.simulation.SimPoint {
+    let at = object_datum_at(map, id)
+    if at == 0 { return chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 } }
+    chupa.simulation.SimPoint {
+        x: oc_read_f32(map.bytes, at + OD_TRANSLATIONAL_VELOCITY).to_f64(),
+        y: oc_read_f32(map.bytes, at + OD_TRANSLATIONAL_VELOCITY + 4).to_f64(),
+        z: oc_read_f32(map.bytes, at + OD_TRANSLATIONAL_VELOCITY + 8).to_f64(),
+    }
+}
+
+pub fn object_datum_set_translational_velocity(mut map: ObjectMap, id: u32,
+    velocity: chupa.simulation.SimPoint) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_f32(mut map.bytes, at + OD_TRANSLATIONAL_VELOCITY,
+        velocity.x.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_TRANSLATIONAL_VELOCITY + 4,
+        velocity.y.to_f32())
+    oc_put_f32(mut map.bytes, at + OD_TRANSLATIONAL_VELOCITY + 8,
+        velocity.z.to_f32())
+}
+
+pub fn object_datum_owner_team(map: ObjectMap, id: u32) -> i16 {
+    let at = object_datum_at(map, id)
+    if at == 0 { -1 } else {
+        oc_read_u16(map.bytes, at + OD_OWNER_TEAM).to_i32().to_i16()
+    }
+}
+
+pub fn object_datum_set_owner_team(mut map: ObjectMap, id: u32, team: i16) {
+    let at = object_datum_at(map, id)
+    if at == 0 { return }
+    oc_put_u16(mut map.bytes, at + OD_OWNER_TEAM, team.to_u16())
+}
+
 test "object creation fills datum fields and node blocks from placement" {
     let map = objects_initialize_sized(4, 8192)
     let def = ObjectDefinitionData {
@@ -456,5 +839,45 @@ test "object creation fills datum fields and node blocks from placement" {
     assert object_datum_body_vitality(map, id) == 12.0
     // A rejected definition or invalid type leaves no allocated header.
     assert object_create_from_placement(mut map, placement, object_definition_data_empty()) == LIVE_NONE
+    assert object_header_delete(mut map, id)
+}
+
+test "object datum death flags velocity and owner team update from the datum" {
+    let map = objects_initialize_sized(4, 8192)
+    let def = ObjectDefinitionData {
+        definition_index: 43, object_type: 0, object_flags: 0,
+        bounding_radius: 0.5, render_bounding_radius: 0.5,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 40.0,
+        max_shield_vitality: 10.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(43, 0, 0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let id = object_create_from_placement(mut map, placement, def)
+    assert id != LIVE_NONE
+    assert object_datum_max_body_vitality(map, id) == 40.0
+    assert object_datum_max_shield_vitality(map, id) == 10.0
+    assert object_datum_owner_team(map, id) == -1
+    assert !object_datum_dead(map, id)
+    object_datum_set_owner_team(mut map, id, 3)
+    assert object_datum_owner_team(map, id) == 3
+    assert !object_header_active(map, id)
+    object_header_set_active(mut map, id, true)
+    assert object_header_active(map, id)
+    object_header_set_active(mut map, id, false)
+    assert !object_header_active(map, id)
+    object_datum_set_body_vitality(mut map, id, 0.0)
+    object_datum_mark_dead(mut map, id)
+    assert object_datum_dead(map, id)
+    assert object_datum_damage_flags(map, id) == OBJECT_DATUM_DAMAGE_DEAD_BIT
+    object_datum_set_translational_velocity(mut map, id,
+        chupa.simulation.SimPoint { x: 0.25, y: -0.5, z: 0.0 })
+    let velocity = object_datum_translational_velocity(map, id)
+    assert velocity.x == 0.25 && velocity.y == -0.5 && velocity.z == 0.0
+    object_datum_set_damage_flags(mut map, id, 0)
+    assert !object_datum_dead(map, id)
     assert object_header_delete(mut map, id)
 }

@@ -219,15 +219,21 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
     let collision = game.collision.view_of()
     let gravity = game.config.walker.gravity
     let dead = !game.state.encounter.active && game.gear.max_health > 0.0 && game.gear.health <= 0.0
-    if dead { return projectile_tick(mut game.gear, collision, gravity) }
+    if dead {
+        let _ = campaign_tick_world(mut game.campaign_state, mut game.objects,
+            mut game.gear, game.state.player, false, collision)
+        let _ = progress_tick(mut game.progress, game.campaign_state,
+            game.objects, game.state.player.walker.center)
+        return projectile_tick(mut game.gear, collision, gravity)
+    }
     let previous = game.state.player.walker.center
     if game.vehicles.in_vehicle >= 0 {
         let mut_driver = game.state.player
         if !vehicle_weapons_tick(mut game.objects, mut game.vehicles,
             mut game.gear, mut mut_driver, input, collision) { return false }
         game.state.player = mut_driver
-        let _ = campaign_tick(mut game.campaign_state, mut game.objects,
-            mut game.gear, mut_driver.walker.center, false)
+        let _ = campaign_tick_world(mut game.campaign_state, mut game.objects,
+            mut game.gear, mut_driver, false, collision)
         let _ = progress_tick(mut game.progress, game.campaign_state, game.objects, mut_driver.walker.center)
         return true
     }
@@ -242,8 +248,8 @@ pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
         if game.gear.health > 0.0 && !rifle_tick(mut game.gear, result.state.player, collision,
             input, mut effects) { return false }
         if !projectile_tick(mut game.gear, collision, gravity) { return false }
-        let _ = campaign_tick(mut game.campaign_state, mut game.objects,
-            mut game.gear, result.state.player.walker.center, effects.shot)
+        let _ = campaign_tick_world(mut game.campaign_state, mut game.objects,
+            mut game.gear, result.state.player, effects.shot, collision)
         let mut_campaign_player = result.state.player
         if !vehicle_weapons_tick(mut game.objects, mut game.vehicles,
             mut game.gear, mut mut_campaign_player, input, collision) {

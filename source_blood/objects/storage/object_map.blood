@@ -89,6 +89,32 @@ pub fn object_header_new(mut map: ObjectMap, requested: u32, size: i16) -> u32 {
     live_new(mut map.live, mut map.rows, mut map.bytes, mut map.slots, requested, size)
 }
 
+// _object_header_active_bit in object_header.h / objects.c: live rows carry
+// the header flags at byte 2, while the object datum starts at the datum
+// offset. Activation/deactivation keeps dormant and active objects distinct.
+pub const OBJECT_HEADER_ACTIVE_BIT: u8 = 1 << 0
+
+pub fn object_header_active(map: ObjectMap, id: u32) -> bool {
+    if !map.valid || id == LIVE_NONE ||
+        chupa.entities.datum_get(map.rows, map.live.headers, id) < 0 {
+        return false
+    }
+    (live_row(map.rows, id & 0xffff).flags & OBJECT_HEADER_ACTIVE_BIT) != 0
+}
+
+pub fn object_header_set_active(mut map: ObjectMap, id: u32, active: bool) {
+    if !map.valid || id == LIVE_NONE ||
+        chupa.entities.datum_get(map.rows, map.live.headers, id) < 0 {
+        return
+    }
+    let at = (id & 0xffff).to_u64() * LIVE_ROW_BYTES + 2
+    if active {
+        map.rows[at] = map.rows[at] | OBJECT_HEADER_ACTIVE_BIT
+    } else {
+        map.rows[at] = map.rows[at] & (255u8 ^ OBJECT_HEADER_ACTIVE_BIT)
+    }
+}
+
 // objects.c: object_header_block_allocate. The caller owns the offsets into
 // the fixed datum that hold the block reference; model storage follows
 // object_new_internal's node count and cannot-interpolate mask.

@@ -703,3 +703,408 @@ test "biped physics support helpers and sight positions" {
         cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0), 0.0)
     assert std.f32.abs(left.j + 1.0) < 0.001 && std.f32.abs(up.k - 1.0) < 0.001
 }
+
+
+// ---------------------------------------------------------------------------
+// Biped lifecycle/physics runtime. Source biped_update/landing/limp-body
+// host hooks are narrow inputs here; the state transitions mirror the C
+// policy functions above and can be driven by gameplay or tests.
+
+pub const BIPED_STATE_AIRBORNE: i16 = 4
+pub const BIPED_STATE_LIMP_BODY: i16 = 5
+pub const BIPED_STATE_DEAD: i16 = 6
+
+@repr(C) @derive(Copy)
+pub struct BipedSurface {
+    height: f32,
+    normal: CameraVector3,
+    surface_index: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BipedRuntime {
+    object_id: u32,
+    definition_index: i32,
+    definition_flags: u32,
+    state: i16,
+    landing: i16,
+    recovery_counter: i16,
+    recovery_time: i16,
+    airborne_ticks: i16,
+    slipping_ticks: i16,
+    support_surface_index: i32,
+    pathfinding_surface_index: i32,
+    limp_body_active: bool,
+    limp_relaxation_iterations: i32,
+    at_rest: bool,
+    dead: bool,
+    collision_radius: f32,
+    collision_height_standing: f32,
+    collision_height_crouching: f32,
+    crouch: f32,
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+    forward: CameraVector3,
+    up: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct BipedUpdateInput {
+    grounded: bool,
+    surface_index: i32,
+    landing_velocity: f32,
+    minimum_soft_landing_velocity: f32,
+    minimum_hard_landing_velocity: f32,
+    maximum_soft_landing_time: f32,
+    maximum_hard_landing_time: f32,
+    maximum_hard_landing_velocity: f32,
+    maximum_falling_velocity: f32,
+    minimum_damage_velocity: f32,
+    maximum_damage_velocity: f32,
+    jump_pressed: bool,
+    jump_velocity: f32,
+    acceleration: CameraVector3,
+    angular_velocity_scale: f32,
+    global_up: CameraVector3,
+    unit_no_falling_damage: bool,
+    limp_body_allowed: bool,
+    debug_disabled_limp: bool,
+    max_relaxation_iterations: i32,
+}
+
+@repr(C) @derive(Copy)
+pub struct BipedUpdateResult {
+    runtime: BipedRuntime,
+    landing_started: bool,
+    landing_type: i16,
+    jump_applied: bool,
+    limp_started: bool,
+    limp_stopped: bool,
+    falling_damage_applies: bool,
+    falling_damage_scale: f32,
+    maximum_falling_distance: bool,
+    slipping_footstep: bool,
+}
+
+pub fn biped_update_input_new() -> BipedUpdateInput {
+    BipedUpdateInput {
+        grounded: true, surface_index: -1, landing_velocity: 0.0,
+        minimum_soft_landing_velocity: 0.0,
+        minimum_hard_landing_velocity: 0.0,
+        maximum_soft_landing_time: 0.0,
+        maximum_hard_landing_time: 0.0,
+        maximum_hard_landing_velocity: 0.0,
+        maximum_falling_velocity: 0.0,
+        minimum_damage_velocity: 0.0, maximum_damage_velocity: 0.0,
+        jump_pressed: false, jump_velocity: 0.0,
+        acceleration: cam_zero_vector(), angular_velocity_scale: 0.0,
+        global_up: cam_vector3(0.0, 0.0, 1.0),
+        unit_no_falling_damage: false, limp_body_allowed: false,
+        debug_disabled_limp: false, max_relaxation_iterations: 0,
+    }
+}
+
+pub fn biped_runtime_new(object_id: u32, definition_index: i32,
+                         definition_flags: u32, collision_radius: f32,
+                         collision_height_standing: f32,
+                         collision_height_crouching: f32,
+                         position: CameraPoint3) -> BipedRuntime {
+    BipedRuntime {
+        object_id: object_id, definition_index: definition_index,
+        definition_flags: definition_flags, state: BIPED_STATE_IDLE,
+        landing: -1, recovery_counter: 0, recovery_time: 0,
+        airborne_ticks: 0, slipping_ticks: 0,
+        support_surface_index: -1, pathfinding_surface_index: -1,
+        limp_body_active: false, limp_relaxation_iterations: 0,
+        at_rest: true, dead: false,
+        collision_radius: collision_radius,
+        collision_height_standing: collision_height_standing,
+        collision_height_crouching: collision_height_crouching,
+        crouch: 0.0, position: position,
+        velocity: cam_zero_vector(), angular_velocity: cam_zero_vector(),
+        forward: cam_vector3(1.0, 0.0, 0.0),
+        up: cam_vector3(0.0, 0.0, 1.0),
+    }
+}
+
+pub fn biped_runtime_pill(biped: BipedRuntime, origin: CameraPoint3,
+                          player_or_movie_star: bool) -> BipedPhysicsPill {
+    biped_physics_pill(origin, biped.definition_flags,
+        biped.collision_radius, biped.collision_height_standing,
+        biped.collision_height_crouching, biped.crouch,
+        player_or_movie_star)
+}
+
+pub fn biped_runtime_autoaim_pill(biped: BipedRuntime, use_nodes: bool,
+                                  pelvis: CameraPoint3, head: CameraPoint3,
+                                  global_up: CameraVector3, width: f32)
+    -> BipedAutoaimPill {
+    let physical = biped_runtime_pill(biped, biped.position, true)
+    biped_autoaim_pill(use_nodes,
+        (biped.definition_flags & BIPEDS_FLAG_SPHERICAL) != 0,
+        pelvis, head, physical, global_up, width)
+}
+
+// biped_find_ground_surface: pick the closest supplied horizontal surface
+// below origin along down, within max_distance. Returns its surface index.
+pub fn biped_find_ground_surface(origin: CameraPoint3, down: CameraVector3,
+                                 max_distance: f32,
+                                 surfaces: [BipedSurface]) -> i32 {
+    let (normalized, magnitude) = cam_vec_normalize(down)
+    if magnitude <= 0.0001 || max_distance < 0.0 { return -1 }
+    let best_distance = max_distance + 1.0
+    let best_index: i32 = -1
+    let i: u64 = 0
+    while i < surfaces.len() {
+        let surface = surfaces[i]
+        // For a downward vertical query, compare height; otherwise project
+        // the point onto the surface plane along the given downward axis.
+        let distance = if std.f32.abs(normalized.k) > 0.0001 {
+            (surface.height - origin.z) / normalized.k
+        } else { -1.0 }
+        if distance >= 0.0 && distance <= max_distance &&
+            distance < best_distance {
+            best_distance = distance
+            best_index = surface.surface_index
+        }
+        i += 1
+    }
+    best_index
+}
+
+pub fn biped_start_landing_runtime(biped: BipedRuntime,
+                                   landing_velocity: f32,
+                                   minimum_soft: f32,
+                                   minimum_hard: f32,
+                                   maximum_soft_time: f32,
+                                   maximum_hard_time: f32,
+                                   maximum_hard_velocity: f32)
+    -> (BipedRuntime, BipedLandingStart) {
+    let start = biped_start_landing(landing_velocity, minimum_soft,
+        minimum_hard, maximum_soft_time, maximum_hard_time,
+        maximum_hard_velocity)
+    let mut_biped = biped
+    if start.active {
+        mut_biped.landing = start.landing_type
+        mut_biped.recovery_counter = 0
+        mut_biped.recovery_time = start.recovery_time
+        mut_biped.state = if start.landing_type == 1 { BIPED_STATE_LAND_HARD }
+            else { BIPED_STATE_LAND_SOFT }
+        mut_biped.at_rest = true
+    }
+    (mut_biped, start)
+}
+
+pub fn biped_update_runtime(biped: BipedRuntime, input: BipedUpdateInput)
+    -> BipedUpdateResult {
+    let result = BipedUpdateResult {
+        runtime: biped, landing_started: false, landing_type: -1,
+        jump_applied: false, limp_started: false, limp_stopped: false,
+        falling_damage_applies: false, falling_damage_scale: 0.0,
+        maximum_falling_distance: false, slipping_footstep: false,
+    }
+    let mut_rt = biped
+    if mut_rt.dead {
+        mut_rt.state = BIPED_STATE_DEAD
+        mut_rt.at_rest = true
+        result.runtime = mut_rt
+        return result
+    }
+    let was_airborne = mut_rt.airborne_ticks > 0 ||
+        !mut_rt.at_rest && input.grounded == false
+    if input.grounded {
+        mut_rt.airborne_ticks = 0
+        mut_rt.support_surface_index = input.surface_index
+        if input.surface_index >= 0 {
+            mut_rt.pathfinding_surface_index = input.surface_index
+        }
+        if mut_rt.landing == -1 && input.landing_velocity != 0.0 {
+            let (updated, start) = biped_start_landing_runtime(mut_rt,
+                input.landing_velocity,
+                input.minimum_soft_landing_velocity,
+                input.minimum_hard_landing_velocity,
+                input.maximum_soft_landing_time,
+                input.maximum_hard_landing_time,
+                input.maximum_hard_landing_velocity)
+            mut_rt = updated
+            if start.active {
+                result.landing_started = true
+                result.landing_type = start.landing_type
+            }
+        }
+        // Falling damage decision uses the incoming collision speed and
+        // absolves falling units through the shared biped policy.
+        let immune = biped_immune_to_falling_damage(
+            input.unit_no_falling_damage, mut_rt.definition_flags)
+        let decision = biped_falling_damage_decision(
+            input.landing_velocity, -input.landing_velocity,
+            input.minimum_damage_velocity, input.maximum_damage_velocity,
+            input.maximum_falling_velocity,
+            (mut_rt.definition_flags & BIPEDS_FLAG_FLYING) != 0,
+            immune, false, false)
+        result.falling_damage_applies = decision.applies
+        result.falling_damage_scale = decision.scale
+        result.maximum_falling_distance = decision.maximum_distance
+        if mut_rt.landing != -1 {
+            let step = biped_landing_update_step(mut_rt.recovery_counter,
+                mut_rt.recovery_time, mut_rt.landing)
+            mut_rt.recovery_counter = step.0
+            mut_rt.landing = step.1
+            mut_rt.state = if step.1 == 1 { BIPED_STATE_LAND_HARD }
+                else if step.1 == 0 { BIPED_STATE_LAND_SOFT }
+                else if mut_rt.velocity.i != 0.0 ||
+                    mut_rt.velocity.j != 0.0 { BIPED_STATE_MOVING }
+                else { BIPED_STATE_IDLE }
+        } else if mut_rt.velocity.i != 0.0 || mut_rt.velocity.j != 0.0 {
+            mut_rt.state = BIPED_STATE_MOVING
+        } else {
+            mut_rt.state = BIPED_STATE_IDLE
+        }
+        mut_rt.at_rest = true
+        if input.jump_pressed &&
+            biped_can_jump(false, mut_rt.landing) {
+            mut_rt.velocity = biped_jump_velocity(mut_rt.velocity,
+                input.global_up, input.jump_velocity)
+            mut_rt.airborne_ticks = 1
+            mut_rt.at_rest = false
+            mut_rt.landing = -1
+            mut_rt.state = BIPED_STATE_AIRBORNE
+            result.jump_applied = true
+        }
+        // Limp body starts only at rest and clears once the biped moves or
+        // lands; existing algorithm keeps the relaxed configuration.
+        let limp = biped_start_limp_body_physics(
+            input.limp_body_allowed, input.debug_disabled_limp,
+            mut_rt.at_rest, mut_rt.airborne_ticks > 0,
+            mut_rt.limp_body_active, input.max_relaxation_iterations)
+        if limp.start {
+            mut_rt.limp_body_active = true
+            mut_rt.limp_relaxation_iterations = limp.relaxation_iterations
+            mut_rt.state = BIPED_STATE_LIMP_BODY
+            result.limp_started = true
+        }
+        if was_airborne && mut_rt.limp_body_active {
+            mut_rt.limp_body_active = false
+            mut_rt.limp_relaxation_iterations = 0
+            result.limp_stopped = true
+        }
+    } else {
+        mut_rt.airborne_ticks += 1
+        mut_rt.at_rest = false
+        mut_rt.support_surface_index = -1
+        mut_rt.state = BIPED_STATE_AIRBORNE
+        mut_rt.landing = -1
+        if mut_rt.limp_body_active {
+            mut_rt.limp_body_active = false
+            mut_rt.limp_relaxation_iterations = 0
+            result.limp_stopped = true
+        }
+    }
+    if (input.acceleration.i != 0.0 || input.acceleration.j != 0.0 ||
+        input.acceleration.k != 0.0) {
+        let accelerate = BipedAccelerateState {
+            velocity: mut_rt.velocity,
+            angular_velocity: mut_rt.angular_velocity,
+            forward: mut_rt.forward,
+            at_rest: mut_rt.at_rest,
+            airborne: mut_rt.airborne_ticks > 0,
+            slipping: false, snapped_facing: false,
+        }
+        let updated = biped_accelerate(mut accelerate, input.acceleration,
+            false, false, input.angular_velocity_scale, input.global_up)
+        mut_rt.velocity = updated.velocity
+        mut_rt.angular_velocity = updated.angular_velocity
+        mut_rt.forward = updated.forward
+        if !input.grounded {
+            mut_rt.airborne_ticks = 1
+            mut_rt.state = BIPED_STATE_AIRBORNE
+        }
+    }
+    let speed_squared = cam_vec_magnitude_squared(mut_rt.velocity)
+    let slip = biped_slipping_step(mut_rt.slipping_ticks, speed_squared)
+    mut_rt.slipping_ticks = slip.0
+    result.slipping_footstep = slip.1
+    if cam_vec_magnitude_squared(mut_rt.velocity) == 0.0 &&
+        mut_rt.airborne_ticks == 0 && input.grounded &&
+        mut_rt.landing == -1 && !mut_rt.limp_body_active {
+        mut_rt.state = BIPED_STATE_IDLE
+    }
+    result.runtime = mut_rt
+    result
+}
+
+pub fn biped_runtime_kill(biped: BipedRuntime) -> BipedRuntime {
+    let mut_biped = biped
+    mut_biped.dead = true
+    mut_biped.state = BIPED_STATE_DEAD
+    mut_biped.landing = -1
+    mut_biped.airborne_ticks = 0
+    mut_biped.at_rest = true
+    mut_biped.limp_body_active = false
+    mut_biped.limp_relaxation_iterations = 0
+    mut_biped
+}
+
+test "biped runtime ground query landing jump and limp body" {
+    let origin = cam_point3(0.0, 0.0, 2.0)
+    let surfaces: [BipedSurface; 2] = [
+        BipedSurface { height: 0.0, normal: cam_vector3(0.0, 0.0, 1.0),
+            surface_index: 0 },
+        BipedSurface { height: 1.5, normal: cam_vector3(0.0, 0.0, 1.0),
+            surface_index: 1 },
+    ]
+    assert biped_find_ground_surface(origin, cam_vector3(0.0, 0.0, -1.0),
+        3.0, surfaces) == 1
+    assert biped_find_ground_surface(cam_point3(0.0, 0.0, -1.0),
+        cam_vector3(0.0, 0.0, -1.0), 3.0, surfaces) == -1
+    let biped = biped_runtime_new(1, 2, 0, 0.25, 1.0, 0.5,
+        cam_point3(0.0, 0.0, 0.0))
+    assert biped.state == BIPED_STATE_IDLE && !biped.dead
+    let pill = biped_runtime_pill(biped, cam_point3(0.0, 0.0, 0.0), true)
+    assert std.f32.abs(pill.width - 0.25) < 0.001
+    let input = biped_update_input_new()
+    input.grounded = false
+    let air = biped_update_runtime(biped, input)
+    assert air.runtime.state == BIPED_STATE_AIRBORNE
+    assert air.runtime.airborne_ticks == 1 && !air.runtime.at_rest
+    let landing = biped_update_input_new()
+    landing.landing_velocity = 5.0
+    landing.minimum_soft_landing_velocity = 1.0
+    landing.minimum_hard_landing_velocity = 4.0
+    landing.maximum_soft_landing_time = 0.5
+    landing.maximum_hard_landing_time = 1.0
+    landing.maximum_hard_landing_velocity = 10.0
+    landing.minimum_damage_velocity = 3.0
+    landing.maximum_damage_velocity = 8.0
+    landing.maximum_falling_velocity = 9.0
+    landing.surface_index = 7
+    let landed = biped_update_runtime(air.runtime, landing)
+    assert landed.landing_started && landed.landing_type == 1
+    assert landed.runtime.support_surface_index == 7
+    assert landed.runtime.pathfinding_surface_index == 7
+    assert landed.falling_damage_applies
+    let jumper = biped_runtime_new(1, 2, 0, 0.25, 1.0, 0.5,
+        cam_point3(0.0, 0.0, 0.0))
+    let jump_input = biped_update_input_new()
+    jump_input.jump_pressed = true
+    jump_input.jump_velocity = 3.0
+    let jumped = biped_update_runtime(jumper, jump_input)
+    assert jumped.jump_applied && jumped.runtime.state == BIPED_STATE_AIRBORNE
+    assert jumped.runtime.velocity.k == 3.0
+    // Limp body starts at rest when allowed and stops when airborne.
+    let limp_input = biped_update_input_new()
+    limp_input.limp_body_allowed = true
+    limp_input.max_relaxation_iterations = 4
+    let resting = biped_runtime_new(1, 2, 0, 0.25, 1.0, 0.5,
+        cam_point3(0.0, 0.0, 0.0))
+    let limp = biped_update_runtime(resting, limp_input)
+    assert limp.limp_started && limp.runtime.limp_body_active
+    assert limp.runtime.state == BIPED_STATE_LIMP_BODY
+    limp_input.grounded = false
+    let stopped = biped_update_runtime(limp.runtime, limp_input)
+    assert stopped.limp_stopped && !stopped.runtime.limp_body_active
+    let killed = biped_runtime_kill(limp.runtime)
+    assert killed.dead && killed.state == BIPED_STATE_DEAD
+    assert !biped_update_runtime(killed, limp_input).limp_started
+}

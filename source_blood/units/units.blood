@@ -1586,3 +1586,249 @@ test "unit seats, projectile ray and spawn policy" {
     assert !unit_scripting_vehicle_test_seat(false, true, true, true)
     assert unit_seat_filled_policy(true)
 }
+
+
+// ---------------------------------------------------------------------------
+// Unit lifecycle runtime. The C unit_datum owns a u16 object datum header,
+// vitality, weapon/grenade inventory, seat/parent linkage, animation state
+// and control/actor indices. This runtime is the portable Blood counterpart
+// used by bipeds, vehicles and gameplay adapters.
+
+@repr(C) @derive(Copy)
+pub struct UnitRuntime {
+    object_id: u32,
+    definition_index: i32,
+    object_type: i16,
+    flags: u32,
+    state: i32,
+    animation_state_index: i16,
+    animation_state_frame: i16,
+    animation_interpolation_frame: i16,
+    animation_interpolation_count: i16,
+    current_weapon_index: i16,
+    weapons: [UnitWeaponSlot; 4],
+    weapon_count: i16,
+    grenades: UnitGrenadeInventory,
+    parent_object_index: u32,
+    parent_seat_index: i16,
+    driver_object_index: u32,
+    gunner_object_index: u32,
+    player_index: i32,
+    actor_index: i32,
+    swarm_actor_index: i32,
+    control_ticks: i32,
+    vitality: UnitRuntimeVitality,
+    desired_facing: CameraVector3,
+}
+
+pub fn unit_weapon_slot_empty() -> UnitWeaponSlot {
+    UnitWeaponSlot {
+        weapon_present: false, definition_index: -1,
+        must_be_readied: false, age: 0.0,
+        doesnt_count_toward_maximum: false, flags: 0,
+    }
+}
+
+pub fn unit_runtime_new(object_id: u32, definition_index: i32,
+                        object_type: i16, maximum_body: f32,
+                        maximum_shield: f32) -> UnitRuntime {
+    UnitRuntime {
+        object_id: object_id, definition_index: definition_index,
+        object_type: object_type, flags: 0, state: UNITS_STATE_IDLE,
+        animation_state_index: -1, animation_state_frame: 0,
+        animation_interpolation_frame: 0, animation_interpolation_count: 0,
+        current_weapon_index: -1,
+        weapons: [unit_weapon_slot_empty(); 4],
+        weapon_count: 0,
+        grenades: UnitGrenadeInventory {
+            counts: [0, 0], current_index: 0,
+        },
+        parent_object_index: 0xffffffff, parent_seat_index: -1,
+        driver_object_index: 0xffffffff, gunner_object_index: 0xffffffff,
+        player_index: -1, actor_index: -1, swarm_actor_index: -1,
+        control_ticks: 0,
+        vitality: unit_runtime_vitality_new(maximum_body, maximum_shield),
+        desired_facing: cam_vector3(1.0, 0.0, 0.0),
+    }
+}
+
+pub fn unit_runtime_state_valid(unit: UnitRuntime) -> bool {
+    unit.state >= UNITS_STATE_IDLE &&
+        unit.state < UNITS_STATE_COUNT &&
+        unit.weapon_count >= 0 && unit.weapon_count <= 4 &&
+        unit_runtime_vitality_valid(unit.vitality)
+}
+
+pub fn unit_runtime_animation_index(unit: UnitRuntime) -> i16 {
+    unit.animation_state_index
+}
+
+pub fn unit_runtime_add_weapon(mut unit: UnitRuntime, definition_index: i32,
+                               must_be_readied: bool) -> i16 {
+    let i: u64 = 0
+    while i < 4 {
+        if !unit.weapons[i].weapon_present {
+            unit.weapons[i] = UnitWeaponSlot {
+                weapon_present: true, definition_index: definition_index,
+                must_be_readied: must_be_readied, age: 0.0,
+                doesnt_count_toward_maximum: false, flags: 0,
+            }
+            unit.weapon_count += 1
+            if unit.current_weapon_index == -1 {
+                unit.current_weapon_index = i.to_i16()
+            }
+            return i.to_i16()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn unit_runtime_remove_weapon(mut unit: UnitRuntime, slot: i16) -> bool {
+    if slot < 0 || slot >= 4 || !unit.weapons[slot.to_u64()].weapon_present {
+        return false
+    }
+    unit.weapons[slot.to_u64()] = unit_weapon_slot_empty()
+    if unit.weapon_count > 0 { unit.weapon_count -= 1 }
+    if unit.current_weapon_index == slot {
+        unit.current_weapon_index = -1
+        let i: u64 = 0
+        while i < 4 {
+            if unit.weapons[i].weapon_present {
+                unit.current_weapon_index = i.to_i16()
+                break
+            }
+            i += 1
+        }
+    }
+    true
+}
+
+pub fn unit_runtime_select_weapon(mut unit: UnitRuntime, slot: i16) -> bool {
+    if slot < 0 || slot >= 4 || !unit.weapons[slot.to_u64()].weapon_present {
+        return false
+    }
+    unit.current_weapon_index = slot
+    true
+}
+
+pub fn unit_runtime_enter_seat(mut unit: UnitRuntime, parent_object: u32,
+                               seat_index: i16) -> bool {
+    if parent_object == 0xffffffff || seat_index < 0 ||
+        unit.parent_object_index != 0xffffffff { return false }
+    unit.parent_object_index = parent_object
+    unit.parent_seat_index = seat_index
+    unit.vitality.dead = false
+    true
+}
+
+pub fn unit_runtime_exit_seat(mut unit: UnitRuntime) -> (u32, i16, bool) {
+    if unit.parent_object_index == 0xffffffff {
+        return (0xffffffff, -1, false)
+    }
+    let parent = unit.parent_object_index
+    let seat = unit.parent_seat_index
+    unit.parent_object_index = 0xffffffff
+    unit.parent_seat_index = -1
+    (parent, seat, true)
+}
+
+pub fn unit_runtime_set_state(mut unit: UnitRuntime, state: i32) -> bool {
+    if state < UNITS_STATE_IDLE || state >= UNITS_STATE_COUNT { return false }
+    unit.state = state
+    true
+}
+
+pub fn unit_state_apply_damage(mut unit: UnitRuntime, damage: f32)
+    -> UnitRuntimeDamage {
+    let result = unit_runtime_apply_damage(mut unit.vitality, damage)
+    if result.killed {
+        unit.state = UNITS_STATE_DYING
+    }
+    result
+}
+
+pub fn unit_state_apply_stun(mut unit: UnitRuntime, stun_increment: f32,
+                               maximum_stun: f32, stun_ticks: i32)
+    -> UnitRuntime {
+    unit.vitality = unit_runtime_apply_stun(mut unit.vitality,
+        stun_increment, maximum_stun, stun_ticks)
+    unit
+}
+
+pub fn unit_runtime_kill(mut unit: UnitRuntime) -> UnitRuntime {
+    unit.vitality.body_vitality = 0.0
+    unit.vitality.shield_vitality = 0.0
+    unit.vitality.dead = true
+    unit.state = UNITS_STATE_DYING
+    unit
+}
+
+pub fn unit_state_tick(mut unit: UnitRuntime) -> UnitRuntime {
+    unit.vitality = unit_runtime_tick(mut unit.vitality)
+    if unit.animation_interpolation_count > 0 &&
+        unit.animation_interpolation_frame <
+            unit.animation_interpolation_count &&
+        !unit.vitality.dead {
+        unit.animation_interpolation_frame += 1
+    }
+    if unit.vitality.dead && unit.state != UNITS_STATE_DYING &&
+        unit.state != UNITS_STATE_DYING_AIRBORNE {
+        unit.state = UNITS_STATE_DYING
+    }
+    unit
+}
+
+pub fn unit_runtime_set_facing(mut unit: UnitRuntime,
+                               facing: CameraVector3) -> bool {
+    let (normalized, magnitude) = cam_vec_normalize(facing)
+    if magnitude <= 0.0001 { return false }
+    unit.desired_facing = normalized
+    true
+}
+
+pub fn unit_runtime_can_enter_vehicle(unit: UnitRuntime,
+                                      vehicle_type: i16) -> bool {
+    let _ = vehicle_type
+    !unit.vitality.dead &&
+        unit.parent_object_index == 0xffffffff &&
+        (unit.flags & UNIT_FLAG_NOT_ENTERABLE_BY_PLAYER) == 0
+}
+
+test "unit runtime lifecycle weapons seats and damage" {
+    let unit = unit_runtime_new(0xe26f0001, 42, 0, 75.0, 75.0)
+    assert unit_runtime_state_valid(unit)
+    assert unit.object_id == 0xe26f0001 && unit.player_index == -1
+    assert unit.weapon_count == 0 && unit.current_weapon_index == -1
+    assert unit.parent_object_index == 0xffffffff
+    assert unit.weapons[0].definition_index == -1
+    assert unit_runtime_add_weapon(mut unit, 10, true) == 0
+    assert unit_runtime_add_weapon(mut unit, 11, false) == 1
+    assert unit.weapon_count == 2 && unit.current_weapon_index == 0
+    assert unit_runtime_select_weapon(mut unit, 1)
+    assert unit.current_weapon_index == 1
+    assert unit_runtime_remove_weapon(mut unit, 1)
+    assert unit.current_weapon_index == 0
+    assert !unit_runtime_remove_weapon(mut unit, 1)
+    assert unit_runtime_enter_seat(mut unit, 5, 2)
+    assert unit.parent_object_index == 5 && unit.parent_seat_index == 2
+    assert !unit_runtime_enter_seat(mut unit, 6, 0)
+    assert unit_runtime_exit_seat(mut unit) == (5, 2, true)
+    assert unit.parent_object_index == 0xffffffff
+    assert unit_runtime_set_state(mut unit, UNITS_STATE_MOVE_FRONT)
+    assert unit.state == UNITS_STATE_MOVE_FRONT
+    assert !unit_runtime_set_state(mut unit, UNITS_STATE_COUNT)
+    let damaged = unit_state_apply_damage(mut unit, 80.0)
+    assert damaged.applied && damaged.state.shield_vitality == 0.0
+    assert damaged.state.body_vitality == 70.0
+    let killed = unit_state_apply_damage(mut unit, 500.0)
+    assert killed.killed && unit.vitality.dead
+    assert unit.state == UNITS_STATE_DYING
+    assert !unit_runtime_can_enter_vehicle(unit, 1)
+    let ticked = unit_state_tick(mut unit)
+    assert ticked.state == UNITS_STATE_DYING
+    let facing = unit
+    assert unit_runtime_set_facing(mut facing, cam_vector3(2.0, 0.0, 0.0))
+    assert facing.desired_facing.i == 1.0
+    assert !unit_runtime_set_facing(mut facing, cam_zero_vector())
+}

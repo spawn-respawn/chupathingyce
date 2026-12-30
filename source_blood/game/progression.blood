@@ -70,24 +70,41 @@ pub fn progress_tick(mut p: CampaignProgress, state: CampaignState,
                      objects: chupa.halo.ObjectMap,
                      center: chupa.simulation.SimPoint) -> bool {
     p.kills = state.kills
-    let mut_alive: u32 = 0
-    let mut_active: u32 = 0
+    let mut_alive_hostiles: u32 = 0
+    let mut_has_hostile = false
     let i: u64 = 0
     while i < state.actors.len() {
-        if state.actors[i].object_id == 0xffffffff ||
-            chupa.halo.object_datum_body_vitality(objects,
-                state.actors[i].object_id) > 0.0 { mut_alive += 1 }
+        let actor = state.actors[i]
+        if actor.hostile {
+            mut_has_hostile = true
+            let runtime_dead = i < state.actor_runtime.len() &&
+                state.actor_runtime[i].dead
+            let alive = if actor.object_id == 0xffffffff {
+                !runtime_dead
+            } else {
+                chupa.halo.object_datum_body_vitality(objects,
+                    actor.object_id) > 0.0 &&
+                    !chupa.halo.object_datum_dead(objects, actor.object_id)
+            }
+            if alive { mut_alive_hostiles += 1 }
+        }
         i += 1
     }
+    let mut_visited: u32 = 0
     let e: u64 = 0
     while e < state.encounters.len() {
-        if state.encounters[e].active { mut_active += 1 }
+        let visited = if e < state.encounter_runtime.len() {
+            state.encounter_runtime[e].visited
+        } else { false }
+        if state.encounters[e].active || visited { mut_visited += 1 }
         e += 1
     }
-    p.alive_hostiles = mut_alive
-    if mut_active > p.visited_encounters { p.visited_encounters = mut_active }
+    p.alive_hostiles = mut_alive_hostiles
+    if mut_visited > p.visited_encounters {
+        p.visited_encounters = mut_visited
+    }
     let _ = center
-    if state.actors.len() != 0 && mut_alive == 0 && state.kills > 0 {
+    if mut_has_hostile && mut_alive_hostiles == 0 && state.kills > 0 {
         p.succeeded = true
         p.completed_mask |= 1u32 << p.level
         if p.level + 1 < CAMPAIGN_LEVEL_COUNT &&
@@ -112,4 +129,66 @@ test "campaign progression marks completion and unlocks next level" {
         chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
     p.succeeded = true
     assert progress_next_level(p) == 4
+}
+
+test "campaign progression tracks only hostile dead and visited encounters" {
+    let map = chupa.halo.objects_initialize_sized(8, 4096)
+    let dead_def = chupa.halo.ObjectDefinitionData {
+        definition_index: 230, object_type: 0, object_flags: 0,
+        bounding_radius: 0.5, render_bounding_radius: 0.5,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 40.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let hostile_id = chupa.halo.object_create_from_placement(mut map,
+        chupa.halo.object_placement_data_scenario(230, 0, 0,
+            0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0), dead_def)
+    let friendly_id = chupa.halo.object_create_from_placement(mut map,
+        chupa.halo.object_placement_data_scenario(231, 0, 0,
+            2.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0), dead_def)
+    chupa.halo.object_datum_set_body_vitality(mut map, hostile_id, 0.0)
+    chupa.halo.object_datum_mark_dead(mut map, hostile_id)
+    let state = empty_campaign()
+    state.actors.push(AiActor {
+        initial: chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        facing: 0.0, squad: 0, encounter: 0, initial_state: 0,
+        definition: dead_def, hostile: true, alerted: true,
+        cooldown: 0, shots: 0, object_id: hostile_id,
+    })
+    state.actors.push(AiActor {
+        initial: chupa.simulation.SimPoint { x: 2.0, y: 0.0, z: 0.0 },
+        facing: 0.0, squad: 0, encounter: 0, initial_state: 0,
+        definition: dead_def, hostile: false, alerted: false,
+        cooldown: 0, shots: 0, object_id: friendly_id,
+    })
+    state.encounters.push(AiEncounter {
+        squads: 1, actors: 2, active: true, radius: 32.0, team: 1,
+    })
+    state.kills = 1
+    let p = start_progress(2)
+    assert progress_tick(mut p, state, map,
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
+    assert p.alive_hostiles == 0 && p.kills == 1
+    assert p.visited_encounters == 1
+    assert p.succeeded && progress_next_level(p) == 3
+    assert (p.completed_mask & (1u32 << 2)) != 0
+    assert (p.unlocked & (1u32 << 3)) != 0
+
+    // An unspawned hostile descriptor still counts as alive until it is spawned
+    // and killed.
+    let pending = empty_campaign()
+    pending.actors.push(AiActor {
+        initial: chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 },
+        facing: 0.0, squad: 0, encounter: 0, initial_state: 0,
+        definition: dead_def, hostile: true, alerted: false,
+        cooldown: 0, shots: 0, object_id: 0xffffffff,
+    })
+    pending.kills = 3
+    let p2 = start_progress(2)
+    assert !progress_tick(mut p2, pending, map,
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 0.0 })
+    assert p2.alive_hostiles == 1
 }

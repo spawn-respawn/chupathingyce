@@ -937,3 +937,1093 @@ test "damage owner validation, flags and shield update" {
     assert damage_area_falloff(1.0, 10.0, 2.0, 8.0) == (true, 1.0)
     assert damage_area_falloff(9.0, 10.0, 2.0, 8.0) == (true, 0.0)
 }
+
+
+// ---------------------------------------------------------------------------
+// Object damage runtime: object_damage_shield/body/aftermath, object_deplete_*,
+// object_destroy, area_of_effect_cause_damage_to_object, network state and
+// replay entry points from source/objects/damage.c. Effects are returned as
+// typed requests; storage and the caller's world own actual effect spawning.
+
+// damage_data flags (damage.h).
+pub const DAMAGE_FLAG_AREA_OF_EFFECT: u32 = 1 << 0
+pub const DAMAGE_FLAG_CREATE_LOCALIZED_EFFECT: u32 = 1 << 1
+pub const DAMAGE_FLAG_KILL_INSTANTLY: u32 = 1 << 2
+pub const DAMAGE_FLAG_FROM_WEAPON: u32 = 1 << 3
+pub const DAMAGE_FLAG_SILENT: u32 = 1 << 4
+pub const DAMAGE_FLAG_BYPASSES_SHIELDS: u32 = 1 << 5
+pub const DAMAGE_FLAG_DAMAGED_ONE_OBJECT: u32 = 1 << 6
+pub const DAMAGE_FLAG_NO_STATISTICS: u32 = 1 << 7
+
+// damage_definition flags (damage.c).
+pub const DAMAGE_DEF_FLAG_DOES_NOT_HURT_OWNER: u32 = 1 << 0
+pub const DAMAGE_DEF_FLAG_PINGS_RESISTANT_UNITS: u32 = 1 << 2
+pub const DAMAGE_DEF_FLAG_DOES_NOT_HURT_FRIENDS: u32 = 1 << 3
+pub const DAMAGE_DEF_FLAG_DOES_NOT_PING_UNITS: u32 = 1 << 4
+pub const DAMAGE_DEF_FLAG_DETONATES_EXPLOSIVES: u32 = 1 << 5
+pub const DAMAGE_DEF_FLAG_ONLY_HURTS_SHIELDS: u32 = 1 << 6
+pub const DAMAGE_DEF_FLAG_CAUSES_FLAMING_DEATH: u32 = 1 << 7
+pub const DAMAGE_DEF_FLAG_DRAW_INDICATORS_DOWN: u32 = 1 << 8
+pub const DAMAGE_DEF_FLAG_SKIPS_SHIELDS: u32 = 1 << 9
+pub const DAMAGE_DEF_FLAG_DOES_NOT_HURT_INFECTION_FORMS: u32 = 1 << 10
+pub const DAMAGE_DEF_FLAG_INFECTION_FORM_POP: u32 = 1 << 12
+
+// damage_resistance flags missing from the policy header.
+pub const DAMAGE_RESIST_CHILDREN_TAKE_AREA_DAMAGE: u32 = 1 << 3
+pub const DAMAGE_RESIST_PARENT_NEVER_TAKES_BODY_DAMAGE: u32 = 1 << 4
+
+// damage_effect definition flags (damage.c).
+pub const DAMAGE_EFFECT_FLAG_DONT_SCALE_DAMAGE_BY_DISTANCE: u32 = 1 << 0
+
+@repr(C) @derive(Copy)
+pub struct DamageNetworkState {
+    shield_depleted: bool,
+    shield_charging: bool,
+    shield_over_charging: bool,
+    body_vitality: f32,
+    shield_vitality: f32,
+    current_body_damage: f32,
+    recent_body_damage: f32,
+    current_shield_damage: f32,
+    recent_shield_damage: f32,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageEffectRequest {
+    definition_index: i32,
+    object_index: u32,
+    node_index: i16,
+    region_index: i16,
+    material_index: i16,
+    at_location: bool,
+    position: CameraPoint3,
+    direction: CameraVector3,
+    normal: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct DamageEffectList {
+    count: u32,
+    entries: [DamageEffectRequest; 8],
+}
+
+pub fn damage_effect_request_empty() -> DamageEffectRequest {
+    DamageEffectRequest {
+        definition_index: -1, object_index: 0xffffffff,
+        node_index: -1, region_index: -1, material_index: -1,
+        at_location: false, position: cam_zero_point(),
+        direction: cam_zero_vector(), normal: cam_zero_vector(),
+    }
+}
+
+pub fn damage_effect_list_empty() -> DamageEffectList {
+    DamageEffectList {
+        count: 0,
+        entries: [damage_effect_request_empty(); 8],
+    }
+}
+
+pub fn damage_effect_new_on_object(effect_definition_index: i32,
+                                   object_index: u32) -> DamageEffectRequest {
+    let request = damage_effect_request_empty()
+    request.definition_index = effect_definition_index
+    request.object_index = object_index
+    request
+}
+
+pub fn damage_effect_new_at_location(effect_definition_index: i32,
+                                     object_index: u32, node_index: i16,
+                                     position: CameraPoint3,
+                                     direction: CameraVector3,
+                                     normal: CameraVector3) -> DamageEffectRequest {
+    let request = damage_effect_request_empty()
+    request.definition_index = effect_definition_index
+    request.object_index = object_index
+    request.node_index = node_index
+    request.at_location = true
+    request.position = position
+    request.direction = direction
+    request.normal = normal
+    request
+}
+
+fn damage_effect_list_push(mut list: DamageEffectList,
+                           request: DamageEffectRequest) {
+    if request.definition_index == -1 || list.count >= 8 { return }
+    list.entries[list.count.to_u64()] = request
+    list.count += 1
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDamageProfile {
+    definition_index: i32,
+    definition: DamageDefinition,
+    resistance: DamageResistance,
+    material: DamageMaterial,
+    // collision-model resistance effect definitions (NONE = -1)
+    body_depleted_effect: i32,
+    body_destroyed_effect: i32,
+    shield_depleted_effect: i32,
+    shield_recharging_effect: i32,
+    body_damaged_effect: i32,
+    area_damage_effect: i32,
+    localized_damage_effect: i32,
+    region_destroyed_effect: i32,
+    // damage effect definition values
+    effect_flags: u32,
+    falloff_radius: f32,
+    cutoff_radius: f32,
+    area_of_effect_core_radius: f32,
+    area_damage_effect_threshold: f32,
+    shield_damage_effect_index: i32,
+    // runtime recharge speed in actual vitality units per tick
+    shield_recharge_per_tick: f32,
+}
+
+pub fn object_damage_profile_new(definition_index: i32) -> ObjectDamageProfile {
+    ObjectDamageProfile {
+        definition_index: definition_index,
+        definition: damage_definition_new(),
+        resistance: damage_resistance_new(),
+        material: damage_material_new(),
+        body_depleted_effect: -1, body_destroyed_effect: -1,
+        shield_depleted_effect: -1, shield_recharging_effect: -1,
+        body_damaged_effect: -1, area_damage_effect: -1,
+        localized_damage_effect: -1, region_destroyed_effect: -1,
+        effect_flags: 0, falloff_radius: 0.0, cutoff_radius: 0.0,
+        area_of_effect_core_radius: 0.0,
+        area_damage_effect_threshold: 0.0,
+        shield_damage_effect_index: -1,
+        shield_recharge_per_tick: 0.0,
+    }
+}
+
+pub fn objective_damage_inputs_new(total_damage: f32)
+    -> ObjectiveDamageInputs {
+    ObjectiveDamageInputs {
+        total_damage: total_damage, using_shield: true,
+        game_engine_running: true, owner_team_player: true,
+        max_difficulty_enemy_damage: 1.0,
+        shield_material_modifier: 1.0, body_material_modifier: 1.0,
+        object_is_vehicle: false, object_is_biped: false,
+        object_player_index: -1, driver_present: true,
+        shield_failure_evaluation: 0.0,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDamageRequest {
+    definition_index: i32,
+    flags: u32,
+    owner_player_index: i32,
+    owner_object_index: i32,
+    owner_team_index: i16,
+    node_index: i16,
+    region_index: i16,
+    material_index: i16,
+    scale: f32,
+    multiplier: f32,
+    damage_minimum: f32,
+    damage_lower_bound: f32,
+    damage_upper_bound: f32,
+    random_sample: f32,
+    direction: CameraVector3,
+    epicenter: CameraPoint3,
+    inputs: ObjectiveDamageInputs,
+}
+
+// An explicit total damage with no random range; object_cause_damage still
+// applies shield/body vitality, flags and destruction exactly once.
+pub fn object_damage_request_new(total_damage: f32) -> ObjectDamageRequest {
+    ObjectDamageRequest {
+        definition_index: -1, flags: 0,
+        owner_player_index: -1, owner_object_index: -1,
+        owner_team_index: -1, node_index: -1, region_index: -1,
+        material_index: -1, scale: 0.0, multiplier: 1.0,
+        damage_minimum: total_damage, damage_lower_bound: 0.0,
+        damage_upper_bound: 0.0, random_sample: 0.0,
+        direction: cam_zero_vector(), epicenter: cam_zero_point(),
+        inputs: objective_damage_inputs_new(total_damage),
+    }
+}
+
+pub fn object_damage_request_random(minimum: f32, lower: f32, upper: f32,
+                                    scale: f32, multiplier: f32,
+                                    random_sample: f32)
+    -> ObjectDamageRequest {
+    let request = object_damage_request_new(0.0)
+    request.damage_minimum = minimum
+    request.damage_lower_bound = lower
+    request.damage_upper_bound = upper
+    request.scale = scale
+    request.multiplier = multiplier
+    request.random_sample = random_sample
+    request
+}
+
+pub fn object_damage_amount(request: ObjectDamageRequest) -> f32 {
+    let sample = cam_pin(if request.random_sample.is_finite() {
+        request.random_sample
+    } else { 0.0 }, 0.0, 1.0)
+    let random_damage = request.damage_lower_bound +
+        (request.damage_upper_bound - request.damage_lower_bound) * sample
+    let scale = if request.scale.is_finite() { request.scale } else { 0.0 }
+    let multiplier = if request.multiplier.is_finite() {
+        request.multiplier
+    } else { 0.0 }
+    ((1.0 - scale) * request.damage_minimum +
+        random_damage * scale) * multiplier
+}
+
+@repr(C) @derive(Copy)
+pub struct ObjectDamageOutcome {
+    applied: bool,
+    total_damage: f32,
+    shield_damage: f32,
+    body_damage: f32,
+    body_damage_multiplier: f32,
+    being_damaged_flags: u32,
+    shield_depleted: bool,
+    body_depleted: bool,
+    body_destroyed: bool,
+    destroyed: bool,
+    killed: bool,
+    shield_damaged_effect: bool,
+    body_damaged_effect: bool,
+    hit_sound: bool,
+    effects: DamageEffectList,
+}
+
+pub fn object_damage_outcome_new() -> ObjectDamageOutcome {
+    ObjectDamageOutcome {
+        applied: false, total_damage: 0.0, shield_damage: 0.0,
+        body_damage: 0.0, body_damage_multiplier: 1.0,
+        being_damaged_flags: 0, shield_depleted: false,
+        body_depleted: false, body_destroyed: false, destroyed: false,
+        killed: false, shield_damaged_effect: false,
+        body_damaged_effect: false, hit_sound: false,
+        effects: damage_effect_list_empty(),
+    }
+}
+
+fn object_damage_state_from_map(map: ObjectMap, id: u32) -> DamageState {
+    let state = damage_state_new()
+    state.maximum_body_vitality = object_datum_max_body_vitality(map, id)
+    state.maximum_shield_vitality = object_datum_max_shield_vitality(map, id)
+    let body = object_datum_body_vitality(map, id)
+    let shield = object_datum_shield_vitality(map, id)
+    state.body_vitality = if state.maximum_body_vitality > 0.0 {
+        cam_pin(body / state.maximum_body_vitality, 0.0, 1.0)
+    } else if body > 0.0 { 1.0 } else { 0.0 }
+    state.shield_vitality = if state.maximum_shield_vitality > 0.0 {
+        cam_pin(shield / state.maximum_shield_vitality, 0.0, 3.0)
+    } else if shield > 0.0 { 1.0 } else { 0.0 }
+    state.current_body_damage = object_datum_current_body_damage(map, id)
+    state.current_shield_damage = object_datum_current_shield_damage(map, id)
+    state.recent_body_damage = object_datum_recent_body_damage(map, id)
+    state.recent_shield_damage = object_datum_recent_shield_damage(map, id)
+    state.shield_stun_ticks = object_datum_shield_stun_ticks(map, id)
+    state.damage_flags = object_datum_damage_flags(map, id).to_u32()
+    state
+}
+
+fn object_damage_write_state(mut map: ObjectMap, id: u32, state: DamageState) {
+    let max_body = object_datum_max_body_vitality(map, id)
+    let max_shield = object_datum_max_shield_vitality(map, id)
+    let actual_body = if max_body > 0.0 {
+        state.body_vitality * max_body
+    } else { 0.0 }
+    let actual_shield = if max_shield > 0.0 {
+        state.shield_vitality * max_shield
+    } else { 0.0 }
+    object_datum_set_body_vitality(mut map, id,
+        if actual_body < 0.0 { 0.0 } else { actual_body })
+    object_datum_set_shield_vitality(mut map, id,
+        if actual_shield < 0.0 { 0.0 } else { actual_shield })
+    object_datum_set_current_body_damage(mut map, id, state.current_body_damage)
+    object_datum_set_current_shield_damage(mut map, id, state.current_shield_damage)
+    object_datum_set_recent_body_damage(mut map, id, state.recent_body_damage)
+    object_datum_set_recent_shield_damage(mut map, id, state.recent_shield_damage)
+    object_datum_set_shield_stun_ticks(mut map, id, state.shield_stun_ticks)
+    object_datum_set_damage_flags(mut map, id,
+        (state.damage_flags & 65535).to_u16())
+}
+
+pub fn object_initialize_vitality(mut map: ObjectMap, id: u32,
+                                  maximum_body: f32, maximum_shield: f32)
+    -> bool {
+    object_datum_initialize_vitality(mut map, id, maximum_body, maximum_shield)
+}
+
+pub fn object_restore_body(mut map: ObjectMap, id: u32) -> bool {
+    let state = object_damage_state_from_map(map, id)
+    let restored = damage_restore_body(mut state)
+    if restored {
+        object_datum_set_body_vitality(mut map, id,
+            object_datum_max_body_vitality(map, id))
+    }
+    restored
+}
+
+pub fn object_double_charge_shield(mut map: ObjectMap, id: u32) -> bool {
+    let state = object_damage_state_from_map(map, id)
+    let charged = damage_double_charge_shield(mut state)
+    if charged { object_damage_write_state(mut map, id, state) }
+    charged
+}
+
+fn object_deplete_shield_inner(mut map: ObjectMap, id: u32,
+                               profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    if (flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 {
+        return outcome
+    }
+    object_datum_set_current_shield_damage(mut map, id, 0.0)
+    object_datum_set_damage_flags(mut map, id,
+        (flags | DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED).to_u16())
+    if profile.shield_depleted_effect != -1 {
+        damage_effect_list_push(mut outcome.effects,
+            damage_effect_new_on_object(profile.shield_depleted_effect, id))
+    }
+    outcome.applied = true
+    outcome.shield_depleted = true
+    outcome
+}
+
+pub fn object_deplete_shield(mut map: ObjectMap, id: u32) -> ObjectDamageOutcome {
+    object_deplete_shield_inner(mut map, id, object_damage_profile_new(-1))
+}
+
+pub fn object_deplete_shield_profile(mut map: ObjectMap, id: u32,
+                                     profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    object_deplete_shield_inner(mut map, id, profile)
+}
+
+fn object_deplete_body_inner(mut map: ObjectMap, id: u32,
+                             profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    if object_datum_offset(map, id) == 0 { return outcome }
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    if (flags & DAMAGE_OBJECT_FLAG_DEAD) != 0 { return outcome }
+    object_datum_set_damage_flags(mut map, id,
+        (flags | DAMAGE_OBJECT_FLAG_DEAD).to_u16())
+    outcome.body_depleted = true
+    outcome.killed = true
+    if profile.body_depleted_effect != -1 {
+        damage_effect_list_push(mut outcome.effects,
+            damage_effect_new_on_object(profile.body_depleted_effect, id))
+    }
+    // Riders in a destroyed vehicle whose seat dies with it are marked dead;
+    // the caller's unit pass owns any extra death effects.
+    if object_datum_object_type(map, id) == 1 {
+        let mut_child = object_datum_first_child(map, id)
+        let mut_guard: u32 = 0
+        while mut_child != 0xffffffff && mut_guard < 64 &&
+            object_datum_offset(map, mut_child) != 0 {
+            if object_datum_object_type(map, mut_child) == 0 &&
+                object_datum_parent(map, mut_child) == id {
+                let child_flags = object_datum_damage_flags(map, mut_child)
+                if (child_flags.to_u32() & DAMAGE_OBJECT_FLAG_DEAD) == 0 {
+                    object_datum_set_body_vitality(mut map, mut_child, 0.0)
+                    object_datum_set_damage_flags(mut map, mut_child,
+                        (child_flags.to_u32() | DAMAGE_OBJECT_FLAG_DEAD).to_u16())
+                }
+            }
+            mut_child = object_datum_next_object(map, mut_child)
+            mut_guard += 1
+        }
+    }
+    let shield = object_deplete_shield_inner(mut map, id, profile)
+    outcome.applied = true
+    if shield.applied {
+        outcome.shield_depleted = true
+        let i: u64 = 0
+        while i < shield.effects.count {
+            damage_effect_list_push(mut outcome.effects,
+                shield.effects.entries[i])
+            i += 1
+        }
+    }
+    outcome
+}
+
+pub fn object_deplete_body(mut map: ObjectMap, id: u32) -> ObjectDamageOutcome {
+    object_deplete_body_inner(mut map, id, object_damage_profile_new(-1))
+}
+
+pub fn object_deplete_body_profile(mut map: ObjectMap, id: u32,
+                                   profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    object_deplete_body_inner(mut map, id, profile)
+}
+
+pub fn object_destroy(mut map: ObjectMap, id: u32) -> ObjectDamageOutcome {
+    object_destroy_profile(mut map, id, object_damage_profile_new(-1))
+}
+
+pub fn object_destroy_profile(mut map: ObjectMap, id: u32,
+                              profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    if object_datum_offset(map, id) == 0 { return outcome }
+    let depleted = object_deplete_body_inner(mut map, id, profile)
+    outcome.applied = depleted.applied
+    outcome.body_depleted = depleted.body_depleted
+    outcome.killed = depleted.killed
+    outcome.effects = depleted.effects
+    if profile.body_destroyed_effect != -1 {
+        damage_effect_list_push(mut outcome.effects,
+            damage_effect_new_on_object(profile.body_destroyed_effect, id))
+    }
+    // Children are detached/deleted with the parent (object_delete_recursive).
+    let deleted = object_delete_recursive(mut map, id, false)
+    outcome.destroyed = deleted != 0
+    outcome.applied = true
+    outcome
+}
+
+pub fn object_cause_damage(mut map: ObjectMap, object_index: u32,
+                           request: ObjectDamageRequest,
+                           profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    if object_datum_offset(map, object_index) == 0 { return outcome }
+    let mut_request = request
+    let raw_damage = object_damage_amount(mut_request)
+    let input_damage = if mut_request.inputs.total_damage > 0.0 &&
+        raw_damage == 0.0 {
+        mut_request.inputs.total_damage
+    } else { raw_damage }
+    if !input_damage.is_finite() || input_damage <= 0.0 { return outcome }
+    mut_request.inputs.total_damage = input_damage
+    mut_request.inputs.object_is_biped = object_datum_object_type(map,
+        object_index) == 0
+    mut_request.inputs.object_is_vehicle = object_datum_object_type(map,
+        object_index) == 1
+    outcome.total_damage = input_damage
+
+    let flags = object_datum_damage_flags(map, object_index).to_u32()
+    if (flags & DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) != 0 ||
+        (flags & DAMAGE_OBJECT_FLAG_DEAD) != 0 {
+        return outcome
+    }
+    let mut_state = object_damage_state_from_map(map, object_index)
+    let mut_being: u32 = 0
+    let mut_total = input_damage
+    let friendly = mut_request.owner_team_index != -1 &&
+        object_datum_owner_team(map, object_index) != -1 &&
+        mut_request.owner_team_index ==
+            object_datum_owner_team(map, object_index)
+    let mut_friendly = friendly
+    if mut_friendly { mut_being = mut_being | DAMAGE_BEING_BY_FRIENDLY }
+    let kill_instantly = (mut_request.flags & DAMAGE_FLAG_KILL_INSTANTLY) != 0
+    if kill_instantly {
+        mut_state.body_vitality = 0.0
+        mut_being = mut_being | DAMAGE_BEING_BODY_DEPLETED |
+            DAMAGE_BEING_KILLED_INSTANTLY
+        outcome.killed = true
+        outcome.body_depleted = true
+    }
+    let mut_shield_damage = 0.0f32
+    let mut_body_damage = 0.0f32
+    let mut_body_multiplier = profile.material.body_damage_multiplier
+    if !kill_instantly {
+        if mut_state.maximum_shield_vitality > 0.0 &&
+            (mut_request.flags & DAMAGE_FLAG_BYPASSES_SHIELDS) == 0 &&
+            (profile.definition.flags & DAMAGE_DEF_FLAG_SKIPS_SHIELDS) == 0 &&
+            !mut_friendly {
+            let shield_result = damage_apply_shield(mut mut_state, mut_being,
+                profile.resistance, profile.material, profile.definition,
+                mut_request.inputs)
+            mut_state = shield_result.state
+            mut_being = shield_result.being_damaged_flags
+            mut_shield_damage = shield_result.shield_damage
+            mut_total = shield_result.total_damage
+            mut_being = mut_being | 0
+            outcome.shield_damaged_effect = shield_result.shield_damaged_effect
+            if shield_result.shield_depleted_effect {
+                mut_state.damage_flags = mut_state.damage_flags |
+                    DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED
+                mut_being = mut_being | DAMAGE_BEING_SHIELD_DEPLETED
+            }
+            if (profile.definition.flags &
+                DAMAGE_DEF_FLAG_ONLY_HURTS_SHIELDS) == 0 {
+                let mut_body_total = mut_total
+                if (profile.resistance.flags &
+                    DAMAGE_RESIST_ONLY_HURT_BY_EXPLOSIVES) != 0 &&
+                    (profile.definition.flags &
+                    DAMAGE_DEF_FLAG_DETONATES_EXPLOSIVES) == 0 {
+                    mut_body_total = 0.0
+                }
+                if mut_body_total > 0.0 {
+                    let effective_max = if mut_state.maximum_body_vitality > 0.0 {
+                        mut_state.maximum_body_vitality
+                    } else { profile.resistance.maximum_body_vitality }
+                    let body_result = damage_apply_body(mut mut_state, mut_being,
+                        mut_body_total, profile.resistance, profile.material,
+                        profile.definition, mut_request.inputs,
+                        effective_max)
+                    mut_state = body_result.state
+                    mut_being = body_result.being_damaged_flags
+                    mut_body_damage = body_result.body_damage_amount *
+                        mut_body_multiplier
+                    mut_body_multiplier = body_result.body_damage_multiplier
+                    outcome.body_damaged_effect =
+                        body_result.body_damaged_effect
+                    if body_result.body_depleted_effect {
+                        outcome.body_depleted = true
+                    }
+                    if body_result.body_destroyed {
+                        outcome.body_destroyed = true
+                    }
+                }
+            }
+        } else if (profile.definition.flags &
+            DAMAGE_DEF_FLAG_ONLY_HURTS_SHIELDS) == 0 {
+            let mut_body_total = mut_total
+            if (profile.resistance.flags &
+                DAMAGE_RESIST_ONLY_HURT_BY_EXPLOSIVES) != 0 &&
+                (profile.definition.flags &
+                DAMAGE_DEF_FLAG_DETONATES_EXPLOSIVES) == 0 {
+                mut_body_total = 0.0
+            }
+            if mut_body_total > 0.0 {
+                let effective_max = if mut_state.maximum_body_vitality > 0.0 {
+                    mut_state.maximum_body_vitality
+                } else { profile.resistance.maximum_body_vitality }
+                let body_result = damage_apply_body(mut mut_state, mut_being,
+                    mut_body_total, profile.resistance, profile.material,
+                    profile.definition, mut_request.inputs, effective_max)
+                mut_state = body_result.state
+                mut_being = body_result.being_damaged_flags
+                mut_body_damage = body_result.body_damage_amount *
+                    mut_body_multiplier
+                mut_body_multiplier = body_result.body_damage_multiplier
+                outcome.body_damaged_effect = body_result.body_damaged_effect
+                if body_result.body_depleted_effect {
+                    outcome.body_depleted = true
+                }
+                if body_result.body_destroyed {
+                    outcome.body_destroyed = true
+                }
+            }
+        }
+    }
+    object_damage_write_state(mut map, object_index, mut_state)
+    if mut_body_damage > 0.0 || mut_shield_damage > 0.0 ||
+        outcome.body_depleted {
+        let body_flags = object_datum_damage_flags(map, object_index).to_u32()
+        if (mut_state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) != 0 ||
+            object_datum_body_vitality(map, object_index) <= 0.0 ||
+            outcome.body_depleted {
+            let deplete = object_deplete_body_inner(mut map, object_index,
+                profile)
+            outcome.body_depleted = true
+            outcome.killed = true
+            mut_being = mut_being | DAMAGE_BEING_BODY_DEPLETED
+            let i: u64 = 0
+            while i < deplete.effects.count {
+                damage_effect_list_push(mut outcome.effects,
+                    deplete.effects.entries[i])
+                i += 1
+            }
+        }
+        if (body_flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 &&
+            (object_datum_damage_flags(map, object_index).to_u32() &
+                DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 &&
+            mut_shield_damage > 0.0 && !outcome.shield_depleted {
+            // damage_apply_shield may have depleted the shield this call.
+            let current_shield = object_datum_shield_vitality(map, object_index)
+            if current_shield <= 0.0 && mut_state.shield_vitality <= 0.0 {
+                outcome.shield_depleted = true
+            }
+        }
+    }
+    if (mut_request.flags & DAMAGE_FLAG_CREATE_LOCALIZED_EFFECT) != 0 &&
+        profile.localized_damage_effect != -1 {
+        damage_effect_list_push(mut outcome.effects,
+            damage_effect_new_at_location(profile.localized_damage_effect,
+                object_index, mut_request.node_index,
+                mut_request.epicenter, mut_request.direction,
+                cam_zero_vector()))
+    }
+    if (mut_request.flags & DAMAGE_FLAG_AREA_OF_EFFECT) != 0 &&
+        mut_body_damage > profile.area_damage_effect_threshold &&
+        profile.area_damage_effect != -1 &&
+        profile.definition.category != DAMAGE_CATEGORY_FLAME {
+        damage_effect_list_push(mut outcome.effects,
+            damage_effect_new_on_object(profile.area_damage_effect,
+                object_index))
+    }
+    if outcome.body_destroyed {
+        let destroyed = object_destroy_profile(mut map, object_index, profile)
+        outcome.destroyed = destroyed.destroyed
+        let i: u64 = 0
+        while i < destroyed.effects.count {
+            damage_effect_list_push(mut outcome.effects,
+                destroyed.effects.entries[i])
+            i += 1
+        }
+    }
+    outcome.applied = true
+    outcome.shield_damage = mut_shield_damage
+    outcome.body_damage = mut_body_damage
+    outcome.body_damage_multiplier = mut_body_multiplier
+    outcome.being_damaged_flags = mut_being
+    outcome.killed = outcome.killed || outcome.body_depleted ||
+        object_datum_dead(map, object_index)
+    outcome.hit_sound = (mut_request.flags & DAMAGE_FLAG_SILENT) == 0 &&
+        mut_request.owner_player_index != -1 &&
+        mut_request.inputs.game_engine_running
+    outcome
+}
+
+pub fn area_of_effect_scale(distance: f32, falloff_radius: f32,
+                            cutoff_radius: f32, dont_scale: bool) -> f32 {
+    if dont_scale { return 1.0 }
+    let radius_delta = cutoff_radius - falloff_radius
+    if radius_delta > 0.0 {
+        cam_pin(1.0 - (distance - falloff_radius) / radius_delta, 0.0, 1.0)
+    } else if distance <= cutoff_radius { 1.0 } else { 0.0 }
+}
+
+pub fn area_of_effect_cause_damage_to_object(mut map: ObjectMap,
+    object_index: u32, request: ObjectDamageRequest,
+    profile: ObjectDamageProfile) -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    if object_datum_offset(map, object_index) == 0 { return outcome }
+    let flags = object_datum_flags(map, object_index)
+    if (flags & 1) != 0 { return outcome } // invisible / skipped
+    if profile.definition.flags & DAMAGE_DEF_FLAG_DOES_NOT_HURT_OWNER != 0 &&
+        request.owner_object_index != -1 &&
+        request.owner_object_index.to_u32() == object_index {
+        return outcome
+    }
+    if profile.definition.flags & DAMAGE_DEF_FLAG_DOES_NOT_HURT_FRIENDS != 0 &&
+        request.owner_team_index != -1 &&
+        object_datum_owner_team(map, object_index) == request.owner_team_index {
+        return outcome
+    }
+    let position = object_datum_position(map, object_index)
+    let mut_request = request
+    let dx = position.x - mut_request.epicenter.x.to_f64()
+    let dy = position.y - mut_request.epicenter.y.to_f64()
+    let dz = position.z - mut_request.epicenter.z.to_f64()
+    let distance = std.f64.sqrt(dx * dx + dy * dy + dz * dz)
+    let scale = area_of_effect_scale(distance.to_f32(),
+        profile.falloff_radius, profile.cutoff_radius,
+        (profile.effect_flags &
+            DAMAGE_EFFECT_FLAG_DONT_SCALE_DAMAGE_BY_DISTANCE) != 0)
+    if scale <= 0.0 { return outcome }
+    if distance > 0.0 {
+        let direction = CameraVector3 {
+            i: (dx / distance).to_f32(), j: (dy / distance).to_f32(),
+            k: (dz / distance).to_f32(),
+        }
+        let (normalized, magnitude) = cam_vec_normalize(direction)
+        if magnitude > 0.0 { mut_request.direction = normalized }
+    }
+    mut_request.scale = scale
+    mut_request.flags = mut_request.flags | DAMAGE_FLAG_AREA_OF_EFFECT
+    object_cause_damage(mut map, object_index, mut_request, profile)
+}
+
+pub fn object_damage_update(mut map: ObjectMap, id: u32,
+                            profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    if object_datum_offset(map, id) == 0 { return outcome }
+    let mut_state = object_damage_state_from_map(map, id)
+    let flags = mut_state.damage_flags
+    if (flags & (DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT |
+        DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS)) != 0 {
+        if (flags & DAMAGE_OBJECT_FLAG_DEAD) == 0 {
+            mut_state.body_vitality = 0.0
+            outcome.body_depleted = true
+            outcome.killed = true
+            let deplete = object_deplete_body_inner(mut map, id, profile)
+            outcome.effects = deplete.effects
+        }
+        mut_state.damage_flags = flags & (0xffffffffu32 ^
+            (DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD |
+             DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_SILENT |
+             DAMAGE_OBJECT_FLAG_DIE_ACT_OF_GOD_NO_STATS))
+        object_damage_write_state(mut map, id, mut_state)
+        mut_state.damage_flags = object_datum_damage_flags(map, id).to_u32()
+    }
+    let dead = (mut_state.damage_flags & DAMAGE_OBJECT_FLAG_DEAD) != 0
+    if !dead {
+        let max_shield = mut_state.maximum_shield_vitality
+        if max_shield > 0.0 {
+            if (mut_state.damage_flags &
+                DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING) != 0 {
+                mut_state.shield_vitality += 0.033333335
+                if mut_state.shield_vitality >= 3.0 {
+                    mut_state.shield_vitality = 3.0
+                    mut_state.damage_flags = mut_state.damage_flags &
+                        (0xffffffffu32 ^
+                            DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING)
+                } else {
+                    mut_state.damage_flags = mut_state.damage_flags |
+                        DAMAGE_OBJECT_FLAG_SHIELD_CHARGING
+                }
+            } else if mut_state.shield_vitality > 1.0 &&
+                profile.definition.category != -1 &&
+                false { // gameplay running gate is caller policy; decay overcharge
+                mut_state.shield_vitality = mut_state.shield_vitality -
+                    0.00074074074
+                if mut_state.shield_vitality < 1.0 {
+                    mut_state.shield_vitality = 1.0
+                }
+            } else if mut_state.shield_vitality < 1.0 {
+                if mut_state.shield_stun_ticks == 0 {
+                    let recharge = profile.shield_recharge_per_tick /
+                        max_shield
+                    if recharge > 0.0 {
+                        if (mut_state.damage_flags &
+                            DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 {
+                            mut_state.damage_flags = mut_state.damage_flags &
+                                (0xffffffffu32 ^
+                                    DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED)
+                            if profile.shield_recharging_effect != -1 {
+                                damage_effect_list_push(mut outcome.effects,
+                                    damage_effect_new_on_object(
+                                        profile.shield_recharging_effect, id))
+                            }
+                        }
+                        mut_state.damage_flags = mut_state.damage_flags |
+                            DAMAGE_OBJECT_FLAG_SHIELD_CHARGING
+                        mut_state.shield_vitality += recharge
+                        if mut_state.shield_vitality > 1.0 {
+                            mut_state.shield_vitality = 1.0
+                            mut_state.damage_flags = mut_state.damage_flags &
+                                (0xffffffffu32 ^
+                                    DAMAGE_OBJECT_FLAG_SHIELD_CHARGING)
+                        }
+                    }
+                } else {
+                    mut_state.shield_stun_ticks -= 1
+                }
+            }
+        }
+    }
+    let mut_body_timer = object_datum_body_damage_decay_timer(map, id)
+    if mut_body_timer != -1 {
+        mut_body_timer += 1
+        if mut_body_timer >= 0 {
+            mut_state.current_body_damage -= 0.016666668
+        }
+        if mut_body_timer >= 60 {
+            mut_state.recent_body_damage -= 0.016666668
+        }
+        if mut_state.current_body_damage < 0.0 {
+            mut_state.current_body_damage = 0.0
+        }
+        if mut_state.recent_body_damage < 0.0 {
+            mut_state.recent_body_damage = 0.0
+        }
+        if mut_state.current_body_damage == 0.0 &&
+            mut_state.recent_body_damage == 0.0 {
+            mut_body_timer = -1
+        }
+    }
+    object_datum_set_body_damage_decay_timer(mut map, id, mut_body_timer)
+    let mut_shield_timer = object_datum_shield_damage_decay_timer(map, id)
+    if mut_shield_timer != -1 {
+        mut_shield_timer += 1
+        if mut_shield_timer >= 0 {
+            mut_state.current_shield_damage -= 0.016666668
+        }
+        if mut_shield_timer >= 60 {
+            mut_state.recent_shield_damage -= 0.016666668
+        }
+        if mut_state.current_shield_damage < 0.0 {
+            mut_state.current_shield_damage = 0.0
+        }
+        if mut_state.recent_shield_damage < 0.0 {
+            mut_state.recent_shield_damage = 0.0
+        }
+        if mut_state.current_shield_damage == 0.0 &&
+            mut_state.recent_shield_damage == 0.0 {
+            mut_shield_timer = -1
+        }
+    }
+    object_datum_set_shield_damage_decay_timer(mut map, id, mut_shield_timer)
+    object_damage_write_state(mut map, id, mut_state)
+    outcome.applied = true
+    outcome
+}
+
+pub fn damage_get_network_state(map: ObjectMap, id: u32)
+    -> DamageNetworkState {
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    DamageNetworkState {
+        shield_depleted: (flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0,
+        shield_charging: (flags & DAMAGE_OBJECT_FLAG_SHIELD_CHARGING) != 0,
+        shield_over_charging:
+            (flags & DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING) != 0,
+        body_vitality: object_datum_body_vitality(map, id),
+        shield_vitality: object_datum_shield_vitality(map, id),
+        current_body_damage: object_datum_current_body_damage(map, id),
+        recent_body_damage: object_datum_recent_body_damage(map, id),
+        current_shield_damage: object_datum_current_shield_damage(map, id),
+        recent_shield_damage: object_datum_recent_shield_damage(map, id),
+    }
+}
+
+pub fn damage_set_network_state(mut map: ObjectMap, id: u32,
+                                state: DamageNetworkState,
+                                profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let outcome = object_damage_outcome_new()
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    if state.shield_depleted &&
+        (flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) == 0 {
+        let depleted = object_deplete_shield_inner(mut map, id, profile)
+        outcome.applied = true
+        outcome.shield_depleted = true
+        outcome.effects = depleted.effects
+    } else if !state.shield_depleted &&
+        (flags & DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED) != 0 {
+        if profile.shield_recharging_effect != -1 {
+            damage_effect_list_push(mut outcome.effects,
+                damage_effect_new_on_object(profile.shield_recharging_effect,
+                    id))
+        }
+        let updated = flags & (0xffffffffu32 ^
+            DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED)
+        object_datum_set_damage_flags(mut map, id, updated.to_u16())
+    }
+    let mut_flags = object_datum_damage_flags(map, id).to_u32()
+    mut_flags = if state.shield_charging { mut_flags |
+        DAMAGE_OBJECT_FLAG_SHIELD_CHARGING }
+        else { mut_flags & (0xffffffffu32 ^
+            DAMAGE_OBJECT_FLAG_SHIELD_CHARGING) }
+    mut_flags = if state.shield_over_charging { mut_flags |
+        DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING }
+        else { mut_flags & (0xffffffffu32 ^
+            DAMAGE_OBJECT_FLAG_SHIELD_OVER_CHARGING) }
+    object_datum_set_damage_flags(mut map, id, mut_flags.to_u16())
+    object_datum_set_body_vitality(mut map, id, state.body_vitality)
+    object_datum_set_shield_vitality(mut map, id, state.shield_vitality)
+    object_datum_set_current_body_damage(mut map, id, state.current_body_damage)
+    object_datum_set_recent_body_damage(mut map, id, state.recent_body_damage)
+    object_datum_set_current_shield_damage(mut map, id,
+        state.current_shield_damage)
+    object_datum_set_recent_shield_damage(mut map, id,
+        state.recent_shield_damage)
+    outcome.applied = true
+    outcome
+}
+
+pub fn damage_replay_kill(mut map: ObjectMap, id: u32,
+                          request: ObjectDamageRequest,
+                          profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    let mut_request = request
+    mut_request.flags = mut_request.flags | DAMAGE_FLAG_KILL_INSTANTLY
+    object_cause_damage(mut map, id, mut_request, profile)
+}
+
+pub fn damage_replay_static(mut map: ObjectMap, id: u32,
+                            request: ObjectDamageRequest,
+                            profile: ObjectDamageProfile)
+    -> ObjectDamageOutcome {
+    object_cause_damage(mut map, id, request, profile)
+}
+
+pub fn damage_replay_aftermath(outcome: ObjectDamageOutcome)
+    -> ObjectDamageOutcome {
+    let replay = outcome
+    replay.being_damaged_flags = replay.being_damaged_flags &
+        (0xffffffffu32 ^ DAMAGE_BEING_BODY_DEPLETED)
+    replay
+}
+
+pub fn damage_port_hit_sound(enabled: bool, total_damage: f32,
+                             owner_player_index: i32,
+                             owner_player_is_local: bool,
+                             victim_player_index: i32,
+                             game_engine_running: bool,
+                             played_this_tick: bool) -> bool {
+    enabled && total_damage > 0.0 && owner_player_index != -1 &&
+        game_engine_running && victim_player_index != -1 &&
+        victim_player_index != owner_player_index &&
+        owner_player_is_local && !played_this_tick
+}
+
+pub fn damage_can_take_damage(map: ObjectMap, id: u32) -> bool {
+    object_datum_offset(map, id) != 0 &&
+        (object_datum_damage_flags(map, id).to_u32() &
+            DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE) == 0
+}
+
+pub fn damage_cannot_take_damage(mut map: ObjectMap, id: u32) {
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    object_datum_set_damage_flags(mut map, id,
+        (flags | DAMAGE_OBJECT_FLAG_CANNOT_TAKE_DAMAGE).to_u16())
+}
+
+pub fn damage_set_ranged_attack_inhibited(mut map: ObjectMap, id: u32,
+                                          inhibited: bool) {
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    let next = damage_ranged_attack_inhibited_flags(flags, inhibited)
+    object_datum_set_damage_flags(mut map, id, next.to_u16())
+}
+
+pub fn damage_set_melee_attack_inhibited(mut map: ObjectMap, id: u32,
+                                         inhibited: bool) {
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    let next = damage_melee_attack_inhibited_flags(flags, inhibited)
+    object_datum_set_damage_flags(mut map, id, next.to_u16())
+}
+
+test "object damage shields body deplete destroy and effects" {
+    let map = objects_initialize_sized(8, 8192)
+    let definition = ObjectDefinitionData {
+        definition_index: 90, object_type: 0, object_flags: 0,
+        bounding_radius: 1.0, render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: 1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 100.0,
+        max_shield_vitality: 50.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(90, 0, 0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let id = object_create_from_placement(mut map, placement, definition)
+    assert id != 0xffffffff
+    let profile = object_damage_profile_new(90)
+    profile.definition.category = DAMAGE_CATEGORY_BULLET
+    profile.definition.flags = DAMAGE_DEF_CAN_CAUSE_HEADSHOTS
+    profile.material.shield_leak_fraction = 0.25
+    profile.resistance.maximum_body_vitality = 100.0
+    profile.resistance.maximum_shield_vitality = 50.0
+    profile.resistance.body_destroyed_threshold = -1.0
+    profile.resistance.body_damaged_effect_threshold = 0.5
+    profile.resistance.shield_stun_time = 0.7
+    profile.body_damaged_effect = 11
+    profile.body_depleted_effect = 12
+    profile.shield_depleted_effect = 13
+    profile.body_destroyed_effect = 14
+    let request = object_damage_request_new(40.0)
+    let outcome = object_cause_damage(mut map, id, request, profile)
+    assert outcome.applied && outcome.shield_damage == 30.0
+    assert outcome.body_damage > 0.0 && outcome.effects.count >= 0
+    let body = object_datum_body_vitality(map, id)
+    assert body > 0.0 && body < 100.0
+    // Drain the shield completely: depletion emits the shield effect.
+    let big = object_damage_request_new(500.0)
+    let killed = object_cause_damage(mut map, id, big, profile)
+    assert killed.applied && killed.body_depleted && killed.killed
+    assert killed.destroyed && object_datum_offset(map, id) == 0
+    assert (outcome.effects.count > 0) || (killed.effects.count > 0)
+    // Destroying deletes the datum and reports the body-destroyed effect.
+    let map2 = objects_initialize_sized(8, 8192)
+    let id2 = object_create_from_placement(mut map2, placement, definition)
+    let destroyed = object_destroy_profile(mut map2, id2, profile)
+    assert destroyed.destroyed && destroyed.body_depleted
+    assert object_datum_offset(map2, id2) == 0
+    assert destroyed.effects.count >= 1
+}
+
+test "object damage update recharge decay and network state" {
+    let map = objects_initialize_sized(8, 8192)
+    let definition = ObjectDefinitionData {
+        definition_index: 91, object_type: 0, object_flags: 0,
+        bounding_radius: 1.0, render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: 1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 100.0,
+        max_shield_vitality: 50.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(91, 0, 0,
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let id = object_create_from_placement(mut map, placement, definition)
+    let profile = object_damage_profile_new(91)
+    profile.resistance.maximum_body_vitality = 100.0
+    profile.resistance.maximum_shield_vitality = 50.0
+    profile.shield_recharge_per_tick = 1.0
+    profile.shield_recharging_effect = 21
+    // Shield depleted starts recharge on the first clear tick.
+    object_datum_set_shield_vitality(mut map, id, 0.0)
+    let flags = object_datum_damage_flags(map, id).to_u32()
+    object_datum_set_damage_flags(mut map, id,
+        (flags | DAMAGE_OBJECT_FLAG_SHIELD_DEPLETED).to_u16())
+    let tick = object_damage_update(mut map, id, profile)
+    assert tick.applied && tick.effects.count == 1
+    assert object_datum_shield_vitality(map, id) == 1.0
+    assert (object_datum_damage_flags(map, id).to_u32() &
+        DAMAGE_OBJECT_FLAG_SHIELD_CHARGING) != 0
+    // Network state round trips and toggles the recharge effect on clear.
+    let state = damage_get_network_state(map, id)
+    assert state.body_vitality == 100.0
+    let mut_next = state
+    mut_next.shield_depleted = true
+    let cleared = damage_set_network_state(mut map, id, mut_next, profile)
+    assert cleared.applied && cleared.shield_depleted
+    let back = mut_next
+    back.shield_depleted = false
+    back.shield_charging = true
+    let recharged = damage_set_network_state(mut map, id, back, profile)
+    assert recharged.effects.count == 1
+    // Damage decay drains recent damage timers.
+    object_datum_set_current_body_damage(mut map, id, 0.5)
+    object_datum_set_body_damage_decay_timer(mut map, id, 0)
+    object_damage_update(mut map, id, profile)
+    assert object_datum_current_body_damage(map, id) < 0.5
+    // Replay kill sets the kill flag and destroys vitality.
+    let kill = damage_replay_kill(mut map, id,
+        object_damage_request_new(10.0), profile)
+    assert kill.applied && kill.killed && object_datum_dead(map, id)
+    assert damage_can_take_damage(map, id)
+    damage_cannot_take_damage(mut map, id)
+    assert !damage_can_take_damage(map, id)
+}
+
+test "area of effect falloff and hit sound policy" {
+    assert area_of_effect_scale(0.0, 1.0, 3.0, false) == 1.0
+    assert std.f32.abs(area_of_effect_scale(2.0, 1.0, 3.0, false) - 0.5) <
+        0.001
+    assert area_of_effect_scale(3.0, 1.0, 3.0, false) == 0.0
+    assert area_of_effect_scale(2.0, 1.0, 3.0, true) == 1.0
+    let map = objects_initialize_sized(8, 8192)
+    let definition = ObjectDefinitionData {
+        definition_index: 92, object_type: 0, object_flags: 0,
+        bounding_radius: 1.0, render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: 1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 100.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(92, 0, 0,
+        2.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let id = object_create_from_placement(mut map, placement, definition)
+    let profile = object_damage_profile_new(92)
+    profile.falloff_radius = 1.0
+    profile.cutoff_radius = 3.0
+    profile.resistance.body_destroyed_threshold = -1.0
+    profile.resistance.body_damaged_effect_threshold = 0.5
+    let request = object_damage_request_new(40.0)
+    request.epicenter = cam_point3(0.0, 0.0, 0.0)
+    request.scale = 1.0
+    // At distance 2, scale is half; request.scale is overwritten by AOE.
+    let out = area_of_effect_cause_damage_to_object(mut map, id, request,
+        profile)
+    assert out.applied && out.total_damage > 0.0 &&
+        out.total_damage < 40.0
+    assert damage_port_hit_sound(true, 10.0, 1, true, 2, true, false)
+    assert !damage_port_hit_sound(false, 10.0, 1, true, 2, true, false)
+    assert !damage_port_hit_sound(true, 10.0, 1, false, 2, true, false)
+    assert !damage_port_hit_sound(true, 10.0, 1, true, 2, true, true)
+}
