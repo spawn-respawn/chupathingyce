@@ -67,8 +67,12 @@ pub struct HudNumberElementDefinition {
     unused: [i32; 3],
 }
 
-@derive(Copy)
+@repr(C) @derive(Copy)
 pub struct HudNumberDefinition {
+    // tag_reference in the C tag layout: the host resolves the index and
+    // leaves the remaining reference words reserved.
+    number_bitmap_group_index: i32,
+    number_bitmap_unused: [i32; 3],
     character_width: i8,
     screen_width: i8,
     x_offset: i8,
@@ -135,6 +139,8 @@ pub fn hud_draw_point_new() -> HudDrawPoint {
 
 pub fn hud_draw_number_definition_new() -> HudNumberDefinition {
     HudNumberDefinition {
+        number_bitmap_group_index: HUD_DRAW_NONE,
+        number_bitmap_unused: [0; 3],
         character_width: 0, screen_width: 0, x_offset: 0, y_offset: 0,
         decimal_point_width: 0, colon_width: 0, pad: 0,
         unused: [0; 19],
@@ -200,7 +206,7 @@ pub fn real_alpha_intensity_to_pixel32(alpha: f32, intensity: f32) -> u32 {
 
 // get_flash_duration: flash period in ticks (30 per second).
 pub fn hud_draw_flash_duration(flash_period: f32) -> i32 {
-    (flash_period * HUD_TICKS_PER_SECOND).to_i32()
+    fast_ftol_C(flash_period * HUD_TICKS_PER_SECOND)
 }
 
 // get_flash_color: number_of_flashes cycles of delay+length; during the
@@ -414,7 +420,7 @@ pub fn hud_draw_calculate_point(
             mut_y += (registration_y + bitmap_width / 2).to_f32() * scale
         }
     }
-    HudDrawPoint { x: mut_x.to_i16(), y: mut_y.to_i16() }
+    HudDrawPoint { x: fast_ftol_C(mut_x).to_i16(), y: fast_ftol_C(mut_y).to_i16() }
 }
 
 // hud_draw_static_element's color choice.
@@ -594,4 +600,3375 @@ test "HUD distinguishes a live sliver of health from death" {
     assert meter(0.01, 75.0) == 1
     assert meter(37.5, 75.0) == 50
     assert meter(100.0, 75.0) == 75 * 100 / 75
+}
+
+// ---------- full HUD draw model (hud_draw.c / hud_draw.h) ----------
+
+// Placement and number scaling flags (hud_draw.c's TU-local enum).
+pub const HUD_DRAW_DONT_SCALE_OFFSET_BIT: i16 = 0
+pub const HUD_DRAW_HIGH_RESOLUTION_SCALE_BIT: i16 = 2
+
+// hud_number indices.
+pub const HUD_NUMBER_DECIMAL_INDEX: i16 = 10
+pub const HUD_NUMBER_COLON_INDEX: i16 = 11
+pub const HUD_NUMBER_NEGATIVE_SIGN_INDEX: i16 = 12
+pub const HUD_NUMBER_METERS_INDEX: i16 = 13
+pub const HUD_NUMBER_KILOMETERS_INDEX: i16 = 14
+
+// hud_meter_flags.
+pub const HUD_METER_SWITCH_COLOR_ON_STATE_CHANGE_BIT: i16 = 0
+pub const HUD_METER_INTERPOLATES_BETWEEN_MIN_MAX_BIT: i16 = 1
+pub const HUD_METER_INTERPOLATE_IN_HSV_SPACE_BIT: i16 = 2
+pub const HUD_METER_INTERPOLATE_ALONG_FARTHEST_HUE_PATH_BIT: i16 = 3
+pub const HUD_METER_INVERT_INTERPOLATION_VALUE_BIT: i16 = 4
+pub const NUMBER_OF_HUD_METER_FLAGS: i16 = 5
+
+// hud_weapon_overlay_flags.
+pub const HUD_DRAW_OVERLAY_FLASHES_BIT: i16 = 0
+pub const HUD_DRAW_OVERLAY_RUNTIME_INVALID_BIT: i16 = 1
+
+// hud_multitexture_overlay_effector_type.
+pub const HUD_MULTITEXTURE_EFFECTOR_TYPE_TINT: i16 = 0
+pub const HUD_MULTITEXTURE_EFFECTOR_TYPE_HORIZONTAL_OFFSET: i16 = 1
+pub const HUD_MULTITEXTURE_EFFECTOR_TYPE_VERTICAL_OFFSET: i16 = 2
+pub const HUD_MULTITEXTURE_EFFECTOR_TYPE_ALPHA: i16 = 3
+pub const NUMBER_OF_HUD_MULTITEXTURE_EFFECTOR_TYPES: i16 = 4
+
+// hud_multitexture_overlay_effector_destination.
+pub const HUD_MULTITEXTURE_EFFECTOR_DESTINATION_GEOMETRY_OFFSET: i16 = 0
+pub const HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP: i16 = 1
+pub const HUD_MULTITEXTURE_EFFECTOR_DESTINATION_SECONDARY_MAP: i16 = 2
+pub const HUD_MULTITEXTURE_EFFECTOR_DESTINATION_TERTIARY_MAP: i16 = 3
+pub const NUMBER_OF_HUD_MULTITEXTURE_EFFECTOR_DESTINATIONS: i16 = 4
+
+// hud_multitexture_overlay_effector_source.
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH: i16 = 0
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH_TANGENT: i16 = 1
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_YAW: i16 = 2
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_LOADED: i16 = 3
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_TOTAL: i16 = 4
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_HEAT: i16 = 5
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_EXPLICIT: i16 = 6
+pub const HUD_MULTITEXTURE_EFFECTOR_SOURCE_ZOOM_LEVEL: i16 = 7
+pub const NUMBER_OF_HUD_MULTITEXTURE_EFFECTOR_SOURCES: i16 = 8
+
+// hud_multitexture_overlay_blend_function.
+pub const HUD_MULTITEXTURE_BLEND_FUNCTION_ADD: i16 = 0
+pub const HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT: i16 = 1
+pub const HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY: i16 = 2
+pub const HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY2X: i16 = 3
+pub const HUD_MULTITEXTURE_BLEND_FUNCTION_DOT: i16 = 4
+pub const NUMBER_OF_HUD_MULTITEXTURE_BLEND_FUNCTIONS: i16 = 5
+
+// The Halo/C shader framebuffer combine codes used by the HUD draw
+// parameters (rasterizer_xbox_dynavobgeom.c).
+pub const HUD_DRAW_BLEND_ALPHA_BLEND: i16 = 0
+pub const HUD_DRAW_BLEND_MULTIPLY: i16 = 1
+pub const HUD_DRAW_BLEND_DOUBLE_MULTIPLY: i16 = 2
+pub const HUD_DRAW_BLEND_ADD: i16 = 3
+pub const HUD_DRAW_BLEND_SUBTRACT: i16 = 4
+pub const HUD_DRAW_BLEND_COMPONENT_MIN: i16 = 5
+pub const HUD_DRAW_BLEND_COMPONENT_MAX: i16 = 6
+pub const HUD_DRAW_BLEND_ALPHA_MULTIPLY_ADD: i16 = 7
+
+pub const HUD_DRAW_TICKS_PER_SECOND: i32 = 30
+pub const HUD_MCC_ANCHOR_TOP_CENTER: i16 = 5
+pub const HUD_MCC_ANCHOR_BOTTOM_CENTER: i16 = 6
+pub const HUD_MCC_ANCHOR_LEFT_CENTER: i16 = 7
+pub const HUD_MCC_ANCHOR_RIGHT_CENTER: i16 = 8
+pub const MCC_HUD_NATIVE_FRAME: i16 = 0x4d53
+
+@derive(Copy)
+pub struct HudRealVector2 {
+    i: f32,
+    j: f32,
+}
+
+@derive(Copy)
+pub struct HudRealPoint2 {
+    x: f32,
+    y: f32,
+}
+
+@derive(Copy)
+pub struct HudRealRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@derive(Copy)
+pub struct HudRealHsvColor {
+    hue: f32,
+    saturation: f32,
+    value: f32,
+}
+
+// Host projection of bitmap_data. `key` identifies the bitmap to the
+// rasterizer command backend; the flags and dimensions are the fields the
+// HUD draw model reads.
+@derive(Copy)
+pub struct HudBitmapData {
+    key: i32,
+    width: i16,
+    height: i16,
+    flags: u16,
+    registration_x: i16,
+    registration_y: i16,
+    hardware_format: bool,
+    is_meter: bool,
+    mcc_meter_point_sampled: bool,
+}
+
+@derive(Copy)
+pub struct HudBitmapSprite {
+    bitmap_index: i16,
+    bounds: HudDrawRealRect,
+}
+
+pub struct HudBitmapGroupSequence {
+    first_bitmap_index: i16,
+    bitmap_count: i16,
+    sprites: Vec<HudBitmapSprite>,
+}
+
+pub struct HudBitmapGroup {
+    group_index: i32,
+    group_type: i16,
+    flags: u16,
+    sequences: Vec<HudBitmapGroupSequence>,
+    bitmaps: Vec<HudBitmapData>,
+}
+
+@derive(Copy)
+pub struct HudBitmapResult {
+    present: bool,
+    bitmap_index: i16,
+    bitmap: HudBitmapData,
+}
+
+@derive(Copy)
+pub struct HudClipResult {
+    present: bool,
+    clip: HudDrawRealRect,
+}
+
+@derive(Copy)
+pub struct HudBitmapLookup {
+    bitmap_present: bool,
+    bitmap: HudBitmapData,
+    bitmap_index: i16,
+    clip_present: bool,
+    clip: HudDrawRealRect,
+}
+
+// Host input policy: build/map feature switches that are compile-time or
+// map-global reads in hud_draw.c.
+@derive(Copy)
+pub struct HudDrawPolicy {
+    custom_edition: bool,
+    wide_interface: bool,
+    console_performance_mode: bool,
+    console_performance_hud_frames: bool,
+    opensauce_map_active: bool,
+    gearbox_multitexture_blend_modes: bool,
+    gearbox_block_multitexture_overlays: bool,
+    gearbox_hud_number_scale: bool,
+    mcc_cache_tags_loaded: bool,
+    mcc_hud_canvas_scale: f32,
+    cache_file_tags_are_ce: bool,
+    wide_screen_fullscreen_mirror: bool,
+    console_anamorphic_screen: bool,
+}
+
+// All per-frame host inputs the C routines read from globals, the render
+// camera, the player/inventory and the tag cache.
+pub struct HudDrawHost {
+    local_player_index: i16,
+    local_player_count: i32,
+    window_count: i32,
+    screen_bounds: HudDrawRect,
+    viewport_bounds: HudDrawRect,
+    window_bounds: HudDrawRect,
+    screen_scale: f32,
+    screen_width: i32,
+    safe_zone: HudSafeZoneConfig,
+    policy: HudDrawPolicy,
+    game_time: i32,
+    interpolation_rendering: bool,
+    interpolation_fraction: f32,
+    player_pitch: f32,
+    zoom_level: i16,
+    weapon_state_available: bool,
+    weapon_state: HudWeaponInterfaceState,
+    hud_number: Option<HudNumberDefinition>,
+    mcc_weapon_frame: Option<bool>,
+    mcc_hud_safe_zone: bool,
+    bitmap_groups: Vec<HudBitmapGroup>,
+}
+
+@repr(C) @derive(Copy)
+pub struct HudMultitextureEffectorDefinition {
+    destination_type: i16,
+    destination: i16,
+    source: i16,
+    pad46: u16,
+    in_bounds: [f32; 2],
+    out_bounds: [f32; 2],
+    tint_color_lower_bounds: HudRealRgbColor,
+    tint_color_upper_bounds: HudRealRgbColor,
+    periodic_function: i16,
+    pad_b2: u16,
+    periodic_function_period: f32,
+    periodic_function_phase: f32,
+}
+
+pub struct HudMultitextureOverlayDefinition {
+    flags: u16,
+    r#type: i16,
+    framebuffer_blend_function: i16,
+    pad06: u16,
+    map_flags: [u16; 3],
+    map_blending_function: [i16; 2],
+    pad32: i16,
+    map_scale: [HudRealVector2; 3],
+    map_offset: [HudRealVector2; 3],
+    map_group_indices: [i32; 3],
+    map_clamp: [i16; 3],
+    effectors: Vec<HudMultitextureEffectorDefinition>,
+}
+
+@derive(Copy)
+pub struct HudDrawRealRect {
+    x0: f32,
+    y0: f32,
+    x1: f32,
+    y1: f32,
+}
+
+@derive(Copy)
+pub struct HudDrawMeterElementDefinition {
+    placement: HudPlacement,
+    meter_bitmap_index: i32,
+    min_color: u32,
+    max_color: u32,
+    flash_color: u32,
+    empty_color: u32,
+    meter_flags: u8,
+    minimum_value: u8,
+    sequence_index: i16,
+    alpha_multiplier: u8,
+    alpha_bias: u8,
+    value_scale: i16,
+    opacity: f32,
+    fade: f32,
+    disabled_color: u32,
+    min_alpha: f32,
+}
+
+@derive(Copy)
+pub struct HudDrawWeaponOverlayItem {
+    placement: HudPlacement,
+    colors: HudColorDefinition,
+    frame_rate: i16,
+    pad: i16,
+    sequence_index: i16,
+    overlay_type: i16,
+    flags: i32,
+    unused: [i32; 14],
+}
+
+pub struct HudDrawWeaponOverlayDefinition {
+    bitmap_index: i32,
+    bitmap_unused: [i32; 3],
+    items: Vec<HudDrawWeaponOverlayItem>,
+}
+
+pub struct HudDrawStaticElementDefinition {
+    placement: HudPlacement,
+    interface_bitmap_group_index: i32,
+    colors: HudColorDefinition,
+    sequence_index: i16,
+    multitexture_overlays: Vec<HudMultitextureOverlayDefinition>,
+}
+
+@derive(Copy)
+pub struct HudDrawVertex {
+    position_x: f32,
+    position_y: f32,
+    texture_x: f32,
+    texture_y: f32,
+    color: u32,
+}
+
+@derive(Copy)
+pub struct HudDrawBitmapCommand {
+    bitmap: HudBitmapData,
+    bitmap_present: bool,
+    point: HudDrawPoint,
+    clip: HudDrawRealRect,
+    bounds: HudDrawRealRect,
+    xy_scale: HudRealVector2,
+    map_scale: HudRealVector2,
+    map_texture_scale: HudRealVector2,
+    theta: f32,
+    color: u32,
+    vertices: [HudDrawVertex; 4],
+    meter_parameters: HudRasterizerMeterParameters,
+    has_meter: bool,
+    point_sampled: bool,
+    framebuffer_blend_function: i16,
+    map_wrapped: u8,
+    mirrored_across: bool,
+    is_interface_bitmap: bool,
+    is_crosshair_bitmap: bool,
+}
+
+@derive(Copy)
+pub struct HudDrawMultitextureCommand {
+    vertices: [HudDrawVertex; 4],
+    point: HudDrawPoint,
+    clip: HudDrawRealRect,
+    bounds: HudDrawRealRect,
+    xy_scale: HudRealVector2,
+    theta: f32,
+    color: u32,
+    point_sampled: bool,
+    has_offset: bool,
+    offset: HudRealVector2,
+    map_present: [bool; 3],
+    map_bitmaps: [HudBitmapData; 3],
+    map_scale: [HudRealVector2; 3],
+    map_texture_scale: [HudRealVector2; 3],
+    map_offset: [HudRealPoint2; 3],
+    map_offset_present: [bool; 3],
+    map_tint: [HudRealRgbColor; 3],
+    map_tint_present: [bool; 3],
+    map_fade: [f32; 3],
+    map_fade_present: [bool; 3],
+    map_wrapped: [u8; 3],
+    map0_to_1_blend_function: i16,
+    map1_to_2_blend_function: i16,
+    framebuffer_blend_function: i16,
+}
+
+@derive(Copy)
+pub struct HudZoomedLayout {
+    saved_window_bounds: HudDrawRect,
+    window_bounds: HudDrawRect,
+}
+
+@derive(Copy)
+pub struct HudGearboxBlendResult {
+    applied: bool,
+    first_map_only: bool,
+    pc_blending_function: [i16; 2],
+}
+
+@derive(Copy)
+pub enum HudDrawCommand {
+    Bitmap(HudDrawBitmapCommand),
+    Multitexture(HudDrawMultitextureCommand),
+}
+
+// Command list plus the one-shot diagnostics the C statics track.
+pub struct HudDrawState {
+    bad_bitmap_reported: bool,
+    bad_bitmap_report_count: i32,
+    digits_elsewhere_reported: bool,
+    commands: Vec<HudDrawCommand>,
+}
+
+pub fn hud_draw_state_new() -> HudDrawState {
+    HudDrawState {
+        bad_bitmap_reported: false,
+        bad_bitmap_report_count: 0,
+        digits_elsewhere_reported: false,
+        commands: Vec.new<HudDrawCommand>(),
+    }
+}
+
+pub fn hud_draw_state_command_count(state: HudDrawState) -> u64 {
+    state.commands.len()
+}
+
+pub fn hud_draw_policy_new() -> HudDrawPolicy {
+    HudDrawPolicy {
+        custom_edition: true,
+        wide_interface: true,
+        console_performance_mode: false,
+        console_performance_hud_frames: true,
+        opensauce_map_active: false,
+        gearbox_multitexture_blend_modes: false,
+        gearbox_block_multitexture_overlays: false,
+        gearbox_hud_number_scale: false,
+        mcc_cache_tags_loaded: false,
+        mcc_hud_canvas_scale: 1.0,
+        cache_file_tags_are_ce: false,
+        wide_screen_fullscreen_mirror: true,
+        console_anamorphic_screen: false,
+    }
+}
+
+pub fn hud_draw_weapon_magazine_state_new() -> HudWeaponMagazineState {
+    HudWeaponMagazineState {
+        reloading: false, can_fire: false,
+        rounds_loaded: 0, rounds_loaded_maximum: 0,
+        rounds_remaining: 0, rounds_remaining_maximum: 0,
+    }
+}
+
+pub fn hud_draw_weapon_interface_state_new() -> HudWeaponInterfaceState {
+    HudWeaponInterfaceState {
+        heat: 0.0, age: 0.0, overheated: false, pad09: 0,
+        magazine_count: 0,
+        magazines: [hud_draw_weapon_magazine_state_new(); 2],
+    }
+}
+
+pub fn hud_draw_host_new() -> HudDrawHost {
+    HudDrawHost {
+        local_player_index: 0,
+        local_player_count: 1,
+        window_count: 1,
+        screen_bounds: HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 },
+        viewport_bounds: HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 },
+        window_bounds: HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 },
+        screen_scale: 1.0,
+        screen_width: 640,
+        safe_zone: hud_draw_safe_zone_new(),
+        policy: hud_draw_policy_new(),
+        game_time: 0,
+        interpolation_rendering: false,
+        interpolation_fraction: 0.0,
+        player_pitch: 0.0,
+        zoom_level: 0,
+        weapon_state_available: false,
+        weapon_state: hud_draw_weapon_interface_state_new(),
+        hud_number: .None,
+        mcc_weapon_frame: .None,
+        mcc_hud_safe_zone: false,
+        bitmap_groups: Vec.new<HudBitmapGroup>(),
+    }
+}
+
+pub fn hud_real_vector2_new() -> HudRealVector2 {
+    HudRealVector2 { i: 1.0, j: 1.0 }
+}
+
+fn hud_draw_default_clip() -> HudDrawRealRect {
+    HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 }
+}
+
+pub fn hud_real_rgb_black() -> HudRealRgbColor {
+    HudRealRgbColor { red: 0.0, green: 0.0, blue: 0.0 }
+}
+
+pub fn hud_real_rgb_white() -> HudRealRgbColor {
+    HudRealRgbColor { red: 1.0, green: 1.0, blue: 1.0 }
+}
+
+pub fn hud_bitmap_data_new() -> HudBitmapData {
+    HudBitmapData {
+        key: HUD_DRAW_NONE,
+        width: 0, height: 0, flags: 0,
+        registration_x: 0, registration_y: 0,
+        hardware_format: true, is_meter: false,
+        mcc_meter_point_sampled: false,
+    }
+}
+
+pub fn hud_bitmap_sprite_new() -> HudBitmapSprite {
+    HudBitmapSprite { bitmap_index: 0, bounds: hud_draw_default_clip() }
+}
+
+pub fn hud_bitmap_group_sequence_new() -> HudBitmapGroupSequence {
+    HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0,
+        sprites: Vec.new<HudBitmapSprite>(),
+    }
+}
+
+pub fn hud_bitmap_group_empty() -> HudBitmapGroup {
+    HudBitmapGroup {
+        group_index: HUD_DRAW_NONE, group_type: 0, flags: 0,
+        sequences: Vec.new<HudBitmapGroupSequence>(),
+        bitmaps: Vec.new<HudBitmapData>(),
+    }
+}
+
+pub fn hud_draw_meter_element_default() -> HudDrawMeterElementDefinition {
+    HudDrawMeterElementDefinition {
+        placement: hud_placement_new(),
+        meter_bitmap_index: HUD_DRAW_NONE,
+        min_color: 0xffffffff, max_color: 0xffffffff,
+        flash_color: 0xffffffff, empty_color: 0x00000000,
+        meter_flags: 0, minimum_value: 0, sequence_index: 0,
+        alpha_multiplier: 255, alpha_bias: 0, value_scale: 0,
+        opacity: 1.0, fade: 0.0, disabled_color: 0xffffffff,
+        min_alpha: 0.0,
+    }
+}
+
+pub fn hud_multitexture_effector_new()
+    -> HudMultitextureEffectorDefinition {
+    HudMultitextureEffectorDefinition {
+        destination_type: 0, destination: 0, source: 0, pad46: 0,
+        in_bounds: [0.0, 0.0], out_bounds: [0.0, 0.0],
+        tint_color_lower_bounds: hud_real_rgb_black(),
+        tint_color_upper_bounds: hud_real_rgb_black(),
+        periodic_function: 0, pad_b2: 0,
+        periodic_function_period: 0.0, periodic_function_phase: 0.0,
+    }
+}
+
+pub fn hud_multitexture_overlay_new()
+    -> HudMultitextureOverlayDefinition {
+    HudMultitextureOverlayDefinition {
+        flags: 0, r#type: 0, framebuffer_blend_function: 0, pad06: 0,
+        map_flags: [0; 3], map_blending_function: [0; 2], pad32: 0,
+        map_scale: [hud_real_vector2_new(); 3],
+        map_offset: [hud_real_vector2_new(); 3],
+        map_group_indices: [HUD_DRAW_NONE; 3],
+        map_clamp: [0; 3],
+        effectors: Vec.new<HudMultitextureEffectorDefinition>(),
+    }
+}
+
+pub fn hud_draw_weapon_overlay_item_new() -> HudDrawWeaponOverlayItem {
+    HudDrawWeaponOverlayItem {
+        placement: hud_placement_new(),
+        colors: hud_color_definition_new(),
+        frame_rate: 0, pad: 0, sequence_index: 0, overlay_type: 0,
+        flags: 0, unused: [0; 14],
+    }
+}
+
+pub fn hud_draw_weapon_overlay_definition_new()
+    -> HudDrawWeaponOverlayDefinition {
+    HudDrawWeaponOverlayDefinition {
+        bitmap_index: HUD_DRAW_NONE,
+        bitmap_unused: [0; 3],
+        items: Vec.new<HudDrawWeaponOverlayItem>(),
+    }
+}
+
+pub fn hud_draw_static_element_definition_new()
+    -> HudDrawStaticElementDefinition {
+    HudDrawStaticElementDefinition {
+        placement: hud_placement_new(),
+        interface_bitmap_group_index: HUD_DRAW_NONE,
+        colors: hud_color_definition_new(),
+        sequence_index: 0,
+        multitexture_overlays: Vec.new<HudMultitextureOverlayDefinition>(),
+    }
+}
+
+pub fn hud_rasterizer_meter_parameters_new()
+    -> HudRasterizerMeterParameters {
+    HudRasterizerMeterParameters {
+        gradient_min_color: 0, gradient_max_color: 0,
+        background_color: 0, flash_color: 0,
+        flash_color_is_negative: false, tint_mode_2: false,
+        port_minimum_alpha: 0, pad13: 0, tint_color: 0,
+        gradient: 0.0,
+    }
+}
+
+pub fn hud_draw_vertex_new() -> HudDrawVertex {
+    HudDrawVertex {
+        position_x: 0.0, position_y: 0.0,
+        texture_x: 0.0, texture_y: 0.0, color: 0,
+    }
+}
+
+pub fn fast_ftol_C(value: f32) -> i32 {
+    let lower = std.f32.floor(value)
+    let fraction = value - lower
+    let result: i64 = if fraction > 0.5 {
+        (lower + 1.0).to_i64()
+    } else if fraction < 0.5 {
+        lower.to_i64()
+    } else {
+        let candidate = lower.to_i64()
+        if candidate % 2 == 0 { candidate } else { candidate + 1 }
+    }
+    result.to_i32()
+}
+
+fn hud_short_trunc(value: f32) -> i16 {
+    std.f32.trunc(value).to_i32().to_i16()
+}
+
+fn hud_pin(value: f32, low: f32, high: f32) -> f32 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+fn hud_flag_set(flags: u32, bit: i16) -> bool {
+    if bit < 0 || bit >= 32 { return false }
+    (flags & (1u32 << bit.to_u32())) != 0
+}
+
+pub fn hud_draw_rgb_to_pixel32(color: HudRealRgbColor) -> u32 {
+    (hud_draw_channel_byte(color.red) << 16) |
+        (hud_draw_channel_byte(color.green) << 8) |
+        hud_draw_channel_byte(color.blue)
+}
+
+pub fn hud_draw_pixel32_to_rgb(pixel: u32) -> HudRealRgbColor {
+    HudRealRgbColor {
+        red: ((pixel >> 16) & 255).to_f32() / 255.0,
+        green: ((pixel >> 8) & 255).to_f32() / 255.0,
+        blue: (pixel & 255).to_f32() / 255.0,
+    }
+}
+
+pub fn hud_draw_rgb_to_hsv(color: HudRealRgbColor) -> HudRealHsvColor {
+    let mut_value = if color.green > color.blue { color.green } else { color.blue }
+    if color.red > mut_value { mut_value = color.red }
+    let mut_minimum = if color.green > color.blue { color.blue } else { color.green }
+    if color.red > mut_minimum {
+        mut_minimum = if color.green > color.blue { color.blue } else { color.green }
+    } else {
+        mut_minimum = color.red
+    }
+    let delta = mut_value - mut_minimum
+    let saturation = if mut_value == 0.0 { 0.0 } else { delta / mut_value }
+    if saturation == 0.0 {
+        return HudRealHsvColor {
+            hue: 0.0, saturation: saturation, value: mut_value,
+        }
+    }
+    let mut_hue: f32 = 0.0
+    if color.red == mut_value {
+        mut_hue = (color.green - color.blue) / delta
+    } else if color.green == mut_value {
+        mut_hue = (color.blue - color.red) / delta + 2.0
+    } else {
+        mut_hue = (color.red - color.green) / delta + 4.0
+    }
+    let hue = mut_hue * (1.0 / 6.0)
+    HudRealHsvColor {
+        hue: if hue < 0.0 { hue + 1.0 } else { hue },
+        saturation: saturation, value: mut_value,
+    }
+}
+
+pub fn hud_draw_hsv_to_rgb(hsv: HudRealHsvColor) -> HudRealRgbColor {
+    let mut_scaled_hue = hsv.hue * 6.0
+    if hsv.saturation == 0.0 {
+        return HudRealRgbColor {
+            red: hsv.value, green: hsv.value, blue: hsv.value,
+        }
+    }
+    let truncated_sector = mut_scaled_hue.to_i32()
+    let sector = if truncated_sector.to_f32() > mut_scaled_hue {
+        truncated_sector - 1
+    } else { truncated_sector }
+    mut_scaled_hue -= sector.to_f32()
+    let p = (1.0 - hsv.saturation) * hsv.value
+    let q = (1.0 - mut_scaled_hue * hsv.saturation) * hsv.value
+    let t = (1.0 - (1.0 - mut_scaled_hue) * hsv.saturation) * hsv.value
+    if sector == 0 {
+        HudRealRgbColor { red: hsv.value, green: t, blue: p }
+    } else if sector == 1 {
+        HudRealRgbColor { red: q, green: hsv.value, blue: p }
+    } else if sector == 2 {
+        HudRealRgbColor { red: p, green: hsv.value, blue: t }
+    } else if sector == 3 {
+        HudRealRgbColor { red: p, green: q, blue: hsv.value }
+    } else if sector == 4 {
+        HudRealRgbColor { red: t, green: p, blue: hsv.value }
+    } else if sector == 5 {
+        HudRealRgbColor { red: hsv.value, green: p, blue: q }
+    } else {
+        hud_real_rgb_black()
+    }
+}
+
+// rgb_colors_interpolate: linear or HSV interpolation, optionally across
+// the farthest hue path.
+pub fn hud_draw_rgb_colors_interpolate(
+    lower: HudRealRgbColor, upper: HudRealRgbColor, fraction: f32,
+    hsv: bool, farthest_hue_path: bool) -> HudRealRgbColor {
+    let inverse = 1.0 - fraction
+    if hsv {
+        let lower_hsv = hud_draw_rgb_to_hsv(lower)
+        let upper_hsv = hud_draw_rgb_to_hsv(upper)
+        let difference = std.f32.abs(lower_hsv.hue - upper_hsv.hue)
+        if (difference > 0.5) != farthest_hue_path {
+            if lower_hsv.hue < upper_hsv.hue {
+                lower_hsv.hue += 1.0
+            } else {
+                upper_hsv.hue += 1.0
+            }
+        }
+        let hue = inverse * lower_hsv.hue + fraction * upper_hsv.hue
+        if hue > 1.0 { hue -= 1.0 }
+        let saturation = inverse * lower_hsv.saturation +
+            fraction * upper_hsv.saturation
+        let value = inverse * lower_hsv.value + fraction * upper_hsv.value
+        hud_draw_hsv_to_rgb(HudRealHsvColor {
+            hue: hue, saturation: saturation, value: value,
+        })
+    } else {
+        HudRealRgbColor {
+            red: inverse * lower.red + fraction * upper.red,
+            green: inverse * lower.green + fraction * upper.green,
+            blue: inverse * lower.blue + fraction * upper.blue,
+        }
+    }
+}
+
+// render_interpolation_ticks_since: the frame's continuous ticks since a
+// reference tick, never below zero.
+pub fn hud_draw_interpolation_ticks_since(now: i32, then: i32,
+                                          rendering: bool,
+                                          fraction: f32) -> f32 {
+    let ticks = (now - then).to_f32()
+    if !rendering { return ticks }
+    let result = ticks + fraction - 1.0
+    if result > 0.0 { result } else { 0.0 }
+}
+
+pub fn hud_get_flash_duration(hud_color: HudColorDefinition) -> i32 {
+    fast_ftol_C(hud_color.flash_period * HUD_TICKS_PER_SECOND)
+}
+
+pub fn hud_draw_get_flash_color_at_time(hud_color: HudColorDefinition,
+    game_time: i32, reference_value: i32, interpolation_rendering: bool,
+    interpolation_fraction: f32) -> u32 {
+    let ticks = hud_draw_interpolation_ticks_since(game_time,
+        reference_value, interpolation_rendering, interpolation_fraction)
+    hud_draw_get_flash_color(hud_color, ticks, reference_value)
+}
+
+pub fn hud_bitmap_group_scale_from_flags(flags: u16) -> f32 {
+    let force_high_resolution =
+        (flags & BITMAP_GROUP_FLAG_FORCE_HUD_HIGH_RESOLUTION_SCALE) != 0
+    let half_scale = (flags & BITMAP_GROUP_FLAG_HALF_HUD_SCALE) != 0
+    hud_bitmap_group_scale(force_high_resolution, half_scale)
+}
+
+fn hud_bitmap_group_slot(groups: [HudBitmapGroup], group_index: i32)
+    -> i64 {
+    if group_index == HUD_DRAW_NONE { return -1 }
+    let mut_index: u64 = 0
+    while mut_index < groups.len() {
+        if groups[mut_index].group_index == group_index {
+            return mut_index.to_i64()
+        }
+        mut_index += 1
+    }
+    -1
+}
+
+pub fn hud_bitmap_group_scale_for_index(groups: [HudBitmapGroup],
+                                        group_index: i32) -> f32 {
+    let slot = hud_bitmap_group_slot(groups, group_index)
+    if slot < 0 { return 1.0 }
+    hud_bitmap_group_scale_from_flags(groups[slot.to_u64()].flags)
+}
+
+pub fn hud_bitmap_group_is_interface(groups: [HudBitmapGroup],
+                                     group_index: i32) -> bool {
+    let slot = hud_bitmap_group_slot(groups, group_index)
+    slot >= 0 && groups[slot.to_u64()].group_type ==
+        BITMAP_GROUP_TYPE_INTERFACE_BITMAPS
+}
+
+// bitmap_group_get_bitmap_from_sequence: sequence bitmap_count chooses a
+// bitmap, otherwise a sprite or the frame's bitmap; a negative/missing
+// sequence falls back to the frame's bitmap.
+pub fn hud_bitmap_group_get_bitmap_from_sequence(
+    groups: [HudBitmapGroup], group_index: i32, sequence_index: i16,
+    frame_index: i16) -> HudBitmapResult {
+    let absent = HudBitmapResult {
+        present: false, bitmap_index: -1, bitmap: hud_bitmap_data_new(),
+    }
+    let slot = hud_bitmap_group_slot(groups, group_index)
+    if slot < 0 { return absent }
+    let group_slot = slot.to_u64()
+    let mut_bitmap_index: i16 = -1
+    let sequence_count = groups[group_slot].sequences.len().to_i32()
+    if sequence_count > 0 && sequence_index.to_i32() < 0 {
+        // A negative sequence has no sequence; the frame is the bitmap.
+    } else if sequence_count > 0 {
+        let sequence_slot = (sequence_index.to_i32() % sequence_count).to_u64()
+        let bitmap_count = groups[group_slot].sequences[
+            sequence_slot].bitmap_count
+        if bitmap_count > 0 {
+            let frame_mod = frame_index.to_i32() % bitmap_count.to_i32()
+            mut_bitmap_index = (frame_mod + groups[group_slot].sequences[
+                sequence_slot].first_bitmap_index.to_i32()).to_i16()
+        } else if groups[group_slot].sequences[sequence_slot].sprites.len() > 0 &&
+            frame_index >= 0 {
+            if frame_index.to_u64() < groups[group_slot].sequences[
+                sequence_slot].sprites.len() {
+                mut_bitmap_index = groups[group_slot].sequences[
+                    sequence_slot].sprites[frame_index.to_u64()].bitmap_index
+            }
+        }
+    }
+    if mut_bitmap_index == -1 { mut_bitmap_index = frame_index }
+    let bitmap_index = mut_bitmap_index.to_i32()
+    if bitmap_index >= 0 &&
+        bitmap_index.to_u64() < groups[group_slot].bitmaps.len() {
+        HudBitmapResult {
+            present: true,
+            bitmap_index: mut_bitmap_index,
+            bitmap: groups[group_slot].bitmaps[bitmap_index.to_u64()],
+        }
+    } else {
+        absent
+    }
+}
+
+// get_sprite_clip_rect: a sprite's bounds; NONE/no-sprite/no-frame gives none.
+pub fn hud_get_sprite_clip_rect(groups: [HudBitmapGroup],
+                                group_index: i32, sequence_index: i16,
+                                frame_index: i16) -> HudClipResult {
+    let absent = HudClipResult {
+        present: false, clip: hud_draw_default_clip(),
+    }
+    if group_index == HUD_DRAW_NONE || sequence_index == -1 ||
+        frame_index == -1 {
+        return absent
+    }
+    let slot = hud_bitmap_group_slot(groups, group_index)
+    if slot < 0 { return absent }
+    let group_slot = slot.to_u64()
+    let sequence_count = groups[group_slot].sequences.len().to_i32()
+    if sequence_index.to_i32() >= 0 &&
+        sequence_index.to_i32() < sequence_count {
+        let sequence_slot = sequence_index.to_u64()
+        let sprite_count = groups[group_slot].sequences[
+            sequence_slot].sprites.len().to_i32()
+        if sprite_count > 0 && frame_index >= 0 {
+            let sprite_slot = (frame_index.to_i32() % sprite_count).to_u64()
+            return HudClipResult {
+                present: true,
+                clip: groups[group_slot].sequences[
+                    sequence_slot].sprites[sprite_slot].bounds,
+            }
+        }
+    }
+    absent
+}
+
+// hud_retrieve_bitmap_and_bounding_rect's one-shot bad-sprite report is
+// carried in HudDrawState.bad_bitmap_reported.
+pub fn hud_retrieve_bitmap_and_bounding_rect(
+    groups: [HudBitmapGroup], group_index: i32, sequence_index: i16,
+    frame_index: i16, mut state: HudDrawState) -> HudBitmapLookup {
+    let lookup = HudBitmapLookup {
+        bitmap_present: false, bitmap: hud_bitmap_data_new(),
+        bitmap_index: -1, clip_present: false, clip: hud_draw_default_clip(),
+    }
+    let result = HudBitmapResult {
+        present: false, bitmap_index: -1, bitmap: hud_bitmap_data_new(),
+    }
+    let masked_frame = frame_index
+    let slot = hud_bitmap_group_slot(groups, group_index)
+    if slot >= 0 {
+        let group_slot = slot.to_u64()
+        let sequence_count = groups[group_slot].sequences.len().to_i32()
+        if sequence_index.to_i32() >= 0 &&
+            sequence_index.to_i32() < sequence_count {
+            let sequence_slot = sequence_index.to_u64()
+            masked_frame = (frame_index.to_i32() & 0x7fff).to_i16()
+            let sprite_count = groups[group_slot].sequences[
+                sequence_slot].sprites.len().to_i32()
+            if sprite_count != 0 {
+                if sprite_count > 0 {
+                    let sprite_slot = (masked_frame.to_i32() %
+                        sprite_count).to_u64()
+                    let sprite = groups[group_slot].sequences[
+                        sequence_slot].sprites[sprite_slot]
+                    let bitmap_index = sprite.bitmap_index.to_i32()
+                    if bitmap_index >= 0 && bitmap_index.to_u64() <
+                        groups[group_slot].bitmaps.len() {
+                        result.present = true
+                        result.bitmap_index = sprite.bitmap_index
+                        result.bitmap = groups[group_slot].bitmaps[
+                            bitmap_index.to_u64()]
+                    } else if !state.bad_bitmap_reported {
+                        state.bad_bitmap_reported = true
+                        state.bad_bitmap_report_count += 1
+                    }
+                } else if !state.bad_bitmap_reported {
+                    state.bad_bitmap_reported = true
+                    state.bad_bitmap_report_count += 1
+                }
+            } else {
+                result = hud_bitmap_group_get_bitmap_from_sequence(
+                    groups, group_index, sequence_index, masked_frame)
+            }
+        }
+    }
+    if result.present {
+        lookup.bitmap_present = true
+        lookup.bitmap = result.bitmap
+        lookup.bitmap_index = result.bitmap_index
+        let clip = hud_get_sprite_clip_rect(groups, group_index,
+            sequence_index, masked_frame)
+        lookup.clip_present = clip.present
+        lookup.clip = clip.clip
+    }
+    lookup
+}
+
+// hud_calculate_bitmap_bounds: a bitmap's extent around its registration
+// anchor, in unscaled bitmap units.
+pub fn hud_calculate_bitmap_bounds_with_host(host: HudDrawHost,
+    bitmap: HudBitmapData, placement_type: i16, clip: HudDrawRealRect,
+    is_interface_bitmap: bool) -> HudDrawRealRect {
+    let width = (clip.x1 - clip.x0) *
+        (if is_interface_bitmap { 1.0 } else { bitmap.width.to_f32() })
+    let height = (clip.y1 - clip.y0) *
+        (if is_interface_bitmap { 1.0 } else { bitmap.height.to_f32() })
+    let mcc = hud_mcc_anchor_bounds(host, placement_type, width, height)
+    if mcc.0 { return mcc.1 }
+    hud_calculate_bitmap_bounds_from_size(placement_type, width, height)
+}
+
+fn hud_calculate_bitmap_bounds_from_size(placement_type: i16, width: f32,
+    height: f32) -> HudDrawRealRect {
+    if placement_type == HUD_ANCHOR_TOP_LEFT {
+        HudDrawRealRect { x0: 0.0, y0: 0.0, x1: width, y1: height }
+    } else if placement_type == HUD_ANCHOR_TOP_RIGHT {
+        HudDrawRealRect { x0: -width, y0: 0.0, x1: 0.0, y1: height }
+    } else if placement_type == HUD_ANCHOR_BOTTOM_LEFT {
+        HudDrawRealRect { x0: 0.0, y0: -height, x1: width, y1: 0.0 }
+    } else if placement_type == HUD_ANCHOR_BOTTOM_RIGHT {
+        HudDrawRealRect { x0: -width, y0: -height, x1: 0.0, y1: 0.0 }
+    } else if placement_type == HUD_ANCHOR_CENTER {
+        HudDrawRealRect {
+            x0: width * -0.5, y0: height * -0.5,
+            x1: width * 0.5, y1: height * 0.5,
+        }
+    } else {
+        HudDrawRealRect { x0: 0.0, y0: 0.0, x1: width, y1: height }
+    }
+}
+
+pub fn hud_calculate_bitmap_bounds(bitmap: HudBitmapData,
+    placement_type: i16, clip: HudDrawRealRect,
+    is_interface_bitmap: bool) -> HudDrawRealRect {
+    let width = (clip.x1 - clip.x0) *
+        (if is_interface_bitmap { 1.0 } else { bitmap.width.to_f32() })
+    let height = (clip.y1 - clip.y0) *
+        (if is_interface_bitmap { 1.0 } else { bitmap.height.to_f32() })
+    hud_calculate_bitmap_bounds_from_size(placement_type, width, height)
+}
+
+pub fn hud_draw_calculate_bitmap_bounds(bitmap: HudBitmapData,
+    placement_type: i16, clip: HudDrawRealRect,
+    is_interface_bitmap: bool) -> HudDrawRealRect {
+    hud_calculate_bitmap_bounds(bitmap, placement_type, clip,
+        is_interface_bitmap)
+}
+
+fn hud_mcc_edge(host: HudDrawHost, anchor: i16) -> bool {
+    host.policy.mcc_cache_tags_loaded && anchor >= 5 && anchor <= 8
+}
+
+fn hud_mcc_frame_inset(gap: i16, maximum: i32) -> i16 {
+    if gap > 4 {
+        let reduced = gap.to_i32() - gap.to_i32() / 3
+        let inset = if reduced < maximum { reduced } else { maximum }
+        inset.to_i16()
+    } else {
+        0
+    }
+}
+
+// mcc_hud_anchor_point (mcc_hud_draw.c): MCC's 2.5% edge-center anchors
+// and edge-center numbers bound the window/viewport frame or the configured
+// HUD safe zone. Native corners/center return FALSE and keep the stock path.
+pub fn hud_mcc_anchor_point(host: HudDrawHost, anchor: i16,
+    placement: HudPlacement, bitmap_present: bool, bitmap: HudBitmapData,
+    scale: f32) -> (bool, HudDrawPoint) {
+    let handled = false
+    let point = HudDrawPoint { x: 0, y: 0 }
+    if !host.policy.mcc_cache_tags_loaded || anchor < 0 || anchor > 8 ||
+        anchor == HUD_ANCHOR_CENTER {
+        return (false, point)
+    }
+    let native_frame = if host.mcc_weapon_frame is .Some(frame) {
+        frame
+    } else {
+        placement.pad == MCC_HUD_NATIVE_FRAME
+    }
+    if anchor < 4 && native_frame { return (false, point) }
+    let frame = HudDrawRect { x0: 0, y0: 0, x1: 0, y1: 0 }
+    if host.mcc_hud_safe_zone {
+        frame = hud_safe_zone_bounds_for_host(host)
+    } else {
+        let horizontal_inset = host.screen_width / 20
+        frame = host.window_bounds
+        frame.x0 = (frame.x0.to_i32() - hud_mcc_frame_inset(
+            (host.window_bounds.x0.to_i32() -
+                host.viewport_bounds.x0.to_i32()).to_i16(),
+            horizontal_inset).to_i32()).to_i16()
+        frame.x1 = (frame.x1.to_i32() + hud_mcc_frame_inset(
+            (host.viewport_bounds.x1.to_i32() -
+                host.window_bounds.x1.to_i32()).to_i16(),
+            horizontal_inset).to_i32()).to_i16()
+        frame.y0 = (frame.y0.to_i32() - hud_mcc_frame_inset(
+            (host.window_bounds.y0.to_i32() -
+                host.viewport_bounds.y0.to_i32()).to_i16(), 24).to_i32()).to_i16()
+        frame.y1 = (frame.y1.to_i32() + hud_mcc_frame_inset(
+            (host.viewport_bounds.y1.to_i32() -
+                host.window_bounds.y1.to_i32()).to_i16(), 24).to_i32()).to_i16()
+    }
+    let x: f32 = 0.0
+    let y: f32 = 0.0
+    if anchor < 4 {
+        let right = (anchor & 1) != 0
+        let bottom = (anchor & 2) != 0
+        x = (if right { frame.x1 } else { frame.x0 }).to_f32() +
+            placement.offset_x.to_f32() * scale * (if right { -1.0 } else { 1.0 })
+        y = (if bottom { frame.y1 } else { frame.y0 }).to_f32() +
+            placement.offset_y.to_f32() * scale * (if bottom { -1.0 } else { 1.0 })
+    } else {
+        x = if anchor == HUD_MCC_ANCHOR_LEFT_CENTER {
+            frame.x0.to_f32()
+        } else if anchor == HUD_MCC_ANCHOR_RIGHT_CENTER {
+            frame.x1.to_f32()
+        } else {
+            (frame.x0.to_f32() + frame.x1.to_f32()) * 0.5
+        }
+        y = if anchor == HUD_MCC_ANCHOR_TOP_CENTER {
+            frame.y0.to_f32()
+        } else if anchor == HUD_MCC_ANCHOR_BOTTOM_CENTER {
+            frame.y1.to_f32()
+        } else {
+            (frame.y0.to_f32() + frame.y1.to_f32()) * 0.5
+        }
+        x += placement.offset_x.to_f32() * scale *
+            (if anchor == HUD_MCC_ANCHOR_RIGHT_CENTER { -1.0 } else { 1.0 })
+        y += placement.offset_y.to_f32() * scale *
+            (if anchor == HUD_MCC_ANCHOR_BOTTOM_CENTER { -1.0 } else { 1.0 })
+    }
+    x -= host.viewport_bounds.x0.to_f32()
+    y -= host.viewport_bounds.y0.to_f32()
+    if bitmap_present {
+        if anchor < 4 {
+            let right = (anchor & 1) != 0
+            let bottom = (anchor & 2) != 0
+            x += (bitmap.registration_x.to_f32() -
+                (if right { bitmap.width.to_f32() } else { 0.0 })) * scale
+            y += (bitmap.registration_y.to_f32() -
+                (if bottom { bitmap.height.to_f32() } else { 0.0 })) * scale
+        } else {
+            x += (bitmap.registration_x.to_f32() -
+                (if anchor == HUD_MCC_ANCHOR_RIGHT_CENTER {
+                    bitmap.width.to_f32()
+                } else if anchor <= HUD_MCC_ANCHOR_BOTTOM_CENTER {
+                    bitmap.width.to_f32() * 0.5
+                } else { 0.0 })) * scale
+            y += (bitmap.registration_y.to_f32() -
+                (if anchor == HUD_MCC_ANCHOR_BOTTOM_CENTER {
+                    bitmap.height.to_f32()
+                } else if anchor >= HUD_MCC_ANCHOR_LEFT_CENTER {
+                    bitmap.height.to_f32() * 0.5
+                } else { 0.0 })) * scale
+        }
+    }
+    (true, HudDrawPoint { x: hud_short_trunc(x), y: hud_short_trunc(y) })
+}
+
+// mcc_hud_anchor_bounds: edge-center bounds for anchors 5..8.
+pub fn hud_mcc_anchor_bounds(host: HudDrawHost, anchor: i16,
+    width: f32, height: f32) -> (bool, HudDrawRealRect) {
+    let bounds = HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+    if !hud_mcc_edge(host, anchor) { return (false, bounds) }
+    let x0 = if anchor == HUD_MCC_ANCHOR_RIGHT_CENTER {
+        -width
+    } else if anchor <= HUD_MCC_ANCHOR_BOTTOM_CENTER {
+        -width * 0.5
+    } else { 0.0 }
+    let y0 = if anchor == HUD_MCC_ANCHOR_BOTTOM_CENTER {
+        -height
+    } else if anchor >= HUD_MCC_ANCHOR_LEFT_CENTER {
+        -height * 0.5
+    } else { 0.0 }
+    (true, HudDrawRealRect {
+        x0: x0, y0: y0, x1: x0 + width, y1: y0 + height,
+    })
+}
+
+// mcc_hud_anchor_number: edge-center number cursor offset for anchors 5..8.
+pub fn hud_mcc_anchor_number(host: HudDrawHost, anchor: i16,
+    width: f32, origin: i16) -> (bool, i16) {
+    if !hud_mcc_edge(host, anchor) { return (false, origin) }
+    let offset = if anchor <= HUD_MCC_ANCHOR_BOTTOM_CENTER {
+        width * 0.5
+    } else if anchor == HUD_MCC_ANCHOR_LEFT_CENTER {
+        width
+    } else { 0.0 }
+    (true, hud_short_trunc(origin.to_f32() + offset))
+}
+
+// The HUD safe-zone margins from display.hud_safe_zone in the host.
+pub fn hud_safe_zone_bounds_for_host(host: HudDrawHost) -> HudDrawRect {
+    let margins = hud_safe_zone_margins(host.safe_zone.mode,
+        host.safe_zone.columns, host.safe_zone.lines, host.window_count)
+    hud_safe_zone_bounds(host.window_bounds, host.viewport_bounds,
+        host.screen_bounds.x1.to_i32() - host.screen_bounds.x0.to_i32(),
+        host.screen_bounds.y1.to_i32() - host.screen_bounds.y0.to_i32(),
+        margins.0, margins.1)
+}
+
+pub fn hud_safe_zone_centers_windows_for_host(host: HudDrawHost) -> bool {
+    let margins = hud_safe_zone_margins(host.safe_zone.mode,
+        host.safe_zone.columns, host.safe_zone.lines, host.window_count)
+    hud_safe_zone_centers_windows(margins.0, margins.1)
+}
+
+// hud_calculate_point with the render camera/safe-zone host inputs.
+pub fn hud_calculate_point(
+    local_player_index: i16,
+    absolute_placement: HudAbsolutePlacement,
+    placement: HudPlacement,
+    bitmap_present: bool,
+    bitmap: HudBitmapData,
+    in_multiplayer: bool,
+    override_scale: f32,
+    host: HudDrawHost) -> HudDrawPoint {
+    let _ = local_player_index
+    let scale = if in_multiplayer && override_scale != 0.0 {
+        override_scale
+    } else {
+        hud_globals_get_scale(in_multiplayer)
+    }
+    let mcc = hud_mcc_anchor_point(host, absolute_placement.corner,
+        placement, bitmap_present, bitmap, scale)
+    if mcc.0 { return mcc.1 }
+    let safe_bounds = hud_safe_zone_bounds_for_host(host)
+    hud_draw_calculate_point(
+        absolute_placement.corner,
+        placement.offset_x, placement.offset_y,
+        in_multiplayer, override_scale,
+        safe_bounds, host.viewport_bounds, host.window_bounds,
+        bitmap_present,
+        bitmap.width.to_i32(), bitmap.height.to_i32(),
+        bitmap.registration_x.to_i32(), bitmap.registration_y.to_i32())
+}
+
+// hud_zoomed_layout_begin/end (HALO_PORT_WIDE_INTERFACE): a zoomed view's
+// elements lay out in a 640-column window centered in the wide one.
+pub fn hud_zoomed_layout_begin(window_bounds: HudDrawRect,
+                               screen_width: i32) -> HudZoomedLayout {
+    let width = window_bounds.x1.to_i32() - window_bounds.x0.to_i32()
+    let mut_inset: i32 = 0
+    if screen_width > 0 {
+        mut_inset = (width - width * 640 / screen_width) / 2
+    }
+    let inset = mut_inset.to_i16()
+    HudZoomedLayout {
+        saved_window_bounds: window_bounds,
+        window_bounds: HudDrawRect {
+            x0: (window_bounds.x0.to_i32() + inset.to_i32()).to_i16(),
+            y0: window_bounds.y0,
+            x1: (window_bounds.x1.to_i32() - inset.to_i32()).to_i16(),
+            y1: window_bounds.y1,
+        },
+    }
+}
+
+pub fn hud_zoomed_layout_end(saved_window_bounds: HudDrawRect)
+    -> HudDrawRect {
+    saved_window_bounds
+}
+
+// hud_point_sampled: single-player 640x480 texel-for-pixel HUD draws
+// point sample; scaled, split-screen or anamorphic draws filter.
+pub fn hud_point_sampled(local_player_count: i32, screen_scale: f32,
+    screen_width: i32, xy_scale: HudRealVector2,
+    console_anamorphic_screen: bool) -> bool {
+    let width_ok = if console_anamorphic_screen {
+        screen_width == 640
+    } else { true }
+    local_player_count == 1 && screen_scale == 1.0 && width_ok &&
+        xy_scale.i == 1.0 && xy_scale.j == 1.0
+}
+
+// The rasterizer's framebuffer combine for an overlay's blend function.
+pub fn hud_multitexture_blend_code(blending_function: i16) -> i16 {
+    if blending_function == HUD_MULTITEXTURE_BLEND_FUNCTION_ADD {
+        HUD_DRAW_BLEND_ALPHA_BLEND
+    } else if blending_function ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT {
+        HUD_DRAW_BLEND_DOUBLE_MULTIPLY
+    } else if blending_function ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY {
+        HUD_DRAW_BLEND_MULTIPLY
+    } else if blending_function ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY2X {
+        HUD_DRAW_BLEND_ADD
+    } else if blending_function == HUD_MULTITEXTURE_BLEND_FUNCTION_DOT {
+        HUD_DRAW_BLEND_SUBTRACT
+    } else {
+        HUD_DRAW_BLEND_ALPHA_BLEND
+    }
+}
+
+// Halo PC's multitexture-overlay blend-order workaround. OpenSauce maps and
+// the older Custom Edition maps on Chimera's list use the pair one place
+// before the requested one; two-map overlays keep their second stage.
+pub fn hud_multitexture_overlay_gearbox_pair(
+    blending_function: [i16; 2], opensauce_map_active: bool,
+    listed: bool) -> HudGearboxBlendResult {
+    let result = HudGearboxBlendResult {
+        applied: false, first_map_only: false,
+        pc_blending_function: [blending_function[0], blending_function[1]],
+    }
+    if (!opensauce_map_active && !listed) ||
+        blending_function[0] < 0 ||
+        blending_function[0] >= NUMBER_OF_HUD_MULTITEXTURE_BLEND_FUNCTIONS ||
+        blending_function[1] < 0 ||
+        blending_function[1] >= NUMBER_OF_HUD_MULTITEXTURE_BLEND_FUNCTIONS {
+        return result
+    }
+    let place: [i16; 5] = [0, 4, 2, 3, 1]
+    let function_at: [i16; 5] = [
+        HUD_MULTITEXTURE_BLEND_FUNCTION_ADD,
+        HUD_MULTITEXTURE_BLEND_FUNCTION_DOT,
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY,
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY2X,
+        HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT,
+    ]
+    let pair = place[blending_function[0].to_u64()].to_i32() * 5 +
+        place[blending_function[1].to_u64()].to_i32() - 1
+    let mut_out = HudGearboxBlendResult {
+        applied: true, first_map_only: pair < 0,
+        pc_blending_function: [blending_function[0], blending_function[1]],
+    }
+    if pair >= 0 {
+        mut_out.pc_blending_function[0] =
+            function_at[(pair / 5).to_u64()]
+        mut_out.pc_blending_function[1] =
+            function_at[(pair % 5).to_u64()]
+    }
+    mut_out
+}
+
+pub fn hud_multitexture_overlays_follow_zoom(
+    overlays: [HudMultitextureOverlayDefinition]) -> bool {
+    let overlay_index: u64 = 0
+    while overlay_index < overlays.len() {
+        let effector_index: u64 = 0
+        while effector_index <
+            overlays[overlay_index].effectors.len() {
+            if overlays[overlay_index].effectors[effector_index].source ==
+                HUD_MULTITEXTURE_EFFECTOR_SOURCE_ZOOM_LEVEL {
+                return true
+            }
+            effector_index += 1
+        }
+        overlay_index += 1
+    }
+    false
+}
+
+pub fn hud_number_shows_only_when_zoomed(
+    number: HudNumberElementDefinition) -> bool {
+    hud_flag_set(number.number_flags.to_u32(),
+        HUD_NUMBER_SHOW_ONLY_WHEN_ZOOMED_BIT)
+}
+
+pub fn hud_quad_vertices(point: HudDrawPoint,
+    clip: HudDrawRealRect, bounds: HudDrawRealRect, xy_scale: HudRealVector2,
+    theta: f32, color: u32) -> [HudDrawVertex; 4] {
+    let sin_theta = std.f32.sin(theta)
+    let cos_theta = std.f32.cos(theta)
+    let vertices = [hud_draw_vertex_new(); 4]
+    let vertex_index: i32 = 0
+    while vertex_index < 4 {
+        let right = ((vertex_index + 1) & 2) != 0
+        let bottom = vertex_index > 1
+        let texture_x = if right { clip.x1 } else { clip.x0 }
+        let texture_y = if bottom { clip.y1 } else { clip.y0 }
+        let bound_x = if right { bounds.x1 } else { bounds.x0 }
+        let bound_y = if bottom { bounds.y1 } else { bounds.y0 }
+        let offset_x = fast_ftol_C(
+            (bound_x * cos_theta - bound_y * sin_theta) * xy_scale.i)
+        let offset_y = fast_ftol_C(
+            (bound_y * cos_theta + bound_x * sin_theta) * xy_scale.j)
+        vertices[vertex_index.to_u64()] = HudDrawVertex {
+            position_x: (point.x.to_i32() + offset_x).to_f32(),
+            position_y: (point.y.to_i32() + offset_y).to_f32(),
+            texture_x: texture_x,
+            texture_y: texture_y,
+            color: color,
+        }
+        vertex_index += 1
+    }
+    vertices
+}
+
+pub fn hud_draw_bitmap_internal(
+    meter_present: bool, meter_parameters: HudRasterizerMeterParameters,
+    bitmap: HudBitmapData, point: HudDrawPoint, clip: HudDrawRealRect,
+    bounds: HudDrawRealRect, xy_scale: HudRealVector2, theta: f32,
+    color: u32, is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    host: HudDrawHost, mut state: HudDrawState) {
+    let vertices = hud_quad_vertices(point, clip, bounds, xy_scale,
+        theta, color)
+    let mirrored_across = false
+    if theta == 0.0 && host.policy.wide_screen_fullscreen_mirror &&
+        host.policy.cache_file_tags_are_ce {
+        let window_x0: f32 = 0.0
+        let window_x1 = (host.viewport_bounds.x1.to_i32() -
+            host.viewport_bounds.x0.to_i32()).to_f32()
+        let window_y0: f32 = 0.0
+        let window_y1 = (host.viewport_bounds.y1.to_i32() -
+            host.viewport_bounds.y0.to_i32()).to_f32()
+        let middle_width = (window_y1 - window_y0) * 4.0 / 3.0
+        let x0 = vertices[0].position_x
+        let x1 = vertices[1].position_x
+        let y0 = vertices[0].position_y
+        let y1 = vertices[2].position_y
+        if window_x1 - window_x0 > middle_width + 2.0 && x1 > x0 &&
+            x1 - x0 >= middle_width - 2.0 &&
+            y0 <= window_y0 + 1.0 && y1 >= window_y1 - 1.0 &&
+            x0 > window_x0 && x1 < window_x1 {
+            let texels_per_unit =
+                (vertices[1].texture_x - vertices[0].texture_x) / (x1 - x0)
+            let vertex_index: i32 = 0
+            while vertex_index < 4 {
+                let slot = vertex_index.to_u64()
+                let left = vertices[slot].position_x == x0
+                let edge = if left { window_x0 } else { window_x1 }
+                vertices[slot].texture_x +=
+                    (edge - vertices[slot].position_x) * texels_per_unit
+                vertices[slot].position_x = edge
+                vertex_index += 1
+            }
+            mirrored_across = true
+        }
+    }
+    let point_sampled = meter_present &&
+        (hud_point_sampled(host.local_player_count, host.screen_scale,
+            host.screen_width, xy_scale,
+            host.policy.console_anamorphic_screen) ||
+            bitmap.mcc_meter_point_sampled)
+    let command = HudDrawBitmapCommand {
+        bitmap: bitmap,
+        bitmap_present: true,
+        point: point,
+        clip: clip,
+        bounds: bounds,
+        xy_scale: xy_scale,
+        map_scale: HudRealVector2 { i: 1.0, j: 1.0 },
+        map_texture_scale: HudRealVector2 { i: 1.0, j: 1.0 },
+        theta: theta,
+        color: color,
+        vertices: vertices,
+        meter_parameters: meter_parameters,
+        has_meter: meter_present,
+        point_sampled: point_sampled,
+        framebuffer_blend_function: HUD_DRAW_BLEND_ALPHA_MULTIPLY_ADD,
+        map_wrapped: if mirrored_across { 2 } else { 0 },
+        mirrored_across: mirrored_across,
+        is_interface_bitmap: is_interface_bitmap,
+        is_crosshair_bitmap: is_crosshair_bitmap,
+    }
+    state.commands.push(HudDrawCommand.Bitmap(command))
+}
+
+pub fn hud_draw_bitmap_with_meter(
+    meter_present: bool, meter_parameters: HudRasterizerMeterParameters,
+    bitmap: HudBitmapData,
+    absolute_placement: HudAbsolutePlacement,
+    placement: HudPlacement, clip_present: bool, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32, in_multiplayer: bool,
+    is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    host: HudDrawHost, mut state: HudDrawState) {
+    let default_clip = hud_draw_default_clip()
+    if is_interface_bitmap {
+        default_clip.x1 = bitmap.width.to_f32()
+        default_clip.y1 = bitmap.height.to_f32()
+    }
+    let actual_clip = if clip_present { clip } else { default_clip }
+    let xy_scale = HudRealVector2 {
+        i: placement.scale_x * scale,
+        j: placement.scale_y * scale,
+    }
+    let offset_scaled = in_multiplayer &&
+        !hud_flag_set(placement.multiplayer_scaling_flags.to_u32(),
+            HUD_DRAW_DONT_SCALE_OFFSET_BIT)
+    let empty_bitmap = hud_bitmap_data_new()
+    let point = hud_calculate_point(host.local_player_index,
+        absolute_placement, placement, false, empty_bitmap, offset_scaled,
+        0.0, host)
+    let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
+        absolute_placement.corner, actual_clip, is_interface_bitmap)
+    hud_draw_bitmap_internal(meter_present, meter_parameters, bitmap, point,
+        actual_clip, bounds, xy_scale, theta, color, is_interface_bitmap,
+        is_crosshair_bitmap, host, mut state)
+}
+
+pub fn hud_draw_bitmap(
+    bitmap: HudBitmapData,
+    absolute_placement: HudAbsolutePlacement,
+    placement: HudPlacement, clip_present: bool, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32, in_multiplayer: bool,
+    is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    host: HudDrawHost, mut state: HudDrawState) {
+    hud_draw_bitmap_with_meter(false, hud_rasterizer_meter_parameters_new(),
+        bitmap, absolute_placement, placement, clip_present, clip, scale,
+        theta, color, in_multiplayer, is_interface_bitmap,
+        is_crosshair_bitmap, host, mut state)
+}
+
+pub fn hud_draw_bitmap_direct(
+    bitmap_present: bool, bitmap: HudBitmapData, placement: i16,
+    point: HudDrawPoint, clip_present: bool, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32, is_interface_bitmap: bool,
+    host: HudDrawHost, mut state: HudDrawState) {
+    if !bitmap_present { return }
+    let default_clip = hud_draw_default_clip()
+    if is_interface_bitmap {
+        default_clip.x1 = bitmap.width.to_f32()
+        default_clip.y1 = bitmap.height.to_f32()
+    }
+    let actual_clip = if clip_present { clip } else { default_clip }
+    let xy_scale = HudRealVector2 { i: scale, j: scale }
+    let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap, placement,
+        actual_clip, is_interface_bitmap)
+    hud_draw_bitmap_internal(false, hud_rasterizer_meter_parameters_new(),
+        bitmap, point, actual_clip, bounds, xy_scale, theta, color,
+        is_interface_bitmap, false, host, mut state)
+}
+
+// hud_meter_custom_edition: a Halo PC-channel meter bitmap ignores the
+// Xbox opacity darkening, takes fade as its RGB tint and computes a minimum
+// alpha (Chimera's fix).
+pub fn hud_meter_custom_edition(meter: HudDrawMeterElementDefinition,
+    bitmap: HudBitmapData,
+    mut parameters: HudRasterizerMeterParameters)
+    -> HudRasterizerMeterParameters {
+    if !bitmap.is_meter { return parameters }
+    let fade = hud_pin(meter.fade, 0.0, 1.0)
+    parameters.tint_color = real_alpha_intensity_to_pixel32(fade, 1.0)
+    let minimum_alpha: f32 = 0.0
+    if meter.min_alpha > 0.0 {
+        minimum_alpha = hud_pin(meter.min_alpha, 0.001, 1.0)
+    } else if meter.fade < 0.5 {
+        minimum_alpha = 1.0
+    } else {
+        minimum_alpha = 0.5
+    }
+    let converted = fast_ftol_C(minimum_alpha * 255.0)
+    if converted < 1 { converted = 1 }
+    parameters.port_minimum_alpha = converted.to_u8()
+    parameters
+}
+
+pub fn hud_draw_meter_parameters(
+    meter: HudDrawMeterElementDefinition, bitmap: HudBitmapData,
+    min_value: u8, max_value: u8, draw_flags: i16,
+    reference_time: f32, reference_value: f32,
+    custom_edition: bool) -> HudRasterizerMeterParameters {
+    let parameters = hud_rasterizer_meter_parameters_new()
+    let min_alpha = fast_ftol_C(
+        meter.alpha_multiplier.to_f32() * min_value.to_f32() +
+        meter.alpha_bias.to_f32())
+    if min_alpha < 0 { min_alpha = 0 }
+    if min_alpha > 255 { min_alpha = 255 }
+    let minimum_value = meter.minimum_value.to_i32()
+    if min_alpha < minimum_value { min_alpha = minimum_value }
+    let max_alpha = fast_ftol_C(
+        meter.alpha_multiplier.to_f32() * max_value.to_f32() +
+        meter.alpha_bias.to_f32())
+    if max_alpha < 0 { max_alpha = 0 }
+    if max_alpha > 255 { max_alpha = 255 }
+    if max_alpha < minimum_value { max_alpha = minimum_value }
+    let min_alpha_bits = (min_alpha.to_u32() & 0xffu32) << 24
+    let max_alpha_bits = (max_alpha.to_u32() & 0xffu32) << 24
+
+    if hud_flag_set(draw_flags.to_u32(), HUD_DRAW_DISABLED_BIT) {
+        parameters.gradient_min_color = 0
+        parameters.flash_color = 0
+        parameters.gradient_max_color = 0
+    } else if !hud_flag_set(meter.meter_flags.to_u32(),
+        HUD_METER_SWITCH_COLOR_ON_STATE_CHANGE_BIT) {
+        let fade: f32 = 0.0
+        if reference_time < 0.0 {
+            fade = 0.0
+        } else {
+            fade = hud_pin(1.0 - reference_time, 0.0, 1.0)
+        }
+        let flash_color = hud_draw_pixel32_to_rgb(meter.flash_color)
+        flash_color.red *= fade
+        flash_color.green *= fade
+        flash_color.blue *= fade
+        parameters.gradient_min_color =
+            (meter.min_color & 0x00ffffffu32) | min_alpha_bits
+        parameters.gradient_max_color = meter.max_color & 0x00ffffffu32
+        parameters.flash_color =
+            (hud_draw_rgb_to_pixel32(flash_color) & 0x00ffffffu32) |
+            max_alpha_bits
+    } else if hud_flag_set(draw_flags.to_u32(),
+        HUD_DRAW_FLASHING_BIT) {
+        if hud_flag_set(meter.meter_flags.to_u32(),
+            HUD_METER_INTERPOLATES_BETWEEN_MIN_MAX_BIT) {
+            let min_color = hud_draw_pixel32_to_rgb(meter.min_color)
+            let max_color = hud_draw_pixel32_to_rgb(meter.max_color)
+            let interpolation_value: f32 = 0.0
+            if hud_flag_set(meter.meter_flags.to_u32(),
+                HUD_METER_INVERT_INTERPOLATION_VALUE_BIT) {
+                interpolation_value = 1.0 - reference_value
+            } else {
+                interpolation_value = reference_value
+            }
+            let hsv = hud_flag_set(meter.meter_flags.to_u32(),
+                HUD_METER_INTERPOLATE_IN_HSV_SPACE_BIT)
+            let farthest = hud_flag_set(meter.meter_flags.to_u32(),
+                HUD_METER_INTERPOLATE_ALONG_FARTHEST_HUE_PATH_BIT)
+            let color = hud_draw_rgb_colors_interpolate(min_color,
+                max_color, interpolation_value, hsv, farthest)
+            parameters.gradient_min_color =
+                hud_draw_rgb_to_pixel32(color) | min_alpha_bits
+            parameters.gradient_max_color = hud_draw_rgb_to_pixel32(color)
+            parameters.flash_color = min_alpha_bits
+        } else {
+            parameters.gradient_min_color =
+                (meter.max_color & 0x00ffffffu32) | min_alpha_bits
+            parameters.flash_color = min_alpha_bits
+            parameters.gradient_max_color = meter.max_color & 0x00ffffffu32
+        }
+    } else {
+        parameters.gradient_min_color =
+            min_alpha_bits | (meter.min_color & 0x00ffffffu32)
+        parameters.flash_color = min_alpha_bits
+        parameters.gradient_max_color = meter.min_color & 0x00ffffffu32
+    }
+
+    parameters.background_color =
+        ((255 - ((meter.empty_color >> 24) & 255)) << 24) |
+        (meter.empty_color & 0x00ffffffu32)
+    parameters.tint_color = real_alpha_intensity_to_pixel32(
+        hud_pin(meter.fade, 0.0, 1.0),
+        hud_pin(1.0 - meter.opacity, 0.0, 1.0))
+    parameters.gradient = 1.0
+    parameters.flash_color_is_negative = false
+    parameters.tint_mode_2 = true
+    parameters.port_minimum_alpha = 0
+    parameters.pad13 = 0
+    if custom_edition {
+        parameters = hud_meter_custom_edition(meter, bitmap, mut parameters)
+    }
+    parameters
+}
+
+pub fn hud_draw_meter(
+    local_player_index: i16,
+    absolute_placement: HudAbsolutePlacement,
+    meter: HudDrawMeterElementDefinition, min_value: u8, max_value: u8,
+    draw_flags: i16, reference_time: f32, reference_value: f32,
+    host: HudDrawHost, mut state: HudDrawState) {
+    let result = hud_bitmap_group_get_bitmap_from_sequence(
+        host.bitmap_groups.view_of(), meter.meter_bitmap_index,
+        meter.sequence_index, 0)
+    if !result.present || !result.bitmap.hardware_format { return }
+    let clip = hud_get_sprite_clip_rect(host.bitmap_groups.view_of(),
+        meter.meter_bitmap_index, meter.sequence_index, 0)
+    let is_interface_bitmap = hud_bitmap_group_is_interface(host.bitmap_groups.view_of(),
+        meter.meter_bitmap_index)
+    let parameters = hud_draw_meter_parameters(meter, result.bitmap,
+        min_value, max_value, draw_flags, reference_time, reference_value,
+        host.policy.custom_edition)
+    let in_multiplayer = hud_flag_set(draw_flags.to_u32(),
+        HUD_DRAW_IN_MULTIPLAYER_BIT)
+    let _ = local_player_index
+    hud_draw_bitmap_with_meter(true, parameters, result.bitmap,
+        absolute_placement, meter.placement, clip.present, clip.clip,
+        1.0, 0.0, 0xffffffffu32, in_multiplayer, is_interface_bitmap,
+        false, host, mut state)
+}
+
+pub fn hud_draw_multitexture_overlay_get_current_weapon_definition(
+    host: HudDrawHost) -> (bool, HudWeaponInterfaceState) {
+    if host.weapon_state_available {
+        (true, host.weapon_state)
+    } else {
+        (false, hud_draw_weapon_interface_state_new())
+    }
+}
+
+// hud_draw_multitexture_overlay: evaluates an overlay's effectors and emits
+// the rasterizer screen-quad command (three maps, blend functions, tints,
+// offsets, fades and geometry offset).
+pub fn hud_draw_multitexture_overlay(
+    overlay: HudMultitextureOverlayDefinition,
+    local_player_index: i16,
+    point: HudDrawPoint, clip: HudDrawRealRect, bounds: HudDrawRealRect,
+    xy_scale: HudRealVector2, theta: f32, color: u32,
+    host: HudDrawHost, mut state: HudDrawState) {
+    let _ = local_player_index
+    let vertices = hud_quad_vertices(point, clip, bounds, xy_scale, theta,
+        color)
+    let weapon_pair = hud_draw_multitexture_overlay_get_current_weapon_definition(
+        host)
+    let weapon_state = weapon_pair.1
+
+    let geometry_offset = HudRealVector2 { i: 0.0, j: 0.0 }
+    let has_offset = false
+    let map_present = [false; 3]
+    let map_bitmaps = [hud_bitmap_data_new(); 3]
+    let map_scale = [HudRealVector2 { i: 0.0, j: 0.0 }; 3]
+    let map_texture_scale = [HudRealVector2 { i: 0.0, j: 0.0 }; 3]
+    let map_offset = [
+        HudRealPoint2 { x: overlay.map_offset[0].i, y: overlay.map_offset[0].j },
+        HudRealPoint2 { x: overlay.map_offset[1].i, y: overlay.map_offset[1].j },
+        HudRealPoint2 { x: overlay.map_offset[2].i, y: overlay.map_offset[2].j },
+    ]
+    let map_offset_present = [false; 3]
+    let map_tint = [hud_real_rgb_black(); 3]
+    let map_tint_present = [false; 3]
+    let map_fade: [f32; 3] = [1.0; 3]
+    let map_fade_present = [false; 3]
+    let map_wrapped = [0u8; 3]
+    let map0_to_1_blend_function =
+        hud_multitexture_blend_code(overlay.map_blending_function[0])
+    let map1_to_2_blend_function =
+        hud_multitexture_blend_code(overlay.map_blending_function[1])
+
+    let map_index: i32 = 0
+    while map_index < 3 {
+        let slot = map_index.to_u64()
+        let bitmap_result = hud_bitmap_group_get_bitmap_from_sequence(
+            host.bitmap_groups.view_of(), overlay.map_group_indices[slot], 0, 0)
+        if bitmap_result.present {
+            let bitmap = bitmap_result.bitmap
+            map_present[slot] = true
+            map_bitmaps[slot] = bitmap
+            let scale_x: f32 = if overlay.map_scale[slot].i == 0.0 {
+                1.0
+            } else { 1.0 / overlay.map_scale[slot].i }
+            let scale_y: f32 = if overlay.map_scale[slot].j == 0.0 {
+                1.0
+            } else { 1.0 / overlay.map_scale[slot].j }
+            let width = bitmap.width.to_i32()
+            let height = bitmap.height.to_i32()
+            let non_power_of_two = ((width - 1) & width) != 0 ||
+                ((height - 1) & height) != 0
+            if non_power_of_two {
+                map_texture_scale[slot].i = 1.0 / width.to_f32()
+                map_texture_scale[slot].j = 1.0 / height.to_f32()
+            } else {
+                map_texture_scale[slot].i = 1.0
+                map_texture_scale[slot].j = 1.0
+            }
+            if host.policy.mcc_cache_tags_loaded {
+                let mcc_linear =
+                    (bitmap.flags & BITMAPS_FLAG_LINEAR) != 0
+                map_texture_scale[slot].i = if mcc_linear {
+                    width.to_f32()
+                } else { 1.0 }
+                map_texture_scale[slot].j = if mcc_linear {
+                    height.to_f32()
+                } else { 1.0 }
+            }
+            map_scale[slot].i = scale_x
+            map_scale[slot].j = scale_y
+            map_offset_present[slot] = true
+            map_wrapped[slot] = if overlay.map_clamp[slot] != 0 { 1 } else { 0 }
+        }
+        map_index += 1
+    }
+
+    let effector_index: u64 = 0
+    while effector_index < overlay.effectors.len() {
+        let effector = overlay.effectors[effector_index]
+        let source_value: f32 = 0.0
+        if effector.source == HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH {
+            source_value = host.player_pitch
+        } else if effector.source ==
+            HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_LOADED {
+            source_value = weapon_state.magazines[0].rounds_loaded.to_f32()
+        } else if effector.source ==
+            HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_TOTAL {
+            source_value = weapon_state.magazines[0].rounds_remaining.to_f32()
+        } else if effector.source ==
+            HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_HEAT {
+            source_value = weapon_state.heat
+        } else if effector.source ==
+            HUD_MULTITEXTURE_EFFECTOR_SOURCE_EXPLICIT {
+            source_value = effector.in_bounds[0]
+        } else if effector.source ==
+            HUD_MULTITEXTURE_EFFECTOR_SOURCE_ZOOM_LEVEL {
+            source_value = host.zoom_level.to_f32()
+        } else {
+            source_value = 0.0
+        }
+
+        let dest_value: f32 = 0.0
+        let dest_color = hud_real_rgb_black()
+        if effector.in_bounds[1] == effector.in_bounds[0] ||
+            effector.out_bounds[1] == effector.out_bounds[0] {
+            dest_value = effector.out_bounds[0]
+            dest_color = effector.tint_color_lower_bounds
+        } else {
+            let fraction = hud_pin(
+                (source_value - effector.in_bounds[0]) /
+                (effector.in_bounds[1] - effector.in_bounds[0]),
+                0.0, 1.0)
+            dest_value = (1.0 - fraction) * effector.out_bounds[0] +
+                fraction * effector.out_bounds[1]
+            dest_color = hud_draw_rgb_colors_interpolate(
+                effector.tint_color_lower_bounds,
+                effector.tint_color_upper_bounds, fraction, false, false)
+        }
+
+        if effector.destination ==
+            HUD_MULTITEXTURE_EFFECTOR_DESTINATION_GEOMETRY_OFFSET {
+            has_offset = true
+            geometry_offset.i = if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_HORIZONTAL_OFFSET {
+                dest_value
+            } else { 0.0 }
+            geometry_offset.j = if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_VERTICAL_OFFSET {
+                dest_value
+            } else { 0.0 }
+        } else if effector.destination >=
+            HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP &&
+            effector.destination <=
+            HUD_MULTITEXTURE_EFFECTOR_DESTINATION_TERTIARY_MAP {
+            let map_slot = (effector.destination -
+                HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP).to_u64()
+            if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_TINT {
+                map_tint[map_slot] = dest_color
+                map_tint_present[map_slot] = true
+            } else if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_HORIZONTAL_OFFSET {
+                if map_offset_present[map_slot] {
+                    map_offset[map_slot].x += dest_value
+                }
+            } else if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_VERTICAL_OFFSET {
+                if map_offset_present[map_slot] {
+                    map_offset[map_slot].y += dest_value
+                }
+            } else if effector.destination_type ==
+                HUD_MULTITEXTURE_EFFECTOR_TYPE_ALPHA {
+                map_fade[map_slot] = dest_value
+                map_fade_present[map_slot] = true
+            }
+        }
+        effector_index += 1
+    }
+
+    if host.policy.custom_edition {
+        if map_present[0] && map_present[1] && map_present[2] {
+            let pc = hud_multitexture_overlay_gearbox_pair(
+                overlay.map_blending_function,
+                host.policy.opensauce_map_active,
+                host.policy.gearbox_multitexture_blend_modes)
+            if pc.applied {
+                if pc.first_map_only {
+                    map_present[1] = false
+                    map_present[2] = false
+                } else {
+                    map0_to_1_blend_function =
+                        hud_multitexture_blend_code(pc.pc_blending_function[0])
+                    map1_to_2_blend_function =
+                        hud_multitexture_blend_code(pc.pc_blending_function[1])
+                }
+            }
+        }
+        if host.policy.gearbox_block_multitexture_overlays {
+            map_present[0] = false
+        }
+    }
+
+    if map_present[0] {
+        let command = HudDrawMultitextureCommand {
+            vertices: vertices,
+            point: point,
+            clip: clip,
+            bounds: bounds,
+            xy_scale: xy_scale,
+            theta: theta,
+            color: color,
+            point_sampled: hud_point_sampled(host.local_player_count,
+                host.screen_scale, host.screen_width, xy_scale,
+                host.policy.console_anamorphic_screen),
+            has_offset: has_offset,
+            offset: geometry_offset,
+            map_present: map_present,
+            map_bitmaps: map_bitmaps,
+            map_scale: map_scale,
+            map_texture_scale: map_texture_scale,
+            map_offset: map_offset,
+            map_offset_present: map_offset_present,
+            map_tint: map_tint,
+            map_tint_present: map_tint_present,
+            map_fade: map_fade,
+            map_fade_present: map_fade_present,
+            map_wrapped: map_wrapped,
+            map0_to_1_blend_function: map0_to_1_blend_function,
+            map1_to_2_blend_function: map1_to_2_blend_function,
+            framebuffer_blend_function: overlay.framebuffer_blend_function,
+        }
+        state.commands.push(HudDrawCommand.Multitexture(command))
+    }
+}
+
+pub fn hud_draw_static_element(
+    local_player_index: i16,
+    absolute_placement: HudAbsolutePlacement,
+    static_element: HudDrawStaticElementDefinition,
+    draw_flags: i16, flash_reference_time: i32,
+    host: HudDrawHost, mut state: HudDrawState) {
+    if host.policy.console_performance_mode &&
+        !host.policy.console_performance_hud_frames {
+        return
+    }
+    let bitmap_result = hud_bitmap_group_get_bitmap_from_sequence(
+        host.bitmap_groups.view_of(), static_element.interface_bitmap_group_index,
+        static_element.sequence_index, 0)
+    if !bitmap_result.present || !bitmap_result.bitmap.hardware_format {
+        return
+    }
+    let bitmap = bitmap_result.bitmap
+    let clip_result = hud_get_sprite_clip_rect(host.bitmap_groups.view_of(),
+        static_element.interface_bitmap_group_index,
+        static_element.sequence_index, 0)
+    let is_interface_bitmap = hud_bitmap_group_is_interface(host.bitmap_groups.view_of(),
+        static_element.interface_bitmap_group_index)
+    let color: u32 = 0
+    if hud_flag_set(draw_flags.to_u32(), HUD_DRAW_DISABLED_BIT) {
+        color = static_element.colors.disabled_color
+    } else if hud_flag_set(draw_flags.to_u32(), HUD_DRAW_FLASHING_BIT) {
+        color = hud_draw_get_flash_color_at_time(static_element.colors,
+            host.game_time, flash_reference_time,
+            host.interpolation_rendering, host.interpolation_fraction)
+    } else {
+        color = static_element.colors.color
+    }
+    let in_multiplayer = hud_flag_set(draw_flags.to_u32(),
+        HUD_DRAW_IN_MULTIPLAYER_BIT)
+    hud_draw_bitmap_with_meter(false, hud_rasterizer_meter_parameters_new(),
+        bitmap, absolute_placement, static_element.placement,
+        clip_result.present, clip_result.clip, 1.0, 0.0, color,
+        in_multiplayer, is_interface_bitmap, false, host, mut state)
+    let _ = local_player_index
+
+    let overlay_index: u64 = 0
+    while overlay_index < static_element.multitexture_overlays.len() {
+        let overlay = static_element.multitexture_overlays[overlay_index].clone()
+        let default_clip = hud_draw_default_clip()
+        if is_interface_bitmap {
+            default_clip.x1 = bitmap.width.to_f32()
+            default_clip.y1 = bitmap.height.to_f32()
+        }
+        let actual_clip = if clip_result.present {
+            clip_result.clip
+        } else { default_clip }
+        let xy_scale = HudRealVector2 {
+            i: static_element.placement.scale_x,
+            j: static_element.placement.scale_y,
+        }
+        let offset_scaled = in_multiplayer && !hud_flag_set(
+            static_element.placement.multiplayer_scaling_flags.to_u32(),
+            HUD_DRAW_DONT_SCALE_OFFSET_BIT)
+        let empty_bitmap = hud_bitmap_data_new()
+        let point = hud_calculate_point(host.local_player_index,
+            absolute_placement, static_element.placement, false,
+            empty_bitmap, offset_scaled, 0.0, host)
+        let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
+            absolute_placement.corner, actual_clip, is_interface_bitmap)
+        hud_draw_multitexture_overlay(overlay, local_player_index, point,
+            actual_clip, bounds, xy_scale, 0.0, color, host, mut state)
+        overlay_index += 1
+    }
+}
+
+pub fn hud_draw_weapon_overlays(
+    local_player_index: i16,
+    absolute_placement: HudAbsolutePlacement,
+    overlays: HudDrawWeaponOverlayDefinition,
+    type_flags: i32, reference_time: i32, draw_flags: i16,
+    in_multiplayer: bool, host: HudDrawHost, mut state: HudDrawState) {
+    let _ = local_player_index
+    let item_index: u64 = 0
+    while item_index < overlays.items.len() {
+        let item = overlays.items[item_index]
+        if !hud_flag_set(item.flags.to_u32(),
+                HUD_DRAW_OVERLAY_RUNTIME_INVALID_BIT) &&
+            (item.overlay_type.to_i32() & type_flags) != 0 {
+            let sequence_present = false
+            let sequence_sprites_count: i32 = 0
+            if overlays.bitmap_index != HUD_DRAW_NONE {
+                let group_slot = hud_bitmap_group_slot(
+                    host.bitmap_groups.view_of(), overlays.bitmap_index)
+                if group_slot >= 0 {
+                    let group_slot_u = group_slot.to_u64()
+                    let sequence_count = host.bitmap_groups[
+                        group_slot_u].sequences.len().to_i32()
+                    if item.sequence_index.to_i32() >= 0 &&
+                        item.sequence_index.to_i32() < sequence_count {
+                        sequence_present = true
+                        sequence_sprites_count = host.bitmap_groups[
+                            group_slot_u].sequences[
+                            item.sequence_index.to_u64()].sprites.len().to_i32()
+                    } else if !state.bad_bitmap_reported {
+                        state.bad_bitmap_reported = true
+                        state.bad_bitmap_report_count += 1
+                    }
+                }
+            }
+            let flashes = hud_flag_set(item.flags.to_u32(),
+                HUD_DRAW_OVERLAY_FLASHES_BIT)
+            let draw_flashing = hud_flag_set(draw_flags.to_u32(),
+                HUD_DRAW_FLASHING_BIT)
+            let color: u32 = 0
+            if flashes && draw_flashing {
+                color = hud_draw_get_flash_color_at_time(item.colors,
+                    host.game_time, reference_time,
+                    host.interpolation_rendering,
+                    host.interpolation_fraction)
+            } else {
+                color = item.colors.color
+            }
+            let frame_index: i16 = 0
+            if flashes && draw_flashing && item.frame_rate > 0 &&
+                sequence_present && sequence_sprites_count > 0 {
+                let elapsed = host.game_time - reference_time
+                let frames = elapsed / item.frame_rate.to_i32() /
+                    HUD_DRAW_TICKS_PER_SECOND
+                frame_index = (frames % sequence_sprites_count).to_i16()
+            }
+            let lookup = hud_retrieve_bitmap_and_bounding_rect(
+                host.bitmap_groups.view_of(), overlays.bitmap_index,
+                item.sequence_index, frame_index, mut state)
+            if lookup.bitmap_present && lookup.bitmap.hardware_format {
+                hud_draw_bitmap_with_meter(false,
+                    hud_rasterizer_meter_parameters_new(), lookup.bitmap,
+                    absolute_placement, item.placement,
+                    lookup.clip_present, lookup.clip, 1.0, 0.0, color,
+                    in_multiplayer, false, false, host, mut state)
+            }
+        }
+        item_index += 1
+    }
+}
+
+fn hud_digits_elsewhere_allowed(
+    source_bitmap: HudBitmapData, number_bitmap: HudBitmapData,
+    source_present: bool, number_present: bool,
+    opensauce_map_active: bool, mut state: HudDrawState) -> bool {
+    if !number_present || !source_present ||
+        source_bitmap.key == number_bitmap.key || !opensauce_map_active {
+        return false
+    }
+    if !state.digits_elsewhere_reported {
+        state.digits_elsewhere_reported = true
+    }
+    true
+}
+
+pub fn hud_numbers_unscaled_size(host: HudDrawHost, characters: i16)
+    -> (bool, f32, f32) {
+    let number = host.hud_number
+    if number is .None { return (false, 0.0, 0.0) }
+    let definition = number ?? HudNumberDefinition {
+        number_bitmap_group_index: HUD_DRAW_NONE,
+        number_bitmap_unused: [0; 3],
+        character_width: 0, screen_width: 0, x_offset: 0, y_offset: 0,
+        decimal_point_width: 0, colon_width: 0, pad: 0,
+        unused: [0; 19],
+    }
+    let state = hud_draw_state_new()
+    let lookup = hud_retrieve_bitmap_and_bounding_rect(host.bitmap_groups.view_of(),
+        definition.number_bitmap_group_index, 0, 0, mut state)
+    if !lookup.bitmap_present { return (false, 0.0, 0.0) }
+    let width = characters.to_f32() * definition.screen_width.to_f32()
+    let clip_height: f32 = if lookup.clip_present {
+        lookup.clip.y1 - lookup.clip.y0
+    } else { 1.0 }
+    let height = clip_height * lookup.bitmap.height.to_f32() *
+        hud_bitmap_group_scale_for_index(host.bitmap_groups.view_of(),
+            definition.number_bitmap_group_index)
+    (true, width, height)
+}
+
+fn hud_numbers_draw_frame(
+    definition: HudNumberDefinition, group_index: i32,
+    source_bitmap: HudBitmapData, source_present: bool,
+    digits_on_one_bitmap: bool, frame_index: i16, point: HudDrawPoint,
+    corner: i16, digit_scale: f32, color: u32,
+    is_interface_bitmap: bool, host: HudDrawHost, mut state: HudDrawState) {
+    let lookup = hud_retrieve_bitmap_and_bounding_rect(host.bitmap_groups.view_of(),
+        group_index, 0, frame_index, mut state)
+    if !lookup.bitmap_present { return }
+    if digits_on_one_bitmap &&
+        source_present && lookup.bitmap.key != source_bitmap.key {
+        let _ = hud_digits_elsewhere_allowed(source_bitmap, lookup.bitmap,
+            source_present, lookup.bitmap_present,
+            host.policy.opensauce_map_active, mut state)
+    }
+    hud_draw_bitmap_direct(true, lookup.bitmap, corner, point,
+        lookup.clip_present, lookup.clip, digit_scale, 0.0, color,
+        is_interface_bitmap, host, mut state)
+}
+
+pub fn hud_draw_numbers(
+    local_player_index: i16,
+    absolute_placement: HudAbsolutePlacement,
+    numbers: HudNumberElementDefinition, value: i16,
+    decimal_value: i16, draw_flags: i16, flash_reference_time: i32,
+    override_scale: f32, host: HudDrawHost, mut state: HudDrawState) {
+    if host.hud_number is .None { return }
+    let definition = host.hud_number ?? HudNumberDefinition {
+        number_bitmap_group_index: HUD_DRAW_NONE,
+        number_bitmap_unused: [0; 3],
+        character_width: 0, screen_width: 0, x_offset: 0, y_offset: 0,
+        decimal_point_width: 0, colon_width: 0, pad: 0,
+        unused: [0; 19],
+    }
+    let group_index = definition.number_bitmap_group_index
+    let group_slot = hud_bitmap_group_slot(host.bitmap_groups.view_of(),
+        group_index)
+    let group_present = group_slot >= 0
+    let source = hud_bitmap_group_get_bitmap_from_sequence(
+        host.bitmap_groups.view_of(), group_index, 0, 0)
+    let mut_km = (value.to_i32() > 999)
+    let digits_on_one_bitmap = true
+    let is_interface_bitmap = false
+    if group_present {
+        let group_slot_u = group_slot.to_u64()
+        let sequence_count = host.bitmap_groups[
+            group_slot_u].sequences.len().to_i32()
+        digits_on_one_bitmap = sequence_count <= 0 ||
+            host.bitmap_groups[group_slot_u].sequences[
+                0].sprites.len() > 0
+        is_interface_bitmap = host.bitmap_groups[
+            group_slot_u].group_type ==
+            BITMAP_GROUP_TYPE_INTERFACE_BITMAPS
+    }
+    if !source.present || !source.bitmap.hardware_format { return }
+    let source_bitmap = source.bitmap
+
+    let negative = value < 0
+    let fractional_active = numbers.fractional_digits != 0 &&
+        decimal_value.to_i32() != HUD_DRAW_NONE
+    let digit_count = numbers.digits.to_f32()
+    if fractional_active {
+        let fractional = numbers.fractional_digits.to_i32()
+        if fractional > 4 { fractional = 4 }
+        digit_count += (fractional + 1).to_f32()
+    }
+    let decimal_point_width: f32 = 0.0
+    if numbers.fractional_digits != 0 {
+        decimal_point_width = definition.decimal_point_width.to_f32()
+    }
+    let in_multiplayer = hud_flag_set(draw_flags.to_u32(),
+        HUD_DRAW_IN_MULTIPLAYER_BIT)
+    let scale: f32 = 1.0
+    if override_scale > 0.0 {
+        scale = override_scale
+    } else {
+        scale = hud_globals_get_scale(in_multiplayer)
+    }
+    if hud_flag_set(numbers.placement.multiplayer_scaling_flags.to_u32(),
+        HUD_DRAW_HIGH_RESOLUTION_SCALE_BIT) &&
+        !host.policy.gearbox_hud_number_scale {
+        scale *= 0.5
+    }
+    let digit_scale = scale
+    if host.policy.custom_edition {
+        digit_scale *= hud_bitmap_group_scale_for_index(host.bitmap_groups.view_of(),
+            group_index)
+    }
+    if host.policy.mcc_cache_tags_loaded {
+        digit_scale *= host.policy.mcc_hud_canvas_scale
+    }
+    let value_i = value.to_i32()
+    let decimal_i = decimal_value.to_i32()
+    if hud_flag_set(numbers.number_flags.to_u32(),
+        HUD_NUMBER_SHOW_TRAILING_M_BIT) {
+        digit_count += 1.0
+        if mut_km {
+            decimal_i = value_i * 10
+            value_i /= 1000
+        }
+    }
+    if value_i < 0 { value_i = -value_i }
+
+    let empty_bitmap = hud_bitmap_data_new()
+    let origin = hud_calculate_point(local_player_index,
+        absolute_placement, numbers.placement, false, empty_bitmap,
+        in_multiplayer, 0.0, host)
+    let screen_width = definition.screen_width.to_f32()
+    let corner = absolute_placement.corner
+    let cursor_x: i16 = 0
+    let mcc_number = hud_mcc_anchor_number(host, corner,
+        ((digit_count - 1.0) * screen_width + decimal_point_width) * scale,
+        origin.x)
+    if mcc_number.0 {
+        cursor_x = mcc_number.1
+    } else if corner == HUD_ANCHOR_TOP_LEFT ||
+        corner == HUD_ANCHOR_BOTTOM_LEFT {
+        cursor_x = hud_short_trunc(((digit_count - 2.0) * screen_width +
+            decimal_point_width) * scale + origin.x.to_f32())
+    } else if corner == HUD_ANCHOR_CENTER {
+        cursor_x = hud_short_trunc(((digit_count - 1.0) * screen_width +
+            decimal_point_width) * scale * 0.5 + origin.x.to_f32())
+    } else {
+        cursor_x = origin.x
+    }
+    let cursor_y = origin.y
+    let color: u32 = 0
+    if hud_flag_set(draw_flags.to_u32(), HUD_DRAW_DISABLED_BIT) {
+        color = numbers.colors.disabled_color
+    } else if hud_flag_set(draw_flags.to_u32(), HUD_DRAW_FLASHING_BIT) {
+        color = hud_draw_get_flash_color_at_time(numbers.colors,
+            host.game_time, flash_reference_time,
+            host.interpolation_rendering, host.interpolation_fraction)
+    } else {
+        color = numbers.colors.color
+    }
+
+    if hud_flag_set(numbers.number_flags.to_u32(),
+        HUD_NUMBER_SHOW_TRAILING_M_BIT) {
+        let frame = if mut_km {
+            HUD_NUMBER_KILOMETERS_INDEX
+        } else { HUD_NUMBER_METERS_INDEX }
+        hud_numbers_draw_frame(definition, group_index, source_bitmap,
+            source.present, digits_on_one_bitmap, frame,
+            HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
+            color, is_interface_bitmap, host, mut state)
+        cursor_x = hud_short_trunc(cursor_x.to_f32() -
+            screen_width * scale)
+    }
+
+    if numbers.fractional_digits != 0 && decimal_i >= 0 {
+        let fractional = numbers.fractional_digits.to_i32()
+        if fractional > 4 { fractional = 4 }
+        let digit_index = fractional
+        while digit_index < 4 {
+            decimal_i /= 10
+            digit_index += 1
+        }
+        digit_index = 0
+        while digit_index < fractional {
+            let frame = (decimal_i % 10).to_i16()
+            hud_numbers_draw_frame(definition, group_index, source_bitmap,
+                source.present, digits_on_one_bitmap, frame,
+                HudDrawPoint { x: cursor_x, y: cursor_y }, corner,
+                digit_scale, color, is_interface_bitmap, host, mut state)
+            cursor_x = hud_short_trunc(cursor_x.to_f32() -
+                screen_width * scale)
+            decimal_i /= 10
+            digit_index += 1
+        }
+        cursor_x = hud_short_trunc(cursor_x.to_f32() +
+            screen_width * scale)
+        cursor_x = hud_short_trunc(cursor_x.to_f32() -
+            decimal_point_width * scale)
+        hud_numbers_draw_frame(definition, group_index, source_bitmap,
+            source.present, digits_on_one_bitmap, HUD_NUMBER_DECIMAL_INDEX,
+            HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
+            color, is_interface_bitmap, host, mut state)
+        cursor_x = hud_short_trunc(cursor_x.to_f32() -
+            screen_width * scale)
+    }
+
+    let digits = numbers.digits.to_i32()
+    let digit_index: i32 = 0
+    while digit_index < digits {
+        let digit = (value_i % 10).to_i16()
+        if value_i == 0 && !hud_flag_set(numbers.number_flags.to_u32(),
+            HUD_NUMBER_SHOW_ALL_LEADING_ZEROS_BIT) {
+            break
+        }
+        hud_numbers_draw_frame(definition, group_index, source_bitmap,
+            source.present, digits_on_one_bitmap, digit,
+            HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
+            color, is_interface_bitmap, host, mut state)
+        cursor_x = hud_short_trunc(cursor_x.to_f32() -
+            screen_width * scale)
+        value_i /= 10
+        digit_index += 1
+    }
+
+    if negative {
+        hud_numbers_draw_frame(definition, group_index, source_bitmap,
+            source.present, digits_on_one_bitmap,
+            HUD_NUMBER_NEGATIVE_SIGN_INDEX,
+            HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
+            color, is_interface_bitmap, host, mut state)
+    }
+}
+
+@derive(Copy)
+pub struct HudScreenEffectMaskState {
+    mask_key: i32,
+    scale: f32,
+    valid: bool,
+}
+
+pub fn hud_screen_effect_mask_state_new() -> HudScreenEffectMaskState {
+    HudScreenEffectMaskState { mask_key: HUD_DRAW_NONE, scale: 1.0, valid: false }
+}
+
+// hud_set_screen_effect_mask/hud_screen_effect_mask_scale (CE): the zoom
+// mask bitmap's group high-resolution scale is kept for that exact mask.
+pub fn hud_set_screen_effect_mask(mut state: HudScreenEffectMaskState,
+    mask_key: i32, mask_present: bool, group_scale: f32) {
+    if mask_present {
+        state.mask_key = mask_key
+        state.scale = group_scale
+        state.valid = true
+    } else {
+        state.mask_key = HUD_DRAW_NONE
+        state.scale = 1.0
+        state.valid = false
+    }
+}
+
+pub fn hud_screen_effect_mask_scale(state: HudScreenEffectMaskState,
+    mask_key: i32, mask_present: bool) -> f32 {
+    if mask_present && state.valid && state.mask_key == mask_key {
+        state.scale
+    } else {
+        1.0
+    }
+}
+
+// ---------- HUD draw model tests ----------
+
+fn hud_test_bitmap(key: i32, width: i16, height: i16,
+                   flags: u16) -> HudBitmapData {
+    HudBitmapData {
+        key: key, width: width, height: height, flags: flags,
+        registration_x: 0, registration_y: 0,
+        hardware_format: true, is_meter: false,
+        mcc_meter_point_sampled: false,
+    }
+}
+
+fn hud_test_group(group_index: i32, group_type: i16, flags: u16,
+                  sequences: Vec<HudBitmapGroupSequence>,
+                  bitmaps: Vec<HudBitmapData>) -> HudBitmapGroup {
+    HudBitmapGroup {
+        group_index: group_index, group_type: group_type, flags: flags,
+        sequences: sequences.clone(), bitmaps: bitmaps.clone(),
+    }
+}
+
+fn hud_test_sprite_group(group_index: i32, bitmap_key: i32, width: i16,
+                         height: i16, bounds: HudDrawRealRect)
+    -> HudBitmapGroup {
+    let bitmaps = Vec.new<HudBitmapData>()
+    bitmaps.push(hud_test_bitmap(bitmap_key, width, height, 0))
+    let sprites = Vec.new<HudBitmapSprite>()
+    sprites.push(HudBitmapSprite { bitmap_index: 0, bounds: bounds })
+    let sequences = Vec.new<HudBitmapGroupSequence>()
+    sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0, sprites: sprites,
+    })
+    hud_test_group(group_index, 0, 0, sequences, bitmaps)
+}
+
+fn hud_test_host_with(groups: Vec<HudBitmapGroup>) -> HudDrawHost {
+    let host = hud_draw_host_new()
+    host.bitmap_groups = groups.clone()
+    host
+}
+
+test "hud draw color rounding hsv interpolation zoom and mask helpers" {
+    assert std.mem.size_of<HudNumberDefinition>() == 0x64
+    assert fast_ftol_C(0.0) == 0
+    assert fast_ftol_C(1.4) == 1
+    assert fast_ftol_C(1.5) == 2
+    assert fast_ftol_C(2.5) == 2
+    assert fast_ftol_C(3.5) == 4
+    assert fast_ftol_C(-1.5) == -2
+    assert fast_ftol_C(-3.6) == -4
+    assert hud_draw_rgb_to_pixel32(hud_real_rgb_white()) == 0x00ffffff
+    let rgb = hud_draw_pixel32_to_rgb(0x00123456)
+    assert std.f32.abs(rgb.red - 18.0 / 255.0) < 0.0001
+    assert std.f32.abs(rgb.green - 52.0 / 255.0) < 0.0001
+    assert std.f32.abs(rgb.blue - 86.0 / 255.0) < 0.0001
+
+    let red = HudRealRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
+    let green = HudRealRgbColor { red: 0.0, green: 1.0, blue: 0.0 }
+    let red_hsv = hud_draw_rgb_to_hsv(red)
+    assert red_hsv.hue == 0.0 && red_hsv.saturation == 1.0 &&
+        red_hsv.value == 1.0
+    let green_hsv = hud_draw_rgb_to_hsv(green)
+    assert std.f32.abs(green_hsv.hue - 1.0 / 3.0) < 0.001
+    let back_red = hud_draw_hsv_to_rgb(red_hsv)
+    assert std.f32.abs(back_red.red - 1.0) < 0.001 &&
+        back_red.green == 0.0 && back_red.blue == 0.0
+
+    let linear = hud_draw_rgb_colors_interpolate(red, green, 0.5,
+        false, false)
+    assert std.f32.abs(linear.red - 0.5) < 0.001 &&
+        std.f32.abs(linear.green - 0.5) < 0.001 && linear.blue == 0.0
+    let shortest = hud_draw_rgb_colors_interpolate(red, green, 0.5,
+        true, false)
+    assert shortest.red > 0.99 && shortest.green > 0.99 &&
+        shortest.blue < 0.01
+    let farthest = hud_draw_rgb_colors_interpolate(red, green, 0.5,
+        true, true)
+    assert farthest.blue > 0.99 && farthest.red < 0.01 &&
+        farthest.green < 0.01
+
+    assert hud_draw_interpolation_ticks_since(10, 5, false, 0.0) == 5.0
+    assert hud_draw_interpolation_ticks_since(10, 5, true, 0.5) == 4.5
+    assert hud_draw_interpolation_ticks_since(5, 5, true, 0.5) == 0.0
+    let color = HudColorDefinition {
+        color: 0xFF000000, flash_color: 0xFFFFFFFF, flash_period: 2.0,
+        flash_delay: 0.5, number_of_flashes: 1, flash_flags: 0,
+        flash_length: 1.0, disabled_color: 0xFF112233,
+        custom_up_ticks: 0, custom_fade_ticks: 0,
+    }
+    assert hud_get_flash_duration(color) == 60
+    assert hud_draw_get_flash_color_at_time(color, 15, 0, false, 0.0) ==
+        0xFFFFFFFF
+    assert hud_draw_get_flash_color_at_time(color, 50, 0, false, 0.0) ==
+        0xFF000000
+
+    let window = HudDrawRect { x0: 0, y0: 0, x1: 1280, y1: 480 }
+    let zoomed = hud_zoomed_layout_begin(window, 2560)
+    assert zoomed.saved_window_bounds.x1 == 1280
+    assert zoomed.window_bounds.x0 == 480 &&
+        zoomed.window_bounds.x1 == 800
+    assert hud_zoomed_layout_end(zoomed.saved_window_bounds).x1 == 1280
+    assert hud_point_sampled(1, 1.0, 640,
+        HudRealVector2 { i: 1.0, j: 1.0 }, false)
+    assert !hud_point_sampled(2, 1.0, 640,
+        HudRealVector2 { i: 1.0, j: 1.0 }, false)
+    assert !hud_point_sampled(1, 1.0, 640,
+        HudRealVector2 { i: 2.0, j: 1.0 }, false)
+    assert !hud_point_sampled(1, 1.0, 800,
+        HudRealVector2 { i: 1.0, j: 1.0 }, true)
+
+    let mask = hud_screen_effect_mask_state_new()
+    assert hud_screen_effect_mask_scale(mask, 5, true) == 1.0
+    hud_set_screen_effect_mask(mut mask, 5, true, 0.5)
+    assert hud_screen_effect_mask_scale(mask, 5, true) == 0.5
+    assert hud_screen_effect_mask_scale(mask, 6, true) == 1.0
+    assert hud_screen_effect_mask_scale(mask, 5, false) == 1.0
+    hud_set_screen_effect_mask(mut mask, 5, false, 0.5)
+    assert hud_screen_effect_mask_scale(mask, 5, true) == 1.0
+}
+
+test "hud bitmap catalog retrieval clips sprites and scales groups" {
+    let bitmaps = Vec.new<HudBitmapData>()
+    bitmaps.push(hud_test_bitmap(10, 32, 16, 0))
+    bitmaps.push(hud_test_bitmap(11, 64, 32, 0))
+    let sprites = Vec.new<HudBitmapSprite>()
+    sprites.push(HudBitmapSprite {
+        bitmap_index: 0,
+        bounds: HudDrawRealRect { x0: 0.25, y0: 0.5, x1: 0.75, y1: 1.0 },
+    })
+    sprites.push(HudBitmapSprite {
+        bitmap_index: 1,
+        bounds: HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 1.0, y1: 0.5 },
+    })
+    let sequences = Vec.new<HudBitmapGroupSequence>()
+    sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0, sprites: sprites,
+    })
+    sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 1, bitmap_count: 2,
+        sprites: Vec.new<HudBitmapSprite>(),
+    })
+    let flags = BITMAP_GROUP_FLAG_FORCE_HUD_HIGH_RESOLUTION_SCALE |
+        BITMAP_GROUP_FLAG_HALF_HUD_SCALE
+    let groups = Vec.new<HudBitmapGroup>()
+    groups.push(hud_test_group(7, BITMAP_GROUP_TYPE_INTERFACE_BITMAPS,
+        flags, sequences, bitmaps))
+
+    let state = hud_draw_state_new()
+    let frame1 = hud_retrieve_bitmap_and_bounding_rect(groups.view_of(),
+        7, 0, 1, mut state)
+    assert frame1.bitmap_present && frame1.bitmap.key == 11 &&
+        frame1.bitmap_index == 1 && frame1.clip_present
+    assert frame1.clip.x0 == 0.0 && frame1.clip.x1 == 1.0 &&
+        frame1.clip.y0 == 0.0 && frame1.clip.y1 == 0.5
+    let frame2 = hud_retrieve_bitmap_and_bounding_rect(groups.view_of(),
+        7, 0, 2, mut state)
+    assert frame2.bitmap_present && frame2.bitmap.key == 10
+    assert frame2.clip.x0 == 0.25 && frame2.clip.x1 == 0.75
+    let seq1 = hud_retrieve_bitmap_and_bounding_rect(groups.view_of(),
+        7, 1, 2, mut state)
+    assert seq1.bitmap_present && seq1.bitmap.key == 11 &&
+        !seq1.clip_present
+    let missing = hud_retrieve_bitmap_and_bounding_rect(groups.view_of(),
+        7, 4, 0, mut state)
+    assert !missing.bitmap_present && !missing.clip_present
+    let none = hud_retrieve_bitmap_and_bounding_rect(groups.view_of(),
+        HUD_DRAW_NONE, 0, 0, mut state)
+    assert !none.bitmap_present
+
+    let fallback = hud_bitmap_group_get_bitmap_from_sequence(
+        groups.view_of(), 7, -1, 1)
+    assert fallback.present && fallback.bitmap.key == 11
+    let no_clip = hud_get_sprite_clip_rect(groups.view_of(), 7, 1, 0)
+    assert !no_clip.present
+    assert !hud_get_sprite_clip_rect(groups.view_of(), 7, 0, -1).present
+
+    let bad_bitmaps = Vec.new<HudBitmapData>()
+    bad_bitmaps.push(hud_test_bitmap(20, 16, 16, 0))
+    let bad_sprites = Vec.new<HudBitmapSprite>()
+    bad_sprites.push(HudBitmapSprite {
+        bitmap_index: 42, bounds: hud_draw_default_clip(),
+    })
+    let bad_sequences = Vec.new<HudBitmapGroupSequence>()
+    bad_sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0, sprites: bad_sprites,
+    })
+    let bad_groups = Vec.new<HudBitmapGroup>()
+    bad_groups.push(hud_test_group(8, 0, 0, bad_sequences, bad_bitmaps))
+    let bad_state = hud_draw_state_new()
+    let bad = hud_retrieve_bitmap_and_bounding_rect(bad_groups.view_of(),
+        8, 0, 0, mut bad_state)
+    assert !bad.bitmap_present && bad_state.bad_bitmap_reported &&
+        bad_state.bad_bitmap_report_count == 1
+    let bad_again = hud_retrieve_bitmap_and_bounding_rect(
+        bad_groups.view_of(), 8, 0, 0, mut bad_state)
+    assert !bad_again.bitmap_present && bad_state.bad_bitmap_report_count == 1
+
+    assert hud_bitmap_group_scale_from_flags(flags) == 0.25
+    assert hud_bitmap_group_scale_for_index(groups.view_of(), 7) == 0.25
+    assert hud_bitmap_group_scale_for_index(groups.view_of(), 99) == 1.0
+    assert hud_bitmap_group_is_interface(groups.view_of(), 7)
+    assert !hud_bitmap_group_is_interface(bad_groups.view_of(), 8)
+
+    let bitmap = hud_test_bitmap(1, 32, 16, 0)
+    let full = hud_draw_default_clip()
+    let bounds = hud_calculate_bitmap_bounds(bitmap,
+        HUD_ANCHOR_TOP_LEFT, full, false)
+    assert bounds.x0 == 0.0 && bounds.x1 == 32.0 &&
+        bounds.y0 == 0.0 && bounds.y1 == 16.0
+    let right = hud_calculate_bitmap_bounds(bitmap,
+        HUD_ANCHOR_TOP_RIGHT, full, false)
+    assert right.x0 == -32.0 && right.x1 == 0.0
+    let bottom = hud_calculate_bitmap_bounds(bitmap,
+        HUD_ANCHOR_BOTTOM_LEFT, full, false)
+    assert bottom.y0 == -16.0 && bottom.y1 == 0.0
+    let bottom_right = hud_calculate_bitmap_bounds(bitmap,
+        HUD_ANCHOR_BOTTOM_RIGHT, full, false)
+    assert bottom_right.x0 == -32.0 && bottom_right.y1 == 0.0
+    let centered = hud_calculate_bitmap_bounds(bitmap, HUD_ANCHOR_CENTER,
+        full, false)
+    assert centered.x0 == -16.0 && centered.x1 == 16.0 &&
+        centered.y0 == -8.0 && centered.y1 == 8.0
+    let clipped = HudDrawRealRect { x0: 0.25, y0: 0.5, x1: 0.75, y1: 1.0 }
+    let clipped_bounds = hud_calculate_bitmap_bounds(bitmap,
+        HUD_ANCHOR_TOP_LEFT, clipped, true)
+    assert clipped_bounds.x1 == 0.5 && clipped_bounds.y1 == 0.5
+}
+
+test "hud point calculation safe zone and bitmap draw commands" {
+    let host = hud_draw_host_new()
+    let bitmap = HudBitmapData {
+        key: 3, width: 100, height: 50, flags: 0,
+        registration_x: 5, registration_y: 7,
+        hardware_format: true, is_meter: false,
+        mcc_meter_point_sampled: false,
+    }
+    let placement = HudPlacement {
+        offset_x: 10, offset_y: 20, scale_x: 2.0, scale_y: 2.0,
+        multiplayer_scaling_flags: 0, pad: 0, unused: [0; 5],
+    }
+    let abs_tl = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
+    }
+    let tl = hud_calculate_point(0, abs_tl, placement, true, bitmap,
+        false, 0.0, host)
+    assert tl.x == 15 && tl.y == 27
+    let abs_tr = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_RIGHT, pad: 0, unused: [0; 8],
+    }
+    let tr = hud_calculate_point(0, abs_tr, placement, true, bitmap,
+        false, 0.0, host)
+    assert tr.x == 640 - 10 + 5 - 100 && tr.y == 27
+    let abs_bl = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_BOTTOM_LEFT, pad: 0, unused: [0; 8],
+    }
+    let bl = hud_calculate_point(0, abs_bl, placement, true, bitmap,
+        false, 0.0, host)
+    assert bl.x == 15 && bl.y == 480 - 20 + 7 - 50
+    let abs_br = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_BOTTOM_RIGHT, pad: 0, unused: [0; 8],
+    }
+    let br = hud_calculate_point(0, abs_br, placement, true, bitmap,
+        false, 0.0, host)
+    assert br.x == 640 - 10 + 5 - 100 &&
+        br.y == 480 - 20 + 7 - 50
+    let abs_center = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_CENTER, pad: 0, unused: [0; 8],
+    }
+    let center = hud_calculate_point(0, abs_center, placement, true, bitmap,
+        false, 0.0, host)
+    assert center.x == 320 + 10 + 5 + 50 &&
+        center.y == 240 + 20 + 7 + 50
+
+    let pc_host = hud_test_host_with(Vec.new<HudBitmapGroup>())
+    pc_host.safe_zone = HudSafeZoneConfig { mode: HUD_SAFE_ZONE_PC,
+        columns: 8, lines: 8 }
+    let safe = hud_safe_zone_bounds_for_host(pc_host)
+    assert safe.x0 == 8 && safe.x1 == 632 && safe.y0 == 8 && safe.y1 == 472
+    assert hud_safe_zone_centers_windows_for_host(pc_host)
+    let no_bitmap = hud_calculate_point(0, abs_tl, placement, false,
+        bitmap, false, 0.0, pc_host)
+    assert no_bitmap.x == 18 && no_bitmap.y == 28
+    assert !hud_safe_zone_centers_windows_for_host(host)
+
+    let state = hud_draw_state_new()
+    hud_draw_bitmap_direct(true, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 10, y: 20 }, false, hud_draw_default_clip(),
+        1.0, 0.0, 0xAABBCCDD, false, host, mut state)
+    assert state.commands.len() == 1
+    let command = state.commands[0]
+    assert command is .Bitmap(_)
+    match command {
+        .Bitmap(cmd) => {
+            assert cmd.bitmap_present && cmd.bitmap.key == 3
+            assert cmd.vertices[0].position_x == 10.0 &&
+                cmd.vertices[0].position_y == 20.0
+            assert cmd.vertices[1].position_x == 110.0 &&
+                cmd.vertices[2].position_y == 70.0
+            assert cmd.vertices[0].texture_x == 0.0 &&
+                cmd.vertices[1].texture_x == 1.0 &&
+                cmd.vertices[2].texture_y == 1.0
+            assert cmd.vertices[0].color == 0xAABBCCDD
+            assert cmd.framebuffer_blend_function ==
+                HUD_DRAW_BLEND_ALPHA_MULTIPLY_ADD
+            assert cmd.map_scale.i == 1.0 && cmd.map_wrapped == 0
+            assert !cmd.point_sampled && !cmd.mirrored_across
+        },
+        .Multitexture(_) => assert false,
+    }
+    hud_draw_bitmap_direct(false, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 10, y: 20 }, false, hud_draw_default_clip(),
+        1.0, 0.0, 0xffffffffu32, false, host, mut state)
+    assert state.commands.len() == 1
+
+    let rotated = hud_draw_state_new()
+    hud_draw_bitmap_direct(true, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 0, y: 0 }, false, hud_draw_default_clip(),
+        1.0, std.f32.PI * 0.5, 0xffffffffu32, false, host, mut rotated)
+    let rcmd = rotated.commands[0]
+    match rcmd {
+        .Bitmap(cmd) => {
+            assert cmd.vertices[1].position_x == 0.0 &&
+                cmd.vertices[1].position_y == 100.0
+            assert cmd.vertices[2].position_x == -50.0 &&
+                cmd.vertices[2].position_y == 100.0
+        },
+        .Multitexture(_) => assert false,
+    }
+
+    let placed = hud_draw_state_new()
+    hud_draw_bitmap(bitmap, abs_tl, placement, false,
+        hud_draw_default_clip(), 1.0, 0.0, 0xFFFFFFFFu32, false, false,
+        false, host, mut placed)
+    assert placed.commands.len() == 1
+    match placed.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.point.x == 10 && cmd.point.y == 20
+            assert cmd.xy_scale.i == 2.0 && cmd.xy_scale.j == 2.0
+            assert cmd.vertices[1].position_x == 210.0
+        },
+        .Multitexture(_) => assert false,
+    }
+
+    // A CE bitmap covering the 4:3 middle of a wide viewport is mirrored
+    // across the viewport edges and marked wrapped.
+    let wide = hud_test_host_with(Vec.new<HudBitmapGroup>())
+    wide.screen_bounds = HudDrawRect { x0: 0, y0: 0, x1: 1280, y1: 480 }
+    wide.viewport_bounds = HudDrawRect { x0: 0, y0: 0, x1: 1280, y1: 480 }
+    wide.window_bounds = HudDrawRect { x0: 0, y0: 0, x1: 1280, y1: 480 }
+    wide.screen_width = 1280
+    wide.policy.cache_file_tags_are_ce = true
+    let screen_bitmap = HudBitmapData {
+        key: 8, width: 640, height: 480, flags: 0,
+        registration_x: 0, registration_y: 0,
+        hardware_format: true, is_meter: false,
+        mcc_meter_point_sampled: false,
+    }
+    let wide_state = hud_draw_state_new()
+    hud_draw_bitmap_direct(true, screen_bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 320, y: 0 }, false, hud_draw_default_clip(),
+        1.0, 0.0, 0xffffffffu32, false, wide, mut wide_state)
+    match wide_state.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.mirrored_across && cmd.map_wrapped == 2
+            assert cmd.vertices[0].position_x == 0.0
+            assert cmd.vertices[1].position_x == 1280.0
+            assert cmd.vertices[0].texture_x < 0.0
+            assert cmd.vertices[1].texture_x > 1.0
+        },
+        .Multitexture(_) => assert false,
+    }
+}
+
+test "hud meter parameters custom edition and meter draw command" {
+    let meter = hud_draw_meter_element_default()
+    meter.min_color = 0x00112233
+    meter.max_color = 0x00445566
+    meter.flash_color = 0x00008080
+    meter.empty_color = 0x40000000
+    meter.alpha_multiplier = 2
+    meter.alpha_bias = 10
+    meter.minimum_value = 20
+    meter.opacity = 0.25
+    meter.fade = 0.0
+    let bitmap = hud_test_bitmap(5, 64, 32, 0)
+    let parameters = hud_draw_meter_parameters(meter, bitmap, 5, 100, 0,
+        0.25, 0.0, false)
+    assert parameters.gradient_min_color == 0x14112233
+    assert parameters.gradient_max_color == 0x00445566
+    assert parameters.flash_color == 0xD2006060
+    assert parameters.background_color == 0xBF000000
+    assert parameters.tint_color == 0x00BFBFBF
+    assert parameters.gradient == 1.0
+    assert parameters.tint_mode_2 && !parameters.flash_color_is_negative
+
+    let disabled = hud_draw_meter_parameters(meter, bitmap, 5, 100,
+        1 << HUD_DRAW_DISABLED_BIT, 0.25, 0.0, false)
+    assert disabled.gradient_min_color == 0 &&
+        disabled.gradient_max_color == 0 && disabled.flash_color == 0
+    assert disabled.background_color == 0xBF000000
+
+    // state-change colors
+    let state_meter = hud_draw_meter_element_default()
+    state_meter.min_color = 0x00112233
+    state_meter.max_color = 0x00445566
+    state_meter.alpha_multiplier = 1
+    state_meter.alpha_bias = 0
+    state_meter.minimum_value = 0
+    state_meter.meter_flags = 1
+    let steady = hud_draw_meter_parameters(state_meter, bitmap, 0, 255,
+        0, 0.0, 0.0, false)
+    assert steady.gradient_min_color == 0x00112233
+    assert steady.gradient_max_color == 0x00112233
+    assert steady.flash_color == 0x00000000
+
+    let flash_meter = hud_draw_meter_element_default()
+    flash_meter.min_color = 0x00ff0000
+    flash_meter.max_color = 0x0000ff00
+    flash_meter.alpha_multiplier = 1
+    flash_meter.alpha_bias = 0
+    flash_meter.minimum_value = 0
+    flash_meter.meter_flags = 1 | 2
+    let flashing = hud_draw_meter_parameters(flash_meter, bitmap, 0, 255,
+        1 << HUD_DRAW_FLASHING_BIT, 0.0, 0.5, false)
+    assert flashing.gradient_min_color == 0x00808000
+    assert flashing.gradient_max_color == 0x00808000
+    assert flashing.flash_color == 0x00000000
+    let inverted_meter = flash_meter
+    inverted_meter.meter_flags = flash_meter.meter_flags | 16
+    let inverted = hud_draw_meter_parameters(inverted_meter, bitmap, 0,
+        255, 1 << HUD_DRAW_FLASHING_BIT, 0.0, 0.25, false)
+    let normal = hud_draw_meter_parameters(flash_meter, bitmap, 0, 255,
+        1 << HUD_DRAW_FLASHING_BIT, 0.0, 0.25, false)
+    assert inverted.gradient_min_color != normal.gradient_min_color
+
+    let hsv_meter = flash_meter
+    hsv_meter.meter_flags = flash_meter.meter_flags | 4
+    let hsv = hud_draw_meter_parameters(hsv_meter, bitmap, 0, 255,
+        1 << HUD_DRAW_FLASHING_BIT, 0.0, 0.5, false)
+    let hsv_color = hud_draw_pixel32_to_rgb(hsv.gradient_min_color)
+    assert hsv_color.red > 0.99 && hsv_color.green > 0.99 &&
+        hsv_color.blue < 0.01
+
+    let ce_meter = hud_draw_meter_element_default()
+    ce_meter.fade = 0.6
+    ce_meter.min_alpha = 0.0
+    ce_meter.opacity = 0.1
+    let ce_bitmap = hud_test_bitmap(6, 32, 32, 0)
+    ce_bitmap.is_meter = true
+    let ce = hud_draw_meter_parameters(ce_meter, ce_bitmap, 0, 255, 0,
+        0.0, 0.0, true)
+    assert ce.port_minimum_alpha == 128
+    assert ce.tint_color == real_alpha_intensity_to_pixel32(0.6, 1.0)
+    let ce_set = ce_meter
+    ce_set.min_alpha = 0.25
+    ce_set.fade = 0.2
+    let ce2 = hud_draw_meter_parameters(ce_set, ce_bitmap, 0, 255, 0,
+        0.0, 0.0, true)
+    assert ce2.port_minimum_alpha == 64
+    let not_ce = hud_draw_meter_parameters(ce_set, bitmap, 0, 255, 0,
+        0.0, 0.0, true)
+    assert not_ce.port_minimum_alpha == 0
+
+    // High-level meter draw retrieves the bitmap, builds the meter
+    // parameters and emits one bitmap command.
+    let groups = Vec.new<HudBitmapGroup>()
+    groups.push(hud_test_sprite_group(11, 70, 100, 50,
+        hud_draw_default_clip()))
+    let host = hud_test_host_with(groups)
+    let draw_meter = hud_draw_meter_element_default()
+    draw_meter.alpha_multiplier = 0
+    draw_meter.alpha_bias = 0
+    draw_meter.meter_bitmap_index = 11
+    draw_meter.sequence_index = 0
+    draw_meter.min_color = 0x000000ff
+    draw_meter.max_color = 0x0000ff00
+    let state = hud_draw_state_new()
+    hud_draw_meter(0, HudAbsolutePlacement {
+        corner: HUD_ANCHOR_BOTTOM_RIGHT, pad: 0, unused: [0; 8],
+    }, draw_meter, 50, 50, 0, 0.0, 0.0, host, mut state)
+    assert state.commands.len() == 1
+    match state.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.has_meter && cmd.point_sampled
+            assert cmd.bitmap.key == 70
+            assert cmd.meter_parameters.gradient_min_color == 0x000000ff
+            assert cmd.meter_parameters.tint_mode_2
+            assert cmd.framebuffer_blend_function ==
+                HUD_DRAW_BLEND_ALPHA_MULTIPLY_ADD
+            assert cmd.vertices[0].position_x == 540.0 &&
+                cmd.vertices[0].position_y == 430.0
+        },
+        .Multitexture(_) => assert false,
+    }
+}
+
+test "hud static element colors clipping and multitexture overlay command" {
+    let groups = Vec.new<HudBitmapGroup>()
+    groups.push(hud_test_sprite_group(20, 200, 40, 20,
+        HudDrawRealRect { x0: 0.25, y0: 0.5, x1: 0.75, y1: 1.0 }))
+    // map bitmap group for the overlay
+    let map_sequences = Vec.new<HudBitmapGroupSequence>()
+    let map_bitmaps = Vec.new<HudBitmapData>()
+    map_bitmaps.push(hud_test_bitmap(201, 4, 4, 0))
+    groups.push(hud_test_group(21, 0, 0, map_sequences, map_bitmaps))
+    let host = hud_test_host_with(groups)
+
+    let element = hud_draw_static_element_definition_new()
+    element.interface_bitmap_group_index = 20
+    element.sequence_index = 0
+    element.colors.color = 0xFF010203
+    element.colors.disabled_color = 0xFF112233
+    let abs = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
+    }
+    let state = hud_draw_state_new()
+    hud_draw_static_element(0, abs, element, 0, 0, host, mut state)
+    assert state.commands.len() == 1
+    match state.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.color == 0xFF010203 && cmd.bitmap.key == 200
+            assert cmd.clip.x0 == 0.25 && cmd.clip.y1 == 1.0
+            assert cmd.bounds.x1 == 20.0 && cmd.bounds.y1 == 10.0
+            assert !cmd.is_interface_bitmap
+        },
+        .Multitexture(_) => assert false,
+    }
+    let disabled_state = hud_draw_state_new()
+    hud_draw_static_element(0, abs, element,
+        1 << HUD_DRAW_DISABLED_BIT, 0, host, mut disabled_state)
+    match disabled_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.color == 0xFF112233,
+        .Multitexture(_) => assert false,
+    }
+
+    element.colors.flash_color = 0xFFFFFFFF
+    element.colors.flash_period = 100.0
+    element.colors.flash_delay = 0.0
+    element.colors.flash_length = 100.0
+    element.colors.number_of_flashes = 1
+    let flashing_state = hud_draw_state_new()
+    hud_draw_static_element(0, abs, element,
+        1 << HUD_DRAW_FLASHING_BIT, 0, host, mut flashing_state)
+    match flashing_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.color == 0xFFFFFFFF,
+        .Multitexture(_) => assert false,
+    }
+
+    let no_frames_host = hud_test_host_with(host.bitmap_groups.clone())
+    no_frames_host.policy.console_performance_mode = true
+    no_frames_host.policy.console_performance_hud_frames = false
+    let skipped = hud_draw_state_new()
+    hud_draw_static_element(0, abs, element, 0, 0, no_frames_host,
+        mut skipped)
+    assert skipped.commands.len() == 0
+
+    // Static element's multitexture overlay uses the bitmap clip and emits
+    // a second command.
+    let overlay = hud_multitexture_overlay_new()
+    overlay.map_group_indices = [21, HUD_DRAW_NONE, HUD_DRAW_NONE]
+    overlay.framebuffer_blend_function = HUD_DRAW_BLEND_ADD
+    element.multitexture_overlays.push(overlay)
+    let overlay_state = hud_draw_state_new()
+    hud_draw_static_element(0, abs, element, 0, 0, host, mut overlay_state)
+    assert overlay_state.commands.len() == 2
+    match overlay_state.commands[1] {
+        .Multitexture(cmd) => {
+            assert cmd.map_present[0] && !cmd.map_present[1] &&
+                !cmd.map_present[2]
+            assert cmd.map_bitmaps[0].key == 201
+            assert cmd.framebuffer_blend_function == HUD_DRAW_BLEND_ADD
+            assert cmd.color == 0xFF010203
+            assert cmd.vertices[0].position_x == 0.0
+        },
+        .Bitmap(_) => assert false,
+    }
+}
+
+test "hud multitexture overlay effectors blend mapping and gearbox policy" {
+    assert hud_multitexture_blend_code(HUD_MULTITEXTURE_BLEND_FUNCTION_ADD) ==
+        HUD_DRAW_BLEND_ALPHA_BLEND
+    assert hud_multitexture_blend_code(
+        HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT) ==
+        HUD_DRAW_BLEND_DOUBLE_MULTIPLY
+    assert hud_multitexture_blend_code(
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY) ==
+        HUD_DRAW_BLEND_MULTIPLY
+    assert hud_multitexture_blend_code(
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY2X) == HUD_DRAW_BLEND_ADD
+    assert hud_multitexture_blend_code(HUD_MULTITEXTURE_BLEND_FUNCTION_DOT) ==
+        HUD_DRAW_BLEND_SUBTRACT
+    assert hud_multitexture_blend_code(99) == HUD_DRAW_BLEND_ALPHA_BLEND
+
+    let none = hud_multitexture_overlay_gearbox_pair([0, 0], false, false)
+    assert !none.applied
+    let first_only = hud_multitexture_overlay_gearbox_pair([0, 0],
+        false, true)
+    assert first_only.applied && first_only.first_map_only
+    let add_dot = hud_multitexture_overlay_gearbox_pair([0, 4], true,
+        false)
+    assert add_dot.applied && !add_dot.first_map_only
+    assert add_dot.pc_blending_function[0] ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_ADD
+    assert add_dot.pc_blending_function[1] ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_ADD
+    let subtract_multiply = hud_multitexture_overlay_gearbox_pair([1, 2],
+        true, false)
+    assert subtract_multiply.applied
+    assert subtract_multiply.pc_blending_function[0] ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT
+    assert subtract_multiply.pc_blending_function[1] ==
+        HUD_MULTITEXTURE_BLEND_FUNCTION_DOT
+    let invalid = hud_multitexture_overlay_gearbox_pair([8, 0], true, true)
+    assert !invalid.applied
+
+    // Three map groups, one bitmap each.
+    let groups = Vec.new<HudBitmapGroup>()
+    let no_sequences = Vec.new<HudBitmapGroupSequence>()
+    let bitmaps_30 = Vec.new<HudBitmapData>()
+    bitmaps_30.push(hud_test_bitmap(301, 4, 4, 0))
+    groups.push(hud_test_group(30, 0, 0, no_sequences.clone(), bitmaps_30))
+    let bitmaps_31 = Vec.new<HudBitmapData>()
+    bitmaps_31.push(hud_test_bitmap(302, 6, 3, BITMAPS_FLAG_LINEAR))
+    groups.push(hud_test_group(31, 0, 0, no_sequences.clone(), bitmaps_31))
+    let bitmaps_32 = Vec.new<HudBitmapData>()
+    bitmaps_32.push(hud_test_bitmap(303, 8, 8, 0))
+    groups.push(hud_test_group(32, 0, 0, no_sequences, bitmaps_32))
+    let host = hud_test_host_with(groups)
+    host.player_pitch = 5.0
+    host.zoom_level = 2
+    host.weapon_state_available = true
+    host.weapon_state.magazines[0].rounds_loaded = 17
+    host.weapon_state.magazines[0].rounds_remaining = 30
+
+    let overlay = hud_multitexture_overlay_new()
+    overlay.map_group_indices = [30, 31, 32]
+    overlay.map_scale = [
+        HudRealVector2 { i: 2.0, j: 4.0 },
+        HudRealVector2 { i: 1.0, j: 1.0 },
+        HudRealVector2 { i: 0.0, j: 2.0 },
+    ]
+    overlay.map_offset = [
+        HudRealVector2 { i: 1.0, j: 2.0 },
+        HudRealVector2 { i: 0.0, j: 0.0 },
+        HudRealVector2 { i: 0.0, j: 2.0 },
+    ]
+    overlay.map_clamp = [1, 0, 1]
+    overlay.map_blending_function = [
+        HUD_MULTITEXTURE_BLEND_FUNCTION_MULTIPLY,
+        HUD_MULTITEXTURE_BLEND_FUNCTION_ADD,
+    ]
+    overlay.framebuffer_blend_function = HUD_DRAW_BLEND_ADD
+
+    let offset_effector = hud_multitexture_effector_new()
+    offset_effector.destination =
+        HUD_MULTITEXTURE_EFFECTOR_DESTINATION_GEOMETRY_OFFSET
+    offset_effector.destination_type =
+        HUD_MULTITEXTURE_EFFECTOR_TYPE_HORIZONTAL_OFFSET
+    offset_effector.source = HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH
+    offset_effector.in_bounds = [0.0, 10.0]
+    offset_effector.out_bounds = [2.0, 12.0]
+    overlay.effectors.push(offset_effector)
+
+    let tint_effector = hud_multitexture_effector_new()
+    tint_effector.destination =
+        HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP
+    tint_effector.destination_type =
+        HUD_MULTITEXTURE_EFFECTOR_TYPE_TINT
+    tint_effector.source = HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH
+    tint_effector.in_bounds = [0.0, 10.0]
+    tint_effector.out_bounds = [0.0, 1.0]
+    tint_effector.tint_color_lower_bounds = hud_real_rgb_black()
+    tint_effector.tint_color_upper_bounds = hud_real_rgb_white()
+    overlay.effectors.push(tint_effector)
+
+    let alpha_effector = hud_multitexture_effector_new()
+    alpha_effector.destination =
+        HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP
+    alpha_effector.destination_type =
+        HUD_MULTITEXTURE_EFFECTOR_TYPE_ALPHA
+    alpha_effector.source =
+        HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_LOADED
+    alpha_effector.in_bounds = [0.0, 34.0]
+    alpha_effector.out_bounds = [0.0, 1.0]
+    overlay.effectors.push(alpha_effector)
+
+    let h_offset_effector = hud_multitexture_effector_new()
+    h_offset_effector.destination =
+        HUD_MULTITEXTURE_EFFECTOR_DESTINATION_PRIMARY_MAP
+    h_offset_effector.destination_type =
+        HUD_MULTITEXTURE_EFFECTOR_TYPE_HORIZONTAL_OFFSET
+    h_offset_effector.source = HUD_MULTITEXTURE_EFFECTOR_SOURCE_PLAYER_PITCH
+    h_offset_effector.in_bounds = [0.0, 10.0]
+    h_offset_effector.out_bounds = [0.0, 2.0]
+    overlay.effectors.push(h_offset_effector)
+
+    let v_offset_effector = hud_multitexture_effector_new()
+    v_offset_effector.destination =
+        HUD_MULTITEXTURE_EFFECTOR_DESTINATION_TERTIARY_MAP
+    v_offset_effector.destination_type =
+        HUD_MULTITEXTURE_EFFECTOR_TYPE_VERTICAL_OFFSET
+    v_offset_effector.source =
+        HUD_MULTITEXTURE_EFFECTOR_SOURCE_WEAPON_AMMO_TOTAL
+    v_offset_effector.in_bounds = [0.0, 60.0]
+    v_offset_effector.out_bounds = [0.0, 4.0]
+    overlay.effectors.push(v_offset_effector)
+
+    let state = hud_draw_state_new()
+    let bounds = HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 10.0, y1: 10.0 }
+    hud_draw_multitexture_overlay(overlay, 0, HudDrawPoint { x: 50, y: 60 },
+        hud_draw_default_clip(), bounds,
+        HudRealVector2 { i: 1.0, j: 1.0 }, 0.0, 0xFF123456, host, mut state)
+    assert state.commands.len() == 1
+    match state.commands[0] {
+        .Multitexture(cmd) => {
+            assert cmd.map_present[0] && cmd.map_present[1] &&
+                cmd.map_present[2]
+            assert cmd.map_bitmaps[0].key == 301 &&
+                cmd.map_bitmaps[1].key == 302 &&
+                cmd.map_bitmaps[2].key == 303
+            assert cmd.map_scale[0].i == 0.5 && cmd.map_scale[0].j == 0.25
+            assert cmd.map_texture_scale[0].i == 1.0
+            assert std.f32.abs(cmd.map_texture_scale[1].i - 1.0 / 6.0) <
+                0.001
+            assert std.f32.abs(cmd.map_texture_scale[1].j - 1.0 / 3.0) <
+                0.001
+            assert cmd.map_scale[2].i == 1.0 && cmd.map_scale[2].j == 0.5
+            assert cmd.map_wrapped[0] == 1 && cmd.map_wrapped[1] == 0 &&
+                cmd.map_wrapped[2] == 1
+            assert cmd.map0_to_1_blend_function == HUD_DRAW_BLEND_MULTIPLY
+            assert cmd.map1_to_2_blend_function == HUD_DRAW_BLEND_ALPHA_BLEND
+            assert cmd.framebuffer_blend_function == HUD_DRAW_BLEND_ADD
+            assert cmd.point_sampled
+            assert cmd.has_offset && cmd.offset.i == 7.0 &&
+                cmd.offset.j == 0.0
+            assert cmd.map_tint_present[0]
+            assert std.f32.abs(cmd.map_tint[0].red - 0.5) < 0.01
+            assert std.f32.abs(cmd.map_tint[0].green - 0.5) < 0.01
+            assert cmd.map_fade_present[0]
+            assert std.f32.abs(cmd.map_fade[0] - 0.5) < 0.01
+            assert std.f32.abs(cmd.map_offset[0].x - 2.0) < 0.001
+            assert cmd.map_offset[0].y == 2.0
+            assert std.f32.abs(cmd.map_offset[2].y - 4.0) < 0.001
+            assert cmd.vertices[0].position_x == 50.0 &&
+                cmd.vertices[0].position_y == 60.0
+            assert cmd.vertices[1].position_x == 60.0 &&
+                cmd.vertices[2].position_y == 70.0
+            assert cmd.color == 0xFF123456
+        },
+        .Bitmap(_) => assert false,
+    }
+
+    // MCC linear bitmaps scale texture coordinates by their dimensions.
+    let linear_host = hud_test_host_with(host.bitmap_groups.clone())
+    linear_host.policy.mcc_cache_tags_loaded = true
+    let linear_state = hud_draw_state_new()
+    hud_draw_multitexture_overlay(overlay, 0, HudDrawPoint { x: 0, y: 0 },
+        hud_draw_default_clip(), bounds,
+        HudRealVector2 { i: 1.0, j: 1.0 }, 0.0, 0xffffffffu32,
+        linear_host, mut linear_state)
+    match linear_state.commands[0] {
+        .Multitexture(cmd) => {
+            assert cmd.map_texture_scale[1].i == 6.0 &&
+                cmd.map_texture_scale[1].j == 3.0
+        },
+        .Bitmap(_) => assert false,
+    }
+
+    let inside = [overlay.clone()]
+    assert hud_multitexture_overlays_follow_zoom(inside) == false
+    let zoom_overlay = hud_multitexture_overlay_new()
+    let zoom_effector = hud_multitexture_effector_new()
+    zoom_effector.source = HUD_MULTITEXTURE_EFFECTOR_SOURCE_ZOOM_LEVEL
+    zoom_overlay.effectors.push(zoom_effector)
+    assert hud_multitexture_overlays_follow_zoom([zoom_overlay])
+
+    // Gearbox pairing: listed add/add draws the first map only.
+    let gear_overlay = hud_multitexture_overlay_new()
+    gear_overlay.map_group_indices = [30, 31, 32]
+    gear_overlay.map_blending_function = [0, 0]
+    gear_overlay.framebuffer_blend_function = HUD_DRAW_BLEND_ADD
+    let gear_host = hud_test_host_with(host.bitmap_groups.clone())
+    gear_host.policy.gearbox_multitexture_blend_modes = true
+    let gear_state = hud_draw_state_new()
+    hud_draw_multitexture_overlay(gear_overlay, 0,
+        HudDrawPoint { x: 0, y: 0 }, hud_draw_default_clip(), bounds,
+        HudRealVector2 { i: 1.0, j: 1.0 }, 0.0, 0xffffffffu32,
+        gear_host, mut gear_state)
+    match gear_state.commands[0] {
+        .Multitexture(cmd) => {
+            assert cmd.map_present[0] && !cmd.map_present[1] &&
+                !cmd.map_present[2]
+        },
+        .Bitmap(_) => assert false,
+    }
+    let block_host = hud_test_host_with(host.bitmap_groups.clone())
+    block_host.policy.gearbox_block_multitexture_overlays = true
+    let block_state = hud_draw_state_new()
+    hud_draw_multitexture_overlay(gear_overlay, 0,
+        HudDrawPoint { x: 0, y: 0 }, hud_draw_default_clip(), bounds,
+        HudRealVector2 { i: 1.0, j: 1.0 }, 0.0, 0xffffffffu32,
+        block_host, mut block_state)
+    assert block_state.commands.len() == 0
+
+    let missing_map = hud_multitexture_overlay_new()
+    missing_map.map_group_indices = [HUD_DRAW_NONE, 31, 32]
+    let missing_state = hud_draw_state_new()
+    hud_draw_multitexture_overlay(missing_map, 0,
+        HudDrawPoint { x: 0, y: 0 }, hud_draw_default_clip(), bounds,
+        HudRealVector2 { i: 1.0, j: 1.0 }, 0.0, 0xffffffffu32,
+        host, mut missing_state)
+    assert missing_state.commands.len() == 0
+
+    let no_zoom = hud_number_shows_only_when_zoomed(
+        hud_draw_number_element_new())
+    assert !no_zoom
+    let zoom_number = hud_draw_number_element_new()
+    zoom_number.number_flags = 2
+    assert hud_number_shows_only_when_zoomed(zoom_number)
+}
+
+test "hud weapon overlay flags frame selection flash and bad sequence" {
+    let bitmaps = Vec.new<HudBitmapData>()
+    bitmaps.push(hud_test_bitmap(60, 32, 16, 0))
+    bitmaps.push(hud_test_bitmap(61, 32, 16, 0))
+    let sprites = Vec.new<HudBitmapSprite>()
+    sprites.push(HudBitmapSprite {
+        bitmap_index: 0,
+        bounds: HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 0.5, y1: 1.0 },
+    })
+    sprites.push(HudBitmapSprite {
+        bitmap_index: 1,
+        bounds: HudDrawRealRect { x0: 0.5, y0: 0.0, x1: 1.0, y1: 1.0 },
+    })
+    let sequences = Vec.new<HudBitmapGroupSequence>()
+    sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0, sprites: sprites,
+    })
+    let groups = Vec.new<HudBitmapGroup>()
+    groups.push(hud_test_group(40, 0, 0, sequences, bitmaps))
+    let host = hud_test_host_with(groups)
+    host.game_time = 300
+
+    let overlays = hud_draw_weapon_overlay_definition_new()
+    overlays.bitmap_index = 40
+    let item = hud_draw_weapon_overlay_item_new()
+    item.sequence_index = 0
+    item.overlay_type = 1
+    item.frame_rate = 10
+    item.flags = 1
+    item.colors.color = 0xAA112233
+    item.colors.flash_color = 0xFFFFFFFF
+    item.colors.flash_period = 100.0
+    item.colors.flash_delay = 0.0
+    item.colors.flash_length = 100.0
+    item.colors.number_of_flashes = 1
+    overlays.items.push(item)
+
+    let invalid = hud_draw_weapon_overlay_item_new()
+    invalid.overlay_type = 1
+    invalid.flags = 2
+    overlays.items.push(invalid)
+    let wrong_type = hud_draw_weapon_overlay_item_new()
+    wrong_type.overlay_type = 2
+    overlays.items.push(wrong_type)
+    let bad_sequence = hud_draw_weapon_overlay_item_new()
+    bad_sequence.overlay_type = 1
+    bad_sequence.sequence_index = 9
+    overlays.items.push(bad_sequence)
+
+    let abs = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
+    }
+    let state = hud_draw_state_new()
+    hud_draw_weapon_overlays(0, abs, overlays, 1, 0,
+        1 << HUD_DRAW_FLASHING_BIT, false, host, mut state)
+    assert state.commands.len() == 1
+    assert state.bad_bitmap_reported &&
+        state.bad_bitmap_report_count == 1
+    match state.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.bitmap.key == 61
+            assert cmd.color == 0xFFFFFFFF
+            assert cmd.clip.x0 == 0.5 && cmd.clip.x1 == 1.0
+            assert !cmd.is_interface_bitmap
+        },
+        .Multitexture(_) => assert false,
+    }
+
+    // Without the flashing draw flag frame 0 and base color are used.
+    let steady = hud_draw_state_new()
+    hud_draw_weapon_overlays(0, abs, overlays, 1, 0, 0, false, host,
+        mut steady)
+    match steady.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.bitmap.key == 60 && cmd.color == 0xAA112233
+        },
+        .Multitexture(_) => assert false,
+    }
+    assert steady.bad_bitmap_reported &&
+        steady.bad_bitmap_report_count == 1
+}
+
+test "hud numbers digits leading zeros fractional trailing m and scaling" {
+    let bitmaps = Vec.new<HudBitmapData>()
+    let sprites = Vec.new<HudBitmapSprite>()
+    let frame: i32 = 0
+    while frame < 15 {
+        bitmaps.push(hud_test_bitmap(100 + frame, 8, 16, 0))
+        sprites.push(HudBitmapSprite {
+            bitmap_index: frame.to_i16(),
+            bounds: HudDrawRealRect { x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 },
+        })
+        frame += 1
+    }
+    let sequences = Vec.new<HudBitmapGroupSequence>()
+    sequences.push(HudBitmapGroupSequence {
+        first_bitmap_index: 0, bitmap_count: 0, sprites: sprites,
+    })
+    let groups = Vec.new<HudBitmapGroup>()
+    groups.push(hud_test_group(50, BITMAP_GROUP_TYPE_INTERFACE_BITMAPS,
+        0, sequences, bitmaps))
+    let host = hud_test_host_with(groups)
+    let definition = hud_draw_number_definition_new()
+    definition.number_bitmap_group_index = 50
+    definition.screen_width = 8
+    definition.decimal_point_width = 4
+    host.hud_number = Option.Some(definition)
+
+    let numbers = hud_draw_number_element_new()
+    numbers.digits = 3
+    numbers.colors.color = 0xFFAAAAAA
+    numbers.colors.disabled_color = 0xFFBBBBBB
+    let abs = HudAbsolutePlacement {
+        corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
+    }
+    let state = hud_draw_state_new()
+    hud_draw_numbers(0, abs, numbers, 5, HUD_DRAW_NONE.to_i16(), 0, 0, 0.0, host,
+        mut state)
+    assert state.commands.len() == 1
+    match state.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 105,
+        .Multitexture(_) => assert false,
+    }
+
+    numbers.number_flags = 1
+    let zeros = hud_draw_state_new()
+    hud_draw_numbers(0, abs, numbers, 5, HUD_DRAW_NONE.to_i16(), 0, 0, 0.0, host,
+        mut zeros)
+    assert zeros.commands.len() == 3
+    assert zeros.commands[0] is .Bitmap(_)
+    match zeros.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 105,
+        .Multitexture(_) => assert false,
+    }
+    match zeros.commands[1] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 100,
+        .Multitexture(_) => assert false,
+    }
+    let disabled = hud_draw_state_new()
+    hud_draw_numbers(0, abs, numbers, 5, HUD_DRAW_NONE.to_i16(),
+        1 << HUD_DRAW_DISABLED_BIT, 0, 0.0, host, mut disabled)
+    match disabled.commands[0] {
+        .Bitmap(cmd) => assert cmd.color == 0xFFBBBBBB,
+        .Multitexture(_) => assert false,
+    }
+
+    let negative_numbers = hud_draw_number_element_new()
+    negative_numbers.digits = 2
+    negative_numbers.colors.color = 0xFFAAAAAA
+    let negative = hud_draw_state_new()
+    hud_draw_numbers(0, abs, negative_numbers, -12, HUD_DRAW_NONE.to_i16(), 0, 0,
+        0.0, host, mut negative)
+    assert negative.commands.len() == 3
+    match negative.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 102,
+        .Multitexture(_) => assert false,
+    }
+    match negative.commands[1] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 101,
+        .Multitexture(_) => assert false,
+    }
+    match negative.commands[2] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 112,
+        .Multitexture(_) => assert false,
+    }
+
+    let fractional = hud_draw_number_element_new()
+    fractional.digits = 1
+    fractional.fractional_digits = 2
+    fractional.colors.color = 0xFFAAAAAA
+    let frac_state = hud_draw_state_new()
+    hud_draw_numbers(0, abs, fractional, 3, 4500, 0, 0, 0.0, host,
+        mut frac_state)
+    assert frac_state.commands.len() == 4
+    match frac_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 105,
+        .Multitexture(_) => assert false,
+    }
+    match frac_state.commands[1] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 104,
+        .Multitexture(_) => assert false,
+    }
+    match frac_state.commands[2] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 110,
+        .Multitexture(_) => assert false,
+    }
+    match frac_state.commands[3] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 103,
+        .Multitexture(_) => assert false,
+    }
+
+    let meters = hud_draw_number_element_new()
+    meters.digits = 3
+    meters.number_flags = 4
+    meters.colors.color = 0xFFAAAAAA
+    let meters_state = hud_draw_state_new()
+    hud_draw_numbers(0, abs, meters, 123, HUD_DRAW_NONE.to_i16(), 0, 0, 0.0, host,
+        mut meters_state)
+    assert meters_state.commands.len() == 4
+    match meters_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 113,
+        .Multitexture(_) => assert false,
+    }
+    match meters_state.commands[1] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 103,
+        .Multitexture(_) => assert false,
+    }
+    let km_state = hud_draw_state_new()
+    hud_draw_numbers(0, abs, meters, 1500, HUD_DRAW_NONE.to_i16(), 0, 0, 0.0, host,
+        mut km_state)
+    assert km_state.commands.len() == 2
+    match km_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 114,
+        .Multitexture(_) => assert false,
+    }
+    match km_state.commands[1] {
+        .Bitmap(cmd) => assert cmd.bitmap.key == 101,
+        .Multitexture(_) => assert false,
+    }
+
+    // Override scale multiplies the digit bitmap scale and spacing.
+    let scaled = hud_draw_state_new()
+    hud_draw_numbers(0, abs, numbers, 5, HUD_DRAW_NONE.to_i16(), 0, 0, 2.0, host,
+        mut scaled)
+    match scaled.commands[0] {
+        .Bitmap(cmd) => {
+            assert cmd.xy_scale.i == 2.0 && cmd.xy_scale.j == 2.0
+            assert cmd.clip.x0 == 0.0 && cmd.clip.x1 == 1.0
+        },
+        .Multitexture(_) => assert false,
+    }
+    // High-resolution scale flag and group flags halve the digit bitmaps.
+    numbers.placement.multiplayer_scaling_flags = 4
+    let half_state = hud_draw_state_new()
+    hud_draw_numbers(0, abs, numbers, 5, HUD_DRAW_NONE.to_i16(), 0, 0, 2.0, host,
+        mut half_state)
+    match half_state.commands[0] {
+        .Bitmap(cmd) => assert cmd.xy_scale.i == 1.0,
+        .Multitexture(_) => assert false,
+    }
+}
+
+test "hud mcc edge center anchors bounds numbers and native frame fallback" {
+    let host = hud_draw_host_new()
+    host.policy.mcc_cache_tags_loaded = true
+    let placement = hud_placement_new()
+    let bitmap = HudBitmapData {
+        key: 9, width: 100, height: 50, flags: 0,
+        registration_x: 0, registration_y: 0,
+        hardware_format: true, is_meter: false,
+        mcc_meter_point_sampled: false,
+    }
+    let abs = HudAbsolutePlacement {
+        corner: HUD_MCC_ANCHOR_TOP_CENTER, pad: 0, unused: [0; 8],
+    }
+    let top = hud_calculate_point(0, abs, placement, true, bitmap, false,
+        0.0, host)
+    assert top.x == 270 && top.y == 0
+    let left_abs = HudAbsolutePlacement {
+        corner: HUD_MCC_ANCHOR_LEFT_CENTER, pad: 0, unused: [0; 8],
+    }
+    let left = hud_calculate_point(0, left_abs, placement, true, bitmap,
+        false, 0.0, host)
+    assert left.x == 0 && left.y == 215
+    let right_abs = HudAbsolutePlacement {
+        corner: HUD_MCC_ANCHOR_RIGHT_CENTER, pad: 0, unused: [0; 8],
+    }
+    let right = hud_calculate_point(0, right_abs, placement, true, bitmap,
+        false, 0.0, host)
+    assert right.x == 540 && right.y == 215
+
+    let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
+        HUD_MCC_ANCHOR_TOP_CENTER, hud_draw_default_clip(), false)
+    assert bounds.x0 == -50.0 && bounds.x1 == 50.0 &&
+        bounds.y0 == 0.0 && bounds.y1 == 50.0
+    let left_bounds = hud_mcc_anchor_bounds(host, HUD_MCC_ANCHOR_LEFT_CENTER,
+        40.0, 20.0)
+    assert left_bounds.0 && left_bounds.1.x0 == 0.0 &&
+        left_bounds.1.y0 == -10.0
+    let number = hud_mcc_anchor_number(host, HUD_MCC_ANCHOR_TOP_CENTER,
+        80.0, 100)
+    assert number.0 && number.1 == 140
+    let number_left = hud_mcc_anchor_number(host,
+        HUD_MCC_ANCHOR_LEFT_CENTER, 80.0, 100)
+    assert number_left.0 && number_left.1 == 180
+    let number_right = hud_mcc_anchor_number(host,
+        HUD_MCC_ANCHOR_RIGHT_CENTER, 80.0, 100)
+    assert number_right.0 && number_right.1 == 100
+
+    let native = placement
+    native.pad = MCC_HUD_NATIVE_FRAME
+    let fallback = hud_mcc_anchor_point(host, HUD_ANCHOR_TOP_LEFT, native,
+        true, bitmap, 1.0)
+    assert !fallback.0
+    host.mcc_weapon_frame = Option.Some(false)
+    let enforced = hud_mcc_anchor_point(host, HUD_ANCHOR_TOP_LEFT, native,
+        true, bitmap, 1.0)
+    assert enforced.0
+    assert enforced.1.x == 0 && enforced.1.y == 0
+
+    host.mcc_hud_safe_zone = true
+    host.safe_zone = HudSafeZoneConfig { mode: HUD_SAFE_ZONE_PC,
+        columns: 8, lines: 8 }
+    let safe_left = hud_calculate_point(0, left_abs, placement, true,
+        bitmap, false, 0.0, host)
+    assert safe_left.x == 8 && safe_left.y == 215
 }

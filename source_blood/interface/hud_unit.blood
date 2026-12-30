@@ -182,6 +182,1867 @@ pub fn hud_damage_indicator_direction_valid(direction: i16) -> bool {
     direction >= 0 && direction < NUMBER_OF_HUD_DAMAGE_INDICATOR_DIRECTIONS
 }
 
+// ---------- globals and interface snapshot types ----------
+
+pub const HUD_UNIT_UNIT_HUD_GLOBALS_SCRIPT_FLAGS_OFFSET: u32 = 0x160
+pub const HUD_UNIT_TICKS_PER_SECOND: f32 = 30.0
+pub const HUD_UNIT_UNSIGNED_CHAR_MAX: i32 = 255
+pub const HUD_UNIT_DEFAULT_HEALTH_VALUE_SCALE: i16 = 8
+pub const HUD_UNIT_OVERCHARGE_COUNT: i32 = 4
+pub const HUD_UNIT_MAXIMUM_UNITS: i32 = 18
+pub const HUD_UNIT_SOUND_HANDLE_PENDING: i32 = -2
+pub const HUD_UNIT_PI: f32 = 3.14159265
+pub const HUD_UNIT_SEAT_DRIVER_BIT: i16 = 2
+
+// object flags/damage flags and unit flags read by hud_unit.c.
+pub const HUD_UNIT_OBJECT_FLAG_ON_MEDIA: u32 = 1u32 << 2
+pub const HUD_UNIT_OBJECT_DAMAGE_DEAD: u16 = 1u16 << 2
+pub const HUD_UNIT_OBJECT_DAMAGE_SHIELD_DEPLETED: u16 = 1u16 << 3
+pub const HUD_UNIT_OBJECT_DAMAGE_SHIELD_CHARGING: u16 = 1u16 << 12
+pub const HUD_UNIT_UNIT_FLAG_INTEGRATED_LIGHT_ON: u32 = 1u32 << 19
+pub const HUD_UNIT_CONTROL_INTEGRATED_LIGHT: u32 = 1u32 << 4
+
+// draw command kinds.
+pub const HUD_UNIT_DRAW_KIND_STATIC: i32 = 0
+pub const HUD_UNIT_DRAW_KIND_METER: i32 = 1
+pub const HUD_UNIT_DRAW_KIND_BITMAP: i32 = 2
+pub const HUD_UNIT_DRAW_KIND_MOTION_SENSOR: i32 = 3
+
+// overcharge meter colors in hud_render_unit_interface.
+pub const HUD_UNIT_OVERCHARGE_COLORS: [u32; 5] = [
+    0, 0x00FF0000, 0x0000FF00, 0x00FFFF00, 0x007F00FF,
+]
+
+@repr(C) @derive(Copy)
+pub struct UnitHudGlobals {
+    hud_states: [UnitHudState; 4],
+    script_flags: i32,
+}
+
+@derive(Copy)
+pub struct HudUnitRgbColor {
+    red: f32,
+    green: f32,
+    blue: f32,
+}
+
+@derive(Copy)
+pub struct HudUnitObjectSnapshot {
+    object_index: i32,
+    definition_index: i32,
+    is_unit: bool,
+    body_vitality: f32,
+    shield_vitality: f32,
+    damage_flags: u16,
+    object_flags: u32,
+    parent_object_index: i32,
+    parent_seat_index: i16,
+    first_child_object_index: i32,
+    next_object_index: i32,
+    base_change_color: HudUnitRgbColor,
+    unit_flags: u32,
+    control_flags: u32,
+    integrated_light_power: f32,
+    integrated_light_battery: f32,
+}
+
+@derive(Copy)
+pub struct HudUnitSeatSnapshot {
+    flags: u32,
+    seat_hud_indices: [i32],
+}
+
+@derive(Copy)
+pub struct HudUnitDefinitionSnapshot {
+    definition_index: i32,
+    hud_indices: [i32],
+    seats: [HudUnitSeatSnapshot],
+}
+
+@derive(Copy)
+pub struct UnitHudStaticElement {
+    placement: HudPlacement,
+    interface_bitmap_index: i32,
+    colors: HudColorDefinition,
+    sequence_index: i16,
+}
+
+@derive(Copy)
+pub struct UnitHudMeterElement {
+    placement: HudPlacement,
+    meter_bitmap_index: i32,
+    min_color: u32,
+    max_color: u32,
+    flash_color: u32,
+    empty_color: u32,
+    meter_flags: u8,
+    minimum_value: u8,
+    sequence_index: i16,
+    alpha_multiplier: u8,
+    alpha_bias: u8,
+    value_scale: i16,
+    opacity: f32,
+    fade: f32,
+    disabled_color: u32,
+    min_alpha: f32,
+}
+
+@derive(Copy)
+pub struct UnitHudShieldMeterExtras {
+    overcharge_min_color: u32,
+    overcharge_max_color: u32,
+    overcharge_flash_color: u32,
+    overcharge_empty_color: u32,
+}
+
+@derive(Copy)
+pub struct UnitHudHealthMeterExtras {
+    mid_color: u32,
+    max_cutoff: f32,
+    min_cutoff: f32,
+}
+
+@derive(Copy)
+pub struct UnitHudAuxiliaryMeterExtras {
+    min_cutoff: f32,
+    flags: u32,
+}
+
+@derive(Copy)
+pub struct UnitHudMeteredPanel {
+    background: UnitHudStaticElement,
+    meter: UnitHudMeterElement,
+    shield_extras: UnitHudShieldMeterExtras,
+    health_extras: UnitHudHealthMeterExtras,
+    aux_extras: UnitHudAuxiliaryMeterExtras,
+}
+
+@derive(Copy)
+pub struct UnitHudMotionSensorPanel {
+    background: UnitHudStaticElement,
+    foreground: UnitHudStaticElement,
+}
+
+@derive(Copy)
+pub struct UnitHudAuxiliaryOverlay {
+    static_element: UnitHudStaticElement,
+    overlay_type: i16,
+    flags: u16,
+}
+
+@derive(Copy)
+pub struct UnitHudAuxiliaryMeter {
+    meter_type: i16,
+    panel: UnitHudMeteredPanel,
+}
+
+@derive(Copy)
+pub struct UnitHudAuxiliaryPanel {
+    absolute_placement: HudAbsolutePlacement,
+    overlays: [UnitHudAuxiliaryOverlay],
+}
+
+@derive(Copy)
+pub struct UnitHudInterfaceDefinition {
+    hud_index: i32,
+    absolute_placement: HudAbsolutePlacement,
+    background: UnitHudStaticElement,
+    shield_meter: UnitHudMeteredPanel,
+    health_meter: UnitHudMeteredPanel,
+    motion_sensor: UnitHudMotionSensorPanel,
+    blip_placement: HudPlacement,
+    auxiliary_panel: UnitHudAuxiliaryPanel,
+    warning_sounds: [HudSoundEntry],
+    auxiliary_meters: [UnitHudAuxiliaryMeter],
+}
+
+@derive(Copy)
+pub struct HudUnitDamageIndicatorsDefinition {
+    top_offset: i16,
+    bottom_offset: i16,
+    left_offset: i16,
+    right_offset: i16,
+    indicator_bitmap_index: i32,
+    sequence_index: i16,
+    multiplayer_sequence_index: i16,
+    color: u32,
+}
+
+@derive(Copy)
+pub struct HudUnitDrawCommand {
+    kind: i32,
+    local_player_index: i32,
+    game_time: i32,
+    absolute_placement: HudAbsolutePlacement,
+    static_element: UnitHudStaticElement,
+    meter_element: UnitHudMeterElement,
+    draw_flags: i16,
+    flash_reference_time: i32,
+    min_value: u8,
+    max_value: u8,
+    reference_time: f32,
+    reference_value: f32,
+    bitmap_group_index: i32,
+    sequence_index: i16,
+    color: u32,
+    screen_x: f32,
+    screen_y: f32,
+    corner: i16,
+    scale: f32,
+    theta: f32,
+    is_interface_bitmap: bool,
+    in_multiplayer: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitSoundContext {
+    unit_exists: bool,
+    active_hud_index: i32,
+    on_media: bool,
+    body_vitality: f32,
+    shield_vitality: f32,
+    damage_flags: u16,
+    has_shield: bool,
+    globals_script_flags: i32,
+    opensauce_hidden_mask: i32,
+    show_hud: bool,
+    cinematic_in_progress: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitSoundCommand {
+    action: i32,
+    entry_index: i32,
+    tag_index: i32,
+    group_tag: u32,
+    scale: f32,
+    stop_handle: i32,
+}
+
+@derive(Copy)
+pub struct HudUnitPlaySoundResult {
+    command_count: i32,
+    sound_count: i32,
+    too_many_sounds: bool,
+    sound_flags: u16,
+}
+
+@derive(Copy)
+pub struct HudUnitUpdateInput {
+    local_player_exists: bool,
+    unit_exists: bool,
+    body_vitality: f32,
+    shield_vitality: f32,
+    game_time: i32,
+}
+
+@derive(Copy)
+pub struct HudUnitUpdateResult {
+    updated: bool,
+    body_initialized: bool,
+    shield_initialized: bool,
+    sound_update_requested: bool,
+    sound_command_count: i32,
+    too_many_sounds: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitUpdatePlayerInput {
+    local_player_index: i32,
+    update: HudUnitUpdateInput,
+    sound_context: HudUnitSoundContext,
+    warning_sounds: [HudSoundEntry],
+}
+
+@derive(Copy)
+pub struct HudUnitUpdateSummary {
+    processed_count: i32,
+    updated_count: i32,
+    sound_command_count: i32,
+}
+
+@derive(Copy)
+pub struct HudUnitShieldMeterEntry {
+    active: bool,
+    shield_vitality: f32,
+    reference_shield_vitality: f32,
+    shield_fading: bool,
+    maximum_shield_vitality: f32,
+    min_value: u8,
+    max_value: u8,
+    reference_time: f32,
+    overcharge_color: u32,
+}
+
+@derive(Copy)
+pub struct HudUnitHealthMeterColors {
+    min_color: u32,
+    max_color: u32,
+}
+
+@derive(Copy)
+pub struct HudUnitBitmapLookup {
+    found: bool,
+    width: i32,
+    height: i32,
+    has_clip: bool,
+    clip_x0: f32,
+    clip_y0: f32,
+    clip_x1: f32,
+    clip_y1: f32,
+}
+
+@derive(Copy)
+pub struct HudUnitProgressMeterLayout {
+    valid: bool,
+    placement: HudAbsolutePlacement,
+    meter: UnitHudMeterElement,
+    background: UnitHudStaticElement,
+    value: u8,
+    draw_flags: i16,
+}
+
+@derive(Copy)
+pub struct HudUnitProgressMeterInput {
+    local_player_index: i32,
+    player_exists: bool,
+    player_unit_index: i32,
+    unit_exists: bool,
+    active_hud_index: i32,
+    window_bounds: HudDrawRect,
+    in_multiplayer: bool,
+    fraction: f32,
+    meter_lookup: HudUnitBitmapLookup,
+    background_lookup: HudUnitBitmapLookup,
+    hud_definitions: [UnitHudInterfaceDefinition],
+}
+
+@derive(Copy)
+pub struct HudUnitProgressMeterResult {
+    command_count: i32,
+    valid: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitDamageIndicatorInput {
+    local_player_index: i32,
+    has_local_player: bool,
+    player_unit_index: i32,
+    unit_exists: bool,
+    damage_indicators: [u8; 4],
+    definition: HudUnitDamageIndicatorsDefinition,
+    safe_bounds: HudDrawRect,
+    viewport: HudDrawRect,
+    in_multiplayer: bool,
+    bitmap_available: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitDamageIndicatorResult {
+    command_count: i32,
+    cleared_damage_indicators: bool,
+}
+
+@derive(Copy)
+pub struct HudUnitRenderInput {
+    player_local_player_index: i32,
+    render_local_player_index: i32,
+    player_unit_index: i32,
+    local_player_count: i32,
+    game_time: i32,
+    game_time_elapsed: i32,
+    has_shield: bool,
+    has_teams: bool,
+    hud_draw_motion_sensor: bool,
+    fog_skull_active: bool,
+    opensauce_hidden_mask: i32,
+    units: [HudUnitObjectSnapshot],
+    unit_definitions: [HudUnitDefinitionSnapshot],
+    hud_definitions: [UnitHudInterfaceDefinition],
+    safe_bounds: HudDrawRect,
+    viewport: HudDrawRect,
+    window: HudDrawRect,
+}
+
+@derive(Copy)
+pub struct HudUnitRenderResult {
+    command_count: i32,
+    state_initialized: bool,
+    invalid_auxiliary_meter_type: bool,
+    motion_sensor_drawn: bool,
+}
+
+// ---------- pure helpers ----------
+
+fn hud_unit_pin_f32(value: f32, low: f32, high: f32) -> f32 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+// fast_ftol/fast_ftol_C round to nearest, ties to even (x87 rint).
+fn hud_unit_fast_ftol(value: f32) -> i32 {
+    if !value.is_finite() { return 0 }
+    let floored = std.f32.floor(value)
+    let floor_i = floored.to_i32()
+    let fraction = value - floored
+    if fraction > 0.5 { floor_i + 1 }
+    else if fraction < 0.5 { floor_i }
+    else if (floor_i & 1) == 0 { floor_i }
+    else { floor_i + 1 }
+}
+
+fn hud_unit_clamp_meter(value: i32) -> i32 {
+    if value < 0 { 0 } else if value > HUD_UNIT_UNSIGNED_CHAR_MAX {
+        HUD_UNIT_UNSIGNED_CHAR_MAX
+    } else { value }
+}
+
+pub fn hud_unit_meter_value(value_scale: f32, vitality: f32) -> u8 {
+    hud_unit_clamp_meter(hud_unit_fast_ftol(value_scale * vitality)).to_u8()
+}
+
+pub fn hud_unit_get_flash_duration(colors: HudColorDefinition) -> i32 {
+    hud_unit_fast_ftol(colors.flash_period * HUD_UNIT_TICKS_PER_SECOND)
+}
+
+pub fn hud_unit_real_rgb_to_pixel32(red: f32, green: f32, blue: f32) -> u32 {
+    let r = hud_unit_fast_ftol(red * 255.0).to_u32() & 0xffu32
+    let g = hud_unit_fast_ftol(green * 255.0).to_u32() & 0xffu32
+    let b = hud_unit_fast_ftol(blue * 255.0).to_u32() & 0xffu32
+    (r << 16) | (g << 8) | b
+}
+
+fn hud_unit_flag_test_u32(flags: u32, bit: i16) -> bool {
+    bit >= 0 && bit < 32 && (flags & (1u32 << bit.to_u32())) != 0
+}
+
+fn hud_unit_flag_test_u16(flags: u16, bit: i16) -> bool {
+    bit >= 0 && bit < 16 &&
+        (flags & (1u16 << bit.to_u16())) != 0
+}
+
+fn hud_unit_script_flag_set(flags: i32, bit: i16, value: bool) -> i32 {
+    if bit < 0 || bit >= 32 { return flags }
+    let mask = (1u32 << bit.to_u32()).to_i32()
+    if value { flags | mask }
+    else { flags & (0xffffffffu32 ^ mask.to_u32()).to_i32() }
+}
+
+// ---------- element constructors ----------
+
+pub fn unit_hud_static_element_new() -> UnitHudStaticElement {
+    UnitHudStaticElement {
+        placement: hud_placement_new(),
+        interface_bitmap_index: HUD_UNIT_NONE,
+        colors: hud_color_definition_new(),
+        sequence_index: 0,
+    }
+}
+
+pub fn unit_hud_meter_element_new() -> UnitHudMeterElement {
+    UnitHudMeterElement {
+        placement: hud_placement_new(),
+        meter_bitmap_index: HUD_UNIT_NONE,
+        min_color: 0, max_color: 0, flash_color: 0, empty_color: 0,
+        meter_flags: 0, minimum_value: 0, sequence_index: 0,
+        alpha_multiplier: 0, alpha_bias: 0, value_scale: 0,
+        opacity: 0.0, fade: 0.0, disabled_color: 0, min_alpha: 0.0,
+    }
+}
+
+pub fn unit_hud_shield_meter_extras_new() -> UnitHudShieldMeterExtras {
+    UnitHudShieldMeterExtras {
+        overcharge_min_color: 0, overcharge_max_color: 0,
+        overcharge_flash_color: 0, overcharge_empty_color: 0,
+    }
+}
+
+pub fn unit_hud_health_meter_extras_new() -> UnitHudHealthMeterExtras {
+    UnitHudHealthMeterExtras {
+        mid_color: 0, max_cutoff: 0.0, min_cutoff: 0.0,
+    }
+}
+
+pub fn unit_hud_auxiliary_meter_extras_new() -> UnitHudAuxiliaryMeterExtras {
+    UnitHudAuxiliaryMeterExtras { min_cutoff: 0.0, flags: 0 }
+}
+
+pub fn unit_hud_metered_panel_new() -> UnitHudMeteredPanel {
+    UnitHudMeteredPanel {
+        background: unit_hud_static_element_new(),
+        meter: unit_hud_meter_element_new(),
+        shield_extras: unit_hud_shield_meter_extras_new(),
+        health_extras: unit_hud_health_meter_extras_new(),
+        aux_extras: unit_hud_auxiliary_meter_extras_new(),
+    }
+}
+
+pub fn unit_hud_motion_sensor_panel_new() -> UnitHudMotionSensorPanel {
+    UnitHudMotionSensorPanel {
+        background: unit_hud_static_element_new(),
+        foreground: unit_hud_static_element_new(),
+    }
+}
+
+pub fn unit_hud_auxiliary_overlay_new() -> UnitHudAuxiliaryOverlay {
+    UnitHudAuxiliaryOverlay {
+        static_element: unit_hud_static_element_new(),
+        overlay_type: 0, flags: 0,
+    }
+}
+
+pub fn unit_hud_auxiliary_meter_new() -> UnitHudAuxiliaryMeter {
+    UnitHudAuxiliaryMeter {
+        meter_type: 0, panel: unit_hud_metered_panel_new(),
+    }
+}
+
+pub fn hud_unit_damage_indicators_definition_new()
+    -> HudUnitDamageIndicatorsDefinition {
+    HudUnitDamageIndicatorsDefinition {
+        top_offset: 0, bottom_offset: 0, left_offset: 0, right_offset: 0,
+        indicator_bitmap_index: HUD_UNIT_NONE, sequence_index: 0,
+        multiplayer_sequence_index: 0, color: 0xffffffff,
+    }
+}
+
+pub fn hud_unit_draw_command_new() -> HudUnitDrawCommand {
+    HudUnitDrawCommand {
+        kind: HUD_UNIT_DRAW_KIND_STATIC,
+        local_player_index: HUD_UNIT_NONE,
+        game_time: 0,
+        absolute_placement: hud_absolute_placement_new(),
+        static_element: unit_hud_static_element_new(),
+        meter_element: unit_hud_meter_element_new(),
+        draw_flags: 0, flash_reference_time: HUD_UNIT_NONE,
+        min_value: 0, max_value: 0, reference_time: -1.0,
+        reference_value: 0.0,
+        bitmap_group_index: HUD_UNIT_NONE, sequence_index: 0, color: 0,
+        screen_x: 0.0, screen_y: 0.0, corner: HUD_ANCHOR_CENTER,
+        scale: 1.0, theta: 0.0, is_interface_bitmap: false,
+        in_multiplayer: false,
+    }
+}
+
+pub fn hud_unit_object_snapshot_new(object_index: i32) -> HudUnitObjectSnapshot {
+    HudUnitObjectSnapshot {
+        object_index: object_index, definition_index: HUD_UNIT_NONE,
+        is_unit: true, body_vitality: 1.0, shield_vitality: 1.0,
+        damage_flags: 0, object_flags: 0,
+        parent_object_index: HUD_UNIT_NONE, parent_seat_index: -1,
+        first_child_object_index: HUD_UNIT_NONE,
+        next_object_index: HUD_UNIT_NONE,
+        base_change_color: HudUnitRgbColor {
+            red: 1.0, green: 1.0, blue: 1.0,
+        },
+        unit_flags: 0, control_flags: 0,
+        integrated_light_power: 0.0, integrated_light_battery: 0.0,
+    }
+}
+
+pub fn hud_unit_sound_command_new() -> HudUnitSoundCommand {
+    HudUnitSoundCommand {
+        action: HUD_SOUND_ACTION_NONE, entry_index: HUD_UNIT_NONE,
+        tag_index: HUD_UNIT_NONE, group_tag: 0, scale: 1.0,
+        stop_handle: HUD_SOUND_NONE,
+    }
+}
+
+pub fn hud_unit_bitmap_lookup_empty() -> HudUnitBitmapLookup {
+    HudUnitBitmapLookup {
+        found: false, width: 0, height: 0, has_clip: false,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 0.0, clip_y1: 0.0,
+    }
+}
+
+// ---------- globals, lifecycle and script flags ----------
+
+fn unit_hud_state_zero() -> UnitHudState {
+    UnitHudState {
+        last_shield_vitality: 0.0, last_body_vitality: 0.0, fade_time: 0.0,
+        last_shield_hit_time: 0, last_shield_flash_time: 0,
+        last_health_flash_time: 0, last_motion_sensor_flash_time: 0,
+        last_unit_index: 0, auxiliaries_active_type_flags: 0,
+        auxiliaries_flash_time: [0], sound_flags: 0, pad26: [0, 0],
+        last_sound_handles: [0; 12],
+    }
+}
+
+pub fn unit_hud_globals_new() -> UnitHudGlobals {
+    UnitHudGlobals { hud_states: [unit_hud_state_zero(); 4], script_flags: 0 }
+}
+
+pub fn hud_initialize_unit_interface() -> UnitHudGlobals {
+    unit_hud_globals_new()
+}
+
+// initialize_hud_state: C does not reset sound flags/handles or the shield
+// hit/flash timestamps here; the map init zeroes them first.
+pub fn unit_hud_state_initialize_hud(mut state: UnitHudState) {
+    state.auxiliaries_flash_time[0] = HUD_UNIT_NONE.to_i16()
+    state.last_body_vitality = -1.0
+    state.last_shield_vitality = -1.0
+    state.last_health_flash_time = HUD_UNIT_NONE
+    state.last_motion_sensor_flash_time = HUD_UNIT_NONE
+    state.fade_time = -1.0
+    state.last_unit_index = HUD_UNIT_NONE
+}
+
+pub fn hud_initialize_unit_interface_for_new_map(mut globals: UnitHudGlobals) {
+    globals.script_flags = 0
+    let index: u64 = 0
+    while index < 4 {
+        let state = unit_hud_state_zero()
+        unit_hud_state_initialize(mut state)
+        globals.hud_states[index] = state
+        index += 1
+    }
+}
+
+pub fn hud_dispose_unit_interface_from_old_map() {
+    // C leaves the unit HUD globals in place; the host owns the allocation.
+}
+
+pub fn hud_dispose_unit_interface() {
+    // C leaves the unit HUD globals in place; the host owns the allocation.
+}
+
+pub fn hud_fix_unit_data(mut globals: UnitHudGlobals,
+                         old_local_player_index: i32,
+                         new_local_player_index: i32) -> bool {
+    if old_local_player_index < 0 ||
+        old_local_player_index >= HUD_UNIT_MAXIMUM_LOCAL_PLAYERS ||
+        new_local_player_index < 0 ||
+        new_local_player_index >= HUD_UNIT_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    globals.hud_states[new_local_player_index.to_u64()] =
+        globals.hud_states[old_local_player_index.to_u64()]
+    true
+}
+
+pub fn scripted_hud_show_health(mut globals: UnitHudGlobals, show: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_HEALTH_DONT_SHOW_BIT, !show)
+}
+
+pub fn scripted_hud_blink_health(mut globals: UnitHudGlobals, blink: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_HEALTH_BLINK_BIT, blink)
+}
+
+pub fn scripted_hud_show_shield(mut globals: UnitHudGlobals, show: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_SHIELD_DONT_SHOW_BIT, !show)
+}
+
+pub fn scripted_hud_blink_shield(mut globals: UnitHudGlobals, blink: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_SHIELD_BLINK_BIT, blink)
+}
+
+pub fn scripted_hud_show_motion_sensor(mut globals: UnitHudGlobals,
+                                       show: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_MOTION_SENSOR_DONT_SHOW_BIT, !show)
+}
+
+pub fn scripted_hud_blink_motion_sensor(mut globals: UnitHudGlobals,
+                                        blink: bool) {
+    globals.script_flags = hud_unit_script_flag_set(globals.script_flags,
+        HUD_PANEL_MOTION_SENSOR_BLINK_BIT, blink)
+}
+
+pub fn hud_unit_port_script_flags(globals: UnitHudGlobals) -> i32 {
+    globals.script_flags
+}
+
+pub fn hud_unit_port_set_script_flags(mut globals: UnitHudGlobals,
+                                      flags: i32) {
+    globals.script_flags = flags
+}
+
+pub fn hud_unit_player_script_flags(globals: UnitHudGlobals,
+                                    opensauce_hidden_mask: i32) -> i32 {
+    hud_unit_script_flags(globals.script_flags, opensauce_hidden_mask)
+}
+
+// Unit/outline mapper entry points are empty in C.
+pub fn unit_hud_shield_meter_mapper_init() {}
+pub fn unit_hud_shield_meter_mapper_tick() {}
+pub fn unit_hud_outline_mapper_tick() {}
+
+// ---------- shield/health state update and fade timers ----------
+
+fn hud_unit_update_shield_state(mut state: UnitHudState, shield: f32,
+                                game_time: i32) {
+    if state.last_shield_vitality == -1.0 {
+        state.last_shield_vitality = shield
+    }
+    if state.last_shield_vitality > shield {
+        if !hud_shield_drop_is_hit(state.last_shield_vitality, shield) {
+            state.last_shield_vitality = shield
+            state.fade_time = -1.0
+            state.last_shield_hit_time = game_time
+        } else {
+            if state.fade_time < 0.0 || state.fade_time > 1.0 {
+                state.last_shield_hit_time = game_time
+            }
+            if game_time - state.last_shield_hit_time < 15 {
+                state.fade_time = 0.0
+            } else {
+                state.last_shield_vitality = shield
+                state.fade_time +=
+                    (game_time - state.last_shield_hit_time).to_f32() *
+                    (1.0 / HUD_UNIT_TICKS_PER_SECOND)
+                state.last_shield_hit_time = game_time
+            }
+        }
+    } else if state.last_shield_vitality < shield {
+        state.last_shield_vitality = shield
+        state.fade_time = -1.0
+        state.last_shield_hit_time = game_time
+    } else {
+        state.last_shield_vitality = shield
+        if state.fade_time > 0.0 {
+            state.fade_time +=
+                (game_time - state.last_shield_hit_time).to_f32() *
+                (1.0 / HUD_UNIT_TICKS_PER_SECOND)
+        }
+        state.last_shield_hit_time = game_time
+    }
+}
+
+pub fn hud_unit_update_player_state(mut state: UnitHudState,
+                                    input: HudUnitUpdateInput)
+    -> HudUnitUpdateResult {
+    let mut_result = HudUnitUpdateResult {
+        updated: false, body_initialized: false, shield_initialized: false,
+        sound_update_requested: false, sound_command_count: 0,
+        too_many_sounds: false,
+    }
+    if !input.local_player_exists || !input.unit_exists {
+        return mut_result
+    }
+    if state.last_body_vitality == -1.0 {
+        state.last_body_vitality = input.body_vitality
+        mut_result.body_initialized = true
+    }
+    if state.last_shield_vitality == -1.0 {
+        state.last_shield_vitality = input.shield_vitality
+        mut_result.shield_initialized = true
+    }
+    hud_unit_update_shield_state(mut state, input.shield_vitality,
+        input.game_time)
+    mut_result.updated = true
+    mut_result
+}
+
+// hud_tick_shield: the host resolves player_index -> local_player_index and
+// passes NONE when either lookup is absent.
+pub fn hud_tick_shield_for_player(mut globals: UnitHudGlobals,
+                                  player_index: i32,
+                                  local_player_index: i32,
+                                  amount: f32) -> bool {
+    if player_index == HUD_UNIT_NONE || local_player_index == HUD_UNIT_NONE {
+        return false
+    }
+    if local_player_index < 0 ||
+        local_player_index >= HUD_UNIT_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    globals.hud_states[local_player_index.to_u64()].last_shield_vitality -=
+        amount
+    true
+}
+
+// ---------- meter mappers and values ----------
+
+pub fn hud_unit_health_meter_value(value_scale: i16, body_vitality: f32)
+    -> u8 {
+    let scale = if value_scale != 0 {
+        value_scale
+    } else { HUD_UNIT_DEFAULT_HEALTH_VALUE_SCALE }
+    hud_unit_meter_value(scale.to_f32(), body_vitality)
+}
+
+pub fn hud_unit_health_meter_colors(
+    body_vitality: f32, meter_min_color: u32, meter_max_color: u32,
+    extras: UnitHudHealthMeterExtras) -> HudUnitHealthMeterColors {
+    if body_vitality >= extras.max_cutoff {
+        HudUnitHealthMeterColors {
+            min_color: meter_max_color, max_color: meter_max_color,
+        }
+    } else if body_vitality <= extras.min_cutoff {
+        HudUnitHealthMeterColors {
+            min_color: meter_min_color, max_color: meter_min_color,
+        }
+    } else {
+        HudUnitHealthMeterColors {
+            min_color: extras.mid_color, max_color: extras.mid_color,
+        }
+    }
+}
+
+pub fn hud_unit_shield_meter_entry(
+    shield_vitality: f32, reference_shield_vitality: f32,
+    overcharge_index: i32, fade_time: f32, value_scale: i16)
+    -> HudUnitShieldMeterEntry {
+    let index = overcharge_index.to_f32()
+    let shield = hud_unit_pin_f32(shield_vitality - index, 0.0, 1.0)
+    let last = hud_unit_pin_f32(reference_shield_vitality - index, 0.0, 1.0)
+    let shield_fading = last > shield
+    let maximum = if shield_fading { last } else { shield }
+    let active = !(shield <= 0.0 && maximum <= 0.0)
+    let color_index = if overcharge_index >= 0 &&
+        overcharge_index <= HUD_UNIT_OVERCHARGE_COUNT {
+        overcharge_index.to_u64()
+    } else { 0 }
+    HudUnitShieldMeterEntry {
+        active: active,
+        shield_vitality: shield,
+        reference_shield_vitality: last,
+        shield_fading: shield_fading,
+        maximum_shield_vitality: maximum,
+        min_value: hud_unit_meter_value(value_scale.to_f32(), shield),
+        max_value: hud_unit_meter_value(value_scale.to_f32(), maximum),
+        reference_time: if shield_fading { fade_time } else { -1.0 },
+        overcharge_color: HUD_UNIT_OVERCHARGE_COLORS[color_index],
+    }
+}
+
+// ---------- damage indicator state and geometry ----------
+
+pub fn hud_damage_indicator_active(ticks: u8) -> bool {
+    ticks.to_i32() > 0 &&
+        ticks.to_i32() < HUD_UNIT_TICKS_PER_SECOND.to_i32()
+}
+
+pub fn hud_damage_indicator_angle(direction: i16) -> f32 {
+    if direction == HUD_DAMAGE_INDICATOR_TOP { HUD_UNIT_PI }
+    else if direction == HUD_DAMAGE_INDICATOR_LEFT { HUD_UNIT_PI / 2.0 }
+    else if direction == HUD_DAMAGE_INDICATOR_BOTTOM { 0.0 }
+    else if direction == HUD_DAMAGE_INDICATOR_RIGHT {
+        3.0 * HUD_UNIT_PI / 2.0
+    } else { 0.0 }
+}
+
+pub fn hud_damage_indicator_position(
+    direction: i16, safe_bounds: HudDrawRect, viewport: HudDrawRect,
+    definition: HudUnitDamageIndicatorsDefinition) -> (f32, f32) {
+    let center_x = ((viewport.x0.to_i32() + viewport.x1.to_i32()) / 2).to_f32()
+    let center_y = ((viewport.y0.to_i32() + viewport.y1.to_i32()) / 2).to_f32()
+    let mut_x: f32 = 0.0
+    let mut_y: f32 = 0.0
+    if direction == HUD_DAMAGE_INDICATOR_TOP {
+        mut_y = (safe_bounds.y0.to_i32() +
+            definition.top_offset.to_i32()).to_f32()
+        mut_x = center_x
+    } else if direction == HUD_DAMAGE_INDICATOR_LEFT {
+        mut_x = (safe_bounds.x0.to_i32() +
+            definition.left_offset.to_i32()).to_f32()
+        mut_y = center_y
+    } else if direction == HUD_DAMAGE_INDICATOR_BOTTOM {
+        mut_y = (safe_bounds.y1.to_i32() -
+            definition.bottom_offset.to_i32()).to_f32()
+        mut_x = center_x
+    } else if direction == HUD_DAMAGE_INDICATOR_RIGHT {
+        mut_x = (safe_bounds.x1.to_i32() -
+            definition.right_offset.to_i32()).to_f32()
+        mut_y = center_y
+    }
+    (mut_x - viewport.x0.to_f32(), mut_y - viewport.y0.to_f32())
+}
+
+pub fn hud_damage_indicator_sequence_index(
+    definition: HudUnitDamageIndicatorsDefinition, in_multiplayer: bool)
+    -> i16 {
+    if in_multiplayer {
+        definition.multiplayer_sequence_index
+    } else { definition.sequence_index }
+}
+
+// The indicator's pixel32 alpha is its opacity (definition->color).
+pub fn hud_damage_indicator_opacity(color: u32) -> f32 {
+    let alpha = ((color >> 24) & 0xffu32).to_f32() / 255.0
+    hud_unit_pin_f32(alpha, 0.0, 1.0)
+}
+
+// ---------- warning sounds and handles ----------
+
+pub const HUD_UNIT_MAXIMUM_SOUND_HANDLES: i32 = 12
+
+pub fn hud_unit_sound_apply_handle(mut state: UnitHudState,
+                                   entry_index: i32, handle: i32) -> bool {
+    if entry_index < 0 ||
+        entry_index >= HUD_UNIT_MAXIMUM_SOUND_HANDLES {
+        return false
+    }
+    let slot = entry_index.to_u64()
+    if state.last_sound_handles[slot] != HUD_UNIT_SOUND_HANDLE_PENDING {
+        return false
+    }
+    state.last_sound_handles[slot] = handle
+    true
+}
+
+fn hud_unit_push_sound_command(mut commands: [HudUnitSoundCommand],
+                               count: i32,
+                               command: HudUnitSoundCommand) -> i32 {
+    if count < 0 || count.to_u64() >= commands.len() { return count }
+    commands[count.to_u64()] = command
+    count + 1
+}
+
+fn hud_unit_play_sound_entries_at(
+    mut state: UnitHudState, state_flags: u32,
+    sounds: [HudSoundEntry], mut commands: [HudUnitSoundCommand],
+    command_offset: i32) -> HudUnitPlaySoundResult {
+    let block_count = sounds.len().to_i32()
+    let sound_count = if block_count < HUD_UNIT_MAXIMUM_SOUND_HANDLES {
+        if block_count < 0 { 0 } else { block_count }
+    } else { HUD_UNIT_MAXIMUM_SOUND_HANDLES }
+    let too_many_sounds = block_count > sound_count
+    let mut_command_count = command_offset
+    let mut_index: i32 = 0
+    while mut_index < sound_count {
+        let entry = sounds[mut_index.to_u64()]
+        let group_known =
+            entry.group_tag == HUD_SOUND_GROUP_SOUND_DEFINITION ||
+            entry.group_tag == HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION
+        if group_known {
+            let slot = mut_index.to_u64()
+            let handle = state.last_sound_handles[slot]
+            let played = hud_unit_flag_test_u16(state.sound_flags,
+                mut_index.to_i16())
+            let matches = entry.tag_index != HUD_SOUND_NONE &&
+                (state_flags & entry.state_flags) != 0
+            if matches {
+                if entry.group_tag == HUD_SOUND_GROUP_SOUND_DEFINITION {
+                    if handle == HUD_SOUND_NONE || !played {
+                        let action = if handle == HUD_SOUND_NONE {
+                            HUD_SOUND_ACTION_START
+                        } else { HUD_SOUND_ACTION_REPLACE }
+                        mut_command_count = hud_unit_push_sound_command(
+                            mut commands, mut_command_count,
+                            HudUnitSoundCommand {
+                                action: action,
+                                entry_index: mut_index,
+                                tag_index: entry.tag_index,
+                                group_tag: entry.group_tag,
+                                scale: entry.scale,
+                                stop_handle: handle,
+                            })
+                        state.last_sound_handles[slot] =
+                            HUD_UNIT_SOUND_HANDLE_PENDING
+                    }
+                } else {
+                    if handle == HUD_SOUND_NONE {
+                        mut_command_count = hud_unit_push_sound_command(
+                            mut commands, mut_command_count,
+                            HudUnitSoundCommand {
+                                action: HUD_SOUND_ACTION_START,
+                                entry_index: mut_index,
+                                tag_index: entry.tag_index,
+                                group_tag: entry.group_tag,
+                                scale: entry.scale,
+                                stop_handle: HUD_SOUND_NONE,
+                            })
+                        state.last_sound_handles[slot] =
+                            HUD_UNIT_SOUND_HANDLE_PENDING
+                    }
+                }
+                state.sound_flags = hud_unit_set_flag(state.sound_flags,
+                    mut_index.to_i16(), true)
+            } else {
+                if handle != HUD_SOUND_NONE {
+                    if entry.group_tag ==
+                        HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION {
+                        mut_command_count = hud_unit_push_sound_command(
+                            mut commands, mut_command_count,
+                            HudUnitSoundCommand {
+                                action: HUD_SOUND_ACTION_STOP,
+                                entry_index: mut_index,
+                                tag_index: entry.tag_index,
+                                group_tag: entry.group_tag,
+                                scale: entry.scale,
+                                stop_handle: handle,
+                            })
+                    }
+                    state.last_sound_handles[slot] = HUD_SOUND_NONE
+                    state.sound_flags = hud_unit_set_flag(state.sound_flags,
+                        mut_index.to_i16(), false)
+                }
+            }
+        }
+        mut_index += 1
+    }
+    HudUnitPlaySoundResult {
+        command_count: mut_command_count,
+        sound_count: sound_count,
+        too_many_sounds: too_many_sounds,
+        sound_flags: state.sound_flags,
+    }
+}
+
+pub fn hud_unit_play_sound_entries(
+    mut state: UnitHudState, state_flags: u32, sounds: [HudSoundEntry],
+    mut commands: [HudUnitSoundCommand]) -> HudUnitPlaySoundResult {
+    hud_unit_play_sound_entries_at(mut state, state_flags, sounds,
+        mut commands, 0)
+}
+
+fn hud_play_unit_sounds_at(
+    mut state: UnitHudState, context: HudUnitSoundContext,
+    warning_sounds: [HudSoundEntry], mut commands: [HudUnitSoundCommand],
+    command_offset: i32) -> HudUnitPlaySoundResult {
+    if !context.unit_exists || context.active_hud_index == HUD_UNIT_NONE {
+        return HudUnitPlaySoundResult {
+            command_count: command_offset, sound_count: 0,
+            too_many_sounds: false, sound_flags: state.sound_flags,
+        }
+    }
+    let state_flags: u32 = 0
+    if context.on_media || !(context.body_vitality > 0.0) {
+        state.last_unit_index = HUD_UNIT_NONE
+    } else if context.show_hud && !context.cinematic_in_progress {
+        let script_flags = hud_unit_script_flags(
+            context.globals_script_flags,
+            context.opensauce_hidden_mask)
+        let sound_input = HudUnitSoundInput {
+            show_hud: context.show_hud,
+            cinematic_in_progress: context.cinematic_in_progress,
+            has_shield: context.has_shield,
+            shield_panel_shown: !hud_unit_flag_test_u32(
+                script_flags.to_u32(), HUD_PANEL_SHIELD_DONT_SHOW_BIT),
+            health_panel_shown: !hud_unit_flag_test_u32(
+                script_flags.to_u32(), HUD_PANEL_HEALTH_DONT_SHOW_BIT),
+            shield_charging: (context.damage_flags &
+                HUD_UNIT_OBJECT_DAMAGE_SHIELD_CHARGING) != 0,
+            last_shield: state.last_shield_vitality,
+            shield: context.shield_vitality,
+            last_body: state.last_body_vitality,
+            body: context.body_vitality,
+            dead: (context.damage_flags & HUD_UNIT_OBJECT_DAMAGE_DEAD) != 0,
+            last_shield_seen: state.last_shield_vitality != -1.0,
+        }
+        state_flags = hud_unit_sound_flags(sound_input).to_u32()
+    }
+    hud_unit_play_sound_entries_at(mut state, state_flags, warning_sounds,
+        mut commands, command_offset)
+}
+
+pub fn hud_play_unit_sounds(
+    mut state: UnitHudState, context: HudUnitSoundContext,
+    warning_sounds: [HudSoundEntry], mut commands: [HudUnitSoundCommand])
+    -> HudUnitPlaySoundResult {
+    hud_play_unit_sounds_at(mut state, context, warning_sounds,
+        mut commands, 0)
+}
+
+fn hud_update_unit_local_player_at(
+    mut state: UnitHudState, input: HudUnitUpdateInput,
+    sound_context: HudUnitSoundContext, warning_sounds: [HudSoundEntry],
+    mut sound_commands: [HudUnitSoundCommand], command_offset: i32)
+    -> HudUnitUpdateResult {
+    let mut_result = hud_unit_update_player_state(mut state, input)
+    if input.local_player_exists && sound_context.cinematic_in_progress {
+        mut_result.sound_update_requested = true
+        let sound_result = hud_play_unit_sounds_at(mut state, sound_context,
+            warning_sounds, mut sound_commands, command_offset)
+        mut_result.sound_command_count = sound_result.command_count -
+            command_offset
+        mut_result.too_many_sounds = sound_result.too_many_sounds
+    }
+    mut_result
+}
+
+pub fn hud_update_unit_local_player(
+    mut state: UnitHudState, input: HudUnitUpdateInput,
+    sound_context: HudUnitSoundContext, warning_sounds: [HudSoundEntry],
+    mut sound_commands: [HudUnitSoundCommand]) -> HudUnitUpdateResult {
+    hud_update_unit_local_player_at(mut state, input, sound_context,
+        warning_sounds, mut sound_commands, 0)
+}
+
+pub fn hud_update_unit(mut globals: UnitHudGlobals,
+                       players: [HudUnitUpdatePlayerInput],
+                       mut sound_commands: [HudUnitSoundCommand])
+    -> HudUnitUpdateSummary {
+    let summary = HudUnitUpdateSummary {
+        processed_count: 0, updated_count: 0, sound_command_count: 0,
+    }
+    let player_slot: u64 = 0
+    while player_slot < players.len() {
+        let player = players[player_slot]
+        if player.local_player_index >= 0 &&
+            player.local_player_index < HUD_UNIT_MAXIMUM_LOCAL_PLAYERS {
+            let state_slot = player.local_player_index
+            let state = globals.hud_states[state_slot.to_u64()]
+            let result = hud_update_unit_local_player_at(mut state,
+                player.update, player.sound_context, player.warning_sounds,
+                mut sound_commands, summary.sound_command_count)
+            globals.hud_states[state_slot.to_u64()] = state
+            summary.processed_count += 1
+            if result.updated { summary.updated_count += 1 }
+            summary.sound_command_count += result.sound_command_count
+        }
+        player_slot += 1
+    }
+    summary
+}
+
+// ---------- draw command helpers ----------
+
+fn hud_unit_draw_flag_set(flags: i16, bit: i16, value: bool) -> i16 {
+    if bit < 0 || bit >= 16 { return flags }
+    let mask = (1u16 << bit.to_u16()).to_i16()
+    if value { flags | mask }
+    else { flags & (0xffffu16 ^ mask.to_u16()).to_i16() }
+}
+
+fn hud_unit_draw_flag_test(flags: i16, bit: i16) -> bool {
+    bit >= 0 && bit < 16 &&
+        (flags.to_u16() & (1u16 << bit.to_u16())) != 0
+}
+
+fn hud_unit_push_command(mut commands: [HudUnitDrawCommand],
+                         count: i32,
+                         command: HudUnitDrawCommand) -> i32 {
+    if count < 0 || count.to_u64() >= commands.len() { return count }
+    commands[count.to_u64()] = command
+    count + 1
+}
+
+fn hud_unit_static_command(local_player_index: i32, game_time: i32,
+                           absolute_placement: HudAbsolutePlacement,
+                           element: UnitHudStaticElement, draw_flags: i16,
+                           flash_reference_time: i32)
+    -> HudUnitDrawCommand {
+    let command = hud_unit_draw_command_new()
+    command.kind = HUD_UNIT_DRAW_KIND_STATIC
+    command.local_player_index = local_player_index
+    command.game_time = game_time
+    command.absolute_placement = absolute_placement
+    command.static_element = element
+    command.draw_flags = draw_flags
+    command.flash_reference_time = flash_reference_time
+    command
+}
+
+fn hud_unit_meter_command(local_player_index: i32, game_time: i32,
+                          absolute_placement: HudAbsolutePlacement,
+                          meter: UnitHudMeterElement, min_value: u8,
+                          max_value: u8, draw_flags: i16,
+                          reference_time: f32, reference_value: f32)
+    -> HudUnitDrawCommand {
+    let command = hud_unit_draw_command_new()
+    command.kind = HUD_UNIT_DRAW_KIND_METER
+    command.local_player_index = local_player_index
+    command.game_time = game_time
+    command.absolute_placement = absolute_placement
+    command.meter_element = meter
+    command.min_value = min_value
+    command.max_value = max_value
+    command.draw_flags = draw_flags
+    command.reference_time = reference_time
+    command.reference_value = reference_value
+    command
+}
+
+fn hud_unit_append_static(
+    mut commands: [HudUnitDrawCommand], count: i32,
+    local_player_index: i32, game_time: i32,
+    absolute_placement: HudAbsolutePlacement,
+    element: UnitHudStaticElement, draw_flags: i16,
+    flash_reference_time: i32) -> i32 {
+    hud_unit_push_command(mut commands, count,
+        hud_unit_static_command(local_player_index, game_time,
+            absolute_placement, element, draw_flags, flash_reference_time))
+}
+
+fn hud_unit_append_meter(
+    mut commands: [HudUnitDrawCommand], count: i32,
+    local_player_index: i32, game_time: i32,
+    absolute_placement: HudAbsolutePlacement, meter: UnitHudMeterElement,
+    min_value: u8, max_value: u8, draw_flags: i16,
+    reference_time: f32, reference_value: f32) -> i32 {
+    hud_unit_push_command(mut commands, count,
+        hud_unit_meter_command(local_player_index, game_time,
+            absolute_placement, meter, min_value, max_value, draw_flags,
+            reference_time, reference_value))
+}
+
+// ---------- damage indicators ----------
+
+pub fn hud_render_damage_indicators(
+    input: HudUnitDamageIndicatorInput,
+    mut commands: [HudUnitDrawCommand])
+    -> HudUnitDamageIndicatorResult {
+    let result = HudUnitDamageIndicatorResult {
+        command_count: 0, cleared_damage_indicators: false,
+    }
+    if input.local_player_index == HUD_UNIT_NONE { return result }
+    let unit_valid = input.has_local_player &&
+        input.player_unit_index != HUD_UNIT_NONE && input.unit_exists
+    if !unit_valid {
+        result.cleared_damage_indicators = true
+        return result
+    }
+    let definition = input.definition
+    let scale = hud_globals_get_scale(input.in_multiplayer)
+    let sequence_index = hud_damage_indicator_sequence_index(definition,
+        input.in_multiplayer)
+    let direction: i16 = 0
+    while direction < NUMBER_OF_HUD_DAMAGE_INDICATOR_DIRECTIONS {
+        let ticks = input.damage_indicators[direction.to_u64()]
+        if hud_damage_indicator_active(ticks) {
+            let position = hud_damage_indicator_position(direction,
+                input.safe_bounds, input.viewport, definition)
+            if input.bitmap_available &&
+                definition.indicator_bitmap_index != HUD_UNIT_NONE {
+                let command = hud_unit_draw_command_new()
+                command.kind = HUD_UNIT_DRAW_KIND_BITMAP
+                command.local_player_index = input.local_player_index
+                command.bitmap_group_index =
+                    definition.indicator_bitmap_index
+                command.sequence_index = sequence_index
+                command.color = definition.color
+                command.screen_x = position.0
+                command.screen_y = position.1
+                command.corner = HUD_ANCHOR_CENTER
+                command.scale = scale
+                command.theta = hud_damage_indicator_angle(direction)
+                command.is_interface_bitmap = false
+                result.command_count = hud_unit_push_command(mut commands,
+                    result.command_count, command)
+            }
+        }
+        direction += 1
+    }
+    result
+}
+
+// ---------- progress meter ----------
+
+pub fn hud_unit_element_size(bitmap_group_index: i32,
+                             lookup: HudUnitBitmapLookup) -> (f32, f32) {
+    if bitmap_group_index == HUD_UNIT_NONE || !lookup.found {
+        return (0.0, 0.0)
+    }
+    if !lookup.has_clip {
+        return (lookup.width.to_f32(), lookup.height.to_f32())
+    }
+    let mut_width = lookup.clip_x1 - lookup.clip_x0
+    let mut_height = lookup.clip_y1 - lookup.clip_y0
+    if mut_width <= 1.0 && mut_height <= 1.0 {
+        mut_width *= lookup.width.to_f32()
+        mut_height *= lookup.height.to_f32()
+    }
+    (mut_width, mut_height)
+}
+
+pub fn hud_unit_progress_meter_layout(
+    definition: UnitHudInterfaceDefinition, window_bounds: HudDrawRect,
+    in_multiplayer: bool, fraction: f32,
+    meter_lookup: HudUnitBitmapLookup,
+    background_lookup: HudUnitBitmapLookup)
+    -> HudUnitProgressMeterLayout {
+    let layout = HudUnitProgressMeterLayout {
+        valid: false,
+        placement: hud_absolute_placement_new(),
+        meter: unit_hud_meter_element_new(),
+        background: unit_hud_static_element_new(),
+        value: 0,
+        draw_flags: 0,
+    }
+    let mut_meter = definition.shield_meter.meter
+    let mut_background = definition.shield_meter.background
+    if mut_meter.meter_bitmap_index == HUD_UNIT_NONE {
+        return layout
+    }
+    let meter_size = hud_unit_element_size(mut_meter.meter_bitmap_index,
+        meter_lookup)
+    let background_size = hud_unit_element_size(
+        mut_background.interface_bitmap_index, background_lookup)
+    let height = window_bounds.y1.to_i32() - window_bounds.y0.to_i32()
+    let y = (-height / 6).to_i16()
+    let mut_placement = hud_absolute_placement_new()
+    mut_placement.corner = HUD_ANCHOR_CENTER
+    if mut_background.interface_bitmap_index != HUD_UNIT_NONE {
+        let offset_x = background_size.0 * 0.5 - meter_size.0 * 0.5 -
+            (mut_meter.placement.offset_x.to_i32() -
+                mut_background.placement.offset_x.to_i32()).to_f32()
+        let offset_y = y.to_f32() - background_size.1 * 0.5 +
+            meter_size.1 * 0.5 +
+            (mut_meter.placement.offset_y.to_i32() -
+                mut_background.placement.offset_y.to_i32()).to_f32()
+        mut_meter.placement.offset_x = offset_x.to_i32().to_i16()
+        mut_meter.placement.offset_y = offset_y.to_i32().to_i16()
+        mut_background.placement.offset_x = 0
+        mut_background.placement.offset_y = y
+    } else {
+        mut_meter.placement.offset_x = 0
+        mut_meter.placement.offset_y = y
+    }
+    let value_scale = if mut_meter.value_scale != 0 {
+        mut_meter.value_scale
+    } else { HUD_UNIT_DEFAULT_HEALTH_VALUE_SCALE }
+    let clamped = hud_unit_pin_f32(fraction, 0.0, 1.0)
+    let mut_draw_flags: i16 = 0
+    mut_draw_flags = hud_unit_draw_flag_set(mut_draw_flags,
+        HUD_DRAW_IN_MULTIPLAYER_BIT, in_multiplayer)
+    layout.valid = true
+    layout.placement = mut_placement
+    layout.meter = mut_meter
+    layout.background = mut_background
+    layout.value = hud_unit_meter_value(value_scale.to_f32(), clamped)
+    layout.draw_flags = mut_draw_flags
+    layout
+}
+
+fn hud_unit_find_interface_definition(
+    definitions: [UnitHudInterfaceDefinition], hud_index: i32) -> i32 {
+    if hud_index == HUD_UNIT_NONE { return -1 }
+    let index: u64 = 0
+    while index < definitions.len() {
+        if definitions[index].hud_index == hud_index {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn hud_render_progress_meter(
+    input: HudUnitProgressMeterInput,
+    mut commands: [HudUnitDrawCommand]) -> HudUnitProgressMeterResult {
+    let result = HudUnitProgressMeterResult {
+        command_count: 0, valid: false,
+    }
+    if !input.player_exists ||
+        input.player_unit_index == HUD_UNIT_NONE || !input.unit_exists ||
+        input.active_hud_index == HUD_UNIT_NONE {
+        return result
+    }
+    let definition_index = hud_unit_find_interface_definition(
+        input.hud_definitions, input.active_hud_index)
+    if definition_index < 0 { return result }
+    let definition = input.hud_definitions[definition_index.to_u64()]
+    let layout = hud_unit_progress_meter_layout(definition,
+        input.window_bounds, input.in_multiplayer, input.fraction,
+        input.meter_lookup, input.background_lookup)
+    if !layout.valid { return result }
+    result.valid = true
+    result.command_count = hud_unit_append_meter(mut commands,
+        result.command_count, input.local_player_index, 0,
+        layout.placement, layout.meter, layout.value, layout.value,
+        layout.draw_flags, -1.0, input.fraction)
+    if layout.background.interface_bitmap_index != HUD_UNIT_NONE {
+        result.command_count = hud_unit_append_static(mut commands,
+            result.command_count, input.local_player_index, 0,
+            layout.placement, layout.background, layout.draw_flags,
+            HUD_UNIT_NONE)
+    }
+    result
+}
+
+// ---------- unit interface rendering ----------
+
+fn hud_unit_find_object(units: [HudUnitObjectSnapshot],
+                        object_index: i32) -> i32 {
+    if object_index == HUD_UNIT_NONE { return -1 }
+    let index: u64 = 0
+    while index < units.len() {
+        if units[index].object_index == object_index {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+fn hud_unit_find_unit_definition(
+    definitions: [HudUnitDefinitionSnapshot],
+    definition_index: i32) -> i32 {
+    if definition_index == HUD_UNIT_NONE { return -1 }
+    let index: u64 = 0
+    while index < definitions.len() {
+        if definitions[index].definition_index == definition_index {
+            return index.to_i32()
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn hud_render_unit_interface(
+    mut globals: UnitHudGlobals, input: HudUnitRenderInput,
+    mut commands: [HudUnitDrawCommand]) -> HudUnitRenderResult {
+    unit_hud_shield_meter_mapper_tick()
+    unit_hud_outline_mapper_tick()
+    let result = HudUnitRenderResult {
+        command_count: 0,
+        state_initialized: false,
+        invalid_auxiliary_meter_type: false,
+        motion_sensor_drawn: false,
+    }
+    let local_player_index = input.player_local_player_index
+    if local_player_index != input.render_local_player_index ||
+        input.player_unit_index == HUD_UNIT_NONE ||
+        local_player_index < 0 ||
+        local_player_index >= HUD_UNIT_MAXIMUM_LOCAL_PLAYERS {
+        return result
+    }
+    let main_slot = hud_unit_find_object(input.units,
+        input.player_unit_index)
+    if main_slot < 0 { return result }
+    let main_unit = input.units[main_slot.to_u64()]
+    if !main_unit.is_unit { return result }
+    let main_definition_slot = hud_unit_find_unit_definition(
+        input.unit_definitions, main_unit.definition_index)
+    if main_definition_slot < 0 { return result }
+    let main_definition =
+        input.unit_definitions[main_definition_slot.to_u64()]
+    let multiplayer = input.local_player_count > 1
+    let hud_state = globals.hud_states[local_player_index.to_u64()]
+    if hud_state.last_unit_index == HUD_UNIT_NONE {
+        unit_hud_state_initialize_hud(mut hud_state)
+        result.state_initialized = true
+    }
+    hud_state.last_unit_index = input.player_unit_index
+
+    let unit_indices: [i32; 18] = [-1; 18]
+    let unit_hud_indices: [i32; 18] = [-1; 18]
+    unit_indices[0] = input.player_unit_index
+    unit_hud_indices[0] = unit_definition_get_active_hud_index(
+        main_definition.hud_indices.len().to_i32(), multiplayer,
+        main_definition.hud_indices)
+    let unit_count: i32 = 1
+
+    if main_unit.parent_object_index != HUD_UNIT_NONE &&
+        main_unit.parent_seat_index != -1 {
+        let parent_slot = hud_unit_find_object(input.units,
+            main_unit.parent_object_index)
+        if parent_slot >= 0 {
+            let parent_unit = input.units[parent_slot.to_u64()]
+            let parent_definition_slot = hud_unit_find_unit_definition(
+                input.unit_definitions, parent_unit.definition_index)
+            if parent_definition_slot >= 0 {
+                let parent_definition = input.unit_definitions[
+                    parent_definition_slot.to_u64()]
+                let parent_seat_slot = main_unit.parent_seat_index.to_i32()
+                let seat_valid = false
+                let seat_flags: u32 = 0
+                if parent_seat_slot >= 0 &&
+                    parent_seat_slot.to_u64() <
+                        parent_definition.seats.len() {
+                    seat_valid = true
+                    seat_flags = parent_definition.seats[
+                        parent_seat_slot.to_u64()].flags
+                }
+                let parent_hud_index =
+                    unit_definition_get_active_hud_index(
+                        parent_definition.hud_indices.len().to_i32(),
+                        multiplayer, parent_definition.hud_indices)
+                if seat_valid && hud_unit_flag_test_u32(seat_flags,
+                    HUD_UNIT_SEAT_DRIVER_BIT) {
+                    if parent_hud_index != HUD_UNIT_NONE {
+                        unit_indices[1] = parent_unit.object_index
+                        unit_hud_indices[1] = parent_hud_index
+                        unit_count = 2
+                    }
+                    let child_index =
+                        parent_unit.first_child_object_index
+                    while child_index != HUD_UNIT_NONE &&
+                        unit_count < HUD_UNIT_MAXIMUM_UNITS {
+                        let child_slot = hud_unit_find_object(input.units,
+                            child_index)
+                        if child_slot < 0 { break }
+                        let child = input.units[child_slot.to_u64()]
+                        let child_next = child.next_object_index
+                        if child.is_unit &&
+                            child.parent_object_index ==
+                                parent_unit.object_index &&
+                            child.parent_seat_index != -1 {
+                            let child_hud_index: i32 = HUD_UNIT_NONE
+                            let child_seat = child.parent_seat_index.to_i32()
+                            if child_seat >= 0 &&
+                                child_seat.to_u64() <
+                                    parent_definition.seats.len() {
+                                let seat = parent_definition.seats[
+                                    child_seat.to_u64()]
+                                child_hud_index =
+                                    unit_definition_get_seat_active_hud_index(
+                                        seat.seat_hud_indices.len().to_i32(),
+                                        multiplayer,
+                                        seat.seat_hud_indices)
+                            }
+                            unit_indices[unit_count.to_u64()] = child_index
+                            unit_hud_indices[unit_count.to_u64()] =
+                                child_hud_index
+                            unit_count += 1
+                        }
+                        child_index = child_next
+                    }
+                }
+            }
+        }
+    }
+
+    let auxiliary_flags: u32 =
+        if main_unit.integrated_light_power == 1.0 { 1u32 } else { 0u32 }
+    let auxiliary_values: [f32; 1] = [main_unit.integrated_light_battery]
+    let aux_activated_when_disabled_flags: u32 =
+        if (main_unit.unit_flags &
+                HUD_UNIT_UNIT_FLAG_INTEGRATED_LIGHT_ON) == 0 &&
+            main_unit.integrated_light_battery < 0.2 &&
+            (main_unit.control_flags &
+                HUD_UNIT_CONTROL_INTEGRATED_LIGHT) != 0 {
+            1u32
+        } else { 0u32 }
+    let script_flags = globals.script_flags
+    let player_script_flags = hud_unit_script_flags(script_flags,
+        input.opensauce_hidden_mask)
+    let command_count: i32 = 0
+    let mut_count = unit_count
+    let motion_sensor_drawn = false
+    let invalid_auxiliary_meter_type = false
+    let mut_state = hud_state
+    while mut_count > 0 {
+        mut_count -= 1
+        let unit_slot = mut_count.to_u64()
+        let hud_unit_index = unit_indices[unit_slot]
+        let hud_index = unit_hud_indices[unit_slot]
+        if hud_unit_index == HUD_UNIT_NONE || hud_index == HUD_UNIT_NONE {
+            continue
+        }
+        let hud_unit_slot = hud_unit_find_object(input.units, hud_unit_index)
+        if hud_unit_slot < 0 { continue }
+        let hud_unit = input.units[hud_unit_slot.to_u64()]
+        let definition_slot = hud_unit_find_interface_definition(
+            input.hud_definitions, hud_index)
+        if definition_slot < 0 { continue }
+        let hud_definition = input.hud_definitions[
+            definition_slot.to_u64()]
+        let is_main_unit = mut_count == 0
+
+        // background
+        if hud_definition.background.interface_bitmap_index != HUD_UNIT_NONE {
+            let draw_flags: i16 = 0
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_DISABLED_BIT,
+                (hud_unit.damage_flags & HUD_UNIT_OBJECT_DAMAGE_DEAD) != 0)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+            command_count = hud_unit_append_static(mut commands,
+                command_count, local_player_index, input.game_time,
+                hud_definition.absolute_placement,
+                hud_definition.background, draw_flags, HUD_UNIT_NONE)
+        }
+
+        // shield meter
+        if input.has_shield && !hud_unit_flag_test_u32(
+                player_script_flags.to_u32(),
+                HUD_PANEL_SHIELD_DONT_SHOW_BIT) {
+            let draw_flags: i16 = 0
+            let shield_flashing = hud_unit.shield_vitality < 0.25 ||
+                hud_unit_flag_test_u32(script_flags.to_u32(),
+                    HUD_PANEL_SHIELD_BLINK_BIT)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_FLASHING_BIT, shield_flashing)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_DISABLED_BIT,
+                (hud_unit.damage_flags & HUD_UNIT_OBJECT_DAMAGE_DEAD) != 0)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+            if is_main_unit {
+                if hud_unit_draw_flag_test(draw_flags,
+                    HUD_DRAW_FLASHING_BIT) {
+                    if mut_state.last_shield_flash_time == HUD_UNIT_NONE {
+                        mut_state.last_shield_flash_time = input.game_time
+                    }
+                } else {
+                    mut_state.last_shield_flash_time = HUD_UNIT_NONE
+                }
+            }
+            if hud_definition.shield_meter.meter.meter_bitmap_index !=
+                HUD_UNIT_NONE {
+                let reference_shield = if is_main_unit {
+                    mut_state.last_shield_vitality
+                } else { hud_unit.shield_vitality }
+                let value_scale =
+                    hud_definition.shield_meter.meter.value_scale
+                if value_scale == 0 {
+                    value_scale = HUD_UNIT_UNSIGNED_CHAR_MAX.to_i16()
+                }
+                let overcharge_index: i32 = 0
+                while overcharge_index <= HUD_UNIT_OVERCHARGE_COUNT {
+                    let entry = hud_unit_shield_meter_entry(
+                        hud_unit.shield_vitality, reference_shield,
+                        overcharge_index, mut_state.fade_time, value_scale)
+                    if !entry.active { break }
+                    let meter = hud_definition.shield_meter.meter
+                    if overcharge_index > 0 {
+                        meter.min_color = entry.overcharge_color
+                        meter.max_color = entry.overcharge_color
+                    }
+                    command_count = hud_unit_append_meter(mut commands,
+                        command_count, local_player_index, input.game_time,
+                        hud_definition.absolute_placement, meter,
+                        entry.min_value, entry.max_value, draw_flags,
+                        entry.reference_time, entry.shield_vitality)
+                    overcharge_index += 1
+                }
+            }
+            if hud_definition.shield_meter.background.
+                interface_bitmap_index != HUD_UNIT_NONE {
+                command_count = hud_unit_append_static(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    hud_definition.absolute_placement,
+                    hud_definition.shield_meter.background, draw_flags,
+                    mut_state.last_shield_flash_time)
+            }
+        }
+
+        // health meter
+        if !hud_unit_flag_test_u32(player_script_flags.to_u32(),
+                HUD_PANEL_HEALTH_DONT_SHOW_BIT) {
+            let draw_flags: i16 = 0
+            let health_flashing =
+                (hud_unit.damage_flags &
+                    HUD_UNIT_OBJECT_DAMAGE_SHIELD_DEPLETED) != 0 ||
+                hud_unit_flag_test_u32(script_flags.to_u32(),
+                    HUD_PANEL_HEALTH_BLINK_BIT)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_FLASHING_BIT, health_flashing)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_DISABLED_BIT,
+                (hud_unit.damage_flags & HUD_UNIT_OBJECT_DAMAGE_DEAD) != 0)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+            if is_main_unit {
+                if hud_unit_draw_flag_test(draw_flags,
+                    HUD_DRAW_FLASHING_BIT) {
+                    if mut_state.last_health_flash_time == HUD_UNIT_NONE {
+                        mut_state.last_health_flash_time = input.game_time
+                    }
+                } else {
+                    mut_state.last_health_flash_time = HUD_UNIT_NONE
+                }
+            }
+            if hud_definition.health_meter.meter.meter_bitmap_index !=
+                HUD_UNIT_NONE {
+                let meter = hud_definition.health_meter.meter
+                let value_scale = if meter.value_scale != 0 {
+                    meter.value_scale
+                } else { HUD_UNIT_DEFAULT_HEALTH_VALUE_SCALE }
+                let colors = hud_unit_health_meter_colors(
+                    hud_unit.body_vitality, meter.min_color, meter.max_color,
+                    hud_definition.health_meter.health_extras)
+                meter.min_color = colors.min_color
+                meter.max_color = colors.max_color
+                let value = hud_unit_meter_value(value_scale.to_f32(),
+                    hud_unit.body_vitality)
+                command_count = hud_unit_append_meter(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    hud_definition.absolute_placement, meter, value, value,
+                    draw_flags, -1.0, hud_unit.body_vitality)
+            }
+            if hud_definition.health_meter.background.
+                interface_bitmap_index != HUD_UNIT_NONE {
+                command_count = hud_unit_append_static(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    hud_definition.absolute_placement,
+                    hud_definition.health_meter.background, draw_flags,
+                    mut_state.last_health_flash_time)
+            }
+            mut_state.last_body_vitality = hud_unit.body_vitality
+        }
+
+        // motion sensor
+        if is_main_unit &&
+            !hud_unit_flag_test_u32(player_script_flags.to_u32(),
+                HUD_PANEL_MOTION_SENSOR_DONT_SHOW_BIT) &&
+            !input.fog_skull_active && input.hud_draw_motion_sensor {
+            let placement = hud_absolute_placement_new()
+            placement.corner = HUD_ANCHOR_BOTTOM_LEFT
+            let draw_flags: i16 = 0
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+            draw_flags = hud_unit_draw_flag_set(draw_flags,
+                HUD_DRAW_FLASHING_BIT,
+                hud_unit_flag_test_u32(script_flags.to_u32(),
+                    HUD_PANEL_MOTION_SENSOR_BLINK_BIT))
+            if hud_unit_draw_flag_test(draw_flags, HUD_DRAW_FLASHING_BIT) {
+                if mut_state.last_motion_sensor_flash_time ==
+                    HUD_UNIT_NONE {
+                    mut_state.last_motion_sensor_flash_time =
+                        input.game_time
+                }
+            } else {
+                mut_state.last_motion_sensor_flash_time = HUD_UNIT_NONE
+            }
+            if hud_definition.motion_sensor.background.
+                interface_bitmap_index != HUD_UNIT_NONE {
+                command_count = hud_unit_append_static(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    placement,
+                    hud_definition.motion_sensor.background, draw_flags,
+                    HUD_UNIT_NONE)
+            }
+            if hud_definition.motion_sensor.foreground.
+                interface_bitmap_index != HUD_UNIT_NONE {
+                command_count = hud_unit_append_static(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    placement,
+                    hud_definition.motion_sensor.foreground, draw_flags,
+                    HUD_UNIT_NONE)
+            }
+            let corner = hud_draw_calculate_point(HUD_ANCHOR_BOTTOM_LEFT,
+                hud_definition.blip_placement.offset_x,
+                hud_definition.blip_placement.offset_y, multiplayer, 0.0,
+                input.safe_bounds, input.viewport, input.window, false, 0, 0,
+                0, 0)
+            let command = hud_unit_draw_command_new()
+            command.kind = HUD_UNIT_DRAW_KIND_MOTION_SENSOR
+            command.local_player_index = local_player_index
+            command.game_time = input.game_time
+            command.screen_x = corner.x.to_f32()
+            command.screen_y = corner.y.to_f32()
+            command.in_multiplayer = multiplayer
+            command_count = hud_unit_push_command(mut commands,
+                command_count, command)
+            motion_sensor_drawn = true
+        }
+
+        // auxiliary panel overlays
+        let overlay_type_flags: u16 = if input.has_teams { 1u16 } else { 0u16 }
+        let overlay_draw_flags: i16 = 0
+        overlay_draw_flags = hud_unit_draw_flag_set(overlay_draw_flags,
+            HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+        let overlay_index: u64 = 0
+        while overlay_index <
+            hud_definition.auxiliary_panel.overlays.len() {
+            let overlay = hud_definition.auxiliary_panel.overlays[
+                overlay_index]
+            if overlay.overlay_type >= 0 && overlay.overlay_type < 16 &&
+                (overlay_type_flags &
+                    (1u16 << overlay.overlay_type.to_u16())) != 0 {
+                let element = overlay.static_element
+                if hud_unit_flag_test_u16(overlay.flags,
+                    UNIT_AUXILIARY_OVERLAY_USE_TEAM_COLOR_BIT) {
+                    element.colors.color = hud_unit_real_rgb_to_pixel32(
+                        hud_unit.base_change_color.red,
+                        hud_unit.base_change_color.green,
+                        hud_unit.base_change_color.blue) | 0xFF000000u32
+                }
+                command_count = hud_unit_append_static(mut commands,
+                    command_count, local_player_index, input.game_time,
+                    hud_definition.auxiliary_panel.absolute_placement,
+                    element, overlay_draw_flags, HUD_UNIT_NONE)
+            }
+            overlay_index += 1
+        }
+
+        // auxiliary meters and flash timers
+        let meter_index: u64 = 0
+        while meter_index < hud_definition.auxiliary_meters.len() {
+            let meter_definition = hud_definition.auxiliary_meters[
+                meter_index]
+            if meter_definition.meter_type < 0 ||
+                meter_definition.meter_type >= 1 {
+                invalid_auxiliary_meter_type = true
+                meter_index += 1
+                continue
+            }
+            let type_index = meter_definition.meter_type.to_i32()
+            let type_slot = type_index.to_u64()
+            let active_bit = 1u32 << type_index.to_u32()
+            let state_active = (mut_state.auxiliaries_active_type_flags
+                .to_u32() & active_bit) != 0
+            let now_active = (auxiliary_flags & active_bit) != 0
+            if state_active && !now_active {
+                mut_state.auxiliaries_flash_time[type_slot] =
+                    HUD_UNIT_NONE.to_i16()
+            }
+            let background_index = meter_definition.panel.background.
+                interface_bitmap_index
+            let meter_bitmap_index = meter_definition.panel.meter.
+                meter_bitmap_index
+            let flash_duration = hud_unit_get_flash_duration(
+                meter_definition.panel.background.colors)
+            if now_active {
+                let draw_flags: i16 = 0
+                draw_flags = hud_unit_draw_flag_set(draw_flags,
+                    HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+                draw_flags = hud_unit_draw_flag_set(draw_flags,
+                    HUD_DRAW_FLASHING_BIT,
+                    auxiliary_values[type_slot] <=
+                        meter_definition.panel.aux_extras.min_cutoff)
+                let flash_time =
+                    mut_state.auxiliaries_flash_time[type_slot].to_i32()
+                flash_time += input.game_time_elapsed
+                let period = 2 * flash_duration
+                if period != 0 { flash_time %= period }
+                else { flash_time = 0 }
+                let flash_time_i16 = flash_time.to_i16()
+                mut_state.auxiliaries_flash_time[type_slot] = flash_time_i16
+                if background_index != HUD_UNIT_NONE {
+                    command_count = hud_unit_append_static(mut commands,
+                        command_count, local_player_index, input.game_time,
+                        hud_definition.absolute_placement,
+                        meter_definition.panel.background, draw_flags,
+                        input.game_time - flash_time_i16.to_i32())
+                }
+                if meter_bitmap_index != HUD_UNIT_NONE {
+                    let value_scale = meter_definition.panel.meter.
+                        value_scale.to_f32()
+                    let value = hud_unit_meter_value(value_scale,
+                        auxiliary_values[type_slot])
+                    command_count = hud_unit_append_meter(mut commands,
+                        command_count, local_player_index, input.game_time,
+                        hud_definition.absolute_placement,
+                        meter_definition.panel.meter, value, value,
+                        draw_flags, -1.0, auxiliary_values[type_slot])
+                }
+            } else if (aux_activated_when_disabled_flags & active_bit) != 0 ||
+                (mut_state.auxiliaries_flash_time[type_slot] !=
+                    HUD_UNIT_NONE.to_i16() &&
+                 mut_state.auxiliaries_flash_time[type_slot].to_i32() <
+                    flash_duration) {
+                let draw_flags: i16 = 0
+                draw_flags = hud_unit_draw_flag_set(draw_flags,
+                    HUD_DRAW_IN_MULTIPLAYER_BIT, multiplayer)
+                draw_flags = hud_unit_draw_flag_set(draw_flags,
+                    HUD_DRAW_FLASHING_BIT, true)
+                let flash_time =
+                    mut_state.auxiliaries_flash_time[type_slot].to_i32()
+                flash_time += input.game_time_elapsed
+                let flash_time_i16 = flash_time.to_i16()
+                mut_state.auxiliaries_flash_time[type_slot] = flash_time_i16
+                if background_index != HUD_UNIT_NONE {
+                    command_count = hud_unit_append_static(mut commands,
+                        command_count, local_player_index, input.game_time,
+                        hud_definition.absolute_placement,
+                        meter_definition.panel.background, draw_flags,
+                        input.game_time - flash_time_i16.to_i32())
+                }
+            } else {
+                mut_state.auxiliaries_flash_time[type_slot] =
+                    HUD_UNIT_NONE.to_i16()
+            }
+            meter_index += 1
+        }
+        mut_state.auxiliaries_active_type_flags = auxiliary_flags.to_u16()
+    }
+
+    globals.hud_states[local_player_index.to_u64()] = mut_state
+    result.command_count = command_count
+    result.invalid_auxiliary_meter_type = invalid_auxiliary_meter_type
+    result.motion_sensor_drawn = motion_sensor_drawn
+    result
+}
+
 test "unit hud state defaults and script flags" {
     let state = unit_hud_state_new()
     assert state.last_shield_vitality == -1.0 &&
@@ -230,4 +2091,1175 @@ test "unit hud shield hit and warning sounds" {
     assert std.f32.abs(hud_tick_shield(1.0, 0.01) - 0.99) < 0.0001
     assert hud_damage_indicator_direction_valid(3)
     assert !hud_damage_indicator_direction_valid(4)
+}
+
+test "unit hud globals lifecycle script flags and layout" {
+    let globals = hud_initialize_unit_interface()
+    assert std.mem.size_of<UnitHudGlobals>() == 0x164
+    assert globals.script_flags == 0
+    assert globals.hud_states[0].last_shield_vitality == 0.0 &&
+        globals.hud_states[0].last_sound_handles[0] == 0
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    let state = globals.hud_states[0]
+    assert state.last_shield_vitality == -1.0 &&
+        state.last_body_vitality == -1.0 && state.fade_time == -1.0
+    assert state.last_shield_hit_time == 0 &&
+        state.last_shield_flash_time == 0 &&
+        state.last_health_flash_time == -1 &&
+        state.last_motion_sensor_flash_time == -1
+    assert state.last_unit_index == -1 && state.sound_flags == 0 &&
+        state.auxiliaries_active_type_flags == 0 &&
+        state.auxiliaries_flash_time[0] == -1
+    assert state.last_sound_handles[0] == -1 &&
+        state.last_sound_handles[11] == -1
+    assert globals.hud_states[3].last_shield_vitality == -1.0
+
+    scripted_hud_show_health(mut globals, false)
+    scripted_hud_blink_health(mut globals, true)
+    scripted_hud_show_shield(mut globals, false)
+    scripted_hud_blink_shield(mut globals, true)
+    scripted_hud_show_motion_sensor(mut globals, false)
+    scripted_hud_blink_motion_sensor(mut globals, true)
+    let all_flags = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) |
+        (1 << 4) | (1 << 5)
+    assert hud_unit_port_script_flags(globals) == all_flags
+    scripted_hud_show_health(mut globals, true)
+    scripted_hud_blink_shield(mut globals, false)
+    let flags = (1 << 1) | (1 << 2) | (1 << 4) | (1 << 5)
+    assert hud_unit_port_script_flags(globals) == flags
+    assert hud_unit_player_script_flags(globals, 0) == flags
+    assert hud_unit_player_script_flags(globals, 1) == (flags | (1 << 0))
+    hud_unit_port_set_script_flags(mut globals, 1 << 3)
+    assert hud_unit_port_script_flags(globals) == (1 << 3)
+    assert hud_unit_player_script_flags(globals, 2) ==
+        ((1 << 3) | (1 << 2))
+
+    globals.hud_states[0].last_shield_vitality = 0.5
+    globals.hud_states[0].fade_time = 0.25
+    globals.hud_states[0].sound_flags = 3
+    assert hud_fix_unit_data(mut globals, 0, 2)
+    let fixed = globals.hud_states[2]
+    assert fixed.last_shield_vitality == 0.5 && fixed.fade_time == 0.25 &&
+        fixed.sound_flags == 3
+    assert !hud_fix_unit_data(mut globals, -1, 0)
+    assert !hud_fix_unit_data(mut globals, 0, 4)
+    hud_dispose_unit_interface_from_old_map()
+    hud_dispose_unit_interface()
+    unit_hud_shield_meter_mapper_init()
+    unit_hud_shield_meter_mapper_tick()
+    unit_hud_outline_mapper_tick()
+}
+
+test "unit hud meter mappers rounding and values" {
+    assert hud_unit_meter_value(255.0, 0.5) == 128
+    assert hud_unit_meter_value(8.0, 0.5) == 4
+    assert hud_unit_meter_value(255.0, -1.0) == 0
+    assert hud_unit_meter_value(255.0, 2.0) == 255
+    assert hud_unit_fast_ftol(2.5) == 2
+    assert hud_unit_fast_ftol(3.5) == 4
+    assert hud_unit_health_meter_value(0, 0.5) == 4
+    assert hud_unit_health_meter_value(8, 0.5) == 4
+    assert hud_unit_health_meter_value(100, 3.0) == 255
+    assert hud_unit_real_rgb_to_pixel32(1.0, 0.5, 0.0) == 0xFF8000
+
+    let extras = UnitHudHealthMeterExtras {
+        mid_color: 0x112233, max_cutoff: 0.75, min_cutoff: 0.25,
+    }
+    let high = hud_unit_health_meter_colors(0.8, 0x10, 0x20, extras)
+    assert high.min_color == 0x20 && high.max_color == 0x20
+    let mid = hud_unit_health_meter_colors(0.5, 0x10, 0x20, extras)
+    assert mid.min_color == 0x112233 && mid.max_color == 0x112233
+    let low = hud_unit_health_meter_colors(0.2, 0x10, 0x20, extras)
+    assert low.min_color == 0x10 && low.max_color == 0x10
+    let high_edge = hud_unit_health_meter_colors(0.75, 0x10, 0x20, extras)
+    assert high_edge.min_color == 0x20
+    let low_edge = hud_unit_health_meter_colors(0.25, 0x10, 0x20, extras)
+    assert low_edge.max_color == 0x10
+
+    let first = hud_unit_shield_meter_entry(0.5, 0.9, 0, 0.5, 255)
+    assert first.active && first.shield_fading &&
+        !(first.shield_vitality != 0.5) &&
+        !(first.reference_shield_vitality != 0.9) &&
+        !(first.maximum_shield_vitality != 0.9)
+    assert first.min_value == 128 && first.max_value == 230 &&
+        first.reference_time == 0.5 && first.overcharge_color == 0
+    let steady = hud_unit_shield_meter_entry(0.4, 0.4, 0, 0.5, 255)
+    assert steady.active && !steady.shield_fading &&
+        steady.reference_time == -1.0 && steady.min_value == 102 &&
+        steady.max_value == 102
+    let over = hud_unit_shield_meter_entry(1.5, 1.8, 1, 0.25, 255)
+    assert over.active && over.shield_fading &&
+        over.min_value == 128 && over.max_value == 204 &&
+        over.reference_time == 0.25 &&
+        over.overcharge_color == 0x00FF0000
+    let empty = hud_unit_shield_meter_entry(1.0, 1.5, 1, 0.0, 255)
+    assert empty.active && empty.shield_fading && empty.min_value == 0 &&
+        empty.max_value == 128
+    let inactive = hud_unit_shield_meter_entry(0.0, 0.5, 1, -1.0, 255)
+    assert !inactive.active
+
+    let colors = hud_color_definition_new()
+    assert hud_unit_get_flash_duration(colors) == 0
+    colors.flash_period = 1.0
+    assert hud_unit_get_flash_duration(colors) == 30
+    colors.flash_period = 0.05
+    assert hud_unit_get_flash_duration(colors) == 2
+}
+
+test "unit hud shield fade state update and tick shield" {
+    let state = unit_hud_state_new()
+    let base = HudUnitUpdateInput {
+        local_player_exists: true, unit_exists: true,
+        body_vitality: 0.8, shield_vitality: 1.3, game_time: 100,
+    }
+    let first = hud_unit_update_player_state(mut state, base)
+    assert first.updated && first.body_initialized && first.shield_initialized
+    assert state.last_body_vitality == 0.8 &&
+        state.last_shield_vitality == 1.3 && state.fade_time == -1.0 &&
+        state.last_shield_hit_time == 100
+    // Overshield drain from above full is closed at once, not a hit.
+    let drain = hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 1.29, game_time: 110, ..base })
+    assert drain.updated && !drain.shield_initialized
+    assert state.last_shield_vitality == 1.29 && state.fade_time == -1.0 &&
+        state.last_shield_hit_time == 110
+    // A real hit starts the 15-tick hold at fade 0 and keeps the old meter.
+    state.last_shield_vitality = 0.8
+    state.fade_time = -1.0
+    state.last_shield_hit_time = 50
+    hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 0.5, game_time: 200, ..base })
+    assert state.last_shield_vitality == 0.8 && state.fade_time == 0.0 &&
+        state.last_shield_hit_time == 200
+    hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 0.5, game_time: 205, ..base })
+    assert state.last_shield_vitality == 0.8 && state.fade_time == 0.0
+    hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 0.5, game_time: 216, ..base })
+    assert state.last_shield_vitality == 0.5 &&
+        std.f32.abs(state.fade_time - 16.0 / 30.0) < 0.0001 &&
+        state.last_shield_hit_time == 216
+    // Recovering clears the fade; an unchanged meter advances a running fade.
+    hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 0.8, game_time: 220, ..base })
+    assert state.last_shield_vitality == 0.8 && state.fade_time == -1.0 &&
+        state.last_shield_hit_time == 220
+    state.fade_time = 0.2
+    hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { shield_vitality: 0.8, game_time: 250, ..base })
+    assert std.f32.abs(state.fade_time - 1.2) < 0.0001 &&
+        state.last_shield_hit_time == 250
+    // Missing player/unit performs no update; body is initialized once.
+    let skipped = hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { local_player_exists: false, ..base })
+    assert !skipped.updated && !skipped.body_initialized
+    let skipped_unit = hud_unit_update_player_state(mut state,
+        HudUnitUpdateInput { unit_exists: false, body_vitality: 0.1,
+            shield_vitality: 0.1, game_time: 300, ..base })
+    assert !skipped_unit.updated && state.last_body_vitality == 0.8
+
+    let globals = unit_hud_globals_new()
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    globals.hud_states[1].last_shield_vitality = 1.2
+    assert hud_tick_shield_for_player(mut globals, 3, 1, 0.05)
+    assert std.f32.abs(globals.hud_states[1].last_shield_vitality - 1.15) <
+        0.0001
+    assert !hud_tick_shield_for_player(mut globals, -1, 1, 0.05)
+    assert !hud_tick_shield_for_player(mut globals, 3, -1, 0.05)
+    assert !hud_tick_shield_for_player(mut globals, 3, 4, 0.05)
+}
+
+test "unit hud damage indicators geometry and draw commands" {
+    assert !hud_damage_indicator_active(0)
+    assert hud_damage_indicator_active(1)
+    assert hud_damage_indicator_active(29)
+    assert !hud_damage_indicator_active(30)
+    assert hud_damage_indicator_direction_valid(0)
+    assert !hud_damage_indicator_direction_valid(4)
+    assert std.f32.abs(hud_damage_indicator_angle(
+        HUD_DAMAGE_INDICATOR_TOP) - HUD_UNIT_PI) < 0.0001
+    assert std.f32.abs(hud_damage_indicator_angle(
+        HUD_DAMAGE_INDICATOR_LEFT) - HUD_UNIT_PI / 2.0) < 0.0001
+    assert hud_damage_indicator_angle(HUD_DAMAGE_INDICATOR_BOTTOM) == 0.0
+    assert std.f32.abs(hud_damage_indicator_angle(
+        HUD_DAMAGE_INDICATOR_RIGHT) - 3.0 * HUD_UNIT_PI / 2.0) < 0.0001
+    assert std.f32.abs(hud_damage_indicator_opacity(0x80FFFFFF) -
+        128.0 / 255.0) < 0.0001
+
+    let definition = hud_unit_damage_indicators_definition_new()
+    definition.top_offset = 5
+    definition.bottom_offset = 7
+    definition.left_offset = 9
+    definition.right_offset = 11
+    definition.indicator_bitmap_index = 77
+    definition.sequence_index = 3
+    definition.multiplayer_sequence_index = 4
+    definition.color = 0xCC112233
+    let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
+    let viewport = HudDrawRect { x0: 10, y0: 20, x1: 650, y1: 500 }
+    let top = hud_damage_indicator_position(HUD_DAMAGE_INDICATOR_TOP,
+        safe, viewport, definition)
+    assert top.0 == 330.0 - 10.0 && top.1 == 41.0 - 20.0
+    let left = hud_damage_indicator_position(HUD_DAMAGE_INDICATOR_LEFT,
+        safe, viewport, definition)
+    assert left.0 == 57.0 - 10.0 && left.1 == 260.0 - 20.0
+    let bottom = hud_damage_indicator_position(HUD_DAMAGE_INDICATOR_BOTTOM,
+        safe, viewport, definition)
+    assert bottom.0 == 330.0 - 10.0 && bottom.1 == 437.0 - 20.0
+    let right = hud_damage_indicator_position(HUD_DAMAGE_INDICATOR_RIGHT,
+        safe, viewport, definition)
+    assert right.0 == 581.0 - 10.0 && right.1 == 260.0 - 20.0
+    assert hud_damage_indicator_sequence_index(definition, false) == 3
+    assert hud_damage_indicator_sequence_index(definition, true) == 4
+
+    let commands: [HudUnitDrawCommand; 4] = [hud_unit_draw_command_new(); 4]
+    let input = HudUnitDamageIndicatorInput {
+        local_player_index: 0, has_local_player: true,
+        player_unit_index: 5, unit_exists: true,
+        damage_indicators: [1, 0, 29, 30], definition: definition,
+        safe_bounds: safe, viewport: viewport, in_multiplayer: false,
+        bitmap_available: true,
+    }
+    let result = hud_render_damage_indicators(input, mut commands)
+    assert result.command_count == 2 && !result.cleared_damage_indicators
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_BITMAP &&
+        commands[0].bitmap_group_index == 77 &&
+        commands[0].sequence_index == 3 &&
+        commands[0].corner == HUD_ANCHOR_CENTER &&
+        commands[0].color == 0xCC112233 &&
+        commands[0].screen_x == 320.0 &&
+        commands[0].screen_y == 21.0 &&
+        std.f32.abs(commands[0].theta - HUD_UNIT_PI) < 0.0001
+    assert commands[1].kind == HUD_UNIT_DRAW_KIND_BITMAP &&
+        commands[1].theta == 0.0 &&
+        commands[1].screen_x == 320.0 &&
+        commands[1].screen_y == 417.0
+    let no_bitmap = hud_render_damage_indicators(
+        HudUnitDamageIndicatorInput { bitmap_available: false, ..input },
+        mut commands)
+    assert no_bitmap.command_count == 0 &&
+        !no_bitmap.cleared_damage_indicators
+    let multi = hud_render_damage_indicators(
+        HudUnitDamageIndicatorInput { in_multiplayer: true, ..input },
+        mut commands)
+    assert multi.command_count == 2 && commands[0].sequence_index == 4
+    let cleared = hud_render_damage_indicators(
+        HudUnitDamageIndicatorInput { unit_exists: false, ..input },
+        mut commands)
+    assert cleared.command_count == 0 && cleared.cleared_damage_indicators
+    let none_player = hud_render_damage_indicators(
+        HudUnitDamageIndicatorInput { local_player_index: -1, ..input },
+        mut commands)
+    assert none_player.command_count == 0 &&
+        !none_player.cleared_damage_indicators
+}
+
+test "unit hud warning sounds state transitions and handles" {
+    let sounds: [HudSoundEntry; 3] = [
+        HudSoundEntry {
+            tag_index: 10, group_tag: HUD_SOUND_GROUP_SOUND_DEFINITION,
+            state_flags: 2, scale: 1.0,
+        },
+        HudSoundEntry {
+            tag_index: 11,
+            group_tag: HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION,
+            state_flags: 4, scale: 0.5,
+        },
+        HudSoundEntry {
+            tag_index: -1, group_tag: HUD_SOUND_GROUP_SOUND_DEFINITION,
+            state_flags: 2, scale: 1.0,
+        },
+    ]
+    let state = unit_hud_state_new()
+    let commands: [HudUnitSoundCommand; 8] =
+        [hud_unit_sound_command_new(); 8]
+    let start = hud_unit_play_sound_entries(mut state, 2, sounds,
+        mut commands)
+    assert start.command_count == 1 && start.sound_count == 3 &&
+        !start.too_many_sounds
+    assert commands[0].action == HUD_SOUND_ACTION_START &&
+        commands[0].entry_index == 0 && commands[0].tag_index == 10 &&
+        commands[0].stop_handle == HUD_SOUND_NONE
+    assert state.last_sound_handles[0] == HUD_UNIT_SOUND_HANDLE_PENDING &&
+        state.sound_flags == 1 && start.sound_flags == 1
+    assert hud_unit_sound_apply_handle(mut state, 0, 42)
+    assert !hud_unit_sound_apply_handle(mut state, 0, 43)
+    assert state.last_sound_handles[0] == 42
+    let keep = hud_unit_play_sound_entries(mut state, 2, sounds,
+        mut commands)
+    assert keep.command_count == 0 && state.last_sound_handles[0] == 42 &&
+        state.sound_flags == 1
+    // Clearing the played bit with a live handle replaces the impulse.
+    state.sound_flags = 0
+    let replace = hud_unit_play_sound_entries(mut state, 2, sounds,
+        mut commands)
+    assert replace.command_count == 1 &&
+        commands[0].action == HUD_SOUND_ACTION_REPLACE &&
+        commands[0].stop_handle == 42 &&
+        state.last_sound_handles[0] == HUD_UNIT_SOUND_HANDLE_PENDING &&
+        state.sound_flags == 1
+    let both = hud_unit_play_sound_entries(mut state, 6, sounds,
+        mut commands)
+    assert both.command_count == 1 &&
+        commands[0].action == HUD_SOUND_ACTION_START &&
+        commands[0].entry_index == 1 && commands[0].tag_index == 11
+    assert state.last_sound_handles[1] == HUD_UNIT_SOUND_HANDLE_PENDING &&
+        state.sound_flags == 3
+    // Releasing the looping sound emits a stop; the impulse clears silently.
+    let stop = hud_unit_play_sound_entries(mut state, 0, sounds,
+        mut commands)
+    assert stop.command_count == 1 &&
+        commands[0].action == HUD_SOUND_ACTION_STOP &&
+        commands[0].entry_index == 1 && commands[0].stop_handle ==
+        HUD_UNIT_SOUND_HANDLE_PENDING
+    assert state.last_sound_handles[0] == HUD_SOUND_NONE &&
+        state.last_sound_handles[1] == HUD_SOUND_NONE &&
+        state.sound_flags == 0
+
+    let many: [HudSoundEntry; 13] = [sounds[0]; 13]
+    let no_commands: [HudUnitSoundCommand; 0] = []
+    let overflow = hud_unit_play_sound_entries(mut state, 0, many,
+        mut no_commands)
+    assert overflow.too_many_sounds && overflow.sound_count == 12 &&
+        overflow.command_count == 0
+
+    let play_state = unit_hud_state_new()
+    play_state.last_unit_index = 5
+    play_state.last_shield_vitality = 0.9
+    play_state.last_body_vitality = 1.0
+    let context = HudUnitSoundContext {
+        unit_exists: true, active_hud_index: 7, on_media: false,
+        body_vitality: 1.0, shield_vitality: 0.2, damage_flags: 0,
+        has_shield: true, globals_script_flags: 0,
+        opensauce_hidden_mask: 0, show_hud: true,
+        cinematic_in_progress: false,
+    }
+    let played = hud_play_unit_sounds(mut play_state, context, sounds,
+        mut commands)
+    assert played.command_count == 2 && play_state.sound_flags == 3
+    assert play_state.last_unit_index == 5
+    // A hidden shield panel removes the shield warning flags.
+    let hidden_context = HudUnitSoundContext {
+        globals_script_flags: (1 <<
+            HUD_PANEL_SHIELD_DONT_SHOW_BIT.to_u32()).to_i32(),
+        ..context
+    }
+    let hidden_state = unit_hud_state_new()
+    hidden_state.last_unit_index = 5
+    hidden_state.last_shield_vitality = 0.9
+    hidden_state.last_body_vitality = 1.0
+    let hidden = hud_play_unit_sounds(mut hidden_state, hidden_context,
+        sounds, mut commands)
+    assert hidden.command_count == 0 && hidden_state.sound_flags == 0
+    // Media/death clears last_unit_index and stops warning sounds.
+    let media_state = unit_hud_state_new()
+    media_state.last_unit_index = 5
+    media_state.last_sound_handles[1] = 77
+    media_state.sound_flags = 2
+    let media = hud_play_unit_sounds(mut media_state,
+        HudUnitSoundContext { on_media: true, ..context }, sounds,
+        mut commands)
+    assert media_state.last_unit_index == -1 &&
+        media_state.last_sound_handles[1] == -1 &&
+        media_state.sound_flags == 0 && media.command_count == 1 &&
+        commands[0].action == HUD_SOUND_ACTION_STOP &&
+        commands[0].stop_handle == 77
+    let none_hud = hud_play_unit_sounds(mut media_state,
+        HudUnitSoundContext { active_hud_index: -1, ..context }, sounds,
+        mut commands)
+    assert none_hud.command_count == 0 && media_state.last_unit_index == -1
+}
+
+test "unit hud render meters flash timers and hidden panels" {
+    let globals = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    globals.hud_states[0].last_unit_index = 10
+    globals.hud_states[0].last_shield_vitality = 0.9
+    globals.hud_states[0].last_body_vitality = 0.6
+    globals.hud_states[0].fade_time = 0.5
+
+    let unit = hud_unit_object_snapshot_new(10)
+    unit.definition_index = 20
+    unit.body_vitality = 0.6
+    unit.shield_vitality = 0.4
+    let unit_hud_indices: [i32; 1] = [7]
+    let no_seats: [HudUnitSeatSnapshot; 0] = []
+    let unit_definition = HudUnitDefinitionSnapshot {
+        definition_index: 20, hud_indices: unit_hud_indices,
+        seats: no_seats,
+    }
+    let no_overlays: [UnitHudAuxiliaryOverlay; 0] = []
+    let no_sounds: [HudSoundEntry; 0] = []
+    let no_meters: [UnitHudAuxiliaryMeter; 0] = []
+    let definition = UnitHudInterfaceDefinition {
+        hud_index: 7,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: no_overlays,
+        },
+        warning_sounds: no_sounds,
+        auxiliary_meters: no_meters,
+    }
+    definition.background.interface_bitmap_index = 100
+    definition.shield_meter.meter.meter_bitmap_index = 101
+    definition.shield_meter.meter.min_color = 0xAA
+    definition.shield_meter.meter.max_color = 0xBB
+    definition.shield_meter.background.interface_bitmap_index = 102
+    definition.health_meter.meter.meter_bitmap_index = 103
+    definition.health_meter.meter.min_color = 0x10
+    definition.health_meter.meter.max_color = 0x20
+    definition.health_meter.health_extras =
+        UnitHudHealthMeterExtras {
+            mid_color: 0x112233, max_cutoff: 0.5, min_cutoff: 0.2,
+        }
+    definition.health_meter.background.interface_bitmap_index = 104
+
+    let units: [HudUnitObjectSnapshot; 1] = [unit]
+    let unit_definitions: [HudUnitDefinitionSnapshot; 1] =
+        [unit_definition]
+    let hud_definitions: [UnitHudInterfaceDefinition; 1] = [definition]
+    let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
+    let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let input = HudUnitRenderInput {
+        player_local_player_index: 0, render_local_player_index: 0,
+        player_unit_index: 10, local_player_count: 1,
+        game_time: 100, game_time_elapsed: 1, has_shield: true,
+        has_teams: false, hud_draw_motion_sensor: false,
+        fog_skull_active: false, opensauce_hidden_mask: 0,
+        units: units, unit_definitions: unit_definitions,
+        hud_definitions: hud_definitions, safe_bounds: safe,
+        viewport: viewport, window: viewport,
+    }
+    let commands: [HudUnitDrawCommand; 32] =
+        [hud_unit_draw_command_new(); 32]
+    let result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert result.command_count == 5 && !result.state_initialized &&
+        !result.motion_sensor_drawn &&
+        !result.invalid_auxiliary_meter_type
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[0].static_element.interface_bitmap_index == 100 &&
+        commands[0].draw_flags == 0
+    assert commands[1].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[1].meter_element.meter_bitmap_index == 101 &&
+        commands[1].min_value == 102 && commands[1].max_value == 230 &&
+        commands[1].reference_time == 0.5 &&
+        commands[1].meter_element.min_color == 0xAA &&
+        commands[1].meter_element.max_color == 0xBB
+    assert commands[2].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[2].static_element.interface_bitmap_index == 102
+    assert commands[3].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[3].meter_element.meter_bitmap_index == 103 &&
+        commands[3].min_value == 5 && commands[3].max_value == 5 &&
+        commands[3].meter_element.min_color == 0x20 &&
+        commands[3].meter_element.max_color == 0x20 &&
+        commands[3].reference_time == -1.0 &&
+        commands[3].reference_value == 0.6
+    assert commands[4].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[4].static_element.interface_bitmap_index == 104
+    assert globals.hud_states[0].last_body_vitality == 0.6 &&
+        globals.hud_states[0].last_shield_flash_time == -1 &&
+        globals.hud_states[0].last_health_flash_time == -1
+
+    // Script blink bits start the flash timers; clearing them clears timers.
+    globals.script_flags = (1 <<
+        HUD_PANEL_HEALTH_BLINK_BIT.to_u32()).to_i32() |
+        (1 << HUD_PANEL_SHIELD_BLINK_BIT.to_u32()).to_i32()
+    input.game_time = 200
+    let blinking = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert blinking.command_count == 5
+    assert hud_unit_draw_flag_test(commands[1].draw_flags,
+        HUD_DRAW_FLASHING_BIT)
+    assert hud_unit_draw_flag_test(commands[3].draw_flags,
+        HUD_DRAW_FLASHING_BIT)
+    assert globals.hud_states[0].last_shield_flash_time == 200 &&
+        globals.hud_states[0].last_health_flash_time == 200
+    globals.script_flags = 0
+    input.game_time = 300
+    let quiet = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert quiet.command_count == 5
+    assert !hud_unit_draw_flag_test(commands[1].draw_flags,
+        HUD_DRAW_FLASHING_BIT)
+    assert globals.hud_states[0].last_shield_flash_time == -1 &&
+        globals.hud_states[0].last_health_flash_time == -1
+
+    // OpenSauce hidden-when-zoomed bits force the panel's dont-show bit.
+    input.opensauce_hidden_mask =
+        (1 << OPENSAUCE_HUD_HIDDEN_SHIELD_BIT.to_u32()).to_i32()
+    input.game_time = 310
+    let hidden_shield = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert hidden_shield.command_count == 3
+    assert commands[0].static_element.interface_bitmap_index == 100 &&
+        commands[1].meter_element.meter_bitmap_index == 103 &&
+        commands[2].static_element.interface_bitmap_index == 104
+    input.opensauce_hidden_mask =
+        (1 << OPENSAUCE_HUD_HIDDEN_SHIELD_BIT.to_u32()).to_i32() |
+        (1 << OPENSAUCE_HUD_HIDDEN_HEALTH_BIT.to_u32()).to_i32()
+    let hidden_both = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert hidden_both.command_count == 1 &&
+        commands[0].static_element.interface_bitmap_index == 100
+
+    // Dead units disable static and meter draws; depletion/health blink
+    // leaves the meter flashing.
+    let dead_units: [HudUnitObjectSnapshot; 1] = [unit]
+    dead_units[0].damage_flags = HUD_UNIT_OBJECT_DAMAGE_DEAD |
+        HUD_UNIT_OBJECT_DAMAGE_SHIELD_DEPLETED
+    let dead_definitions: [HudUnitDefinitionSnapshot; 1] =
+        [unit_definition]
+    let dead_hud_definitions: [UnitHudInterfaceDefinition; 1] =
+        [definition]
+    input.opensauce_hidden_mask = 0
+    input.units = dead_units
+    input.unit_definitions = dead_definitions
+    input.hud_definitions = dead_hud_definitions
+    let dead_result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert dead_result.command_count == 5
+    assert hud_unit_draw_flag_test(commands[0].draw_flags,
+        HUD_DRAW_DISABLED_BIT)
+    assert hud_unit_draw_flag_test(commands[1].draw_flags,
+        HUD_DRAW_DISABLED_BIT)
+    assert hud_unit_draw_flag_test(commands[3].draw_flags,
+        HUD_DRAW_FLASHING_BIT)
+    assert hud_unit_draw_flag_test(commands[3].draw_flags,
+        HUD_DRAW_DISABLED_BIT)
+    assert globals.hud_states[0].last_health_flash_time == 310
+
+    // Equal shield reference renders one steady meter and no overcharge.
+    let steady_globals = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut steady_globals)
+    steady_globals.hud_states[0].last_unit_index = 10
+    steady_globals.hud_states[0].last_shield_vitality = 1.6
+    steady_globals.hud_states[0].fade_time = 0.25
+    let over_unit = hud_unit_object_snapshot_new(10)
+    over_unit.definition_index = 20
+    over_unit.shield_vitality = 1.4
+    over_unit.body_vitality = 0.6
+    let over_units: [HudUnitObjectSnapshot; 1] = [over_unit]
+    input.units = over_units
+    input.has_shield = true
+    input.opensauce_hidden_mask = 0
+    let over_result = hud_render_unit_interface(mut steady_globals, input,
+        mut commands)
+    assert over_result.command_count == 6
+    assert commands[1].min_value == 255 && commands[1].max_value == 255 &&
+        commands[1].reference_time == -1.0
+    assert commands[2].min_value == 102 && commands[2].max_value == 153 &&
+        commands[2].reference_time == 0.25 &&
+        commands[2].meter_element.min_color == 0x00FF0000 &&
+        commands[2].meter_element.max_color == 0x00FF0000
+    assert commands[3].static_element.interface_bitmap_index == 102
+
+    // A mismatched render local player or NONE unit draws nothing.
+    input.render_local_player_index = 1
+    let mismatch = hud_render_unit_interface(mut steady_globals, input,
+        mut commands)
+    assert mismatch.command_count == 0
+    input.render_local_player_index = 0
+    input.player_unit_index = -1
+    let no_unit = hud_render_unit_interface(mut steady_globals, input,
+        mut commands)
+    assert no_unit.command_count == 0
+}
+
+test "unit hud render hierarchy motion sensor and aux panels" {
+    let globals = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    globals.hud_states[0].last_unit_index = 10
+    globals.hud_states[0].last_body_vitality = 0.5
+    globals.script_flags = (1 <<
+        HUD_PANEL_MOTION_SENSOR_BLINK_BIT.to_u32()).to_i32()
+
+    let main_unit = hud_unit_object_snapshot_new(10)
+    main_unit.definition_index = 20
+    main_unit.body_vitality = 0.5
+    main_unit.shield_vitality = 1.0
+    main_unit.integrated_light_power = 1.0
+    main_unit.integrated_light_battery = 0.1
+    main_unit.base_change_color = HudUnitRgbColor {
+        red: 1.0, green: 0.0, blue: 0.0,
+    }
+    let main_huds: [i32; 1] = [7]
+    let main_seats: [HudUnitSeatSnapshot; 0] = []
+    let main_definition = HudUnitDefinitionSnapshot {
+        definition_index: 20, hud_indices: main_huds, seats: main_seats,
+    }
+
+    let no_overlays: [UnitHudAuxiliaryOverlay; 2] = [
+        UnitHudAuxiliaryOverlay {
+            static_element: unit_hud_static_element_new(),
+            overlay_type: 0, flags: 1,
+        },
+        UnitHudAuxiliaryOverlay {
+            static_element: unit_hud_static_element_new(),
+            overlay_type: 1, flags: 0,
+        },
+    ]
+    no_overlays[0].static_element.interface_bitmap_index = 300
+    no_overlays[1].static_element.interface_bitmap_index = 301
+    let no_sounds: [HudSoundEntry; 0] = []
+    let meter_array: [UnitHudAuxiliaryMeter; 2] = [
+        unit_hud_auxiliary_meter_new(),
+        unit_hud_auxiliary_meter_new(),
+    ]
+    meter_array[0].meter_type = 0
+    meter_array[0].panel.background.interface_bitmap_index = 400
+    meter_array[0].panel.background.colors.flash_period = 1.0
+    meter_array[0].panel.meter.meter_bitmap_index = 401
+    meter_array[0].panel.meter.value_scale = 100
+    meter_array[0].panel.aux_extras.min_cutoff = 0.2
+    meter_array[1].meter_type = 1
+    let definition = UnitHudInterfaceDefinition {
+        hud_index: 7,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: no_overlays,
+        },
+        warning_sounds: no_sounds,
+        auxiliary_meters: meter_array,
+    }
+    definition.motion_sensor.background.interface_bitmap_index = 200
+    definition.motion_sensor.foreground.interface_bitmap_index = 201
+    definition.blip_placement.offset_x = 5
+    definition.blip_placement.offset_y = 6
+    let units: [HudUnitObjectSnapshot; 1] = [main_unit]
+    let unit_definitions: [HudUnitDefinitionSnapshot; 1] =
+        [main_definition]
+    let hud_definitions: [UnitHudInterfaceDefinition; 1] = [definition]
+    let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
+    let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let input = HudUnitRenderInput {
+        player_local_player_index: 0, render_local_player_index: 0,
+        player_unit_index: 10, local_player_count: 1,
+        game_time: 100, game_time_elapsed: 10, has_shield: false,
+        has_teams: true, hud_draw_motion_sensor: true,
+        fog_skull_active: false, opensauce_hidden_mask: 0,
+        units: units, unit_definitions: unit_definitions,
+        hud_definitions: hud_definitions, safe_bounds: safe,
+        viewport: viewport, window: viewport,
+    }
+    let commands: [HudUnitDrawCommand; 32] =
+        [hud_unit_draw_command_new(); 32]
+    let result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert result.command_count == 6 && result.motion_sensor_drawn &&
+        result.invalid_auxiliary_meter_type
+    // Motion sensor background, foreground and blip corner.
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[0].static_element.interface_bitmap_index == 200 &&
+        commands[0].absolute_placement.corner == HUD_ANCHOR_BOTTOM_LEFT &&
+        hud_unit_draw_flag_test(commands[0].draw_flags,
+            HUD_DRAW_FLASHING_BIT)
+    assert commands[1].static_element.interface_bitmap_index == 201
+    assert commands[2].kind == HUD_UNIT_DRAW_KIND_MOTION_SENSOR &&
+        commands[2].screen_x == 53.0 && commands[2].screen_y == 438.0
+    // Team-colored auxiliary overlay: only type 0 is drawn with teams.
+    assert commands[3].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[3].static_element.interface_bitmap_index == 300 &&
+        commands[3].static_element.colors.color == 0xFFFF0000
+    // Auxiliary meter background flashes with the elapsed flash timer.
+    assert commands[4].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[4].static_element.interface_bitmap_index == 400 &&
+        commands[4].flash_reference_time == 91 &&
+        hud_unit_draw_flag_test(commands[4].draw_flags,
+            HUD_DRAW_FLASHING_BIT)
+    assert commands[5].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[5].meter_element.meter_bitmap_index == 401 &&
+        commands[5].min_value == 10 && commands[5].max_value == 10 &&
+        commands[5].reference_time == -1.0 &&
+        commands[5].reference_value == 0.1
+    // Invalid auxiliary meter types are skipped and attached to the result.
+    assert globals.hud_states[0].auxiliaries_flash_time[0] == 9 &&
+        globals.hud_states[0].auxiliaries_active_type_flags == 1 &&
+        globals.hud_states[0].last_motion_sensor_flash_time == 100
+
+    // Without teams the type-0 overlay is not drawn; fog hides the sensor.
+    input.has_teams = false
+    input.fog_skull_active = true
+    input.game_time = 110
+    input.game_time_elapsed = 1
+    let fog_result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    // motion hidden; aux overlay hidden; aux bg + meter drawn.
+    assert fog_result.command_count == 2 && !fog_result.motion_sensor_drawn
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[0].static_element.interface_bitmap_index == 400
+    assert commands[1].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[1].meter_element.meter_bitmap_index == 401
+    assert globals.hud_states[0].auxiliaries_flash_time[0] == 10
+
+    // Turning the integrated light off flashes the panel via the
+    // activated-when-disabled path, then clears the flash timer.
+    let off_unit = hud_unit_object_snapshot_new(10)
+    off_unit.definition_index = 20
+    off_unit.body_vitality = 0.5
+    off_unit.integrated_light_power = 0.0
+    off_unit.integrated_light_battery = 0.1
+    off_unit.control_flags = HUD_UNIT_CONTROL_INTEGRATED_LIGHT
+    let off_units: [HudUnitObjectSnapshot; 1] = [off_unit]
+    let off_definitions: [HudUnitDefinitionSnapshot; 1] =
+        [main_definition]
+    let off_hud_definitions: [UnitHudInterfaceDefinition; 1] =
+        [definition]
+    input.units = off_units
+    input.unit_definitions = off_definitions
+    input.hud_definitions = off_hud_definitions
+    input.fog_skull_active = false
+    input.hud_draw_motion_sensor = false
+    input.game_time = 200
+    input.game_time_elapsed = 5
+    let disabled_flash = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert disabled_flash.command_count == 1 &&
+        commands[0].static_element.interface_bitmap_index == 400 &&
+        hud_unit_draw_flag_test(commands[0].draw_flags,
+            HUD_DRAW_FLASHING_BIT) &&
+        commands[0].flash_reference_time == 196
+    assert globals.hud_states[0].auxiliaries_flash_time[0] == 4 &&
+        globals.hud_states[0].auxiliaries_active_type_flags == 0
+    // Raise the battery so the activated-when-disabled branch ends after
+    // the remaining one-duration flash window expires.
+    off_unit.integrated_light_battery = 0.5
+    let quiet_units: [HudUnitObjectSnapshot; 1] = [off_unit]
+    input.units = quiet_units
+    input.game_time = 500
+    input.game_time_elapsed = 40
+    let disabled_tail = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert disabled_tail.command_count == 1 &&
+        globals.hud_states[0].auxiliaries_flash_time[0] == 44
+    input.game_time = 510
+    input.game_time_elapsed = 1
+    let disabled_done = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert disabled_done.command_count == 0 &&
+        globals.hud_states[0].auxiliaries_flash_time[0] == -1
+
+    // Driver parent and child seats contribute their own HUD definitions in
+    // reverse draw order (child, parent, main unit).
+    let parent_unit = hud_unit_object_snapshot_new(1)
+    parent_unit.definition_index = 30
+    parent_unit.first_child_object_index = 2
+    parent_unit.body_vitality = 0.5
+    parent_unit.shield_vitality = 1.0
+    let child_unit = hud_unit_object_snapshot_new(2)
+    child_unit.definition_index = 40
+    child_unit.parent_object_index = 1
+    child_unit.parent_seat_index = 1
+    child_unit.body_vitality = 0.5
+    child_unit.shield_vitality = 1.0
+    let driver_child = hud_unit_object_snapshot_new(3)
+    driver_child.definition_index = 40
+    driver_child.parent_object_index = 1
+    driver_child.parent_seat_index = 0
+    driver_child.body_vitality = 0.5
+    driver_child.shield_vitality = 1.0
+    // Reuse main_unit as the driver child occupying seat 0.
+    main_unit.parent_object_index = 1
+    main_unit.parent_seat_index = 0
+    parent_unit.first_child_object_index = 3
+    // The parent seat 0 is the driver; main_unit is the driver child.
+    let parent_huds: [i32; 1] = [8]
+    let parent_child_huds: [i32; 1] = [9]
+    let seat_driver = HudUnitSeatSnapshot {
+        flags: 1u32 << HUD_UNIT_SEAT_DRIVER_BIT.to_u32(),
+        seat_hud_indices: parent_child_huds,
+    }
+    let no_huds: [i32; 0] = []
+    let seat_other = HudUnitSeatSnapshot { flags: 0,
+        seat_hud_indices: no_huds }
+    let parent_seats: [HudUnitSeatSnapshot; 2] =
+        [seat_driver, seat_other]
+    let parent_definition = HudUnitDefinitionSnapshot {
+        definition_index: 30, hud_indices: parent_huds,
+        seats: parent_seats,
+    }
+    let pc_unit_huds: [i32; 0] = []
+    let pc_seats: [HudUnitSeatSnapshot; 0] = []
+    let child_definition = HudUnitDefinitionSnapshot {
+        definition_index: 40, hud_indices: pc_unit_huds, seats: pc_seats,
+    }
+    let empty_overlays: [UnitHudAuxiliaryOverlay; 0] = []
+    let empty_sounds: [HudSoundEntry; 0] = []
+    let empty_meters: [UnitHudAuxiliaryMeter; 0] = []
+    let parent_hud = UnitHudInterfaceDefinition {
+        hud_index: 8,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: empty_overlays,
+        },
+        warning_sounds: empty_sounds, auxiliary_meters: empty_meters,
+    }
+    parent_hud.background.interface_bitmap_index = 500
+    let seat_hud = UnitHudInterfaceDefinition {
+        hud_index: 9,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: empty_overlays,
+        },
+        warning_sounds: empty_sounds, auxiliary_meters: empty_meters,
+    }
+    seat_hud.background.interface_bitmap_index = 501
+    let main_hud = UnitHudInterfaceDefinition {
+        hud_index: 7,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: empty_overlays,
+        },
+        warning_sounds: empty_sounds, auxiliary_meters: empty_meters,
+    }
+    main_hud.background.interface_bitmap_index = 502
+    let hierarchy_units: [HudUnitObjectSnapshot; 3] = [
+        main_unit, parent_unit, child_unit,
+    ]
+    // main_unit.parent_object_index = 1; replace index 0 definition with
+    // object 10 to match player unit index.
+    main_unit = hud_unit_object_snapshot_new(10)
+    main_unit.definition_index = 20
+    main_unit.parent_object_index = 1
+    main_unit.parent_seat_index = 0
+    main_unit.body_vitality = 0.5
+    main_unit.shield_vitality = 1.0
+    parent_unit.next_object_index = -1
+    // Connect parent's child list to object 10.
+    parent_unit.first_child_object_index = 10
+    let hierarchy_units2: [HudUnitObjectSnapshot; 3] = [
+        main_unit, parent_unit, child_unit,
+    ]
+    let hierarchy_defs: [HudUnitDefinitionSnapshot; 3] = [
+        main_definition, parent_definition, child_definition,
+    ]
+    let hierarchy_huds: [UnitHudInterfaceDefinition; 3] = [
+        main_hud, parent_hud, seat_hud,
+    ]
+    input.units = hierarchy_units
+    input.unit_definitions = hierarchy_defs
+    input.hud_definitions = hierarchy_huds
+    input.player_unit_index = 10
+    input.has_teams = false
+    input.hud_draw_motion_sensor = false
+    input.opensauce_hidden_mask =
+        (1 << OPENSAUCE_HUD_HIDDEN_HEALTH_BIT.to_u32()).to_i32() |
+        (1 << OPENSAUCE_HUD_HIDDEN_SHIELD_BIT.to_u32()).to_i32()
+    let hierarchy_result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    // main huds are [7]; parent huds [8]; driver child seat huds [9].
+    // Without a matching child entry only the parent and main unit draw.
+    assert hierarchy_result.command_count == 2
+    assert commands[0].static_element.interface_bitmap_index == 500
+    assert commands[1].static_element.interface_bitmap_index == 502
+    input.has_shield = false
+    input.units = hierarchy_units2
+    let hierarchy_draw = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert hierarchy_draw.command_count == 3
+    assert commands[0].static_element.interface_bitmap_index == 501
+    assert commands[1].static_element.interface_bitmap_index == 500
+    assert commands[2].static_element.interface_bitmap_index == 502
+}
+
+test "unit hud progress meter layout and commands" {
+    let no_overlays: [UnitHudAuxiliaryOverlay; 0] = []
+    let no_sounds: [HudSoundEntry; 0] = []
+    let no_meters: [UnitHudAuxiliaryMeter; 0] = []
+    let definition = UnitHudInterfaceDefinition {
+        hud_index: 7,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: no_overlays,
+        },
+        warning_sounds: no_sounds, auxiliary_meters: no_meters,
+    }
+    definition.shield_meter.meter.meter_bitmap_index = 600
+    definition.shield_meter.meter.placement.offset_x = 10
+    definition.shield_meter.meter.placement.offset_y = 6
+    definition.shield_meter.background.interface_bitmap_index = 601
+    definition.shield_meter.background.placement.offset_x = 5
+    definition.shield_meter.background.placement.offset_y = 4
+    let meter_lookup = HudUnitBitmapLookup {
+        found: true, width: 100, height: 20, has_clip: false,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 0.0, clip_y1: 0.0,
+    }
+    let background_lookup = HudUnitBitmapLookup {
+        found: true, width: 200, height: 50, has_clip: false,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 0.0, clip_y1: 0.0,
+    }
+    let window = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let layout = hud_unit_progress_meter_layout(definition, window, false,
+        0.5, meter_lookup, background_lookup)
+    assert layout.valid && layout.value == 4 &&
+        layout.placement.corner == HUD_ANCHOR_CENTER
+    assert layout.meter.placement.offset_x == 45 &&
+        layout.meter.placement.offset_y == -93 &&
+        layout.background.placement.offset_x == 0 &&
+        layout.background.placement.offset_y == -80
+    assert layout.draw_flags == 0
+    let multiplayer = hud_unit_progress_meter_layout(definition, window,
+        true, 2.0, meter_lookup, background_lookup)
+    assert multiplayer.value == 8 &&
+        hud_unit_draw_flag_test(multiplayer.draw_flags,
+            HUD_DRAW_IN_MULTIPLAYER_BIT)
+
+    let clip_lookup = HudUnitBitmapLookup {
+        found: true, width: 100, height: 20, has_clip: true,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 0.5, clip_y1: 0.25,
+    }
+    let clipped = hud_unit_element_size(1, clip_lookup)
+    assert clipped.0 == 50.0 && clipped.1 == 5.0
+    let pixel_clip = HudUnitBitmapLookup {
+        found: true, width: 100, height: 20, has_clip: true,
+        clip_x0: 2.0, clip_y0: 3.0, clip_x1: 22.0, clip_y1: 13.0,
+    }
+    let pixels = hud_unit_element_size(1, pixel_clip)
+    assert pixels.0 == 20.0 && pixels.1 == 10.0
+    let missing = hud_unit_element_size(-1, clip_lookup)
+    assert missing.0 == 0.0 && missing.1 == 0.0
+
+    let hud_definitions: [UnitHudInterfaceDefinition; 1] = [definition]
+    let commands: [HudUnitDrawCommand; 4] =
+        [hud_unit_draw_command_new(); 4]
+    let input = HudUnitProgressMeterInput {
+        local_player_index: 0, player_exists: true, player_unit_index: 9,
+        unit_exists: true, active_hud_index: 7, window_bounds: window,
+        in_multiplayer: false, fraction: 0.5, meter_lookup: meter_lookup,
+        background_lookup: background_lookup,
+        hud_definitions: hud_definitions,
+    }
+    let result = hud_render_progress_meter(input, mut commands)
+    assert result.valid && result.command_count == 2
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[0].meter_element.meter_bitmap_index == 600 &&
+        commands[0].min_value == 4 && commands[0].max_value == 4 &&
+        commands[0].reference_time == -1.0 &&
+        commands[0].reference_value == 0.5 &&
+        commands[0].absolute_placement.corner == HUD_ANCHOR_CENTER
+    assert commands[1].kind == HUD_UNIT_DRAW_KIND_STATIC &&
+        commands[1].static_element.interface_bitmap_index == 601
+    let missing_player = hud_render_progress_meter(
+        HudUnitProgressMeterInput { player_exists: false, ..input },
+        mut commands)
+    assert !missing_player.valid && missing_player.command_count == 0
+    let missing_hud = hud_render_progress_meter(
+        HudUnitProgressMeterInput { active_hud_index: 99, ..input },
+        mut commands)
+    assert !missing_hud.valid && missing_hud.command_count == 0
+
+    definition.shield_meter.background.interface_bitmap_index = -1
+    let no_background_defs: [UnitHudInterfaceDefinition; 1] =
+        [definition]
+    let no_background = hud_render_progress_meter(
+        HudUnitProgressMeterInput { hud_definitions: no_background_defs,
+            ..input }, mut commands)
+    assert no_background.valid && no_background.command_count == 1 &&
+        commands[0].meter_element.placement.offset_x == 0 &&
+        commands[0].meter_element.placement.offset_y == -80
+}
+
+test "unit hud local player update sound request and multi player summary" {
+    let state = unit_hud_state_new()
+    let update = HudUnitUpdateInput {
+        local_player_exists: true, unit_exists: true,
+        body_vitality: 0.7, shield_vitality: 0.8, game_time: 400,
+    }
+    let silent_context = HudUnitSoundContext {
+        unit_exists: false, active_hud_index: -1, on_media: false,
+        body_vitality: 0.7, shield_vitality: 0.8, damage_flags: 0,
+        has_shield: true, globals_script_flags: 0,
+        opensauce_hidden_mask: 0, show_hud: true,
+        cinematic_in_progress: true,
+    }
+    let no_sounds: [HudSoundEntry; 0] = []
+    let no_commands: [HudUnitSoundCommand; 0] = []
+    let result = hud_update_unit_local_player(mut state, update,
+        silent_context, no_sounds, mut no_commands)
+    assert result.updated && result.sound_update_requested &&
+        result.sound_command_count == 0 && !result.too_many_sounds
+    assert state.last_body_vitality == 0.7 &&
+        state.last_shield_vitality == 0.8
+
+    // Cinematic sound pass has zero state flags, so a live looping handle
+    // is stopped through an explicit command.
+    let sounds: [HudSoundEntry; 1] = [
+        HudSoundEntry {
+            tag_index: 5,
+            group_tag: HUD_SOUND_GROUP_LOOPING_SOUND_DEFINITION,
+            state_flags: 1, scale: 1.0,
+        },
+    ]
+    state.last_unit_index = 5
+    state.last_sound_handles[0] = 88
+    state.sound_flags = 1
+    let commands: [HudUnitSoundCommand; 4] =
+        [hud_unit_sound_command_new(); 4]
+    let stopped = hud_update_unit_local_player(mut state, update,
+        HudUnitSoundContext { unit_exists: true, active_hud_index: 7,
+            ..silent_context }, sounds, mut commands)
+    assert stopped.sound_update_requested && stopped.sound_command_count == 1
+    assert commands[0].action == HUD_SOUND_ACTION_STOP &&
+        commands[0].stop_handle == 88
+    assert state.last_sound_handles[0] == HUD_SOUND_NONE &&
+        state.sound_flags == 0 && state.last_unit_index == 5
+
+    // hud_update_unit walks each active player snapshot and appends their
+    // commands into the shared output slice.
+    let globals = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    globals.hud_states[0].last_unit_index = 5
+    globals.hud_states[0].last_sound_handles[0] = 100
+    globals.hud_states[0].sound_flags = 1
+    globals.hud_states[1].last_unit_index = 6
+    globals.hud_states[1].last_sound_handles[0] = 200
+    globals.hud_states[1].sound_flags = 1
+    let players: [HudUnitUpdatePlayerInput; 2] = [
+        HudUnitUpdatePlayerInput {
+            local_player_index: 0,
+            update: HudUnitUpdateInput {
+                local_player_exists: true, unit_exists: true,
+                body_vitality: 0.7, shield_vitality: 0.8,
+                game_time: 400,
+            },
+            sound_context: HudUnitSoundContext {
+                unit_exists: true, active_hud_index: 7, on_media: false,
+                body_vitality: 0.7, shield_vitality: 0.8, damage_flags: 0,
+                has_shield: true, globals_script_flags: 0,
+                opensauce_hidden_mask: 0, show_hud: true,
+                cinematic_in_progress: true,
+            },
+            warning_sounds: sounds,
+        },
+        HudUnitUpdatePlayerInput {
+            local_player_index: 1,
+            update: HudUnitUpdateInput {
+                local_player_exists: true, unit_exists: true,
+                body_vitality: 0.4, shield_vitality: 0.2,
+                game_time: 401,
+            },
+            sound_context: HudUnitSoundContext {
+                unit_exists: true, active_hud_index: 8, on_media: false,
+                body_vitality: 0.4, shield_vitality: 0.2, damage_flags: 0,
+                has_shield: true, globals_script_flags: 0,
+                opensauce_hidden_mask: 0, show_hud: true,
+                cinematic_in_progress: true,
+            },
+            warning_sounds: sounds,
+        },
+    ]
+    let summary = hud_update_unit(mut globals, players, mut commands)
+    assert summary.processed_count == 2 && summary.updated_count == 2 &&
+        summary.sound_command_count == 2
+    assert commands[0].entry_index == 0 && commands[0].stop_handle == 100
+    assert commands[1].entry_index == 0 && commands[1].stop_handle == 200
+    assert globals.hud_states[0].last_body_vitality == 0.7 &&
+        globals.hud_states[1].last_body_vitality == 0.4 &&
+        globals.hud_states[1].last_shield_vitality == 0.2
+}
+
+test "unit hud render initializes state for a new unit" {
+    let globals = hud_initialize_unit_interface()
+    hud_initialize_unit_interface_for_new_map(mut globals)
+    assert globals.hud_states[0].last_unit_index == -1
+    let unit = hud_unit_object_snapshot_new(10)
+    unit.definition_index = 20
+    unit.body_vitality = 0.6
+    unit.shield_vitality = 0.4
+    let huds: [i32; 1] = [7]
+    let no_seats: [HudUnitSeatSnapshot; 0] = []
+    let unit_definition = HudUnitDefinitionSnapshot {
+        definition_index: 20, hud_indices: huds, seats: no_seats,
+    }
+    let no_overlays: [UnitHudAuxiliaryOverlay; 0] = []
+    let no_sounds: [HudSoundEntry; 0] = []
+    let no_meters: [UnitHudAuxiliaryMeter; 0] = []
+    let definition = UnitHudInterfaceDefinition {
+        hud_index: 7,
+        absolute_placement: hud_absolute_placement_new(),
+        background: unit_hud_static_element_new(),
+        shield_meter: unit_hud_metered_panel_new(),
+        health_meter: unit_hud_metered_panel_new(),
+        motion_sensor: unit_hud_motion_sensor_panel_new(),
+        blip_placement: hud_placement_new(),
+        auxiliary_panel: UnitHudAuxiliaryPanel {
+            absolute_placement: hud_absolute_placement_new(),
+            overlays: no_overlays,
+        },
+        warning_sounds: no_sounds, auxiliary_meters: no_meters,
+    }
+    definition.health_meter.meter.meter_bitmap_index = 103
+    definition.health_meter.health_extras =
+        UnitHudHealthMeterExtras {
+            mid_color: 0x112233, max_cutoff: 0.75, min_cutoff: 0.25,
+        }
+    definition.health_meter.meter.min_color = 0x10
+    definition.health_meter.meter.max_color = 0x20
+    let units: [HudUnitObjectSnapshot; 1] = [unit]
+    let unit_definitions: [HudUnitDefinitionSnapshot; 1] =
+        [unit_definition]
+    let hud_definitions: [UnitHudInterfaceDefinition; 1] = [definition]
+    let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
+    let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
+    let input = HudUnitRenderInput {
+        player_local_player_index: 0, render_local_player_index: 0,
+        player_unit_index: 10, local_player_count: 1,
+        game_time: 50, game_time_elapsed: 1, has_shield: true,
+        has_teams: false, hud_draw_motion_sensor: false,
+        fog_skull_active: false, opensauce_hidden_mask: 0,
+        units: units, unit_definitions: unit_definitions,
+        hud_definitions: hud_definitions, safe_bounds: safe,
+        viewport: viewport, window: viewport,
+    }
+    let commands: [HudUnitDrawCommand; 16] =
+        [hud_unit_draw_command_new(); 16]
+    let result = hud_render_unit_interface(mut globals, input,
+        mut commands)
+    assert result.state_initialized && result.command_count == 1
+    let state = globals.hud_states[0]
+    assert state.last_unit_index == 10 &&
+        state.last_body_vitality == 0.6 &&
+        state.last_shield_vitality == -1.0 &&
+        state.fade_time == -1.0
+    // Mid-range health selects the mid color and rint-based meter value.
+    assert commands[0].kind == HUD_UNIT_DRAW_KIND_METER &&
+        commands[0].min_value == 5 && commands[0].max_value == 5 &&
+        commands[0].meter_element.min_color == 0x112233 &&
+        commands[0].meter_element.max_color == 0x112233
 }

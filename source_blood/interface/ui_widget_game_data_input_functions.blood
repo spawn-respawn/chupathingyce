@@ -175,6 +175,1363 @@ pub fn ui_widget_cache_free_slot(cached: [i32]) -> i32 {
     -1
 }
 
+// ---------------------------------------------------------------------------
+// Game data input function table and menu data transformations (port of
+// source/interface/ui_widget_game_data_input_functions.c). Widget/tag/string
+// stores, profile/save files, network sessions and rendering stay host
+// boundaries; this module owns the table, list/spinner/cache updates, server
+// filtering, status rows, map/ruleset text and picture selection, and the
+// level/profile/option widgets computed from explicit snapshots.
+
+pub const UI_GAME_DATA_WIDGET_BITMAP: i16 = 0
+pub const UI_GAME_DATA_WIDGET_TEXT_BOX: i16 = 1
+pub const UI_GAME_DATA_WIDGET_SPINNER_LIST: i16 = 2
+pub const UI_GAME_DATA_WIDGET_COLUMN_LIST: i16 = 3
+
+pub const UI_GAME_DATA_FUNCTION_NAMES: [str; 41] = [
+    "widget function null",
+    "settings menu update extended description",
+    "widget function null",
+    "playlist settings menu update extended description",
+    "playlist gametype select menu update extended description",
+    "multiplayer type menu update extended description",
+    "solo level select list update displayed items",
+    "difficulty select menu update extended description",
+    "set textbox to build number",
+    "server list menu update",
+    "network pregame status screen update",
+    "splitscreen pregame status screen update",
+    "netgame prejoin players",
+    "multiplayer settings select list update displayed items",
+    "player profile 3wide list update",
+    "player profile edit select menu update extended description",
+    "player profile 1wide list update",
+    "game options menu update text desc",
+    "solo game objective text",
+    "player profile color picker update",
+    "game options menu update pic desc",
+    "main menu animation fakery",
+    "mp level select list update displayed items",
+    "get active player profile display name",
+    "get editable player profile display name",
+    "get editable playlist profile display name",
+    "get active player profile color index",
+    "multiplayer game set text box for map name",
+    "multiplayer game set text box for game ruleset",
+    "multiplayer game set text box for teams noteams",
+    "multiplayer game set text box for score limit",
+    "multiplayer game set text box for score limit type",
+    "multiplayer game set bitmap for map",
+    "multiplayer game set bitmap for ruleset",
+    "multiplayer game set text box for number of players",
+    "multiplayer edit profile set ruleset textbox string index",
+    "system link status check",
+    "multiplayer game directions",
+    "teams no teams mp game bitmap update",
+    "warn if difficulty will nuke saved game",
+    "dim if no system link cable",
+]
+
+// multiplayer_game_text_string values used by the UI.
+pub const UI_DATA_TEXT_CAPTURE_THE_FLAG: i16 = 3
+pub const UI_DATA_TEXT_SLAYER: i16 = 4
+pub const UI_DATA_TEXT_ODDBALL: i16 = 5
+pub const UI_DATA_TEXT_KING_OF_THE_HILL: i16 = 6
+pub const UI_DATA_TEXT_RACE: i16 = 7
+pub const UI_DATA_TEXT_UNKNOWN_GAME_TYPE: i16 = 8
+pub const UI_DATA_TEXT_CAPTURES: i16 = 22
+pub const UI_DATA_TEXT_MINUTES: i16 = 23
+pub const UI_DATA_TEXT_FRAGS: i16 = 24
+pub const UI_DATA_TEXT_LAPS: i16 = 25
+pub const UI_DATA_TEXT_TEAMS_READY: i16 = 26
+pub const UI_DATA_TEXT_WAITING_FOR_TEAMS: i16 = 27
+pub const UI_DATA_TEXT_SINGLE_FLAG_ASSAULT: i16 = 28
+pub const UI_DATA_TEXT_ASSAULT: i16 = 29
+pub const UI_DATA_TEXT_SINGLE_FLAG_CTF: i16 = 30
+pub const UI_DATA_TEXT_REVERSE_TAG: i16 = 31
+pub const UI_DATA_TEXT_JUGGERNAUT: i16 = 32
+pub const UI_DATA_TEXT_RALLY: i16 = 33
+pub const UI_DATA_TEXT_WAITING_FOR_MACHINE: i16 = 34
+pub const UI_DATA_TEXT_WAITING_FOR_PLAYER: i16 = 35
+
+// multiplayer_game_bitmap_frame values.
+pub const UI_DATA_BITMAP_CTF: i16 = 0
+pub const UI_DATA_BITMAP_KING: i16 = 1
+pub const UI_DATA_BITMAP_SLAYER: i16 = 2
+pub const UI_DATA_BITMAP_ODDBALL: i16 = 3
+pub const UI_DATA_BITMAP_RACE: i16 = 4
+pub const UI_DATA_BITMAP_UNKNOWN: i16 = 5
+
+// game_engine_type values.
+pub const UI_DATA_ENGINE_NONE: i16 = 0
+pub const UI_DATA_ENGINE_CTF: i16 = 1
+pub const UI_DATA_ENGINE_SLAYER: i16 = 2
+pub const UI_DATA_ENGINE_ODDBALL: i16 = 3
+pub const UI_DATA_ENGINE_KING: i16 = 4
+pub const UI_DATA_ENGINE_RACE: i16 = 5
+pub const UI_DATA_ENGINE_BOMB: i16 = 6
+
+pub const UI_DATA_SERVER_PLATFORM_XBOX: i16 = 0
+pub const UI_DATA_SERVER_PLATFORM_PC: i16 = 1
+pub const UI_DATA_MAX_SERVERS: i32 = 9
+pub const UI_DATA_MAX_PROFILES: i32 = 3
+pub const UI_DATA_MAX_LIST_ITEMS: i32 = 64
+
+@derive(Copy)
+pub struct UiGameDataWidget {
+    definition_tag_index: i32,
+    widget_type: i16,
+    local_player_index: i16,
+    visible: bool,
+    disabled: bool,
+    definition_child_count: i16,
+    parent: i32,
+    first_child: i32,
+    next_sibling: i32,
+    focused_child: i32,
+    extended_description: i32,
+    selected_index: i16,
+    number_of_items: i16,
+    list_items: [i32; 64],
+    current_frame_index: i16,
+    string_list_index: i16,
+    text_present: bool,
+    text_empty: bool,
+    alpha_modifier: f32,
+    creation_time: u32,
+}
+
+pub fn ui_game_data_widget_new(definition_tag_index: i32, widget_type: i16,
+                               child_count: i16) -> UiGameDataWidget {
+    UiGameDataWidget {
+        definition_tag_index: definition_tag_index,
+        widget_type: widget_type, local_player_index: 0, visible: true,
+        disabled: false, definition_child_count: child_count, parent: -1,
+        first_child: -1, next_sibling: -1, focused_child: -1,
+        extended_description: -1, selected_index: 0, number_of_items: 0,
+        list_items: [-1; 64], current_frame_index: 0,
+        string_list_index: 0, text_present: false, text_empty: false,
+        alpha_modifier: 1.0, creation_time: 0,
+    }
+}
+
+pub fn ui_game_data_widget_add_child(mut widgets: [UiGameDataWidget],
+                                     parent: i32, child: i32) {
+    if parent < 0 || parent.to_u64() >= widgets.len() ||
+        child < 0 || child.to_u64() >= widgets.len() || parent == child {
+        return
+    }
+    widgets[child.to_u64()].parent = parent
+    widgets[child.to_u64()].next_sibling = -1
+    let mut_slot = widgets[parent.to_u64()].first_child
+    if mut_slot < 0 {
+        widgets[parent.to_u64()].first_child = child
+        return
+    }
+    let mut_guard: i32 = 0
+    while widgets[mut_slot.to_u64()].next_sibling >= 0 &&
+        mut_guard < 64 {
+        mut_slot = widgets[mut_slot.to_u64()].next_sibling
+        mut_guard += 1
+    }
+    widgets[mut_slot.to_u64()].next_sibling = child
+}
+
+pub fn ui_game_data_widget_nth_child(widgets: [UiGameDataWidget],
+                                     parent: i32, index: i32) -> i32 {
+    if parent < 0 || parent.to_u64() >= widgets.len() || index < 0 {
+        return -1
+    }
+    let mut_child = widgets[parent.to_u64()].first_child
+    let mut_i: i32 = 0
+    while mut_child >= 0 && mut_child.to_u64() < widgets.len() &&
+        mut_i < index {
+        mut_child = widgets[mut_child.to_u64()].next_sibling
+        mut_i += 1
+    }
+    if mut_child >= 0 && mut_child.to_u64() < widgets.len() &&
+        mut_i == index { mut_child } else { -1 }
+}
+
+pub fn ui_game_data_focused_child_slot(widgets: [UiGameDataWidget],
+                                       parent: i32) -> i32 {
+    if parent < 0 || parent.to_u64() >= widgets.len() { return 0 }
+    let focused = widgets[parent.to_u64()].focused_child
+    if focused < 0 { return 0 }
+    let mut_child = widgets[parent.to_u64()].first_child
+    let mut_i: i32 = 0
+    while mut_child >= 0 && mut_child.to_u64() < widgets.len() {
+        if mut_child == focused { return mut_i }
+        mut_child = widgets[mut_child.to_u64()].next_sibling
+        mut_i += 1
+    }
+    0
+}
+
+pub fn ui_game_data_extended_description_fits(
+    widgets: [UiGameDataWidget], list_widget: i32,
+    more_children: bool) -> bool {
+    if list_widget < 0 || list_widget.to_u64() >= widgets.len() {
+        return false
+    }
+    let list = widgets[list_widget.to_u64()]
+    let description = list.extended_description
+    if list.focused_child < 0 || description < 0 ||
+        description.to_u64() >= widgets.len() {
+        return false
+    }
+    let desc = widgets[description.to_u64()]
+    let first = desc.first_child
+    if first < 0 || first.to_u64() >= widgets.len() {
+        return false
+    }
+    let second = widgets[first.to_u64()].next_sibling
+    if second < 0 || second.to_u64() >= widgets.len() {
+        return false
+    }
+    desc.definition_child_count == 2 ||
+        (more_children && desc.definition_child_count > 2)
+}
+
+fn ui_game_data_set_description_pair(mut widgets: [UiGameDataWidget],
+                                     list_widget: i32, index: i16,
+                                     text_first: bool) -> bool {
+    if !ui_game_data_extended_description_fits(widgets, list_widget,
+        false) {
+        return false
+    }
+    if index < 0 { return true }
+    let desc = widgets[list_widget.to_u64()].extended_description
+    let first = widgets[desc.to_u64()].first_child
+    let second = widgets[first.to_u64()].next_sibling
+    let text_child = if text_first { first } else { second }
+    let bitmap_child = if text_first { second } else { first }
+    if text_child < 0 || bitmap_child < 0 ||
+        text_child.to_u64() >= widgets.len() ||
+        bitmap_child.to_u64() >= widgets.len() {
+        return false
+    }
+    widgets[text_child.to_u64()].string_list_index = index
+    widgets[bitmap_child.to_u64()].current_frame_index = index
+    true
+}
+
+pub fn ui_game_data_settings_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32) -> bool {
+    if !ui_game_data_extended_description_fits(widgets, list_widget, true) {
+        return false
+    }
+    let index = ui_game_data_focused_child_slot(widgets, list_widget).to_i16()
+    ui_game_data_set_description_pair(mut widgets, list_widget, index, true)
+}
+
+pub fn ui_game_data_playlist_settings_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32) -> bool {
+    ui_game_data_set_description_pair(mut widgets, list_widget,
+        ui_game_data_focused_child_slot(widgets, list_widget).to_i16(), true)
+}
+
+pub fn ui_game_data_playlist_gametype_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32) -> bool {
+    ui_game_data_set_description_pair(mut widgets, list_widget,
+        ui_game_data_focused_child_slot(widgets, list_widget).to_i16(), true)
+}
+
+pub fn ui_game_data_multiplayer_type_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32,
+    extra_description_index: i16) -> bool {
+    let index = if extra_description_index >= 0 { extra_description_index }
+        else { ui_game_data_focused_child_slot(widgets, list_widget).to_i16() }
+    ui_game_data_set_description_pair(mut widgets, list_widget, index, true)
+}
+
+pub fn ui_game_data_difficulty_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32,
+    pc_menu_tag: bool) -> bool {
+    let mut_index = ui_game_data_focused_child_slot(widgets, list_widget)
+        .to_i16()
+    if pc_menu_tag && mut_index >= 4 { mut_index = -1 }
+    if !ui_game_data_extended_description_fits(widgets, list_widget, true) {
+        return false
+    }
+    ui_game_data_set_description_pair(mut widgets, list_widget, mut_index,
+        true)
+}
+
+pub fn ui_game_data_player_profile_edit_update_description(
+    mut widgets: [UiGameDataWidget], list_widget: i32,
+    pc_menu_tag: bool, override_index: i16) -> bool {
+    let mut_index = if override_index >= 0 { override_index }
+        else { ui_game_data_focused_child_slot(widgets, list_widget).to_i16() }
+    if pc_menu_tag && mut_index >= 0 {
+        let focused = widgets[list_widget.to_u64()].focused_child
+        if focused >= 0 && focused.to_u64() < widgets.len() &&
+            widgets[focused.to_u64()].widget_type ==
+                UI_GAME_DATA_WIDGET_COLUMN_LIST {
+            mut_index = -1
+        }
+    }
+    ui_game_data_set_description_pair(mut widgets, list_widget, mut_index,
+        true)
+}
+
+pub fn ui_game_data_game_options_text_description(
+    widgets: [UiGameDataWidget], list_widget: i32,
+    own_item_counts: [i16], selected_indices: [i16],
+    extra_description: i16) -> i16 {
+    if list_widget < 0 || list_widget.to_u64() >= widgets.len() ||
+        widgets[list_widget.to_u64()].widget_type !=
+            UI_GAME_DATA_WIDGET_COLUMN_LIST ||
+        widgets[list_widget.to_u64()].definition_child_count <= 0 {
+        return -1
+    }
+    if extra_description >= 0 { return extra_description }
+    let focused = widgets[list_widget.to_u64()].focused_child
+    if focused < 0 { return 0 }
+    let mut_index: i32 = 0
+    let mut_column = widgets[list_widget.to_u64()].first_child
+    let mut_slot: u64 = 0
+    while mut_column >= 0 && mut_column.to_u64() < widgets.len() {
+        if mut_column == focused {
+            let selected = if mut_slot < selected_indices.len() {
+                selected_indices[mut_slot].to_i32()
+            } else { 0 }
+            return (mut_index + selected).to_i16()
+        }
+        if mut_slot < own_item_counts.len() {
+            mut_index += own_item_counts[mut_slot].to_i32()
+        }
+        mut_column = widgets[mut_column.to_u64()].next_sibling
+        mut_slot += 1
+    }
+    mut_index.to_i16()
+}
+
+pub fn ui_game_data_game_options_pic_description(
+    widgets: [UiGameDataWidget], list_widget: i32,
+    own_item_counts: [i16], selected_indices: [i16],
+    pictured: [bool], plain_gamepad: [bool],
+    mut desc_widget: UiGameDataWidget) -> (i16, bool) {
+    let _ = desc_widget
+    if list_widget < 0 || list_widget.to_u64() >= widgets.len() ||
+        widgets[list_widget.to_u64()].widget_type !=
+            UI_GAME_DATA_WIDGET_COLUMN_LIST ||
+        widgets[list_widget.to_u64()].definition_child_count <= 0 {
+        return (-1, false)
+    }
+    let focused = widgets[list_widget.to_u64()].focused_child
+    if focused < 0 { return (0, true) }
+    let mut_index: i32 = 0
+    let mut_column = widgets[list_widget.to_u64()].first_child
+    let mut_slot: u64 = 0
+    while mut_column >= 0 && mut_column.to_u64() < widgets.len() {
+        if mut_column == focused {
+            let selected = if mut_slot < selected_indices.len() {
+                selected_indices[mut_slot].to_i32()
+            } else { 0 }
+            let own = if mut_slot < own_item_counts.len() {
+                own_item_counts[mut_slot].to_i32()
+            } else { 1 }
+            if own <= 0 { return (-1, false) }
+            if selected < own {
+                mut_index += selected
+            } else {
+                mut_index += own - 1
+            }
+            let is_pictured = if mut_slot < pictured.len() {
+                pictured[mut_slot]
+            } else { true }
+            let is_plain = if mut_slot < plain_gamepad.len() {
+                plain_gamepad[mut_slot]
+            } else { false }
+            return (if is_plain { 0x7E00 } else { mut_index.to_i16() },
+                is_pictured || is_plain)
+        }
+        if mut_slot < own_item_counts.len() {
+            mut_index += own_item_counts[mut_slot].to_i32()
+        }
+        mut_column = widgets[mut_column.to_u64()].next_sibling
+        mut_slot += 1
+    }
+    (mut_index.to_i16(), true)
+}
+
+// cache retention/fetch policy used by profile and variant lists. Returns
+// the indices of entries that must be fetched, plus updated cache contents.
+@derive(Copy)
+pub struct UiGameDataCachePlan {
+    cache_indices: [i32; 3],
+    still_wanted: [bool; 3],
+    fetch_indices: [i32; 3],
+    fetch_profile_indices: [i32; 3],
+    fetch_count: i32,
+    failed: bool,
+}
+
+pub fn ui_game_data_cache_plan(cached: [i32; 3],
+                               requested: [i32]) -> UiGameDataCachePlan {
+    let mut_plan = UiGameDataCachePlan {
+        cache_indices: cached, still_wanted: [false; 3],
+        fetch_indices: [-1; 3], fetch_profile_indices: [-1; 3],
+        fetch_count: 0, failed: false,
+    }
+    let mut_c: i32 = 0
+    while mut_c < 3 {
+        if cached[mut_c.to_u64()] == -1 { mut_c += 1; continue }
+        let mut_r: u64 = 0
+        while mut_r < requested.len() {
+            if cached[mut_c.to_u64()] == requested[mut_r] {
+                mut_plan.still_wanted[mut_c.to_u64()] = true
+                break
+            }
+            mut_r += 1
+        }
+        mut_c += 1
+    }
+    let mut_used: [bool; 3] = [
+        mut_plan.still_wanted[0], mut_plan.still_wanted[1],
+        mut_plan.still_wanted[2],
+    ]
+    let mut_r2: u64 = 0
+    while mut_r2 < requested.len() {
+        let profile_index = requested[mut_r2]
+        if profile_index == -1 { mut_r2 += 1; continue }
+        let mut_c2: i32 = 0
+        while mut_c2 < 3 {
+            if mut_plan.cache_indices[mut_c2.to_u64()] == profile_index {
+                break
+            }
+            mut_c2 += 1
+        }
+        if mut_c2 == 3 {
+            let mut_slot: i32 = 0
+            while mut_slot < 3 && mut_used[mut_slot.to_u64()] {
+                mut_slot += 1
+            }
+            if mut_slot >= 3 {
+                mut_plan.failed = true
+            } else {
+                let fetch = mut_plan.fetch_count
+                mut_plan.fetch_indices[fetch.to_u64()] = mut_slot
+                mut_plan.fetch_profile_indices[fetch.to_u64()] = profile_index
+                mut_plan.cache_indices[mut_slot.to_u64()] = profile_index
+                mut_used[mut_slot.to_u64()] = true
+                mut_plan.fetch_count += 1
+            }
+        }
+        mut_r2 += 1
+    }
+    mut_plan
+}
+
+// map name -> picture/string index 0..13 (unknown = 13).
+pub fn ui_game_data_map_frame(map_name: str) -> i16 {
+    if map_name.contains("beavercreek") { 0 }
+    else if map_name.contains("sidewinder") { 1 }
+    else if map_name.contains("damnation") { 2 }
+    else if map_name.contains("ratrace") { 3 }
+    else if map_name.contains("prisoner") { 4 }
+    else if map_name.contains("hangemhigh") { 5 }
+    else if map_name.contains("chillout") { 6 }
+    else if map_name.contains("carousel") { 7 }
+    else if map_name.contains("boardingaction") { 8 }
+    else if map_name.contains("bloodgulch") { 9 }
+    else if map_name.contains("wizard") { 10 }
+    else if map_name.contains("putput") { 11 }
+    else if map_name.contains("longest") { 12 }
+    else { 13 }
+}
+
+pub fn ui_game_data_map_string_index(map_name: str) -> i16 {
+    ui_game_data_map_frame(map_name)
+}
+
+pub fn ui_game_data_ruleset_bitmap_frame(engine_type: i16) -> i16 {
+    if engine_type == UI_DATA_ENGINE_CTF { UI_DATA_BITMAP_CTF }
+    else if engine_type == UI_DATA_ENGINE_SLAYER { UI_DATA_BITMAP_SLAYER }
+    else if engine_type == UI_DATA_ENGINE_ODDBALL ||
+        engine_type == UI_DATA_ENGINE_BOMB { UI_DATA_BITMAP_ODDBALL }
+    else if engine_type == UI_DATA_ENGINE_KING { UI_DATA_BITMAP_KING }
+    else if engine_type == UI_DATA_ENGINE_RACE { UI_DATA_BITMAP_RACE }
+    else { UI_DATA_BITMAP_UNKNOWN }
+}
+
+pub fn ui_game_data_ruleset_string(engine_type: i16,
+                                   oddball_ball_type: i16,
+                                   ctf_assault: bool, single_flag: bool,
+                                   race_type: i16) -> i16 {
+    if engine_type == UI_DATA_ENGINE_CTF {
+        if ctf_assault {
+            if single_flag { UI_DATA_TEXT_SINGLE_FLAG_ASSAULT }
+            else { UI_DATA_TEXT_ASSAULT }
+        } else if single_flag { UI_DATA_TEXT_SINGLE_FLAG_CTF }
+        else { UI_DATA_TEXT_CAPTURE_THE_FLAG }
+    } else if engine_type == UI_DATA_ENGINE_SLAYER {
+        UI_DATA_TEXT_SLAYER
+    } else if engine_type == UI_DATA_ENGINE_ODDBALL {
+        if oddball_ball_type == 1 { UI_DATA_TEXT_REVERSE_TAG }
+        else if oddball_ball_type == 2 { UI_DATA_TEXT_JUGGERNAUT }
+        else { UI_DATA_TEXT_ODDBALL }
+    } else if engine_type == UI_DATA_ENGINE_KING {
+        UI_DATA_TEXT_KING_OF_THE_HILL
+    } else if engine_type == UI_DATA_ENGINE_RACE {
+        if race_type == 2 { UI_DATA_TEXT_RALLY } else { UI_DATA_TEXT_RACE }
+    } else { UI_DATA_TEXT_UNKNOWN_GAME_TYPE }
+}
+
+pub fn ui_game_data_server_ruleset_string(engine_type: i16) -> i16 {
+    if engine_type == UI_DATA_ENGINE_CTF { UI_DATA_TEXT_CAPTURE_THE_FLAG }
+    else if engine_type == UI_DATA_ENGINE_SLAYER { UI_DATA_TEXT_SLAYER }
+    else if engine_type == UI_DATA_ENGINE_ODDBALL ||
+        engine_type == UI_DATA_ENGINE_BOMB { UI_DATA_TEXT_ODDBALL }
+    else if engine_type == UI_DATA_ENGINE_KING {
+        UI_DATA_TEXT_KING_OF_THE_HILL
+    } else if engine_type == UI_DATA_ENGINE_RACE { UI_DATA_TEXT_RACE }
+    else { UI_DATA_TEXT_UNKNOWN_GAME_TYPE }
+}
+
+pub fn ui_game_data_score_limit_type_string(engine_type: i16,
+                                            oddball_ball_type: i16) -> i16 {
+    if engine_type == UI_DATA_ENGINE_CTF { UI_DATA_TEXT_CAPTURES }
+    else if engine_type == UI_DATA_ENGINE_SLAYER { UI_DATA_TEXT_FRAGS }
+    else if engine_type == UI_DATA_ENGINE_ODDBALL {
+        if oddball_ball_type == 2 { UI_DATA_TEXT_FRAGS }
+        else { UI_DATA_TEXT_MINUTES }
+    } else if engine_type == UI_DATA_ENGINE_KING { UI_DATA_TEXT_MINUTES }
+    else if engine_type == UI_DATA_ENGINE_RACE { UI_DATA_TEXT_LAPS }
+    else { 1 }
+}
+
+pub fn ui_game_data_teams_string(teams: bool) -> i16 {
+    if teams { 12 } else { 13 }
+}
+
+// system_link_status_check: (network_available, splitscreen_local) -> result,
+// whether the caller must show error 5 and go to the main menu.
+pub fn ui_game_data_system_link_status(network_available: bool,
+                                       splitscreen_local: bool)
+    -> (bool, i16) {
+    if !network_available && !splitscreen_local { (false, 5) } else { (true, 0) }
+}
+
+pub fn ui_game_data_dim_alpha(network_available: bool) -> f32 {
+    if network_available { 1.0 } else { 0.333 }
+}
+
+pub fn ui_game_data_warn_difficulty(saved_valid: bool,
+                                    saved_matches_map: bool,
+                                    saved_difficulty: i16,
+                                    selected_difficulty: i16) -> bool {
+    saved_valid && saved_matches_map &&
+        selected_difficulty != saved_difficulty
+}
+
+pub fn ui_game_data_multiplier_build_number() -> str { "" }
+
+// multiplayer_game_directions: returns (visible, string_list_index).
+pub fn ui_game_data_multiplayer_directions(
+    server_present: bool, solo_game: bool, splitscreen_local: bool,
+    game_present: bool, machine_count: i32, player_count: i32,
+    teams: bool, seconds_to_game_start: i32, valid_team0_players: i32,
+    valid_team1_players: i32, valid_player_count: i32) -> (bool, i16) {
+    if server_present {
+        let waiting_for_machines = !solo_game && !splitscreen_local &&
+            game_present && machine_count < 2
+        if !waiting_for_machines && !solo_game && splitscreen_local &&
+            game_present && player_count < 2 {
+            return (true, UI_DATA_TEXT_WAITING_FOR_PLAYER)
+        }
+        if waiting_for_machines {
+            return (true, UI_DATA_TEXT_WAITING_FOR_MACHINE)
+        }
+    }
+    if game_present && teams && seconds_to_game_start < 0 {
+        if !server_present && valid_player_count < 2 {
+            return (true, UI_DATA_TEXT_WAITING_FOR_PLAYER)
+        }
+        if valid_team0_players > 0 && valid_team1_players > 0 {
+            return (true, UI_DATA_TEXT_TEAMS_READY)
+        }
+        return (true, UI_DATA_TEXT_WAITING_FOR_TEAMS)
+    }
+    (false, 0)
+}
+
+pub fn ui_game_data_teams_bitmap_frame(teams: bool) -> i16 {
+    if teams { 0 } else { 1 }
+}
+
+pub fn ui_game_data_score_limit_text(score_limit: i16) -> str {
+    // Callers format this into the host's text buffer; the pure value is the
+    // limit itself.
+    if score_limit < 0 { "0" } else { std.text.show(score_limit) }
+}
+
+pub fn ui_game_data_player_count_text(count: i16) -> str {
+    if count < 0 { "0" } else { std.text.show(count) }
+}
+
+@derive(Copy)
+pub struct UiGameDataProfileSummary {
+    profile_index: i32,
+    flags: u32,
+    engine_type: i16,
+    teams: bool,
+    primary_color_index: i16,
+    default_profile: bool,
+    joystick_preset: i16,
+    button_preset: i16,
+    invert_look: bool,
+    highest_level: i16,
+    highest_difficulty: i16,
+    built_in: bool,
+    name_valid: bool,
+}
+
+@derive(Copy)
+pub struct UiGameDataProfileSlotState {
+    profile_present: bool,
+    use_default_name: bool,
+    default_name_index: i16,
+    color_index: i16,
+    level_text_index: i16,
+    skill_text_index: i16,
+    controls_text_index: i16,
+    show_name: bool,
+    show_empty_label: bool,
+    show_level: bool,
+    show_skill: bool,
+    show_controls: bool,
+    use_placeholder: bool,
+}
+
+pub fn ui_game_data_profile3wide_slot_state(
+    profile: UiGameDataProfileSummary, profile_present: bool,
+    color_count: i16, is_default_profile: bool) -> UiGameDataProfileSlotState {
+    if !profile_present {
+        return UiGameDataProfileSlotState {
+            profile_present: false, use_default_name: false,
+            default_name_index: 0, color_index: color_count,
+            level_text_index: 0, skill_text_index: 0, controls_text_index: 0,
+            show_name: false, show_empty_label: true, show_level: false,
+            show_skill: false, show_controls: false, use_placeholder: false,
+        }
+    }
+    let default_profile = profile.default_profile
+    let mut_level = if default_profile { 0 } else {
+        profile.highest_level + 1
+    }
+    if mut_level > 9 { mut_level = 9 }
+    let color = if profile.primary_color_index < 0 { 0 }
+        else if profile.primary_color_index >= color_count {
+            color_count - 1
+        } else { profile.primary_color_index }
+    UiGameDataProfileSlotState {
+        profile_present: true, use_default_name: default_profile,
+        default_name_index: (profile.flags >> 8).to_i16(),
+        color_index: color, level_text_index: mut_level,
+        skill_text_index: profile.highest_difficulty,
+        controls_text_index: if profile.invert_look { 1 } else { 0 },
+        show_name: true, show_empty_label: false,
+        show_level: !default_profile, show_skill: !default_profile,
+        show_controls: true, use_placeholder: default_profile &&
+            !profile.name_valid,
+    }
+}
+
+@derive(Copy)
+pub struct UiGameDataProfile1WideState {
+    profile_present: bool,
+    use_default_name: bool,
+    default_name_index: i16,
+    color_index: i16,
+    use_long_descriptions: bool,
+    joystick_preset: i16,
+    button_preset: i16,
+    description_mode: i16,
+}
+
+pub fn ui_game_data_profile1wide_slot_state(
+    profile: UiGameDataProfileSummary, profile_present: bool,
+    color_count: i16) -> UiGameDataProfile1WideState {
+    if !profile_present {
+        return UiGameDataProfile1WideState {
+            profile_present: false, use_default_name: false,
+            default_name_index: 0, color_index: 0,
+            use_long_descriptions: false, joystick_preset: 0,
+            button_preset: 0, description_mode: 0,
+        }
+    }
+    let color = if profile.primary_color_index < 0 { 0 }
+        else if profile.primary_color_index >= color_count {
+            color_count - 1
+        } else { profile.primary_color_index }
+    UiGameDataProfile1WideState {
+        profile_present: true,
+        use_default_name: profile.default_profile,
+        default_name_index: (profile.flags >> 8).to_i16(),
+        color_index: color,
+        use_long_descriptions: profile.default_profile,
+        joystick_preset: profile.joystick_preset,
+        button_preset: profile.button_preset,
+        description_mode: if profile.default_profile { 1 } else { 0 },
+    }
+}
+
+@derive(Copy)
+pub struct UiGameDataLevelEntry {
+    available: bool,
+    completion_marker: bool,
+    difficulty_marker: bool,
+    cooperative_marker: bool,
+}
+
+@derive(Copy)
+pub struct UiGameDataLevelSlotState {
+    valid: bool,
+    present: bool,
+    disabled: bool,
+    name_string_index: i16,
+    bitmap_frame_index: i16,
+    description_string_index: i16,
+    completion_visible: bool,
+    difficulty_visible: bool,
+    cooperative_visible: bool,
+    is_custom_campaign: bool,
+    is_saved_game: bool,
+}
+
+pub fn ui_game_data_solo_level_slot(
+    displayed_level: i32, entry: UiGameDataLevelEntry,
+    persisted_valid: bool, persisted_map_index: i8,
+    custom_level_name_index: i16, custom_picture_index: i16,
+    custom_description_index: i16, custom_exists: bool)
+    -> UiGameDataLevelSlotState {
+    let mut_state = UiGameDataLevelSlotState {
+        valid: false, present: true, disabled: false,
+        name_string_index: 10, bitmap_frame_index: 10,
+        description_string_index: 10, completion_visible: false,
+        difficulty_visible: false, cooperative_visible: false,
+        is_custom_campaign: false, is_saved_game: false,
+    }
+    if displayed_level < 0 { return mut_state }
+    if displayed_level >= 10 {
+        if !custom_exists { return mut_state }
+        mut_state.valid = true
+        mut_state.name_string_index = custom_level_name_index
+        mut_state.bitmap_frame_index = custom_picture_index
+        mut_state.description_string_index = custom_description_index
+        mut_state.is_custom_campaign = true
+        return mut_state
+    }
+    mut_state.valid = true
+    let unavailable = !entry.available && !entry.completion_marker &&
+        !entry.difficulty_marker && !entry.cooperative_marker
+    if unavailable {
+        mut_state.disabled = true
+        mut_state.name_string_index = 10
+        mut_state.bitmap_frame_index = 10
+        mut_state.description_string_index = 10
+        return mut_state
+    }
+    mut_state.name_string_index = displayed_level.to_i16()
+    mut_state.bitmap_frame_index = displayed_level.to_i16()
+    mut_state.description_string_index = displayed_level.to_i16()
+    if persisted_valid && displayed_level == persisted_map_index.to_i32() {
+        mut_state.description_string_index = 11
+        mut_state.is_saved_game = true
+    }
+    mut_state.completion_visible = entry.completion_marker
+    mut_state.difficulty_visible = entry.difficulty_marker
+    mut_state.cooperative_visible = entry.cooperative_marker
+    mut_state
+}
+
+pub fn ui_game_data_mp_level_slot(
+    row_index: i16, name_string_index: i16, picture_index: i16,
+    description_string_index: i16) -> UiGameDataLevelSlotState {
+    UiGameDataLevelSlotState {
+        valid: row_index >= 0, present: row_index >= 0, disabled: false,
+        name_string_index: name_string_index,
+        bitmap_frame_index: picture_index,
+        description_string_index: description_string_index,
+        completion_visible: false, difficulty_visible: false,
+        cooperative_visible: false, is_custom_campaign: false,
+        is_saved_game: false,
+    }
+}
+
+pub fn ui_game_data_color_picker_slot(color_index: i16)
+    -> (i16, i16) {
+    (color_index, color_index)
+}
+
+@derive(Copy)
+pub struct UiGameDataServer {
+    valid: bool,
+    open: bool,
+    platform: i16,
+    own_title: bool,
+    engine_type: i16,
+    map_frame: i16,
+    map_string_index: i16,
+    has_teams: bool,
+    oddball_variant: bool,
+    player_count: i16,
+    score_limit: i16,
+    xbox_platform_only: bool,
+}
+
+pub struct UiGameDataServerListResult {
+    valid: bool,
+    displayed_count: i32,
+    row_count: i32,
+    selected_index: i16,
+    focused_child_index: i16,
+    direct_ip_row: bool,
+    direct_ip_chosen: bool,
+    server_indices: [i32; 10],
+    row_name_prefix_closed: [bool; 9],
+    detail_server_present: bool,
+    detail_engine_type: i16,
+    detail_game_type_frame: i16,
+    detail_map_frame: i16,
+    detail_map_string_index: i16,
+    detail_ruleset_string_index: i16,
+    detail_open_closed_string_index: i16,
+    detail_teams_string_index: i16,
+    detail_number_of_players_text: str,
+    detail_score_limit_text: str,
+    detail_score_limit_type_string_index: i16,
+    detail_message_string_index: i16,
+    detail_message_visible: bool,
+    detail_valid: bool,
+}
+
+pub fn ui_game_data_server_list_update(
+    servers: [UiGameDataServer], widget_creation_ms: u32, now_ms: u32,
+    selected_index: i16, direct_ip_row: bool, direct_ip_chosen: bool,
+    has_focused_child: bool) -> UiGameDataServerListResult {
+    let mut_result = UiGameDataServerListResult {
+        valid: true, displayed_count: 0, row_count: 0,
+        selected_index: selected_index, focused_child_index: -1,
+        direct_ip_row: direct_ip_row, direct_ip_chosen: direct_ip_chosen,
+        server_indices: [-1; 10], row_name_prefix_closed: [false; 9],
+        detail_server_present: false, detail_engine_type: 0,
+        detail_game_type_frame: UI_DATA_BITMAP_UNKNOWN,
+        detail_map_frame: 13, detail_map_string_index: 14,
+        detail_ruleset_string_index: 1,
+        detail_open_closed_string_index: 1,
+        detail_teams_string_index: 1, detail_number_of_players_text: "",
+        detail_score_limit_text: "", detail_score_limit_type_string_index: 1,
+        detail_message_string_index: 0, detail_message_visible: false,
+        detail_valid: false,
+    }
+    let limit = if direct_ip_row { UI_DATA_MAX_SERVERS - 1 }
+        else { UI_DATA_MAX_SERVERS }
+    let mut_pass: i32 = 0
+    while mut_pass < 2 {
+        let want_open = mut_pass == 0
+        let mut_i: u64 = 0
+        while mut_i < servers.len() &&
+            mut_result.displayed_count < limit {
+            let server = servers[mut_i]
+            let eligible = server.valid && server.platform ==
+                UI_DATA_SERVER_PLATFORM_XBOX && server.own_title &&
+                server.map_frame >= 0
+            if eligible && server.open == want_open {
+                mut_result.server_indices[
+                    mut_result.displayed_count.to_u64()] = mut_i.to_i32()
+                mut_result.row_name_prefix_closed[
+                    mut_result.displayed_count.to_u64()] = !server.open
+                mut_result.displayed_count += 1
+            }
+            mut_i += 1
+        }
+        mut_pass += 1
+    }
+    let mut_selected = selected_index
+    if mut_selected > (mut_result.displayed_count - 1).to_i16() {
+        mut_selected = (mut_result.displayed_count - 1).to_i16()
+    }
+    if mut_selected < 0 && mut_result.displayed_count > 0 {
+        mut_selected = 0
+    }
+    if direct_ip_row {
+        mut_result.server_indices[
+            mut_result.displayed_count.to_u64()] = -1
+        mut_result.row_count = mut_result.displayed_count + 1
+        if direct_ip_chosen || mut_result.displayed_count == 0 {
+            mut_selected = mut_result.displayed_count.to_i16()
+        }
+    } else {
+        mut_result.row_count = mut_result.displayed_count
+    }
+    if mut_result.displayed_count == 0 && !direct_ip_row {
+        mut_selected = 0
+    }
+    mut_result.selected_index = mut_selected
+    if direct_ip_row && has_focused_child && mut_selected >= 0 {
+        mut_result.focused_child_index = mut_selected
+    }
+    if mut_selected >= 0 && mut_selected < mut_result.row_count.to_i16() {
+        let server_slot = mut_selected.to_u64()
+        let server_index = if server_slot < 10 {
+            mut_result.server_indices[server_slot]
+        } else { -1 }
+        if server_index >= 0 && server_index.to_u64() < servers.len() {
+            let server = servers[server_index.to_u64()]
+            mut_result.detail_server_present = true
+            mut_result.detail_valid = true
+            mut_result.detail_engine_type = server.engine_type
+            mut_result.detail_game_type_frame =
+                ui_game_data_ruleset_bitmap_frame(server.engine_type)
+            mut_result.detail_map_frame = server.map_frame
+            mut_result.detail_map_string_index = server.map_string_index
+            mut_result.detail_ruleset_string_index =
+                ui_game_data_server_ruleset_string(server.engine_type)
+            mut_result.detail_open_closed_string_index =
+                if server.open { 20 } else { 21 }
+            mut_result.detail_teams_string_index =
+                ui_game_data_teams_string(server.has_teams)
+            mut_result.detail_number_of_players_text =
+                ui_game_data_player_count_text(server.player_count)
+            mut_result.detail_score_limit_text =
+                ui_game_data_score_limit_text(server.score_limit)
+            mut_result.detail_score_limit_type_string_index =
+                ui_game_data_score_limit_type_string(server.engine_type,
+                    if server.oddball_variant { 1 } else { 0 })
+            mut_result.detail_message_string_index = 2
+            mut_result.detail_message_visible = false
+        } else {
+            mut_result.detail_engine_type = 0
+            mut_result.detail_game_type_frame = UI_DATA_BITMAP_UNKNOWN
+            mut_result.detail_map_frame = 13
+            mut_result.detail_map_string_index = 14
+            mut_result.detail_ruleset_string_index = 1
+            mut_result.detail_open_closed_string_index = 1
+            mut_result.detail_teams_string_index = 1
+            mut_result.detail_number_of_players_text = ""
+            mut_result.detail_score_limit_text = ""
+            mut_result.detail_score_limit_type_string_index = 1
+            let elapsed = now_ms - widget_creation_ms
+            mut_result.detail_message_string_index =
+                if elapsed >= 1000 { 1 } else { 0 }
+            mut_result.detail_message_visible = true
+            if direct_ip_row {
+                mut_result.detail_message_string_index = 0
+                mut_result.detail_message_visible =
+                    mut_result.displayed_count == 0
+            }
+        }
+    }
+    mut_result
+}
+
+@derive(Copy)
+pub struct UiGameDataPregamePlayer {
+    valid: bool,
+    machine_index: i16,
+    controller_index: i16,
+    local_player_index: i16,
+    team_index: i16,
+    name_index: i32,
+}
+
+@derive(Copy)
+pub struct UiGameDataPregameRow {
+    visible: bool,
+    player_valid: bool,
+    local_player_index: i16,
+    team_index: i16,
+    color_bitmap_frame: i16,
+    name_index: i32,
+    can_swap_team: bool,
+}
+
+pub fn ui_game_data_netgame_prejoin(players: [UiGameDataPregamePlayer],
+                                    mut out: [UiGameDataPregameRow],
+                                    max_rows: i32) -> i32 {
+    let mut_count: i32 = 0
+    let mut_i: u64 = 0
+    while mut_i < players.len() && mut_count < max_rows &&
+        mut_count.to_u64() < out.len() {
+        let player = players[mut_i]
+        out[mut_count.to_u64()] = UiGameDataPregameRow {
+            visible: player.valid, player_valid: player.valid,
+            local_player_index: player.local_player_index,
+            team_index: player.team_index,
+            color_bitmap_frame: ui_widget_controller_frame(false,
+                player.local_player_index.to_i32(),
+                if player.team_index == 0 { 0 }
+                else if player.team_index == 1 { 2 } else { 1 }),
+            name_index: player.name_index,
+            can_swap_team: player.valid,
+        }
+        if player.valid { mut_count += 1 }
+        mut_i += 1
+    }
+    mut_count
+}
+
+// network_pregame_status_screen_update / splitscreen variant compact row
+// mapping: per local player color frame and team/name fields.
+pub fn ui_game_data_pregame_row(player: UiGameDataPregamePlayer,
+                                splitscreen: bool, teams: bool)
+    -> UiGameDataPregameRow {
+    if !player.valid {
+        return UiGameDataPregameRow {
+            visible: false, player_valid: false, local_player_index: -1,
+            team_index: 0, color_bitmap_frame: 0, name_index: -1,
+            can_swap_team: false,
+        }
+    }
+    let team_slot: i16 = if !teams { 0 }
+        else if splitscreen { if player.team_index == 1 { 2 } else { 1 } }
+        else { if player.team_index == 0 { 2 } else { 1 } }
+    UiGameDataPregameRow {
+        visible: true, player_valid: true,
+        local_player_index: player.local_player_index,
+        team_index: player.team_index,
+        color_bitmap_frame: ui_widget_controller_frame(splitscreen,
+            player.local_player_index.to_i32(), team_slot.to_i32()),
+        name_index: player.name_index, can_swap_team: teams,
+    }
+}
+
+pub fn ui_game_data_build_number_text() -> str { "" }
+
+pub fn ui_game_data_main_menu_animation_frame(selected_index: i16) -> i16 {
+    if selected_index < 0 { 0 } else { selected_index }
+}
+
+pub fn ui_game_data_profile_display_name_index(profile: UiGameDataProfileSummary)
+    -> i16 {
+    if profile.default_profile { (profile.flags >> 8).to_i16() } else { -1 }
+}
+
+pub fn ui_game_data_active_profile_color_index(
+    primary_color_index: i16, color_count: i16) -> i16 {
+    if color_count <= 0 { 0 }
+    else if primary_color_index < 0 { 0 }
+    else if primary_color_index >= color_count { color_count - 1 }
+    else { primary_color_index }
+}
+
+// Dispatch entry point for a widget-local update; host-context functions are
+// marked in the result so the host can call the dedicated helpers above.
+@derive(Copy)
+pub struct UiGameDataInvokeResult {
+    valid: bool,
+    function_index: i32,
+    handled_locally: bool,
+    requires_host_context: bool,
+    widget_visible: bool,
+    widget_alpha_modifier: f32,
+    widget_animation_frame: i16,
+    widget_string_list_index: i16,
+    widget_clear_text: bool,
+}
+
+pub fn ui_widget_game_data_function_valid(function: i32) -> bool {
+    function >= 0 && function < UI_WIDGET_DATA_FUNCTION_COUNT
+}
+
+pub fn ui_widget_game_data_function_invoke(function: i32,
+                                           mut widget: UiGameDataWidget)
+    -> UiGameDataInvokeResult {
+    let mut_result = UiGameDataInvokeResult {
+        valid: function >= 0 && function < UI_WIDGET_DATA_FUNCTION_COUNT,
+        function_index: function, handled_locally: false,
+        requires_host_context: true, widget_visible: widget.visible,
+        widget_alpha_modifier: widget.alpha_modifier,
+        widget_animation_frame: widget.current_frame_index,
+        widget_string_list_index: widget.string_list_index,
+        widget_clear_text: false,
+    }
+    if !mut_result.valid { return mut_result }
+    if function == 0 || function == 2 {
+        mut_result.handled_locally = true
+        mut_result.requires_host_context = false
+    } else if function == 8 {
+        // set_textbox_to_build_number: this build leaves the box empty.
+        mut_result.widget_string_list_index = -1
+        mut_result.widget_clear_text = true
+        mut_result.handled_locally = true
+        mut_result.requires_host_context = false
+        widget.string_list_index = -1
+        widget.text_empty = true
+    } else if function == 21 {
+        if widget.widget_type == UI_GAME_DATA_WIDGET_COLUMN_LIST {
+            mut_result.widget_animation_frame =
+                ui_game_data_main_menu_animation_frame(widget.selected_index)
+            widget.current_frame_index = mut_result.widget_animation_frame
+            mut_result.handled_locally = true
+            mut_result.requires_host_context = false
+        }
+    } else if function == 26 {
+        mut_result.widget_animation_frame =
+            ui_game_data_active_profile_color_index(
+                widget.current_frame_index, 18)
+        widget.current_frame_index = mut_result.widget_animation_frame
+        mut_result.handled_locally = true
+        mut_result.requires_host_context = false
+    } else if function == 36 {
+        // system_link_status_check needs the host's transport state.
+        mut_result.requires_host_context = true
+    } else if function == 38 {
+        mut_result.widget_animation_frame = 0
+        mut_result.handled_locally = true
+        mut_result.requires_host_context = true
+    } else if function == 40 {
+        mut_result.widget_alpha_modifier = widget.alpha_modifier
+        mut_result.handled_locally = true
+        mut_result.requires_host_context = true
+    }
+    mut_result
+}
+
+test "game data function table and widget description helpers" {
+    assert UI_GAME_DATA_FUNCTION_NAMES.len() == 41
+    assert ui_widget_game_data_function_valid(0)
+    assert ui_widget_game_data_function_valid(40)
+    assert !ui_widget_game_data_function_valid(41)
+    let widget = ui_game_data_widget_new(5, UI_GAME_DATA_WIDGET_TEXT_BOX, 0)
+    assert widget.widget_type == UI_GAME_DATA_WIDGET_TEXT_BOX
+    let built = ui_widget_game_data_function_invoke(8, mut widget)
+    assert built.valid && built.handled_locally &&
+        built.widget_string_list_index == -1 && built.widget_clear_text
+    let menu_widget = ui_game_data_widget_new(6,
+        UI_GAME_DATA_WIDGET_COLUMN_LIST, 4)
+    menu_widget.selected_index = 3
+    let fakery = ui_widget_game_data_function_invoke(21, mut menu_widget)
+    assert fakery.handled_locally && fakery.widget_animation_frame == 3
+    assert ui_game_data_extended_description_fits(
+        [ui_game_data_widget_new(1, 0, 3)], -1, true) == false
+}
+
+test "game data extended descriptions and game options text/picture indices" {
+    let widgets: [UiGameDataWidget; 8] = [ui_game_data_widget_new(0, 3, 2); 8]
+    // list(0) -> item(1), item(2); description(3) -> text(4), bitmap(5)
+    widgets[0].extended_description = 3
+    widgets[0].first_child = 1
+    widgets[1].next_sibling = 2
+    widgets[0].focused_child = 1
+    widgets[3].first_child = 4
+    widgets[4].next_sibling = 5
+    widgets[3].definition_child_count = 2
+    widgets[4].widget_type = UI_GAME_DATA_WIDGET_TEXT_BOX
+    widgets[5].widget_type = UI_GAME_DATA_WIDGET_BITMAP
+    assert ui_game_data_extended_description_fits(widgets, 0, true)
+    assert ui_game_data_settings_update_description(mut widgets, 0)
+    assert widgets[4].string_list_index == 0 && widgets[5].current_frame_index == 0
+    let w2: [UiGameDataWidget; 8] = [ui_game_data_widget_new(0, 3, 2); 8]
+    w2[0].extended_description = 3
+    w2[0].first_child = 1
+    w2[1].next_sibling = 2
+    w2[0].focused_child = 1
+    w2[3].first_child = 4
+    w2[4].next_sibling = 5
+    w2[3].definition_child_count = 2
+    assert ui_game_data_settings_update_description(mut w2, 0)
+    let counts: [i16; 2] = [3, 5]
+    let selected: [i16; 2] = [1, 2]
+    assert ui_game_data_game_options_text_description(widgets, 0, counts,
+        selected, -1) == 1
+    w2[0].focused_child = 2
+    assert ui_game_data_game_options_text_description(w2, 0, counts, selected,
+        -1) == 5
+    assert ui_game_data_game_options_text_description(w2, 0, counts, selected,
+        9) == 9
+}
+
+test "game data cache plan map and ruleset selections" {
+    let cached: [i32; 3] = [11, -1, 22]
+    let plan = ui_game_data_cache_plan(cached, [11, 33, -1])
+    assert !plan.failed && plan.still_wanted[0] && !plan.still_wanted[1] &&
+        !plan.still_wanted[2]
+    assert plan.fetch_count == 1 && plan.fetch_indices[0] == 1 &&
+        plan.fetch_profile_indices[0] == 33 && plan.cache_indices[1] == 33
+    let full: [i32; 3] = [1, 2, 3]
+    assert ui_game_data_cache_plan(full, [1, 2, 3, 4]).failed
+    assert ui_game_data_map_frame("levels\\test\\bloodgulch\\bloodgulch") == 9
+    assert ui_game_data_map_frame("unknown") == 13
+    assert ui_game_data_map_string_index("sidewinder") == 1
+    assert ui_game_data_ruleset_string(UI_DATA_ENGINE_CTF, 0, true, true,
+        0) == UI_DATA_TEXT_SINGLE_FLAG_ASSAULT
+    assert ui_game_data_ruleset_string(UI_DATA_ENGINE_CTF, 0, false,
+        false, 0) == UI_DATA_TEXT_CAPTURE_THE_FLAG
+    assert ui_game_data_ruleset_string(UI_DATA_ENGINE_ODDBALL, 1, false,
+        false, 0) == UI_DATA_TEXT_REVERSE_TAG
+    assert ui_game_data_ruleset_string(UI_DATA_ENGINE_ODDBALL, 2, false,
+        false, 0) == UI_DATA_TEXT_JUGGERNAUT
+    assert ui_game_data_ruleset_string(UI_DATA_ENGINE_RACE, 0, false,
+        false, 2) == UI_DATA_TEXT_RALLY
+    assert ui_game_data_ruleset_bitmap_frame(UI_DATA_ENGINE_KING) ==
+        UI_DATA_BITMAP_KING
+    assert ui_game_data_ruleset_bitmap_frame(UI_DATA_ENGINE_BOMB) ==
+        UI_DATA_BITMAP_ODDBALL
+    assert ui_game_data_score_limit_type_string(UI_DATA_ENGINE_CTF, 0) ==
+        UI_DATA_TEXT_CAPTURES
+    assert ui_game_data_score_limit_type_string(UI_DATA_ENGINE_ODDBALL,
+        2) == UI_DATA_TEXT_FRAGS
+    assert ui_game_data_teams_string(true) == 12
+    assert ui_game_data_teams_string(false) == 13
+    assert ui_game_data_system_link_status(false, false) == (false, 5)
+    assert ui_game_data_system_link_status(false, true) == (true, 0)
+    assert ui_game_data_dim_alpha(false) == 0.333
+    assert ui_game_data_warn_difficulty(true, true, 1, 2)
+    assert !ui_game_data_warn_difficulty(true, false, 1, 2)
+    assert ui_game_data_score_limit_text(15) == "15"
+    assert ui_game_data_player_count_text(3) == "3"
+}
+
+test "game data server list filtering and details" {
+    let server_a = UiGameDataServer {
+        valid: true, open: true, platform: 0, own_title: true,
+        engine_type: UI_DATA_ENGINE_CTF, map_frame: 9,
+        map_string_index: 9, has_teams: true, oddball_variant: false,
+        player_count: 3, score_limit: 5, xbox_platform_only: true,
+    }
+    let server_b = UiGameDataServer {
+        valid: true, open: false, platform: 0, own_title: true,
+        engine_type: UI_DATA_ENGINE_SLAYER, map_frame: 0,
+        map_string_index: 0, has_teams: false, oddball_variant: false,
+        player_count: 2, score_limit: 25, xbox_platform_only: true,
+    }
+    let excluded = UiGameDataServer {
+        valid: false, open: true, platform: 0, own_title: true,
+        engine_type: UI_DATA_ENGINE_CTF, map_frame: 1,
+        map_string_index: 1, has_teams: false, oddball_variant: false,
+        player_count: 1, score_limit: 1, xbox_platform_only: true,
+    }
+    let wrong_platform = UiGameDataServer {
+        platform: 1, ..server_a
+    }
+    let servers: [UiGameDataServer; 4] = [excluded, server_b,
+        wrong_platform, server_a]
+    let result = ui_game_data_server_list_update(servers, 0, 1500, 0,
+        true, false, true)
+    assert result.valid
+    assert result.displayed_count == 2
+    assert result.row_count == 3
+    assert result.server_indices[0] == 3
+    assert result.server_indices[1] == 1
+    assert result.server_indices[2] == -1
+    assert !result.row_name_prefix_closed[0]
+    assert result.row_name_prefix_closed[1]
+    assert result.selected_index == 0
+    assert result.focused_child_index == 0
+    assert result.detail_server_present
+    assert result.detail_engine_type == UI_DATA_ENGINE_CTF
+    assert result.detail_map_frame == 9
+    assert result.detail_ruleset_string_index ==
+        UI_DATA_TEXT_CAPTURE_THE_FLAG
+    assert result.detail_open_closed_string_index == 20
+    assert result.detail_teams_string_index == 12
+    assert result.detail_number_of_players_text == "3"
+    assert result.detail_score_limit_text == "5"
+    assert result.detail_score_limit_type_string_index ==
+        UI_DATA_TEXT_CAPTURES
+    assert !result.detail_message_visible
+    // Selecting the DIRECT IP row shows the "Looking for games" message.
+    let direct = ui_game_data_server_list_update(servers, 1000, 2000, 2,
+        true, true, false)
+    assert direct.selected_index == 2 && !direct.detail_server_present &&
+        !direct.detail_message_visible && direct.detail_message_string_index ==
+            0
+    // With no games, DIRECT IP is the only row and is chosen.
+    let empty: [UiGameDataServer; 0] = []
+    let none = ui_game_data_server_list_update(empty, 0, 2000, 0, true,
+        false, true)
+    assert none.displayed_count == 0 && none.row_count == 1 &&
+        none.selected_index == 0
+    assert none.detail_message_visible && none.detail_message_string_index ==
+        0
+}
+
+test "game data profile level and pregame slot states" {
+    let profile = UiGameDataProfileSummary {
+        profile_index: 5, flags: (2 << 8), engine_type: 0, teams: true,
+        primary_color_index: 4, default_profile: true, joystick_preset: 1,
+        button_preset: 2, invert_look: false, highest_level: 3,
+        highest_difficulty: 2, built_in: true, name_valid: false,
+    }
+    let slot = ui_game_data_profile3wide_slot_state(profile, true, 18,
+        false)
+    assert slot.profile_present && slot.use_default_name &&
+        slot.default_name_index == 2 && slot.color_index == 4 &&
+        !slot.show_level && slot.show_name && slot.use_placeholder
+    let empty_slot = ui_game_data_profile3wide_slot_state(profile, false,
+        18, false)
+    assert !empty_slot.profile_present && empty_slot.show_empty_label &&
+        empty_slot.color_index == 18
+    let user = UiGameDataProfileSummary {
+        default_profile: false, primary_color_index: 99,
+        highest_level: 12, invert_look: true, ..profile
+    }
+    let user_slot = ui_game_data_profile3wide_slot_state(user, true, 18,
+        false)
+    assert !user_slot.use_default_name && user_slot.color_index == 17 &&
+        user_slot.level_text_index == 9 && user_slot.show_level &&
+        user_slot.controls_text_index == 1
+    let one = ui_game_data_profile1wide_slot_state(user, true, 18)
+    assert one.profile_present && !one.use_default_name &&
+        one.color_index == 17 && one.description_mode == 0
+    let one_default = ui_game_data_profile1wide_slot_state(profile, true, 18)
+    assert one_default.use_default_name && one_default.color_index == 4 &&
+        one_default.use_long_descriptions
+    let entry = UiGameDataLevelEntry {
+        available: true, completion_marker: true, difficulty_marker: false,
+        cooperative_marker: true,
+    }
+    let level = ui_game_data_solo_level_slot(3, entry, true, 3, 0, 0, 0,
+        false)
+    assert level.valid && !level.disabled && level.name_string_index == 3 &&
+        level.description_string_index == 11 && level.is_saved_game &&
+        level.completion_visible && !level.difficulty_visible &&
+        level.cooperative_visible
+    let unavailable = UiGameDataLevelEntry {
+        available: false, completion_marker: false, difficulty_marker: false,
+        cooperative_marker: false,
+    }
+    let locked = ui_game_data_solo_level_slot(2, unavailable, false, 0, 0,
+        0, 0, false)
+    assert locked.disabled && locked.name_string_index == 10 &&
+        !locked.completion_visible
+    let custom = ui_game_data_solo_level_slot(12, entry, false, 0, 5, 6, 7,
+        true)
+    assert custom.valid && custom.is_custom_campaign &&
+        custom.name_string_index == 5 && custom.bitmap_frame_index == 6 &&
+        custom.description_string_index == 7
+    let mp = ui_game_data_mp_level_slot(2, 4, 5, 6)
+    assert mp.valid && mp.name_string_index == 4 && mp.bitmap_frame_index ==
+        5 && mp.description_string_index == 6
+    assert ui_game_data_color_picker_slot(7) == (7, 7)
+    let player = UiGameDataPregamePlayer {
+        valid: true, machine_index: 0, controller_index: 0,
+        local_player_index: 1, team_index: 1, name_index: 9,
+    }
+    let row = ui_game_data_pregame_row(player, false, true)
+    assert row.visible && row.player_valid && row.local_player_index == 1 &&
+        row.team_index == 1 && row.color_bitmap_frame == 7 &&
+        row.can_swap_team
+    let split_row = ui_game_data_pregame_row(player, true, true)
+    assert split_row.color_bitmap_frame == 7
+    let prejoin_out = [UiGameDataPregameRow {
+        visible: false, player_valid: false, local_player_index: -1,
+        team_index: 0, color_bitmap_frame: 0, name_index: -1,
+        can_swap_team: false,
+    }; 2]
+    let count = ui_game_data_netgame_prejoin([player, player],
+        mut prejoin_out, 2)
+    assert count == 2 && prejoin_out[0].player_valid
+    assert ui_game_data_main_menu_animation_frame(-2) == 0
+    assert ui_game_data_main_menu_animation_frame(4) == 4
+    assert ui_game_data_profile_display_name_index(profile) == 2
+    assert ui_game_data_active_profile_color_index(99, 18) == 17
+}
+
 test "spinner display slots wrap duplicates and focus" {
     let normal = ui_widget_spinner_3wide_display(0, 1, 5)
     assert normal.indices[0] == 1 && normal.indices[1] == 2 &&

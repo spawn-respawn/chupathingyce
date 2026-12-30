@@ -51,6 +51,107 @@ pub const HUD_MESSAGE_BUTTON_MAPPINGS: [i16; 14] = [
 pub const HUD_TIMER_TICKS_PER_SECOND: i32 = 30
 pub const HUD_TIME_CODE_NONE: i32 = -1
 
+pub const HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS: i32 = 4
+pub const HUD_MESSAGE_TEXT_CAPACITY: i32 = 63
+pub const HUD_MESSAGING_MESSAGE_MAXIMUM_LENGTH: i32 = 62
+pub const HUD_STATE_MESSAGE_INFO_COUNT: i32 = 8
+pub const HUD_MESSAGING_SPLIT_SCREEN_MESSAGE_OFFSET: i16 = 17
+pub const HUD_MESSAGING_GENERIC_VEHICLE_STRING_INDEX: i16 = -2
+pub const HUD_MESSAGING_FADE_EXPONENT: f64 = 1.9
+
+// hud_state_message_element.type
+pub const HUD_MESSAGING_MESSAGE_TYPE_TEXT: u8 = 0
+pub const HUD_MESSAGING_MESSAGE_TYPE_ICON: u8 = 1
+pub const NUMBER_OF_HUD_MESSAGING_MESSAGE_TYPES: u8 = 2
+
+// HUD messaging draw command kinds.
+pub const HUD_MESSAGING_DRAW_TEXT: i16 = 0
+pub const HUD_MESSAGING_DRAW_ICON: i16 = 1
+pub const HUD_MESSAGING_DRAW_NUMBER: i16 = 2
+pub const HUD_MESSAGING_DRAW_COLON: i16 = 3
+pub const HUD_MESSAGING_DRAW_DEBUG_TEXT: i16 = 4
+
+// hud_icon_flags option bits used by render_state_bitmap.
+pub const HUD_MESSAGING_BUTTON_ICON_USE_TEXT: i16 = 0
+pub const HUD_MESSAGING_BUTTON_ICON_USE_COLOR: i16 = 1
+pub const HUD_MESSAGING_ICON_ABSOLUTE_WIDTH: i16 = 2
+
+// Icon ids from the C enum.
+pub const HUD_ICON_RIGHT_STICK: i16 = 17
+pub const HUD_ICON_ACCEPT: i16 = 28
+pub const HUD_ICON_BACK: i16 = 29
+pub const HUD_ICON_MOVE: i16 = 30
+pub const HUD_ICON_LOOK: i16 = 31
+
+@derive(Copy)
+pub struct HudMessagingRect {
+    x0: i16,
+    y0: i16,
+    x1: i16,
+    y1: i16,
+}
+
+@derive(Copy)
+pub struct HudMessagingPoint {
+    x: i16,
+    y: i16,
+}
+
+@derive(Copy)
+pub struct HudIconElement {
+    sequence_index: i16,
+    width_offset: i16,
+    offset_x: i16,
+    offset_y: i16,
+    color: u32,
+    frame_rate: i8,
+    flags: u8,
+    text_index: i16,
+}
+
+@derive(Copy)
+pub struct HudIconBitmapInfo {
+    width: i32,
+    height: i32,
+    bitmap_scale: f32,
+    has_clip: bool,
+    clip_x0: f32,
+    clip_y0: f32,
+    clip_x1: f32,
+    clip_y1: f32,
+    texture_available: bool,
+}
+
+@derive(Copy)
+pub struct HudStateMessageElement {
+    element_type: u8,
+    data: u8,
+}
+
+@derive(Copy)
+pub struct HudStateMessageDefinition {
+    text_start_index: u16,
+    element_start_index: u16,
+    element_count: u8,
+}
+
+@derive(Copy)
+pub struct HudStateMessageInfo {
+    string_index: i16,
+    uses_scenario_names: bool,
+    icon: HudIconElement,
+    icon_valid: bool,
+}
+
+@derive(Copy)
+pub struct HudStateMessageRuntime {
+    message_buffer: [u16; 256],
+    info: [HudStateMessageInfo; 8],
+    state_message: i32,
+    valid: bool,
+    is_text_flags: u8,
+}
+
 @derive(Copy)
 pub struct HudMessageDefinition {
     time: i32,
@@ -59,13 +160,246 @@ pub struct HudMessageDefinition {
     item_definition_index: i32,
     quantity: i16,
     message_offset: i8,
+    text: [u16; 63],
+    text_length: i16,
 }
 
 @derive(Copy)
 pub struct HudMessagingDatum {
     messages: [HudMessageDefinition; 4],
+    state_message: HudStateMessageRuntime,
+    first_message: i16,
     leave_first_line_blank: bool,
     custom_message: bool,
+}
+
+@derive(Copy)
+pub struct HudItemMessageInfo {
+    hud_message_index: i16,
+    hud_message_value_scale: i16,
+}
+
+@derive(Copy)
+pub struct HudStateMessageCatalog {
+    state_messages: [HudStateMessageDefinition; 64],
+    state_message_count: i32,
+    elements: [HudStateMessageElement; 256],
+    element_count: i32,
+    text: [u16; 4096],
+    text_count: i32,
+}
+
+@derive(Copy)
+pub struct HudMessagingParameters {
+    single_player_font: i32,
+    multi_player_font: i32,
+    up_time: f32,
+    fade_time: f32,
+    spacing: f32,
+    state_color: HudRealArgbColor,
+    text_color: HudRealArgbColor,
+    messaging_color: HudColorDefinition,
+    objective_color: HudColorDefinition,
+    hud_messages_index: i32,
+    hud_item_messages_index: i32,
+    messaging_icons_index: i32,
+    alternate_icon_text_index: i32,
+    button_icon_count: i32,
+    placement_corner: i16,
+    placement_offset_x: i16,
+    placement_offset_y: i16,
+    placement_scale_x: f32,
+    placement_scale_y: f32,
+    placement_multiplayer_scaling_flags: i16,
+}
+
+@derive(Copy)
+pub struct HudMessagingLayoutMetrics {
+    now: i32,
+    game_time_elapsed: i32,
+    cinematic_in_progress: bool,
+    game_engine_running: bool,
+    draw_messages: bool,
+    local_player_count: i32,
+    local_player_index: i16,
+    show_hud_help_text: bool,
+    screen_point_x: i16,
+    screen_point_y: i16,
+    safe_zone_bounds: HudMessagingRect,
+    viewport_x0: i16,
+    font_leading_height: i16,
+    font_ascending_height: i16,
+    font_descending_height: i16,
+    glyph_advance: i16,
+    split_screen_offset: i16,
+}
+
+pub struct HudMessagingHostInput {
+    scenario_catalog: HudStateMessageCatalog,
+    hud_catalog: HudStateMessageCatalog,
+    alternate_icon_text: Vec<str>,
+    scenario_object_names: Vec<str>,
+    button_icons: Vec<HudIconElement>,
+    item_message_strings: Vec<str>,
+    item_infos: Vec<HudItemMessageInfo>,
+    key_texts: Vec<str>,
+    custom_icon_bitmap: HudIconBitmapInfo,
+    button_icon_bitmaps: Vec<HudIconBitmapInfo>,
+    control_to_xbox_buttons: [u8; 12],
+    stubbs_mode_active: bool,
+    stubbs_mapped_icon: i16,
+    show_keyboard_keys: bool,
+    flip_sticks: bool,
+}
+
+@derive(Copy)
+pub struct HudMessagingSpacingState {
+    icon_shift: i16,
+    text_ink_valid: bool,
+    text_ink_x1: f32,
+    after_icon: bool,
+    icon_x1: f32,
+    icon_gap: f32,
+    button_index: i16,
+}
+
+@derive(Copy)
+pub struct HudMessagingTextMeasure {
+    text_x0: i16,
+    text_x1: i16,
+    cursor_x0: i16,
+    cursor_x1: i16,
+    cursor_y0: i16,
+    cursor_y1: i16,
+    ink_valid: bool,
+    ink_x0: f32,
+    ink_x1: f32,
+}
+
+@derive(Copy)
+pub struct HudMessagingTextMeasures {
+    full: HudMessagingTextMeasure,
+    first_line: HudMessagingTextMeasure,
+    last_line: HudMessagingTextMeasure,
+}
+
+@derive(Copy)
+pub struct HudMessagingTextPlaceResult {
+    bounds: HudMessagingRect,
+    text_bounds: HudMessagingRect,
+    cursor: HudMessagingRect,
+    start_x: i16,
+    icon_shift: i16,
+    text_ink_valid: bool,
+    text_ink_x1: f32,
+}
+
+@derive(Copy)
+pub struct HudMessagingIconPlaceResult {
+    valid: bool,
+    point_x: i16,
+    point_y: i16,
+    drawn_width: f32,
+    drawn_height: f32,
+    frame_index: i32,
+    cursor_x0: i16,
+}
+
+@derive(Copy)
+pub struct HudMessagingWrapLine {
+    start: u64,
+    end: u64,
+    width: i16,
+}
+
+pub struct HudMessagingDrawCommand {
+    kind: i16,
+    text: str,
+    x0: i16,
+    y0: i16,
+    x1: i16,
+    y1: i16,
+    color: u32,
+    font_index: i32,
+    icon: HudIconElement,
+    icon_frame: i32,
+    point_x: i16,
+    point_y: i16,
+    drawn_width: i16,
+    drawn_height: i16,
+    bitmap_scale: f32,
+    value: i16,
+    digits: i8,
+    fractional_digits: i8,
+    number_flags: u8,
+    corner: i16,
+    offset_x: i16,
+    offset_y: i16,
+    scale: f32,
+    override_scale: f32,
+    colors: HudColorDefinition,
+    flash: bool,
+    flash_reference_time: i32,
+}
+
+pub struct HudMessagingUpdateResult {
+    commands: Vec<HudMessagingDrawCommand>,
+    line_top: i16,
+    line_height: i16,
+    maximum_message_count: i32,
+    objective_active: bool,
+    help_active: bool,
+    state_active: bool,
+    expired_count: i32,
+    bad_custom_icon: bool,
+    help_custom_icon: bool,
+    missing_custom_icon: bool,
+}
+
+pub struct HudMessagingTimerLayout {
+    commands: Vec<HudMessagingDrawCommand>,
+    flash: bool,
+    digit_advance: i16,
+    timer_ticks: i16,
+}
+
+@derive(Copy)
+pub struct HudMessagingBroadcastInput {
+    game_engine_running: bool,
+    victim_team_index: i32,
+    local_player_indices: [i32; 4],
+    local_player_teams: [i32; 4],
+}
+
+@derive(Copy)
+pub struct HudMessagingBroadcastResult {
+    print_count: i32,
+    local_player_indices: [i16; 4],
+}
+
+@derive(Copy)
+pub struct HudMessagingGlobals {
+    message_data: [HudMessagingDatum; 4],
+    flash_start_time: i32,
+    use_flash: bool,
+    magic_number: u8,
+    help_message: i32,
+    objective_message: i32,
+    objective_uptime: i16,
+    timer: HudObjectTimerState,
+    time_code: HudTimeCodeState,
+}
+
+@derive(Copy)
+pub struct HudMessagingObjectiveColor {
+    pixel_color: u32,
+    color: HudRealArgbColor,
+}
+
+pub struct HudMessagingItemText {
+    valid: bool,
+    use_formatted: bool,
+    text: str,
 }
 
 @derive(Copy)
@@ -92,17 +426,69 @@ pub struct HudMessageAddResult {
     magic_number: u8,
 }
 
+pub fn hud_messaging_rect_new() -> HudMessagingRect {
+    HudMessagingRect { x0: 0, y0: 0, x1: 0, y1: 0 }
+}
+
+pub fn hud_messaging_point_new() -> HudMessagingPoint {
+    HudMessagingPoint { x: 0, y: 0 }
+}
+
+pub fn hud_icon_element_new() -> HudIconElement {
+    HudIconElement {
+        sequence_index: -1, width_offset: 0, offset_x: 0, offset_y: 0,
+        color: 0xffffffff, frame_rate: 0, flags: 0, text_index: -1,
+    }
+}
+
+pub fn hud_icon_bitmap_info_new() -> HudIconBitmapInfo {
+    HudIconBitmapInfo {
+        width: 0, height: 0, bitmap_scale: 1.0, has_clip: false,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 1.0, clip_y1: 1.0,
+        texture_available: false,
+    }
+}
+
+pub fn hud_state_message_element_new() -> HudStateMessageElement {
+    HudStateMessageElement { element_type: 0, data: 0 }
+}
+
+pub fn hud_state_message_definition_new() -> HudStateMessageDefinition {
+    HudStateMessageDefinition {
+        text_start_index: 0, element_start_index: 0, element_count: 0,
+    }
+}
+
+pub fn hud_state_message_info_new() -> HudStateMessageInfo {
+    HudStateMessageInfo {
+        string_index: HUD_MESSAGING_NONE.to_i16(),
+        uses_scenario_names: false, icon: hud_icon_element_new(),
+        icon_valid: false,
+    }
+}
+
+pub fn hud_state_message_runtime_new() -> HudStateMessageRuntime {
+    HudStateMessageRuntime {
+        message_buffer: [0u16; 256],
+        info: [hud_state_message_info_new(); 8],
+        state_message: HUD_MESSAGING_NONE, valid: false, is_text_flags: 0,
+    }
+}
+
 pub fn hud_message_definition_new() -> HudMessageDefinition {
     HudMessageDefinition {
         time: 0, valid: false, magic_number: 0,
         item_definition_index: -1, quantity: 0, message_offset: 0,
+        text: [0u16; 63], text_length: 0,
     }
 }
 
 pub fn hud_messaging_datum_new() -> HudMessagingDatum {
     HudMessagingDatum {
         messages: [hud_message_definition_new(); 4],
-        leave_first_line_blank: false, custom_message: false,
+        state_message: hud_state_message_runtime_new(),
+        first_message: 0, leave_first_line_blank: false,
+        custom_message: false,
     }
 }
 
@@ -116,6 +502,154 @@ pub fn hud_object_timer_new() -> HudObjectTimerState {
 pub fn hud_time_code_new() -> HudTimeCodeState {
     HudTimeCodeState { time: HUD_TIME_CODE_NONE,
         stop_time: HUD_TIME_CODE_NONE }
+}
+
+pub fn hud_item_message_info_new() -> HudItemMessageInfo {
+    HudItemMessageInfo { hud_message_index: 0, hud_message_value_scale: 0 }
+}
+
+pub fn hud_state_message_catalog_new() -> HudStateMessageCatalog {
+    HudStateMessageCatalog {
+        state_messages: [hud_state_message_definition_new(); 64],
+        state_message_count: 0,
+        elements: [hud_state_message_element_new(); 256],
+        element_count: 0,
+        text: [0u16; 4096],
+        text_count: 0,
+    }
+}
+
+pub fn hud_messaging_parameters_new() -> HudMessagingParameters {
+    HudMessagingParameters {
+        single_player_font: HUD_MESSAGING_NONE,
+        multi_player_font: HUD_MESSAGING_NONE,
+        up_time: 0.0, fade_time: 0.0, spacing: 1.0,
+        state_color: HudRealArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        },
+        text_color: HudRealArgbColor {
+            alpha: 1.0, red: 1.0, green: 1.0, blue: 1.0,
+        },
+        messaging_color: hud_color_definition_new(),
+        objective_color: hud_color_definition_new(),
+        hud_messages_index: HUD_MESSAGING_NONE,
+        hud_item_messages_index: HUD_MESSAGING_NONE,
+        messaging_icons_index: HUD_MESSAGING_NONE,
+        alternate_icon_text_index: HUD_MESSAGING_NONE,
+        button_icon_count: 0,
+        placement_corner: 0, placement_offset_x: 0, placement_offset_y: 0,
+        placement_scale_x: 1.0, placement_scale_y: 1.0,
+        placement_multiplayer_scaling_flags: 0,
+    }
+}
+
+pub fn hud_messaging_layout_metrics_new() -> HudMessagingLayoutMetrics {
+    HudMessagingLayoutMetrics {
+        now: 0, game_time_elapsed: 0, cinematic_in_progress: false,
+        game_engine_running: false, draw_messages: false,
+        local_player_count: 1,
+        local_player_index: 0,
+        show_hud_help_text: false,
+        screen_point_x: 0, screen_point_y: 0,
+        safe_zone_bounds: hud_messaging_rect_new(), viewport_x0: 0,
+        font_leading_height: 0, font_ascending_height: 0,
+        font_descending_height: 0, glyph_advance: 1,
+        split_screen_offset: HUD_MESSAGING_SPLIT_SCREEN_MESSAGE_OFFSET,
+    }
+}
+
+pub fn hud_messaging_host_input_new() -> HudMessagingHostInput {
+    HudMessagingHostInput {
+        scenario_catalog: hud_state_message_catalog_new(),
+        hud_catalog: hud_state_message_catalog_new(),
+        alternate_icon_text: Vec.new<str>(),
+        scenario_object_names: Vec.new<str>(),
+        button_icons: Vec.new<HudIconElement>(),
+        item_message_strings: Vec.new<str>(),
+        item_infos: Vec.new<HudItemMessageInfo>(),
+        key_texts: Vec.new<str>(),
+        custom_icon_bitmap: hud_icon_bitmap_info_new(),
+        button_icon_bitmaps: Vec.new<HudIconBitmapInfo>(),
+        control_to_xbox_buttons: [0u8; 12],
+        stubbs_mode_active: false,
+        stubbs_mapped_icon: 0,
+        show_keyboard_keys: false,
+        flip_sticks: false,
+    }
+}
+
+pub fn hud_messaging_spacing_new() -> HudMessagingSpacingState {
+    HudMessagingSpacingState {
+        icon_shift: 0, text_ink_valid: false, text_ink_x1: 0.0,
+        after_icon: false, icon_x1: 0.0, icon_gap: 0.0,
+        button_index: HUD_MESSAGING_NONE.to_i16(),
+    }
+}
+
+pub fn hud_messaging_text_measure_new() -> HudMessagingTextMeasure {
+    HudMessagingTextMeasure {
+        text_x0: 0, text_x1: 0, cursor_x0: 0, cursor_x1: 0,
+        cursor_y0: 0, cursor_y1: 0,
+        ink_valid: false, ink_x0: 0.0, ink_x1: 0.0,
+    }
+}
+
+pub fn hud_messaging_text_measures_new() -> HudMessagingTextMeasures {
+    HudMessagingTextMeasures {
+        full: hud_messaging_text_measure_new(),
+        first_line: hud_messaging_text_measure_new(),
+        last_line: hud_messaging_text_measure_new(),
+    }
+}
+
+pub fn hud_messaging_draw_command_new() -> HudMessagingDrawCommand {
+    HudMessagingDrawCommand {
+        kind: HUD_MESSAGING_DRAW_TEXT, text: "",
+        x0: 0, y0: 0, x1: 0, y1: 0, color: 0xffffffff,
+        font_index: HUD_MESSAGING_NONE,
+        icon: hud_icon_element_new(), icon_frame: 0,
+        point_x: 0, point_y: 0, drawn_width: 0, drawn_height: 0,
+        bitmap_scale: 1.0,
+        value: 0, digits: 0, fractional_digits: 0, number_flags: 0,
+        corner: 0, offset_x: 0, offset_y: 0,
+        scale: 1.0, override_scale: 0.0,
+        colors: hud_color_definition_new(),
+        flash: false, flash_reference_time: 0,
+    }
+}
+
+pub fn hud_messaging_globals_new() -> HudMessagingGlobals {
+    HudMessagingGlobals {
+        message_data: [hud_messaging_datum_new(); 4],
+        flash_start_time: 0, use_flash: false, magic_number: 0,
+        help_message: HUD_MESSAGING_NONE,
+        objective_message: HUD_MESSAGING_NONE,
+        objective_uptime: 0,
+        timer: hud_object_timer_new(),
+        time_code: hud_time_code_new(),
+    }
+}
+
+pub fn hud_messaging_initialize() -> HudMessagingGlobals {
+    hud_messaging_globals_new()
+}
+
+pub fn hud_messaging_initialize_for_new_map(
+    mut globals: HudMessagingGlobals) {
+    globals = hud_messaging_globals_new()
+}
+
+pub fn hud_messaging_dispose_from_old_map(
+    mut globals: HudMessagingGlobals) {
+    let _ = globals
+}
+
+pub fn hud_messaging_dispose(mut globals: HudMessagingGlobals) {
+    let _ = globals
+}
+
+pub fn hud_messaging_globals_update(mut globals: HudMessagingGlobals) {
+    globals.magic_number = 0
 }
 
 pub fn hud_message_icon_index_valid(icon: i16) -> bool {
@@ -183,6 +717,7 @@ pub fn hud_messaging_print_message(mut datum: HudMessagingDatum, now: i32,
     let message = HudMessageDefinition {
         time: now, valid: true, magic_number: magic_number,
         item_definition_index: -1, quantity: 0, message_offset: 0,
+        ..hud_message_definition_new()
     }
     datum.messages[slot.to_u64()] = message
     datum.leave_first_line_blank = false
@@ -203,6 +738,7 @@ pub fn hud_messaging_add_item(mut datum: HudMessagingDatum,
         item_definition_index: item_definition_index,
         quantity: mut_quantity + quantity,
         message_offset: message_offset,
+        ..hud_message_definition_new()
     }
     datum.leave_first_line_blank = false
     HudMessageAddResult { slot: slot, magic_number: magic_number }
@@ -305,6 +841,1879 @@ pub fn hud_messaging_button_icon_shift(shift: i16) -> i16 {
     shift
 }
 
+// ---------- text storage and formatting ----------
+
+fn hud_messaging_copy_wtext(mut buffer: [u16], text: str, max_chars: i32)
+    -> i32 {
+    let mut_limit = max_chars
+    if mut_limit < 0 { mut_limit = 0 }
+    if mut_limit.to_u64() >= buffer.len() {
+        mut_limit = buffer.len().to_i32() - 1
+    }
+    let mut_index: i32 = 0
+    while mut_index < mut_limit && mut_index.to_u64() < text.len() {
+        buffer[mut_index.to_u64()] = text.byte(mut_index.to_u64()).to_u16()
+        mut_index += 1
+    }
+    if buffer.len() > 0 {
+        buffer[mut_index.to_u64()] = 0
+    }
+    mut_index
+}
+
+pub fn hud_messaging_text_length(text: [u16]) -> i32 {
+    let mut_index: i32 = 0
+    while mut_index.to_u64() < text.len() &&
+        text[mut_index.to_u64()] != 0 {
+        mut_index += 1
+    }
+    mut_index
+}
+
+fn hud_messaging_push_utf8(mut bytes: Vec<u8>, codepoint: u16) {
+    let cp = codepoint.to_u32()
+    if cp < 0x80u32 {
+        bytes.push(cp.to_u8())
+    } else if cp < 0x800u32 {
+        bytes.push((0xc0u32 | (cp >> 6)).to_u8())
+        bytes.push((0x80u32 | (cp & 0x3fu32)).to_u8())
+    } else {
+        bytes.push((0xe0u32 | (cp >> 12)).to_u8())
+        bytes.push((0x80u32 | ((cp >> 6) & 0x3fu32)).to_u8())
+        bytes.push((0x80u32 | (cp & 0x3fu32)).to_u8())
+    }
+}
+
+pub fn hud_messaging_text_to_str(text: [u16]) -> str {
+    let bytes: Vec<u8> = Vec.new<u8>()
+    let mut_index: i32 = 0
+    while mut_index.to_u64() < text.len() &&
+        text[mut_index.to_u64()] != 0 {
+        hud_messaging_push_utf8(mut bytes, text[mut_index.to_u64()])
+        mut_index += 1
+    }
+    std.text.from_utf8(bytes) ?? ""
+}
+
+pub fn hud_messaging_wtext_slice_to_str(text: [u16], start: i32,
+                                        count: i32) -> str {
+    let bytes: Vec<u8> = Vec.new<u8>()
+    let mut_index: i32 = 0
+    while mut_index < count && text.len() > (start + mut_index).to_u64() {
+        let value = text[(start + mut_index).to_u64()]
+        if value == 0 { break }
+        hud_messaging_push_utf8(mut bytes, value)
+        mut_index += 1
+    }
+    std.text.from_utf8(bytes) ?? ""
+}
+
+fn hud_messaging_wtext_equal_str(text: [u16], expected: str) -> bool {
+    hud_messaging_text_to_str(text) == expected
+}
+
+pub fn hud_messaging_print_message_text(mut datum: HudMessagingDatum,
+                                        now: i32, magic_number: u8,
+                                        message_text: str)
+    -> HudMessageAddResult {
+    let slot = hud_messaging_find_free_slot(datum, HUD_MESSAGING_NONE, 0)
+    let message = HudMessageDefinition {
+        time: now, valid: true, magic_number: magic_number,
+        item_definition_index: HUD_MESSAGING_NONE, quantity: 0,
+        message_offset: 0, ..hud_message_definition_new()
+    }
+    datum.messages[slot.to_u64()] = message
+    datum.messages[slot.to_u64()].text_length = hud_messaging_copy_wtext(
+        mut datum.messages[slot.to_u64()].text, message_text,
+        HUD_MESSAGING_MESSAGE_MAXIMUM_LENGTH).to_i16()
+    datum.leave_first_line_blank = false
+    HudMessageAddResult { slot: slot, magic_number: magic_number }
+}
+
+pub fn hud_messaging_print_message_for_player(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    message_text: str, now: i32) -> HudMessageAddResult {
+    if local_player_index == HUD_MESSAGING_NONE.to_i16() ||
+        local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return HudMessageAddResult { slot: HUD_MESSAGING_NONE,
+            magic_number: 0 }
+    }
+    let magic = globals.magic_number
+    globals.magic_number = globals.magic_number.wrapping_add(1)
+    hud_messaging_print_message_text(
+        mut globals.message_data[local_player_index.to_u64()], now, magic,
+        message_text)
+}
+
+pub fn hud_messaging_add_item_for_player(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    item_definition_index: i32, quantity: i16, message_offset: i8,
+    now: i32) -> HudMessageAddResult {
+    if local_player_index == HUD_MESSAGING_NONE.to_i16() ||
+        local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return HudMessageAddResult { slot: HUD_MESSAGING_NONE,
+            magic_number: 0 }
+    }
+    let magic = globals.magic_number
+    globals.magic_number = globals.magic_number.wrapping_add(1)
+    hud_messaging_add_item(
+        mut globals.message_data[local_player_index.to_u64()],
+        item_definition_index, quantity, message_offset, now, magic)
+}
+
+pub fn hud_messaging_add_pickup_grenade(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    item_definition_index: i32, now: i32) -> HudMessageAddResult {
+    hud_messaging_add_item_for_player(mut globals, local_player_index,
+        item_definition_index, 1, -1, now)
+}
+
+pub fn hud_messaging_add_pickup_ammunition(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    item_definition_index: i32, ammunition_count: i16,
+    now: i32) -> HudMessageAddResult {
+    hud_messaging_add_item_for_player(mut globals, local_player_index,
+        item_definition_index, ammunition_count, 1, now)
+}
+
+pub fn hud_messaging_add_pickup_weapon(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    item_definition_index: i32, now: i32) -> HudMessageAddResult {
+    hud_messaging_add_item_for_player(mut globals, local_player_index,
+        item_definition_index, 0, 0, now)
+}
+
+pub fn hud_messaging_add_pickup_powerup(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    item_definition_index: i32, now: i32) -> HudMessageAddResult {
+    hud_messaging_add_item_for_player(mut globals, local_player_index,
+        item_definition_index, 0, 0, now)
+}
+
+// qsort(datum->messages, ..., compare_messages): newest first, then item
+// definition index, then magic number.
+pub fn hud_messaging_sort_messages(mut datum: HudMessagingDatum) {
+    let mut_i: i32 = 0
+    while mut_i < NUMBER_OF_HUD_MESSAGES_PER_DATUM {
+        let mut_j = mut_i + 1
+        while mut_j < NUMBER_OF_HUD_MESSAGES_PER_DATUM {
+            let left = datum.messages[mut_i.to_u64()]
+            let right = datum.messages[mut_j.to_u64()]
+            if hud_messaging_compare_messages(right, left) < 0 {
+                datum.messages[mut_i.to_u64()] = right
+                datum.messages[mut_j.to_u64()] = left
+            }
+            mut_j += 1
+        }
+        mut_i += 1
+    }
+}
+
+// Message fade: over up_time the alpha stays; in fade_time it falls from 1
+// to 0 and is raised to the 1.9 power, as the C does.
+pub fn hud_messaging_message_fade_alpha(up_time: f32, fade_time: f32,
+                                        elapsed: i32) -> f32 {
+    let up_ticks = up_time * 30.0
+    if elapsed.to_f32() <= up_ticks { return 1.0 }
+    let fade_ticks = fade_time * 30.0
+    if fade_ticks <= 0.0 { return 0.0 }
+    let mut_fade = 1.0 - (elapsed.to_f32() - up_ticks) / fade_ticks
+    if mut_fade < 0.0 { mut_fade = 0.0 }
+    if mut_fade > 1.0 { mut_fade = 1.0 }
+    std.f64.pow(mut_fade.to_f64(), HUD_MESSAGING_FADE_EXPONENT).to_f32()
+}
+
+pub fn hud_messaging_message_expired(message_time: i32, now: i32,
+                                     up_time: f32, fade_time: f32)
+    -> bool {
+    let elapsed = now - message_time
+    elapsed.to_f32() >= (fade_time + up_time) * 30.0
+}
+
+pub fn hud_messaging_message_text_color(params: HudMessagingParameters,
+                                        elapsed: i32) -> HudRealArgbColor {
+    let color = params.text_color
+    if elapsed.to_f32() <= params.up_time * 30.0 {
+        color
+    } else {
+        let fade = hud_messaging_message_fade_alpha(params.up_time,
+            params.fade_time, elapsed)
+        HudRealArgbColor { alpha: color.alpha * fade, red: color.red,
+            green: color.green, blue: color.blue }
+    }
+}
+
+pub fn hud_messaging_expire_message(mut message: HudMessageDefinition,
+                                    now: i32, up_time: f32,
+                                    fade_time: f32) -> bool {
+    message.valid = !hud_messaging_message_expired(message.time, now,
+        up_time, fade_time)
+    if !message.valid { message.time = HUD_MESSAGING_NONE }
+    !message.valid
+}
+
+// ustring_format_takes(format, "d"): only integer conversions (%% allowed).
+pub fn hud_messaging_format_takes_d(format: str) -> bool {
+    let mut_index: u64 = 0
+    let length = format.len()
+    while mut_index < length {
+        if format.byte(mut_index) != 37 {
+            mut_index += 1
+            continue
+        }
+        mut_index += 1
+        if mut_index < length && format.byte(mut_index) == 37 {
+            mut_index += 1
+            continue
+        }
+        while mut_index < length &&
+            (format.byte(mut_index) == 45 || format.byte(mut_index) == 43 ||
+                format.byte(mut_index) == 32 || format.byte(mut_index) == 35 ||
+                format.byte(mut_index) == 48) {
+            mut_index += 1
+        }
+        let mut_digits: i32 = 0
+        while mut_index < length && format.byte(mut_index) >= 48 &&
+            format.byte(mut_index) <= 57 {
+            mut_digits += 1
+            mut_index += 1
+        }
+        if mut_digits > 3 { return false }
+        if mut_index < length && format.byte(mut_index) == 46 {
+            mut_index += 1
+            mut_digits = 0
+            while mut_index < length && format.byte(mut_index) >= 48 &&
+                format.byte(mut_index) <= 57 {
+                mut_digits += 1
+                mut_index += 1
+            }
+            if mut_digits > 3 { return false }
+        }
+        if mut_index < length && (format.byte(mut_index) == 104 ||
+            format.byte(mut_index) == 108 || format.byte(mut_index) == 119) {
+            mut_index += 1
+        }
+        if mut_index >= length { return false }
+        let conversion = format.byte(mut_index)
+        mut_index += 1
+        if !(conversion == 100 || conversion == 105 ||
+            conversion == 117 || conversion == 120 ||
+            conversion == 88 || conversion == 111 || conversion == 99) {
+            return false
+        }
+    }
+    true
+}
+
+fn hud_messaging_push_base(mut out: str, value: u64, base: u64,
+                           uppercase: bool) {
+    let digits = if uppercase { "0123456789ABCDEF" }
+        else { "0123456789abcdef" }
+    if value == 0 {
+        out.push("0")
+        return
+    }
+    let buffer: [u8; 32] = [0; 32]
+    let mut_index: i32 = 0
+    let mut_value = value
+    while mut_value > 0 && mut_index < 32 {
+        let digit = mut_value % base
+        buffer[(31 - mut_index).to_u64()] = digits.byte(digit)
+        mut_value /= base
+        mut_index += 1
+    }
+    let mut_from = 32 - mut_index
+    while mut_from < 32 {
+        let bytes: Vec<u8> = Vec.new<u8>()
+        bytes.push(buffer[mut_from.to_u64()])
+        out.push(std.text.from_utf8(bytes) ?? "")
+        mut_from += 1
+    }
+}
+
+pub fn hud_messaging_format_d(format: str, value: i32) -> str {
+    let out = ""
+    let length = format.len()
+    let mut_index: u64 = 0
+    let mut_start: u64 = 0
+    while mut_index < length {
+        if format.byte(mut_index) != 37 {
+            mut_index += 1
+            continue
+        }
+        out.push(format[mut_start..mut_index].clone())
+        mut_index += 1
+        if mut_index < length && format.byte(mut_index) == 37 {
+            out.push("%")
+            mut_index += 1
+            mut_start = mut_index
+            continue
+        }
+        while mut_index < length &&
+            (format.byte(mut_index) == 45 || format.byte(mut_index) == 43 ||
+                format.byte(mut_index) == 32 || format.byte(mut_index) == 35 ||
+                format.byte(mut_index) == 48) {
+            mut_index += 1
+        }
+        while mut_index < length && format.byte(mut_index) >= 48 &&
+            format.byte(mut_index) <= 57 {
+            mut_index += 1
+        }
+        if mut_index < length && format.byte(mut_index) == 46 {
+            mut_index += 1
+            while mut_index < length && format.byte(mut_index) >= 48 &&
+                format.byte(mut_index) <= 57 {
+                mut_index += 1
+            }
+        }
+        if mut_index < length && (format.byte(mut_index) == 104 ||
+            format.byte(mut_index) == 108 || format.byte(mut_index) == 119) {
+            mut_index += 1
+        }
+        if mut_index >= length { break }
+        let conversion = format.byte(mut_index)
+        mut_index += 1
+        if conversion == 100 || conversion == 105 || conversion == 117 {
+            std.text.push_i64(mut out, value.to_i64())
+        } else if conversion == 120 {
+            hud_messaging_push_base(mut out, value.to_i64().to_u64(), 16u64,
+                false)
+        } else if conversion == 88 {
+            hud_messaging_push_base(mut out, value.to_i64().to_u64(), 16u64,
+                true)
+        } else if conversion == 111 {
+            hud_messaging_push_base(mut out, value.to_i64().to_u64(), 8u64,
+                false)
+        } else if conversion == 99 {
+            std.text.push_i64(mut out, value.to_i64())
+        }
+        mut_start = mut_index
+    }
+    if mut_start < length {
+        out.push(format[mut_start..length].clone())
+    }
+    out
+}
+
+pub fn hud_messaging_item_message_text(
+    item: HudItemMessageInfo, message: HudMessageDefinition,
+    item_strings: [str]) -> HudMessagingItemText {
+    let mut_offset: i32 = if message.message_offset == -1 {
+        if message.quantity > 1 { 1 } else { 0 }
+    } else {
+        message.message_offset.to_i32()
+    }
+    let string_index = item.hud_message_index.to_i32() + mut_offset
+    let item_text = if string_index >= 0 &&
+        string_index.to_u64() < item_strings.len() {
+        item_strings[string_index.to_u64()].clone()
+    } else {
+        ""
+    }
+    let use_formatted = mut_offset != 0
+    if !use_formatted {
+        return HudMessagingItemText { valid: true,
+            use_formatted: false, text: item_text }
+    }
+    let mut_scale = item.hud_message_value_scale.to_i32()
+    if mut_scale < 1 { mut_scale = 1 }
+    let formatted = if hud_messaging_format_takes_d(item_text) {
+        hud_messaging_format_d(item_text, message.quantity.to_i32() / mut_scale)
+    } else {
+        item_text.clone()
+    }
+    HudMessagingItemText { valid: true, use_formatted: true, text: formatted }
+}
+
+// ---------- state messages, flashing, objective and clearing ----------
+
+pub fn hud_messaging_scripted_set_state_message(
+    mut globals: HudMessagingGlobals, message_index: i16,
+    show_hud_help_text: bool, scenario_messages_index: i32,
+    message_count: i32) -> bool {
+    if !show_hud_help_text || scenario_messages_index == HUD_MESSAGING_NONE {
+        return false
+    }
+    if message_index < 0 || message_index.to_i32() >= message_count {
+        return false
+    }
+    globals.help_message = message_index.to_i32()
+    true
+}
+
+pub fn hud_messaging_set_flashing_state(
+    mut globals: HudMessagingGlobals, flash: bool, now: i32) {
+    if flash && !globals.use_flash {
+        globals.flash_start_time = now
+        globals.use_flash = true
+        return
+    }
+    globals.use_flash = flash
+}
+
+pub fn hud_messaging_restart_flashing(mut globals: HudMessagingGlobals,
+                                      now: i32) -> bool {
+    if globals.use_flash {
+        globals.flash_start_time = now
+        true
+    } else {
+        false
+    }
+}
+
+pub fn hud_messaging_set_objective(
+    mut globals: HudMessagingGlobals, message_index: i16,
+    scenario_messages_index: i32, element_count: i16,
+    first_element_type: u8, up_ticks: i16, fade_ticks: i16) -> bool {
+    if scenario_messages_index == HUD_MESSAGING_NONE {
+        return false
+    }
+    if element_count != 1 ||
+        first_element_type != HUD_MESSAGING_MESSAGE_TYPE_TEXT {
+        return false
+    }
+    if message_index < 0 { return false }
+    globals.objective_message = message_index.to_i32()
+    globals.objective_uptime = up_ticks + fade_ticks
+    true
+}
+
+pub fn hud_messaging_objective_active(globals: HudMessagingGlobals) -> bool {
+    globals.objective_message != HUD_MESSAGING_NONE &&
+        globals.objective_uptime != 0
+}
+
+pub fn hud_messaging_get_objective(globals: HudMessagingGlobals) -> i32 {
+    if globals.objective_message != HUD_MESSAGING_NONE {
+        globals.objective_message
+    } else {
+        HUD_MESSAGING_NONE
+    }
+}
+
+pub fn hud_messaging_set_state_message(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    message_index: i16, show_hud_help_text: bool,
+    hud_messages_index: i32, message_count: i32) {
+    if show_hud_help_text { return }
+    if hud_messages_index == HUD_MESSAGING_NONE { return }
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let slot = local_player_index.to_u64()
+    let mut_index = message_index
+    if mut_index != HUD_MESSAGING_NONE.to_i16() {
+        if mut_index >= 0 && mut_index.to_i32() < message_count {
+            globals.message_data[slot].state_message.state_message =
+                mut_index.to_i32()
+            globals.message_data[slot].state_message.is_text_flags = 0
+        } else {
+            mut_index = HUD_MESSAGING_NONE.to_i16()
+        }
+    }
+    globals.message_data[slot].state_message.valid =
+        mut_index != HUD_MESSAGING_NONE.to_i16()
+}
+
+pub fn hud_messaging_set_state_message_icon(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    custom_icon_index: i16, icon: HudIconElement,
+    show_hud_help_text: bool) -> bool {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    if custom_icon_index < 0 ||
+        custom_icon_index.to_i32() >= HUD_STATE_MESSAGE_INFO_COUNT {
+        return false
+    }
+    let slot = local_player_index.to_u64()
+    let info_slot = custom_icon_index.to_u64()
+    let runtime = globals.message_data[slot].state_message
+    if !runtime.valid || show_hud_help_text || runtime.state_message ==
+        HUD_MESSAGING_NONE {
+        return false
+    }
+    globals.message_data[slot].state_message.info[info_slot].icon = icon
+    globals.message_data[slot].state_message.info[info_slot].icon_valid =
+        true
+    let bit = (1u8 << custom_icon_index.to_u8())
+    globals.message_data[slot].state_message.is_text_flags &=
+        (0xffu8 ^ bit)
+    true
+}
+
+pub fn hud_messaging_set_state_message_text(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    custom_icon_index: i16, icon_string_index: i16,
+    uses_scenario_names: bool, show_hud_help_text: bool) -> bool {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    if custom_icon_index < 0 ||
+        custom_icon_index.to_i32() >= HUD_STATE_MESSAGE_INFO_COUNT {
+        return false
+    }
+    let slot = local_player_index.to_u64()
+    let info_slot = custom_icon_index.to_u64()
+    let runtime = globals.message_data[slot].state_message
+    if !runtime.valid || show_hud_help_text || runtime.state_message ==
+        HUD_MESSAGING_NONE {
+        return false
+    }
+    globals.message_data[slot].state_message.info[info_slot].string_index =
+        icon_string_index
+    globals.message_data[slot].state_message.info[info_slot]
+        .uses_scenario_names = uses_scenario_names
+    globals.message_data[slot].state_message.is_text_flags |=
+        (1u8 << custom_icon_index.to_u8())
+    true
+}
+
+pub fn hud_messaging_enable_custom_state_message(
+    mut globals: HudMessagingGlobals, local_player_index: i16,
+    enabled: bool) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let slot = local_player_index.to_u64()
+    let was_valid = globals.message_data[slot].state_message.valid
+    globals.message_data[slot].leave_first_line_blank =
+        globals.message_data[slot].leave_first_line_blank ||
+        (was_valid != enabled)
+    globals.message_data[slot].state_message.valid = enabled
+    globals.message_data[slot].state_message.state_message =
+        HUD_MESSAGING_NONE
+    if enabled {
+        globals.message_data[slot].state_message.message_buffer[0] = 0
+    }
+    globals.message_data[slot].custom_message = enabled
+}
+
+pub fn hud_messaging_set_state_text(mut globals: HudMessagingGlobals,
+                                    local_player_index: i16,
+                                    message: str) {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return
+    }
+    let slot = local_player_index.to_u64()
+    let length = hud_messaging_copy_wtext(
+        mut globals.message_data[slot].state_message.message_buffer,
+        message, MAXIMUM_HUD_STATE_MESSAGE_TEXT_LENGTH - 1)
+    globals.message_data[slot].state_message.message_buffer[length.to_u64()]
+        = 0
+}
+
+pub fn hud_messaging_state_text_equals(
+    globals: HudMessagingGlobals, local_player_index: i16,
+    expected: str) -> bool {
+    if local_player_index < 0 ||
+        local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        return false
+    }
+    hud_messaging_wtext_equal_str(
+        globals.message_data[local_player_index.to_u64()]
+            .state_message.message_buffer, expected)
+}
+
+pub fn hud_messaging_messages_clear(mut globals: HudMessagingGlobals) {
+    let mut_datum: i32 = 0
+    while mut_datum < NUMBER_OF_HUD_MESSAGING_DATUMS {
+        let mut_message: i32 = 0
+        while mut_message < NUMBER_OF_HUD_MESSAGES_PER_DATUM {
+            globals.message_data[mut_datum.to_u64()]
+                .messages[mut_message.to_u64()].valid = false
+            mut_message += 1
+        }
+        mut_datum += 1
+    }
+}
+
+pub fn hud_messaging_port_message_count(scenario_messages_index: i32,
+                                        message_count: i32) -> i16 {
+    if scenario_messages_index == HUD_MESSAGING_NONE {
+        0
+    } else {
+        message_count.to_i16()
+    }
+}
+
+// ---------- broadcast and fonts/colors ----------
+
+pub fn hud_messaging_broadcast_targets(input: HudMessagingBroadcastInput)
+    -> HudMessagingBroadcastResult {
+    let mut_result = HudMessagingBroadcastResult {
+        print_count: 0, local_player_indices: [-1, -1, -1, -1],
+    }
+    if !input.game_engine_running { return mut_result }
+    let mut_index: i32 = 0
+    while mut_index < HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
+        let slot = mut_index.to_u64()
+        if input.local_player_indices[slot] != HUD_MESSAGING_NONE &&
+            input.local_player_teams[slot] == input.victim_team_index {
+            mut_result.local_player_indices[mut_result.print_count.to_u64()] =
+                mut_index.to_i16()
+            mut_result.print_count += 1
+        }
+        mut_index += 1
+    }
+    mut_result
+}
+
+pub fn hud_messaging_broadcast_team_message(
+    mut globals: HudMessagingGlobals, input: HudMessagingBroadcastInput,
+    message: str, now: i32) -> HudMessagingBroadcastResult {
+    let result = hud_messaging_broadcast_targets(input)
+    let mut_index: i32 = 0
+    while mut_index < result.print_count {
+        let local_player_index =
+            result.local_player_indices[mut_index.to_u64()]
+        let _ = hud_messaging_print_message_for_player(mut globals,
+            local_player_index, message, now)
+        mut_index += 1
+    }
+    result
+}
+
+pub fn hud_messaging_font_index(params: HudMessagingParameters,
+                                split_screen: bool) -> i32 {
+    if split_screen && params.multi_player_font != HUD_MESSAGING_NONE {
+        params.multi_player_font
+    } else {
+        params.single_player_font
+    }
+}
+
+pub fn hud_messaging_small_font_index(params: HudMessagingParameters)
+    -> i32 {
+    if params.multi_player_font != HUD_MESSAGING_NONE {
+        params.multi_player_font
+    } else {
+        params.single_player_font
+    }
+}
+
+pub fn hud_messaging_get_text_color(params: HudMessagingParameters)
+    -> HudRealArgbColor {
+    params.state_color
+}
+
+pub fn hud_messaging_digit_advance(screen_width: i8) -> i16 {
+    (screen_width.to_i32() * 2).to_i16()
+}
+
+pub fn hud_messaging_port_digit_advance(screen_width: i8, scale: f32)
+    -> f32 {
+    screen_width.to_f32() * scale
+}
+
+// ---------- icon selection, mapping and layout helpers ----------
+
+pub fn hud_messaging_icon_type(data: i16, stubbs_mode_active: bool,
+                               stubbs_mapped_icon: i16) -> i16 {
+    if stubbs_mode_active { stubbs_mapped_icon } else { data }
+}
+
+pub fn hud_messaging_button_icon_index(icon_type: i16,
+                                       control_to_xbox_buttons: [u8; 12])
+    -> i16 {
+    if icon_type > HUD_ICON_RIGHT_STICK {
+        if icon_type <= HUD_ICON_LOOK {
+            let mapped = hud_message_button_mapping(icon_type)
+            if icon_type <= HUD_ICON_ACCEPT {
+                if mapped >= 0 && mapped.to_u64() < control_to_xbox_buttons.len() {
+                    control_to_xbox_buttons[mapped.to_u64()].to_i16()
+                } else {
+                    HUD_MESSAGING_NONE.to_i16()
+                }
+            } else {
+                mapped
+            }
+        } else {
+            HUD_MESSAGING_NONE.to_i16()
+        }
+    } else {
+        icon_type
+    }
+}
+
+pub fn hud_messaging_remap_stick_icon(icon: i16, flip_sticks: bool) -> i16 {
+    if icon == 16 || icon == HUD_ICON_MOVE {
+        if flip_sticks { HUD_ICON_RIGHT_STICK } else { 16 }
+    } else if icon == HUD_ICON_RIGHT_STICK || icon == HUD_ICON_LOOK {
+        if flip_sticks { 16 } else { HUD_ICON_RIGHT_STICK }
+    } else {
+        icon
+    }
+}
+
+pub fn hud_messaging_icon_frame(icon: HudIconElement, game_time: i32)
+    -> i32 {
+    if icon.frame_rate != 0 {
+        game_time / icon.frame_rate.to_i32()
+    } else {
+        0
+    }
+}
+
+pub fn hud_messaging_round_float(value: f32) -> i16 {
+    (if value >= 0.0 { value + 0.5 } else { value - 0.5 }).to_i16()
+}
+
+pub fn hud_messaging_key_verb(text: str, capacity: i32) -> str {
+    let click_length: i64 = 9
+    let press_length: i64 = 6
+    let length = text.len().to_i64()
+    if length < click_length ||
+        length - click_length + press_length >= capacity.to_i64() ||
+        !text.ends_with("Click in ") {
+        return text.clone()
+    }
+    let out = text[0..(length - click_length).to_u64()].clone()
+    out.push("Press ")
+    out
+}
+
+pub fn hud_messaging_text_lines(text: str) -> (i32, i32) {
+    let mut_first_end = HUD_MESSAGING_NONE
+    let mut_last_start: i32 = 0
+    let mut_index: i32 = 0
+    let length = text.len().to_i32()
+    while mut_index < length {
+        let byte = text.byte(mut_index.to_u64())
+        let mut_next = HUD_MESSAGING_NONE
+        if byte == 124 && mut_index + 1 < length &&
+            text.byte((mut_index + 1).to_u64()) == 110 {
+            mut_next = mut_index + 2
+        } else if byte == 13 || byte == 10 {
+            mut_next = mut_index + 1
+        }
+        if mut_next != HUD_MESSAGING_NONE {
+            if mut_first_end == HUD_MESSAGING_NONE {
+                mut_first_end = mut_index
+            }
+            mut_last_start = mut_next
+        }
+        mut_index += 1
+    }
+    if mut_first_end == HUD_MESSAGING_NONE {
+        mut_first_end = length
+    }
+    (mut_first_end, mut_last_start)
+}
+
+fn hud_messaging_push_wrap_line(mut lines: Vec<HudMessagingWrapLine>,
+                                start: u64, end: u64,
+                                character_width: i16) {
+    if end < start { return }
+    let width = if character_width > 0 {
+        ((end - start) * character_width.to_u64()).to_i16()
+    } else { 0 }
+    lines.push(HudMessagingWrapLine { start: start, end: end,
+        width: width })
+}
+
+fn hud_messaging_wrap_segment(mut lines: Vec<HudMessagingWrapLine>,
+                              text: str, segment_start: u64,
+                              segment_end: u64, max_width: i16,
+                              character_width: i16) {
+    if segment_end <= segment_start { return }
+    let advance = if character_width > 0 { character_width } else { 0 }
+    let full_width = ((segment_end - segment_start) * advance.to_u64())
+        .to_i32()
+    if max_width <= 0 || advance <= 0 || full_width <= max_width.to_i32() {
+        hud_messaging_push_wrap_line(mut lines, segment_start, segment_end,
+            advance)
+        return
+    }
+    let max_chars = (max_width.to_i32() / advance.to_i32()).to_u64()
+    let mut_line_start = segment_start
+    let mut_pos = segment_start
+    let mut_prev_word_end = segment_start
+    let mut_line_has_word = false
+    while mut_pos < segment_end {
+        while mut_pos < segment_end && text.byte(mut_pos) == 32 {
+            mut_pos += 1
+        }
+        if mut_pos >= segment_end { break }
+        let word_start = mut_pos
+        let mut_word_end = mut_pos
+        while mut_word_end < segment_end &&
+            text.byte(mut_word_end) != 32 {
+            mut_word_end += 1
+        }
+        let word_length = mut_word_end - word_start
+        if max_chars > 0 && word_length > max_chars {
+            if mut_line_has_word {
+                hud_messaging_push_wrap_line(mut lines, mut_line_start,
+                    mut_prev_word_end, advance)
+            }
+            let mut_chunk_start = word_start
+            while mut_word_end - mut_chunk_start > max_chars {
+                let chunk_end = mut_chunk_start + max_chars
+                hud_messaging_push_wrap_line(mut lines, mut_chunk_start,
+                    chunk_end, advance)
+                mut_chunk_start = chunk_end
+            }
+            mut_line_start = mut_chunk_start
+            mut_prev_word_end = mut_word_end
+            mut_line_has_word = true
+            mut_pos = mut_word_end
+            continue
+        }
+        let candidate_width = ((mut_word_end - mut_line_start) *
+            advance.to_u64()).to_i32()
+        if mut_line_has_word && candidate_width > max_width.to_i32() {
+            hud_messaging_push_wrap_line(mut lines, mut_line_start,
+                mut_prev_word_end, advance)
+            mut_line_start = word_start
+            mut_prev_word_end = mut_word_end
+            mut_pos = mut_word_end
+            continue
+        }
+        mut_prev_word_end = mut_word_end
+        mut_line_has_word = true
+        mut_pos = mut_word_end
+    }
+    if mut_line_has_word {
+        hud_messaging_push_wrap_line(mut lines, mut_line_start,
+            mut_prev_word_end, advance)
+    }
+}
+
+pub fn hud_messaging_wrap_lines(text: str, max_width: i16,
+                                character_width: i16)
+    -> Vec<HudMessagingWrapLine> {
+    let lines: Vec<HudMessagingWrapLine> = Vec.new<HudMessagingWrapLine>()
+    let length = text.len()
+    let mut_index: u64 = 0
+    let mut_segment_start: u64 = 0
+    while mut_index <= length {
+        let mut_break = mut_index == length
+        if !mut_break && text.byte(mut_index) == 124 &&
+            mut_index + 1 < length && text.byte(mut_index + 1) == 110 {
+            mut_break = true
+        } else if !mut_break &&
+            (text.byte(mut_index) == 13 || text.byte(mut_index) == 10) {
+            mut_break = true
+        }
+        if mut_break {
+            hud_messaging_wrap_segment(mut lines, text,
+                mut_segment_start, mut_index, max_width, character_width)
+            if mut_index < length {
+                if text.byte(mut_index) == 124 && mut_index + 1 < length &&
+                    text.byte(mut_index + 1) == 110 {
+                    mut_index += 2
+                } else {
+                    mut_index += 1
+                }
+            } else {
+                mut_index += 1
+            }
+            mut_segment_start = mut_index
+            continue
+        }
+        mut_index += 1
+    }
+    if length == 0 {
+        lines.push(HudMessagingWrapLine { start: 0, end: 0, width: 0 })
+    }
+    lines
+}
+
+// ---------- state colors, text lookup and message text pieces ----------
+
+pub fn hud_messaging_objective_color(params: HudMessagingParameters,
+                                     uptime: i16, now: i32)
+    -> HudMessagingObjectiveColor {
+    let up_ticks = params.objective_color.custom_up_ticks
+    let fade_ticks = params.objective_color.custom_fade_ticks
+    let start_time = now + uptime.to_i32() - up_ticks.to_i32() -
+        fade_ticks.to_i32()
+    let ticks_since = (up_ticks.to_i32() + fade_ticks.to_i32() -
+        uptime.to_i32()).to_f32()
+    let pixel = hud_draw_get_flash_color(params.objective_color,
+        ticks_since, start_time)
+    let mut_color = hud_draw_pixel32_to_argb(pixel)
+    if fade_ticks > 0 {
+        let mut_scale = uptime.to_f32() / fade_ticks.to_f32()
+        if mut_scale > 1.0 { mut_scale = 1.0 }
+        mut_color.alpha *= mut_scale
+    }
+    HudMessagingObjectiveColor {
+        pixel_color: hud_draw_argb_to_pixel32(mut_color),
+        color: mut_color,
+    }
+}
+
+pub fn hud_messaging_help_color(params: HudMessagingParameters,
+                                use_flash: bool, flash_start_time: i32,
+                                now: i32) -> HudMessagingObjectiveColor {
+    let mut_pixel = params.messaging_color.color
+    if use_flash {
+        mut_pixel = hud_draw_get_flash_color(params.messaging_color,
+            (now - flash_start_time).to_f32(), flash_start_time)
+    } else if (params.messaging_color.flash_flags & 1u16) == 0 {
+        mut_pixel = params.messaging_color.color
+    } else {
+        mut_pixel = params.messaging_color.flash_color
+    }
+    HudMessagingObjectiveColor {
+        pixel_color: mut_pixel,
+        color: hud_draw_pixel32_to_argb(mut_pixel),
+    }
+}
+
+pub fn hud_messaging_state_colors(globals: HudMessagingGlobals,
+                                  params: HudMessagingParameters,
+                                  objective_active: bool,
+                                  help_active: bool, now: i32)
+    -> HudMessagingObjectiveColor {
+    if objective_active {
+        hud_messaging_objective_color(params, globals.objective_uptime, now)
+    } else if help_active {
+        hud_messaging_help_color(params, globals.use_flash,
+            globals.flash_start_time, now)
+    } else {
+        let color = params.state_color
+        HudMessagingObjectiveColor {
+            pixel_color: hud_draw_argb_to_pixel32(color), color: color,
+        }
+    }
+}
+
+pub fn hud_messaging_vehicle_name_index(icon_text_index: i32,
+                                        alternate_icon_text_index: i32,
+                                        alternate_icon_text_count: i32)
+    -> i16 {
+    if icon_text_index == HUD_MESSAGING_NONE ||
+        alternate_icon_text_index == HUD_MESSAGING_NONE {
+        return icon_text_index.to_i16()
+    }
+    if alternate_icon_text_count < 0 ||
+        icon_text_index >= alternate_icon_text_count {
+        HUD_MESSAGING_GENERIC_VEHICLE_STRING_INDEX
+    } else {
+        icon_text_index.to_i16()
+    }
+}
+
+pub fn hud_messaging_state_icon_text(icon_string_index: i16,
+                                     uses_scenario_names: bool,
+                                     alternate_icon_text: [str],
+                                     scenario_object_names: [str]) -> str {
+    if icon_string_index == HUD_MESSAGING_GENERIC_VEHICLE_STRING_INDEX {
+        return "vehicle"
+    }
+    if icon_string_index == HUD_MESSAGING_NONE.to_i16() {
+        return "<unknown>"
+    }
+    let index = icon_string_index.to_i32()
+    if index < 0 { return "<unknown>" }
+    if uses_scenario_names {
+        if index.to_u64() < scenario_object_names.len() {
+            scenario_object_names[index.to_u64()].clone()
+        } else {
+            "".clone()
+        }
+    } else {
+        if index.to_u64() < alternate_icon_text.len() {
+            alternate_icon_text[index.to_u64()].clone()
+        } else {
+            "".clone()
+        }
+    }
+}
+
+// ---------- message text, wrapping and icon layout ----------
+
+pub fn hud_messaging_spacing_reset(mut spacing: HudMessagingSpacingState) {
+    spacing.icon_shift = 0
+    spacing.text_ink_valid = false
+    spacing.after_icon = false
+}
+
+pub fn hud_messaging_text_place_lines(
+    bounds: HudMessagingRect, cursor: HudMessagingRect, text: str,
+    measures: HudMessagingTextMeasures,
+    mut spacing: HudMessagingSpacingState, start: i16, first_end: i32,
+    last_start: i32) -> HudMessagingTextPlaceResult {
+    let _ = cursor
+    let mut_start = start
+    let first_length = if first_end < 128 { first_end } else { 127 }
+    if spacing.after_icon && first_length > 0 &&
+        measures.first_line.ink_valid {
+        let ink_x0 = mut_start.to_f32() + measures.first_line.ink_x0
+        let shift = hud_messaging_round_float(
+            ink_x0 - (spacing.icon_x1 + spacing.icon_gap))
+        if shift != 0 && (mut_start - shift) >= bounds.x0 {
+            mut_start -= shift
+        }
+    }
+    if last_start < text.len().to_i32() &&
+        measures.last_line.ink_valid {
+        let line_bounds_x1 = bounds.x0.to_f32() +
+            measures.last_line.text_x1.to_f32()
+        let ink_x1 = bounds.x0.to_f32() + measures.last_line.ink_x1
+        spacing.icon_shift = hud_messaging_round_float(ink_x1 -
+            line_bounds_x1)
+        spacing.text_ink_valid = true
+        spacing.text_ink_x1 = ink_x1
+    }
+    spacing.after_icon = false
+    let full = measures.full
+    let cursor_y0 = bounds.y0 + full.cursor_y0
+    let cursor_y1 = bounds.y0 + full.cursor_y1
+    let text_bounds = HudMessagingRect {
+        x0: mut_start + full.text_x0, y0: bounds.y0,
+        x1: mut_start + full.text_x1, y1: cursor_y1,
+    }
+    let cursor_bounds = HudMessagingRect {
+        x0: mut_start + full.cursor_x0, y0: cursor_y0,
+        x1: mut_start + full.cursor_x1, y1: cursor_y1,
+    }
+    HudMessagingTextPlaceResult {
+        bounds: bounds, text_bounds: text_bounds,
+        cursor: cursor_bounds, start_x: mut_start,
+        icon_shift: spacing.icon_shift,
+        text_ink_valid: spacing.text_ink_valid,
+        text_ink_x1: spacing.text_ink_x1,
+    }
+}
+
+pub fn hud_messaging_text_place(
+    bounds: HudMessagingRect, cursor: HudMessagingRect, text: str,
+    measures: HudMessagingTextMeasures,
+    mut spacing: HudMessagingSpacingState) -> HudMessagingTextPlaceResult {
+    let lines = hud_messaging_text_lines(text)
+    let first_end = lines.0
+    let last_start = lines.1
+    let mut_start = cursor.x0
+    if last_start != 0 {
+        return hud_messaging_text_place_lines(bounds, cursor, text,
+            measures, mut spacing, mut_start, first_end, last_start)
+    }
+    let full = measures.full
+    let mut_text_x0 = mut_start + full.text_x0
+    let mut_text_x1 = mut_start + full.text_x1
+    let mut_cursor_x0 = mut_start + full.cursor_x0
+    let mut_cursor_x1 = mut_start + full.cursor_x1
+    let mut_ink_x1 = mut_start.to_f32() + full.ink_x1
+    if full.text_x1 > full.text_x0 && full.ink_valid {
+        let mut_ink_x0 = mut_start.to_f32() + full.ink_x0
+        if spacing.after_icon {
+            let shift = hud_messaging_round_float(
+                mut_ink_x0 - (spacing.icon_x1 + spacing.icon_gap))
+            if shift != 0 && (mut_start - shift) >= bounds.x0 {
+                mut_start -= shift
+                mut_text_x0 = mut_start + full.text_x0
+                mut_text_x1 = mut_start + full.text_x1
+                mut_cursor_x0 = mut_start + full.cursor_x0
+                mut_cursor_x1 = mut_start + full.cursor_x1
+                mut_ink_x1 -= shift.to_f32()
+            }
+        }
+        spacing.icon_shift = hud_messaging_round_float(
+            mut_ink_x1 - mut_text_x1.to_f32())
+        spacing.text_ink_valid = true
+        spacing.text_ink_x1 = mut_ink_x1
+    }
+    spacing.after_icon = false
+    let cursor_y0 = bounds.y0 + full.cursor_y0
+    let cursor_y1 = bounds.y0 + full.cursor_y1
+    let text_bounds = HudMessagingRect {
+        x0: mut_text_x0, y0: bounds.y0,
+        x1: mut_text_x1, y1: cursor_y1,
+    }
+    let cursor_bounds = HudMessagingRect {
+        x0: mut_cursor_x0, y0: cursor_y0,
+        x1: mut_cursor_x1, y1: cursor_y1,
+    }
+    HudMessagingTextPlaceResult {
+        bounds: bounds, text_bounds: text_bounds,
+        cursor: cursor_bounds, start_x: mut_start,
+        icon_shift: spacing.icon_shift,
+        text_ink_valid: spacing.text_ink_valid,
+        text_ink_x1: spacing.text_ink_x1,
+    }
+}
+
+pub fn hud_messaging_place_icon(
+    mut cursor: HudMessagingRect,
+    mut spacing: HudMessagingSpacingState, icon: HudIconElement,
+    bitmap: HudIconBitmapInfo, split_screen: bool, game_time: i32)
+    -> HudMessagingIconPlaceResult {
+    if !bitmap.texture_available {
+        return HudMessagingIconPlaceResult {
+            valid: false, point_x: 0, point_y: 0, drawn_width: 0.0,
+            drawn_height: 0.0, frame_index: 0, cursor_x0: cursor.x0,
+        }
+    }
+    let frame_index = hud_messaging_icon_frame(icon, game_time)
+    let scale: f32 = if split_screen { 0.75 } else { 1.0 }
+    let point_x = (icon.offset_x.to_f32() * scale +
+        cursor.x0.to_f32() + spacing.icon_shift.to_f32()).to_i16()
+    let point_y = (cursor.y1.to_f32() -
+        icon.offset_y.to_f32() * scale).to_i16()
+    let clip_width_factor: f32 = if bitmap.has_clip {
+        bitmap.clip_x1 - bitmap.clip_x0
+    } else { 1.0 }
+    let clip_height_factor: f32 = if bitmap.has_clip {
+        bitmap.clip_y1 - bitmap.clip_y0
+    } else { 1.0 }
+    let drawn_width = clip_width_factor * bitmap.width.to_f32() *
+        bitmap.bitmap_scale * scale
+    let drawn_height = clip_height_factor * bitmap.height.to_f32() *
+        bitmap.bitmap_scale * scale
+    let absolute_width = (icon.flags.to_u32() &
+        (1u32 << HUD_ICON_ABSOLUTE_WIDTH_BIT.to_u32())) != 0
+    if absolute_width {
+        cursor.x0 = (icon.width_offset.to_f32() * scale +
+            point_x.to_f32()).to_i16()
+    } else {
+        cursor.x0 = ((clip_width_factor * bitmap.width.to_f32() *
+            bitmap.bitmap_scale + icon.width_offset.to_f32()) * scale +
+            point_x.to_f32()).to_i16()
+    }
+    spacing.after_icon = spacing.text_ink_valid
+    spacing.icon_gap = point_x.to_f32() - spacing.text_ink_x1
+    spacing.icon_x1 = point_x.to_f32() + drawn_width
+    spacing.icon_shift = 0
+    spacing.text_ink_valid = false
+    HudMessagingIconPlaceResult {
+        valid: true, point_x: point_x, point_y: point_y,
+        drawn_width: drawn_width, drawn_height: drawn_height,
+        frame_index: frame_index, cursor_x0: cursor.x0,
+    }
+}
+
+// ---------- timer, time code, round and large count layout ----------
+
+pub fn hud_messaging_set_timer_position(mut timer: HudObjectTimerState,
+                                        x: i16, y: i16, corner: i16) {
+    timer.x = x
+    timer.y = y
+    timer.corner = hud_messaging_clamp_corner(corner)
+}
+
+pub fn hud_messaging_show_timer(mut timer: HudObjectTimerState,
+                                show: bool) {
+    timer.enabled = show
+}
+
+pub fn hud_messaging_timer_set_warning_cutoff(mut timer: HudObjectTimerState,
+                                              minutes: i16, seconds: u16) {
+    timer.flash_cutoff = hud_messaging_set_timer_warning_cutoff(minutes,
+        seconds)
+}
+
+pub fn hud_messaging_port_timer_get(timer: HudObjectTimerState)
+    -> HudObjectTimerState {
+    timer
+}
+
+pub fn hud_messaging_port_timer_set(mut timer: HudObjectTimerState,
+                                    state: HudObjectTimerState) {
+    timer.reference_time = state.reference_time
+    timer.ticks = state.ticks
+    timer.flash_cutoff = state.flash_cutoff
+    timer.x = state.x
+    timer.y = state.y
+    timer.corner = hud_messaging_clamp_corner(state.corner)
+    timer.paused = state.paused
+    timer.enabled = state.enabled
+}
+
+pub fn hud_messaging_time_code_elapsed(state: HudTimeCodeState,
+                                       now: i32) -> i32 {
+    if state.time == HUD_TIME_CODE_NONE { return HUD_TIME_CODE_NONE }
+    let stop_time = if state.stop_time == HUD_TIME_CODE_NONE {
+        now
+    } else {
+        state.stop_time
+    }
+    stop_time - state.time
+}
+
+pub fn hud_messaging_time_code_debug_text(state: HudTimeCodeState,
+                                          now: i32,
+                                          config_debug_time_code: bool)
+    -> (bool, i32) {
+    if state.time == HUD_TIME_CODE_NONE || !config_debug_time_code {
+        (false, 0)
+    } else {
+        (true, hud_messaging_time_code_elapsed(state, now))
+    }
+}
+
+fn hud_messaging_timer_number_command(
+    value: i16, offset_x: i16, offset_y: i16, corner: i16,
+    digits: i8, fractional_digits: i8, number_flags: u8,
+    colors: HudColorDefinition, flash: bool, flash_reference_time: i32,
+    override_scale: f32) -> HudMessagingDrawCommand {
+    let mut_command = hud_messaging_draw_command_new()
+    mut_command.kind = HUD_MESSAGING_DRAW_NUMBER
+    mut_command.value = value
+    mut_command.digits = digits
+    mut_command.fractional_digits = fractional_digits
+    mut_command.number_flags = number_flags
+    mut_command.corner = corner
+    mut_command.offset_x = offset_x
+    mut_command.offset_y = offset_y
+    mut_command.scale = 1.0
+    mut_command.override_scale = override_scale
+    mut_command.colors = colors
+    mut_command.color = colors.color
+    mut_command.flash = flash
+    mut_command.flash_reference_time = flash_reference_time
+    mut_command
+}
+
+pub fn hud_messaging_timer_layout(
+    mut timer: HudObjectTimerState, now: i32, digit_advance_in: i16,
+    color: HudColorDefinition, time_up_color: HudColorDefinition)
+    -> HudMessagingTimerLayout {
+    let commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    if !timer.enabled {
+        return HudMessagingTimerLayout { commands: commands,
+            flash: false, digit_advance: digit_advance_in,
+            timer_ticks: 0 }
+    }
+    let mut_ticks = hud_messaging_timer_ticks(timer, now)
+    let mut_digit_advance = digit_advance_in
+    let mut_offset_x = timer.x
+    let mut_offset_y = timer.y
+    let corner = timer.corner
+    if corner == HUD_CORNER_TOP_RIGHT ||
+        corner == HUD_CORNER_BOTTOM_RIGHT {
+        mut_offset_x += (5 * mut_digit_advance.to_i32()).to_i16()
+        mut_digit_advance = -mut_digit_advance
+    } else if corner == HUD_CORNER_CENTER {
+        mut_offset_x -= (3 * mut_digit_advance.to_i32()).to_i16()
+    }
+    let mut_colors = color
+    let mut_flash = false
+    if mut_ticks > 0 {
+        if mut_ticks <= timer.flash_cutoff {
+            mut_flash = true
+            if timer.ticks > timer.flash_cutoff {
+                timer.ticks = timer.flash_cutoff
+                timer.reference_time = (timer.flash_cutoff.to_i32() -
+                    mut_ticks.to_i32() + now)
+            }
+        }
+    } else {
+        let reference_time = timer.reference_time
+        timer.ticks = HUD_MESSAGING_NONE.to_i16()
+        mut_colors = time_up_color
+        mut_flash = true
+        if reference_time == HUD_MESSAGING_NONE {
+            timer.reference_time = now
+        }
+    }
+    let clamped_ticks = if mut_ticks > 0 { mut_ticks.to_i32() } else { 0 }
+    let total_seconds = clamped_ticks / HUD_TIMER_TICKS_PER_SECOND
+    let basic = hud_messaging_timer_number_command(
+        (total_seconds / 60).to_i16(), mut_offset_x, mut_offset_y, corner,
+        2, 4, 1, mut_colors, mut_flash, timer.reference_time, 2.0)
+    commands.push(basic)
+    let offset_advance = mut_digit_advance.to_f64() * 2.5
+    mut_offset_x = (mut_offset_x.to_f64() + offset_advance)
+        .to_i32().to_i16()
+    commands.push(hud_messaging_timer_number_command(
+        (total_seconds % 60).to_i16(), mut_offset_x, mut_offset_y, corner,
+        2, 4, 1, mut_colors, mut_flash, timer.reference_time, 2.0))
+    mut_offset_x = (mut_offset_x.to_f64() + offset_advance)
+        .to_i32().to_i16()
+    commands.push(hud_messaging_timer_number_command(
+        (100 * (clamped_ticks % HUD_TIMER_TICKS_PER_SECOND) /
+            HUD_TIMER_TICKS_PER_SECOND).to_i16(), mut_offset_x,
+        mut_offset_y, corner, 2, 4, 1, mut_colors, mut_flash,
+        timer.reference_time, 2.0))
+    HudMessagingTimerLayout {
+        commands: commands, flash: mut_flash,
+        digit_advance: mut_digit_advance, timer_ticks: mut_ticks,
+    }
+}
+
+fn hud_messaging_port_number_command(
+    value: i16, x: f32, y: f32, color: u32, flashing: bool,
+    flash_reference_time: i32, scale: f32, two_digits: bool,
+    base_colors: HudColorDefinition) -> HudMessagingDrawCommand {
+    let mut_command = hud_messaging_draw_command_new()
+    mut_command.kind = HUD_MESSAGING_DRAW_NUMBER
+    mut_command.value = value
+    mut_command.digits = if two_digits || value > 9 { 2 } else { 1 }
+    mut_command.number_flags = 1
+    mut_command.corner = HUD_CORNER_CENTER
+    mut_command.offset_x = x.to_i16()
+    mut_command.offset_y = y.to_i16()
+    mut_command.scale = 1.0
+    mut_command.override_scale = scale
+    mut_command.colors = base_colors
+    mut_command.colors.color = color
+    mut_command.color = color
+    mut_command.flash = flashing
+    mut_command.flash_reference_time = flash_reference_time
+    mut_command
+}
+
+fn hud_messaging_port_colon_command(x: f32, y: f32, color: u32,
+                                    scale: f32,
+                                    base_colors: HudColorDefinition)
+    -> HudMessagingDrawCommand {
+    let mut_command = hud_messaging_draw_command_new()
+    mut_command.kind = HUD_MESSAGING_DRAW_COLON
+    mut_command.corner = HUD_CORNER_CENTER
+    mut_command.offset_x = x.to_i16()
+    mut_command.offset_y = y.to_i16()
+    mut_command.scale = scale
+    mut_command.colors = base_colors
+    mut_command.colors.color = color
+    mut_command.color = color
+    mut_command
+}
+
+pub fn hud_messaging_round_layout(
+    ticks: i32, warning_ticks: i32, red_score: i32, red_color: u32,
+    blue_score: i32, blue_color: u32, advance: f32, half_height: f32,
+    color: HudColorDefinition, time_up_color: HudColorDefinition)
+    -> Vec<HudMessagingDrawCommand> {
+    let commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    if advance <= 0.0 { return commands }
+    let y = -half_height + 2.0 * advance
+    let mut_half_width: f32 = 0.0
+    if ticks != HUD_MESSAGING_NONE {
+        let clock = hud_messaging_round_clock(ticks, warning_ticks)
+        let mut_minutes = clock.0
+        let mut_seconds = clock.1
+        let flashing = ticks <= warning_ticks
+        let clock_color = if ticks > 0 { color.color }
+            else { time_up_color.color }
+        let minute_digits: f32 = if mut_minutes > 9 { 2.0 } else { 1.0 }
+        mut_half_width = (minute_digits + 3.0) * advance * 0.5
+        let mut_x = -mut_half_width
+        commands.push(hud_messaging_port_number_command(
+            mut_minutes.to_i16(), mut_x + minute_digits * advance * 0.5, y,
+            clock_color, flashing && ticks > 0, 0, 1.0, false, color))
+        mut_x += minute_digits * advance
+        commands.push(hud_messaging_port_colon_command(mut_x + advance * 0.5,
+            y, clock_color, 1.0, color))
+        mut_x += advance
+        commands.push(hud_messaging_port_number_command(
+            mut_seconds.to_i16(), mut_x + advance, y, clock_color,
+            flashing && ticks > 0, 0, 1.0, true, color))
+    }
+    if red_score != HUD_MESSAGING_NONE {
+        let mut_red = if red_score > 99 { 99 } else { red_score }
+        commands.push(hud_messaging_port_number_command(
+            mut_red.to_i16(), -(mut_half_width + 2.5 * advance), y,
+            red_color, false, 0, 1.0, false, color))
+    }
+    if blue_score != HUD_MESSAGING_NONE {
+        let mut_blue = if blue_score > 99 { 99 } else { blue_score }
+        commands.push(hud_messaging_port_number_command(
+            mut_blue.to_i16(), mut_half_width + 2.5 * advance, y,
+            blue_color, false, 0, 1.0, false, color))
+    }
+    commands
+}
+
+pub fn hud_messaging_large_count_layout(
+    value: i32, advance: f32, half_height: f32,
+    color: HudColorDefinition) -> Vec<HudMessagingDrawCommand> {
+    let commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    if advance <= 0.0 || value < 0 { return commands }
+    let mut_value = if value > 99 { 99 } else { value }
+    commands.push(hud_messaging_port_number_command(
+        mut_value.to_i16(), 0.0, -half_height * 0.4, color.color, true, 0,
+        4.0, false, color))
+    commands
+}
+
+fn hud_messaging_text_command(text: str, bounds: HudMessagingRect,
+                              color: u32, font_index: i32)
+    -> HudMessagingDrawCommand {
+    let mut_command = hud_messaging_draw_command_new()
+    mut_command.kind = HUD_MESSAGING_DRAW_TEXT
+    mut_command.text = text.clone()
+    mut_command.x0 = bounds.x0
+    mut_command.y0 = bounds.y0
+    mut_command.x1 = bounds.x1
+    mut_command.y1 = bounds.y1
+    mut_command.color = color
+    mut_command.font_index = font_index
+    mut_command
+}
+
+fn hud_messaging_icon_command(icon: HudIconElement, frame_index: i32,
+                              point_x: i16, point_y: i16,
+                              drawn_width: f32, drawn_height: f32,
+                              color: u32, bitmap_scale: f32)
+    -> HudMessagingDrawCommand {
+    let mut_command = hud_messaging_draw_command_new()
+    mut_command.kind = HUD_MESSAGING_DRAW_ICON
+    mut_command.icon = icon
+    mut_command.icon_frame = frame_index
+    mut_command.point_x = point_x
+    mut_command.point_y = point_y
+    mut_command.drawn_width = drawn_width.to_i16()
+    mut_command.drawn_height = drawn_height.to_i16()
+    mut_command.x0 = point_x
+    mut_command.y0 = (point_y.to_f32() - drawn_height).to_i16()
+    mut_command.x1 = (point_x.to_f32() + drawn_width).to_i16()
+    mut_command.y1 = point_y
+    mut_command.color = color
+    mut_command.bitmap_scale = bitmap_scale
+    mut_command
+}
+
+fn hud_messaging_emit_text(
+    mut commands: Vec<HudMessagingDrawCommand>, cursor: HudMessagingRect,
+    line_bounds: HudMessagingRect, text: str, color: u32,
+    font_index: i32, glyph_advance: i16, line_height: i16)
+    -> HudMessagingRect {
+    let mut_cursor = cursor
+    if text.len() == 0 { return mut_cursor }
+    let mut_available = line_bounds.x1 - mut_cursor.x0
+    if mut_available <= 0 {
+        mut_available = line_bounds.x1 - line_bounds.x0
+    }
+    let lines = hud_messaging_wrap_lines(text, mut_available,
+        glyph_advance)
+    let advance = if glyph_advance > 0 { glyph_advance } else { 0 }
+    let mut_index: u64 = 0
+    while mut_index < lines.len() {
+        let line = lines[mut_index]
+        let line_text = if line.end > line.start &&
+            line.end <= text.len() {
+            text[line.start..line.end].clone()
+        } else { "" }
+        let width = if line.width > 0 { line.width }
+            else { ((line.end - line.start) * advance.to_u64()).to_i16() }
+        let line_y0 = mut_cursor.y0
+        let line_y1 = line_y0 + line_height
+        let bounds = HudMessagingRect {
+            x0: mut_cursor.x0, y0: line_y0,
+            x1: mut_cursor.x0 + width, y1: line_y1,
+        }
+        commands.push(hud_messaging_text_command(line_text, bounds, color,
+            font_index))
+        mut_cursor.x0 = bounds.x1
+        mut_cursor.x1 = mut_cursor.x0 + 1
+        mut_cursor.y1 = line_y1
+        if mut_index + 1 < lines.len() {
+            mut_cursor.y0 = line_y1
+            mut_cursor.x0 = line_bounds.x0
+            mut_cursor.x1 = mut_cursor.x0 + 1
+        }
+        mut_index += 1
+    }
+    mut_cursor
+}
+
+fn hud_messaging_emit_icon(
+    mut commands: Vec<HudMessagingDrawCommand>,
+    mut cursor: HudMessagingRect, mut spacing: HudMessagingSpacingState,
+    icon: HudIconElement, bitmap: HudIconBitmapInfo, split_screen: bool,
+    game_time: i32, color: u32) -> HudMessagingRect {
+    let placed = hud_messaging_place_icon(mut cursor, mut spacing, icon,
+        bitmap, split_screen, game_time)
+    if placed.valid {
+        let use_icon_color = (icon.flags.to_u32() &
+            (1u32 << HUD_ICON_USE_COLOR_BIT.to_u32())) != 0
+        let draw_color = if use_icon_color { icon.color } else { color }
+        commands.push(hud_messaging_icon_command(icon,
+            placed.frame_index, placed.point_x, placed.point_y,
+            placed.drawn_width, placed.drawn_height, draw_color,
+            bitmap.bitmap_scale))
+    }
+    cursor
+}
+
+fn hud_messaging_host_key_text(host: HudMessagingHostInput,
+                               icon_type: i16) -> (bool, str) {
+    if host.show_keyboard_keys && icon_type >= 0 &&
+        icon_type <= HUD_ICON_LOOK &&
+        icon_type.to_u64() < host.key_texts.len() &&
+        host.key_texts[icon_type.to_u64()].len() > 0 {
+        (true, host.key_texts[icon_type.to_u64()].clone())
+    } else {
+        (false, "")
+    }
+}
+
+pub fn hud_messaging_update(
+    mut globals: HudMessagingGlobals, params: HudMessagingParameters,
+    host: HudMessagingHostInput, metrics: HudMessagingLayoutMetrics)
+    -> HudMessagingUpdateResult {
+    let commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    let mut_result = HudMessagingUpdateResult {
+        commands: commands, line_top: metrics.screen_point_y,
+        line_height: 0, maximum_message_count: 0,
+        objective_active: false, help_active: false, state_active: false,
+        expired_count: 0, bad_custom_icon: false,
+        help_custom_icon: false, missing_custom_icon: false,
+    }
+    if metrics.cinematic_in_progress ||
+        metrics.local_player_index == HUD_MESSAGING_NONE.to_i16() ||
+        metrics.local_player_index < 0 ||
+        metrics.local_player_index.to_i32() >=
+            HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS ||
+        !metrics.draw_messages {
+        return mut_result
+    }
+    let split_screen = metrics.local_player_count > 1
+    let font_index = hud_messaging_font_index(params, split_screen)
+    let first_line_height: i16 = if split_screen {
+        metrics.font_leading_height + metrics.font_ascending_height
+    } else {
+        metrics.font_leading_height + metrics.font_descending_height +
+            metrics.font_ascending_height
+    }
+    let mut_line_height = first_line_height
+    let mut_line_top = if split_screen {
+        metrics.screen_point_y - metrics.split_screen_offset
+    } else {
+        metrics.screen_point_y
+    }
+    let slot = metrics.local_player_index.to_u64()
+    let mut_datum = globals.message_data[slot]
+    let mut_maximum_message_count = 4 - (if split_screen { 1 } else { 0 })
+    let objective_active = globals.objective_message != HUD_MESSAGING_NONE &&
+        globals.objective_uptime != 0
+    let help_active = metrics.show_hud_help_text &&
+        globals.help_message != HUD_MESSAGING_NONE
+    let state_active = mut_datum.state_message.valid &&
+        (mut_datum.state_message.state_message != HUD_MESSAGING_NONE ||
+            mut_datum.state_message.message_buffer[0] != 0)
+    mut_result.objective_active = objective_active
+    mut_result.help_active = help_active
+    mut_result.state_active = state_active
+    mut_result.maximum_message_count = mut_maximum_message_count
+    mut_result.line_height = mut_line_height
+    let mut_commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    if objective_active || help_active || state_active {
+        let state_colors = hud_messaging_state_colors(globals, params,
+            objective_active, help_active, metrics.now)
+        let pixel_color = state_colors.pixel_color
+        let mut_line_bounds = metrics.safe_zone_bounds
+        mut_line_bounds.x0 = metrics.screen_point_x
+        mut_line_bounds.x1 = mut_line_bounds.x1 - metrics.viewport_x0
+        mut_line_bounds.y0 = mut_line_top
+        mut_line_bounds.y1 = mut_line_top + 5 * mut_line_height
+        let mut_cursor = HudMessagingRect {
+            x0: mut_line_bounds.x0, y0: mut_line_top,
+            x1: mut_line_bounds.x0 + 1, y1: mut_line_top + mut_line_height,
+        }
+        let mut_spacing = hud_messaging_spacing_new()
+        if !objective_active && !help_active &&
+            mut_datum.state_message.state_message == HUD_MESSAGING_NONE {
+            if mut_datum.state_message.message_buffer[0] != 0 {
+                let text = hud_messaging_text_to_str(
+                    mut_datum.state_message.message_buffer)
+                mut_cursor = hud_messaging_emit_text(mut mut_commands,
+                    mut_cursor, mut_line_bounds, text, pixel_color,
+                    font_index, metrics.glyph_advance, mut_line_height)
+                mut_line_bounds.y0 = mut_cursor.y0
+            }
+        } else {
+            let mut_message_index: i32 = if objective_active {
+                globals.objective_message
+            } else if help_active {
+                globals.help_message
+            } else {
+                mut_datum.state_message.state_message
+            };
+            let mut_catalog = if objective_active || help_active {
+                host.scenario_catalog
+            } else {
+                host.hud_catalog
+            };
+            if objective_active {
+                let mut_uptime = globals.objective_uptime.to_i32() -
+                    metrics.game_time_elapsed
+                if mut_uptime < 0 { mut_uptime = 0 }
+                globals.objective_uptime = mut_uptime.to_i16()
+            }
+            if mut_message_index >= 0 &&
+                mut_message_index < mut_catalog.state_message_count {
+                let mut_message = mut_catalog.state_messages[
+                    mut_message_index.to_u64()]
+                let mut_text_position = mut_message.text_start_index.to_i32()
+                let mut_element_index: i32 = 0
+                while mut_element_index <
+                    mut_message.element_count.to_i32() {
+                    let index = mut_message.element_start_index.to_i32() +
+                        mut_element_index
+                    if index < 0 || index >= mut_catalog.element_count {
+                        break
+                    }
+                    let element = mut_catalog.elements[index.to_u64()]
+                    if element.element_type ==
+                        HUD_MESSAGING_MESSAGE_TYPE_TEXT {
+                        let mut_text = hud_messaging_wtext_slice_to_str(
+                            mut_catalog.text, mut_text_position,
+                            element.data.to_i32())
+                        mut_text_position += element.data.to_i32()
+                        if mut_element_index + 1 <
+                            mut_message.element_count.to_i32() {
+                            let next_index =
+                                mut_message.element_start_index.to_i32() +
+                                mut_element_index + 1
+                            if next_index < mut_catalog.element_count {
+                                let next =
+                                    mut_catalog.elements[next_index.to_u64()]
+                                if next.element_type ==
+                                    HUD_MESSAGING_MESSAGE_TYPE_ICON {
+                                    let next_type = hud_messaging_icon_type(
+                                        next.data.to_i16(),
+                                        host.stubbs_mode_active,
+                                        host.stubbs_mapped_icon)
+                                    let key = hud_messaging_host_key_text(host,
+                                        next_type)
+                                    if key.0 {
+                                        mut_text = hud_messaging_key_verb(
+                                            mut_text, 128)
+                                    }
+                                }
+                            }
+                        }
+                        mut_cursor = hud_messaging_emit_text(
+                            mut mut_commands, mut_cursor,
+                            mut_line_bounds, mut_text, pixel_color,
+                            font_index, metrics.glyph_advance,
+                            mut_line_height)
+                        mut_line_bounds.y0 = mut_cursor.y0
+                    } else if element.element_type ==
+                        HUD_MESSAGING_MESSAGE_TYPE_ICON {
+                        let mut_icon_type = hud_messaging_icon_type(
+                            element.data.to_i16(), host.stubbs_mode_active,
+                            host.stubbs_mapped_icon)
+                        let key = hud_messaging_host_key_text(host,
+                            mut_icon_type)
+                        if key.0 {
+                            mut_cursor = hud_messaging_emit_text(
+                                mut mut_commands, mut_cursor,
+                                mut_line_bounds, key.1, pixel_color,
+                                font_index, metrics.glyph_advance,
+                                mut_line_height)
+                            mut_line_bounds.y0 = mut_cursor.y0
+                        } else if mut_icon_type > HUD_ICON_LOOK {
+                            if metrics.show_hud_help_text {
+                                mut_result.help_custom_icon = true
+                            } else {
+                                let custom_index = mut_icon_type -
+                                        HUD_ICON_CUSTOM_1
+                                if custom_index < 0 ||
+                                    custom_index.to_i32() >= HUD_STATE_MESSAGE_INFO_COUNT {
+                                    mut_result.bad_custom_icon = true
+                                } else {
+                                    let info = mut_datum.state_message
+                                        .info[custom_index.to_u64()]
+                                    let is_text = (mut_datum.state_message
+                                        .is_text_flags.to_u32() &
+                                        (1u32 << custom_index.to_u32())) != 0
+                                    if is_text {
+                                        let text =
+                                            hud_messaging_state_icon_text(
+                                                info.string_index,
+                                                info.uses_scenario_names,
+                                                host.alternate_icon_text,
+                                                host.scenario_object_names)
+                                        mut_cursor = hud_messaging_emit_text(
+                                            mut mut_commands, mut_cursor,
+                                            mut_line_bounds, text,
+                                            pixel_color, font_index,
+                                            metrics.glyph_advance,
+                                            mut_line_height)
+                                        mut_line_bounds.y0 = mut_cursor.y0
+                                    } else if info.icon_valid {
+                                        mut_cursor = hud_messaging_emit_icon(
+                                            mut mut_commands, mut mut_cursor,
+                                            mut mut_spacing, info.icon,
+                                            host.custom_icon_bitmap,
+                                            split_screen, metrics.now,
+                                            pixel_color)
+                                    } else {
+                                        mut_result.missing_custom_icon = true
+                                    }
+                                }
+                            }
+                        } else {
+                            let mut_icon_index =
+                                hud_messaging_button_icon_index(
+                                    mut_icon_type,
+                                    host.control_to_xbox_buttons)
+                            if mut_icon_index >= 0 &&
+                                mut_icon_index.to_u64() <
+                                    host.button_icons.len() {
+                                mut_icon_index = hud_messaging_remap_stick_icon(
+                                    mut_icon_index, host.flip_sticks)
+                            }
+                            if mut_icon_index >= 0 &&
+                                mut_icon_index.to_u64() <
+                                    host.button_icons.len() {
+                                let icon = host.button_icons[
+                                    mut_icon_index.to_u64()]
+                                let use_text = (icon.flags.to_u32() &
+                                    (1u32 <<
+                                        HUD_MESSAGING_BUTTON_ICON_USE_TEXT
+                                            .to_u32())) != 0
+                                if use_text {
+                                    let text_index =
+                                        icon.text_index.to_i32()
+                                    let icon_text = if text_index >= 0 &&
+                                        text_index.to_u64() <
+                                            host.alternate_icon_text.len() {
+                                        host.alternate_icon_text[
+                                            text_index.to_u64()].clone()
+                                    } else { "" }
+                                    mut_cursor = hud_messaging_emit_text(
+                                        mut mut_commands, mut_cursor,
+                                        mut_line_bounds, icon_text,
+                                        pixel_color, font_index,
+                                        metrics.glyph_advance,
+                                        mut_line_height)
+                                    mut_line_bounds.y0 = mut_cursor.y0
+                                } else {
+                                    let bitmap = if
+                                        mut_icon_index.to_u64() <
+                                            host.button_icon_bitmaps.len() {
+                                        host.button_icon_bitmaps[
+                                            mut_icon_index.to_u64()]
+                                    } else {
+                                        hud_icon_bitmap_info_new()
+                                    }
+                                    mut_spacing.button_index =
+                                        mut_icon_index
+                                    mut_cursor = hud_messaging_emit_icon(
+                                        mut mut_commands, mut mut_cursor,
+                                        mut mut_spacing, icon, bitmap,
+                                        split_screen, metrics.now,
+                                        pixel_color)
+                                    mut_spacing.button_index =
+                                        HUD_MESSAGING_NONE.to_i16()
+                                }
+                            } else {
+                                mut_cursor = hud_messaging_emit_text(
+                                    mut mut_commands, mut_cursor,
+                                    mut_line_bounds, "<no button icon>",
+                                    pixel_color, font_index,
+                                    metrics.glyph_advance, mut_line_height)
+                                mut_line_bounds.y0 = mut_cursor.y0
+                            }
+                        }
+                    }
+                    mut_element_index += 1
+                }
+            }
+        }
+        mut_line_height = first_line_height
+        mut_line_top = mut_cursor.y1
+    }
+    if !objective_active && !help_active &&
+        (mut_datum.state_message.valid ||
+            mut_datum.leave_first_line_blank) {
+        if split_screen {
+            mut_line_top = (metrics.screen_point_y -
+                metrics.split_screen_offset) +
+                (params.spacing * first_line_height.to_f32()).to_i16()
+        } else {
+            mut_line_top = metrics.screen_point_y +
+                (params.spacing * first_line_height.to_f32()).to_i16()
+        }
+        mut_maximum_message_count -= 1
+    }
+    hud_messaging_sort_messages(mut mut_datum)
+    let mut_message_index: i32 = 0
+    while mut_message_index < mut_maximum_message_count {
+        let message_slot = mut_message_index.to_u64()
+        let mut_message = mut_datum.messages[message_slot]
+        if !mut_message.valid { break }
+        let elapsed = metrics.now - mut_message.time
+        let text_color = hud_messaging_message_text_color(params, elapsed)
+        let pixel_color = hud_draw_argb_to_pixel32(text_color)
+        let message_top = mut_line_top
+        let message_bounds = HudMessagingRect {
+            x0: metrics.screen_point_x, y0: message_top,
+            x1: metrics.safe_zone_bounds.x1 - metrics.viewport_x0,
+            y1: message_top + mut_line_height,
+        }
+        mut_line_top = message_top +
+            (params.spacing * mut_line_height.to_f32()).to_i16()
+        let mut_message_cursor = HudMessagingRect {
+            x0: message_bounds.x0, y0: message_bounds.y0,
+            x1: message_bounds.x0 + 1, y1: message_bounds.y1,
+        }
+        if mut_message.item_definition_index != HUD_MESSAGING_NONE {
+            let item_index = mut_message.item_definition_index
+            if item_index < 0 ||
+                item_index.to_u64() >= host.item_infos.len() {
+                mut_message_index += 1
+                continue
+            }
+            let item_info = host.item_infos[item_index.to_u64()]
+            let item_text = hud_messaging_item_message_text(item_info,
+                mut_message, host.item_message_strings)
+            let _ = hud_messaging_emit_text(mut mut_commands,
+                mut_message_cursor, message_bounds, item_text.text,
+                pixel_color, font_index, metrics.glyph_advance,
+                mut_line_height)
+        } else {
+            let message_text = hud_messaging_text_to_str(mut_message.text)
+            let _ = hud_messaging_emit_text(mut mut_commands,
+                mut_message_cursor, message_bounds, message_text,
+                pixel_color, font_index, metrics.glyph_advance,
+                mut_line_height)
+        }
+        mut_message.valid = !hud_messaging_message_expired(
+            mut_message.time, metrics.now, params.up_time,
+            params.fade_time)
+        if !mut_message.valid {
+            mut_message.time = HUD_MESSAGING_NONE
+            mut_result.expired_count += 1
+        }
+        mut_datum.messages[message_slot] = mut_message
+        mut_message_index += 1
+    }
+    globals.message_data[slot] = mut_datum
+    mut_result.commands = mut_commands
+    mut_result.line_top = mut_line_top
+    mut_result.line_height = first_line_height
+    mut_result.maximum_message_count = mut_maximum_message_count
+    mut_result
+}
+
+pub fn hud_messaging_time_code_command(
+    state: HudTimeCodeState, now: i32, config_debug_time_code: bool,
+    font_index: i32) -> Vec<HudMessagingDrawCommand> {
+    let commands: Vec<HudMessagingDrawCommand> =
+        Vec.new<HudMessagingDrawCommand>()
+    let visible = hud_messaging_time_code_debug_text(state, now,
+        config_debug_time_code)
+    if visible.0 {
+        let mut_command = hud_messaging_draw_command_new()
+        mut_command.kind = HUD_MESSAGING_DRAW_DEBUG_TEXT
+        mut_command.text = std.text.show(visible.1)
+        mut_command.color = 0xffffffff
+        mut_command.font_index = font_index
+        commands.push(mut_command)
+    }
+    commands
+}
+
 test "hud messaging message slots reuse accumulation and priority" {
     let datum = hud_messaging_datum_new()
     assert hud_messaging_find_free_slot(datum, -1, 0) == 0
@@ -379,4 +2788,698 @@ test "hud messaging timers time code and mappings" {
     assert hud_message_button_mapping(HUD_ICON_ACTION) == 2
     assert hud_message_button_mapping(HUD_ICON_CUSTOM_1) == 32
     assert hud_message_button_mapping(0) == 0
+}
+
+test "hud messaging globals scripted state flashing and objective" {
+    let globals = hud_messaging_globals_new()
+    assert globals.help_message == -1 && globals.objective_message == -1 &&
+        globals.flash_start_time == 0 && !globals.use_flash
+    assert !hud_messaging_objective_active(globals)
+    let fresh = hud_messaging_initialize()
+    assert fresh.magic_number == 0 && !fresh.timer.enabled
+    hud_messaging_globals_update(mut globals)
+    globals.magic_number = 77
+    hud_messaging_globals_update(mut globals)
+    assert globals.magic_number == 0
+    assert hud_messaging_scripted_set_state_message(mut globals, 2, true, 5, 4)
+    assert globals.help_message == 2
+    assert !hud_messaging_scripted_set_state_message(mut globals, 2, false, 5, 4)
+    assert !hud_messaging_scripted_set_state_message(mut globals, 9, true, 5, 4)
+    assert !hud_messaging_scripted_set_state_message(mut globals, 0, true, -1, 4)
+    hud_messaging_set_flashing_state(mut globals, true, 100)
+    assert globals.use_flash && globals.flash_start_time == 100
+    hud_messaging_set_flashing_state(mut globals, true, 200)
+    assert globals.use_flash && globals.flash_start_time == 100
+    assert hud_messaging_restart_flashing(mut globals, 300)
+    assert globals.flash_start_time == 300
+    hud_messaging_set_flashing_state(mut globals, false, 400)
+    assert !globals.use_flash
+    assert !hud_messaging_restart_flashing(mut globals, 500)
+    assert hud_messaging_set_objective(mut globals, 3, 7, 1,
+        HUD_MESSAGING_MESSAGE_TYPE_TEXT, 60, 30)
+    assert globals.objective_message == 3 && globals.objective_uptime == 90
+    assert hud_messaging_objective_active(globals)
+    assert hud_messaging_get_objective(globals) == 3
+    assert !hud_messaging_set_objective(mut globals, 4, 7, 2,
+        HUD_MESSAGING_MESSAGE_TYPE_TEXT, 60, 30)
+    assert globals.objective_message == 3 && globals.objective_uptime == 90
+    assert !hud_messaging_set_objective(mut globals, 4, 7, 1,
+        HUD_MESSAGING_MESSAGE_TYPE_ICON, 60, 30)
+    hud_messaging_set_state_message(mut globals, 0, 2, false, 10, 4)
+    assert globals.message_data[0].state_message.valid &&
+        globals.message_data[0].state_message.state_message == 2
+    hud_messaging_set_state_message(mut globals, 1, 1, true, 10, 4)
+    assert !globals.message_data[1].state_message.valid
+    hud_messaging_set_state_message(mut globals, 0, 9, false, 10, 4)
+    assert !globals.message_data[0].state_message.valid
+    hud_messaging_set_state_message(mut globals, 0, 2, false, 10, 4)
+    assert hud_messaging_set_state_message_text(mut globals, 0, 1, 5, true,
+        false)
+    assert globals.message_data[0].state_message.info[1].string_index == 5
+    assert globals.message_data[0].state_message.info[1]
+        .uses_scenario_names
+    assert globals.message_data[0].state_message.is_text_flags == 2
+    let icon = HudIconElement {
+        sequence_index: 4, width_offset: 2, offset_x: 1, offset_y: 3,
+        color: 0xff010203, frame_rate: 2, flags: 0, text_index: 0,
+    }
+    assert hud_messaging_set_state_message_icon(mut globals, 0, 1, icon,
+        false)
+    assert globals.message_data[0].state_message.is_text_flags == 0
+    assert globals.message_data[0].state_message.info[1].icon_valid &&
+        globals.message_data[0].state_message.info[1].icon.sequence_index == 4
+    assert !hud_messaging_set_state_message_icon(mut globals, 0, 9, icon,
+        false)
+    hud_messaging_enable_custom_state_message(mut globals, 0, false)
+    assert !globals.message_data[0].state_message.valid
+    assert globals.message_data[0].leave_first_line_blank
+    assert !globals.message_data[0].custom_message
+    assert globals.message_data[0].state_message.state_message == -1
+    hud_messaging_enable_custom_state_message(mut globals, 0, true)
+    assert globals.message_data[0].state_message.valid
+    assert globals.message_data[0].state_message.state_message == -1
+    assert globals.message_data[0].custom_message
+    assert globals.message_data[0].state_message.message_buffer[0] == 0
+    hud_messaging_set_state_text(mut globals, 0, "Custom objective")
+    assert hud_messaging_state_text_equals(globals, 0, "Custom objective")
+    assert !hud_messaging_state_text_equals(globals, 0, "Other")
+    hud_messaging_messages_clear(mut globals)
+    assert !globals.message_data[0].messages[0].valid
+    assert hud_messaging_port_message_count(7, 5) == 5
+    assert hud_messaging_port_message_count(-1, 5) == 0
+    hud_messaging_initialize_for_new_map(mut globals)
+    assert globals.magic_number == 0 && globals.objective_message == -1 &&
+        globals.help_message == -1 && !globals.message_data[0]
+        .state_message.valid
+    hud_messaging_dispose_from_old_map(mut globals)
+    hud_messaging_dispose(mut globals)
+}
+
+test "hud messaging pickups formatting sorting fade and broadcast" {
+    let globals = hud_messaging_globals_new()
+    let printed = hud_messaging_print_message_for_player(mut globals, 0,
+        "Hello|nWorld", 100)
+    assert printed.slot == 0 && printed.magic_number == 0 &&
+        globals.magic_number == 1
+    assert hud_messaging_text_to_str(
+        globals.message_data[0].messages[0].text) == "Hello|nWorld"
+    let none = hud_messaging_print_message_for_player(mut globals, -1, "x",
+        100)
+    assert none.slot == -1 && globals.magic_number == 1
+    let grenade = hud_messaging_add_pickup_grenade(mut globals, 0, 7, 110)
+    let grenade_message = globals.message_data[0].messages[
+        grenade.slot.to_u64()]
+    assert grenade_message.item_definition_index == 7 &&
+        grenade_message.quantity == 1 &&
+        grenade_message.message_offset == -1
+    let ammo = hud_messaging_add_pickup_ammunition(mut globals, 0, 7, 30, 120)
+    let ammo_again = hud_messaging_add_pickup_ammunition(mut globals, 0, 7, 5,
+        130)
+    assert ammo.slot == ammo_again.slot
+    let ammo_message = globals.message_data[0].messages[ammo.slot.to_u64()]
+    assert ammo_message.item_definition_index == 7 &&
+        ammo_message.quantity == 35 && ammo_message.message_offset == 1
+    let weapon = hud_messaging_add_pickup_weapon(mut globals, 0, 8, 140)
+    let weapon_message = globals.message_data[0].messages[
+        weapon.slot.to_u64()]
+    assert weapon_message.quantity == 0 && weapon_message.message_offset == 0
+    let powerup = hud_messaging_add_pickup_powerup(mut globals, 0, 9, 150)
+    assert globals.message_data[0].messages[powerup.slot.to_u64()]
+        .item_definition_index == 9
+    let datum = hud_messaging_datum_new()
+    let _ = hud_messaging_print_message_text(mut datum, 100, 1, "a")
+    let _ = hud_messaging_print_message_text(mut datum, 300, 2, "b")
+    let _ = hud_messaging_print_message_text(mut datum, 200, 3, "c")
+    let _ = hud_messaging_print_message_text(mut datum, 50, 4, "d")
+    hud_messaging_sort_messages(mut datum)
+    assert datum.messages[0].time == 300 && datum.messages[1].time == 200
+    assert datum.messages[2].time == 100 && datum.messages[3].time == 50
+    assert hud_messaging_text_to_str(datum.messages[0].text) == "b"
+    assert hud_messaging_message_fade_alpha(1.0, 1.0, 30) == 1.0
+    let alpha = hud_messaging_message_fade_alpha(1.0, 1.0, 45)
+    assert alpha > 0.25 && alpha < 0.28
+    assert !hud_messaging_message_expired(0, 59, 1.0, 1.0)
+    assert hud_messaging_message_expired(0, 60, 1.0, 1.0)
+    let expired = hud_message_definition_new()
+    expired.time = 0
+    expired.valid = true
+    assert hud_messaging_expire_message(mut expired, 60, 1.0, 1.0)
+    assert !expired.valid && expired.time == -1
+    let faded = hud_messaging_message_text_color(
+        HudMessagingParameters {
+            up_time: 1.0, fade_time: 1.0,
+            text_color: HudRealArgbColor { alpha: 1.0, red: 1.0,
+                green: 0.5, blue: 0.25 },
+            ..hud_messaging_parameters_new() }, 45)
+    assert faded.alpha > 0.25 && faded.alpha < 0.28 && faded.red == 1.0
+    assert hud_messaging_format_takes_d("%d rounds")
+    assert hud_messaging_format_takes_d("50%% %d")
+    assert !hud_messaging_format_takes_d("%s")
+    assert !hud_messaging_format_takes_d("%f")
+    assert !hud_messaging_format_takes_d("%9999d")
+    assert hud_messaging_format_d("You have %d rounds", 12) ==
+        "You have 12 rounds"
+    assert hud_messaging_format_d("100%% %d", 7) == "100% 7"
+    assert hud_messaging_format_d("%x", 255) == "ff"
+    let strings: Vec<str> = Vec.new<str>()
+    let mut_index: i32 = 0
+    while mut_index < 10 {
+        strings.push("")
+        mut_index += 1
+    }
+    strings.push("Picked up")
+    strings.push("%d rockets")
+    let item = HudItemMessageInfo { hud_message_index: 10,
+        hud_message_value_scale: 0 }
+    let quantity_message = HudMessageDefinition {
+        time: 0, valid: true, magic_number: 0,
+        item_definition_index: 3, quantity: 5, message_offset: -1,
+        ..hud_message_definition_new()
+    }
+    let rock = hud_messaging_item_message_text(item, quantity_message,
+        strings)
+    assert rock.valid && rock.use_formatted && rock.text == "5 rockets"
+    let one = hud_messaging_item_message_text(item, HudMessageDefinition {
+        quantity: 1, message_offset: -1, ..quantity_message }, strings)
+    assert !one.use_formatted && one.text == "Picked up"
+    let weapon_item = hud_messaging_item_message_text(item,
+        HudMessageDefinition { quantity: 0, message_offset: 0,
+            ..quantity_message }, strings)
+    assert !weapon_item.use_formatted && weapon_item.text == "Picked up"
+    let ammo_text = hud_messaging_item_message_text(item,
+        HudMessageDefinition { quantity: 3, message_offset: 1,
+            ..quantity_message }, strings)
+    assert ammo_text.use_formatted && ammo_text.text == "3 rockets"
+    let scaled = hud_messaging_item_message_text(
+        HudItemMessageInfo { hud_message_index: 10,
+            hud_message_value_scale: 2 }, quantity_message, strings)
+    assert scaled.text == "2 rockets"
+    assert hud_messaging_vehicle_name_index(3, 5, 10) == 3
+    assert hud_messaging_vehicle_name_index(30, 5, 10) == -2
+    assert hud_messaging_vehicle_name_index(-1, 5, 10) == -1
+    assert hud_messaging_vehicle_name_index(3, -1, 0) == 3
+    let alternate: [str; 1] = ["Ghost"]
+    let scenario: [str; 1] = ["Wraith"]
+    assert hud_messaging_state_icon_text(0, false, alternate, scenario) ==
+        "Ghost"
+    assert hud_messaging_state_icon_text(0, true, alternate, scenario) ==
+        "Wraith"
+    assert hud_messaging_state_icon_text(-2, false, alternate, scenario) ==
+        "vehicle"
+    assert hud_messaging_state_icon_text(-1, false, alternate, scenario) ==
+        "<unknown>"
+    let broadcast_globals = hud_messaging_globals_new()
+    let input = HudMessagingBroadcastInput {
+        game_engine_running: true, victim_team_index: 1,
+        local_player_indices: [10, 11, -1, 13],
+        local_player_teams: [1, 2, 1, 1],
+    }
+    let targets = hud_messaging_broadcast_targets(input)
+    assert targets.print_count == 2 &&
+        targets.local_player_indices[0] == 0 &&
+        targets.local_player_indices[1] == 3
+    let sent = hud_messaging_broadcast_team_message(mut broadcast_globals,
+        input, "Team message", 500)
+    assert sent.print_count == 2
+    assert broadcast_globals.message_data[0].messages[0].valid
+    assert broadcast_globals.message_data[3].messages[0].valid
+    assert !broadcast_globals.message_data[1].messages[0].valid
+    assert hud_messaging_text_to_str(
+        broadcast_globals.message_data[0].messages[0].text) ==
+        "Team message"
+    let off = hud_messaging_broadcast_targets(HudMessagingBroadcastInput {
+        game_engine_running: false, ..input,
+    })
+    assert off.print_count == 0
+}
+
+test "hud messaging timers time code round large count and text layout" {
+    let timer = hud_object_timer_new()
+    hud_messaging_set_timer_position(mut timer, 12, -5, 9)
+    assert timer.x == 12 && timer.y == -5 && timer.corner == 4
+    hud_messaging_show_timer(mut timer, true)
+    assert timer.enabled
+    hud_messaging_timer_set_warning_cutoff(mut timer, 0, 5)
+    assert timer.flash_cutoff == 150
+    let copied = hud_messaging_port_timer_get(timer)
+    assert copied.x == 12 && copied.corner == 4
+    let target = hud_object_timer_new()
+    hud_messaging_port_timer_set(mut target, HudObjectTimerState {
+        reference_time: 5, ticks: 6, flash_cutoff: 7, x: 8, y: 9,
+        corner: 99, paused: true, enabled: true,
+    })
+    assert target.corner == 4 && target.paused && target.ticks == 6
+    let code = hud_time_code_new()
+    assert hud_messaging_time_code_elapsed(code, 100) == -1
+    hud_messaging_time_code_show(mut code, true, 500)
+    assert hud_messaging_time_code_elapsed(code, 600) == 0
+    assert hud_messaging_time_code_debug_text(code, 600, true) ==
+        (true, 0)
+    assert hud_messaging_time_code_debug_text(code, 600, false) ==
+        (false, 0)
+    hud_messaging_time_code_start(mut code, false, 600)
+    assert hud_messaging_time_code_elapsed(code, 700) == 100
+    hud_messaging_time_code_start(mut code, true, 700)
+    assert hud_messaging_time_code_elapsed(code, 900) == 300
+    assert hud_messaging_digit_advance(6) == 12
+    assert hud_messaging_port_digit_advance(6, 2.0) == 12.0
+    let timer_color = hud_color_definition_new()
+    timer_color.color = 0xff112233
+    let time_up_color = hud_color_definition_new()
+    time_up_color.color = 0xffaabbcc
+    let layout_timer = hud_object_timer_new()
+    hud_messaging_set_timer_time(1, 0, 1000, mut layout_timer)
+    hud_messaging_set_timer_position(mut layout_timer, 10, 20, 0)
+    let timer_layout = hud_messaging_timer_layout(mut layout_timer, 1000, 12,
+        timer_color, time_up_color)
+    assert !timer_layout.flash && timer_layout.timer_ticks == 1800
+    assert timer_layout.commands.len() == 3
+    assert timer_layout.commands[0].kind == HUD_MESSAGING_DRAW_NUMBER
+    assert timer_layout.commands[0].value == 1 &&
+        timer_layout.commands[0].offset_x == 10 &&
+        timer_layout.commands[0].offset_y == 20
+    assert timer_layout.commands[1].value == 0 &&
+        timer_layout.commands[1].offset_x == 40
+    assert timer_layout.commands[2].value == 0 &&
+        timer_layout.commands[2].offset_x == 70
+    assert timer_layout.commands[0].digits == 2 &&
+        timer_layout.commands[0].fractional_digits == 4 &&
+        timer_layout.commands[0].number_flags == 1 &&
+        timer_layout.commands[0].override_scale == 2.0 &&
+        timer_layout.commands[0].colors.color == 0xff112233
+    let warn_timer = hud_object_timer_new()
+    hud_messaging_set_timer_time(0, 2, 1000, mut warn_timer)
+    warn_timer.flash_cutoff = 15
+    let warned = hud_messaging_timer_layout(mut warn_timer, 1045, 12, timer_color,
+        time_up_color)
+    assert warned.flash && warn_timer.ticks == 15 &&
+        warn_timer.reference_time == 1045
+    let time_up = hud_object_timer_new()
+    time_up.enabled = true
+    time_up.ticks = 0
+    time_up.reference_time = 100
+    let up_layout = hud_messaging_timer_layout(mut time_up, 200, 12, timer_color,
+        time_up_color)
+    assert up_layout.flash && time_up.ticks == -1 &&
+        up_layout.commands[0].colors.color == 0xffaabbcc
+    let disabled_timer = hud_object_timer_new()
+    let disabled = hud_messaging_timer_layout(mut disabled_timer, 0, 12,
+        timer_color, time_up_color)
+    assert disabled.commands.len() == 0 && disabled.timer_ticks == 0
+    let right_timer = hud_object_timer_new()
+    hud_messaging_set_timer_time(1, 0, 1000, mut right_timer)
+    hud_messaging_set_timer_position(mut right_timer, 10, 20, 1)
+    let right = hud_messaging_timer_layout(mut right_timer, 1000, 12,
+        timer_color, time_up_color)
+    assert right.digit_advance == -12 && right.commands[0].offset_x == 70 &&
+        right.commands[1].offset_x == 40 && right.commands[2].offset_x == 10
+    let center_timer = hud_object_timer_new()
+    hud_messaging_set_timer_time(1, 0, 1000, mut center_timer)
+    hud_messaging_set_timer_position(mut center_timer, 100, 20, 4)
+    let center = hud_messaging_timer_layout(mut center_timer, 1000, 12,
+        timer_color, time_up_color)
+    assert center.commands[0].offset_x == 64 &&
+        center.commands[1].offset_x == 94 &&
+        center.commands[2].offset_x == 124
+    let round = hud_messaging_round_layout(30 * 61 + 1, 300, 5, 0xffff0000,
+        99, 0xff0000ff, 10.0, 240.0, timer_color, time_up_color)
+    assert round.len() == 5
+    assert round[0].kind == HUD_MESSAGING_DRAW_NUMBER && round[0].value == 1
+    assert round[0].offset_x == -15 && round[0].offset_y == -220 &&
+        !round[0].flash
+    assert round[1].kind == HUD_MESSAGING_DRAW_COLON &&
+        round[1].offset_x == -5
+    assert round[2].kind == HUD_MESSAGING_DRAW_NUMBER &&
+        round[2].value == 2 && round[2].digits == 2 &&
+        round[2].offset_x == 10
+    assert round[3].value == 5 && round[3].color == 0xffff0000
+    assert round[4].value == 99 && round[4].color == 0xff0000ff
+    let flashing_round = hud_messaging_round_layout(300, 300, -1, 0,
+        -1, 0, 10.0, 240.0, timer_color, time_up_color)
+    assert flashing_round.len() == 3 && flashing_round[0].flash
+    let empty_round = hud_messaging_round_layout(-1, 300, -1, 0, -1, 0,
+        10.0, 240.0, timer_color, time_up_color)
+    assert empty_round.len() == 0
+    let bad_round = hud_messaging_round_layout(30, 300, -1, 0, -1, 0,
+        0.0, 240.0, timer_color, time_up_color)
+    assert bad_round.len() == 0
+    let large = hud_messaging_large_count_layout(42, 10.0, 240.0,
+        timer_color)
+    assert large.len() == 1 && large[0].value == 42 &&
+        large[0].digits == 2 && large[0].offset_x == 0 &&
+        large[0].offset_y == -96 && large[0].override_scale == 4.0 &&
+        large[0].flash
+    assert hud_messaging_large_count_layout(-1, 10.0, 240.0,
+        timer_color).len() == 0
+    let debug = hud_messaging_time_code_command(code, 900, true, 3)
+    assert debug.len() == 1 && debug[0].kind ==
+        HUD_MESSAGING_DRAW_DEBUG_TEXT && debug[0].text == "300"
+    assert hud_messaging_time_code_command(code, 900, false, 3).len() == 0
+}
+
+test "hud messaging text lines wrapping key verb icon and placement" {
+    assert hud_messaging_key_verb("Click in ", 128) == "Press "
+    assert hud_messaging_key_verb("Click in ", 5) == "Click in "
+    assert hud_messaging_key_verb("Hold ", 128) == "Hold "
+    let lines = hud_messaging_text_lines("one|ntwo\rthree")
+    assert lines.0 == 3 && lines.1 == 9
+    let single = hud_messaging_text_lines("plain")
+    assert single.0 == 5 && single.1 == 0
+    let wrapped = hud_messaging_wrap_lines("one two three", 7, 1)
+    assert wrapped.len() == 2
+    assert wrapped[0].start == 0 && wrapped[0].end == 7 &&
+        wrapped[0].width == 7
+    assert wrapped[1].start == 8 && wrapped[1].end == 13 &&
+        wrapped[1].width == 5
+    let broken = hud_messaging_wrap_lines("one|ntwo", 100, 1)
+    assert broken.len() == 2 && broken[0].start == 0 &&
+        broken[0].end == 3 && broken[1].start == 5 &&
+        broken[1].end == 8
+    let hard = hud_messaging_wrap_lines("abcdefgh", 4, 1)
+    assert hard.len() == 2 && hard[0].end == 4 && hard[1].start == 4 &&
+        hard[1].end == 8
+    let bounds = HudMessagingRect { x0: 10, y0: 20, x1: 500, y1: 200 }
+    let cursor = HudMessagingRect { x0: 10, y0: 20, x1: 11, y1: 40 }
+    let measures = HudMessagingTextMeasures {
+        full: HudMessagingTextMeasure {
+            text_x0: 2, text_x1: 30, cursor_x0: 32, cursor_x1: 33,
+            cursor_y0: 0, cursor_y1: 12, ink_valid: true, ink_x0: 4.0,
+            ink_x1: 34.0,
+        },
+        first_line: hud_messaging_text_measure_new(),
+        last_line: hud_messaging_text_measure_new(),
+    }
+    let spacing = hud_messaging_spacing_new()
+    let placed = hud_messaging_text_place(bounds, cursor, "text", measures,
+        mut spacing)
+    assert placed.start_x == 10 && placed.text_bounds.x0 == 12 &&
+        placed.text_bounds.x1 == 40 && placed.text_bounds.y1 == 32
+    assert placed.cursor.x0 == 42 && placed.icon_shift == 4 &&
+        placed.text_ink_valid && placed.text_ink_x1 == 44.0
+    assert !spacing.after_icon && spacing.text_ink_valid
+    let after = hud_messaging_spacing_new()
+    after.after_icon = true
+    after.icon_x1 = 34.0
+    after.icon_gap = 2.0
+    let shifted = hud_messaging_text_place(bounds, cursor, "text", measures,
+        mut after)
+    assert shifted.start_x == 32 && shifted.text_bounds.x0 == 34 &&
+        shifted.text_bounds.x1 == 62 && shifted.icon_shift == 4
+    let multiline = HudMessagingTextMeasures {
+        full: HudMessagingTextMeasure {
+            text_x0: 0, text_x1: 20, cursor_x0: 20, cursor_x1: 21,
+            cursor_y0: 0, cursor_y1: 30, ink_valid: false, ink_x0: 0.0,
+            ink_x1: 0.0,
+        },
+        first_line: HudMessagingTextMeasure {
+            text_x0: 0, text_x1: 10, cursor_x0: 10, cursor_x1: 11,
+            cursor_y0: 0, cursor_y1: 12, ink_valid: true, ink_x0: 1.0,
+            ink_x1: 12.0,
+        },
+        last_line: HudMessagingTextMeasure {
+            text_x0: 0, text_x1: 10, cursor_x0: 10, cursor_x1: 11,
+            cursor_y0: 12, cursor_y1: 24, ink_valid: true, ink_x0: 0.0,
+            ink_x1: 12.0,
+        },
+    }
+    let multi_spacing = hud_messaging_spacing_new()
+    let multi = hud_messaging_text_place(bounds, cursor, "ab|ncd",
+        multiline, mut multi_spacing)
+    assert multi.start_x == 10 && multi.icon_shift == 2 &&
+        multi.text_ink_valid && multi.text_ink_x1 == 22.0
+    hud_messaging_spacing_reset(mut multi_spacing)
+    assert multi_spacing.icon_shift == 0 &&
+        !multi_spacing.text_ink_valid && !multi_spacing.after_icon
+    let icon_spacing = hud_messaging_spacing_new()
+    icon_spacing.icon_shift = 3
+    icon_spacing.text_ink_valid = true
+    icon_spacing.text_ink_x1 = 44.0
+    let icon = HudIconElement {
+        sequence_index: 2, width_offset: 5, offset_x: 2, offset_y: 4,
+        color: 0xff112233, frame_rate: 10, flags: 0, text_index: 0,
+    }
+    let bitmap = HudIconBitmapInfo {
+        width: 20, height: 10, bitmap_scale: 1.0, has_clip: true,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 0.5, clip_y1: 1.0,
+        texture_available: true,
+    }
+    let icon_cursor = HudMessagingRect { x0: 40, y0: 0, x1: 41, y1: 60 }
+    let placed_icon = hud_messaging_place_icon(mut icon_cursor,
+        mut icon_spacing, icon, bitmap, false, 45)
+    assert placed_icon.valid && placed_icon.point_x == 45 &&
+        placed_icon.point_y == 56 && placed_icon.drawn_width == 10.0 &&
+        placed_icon.drawn_height == 10.0 && placed_icon.frame_index == 4 &&
+        placed_icon.cursor_x0 == 60 && icon_cursor.x0 == 60
+    assert icon_spacing.after_icon && icon_spacing.icon_gap == 1.0 &&
+        icon_spacing.icon_x1 == 55.0 && icon_spacing.icon_shift == 0 &&
+        !icon_spacing.text_ink_valid
+    let absolute_icon = HudIconElement { flags: 4, width_offset: 7,
+        ..icon }
+    let absolute_spacing = hud_messaging_spacing_new()
+    let absolute_cursor = HudMessagingRect { x0: 40, y0: 0, x1: 41, y1: 60 }
+    let absolute = hud_messaging_place_icon(mut absolute_cursor,
+        mut absolute_spacing, absolute_icon, bitmap, false, 45)
+    assert absolute.valid && absolute.cursor_x0 == 49
+    let no_texture_spacing = hud_messaging_spacing_new()
+    let no_texture_cursor = HudMessagingRect { x0: 40, y0: 0, x1: 41,
+        y1: 60 }
+    let unavailable = hud_messaging_place_icon(mut no_texture_cursor,
+        mut no_texture_spacing, icon, hud_icon_bitmap_info_new(), false, 45)
+    assert !unavailable.valid && no_texture_cursor.x0 == 40
+    assert hud_messaging_icon_type(3, true, 17) == 17
+    assert hud_messaging_icon_type(3, false, 17) == 3
+    let controls: [u8; 12] = [0; 12]
+    controls[2] = 7
+    assert hud_messaging_button_icon_index(HUD_ICON_ACTION, controls) == 7
+    assert hud_messaging_button_icon_index(HUD_ICON_ACCEPT, controls) == 0
+    assert hud_messaging_button_icon_index(HUD_ICON_BACK, controls) == 1
+    assert hud_messaging_button_icon_index(HUD_ICON_LOOK, controls) == 17
+    assert hud_messaging_button_icon_index(HUD_ICON_CUSTOM_1, controls) == -1
+    assert hud_messaging_remap_stick_icon(16, true) == 17
+    assert hud_messaging_remap_stick_icon(17, true) == 16
+    assert hud_messaging_remap_stick_icon(HUD_ICON_MOVE, false) == 16
+    assert hud_messaging_remap_stick_icon(HUD_ICON_LOOK, false) == 17
+    assert hud_messaging_button_icon_shift(5) == 5
+    let params = HudMessagingParameters {
+        single_player_font: 5, multi_player_font: 9,
+        state_color: HudRealArgbColor { alpha: 0.5, red: 1.0,
+            green: 0.25, blue: 0.0 },
+        ..hud_messaging_parameters_new()
+    }
+    assert hud_messaging_font_index(params, false) == 5
+    assert hud_messaging_font_index(params, true) == 9
+    assert hud_messaging_small_font_index(params) == 9
+    assert hud_messaging_get_text_color(params).alpha == 0.5
+    assert hud_messaging_font_index(HudMessagingParameters {
+        single_player_font: 5, ..hud_messaging_parameters_new() }, true) == 5
+    let color_params = HudMessagingParameters {
+        state_color: HudRealArgbColor { alpha: 1.0, red: 0.5,
+            green: 0.25, blue: 0.0 },
+        text_color: HudRealArgbColor { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 },
+        messaging_color: HudColorDefinition {
+            color: 0xff010203, flash_color: 0xff040506,
+            flash_period: 0.0, flash_delay: 0.0, number_of_flashes: 0,
+            flash_flags: 0, flash_length: 0.0, disabled_color: 0,
+            custom_up_ticks: 0, custom_fade_ticks: 0,
+        },
+        objective_color: HudColorDefinition {
+            color: 0xff102030, flash_color: 0xff405060,
+            flash_period: 1.0, flash_delay: 0.0, number_of_flashes: 1,
+            flash_flags: 0, flash_length: 0.5, disabled_color: 0,
+            custom_up_ticks: 10, custom_fade_ticks: 20,
+        },
+        ..hud_messaging_parameters_new()
+    }
+    let help_color = hud_messaging_help_color(color_params, false, 0, 0)
+    assert help_color.pixel_color == 0xff010203
+    let objective_color = hud_messaging_objective_color(color_params, 30, 100)
+    assert objective_color.color.alpha == 1.0
+    let objective_fading = hud_messaging_objective_color(color_params, 10,
+        100)
+    assert objective_fading.color.alpha > 0.49 &&
+        objective_fading.color.alpha < 0.51
+}
+
+test "hud messaging update emits state icon and message draw commands" {
+    let host = hud_messaging_host_input_new()
+    host.hud_catalog.state_message_count = 1
+    host.hud_catalog.state_messages[0] = HudStateMessageDefinition {
+        text_start_index: 0, element_start_index: 0, element_count: 2,
+    }
+    host.hud_catalog.element_count = 2
+    host.hud_catalog.elements[0] = HudStateMessageElement {
+        element_type: HUD_MESSAGING_MESSAGE_TYPE_TEXT, data: 3,
+    }
+    host.hud_catalog.elements[1] = HudStateMessageElement {
+        element_type: HUD_MESSAGING_MESSAGE_TYPE_ICON,
+        data: HUD_ICON_CUSTOM_1.to_u8(),
+    }
+    host.hud_catalog.text_count = 3
+    host.hud_catalog.text[0] = 72
+    host.hud_catalog.text[1] = 105
+    host.hud_catalog.text[2] = 32
+    host.alternate_icon_text.push("Ghost")
+    let globals = hud_messaging_globals_new()
+    hud_messaging_set_state_message(mut globals, 0, 0, false, 7, 1)
+    assert hud_messaging_set_state_message_text(mut globals, 0, 0, 0, false,
+        false)
+    let params = HudMessagingParameters {
+        single_player_font: 5, up_time: 4.0, fade_time: 2.0, spacing: 1.5,
+        text_color: HudRealArgbColor { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 },
+        state_color: HudRealArgbColor { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 },
+        ..hud_messaging_parameters_new()
+    }
+    let metrics = HudMessagingLayoutMetrics {
+        now: 1000, game_time_elapsed: 0, cinematic_in_progress: false,
+        game_engine_running: true, draw_messages: true,
+        local_player_count: 1, local_player_index: 0,
+        show_hud_help_text: false, screen_point_x: 100,
+        screen_point_y: 10,
+        safe_zone_bounds: HudMessagingRect { x0: 0, y0: 0, x1: 600,
+            y1: 400 },
+        viewport_x0: 0, font_leading_height: 2, font_ascending_height: 10,
+        font_descending_height: 4, glyph_advance: 6,
+        split_screen_offset: 17,
+    }
+    let _ = hud_messaging_print_message_for_player(mut globals, 0, "Hello", 900)
+    let item_infos: Vec<HudItemMessageInfo> =
+        Vec.new<HudItemMessageInfo>()
+    item_infos.push(hud_item_message_info_new())
+    item_infos.push(hud_item_message_info_new())
+    item_infos.push(HudItemMessageInfo { hud_message_index: 0,
+        hud_message_value_scale: 0 })
+    host.item_infos = item_infos
+    host.item_message_strings.push("Picked up")
+    host.item_message_strings.push("%d shells")
+    let _ = hud_messaging_add_item_for_player(mut globals, 0, 2, 15, 1, 1000)
+    let result = hud_messaging_update(mut globals, params, host, metrics)
+    assert result.state_active && result.objective_active == false &&
+        result.help_active == false
+    assert result.line_height == 16 && result.maximum_message_count == 3
+    assert result.line_top == 82
+    assert result.commands.len() == 4
+    assert result.commands[0].kind == HUD_MESSAGING_DRAW_TEXT &&
+        result.commands[0].text == "Hi " &&
+        result.commands[0].x0 == 100 &&
+        result.commands[0].font_index == 5
+    assert result.commands[1].text == "Ghost" &&
+        result.commands[1].x0 == 118
+    assert result.commands[2].text == "15 shells"
+    assert result.commands[3].text == "Hello"
+    assert result.expired_count == 0
+    assert globals.message_data[0].messages[0].valid
+    let disabled_result = hud_messaging_update(mut globals, params, host,
+        HudMessagingLayoutMetrics { cinematic_in_progress: true,
+            ..metrics })
+    assert disabled_result.commands.len() == 0
+    let off_result = hud_messaging_update(mut globals, params, host,
+        HudMessagingLayoutMetrics { draw_messages: false, ..metrics })
+    assert off_result.commands.len() == 0
+}
+
+test "hud messaging update objective help and custom icon commands" {
+    let host = hud_messaging_host_input_new()
+    host.scenario_catalog.state_message_count = 1
+    host.scenario_catalog.state_messages[0] =
+        HudStateMessageDefinition {
+            text_start_index: 0, element_start_index: 0, element_count: 1,
+        }
+    host.scenario_catalog.element_count = 1
+    host.scenario_catalog.elements[0] = HudStateMessageElement {
+        element_type: HUD_MESSAGING_MESSAGE_TYPE_TEXT, data: 2,
+    }
+    host.scenario_catalog.text[0] = 71
+    host.scenario_catalog.text[1] = 111
+    host.scenario_catalog.text_count = 2
+    let globals = hud_messaging_globals_new()
+    hud_messaging_set_objective(mut globals, 0, 3, 1,
+        HUD_MESSAGING_MESSAGE_TYPE_TEXT, 10, 20)
+    let params = HudMessagingParameters {
+        single_player_font: 2, objective_color: HudColorDefinition {
+            color: 0xffffffff, flash_color: 0xffffffff,
+            flash_period: 0.0, flash_delay: 0.0, number_of_flashes: 0,
+            flash_flags: 0, flash_length: 0.0, disabled_color: 0,
+            custom_up_ticks: 10, custom_fade_ticks: 20,
+        },
+        state_color: HudRealArgbColor { alpha: 1.0, red: 1.0,
+            green: 1.0, blue: 1.0 },
+        ..hud_messaging_parameters_new()
+    }
+    let metrics = HudMessagingLayoutMetrics {
+        now: 500, game_time_elapsed: 5, draw_messages: true,
+        local_player_count: 1, local_player_index: 0,
+        screen_point_x: 20, screen_point_y: 30,
+        safe_zone_bounds: HudMessagingRect { x0: 0, y0: 0, x1: 400,
+            y1: 300 },
+        font_leading_height: 0, font_ascending_height: 12,
+        font_descending_height: 0, glyph_advance: 8,
+        ..hud_messaging_layout_metrics_new()
+    }
+    let objective = hud_messaging_update(mut globals, params, host, metrics)
+    assert objective.objective_active && objective.commands.len() == 1
+    assert objective.commands[0].text == "Go" &&
+        objective.line_top == 42
+    assert globals.objective_uptime == 25
+    let icon_globals = hud_messaging_globals_new()
+    hud_messaging_set_state_message(mut icon_globals, 0, 0, false, 7, 1)
+    let icon = HudIconElement {
+        sequence_index: 3, width_offset: 4, offset_x: 1, offset_y: 2,
+        color: 0xff00ff00, frame_rate: 1, flags: 2, text_index: 0,
+    }
+    assert hud_messaging_set_state_message_icon(mut icon_globals, 0, 0, icon,
+        false)
+    hud_messaging_enable_custom_state_message(mut icon_globals, 0, false)
+    hud_messaging_enable_custom_state_message(mut icon_globals, 0, true)
+    hud_messaging_set_state_message(mut icon_globals, 0, 0, false, 7, 1)
+    let icon_host = hud_messaging_host_input_new()
+    icon_host.hud_catalog.state_message_count = 1
+    icon_host.hud_catalog.state_messages[0] = HudStateMessageDefinition {
+        text_start_index: 0, element_start_index: 0, element_count: 1,
+    }
+    icon_host.hud_catalog.element_count = 1
+    icon_host.hud_catalog.elements[0] = HudStateMessageElement {
+        element_type: HUD_MESSAGING_MESSAGE_TYPE_ICON,
+        data: HUD_ICON_CUSTOM_1.to_u8(),
+    }
+    icon_host.custom_icon_bitmap = HudIconBitmapInfo {
+        width: 20, height: 10, bitmap_scale: 1.0, has_clip: false,
+        clip_x0: 0.0, clip_y0: 0.0, clip_x1: 1.0, clip_y1: 1.0,
+        texture_available: true,
+    }
+    assert hud_messaging_set_state_message_icon(mut icon_globals, 0, 0, icon,
+        false)
+    let icon_metrics = HudMessagingLayoutMetrics {
+        now: 100, game_time_elapsed: 0, draw_messages: true,
+        local_player_count: 1, local_player_index: 0,
+        screen_point_x: 100, screen_point_y: 10,
+        safe_zone_bounds: HudMessagingRect { x0: 0, y0: 0, x1: 600,
+            y1: 400 },
+        font_ascending_height: 12, glyph_advance: 6,
+        ..hud_messaging_layout_metrics_new()
+    }
+    let icon_result = hud_messaging_update(mut icon_globals, params, icon_host,
+        icon_metrics)
+    assert icon_result.commands.len() == 1 &&
+        icon_result.commands[0].kind == HUD_MESSAGING_DRAW_ICON
+    assert icon_result.commands[0].icon.sequence_index == 3 &&
+        icon_result.commands[0].point_x == 101 &&
+        icon_result.commands[0].point_y == 20 &&
+        icon_result.commands[0].drawn_width == 20 &&
+        icon_result.commands[0].color == 0xff00ff00
+    let help_globals = hud_messaging_globals_new()
+    assert hud_messaging_scripted_set_state_message(mut help_globals, 0, true,
+        3, 1)
+    let help_metrics = HudMessagingLayoutMetrics {
+        show_hud_help_text: true, ..metrics
+    }
+    let help = hud_messaging_update(mut help_globals, params, host,
+        help_metrics)
+    assert help.help_active && help.commands.len() == 1 &&
+        help.commands[0].text == "Go"
+    let bad_custom = hud_messaging_update(mut icon_globals, params, icon_host,
+        HudMessagingLayoutMetrics { local_player_index: -1, ..icon_metrics })
+    assert bad_custom.commands.len() == 0
 }

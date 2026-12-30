@@ -295,6 +295,1067 @@ pub fn first_person_weapon_strip_weapon_index(weapon_index: i32) -> i32 {
     if weapon_index == FP_WEAPON_NONE { FP_WEAPON_NONE } else { weapon_index }
 }
 
+// ---------------------------------------------------------------------------
+// First-person weapon runtime, animation state, transitions, markers and draw
+// planning (source/interface/first_person_weapons.c). Host object/weapon/tag
+// lookups, model/animation storage, sound playback and rasterizer submission
+// are represented by caller-provided snapshots and explicit draw/sound
+// requests below.
+
+pub const FP_WEAPON_NUMBER_OF_OVERLAY_FRAMES: i32 = 9
+pub const FP_WEAPON_MAXIMUM_WEAPONS_PER_UNIT: i32 = 4
+pub const FP_WEAPON_TICKS_PER_SECOND: i16 = 30
+pub const FP_WEAPON_DRAW_MODEL_FIRST_PERSON_BIT: u32 = 8
+
+pub const FP_PERSPECTIVE_FIRST_PERSON: i32 = 0
+
+// weapon_datum.weapon.flags bits used by first-person state updates
+pub const FP_WEAPON_FLAG_OVERHEATED: u32 = 1
+pub const FP_WEAPON_FLAG_OVERHEATED_EXIT: u32 = 2
+
+// unit.control_flags bits used by the first-person message flow
+pub const FP_UNIT_CONTROL_PRIMARY_TRIGGER: u32 = 1
+pub const FP_UNIT_CONTROL_THROW_GRENADE: u32 = 4
+
+// animation_update_result
+pub const FP_ANIMATION_NO_KEY_FRAME: i32 = 0
+pub const FP_ANIMATION_KEY_FRAME: i32 = 1
+pub const FP_ANIMATION_WILL_RESTART: i32 = 2
+
+pub const FP_EFFECT_REQUEST_NONE: i32 = 0
+pub const FP_EFFECT_REQUEST_START: i32 = 1
+pub const FP_EFFECT_REQUEST_STOP: i32 = 2
+
+@derive(Copy)
+pub struct FpWeaponSnapshot {
+    weapon_index: i32,
+    definition_index: i32,
+    weapon_type: i16,
+    flags: u32,
+    shots_loaded: i16,
+    shots_total: i16,
+    magazine_state_timer: i16,
+    magazine_original_time: i16,
+    magazine_state_active: bool,
+    overcharged: f32,
+    magazine_loaded_maximum: i16,
+    first_person_model_index: i32,
+    first_person_animations_index: i32,
+}
+
+@derive(Copy)
+pub struct FpUnitSnapshot {
+    unit_index: i32,
+    current_weapon_index: i32,
+    weapon_object_indices: [i32; 4],
+    throttle: RealVector2D,
+    flying: bool,
+    unit_control_flags: u32,
+    autoaim_level: f32,
+    zoom_level: i32,
+}
+
+@derive(Copy)
+pub struct FpFirstPersonWeapon {
+    visible: bool,
+    unit_index: i32,
+    weapon_index: i32,
+    state: i16,
+    ticks_until_pose: i16,
+    ticks_idle: i16,
+    ticks_until_predict: i16,
+    overlay_animation_index: i16,
+    state_animation: ModelAnimationsState,
+    moving_animation: ModelAnimationsState,
+    overcharged_jitter_index: i16,
+    overcharged_jitter_frame_index: f32,
+    firing_push_back: f32,
+    firing_push_back_velocity: f32,
+    position: RealVector2D,
+    position_velocity: RealVector2D,
+    turning: RealVector2D,
+    turning_velocity: RealVector2D,
+    rendered: bool,
+    render_forward: CameraVector3,
+    render_facing: CameraEuler2,
+    last_render_facing: CameraEuler2,
+    render_position: CameraPoint3,
+    last_render_position: CameraPoint3,
+    interpolation_frame_index: i16,
+    interpolation_frame_count: i16,
+    node_orientations: [ModelsOrientation; 64],
+    original_node_orientations: [ModelsOrientation; 64],
+    node_matrices: [CameraMatrix4x3; 64],
+    weapon_node_remapping_table_valid: bool,
+    weapon_node_remapping_table: [i16; 64],
+    hands_node_remapping_table_valid: bool,
+    hands_node_remapping_table: [i16; 64],
+    shotgun_empty: bool,
+    shotgun_shells_to_reload: i16,
+    shotgun_reload_type: i16,
+    current_sound_index: i32,
+    current_sound_state: i16,
+}
+
+@derive(Copy)
+pub struct FpWeaponsRuntime {
+    weapons: [FpFirstPersonWeapon; 4],
+    sound_indices: [i32; 4],
+    initialized: bool,
+}
+
+@derive(Copy)
+pub struct FpStateChange {
+    accepted: bool,
+    state: i16,
+    animation_index: i16,
+    interpolation_frames: i16,
+    stop_sound: bool,
+    cut_interpolation: bool,
+}
+
+@derive(Copy)
+pub struct FpMessageOutcome {
+    handled: bool,
+    switched_weapons: bool,
+    forgot_weapon: bool,
+    unzoom_requested: bool,
+    state_change: FpStateChange,
+    clear_interpolation: bool,
+    firing_push_back_added: bool,
+}
+
+@derive(Copy)
+pub struct FpSwitchResult {
+    switched: bool,
+    weapon_index: i32,
+    model_index: i32,
+    animations_index: i32,
+    overlay_animation_index: i16,
+    weapon_remapping_valid: bool,
+    hands_remapping_valid: bool,
+}
+
+@derive(Copy)
+pub struct FpDrawPlan {
+    visible: bool,
+    weapon_model_index: i32,
+    hands_model_index: i32,
+    weapon_node_count: i32,
+    model_effect_active_camouflage: bool,
+    model_effect_intensity: f32,
+    model_effect_parameter: f32,
+    first_person_bit: bool,
+    weapon_remapped: bool,
+    hands_remapped: bool,
+}
+
+@derive(Copy)
+pub struct FpMarkerTransform {
+    found: bool,
+    matrix: CameraMatrix4x3,
+}
+
+@derive(Copy)
+pub struct FpUpdateResult {
+    state_change: FpStateChange,
+    sound_requested: bool,
+    sound_definition_index: i32,
+    moved_to_idle: bool,
+    started_moving: bool,
+    stopped_moving: bool,
+}
+
+fn first_person_weapon_identity_matrix() -> CameraMatrix4x3 {
+    CameraMatrix4x3 {
+        scale: 1.0,
+        forward: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        left: CameraVector3 { i: 0.0, j: 1.0, k: 0.0 },
+        up: CameraVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        position: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+    }
+}
+
+pub fn first_person_weapon_default() -> FpFirstPersonWeapon {
+    FpFirstPersonWeapon {
+        visible: false, unit_index: -1, weapon_index: -1,
+        state: FP_STATE_IDLE,
+        ticks_until_pose: 0, ticks_idle: 0, ticks_until_predict: 0,
+        overlay_animation_index: -1,
+        state_animation: ModelAnimationsState { index: 0, frame_index: 0 },
+        moving_animation: ModelAnimationsState { index: -1, frame_index: 0 },
+        overcharged_jitter_index: -1,
+        overcharged_jitter_frame_index: 0.0,
+        firing_push_back: 0.0, firing_push_back_velocity: 0.0,
+        position: RealVector2D { i: 0.0, j: 0.0 },
+        position_velocity: RealVector2D { i: 0.0, j: 0.0 },
+        turning: RealVector2D { i: 0.0, j: 0.0 },
+        turning_velocity: RealVector2D { i: 0.0, j: 0.0 },
+        rendered: false,
+        render_forward: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        render_facing: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        last_render_facing: CameraEuler2 { yaw: 0.0, pitch: 0.0 },
+        render_position: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        last_render_position: CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        interpolation_frame_index: 0, interpolation_frame_count: 0,
+        node_orientations: [models_orientation_empty(); 64],
+        original_node_orientations: [models_orientation_empty(); 64],
+        node_matrices: [first_person_weapon_identity_matrix(); 64],
+        weapon_node_remapping_table_valid: false,
+        weapon_node_remapping_table: [-1; 64],
+        hands_node_remapping_table_valid: false,
+        hands_node_remapping_table: [-1; 64],
+        shotgun_empty: false, shotgun_shells_to_reload: 0,
+        shotgun_reload_type: -1,
+        current_sound_index: -1, current_sound_state: -1,
+    }
+}
+
+pub fn first_person_weapons_runtime_new() -> FpWeaponsRuntime {
+    FpWeaponsRuntime {
+        weapons: [first_person_weapon_default(); 4],
+        sound_indices: [-1; 4],
+        initialized: true,
+    }
+}
+
+pub fn first_person_weapons_state_new_map() -> FpWeaponsRuntime {
+    first_person_weapons_runtime_new()
+}
+
+// first_person_weapons_initialize_for_new_map: all four slots start empty
+// with no weapon and no sound reference.
+pub fn first_person_weapon_reset_for_new_map(mut weapon: FpFirstPersonWeapon) {
+    weapon.visible = false
+    weapon.unit_index = -1
+    weapon.weapon_index = -1
+    weapon.state = FP_STATE_IDLE
+    weapon.current_sound_index = -1
+    weapon.current_sound_state = -1
+    weapon.rendered = false
+    weapon.shotgun_reload_type = -1
+    weapon.state_animation = ModelAnimationsState { index: 0, frame_index: 0 }
+    weapon.moving_animation = ModelAnimationsState { index: -1, frame_index: 0 }
+}
+
+pub fn first_person_weapon_get_local_index(weapon: FpFirstPersonWeapon,
+                                           weapon_index: i32) -> i32 {
+    if weapon.weapon_index == weapon_index && weapon.visible { 0 } else { -1 }
+}
+
+// first_person_weapon_index_from_weapon_index over caller snapshots.
+pub fn first_person_weapon_local_index_from_weapon_index(
+    players: [FpUnitSnapshot], weapon_index: i32) -> i16 {
+    if weapon_index == -1 { return -1 }
+    let index: u64 = 0
+    while index < players.len() && index < 4 {
+        let player = players[index]
+        if player.unit_index != -1 {
+            let slot = player.current_weapon_index
+            if slot >= 0 && slot < FP_WEAPON_MAXIMUM_WEAPONS_PER_UNIT &&
+                player.weapon_object_indices[slot.to_u64()] == weapon_index {
+                return index.to_i16()
+            }
+        }
+        index += 1
+    }
+    -1
+}
+
+pub fn first_person_weapon_local_index_from_unit_index(
+    players: [FpUnitSnapshot], unit_index: i32) -> i16 {
+    if unit_index == -1 { return -1 }
+    let index: u64 = 0
+    while index < players.len() && index < 4 {
+        if players[index].unit_index == unit_index {
+            return index.to_i16()
+        }
+        index += 1
+    }
+    -1
+}
+
+// model_build_remapping_table_for_animation_graph: map each model node name
+// to its matching animation-graph node. Names are compared exactly as the
+// C's csstrcmp.
+pub fn first_person_weapon_build_remapping_table(
+    model_node_names: [str], graph_node_names: [str], mut table: [i16]) -> bool {
+    let mut_valid = true
+    let count = if model_node_names.len() > 64 { 64 }
+        else if model_node_names.len() > table.len() { table.len() }
+        else { model_node_names.len() }
+    let mut_i: u64 = 0
+    while mut_i < count {
+        let name = model_node_names[mut_i]
+        let mut_found: i16 = -1
+        let graph_limit = if graph_node_names.len() > 64 { 64 }
+            else { graph_node_names.len() }
+        let mut_j: u64 = 0
+        while mut_j < graph_limit {
+            if graph_node_names[mut_j] == name {
+                mut_found = mut_j.to_i16()
+                break
+            }
+            mut_j += 1
+        }
+        if mut_found >= 0 {
+            table[mut_i] = mut_found
+        } else {
+            table[mut_i] = -1
+            mut_valid = false
+        }
+        mut_i += 1
+    }
+    if count < table.len() {
+        let mut_tail = count
+        while mut_tail < table.len() {
+            table[mut_tail] = -1
+            mut_tail += 1
+        }
+    }
+    mut_valid
+}
+
+pub fn first_person_weapon_remap_node_matrices(
+    model_node_count: i32, model_node_names: [str],
+    graph_node_names: [str], graph_node_matrices: [CameraMatrix4x3],
+    remapping_table: [i16], mut out_matrices: [CameraMatrix4x3]) -> bool {
+    let mut_table = [-1i16; 64]
+    let valid = first_person_weapon_build_remapping_table(model_node_names,
+        graph_node_names, mut mut_table)
+    if !valid { return false }
+    let count = if model_node_count < 0 { 0 }
+        else if model_node_count > 64 { 64 }
+        else if model_node_count > out_matrices.len().to_i32() {
+            out_matrices.len().to_i32()
+        } else { model_node_count }
+    let mut_i: i32 = 0
+    while mut_i < count {
+        let remapped = mut_table[mut_i.to_u64()]
+        if remapped < 0 || remapped.to_u64() >= graph_node_matrices.len() ||
+            remapped > 63 {
+            return false
+        }
+        out_matrices[mut_i.to_u64()] =
+            graph_node_matrices[remapped.to_u64()]
+        mut_i += 1
+    }
+    let _ = remapping_table
+    true
+}
+
+pub fn first_person_weapon_remap_table(
+    model_node_names: [str], graph_node_names: [str],
+    graph_node_matrices: [CameraMatrix4x3], table: [i16],
+    mut out_matrices: [CameraMatrix4x3]) -> i32 {
+    let count = if model_node_names.len() > 64 { 64 }
+        else if model_node_names.len() > out_matrices.len() {
+            out_matrices.len().to_i32()
+        } else { model_node_names.len().to_i32() }
+    let mut_copied: i32 = 0
+    let mut_i: i32 = 0
+    while mut_i < count {
+        let slot = table[mut_i.to_u64()]
+        if slot < 0 || slot.to_u64() >= graph_node_matrices.len() ||
+            slot > 63 {
+            break
+        }
+        out_matrices[mut_i.to_u64()] = graph_node_matrices[slot.to_u64()]
+        mut_copied += 1
+        mut_i += 1
+    }
+    let _ = model_node_names
+    let _ = graph_node_names
+    mut_copied
+}
+
+pub fn first_person_weapon_set_visibility(mut weapon: FpFirstPersonWeapon,
+                                          visible: bool) -> i32 {
+    if visible == weapon.visible { return FP_EFFECT_REQUEST_NONE }
+    weapon.visible = visible
+    if visible { FP_EFFECT_REQUEST_START } else { FP_EFFECT_REQUEST_STOP }
+}
+
+pub fn first_person_weapon_forget_weapon(mut weapon: FpFirstPersonWeapon)
+    -> i32 {
+    let effect = first_person_weapon_set_visibility(mut weapon, false)
+    weapon.weapon_index = -1
+    effect
+}
+
+pub fn first_person_weapon_predict(mut weapon: FpFirstPersonWeapon) {
+    weapon.ticks_until_predict = FP_WEAPON_TICKS_PER_SECOND
+}
+
+pub fn first_person_weapon_start_interpolation(mut weapon: FpFirstPersonWeapon,
+                                                frame_count: i16,
+                                                graph_node_count: i32) {
+    let count = if graph_node_count < 0 { 0 }
+        else if graph_node_count > 64 { 64 }
+        else { graph_node_count }
+    let mut_i: i32 = 0
+    while mut_i < count {
+        weapon.original_node_orientations[mut_i.to_u64()] =
+            weapon.node_orientations[mut_i.to_u64()]
+        mut_i += 1
+    }
+    if frame_count >= weapon.interpolation_frame_count -
+        weapon.interpolation_frame_index {
+        weapon.interpolation_frame_index = 0
+        weapon.interpolation_frame_count = frame_count
+    }
+}
+
+pub fn first_person_weapon_interpolate_orientations(
+    mut weapon: FpFirstPersonWeapon, graph_node_count: i32) {
+    if weapon.interpolation_frame_count <= 0 ||
+        weapon.interpolation_frame_index >= weapon.interpolation_frame_count {
+        return
+    }
+    models_interpolate_orientations(weapon.original_node_orientations,
+        mut weapon.node_orientations, graph_node_count,
+        weapon.interpolation_frame_index, weapon.interpolation_frame_count)
+}
+
+// first_person_weapon_set_state: guard, overheat remap, animation selection
+// and interpolation choice. animation_indices is the graph's 28-entry
+// first-person animation mapping, with -1 for absent entries.
+pub fn first_person_weapon_set_state(mut weapon: FpFirstPersonWeapon,
+                                     requested_state: i16,
+                                     reset_sounds: bool,
+                                     weapon_overheated: bool,
+                                     weapon_is_plasma_pistol: bool,
+                                     weapon_is_shotgun: bool,
+                                     animation_indices: [i16; 28],
+                                     graph_node_count: i32) -> FpStateChange {
+    let accepted = first_person_weapon_set_state_transition(weapon.state,
+        requested_state, weapon_overheated, weapon_is_plasma_pistol)
+    if accepted == FP_WEAPON_NONE {
+        return FpStateChange {
+            accepted: false, state: -1, animation_index: -1,
+            interpolation_frames: 0, stop_sound: false,
+            cut_interpolation: false,
+        }
+    }
+    let new_state = accepted.to_i16()
+    let animation_type = first_person_animation_type_from_weapon_state(
+        new_state)
+    let mut_animation_index: i16 = -1
+    if animation_type >= 0 && animation_type <
+        animation_indices.len().to_i32() {
+        mut_animation_index = animation_indices[animation_type.to_u64()]
+    }
+    if mut_animation_index < 0 {
+        return FpStateChange {
+            accepted: false, state: new_state,
+            animation_index: -1, interpolation_frames: 0,
+            stop_sound: false, cut_interpolation: false,
+        }
+    }
+    let mut_interpolation =
+        first_person_weapon_interpolation_frames(new_state, weapon.state,
+            weapon_is_shotgun)
+    if weapon_is_plasma_pistol && weapon_overheated &&
+        new_state == FP_STATE_OVERHEATED {
+        mut_interpolation = 0
+    }
+    let mut_stop_sound = false
+    if reset_sounds && weapon.current_sound_index != -1 &&
+        weapon.current_sound_state != FP_STATE_OVERHEATING {
+        mut_stop_sound = true
+        weapon.current_sound_index = -1
+        weapon.current_sound_state = -1
+    }
+    let cut = mut_interpolation == 0
+    if mut_interpolation > 0 {
+        first_person_weapon_start_interpolation(mut weapon,
+            mut_interpolation.to_i16(), graph_node_count)
+    } else {
+        weapon.interpolation_frame_count = 0
+        weapon.interpolation_frame_index = 0
+    }
+    weapon.state = new_state
+    weapon.state_animation = ModelAnimationsState {
+        index: mut_animation_index, frame_index: 0,
+    }
+    FpStateChange {
+        accepted: true, state: new_state,
+        animation_index: mut_animation_index,
+        interpolation_frames: mut_interpolation.to_i16(),
+        stop_sound: mut_stop_sound, cut_interpolation: cut,
+    }
+}
+
+// first_person_weapon_switch_weapons: select the unit's current weapon when
+// its model and animation graph are valid and remappable.
+pub fn first_person_weapon_switch_weapons(mut weapon: FpFirstPersonWeapon,
+                                          candidate: FpWeaponSnapshot,
+                                          hands_model_index: i32,
+                                          hands_node_names: [str],
+                                          weapon_node_names: [str],
+                                          graph_node_names: [str],
+                                          animation_indices: [i16; 28])
+    -> FpSwitchResult {
+    let visible = weapon.visible
+    weapon.weapon_index = -1
+    if visible {
+        let _ = first_person_weapon_set_visibility(mut weapon, false)
+    }
+    let result = FpSwitchResult {
+        switched: false, weapon_index: -1, model_index: -1,
+        animations_index: -1, overlay_animation_index: -1,
+        weapon_remapping_valid: false, hands_remapping_valid: false,
+    }
+    if candidate.weapon_index == -1 ||
+        candidate.first_person_model_index == -1 ||
+        candidate.first_person_animations_index == -1 {
+        first_person_weapon_predict(mut weapon)
+        return result
+    }
+    let mut_table = [-1i16; 64]
+    let weapon_valid = first_person_weapon_build_remapping_table(
+        weapon_node_names, graph_node_names, mut mut_table)
+    if !weapon_valid {
+        first_person_weapon_predict(mut weapon)
+        return FpSwitchResult {
+            switched: false, weapon_index: -1,
+            model_index: candidate.first_person_model_index,
+            animations_index: candidate.first_person_animations_index,
+            overlay_animation_index: -1,
+            weapon_remapping_valid: false,
+            hands_remapping_valid: false,
+        }
+    }
+    let mut_hands_valid = false
+    if hands_model_index != -1 {
+        let mut_hands_table = [-1i16; 64]
+        mut_hands_valid = first_person_weapon_build_remapping_table(
+            hands_node_names, graph_node_names, mut mut_hands_table)
+        if mut_hands_valid {
+            weapon.hands_node_remapping_table = mut_hands_table
+        }
+    }
+    weapon.hands_node_remapping_table_valid = mut_hands_valid
+    weapon.weapon_node_remapping_table = mut_table
+    weapon.weapon_node_remapping_table_valid = weapon_valid
+    if weapon_valid && (hands_model_index == -1 || mut_hands_valid) {
+        weapon.weapon_index = candidate.weapon_index
+        weapon.state = -1
+        weapon.state_animation = ModelAnimationsState { index: -1, frame_index: 0 }
+        weapon.moving_animation = ModelAnimationsState { index: -1, frame_index: 0 }
+        weapon.overcharged_jitter_index = -1
+        weapon.firing_push_back = 0.0
+        weapon.firing_push_back_velocity = 0.0
+        weapon.ticks_idle = 0
+        weapon.current_sound_index = -1
+        weapon.current_sound_state = -1
+        let _ = first_person_weapon_set_state(mut weapon, FP_STATE_IDLE,
+            true, candidate.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+            candidate.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+            candidate.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            animation_indices, graph_node_names.len().to_i32())
+        weapon.interpolation_frame_count = 0
+        weapon.interpolation_frame_index = 0
+        if visible {
+            let _ = first_person_weapon_set_visibility(mut weapon, true)
+        }
+        weapon.overlay_animation_index = -1
+        first_person_weapon_predict(mut weapon)
+        return FpSwitchResult {
+            switched: true, weapon_index: candidate.weapon_index,
+            model_index: candidate.first_person_model_index,
+            animations_index: candidate.first_person_animations_index,
+            overlay_animation_index: weapon.overlay_animation_index,
+            weapon_remapping_valid: true,
+            hands_remapping_valid: mut_hands_valid,
+        }
+    }
+    first_person_weapon_predict(mut weapon)
+    FpSwitchResult {
+        switched: false, weapon_index: -1,
+        model_index: candidate.first_person_model_index,
+        animations_index: candidate.first_person_animations_index,
+        overlay_animation_index: -1,
+        weapon_remapping_valid: weapon_valid,
+        hands_remapping_valid: true,
+    }
+}
+
+pub fn first_person_weapon_new_unit(mut weapon: FpFirstPersonWeapon,
+                                    unit_index: i32) {
+    weapon.rendered = false
+    weapon.unit_index = unit_index
+    weapon.weapon_index = -1
+}
+
+// Apply the full message flow (source first_person_weapon_message).
+pub fn first_person_weapon_message(mut weapon: FpFirstPersonWeapon,
+                                   message_type: i16,
+                                   snapshot: FpWeaponSnapshot,
+                                   animation_indices: [i16; 28],
+                                   graph_node_count: i32) -> FpMessageOutcome {
+    let mut_outcome = FpMessageOutcome {
+        handled: false, switched_weapons: false, forgot_weapon: false,
+        unzoom_requested: false,
+        state_change: FpStateChange {
+            accepted: false, state: -1, animation_index: -1,
+            interpolation_frames: 0, stop_sound: false,
+            cut_interpolation: false,
+        },
+        clear_interpolation: false, firing_push_back_added: false,
+    }
+    if message_type == FP_MESSAGE_DROP {
+        let _ = first_person_weapon_forget_weapon(mut weapon)
+        mut_outcome.forgot_weapon = true
+        mut_outcome.handled = true
+        return mut_outcome
+    }
+    if message_type == FP_MESSAGE_READY {
+        mut_outcome.switched_weapons = true
+        mut_outcome.handled = true
+    }
+    if message_type == FP_MESSAGE_PRIMARY_FIRE {
+        weapon.firing_push_back_velocity +=
+            FP_WEAPON_FIRING_PUSH_BACK_VELOCITY
+        mut_outcome.firing_push_back_added = true
+        mut_outcome.handled = true
+    }
+    if message_type == FP_MESSAGE_RELOAD_WHILE_EMPTY ||
+        message_type == FP_MESSAGE_RELOAD_WHILE_FULL {
+        mut_outcome.unzoom_requested = true
+        mut_outcome.handled = true
+    }
+    let mut_requested_state: i16 = -1
+    if weapon.weapon_index != -1 && snapshot.definition_index != -1 &&
+        snapshot.weapon_type == FP_WEAPON_TYPE_SHOTGUN &&
+        (message_type == FP_MESSAGE_RELOAD_WHILE_EMPTY ||
+         message_type == FP_MESSAGE_RELOAD_WHILE_FULL) {
+        let mut_in_reload = weapon.state == FP_STATE_SHOTGUN_ENTER_RELOAD ||
+            weapon.state == FP_STATE_OVERHEATED_EXIT ||
+            weapon.state == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY ||
+            weapon.state == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL ||
+            weapon.state == FP_STATE_RELOAD_WHILE_EMPTY ||
+            weapon.state == FP_STATE_RELOAD_WHILE_FULL ||
+            snapshot.magazine_state_active
+        let room = snapshot.magazine_loaded_maximum -
+            snapshot.shots_loaded
+        let shells = if room > snapshot.shots_total { snapshot.shots_total }
+            else { room }
+        if shells < 0 { return mut_outcome }
+        if mut_in_reload {
+            if shells == 1 {
+                weapon.shotgun_reload_type =
+                    SHOTGUN_RELOAD_TYPE_LAST_ROUND
+            } else {
+                weapon.shotgun_reload_type = -1
+            }
+        } else {
+            weapon.shotgun_shells_to_reload = shells
+            weapon.shotgun_empty = snapshot.shots_loaded == 0
+            weapon.shotgun_reload_type = if shells != 1 {
+                SHOTGUN_RELOAD_TYPE_FIRST_ROUND
+            } else {
+                SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND
+            }
+        }
+        if weapon.shotgun_reload_type ==
+            SHOTGUN_RELOAD_TYPE_FIRST_ROUND ||
+            weapon.shotgun_reload_type ==
+                SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND {
+            mut_requested_state = FP_STATE_SHOTGUN_ENTER_RELOAD
+        } else if weapon.shotgun_reload_type == -1 {
+            mut_requested_state = FP_STATE_RELOAD_WHILE_EMPTY
+        }
+    }
+    if mut_requested_state == -1 {
+        let from_message = first_person_weapon_state_from_message(
+            message_type)
+        if from_message != -1 {
+            mut_requested_state = from_message.to_i16()
+        }
+    }
+    if mut_requested_state != -1 {
+        mut_outcome.state_change = first_person_weapon_set_state(mut weapon,
+            mut_requested_state, true,
+            snapshot.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+            snapshot.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+            snapshot.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            animation_indices, graph_node_count)
+        mut_outcome.handled = true
+    }
+    if message_type == FP_MESSAGE_READY {
+        weapon.interpolation_frame_count = 0
+        weapon.interpolation_frame_index = 0
+        mut_outcome.clear_interpolation = true
+    }
+    mut_outcome
+}
+
+pub fn first_person_weapon_next_state_apply(mut weapon: FpFirstPersonWeapon,
+                                      weapon_is_shotgun: bool,
+                                      animation_indices: [i16; 28],
+                                      graph_node_count: i32) -> FpStateChange {
+    if weapon.state == FP_STATE_PUT_AWAY {
+        if weapon.state_animation.frame_index > 0 {
+            weapon.state_animation.frame_index -= 1
+        }
+        return FpStateChange {
+            accepted: false, state: weapon.state, animation_index: -1,
+            interpolation_frames: 0, stop_sound: false,
+            cut_interpolation: false,
+        }
+    }
+    let next = first_person_weapon_next_state(weapon.state,
+        weapon_is_shotgun, weapon.shotgun_reload_type,
+        weapon.shotgun_empty)
+    if next == FP_WEAPON_NONE || next == weapon.state.to_i32() {
+        return FpStateChange {
+            accepted: false, state: -1, animation_index: -1,
+            interpolation_frames: 0, stop_sound: false,
+            cut_interpolation: false,
+        }
+    }
+    first_person_weapon_set_state(mut weapon, next.to_i16(), false, false,
+        false, weapon_is_shotgun, animation_indices, graph_node_count)
+}
+
+// first_person_weapon_update's animation advance and state transition.
+pub fn first_person_weapon_advance_animation(
+    mut weapon: FpFirstPersonWeapon, animations: [ModelAnimationsAnimation],
+    random: f32, animation_indices: [i16; 28],
+    graph_node_count: i32) -> FpUpdateResult {
+    let mut_result = FpUpdateResult {
+        state_change: FpStateChange {
+            accepted: false, state: -1, animation_index: -1,
+            interpolation_frames: 0, stop_sound: false,
+            cut_interpolation: false,
+        },
+        sound_requested: false, sound_definition_index: -1,
+        moved_to_idle: false, started_moving: false,
+        stopped_moving: false,
+    }
+    let (update_result, sound_definition_index) =
+        model_animations_update_internal(animations, 0, random,
+            mut weapon.state_animation)
+    if update_result == FP_ANIMATION_KEY_FRAME {
+        // A key frame pauses state advancement for this tick.
+    } else if update_result == FP_ANIMATION_WILL_RESTART {
+        mut_result.state_change = first_person_weapon_next_state_apply(mut weapon,
+            false, animation_indices, graph_node_count)
+    }
+    if sound_definition_index != -1 {
+        mut_result.sound_requested = true
+        mut_result.sound_definition_index = sound_definition_index
+        weapon.current_sound_index = sound_definition_index
+        weapon.current_sound_state = weapon.state
+    }
+    mut_result
+}
+
+// first_person_weapon_update's moving/jitter/sway/idle/pose state machine.
+pub fn first_person_weapon_update_motion(mut weapon: FpFirstPersonWeapon,
+                                         unit: FpUnitSnapshot,
+                                         weapon_state: FpWeaponSnapshot,
+                                         moving_animation_index: i16,
+                                         jitter_animation_index: i16,
+                                         idle_time_lower: f32,
+                                         idle_time_upper: f32,
+                                         idle_skip_fraction: f32,
+                                         random_range: f32,
+                                         random_roll: f32,
+                                         jitter_animation_frame_count: i16,
+                                         animation_indices: [i16; 28],
+                                         graph_node_count: i32)
+    -> FpStateChange {
+    let mut_change = FpStateChange {
+        accepted: false, state: -1, animation_index: -1,
+        interpolation_frames: 0, stop_sound: false,
+        cut_interpolation: false,
+    }
+    if weapon.state == FP_STATE_OVERHEATED ||
+        weapon.state == FP_STATE_OVERHEATING {
+        if weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED_EXIT != 0 {
+            let exit_change = first_person_weapon_set_state(mut weapon,
+                FP_STATE_OVERHEATED_EXIT, true,
+                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                animation_indices, graph_node_count)
+            if exit_change.accepted { mut_change = exit_change }
+        }
+        if weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED == 0 {
+            let idle_change = first_person_weapon_set_state(mut weapon,
+                FP_STATE_IDLE, true,
+                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                animation_indices, graph_node_count)
+            if idle_change.accepted { mut_change = idle_change }
+        }
+    }
+    let mut_moving = std.f32.sqrt(unit.throttle.i * unit.throttle.i +
+        unit.throttle.j * unit.throttle.j) > 0.1
+    if unit.flying { mut_moving = false }
+    if weapon.moving_animation.index != -1 {
+        if !mut_moving {
+            if weapon.state == FP_STATE_IDLE {
+                first_person_weapon_start_interpolation(mut weapon, 6,
+                    graph_node_count)
+            }
+            weapon.moving_animation.index = -1
+        }
+    } else if mut_moving {
+        weapon.moving_animation = ModelAnimationsState {
+            index: moving_animation_index, frame_index: 0,
+        }
+    }
+    if weapon.overcharged_jitter_index == -1 {
+        if weapon.state == FP_STATE_CHARGED {
+            weapon.overcharged_jitter_index = jitter_animation_index
+            weapon.overcharged_jitter_frame_index = 0.0
+        }
+    } else if weapon.state == FP_STATE_CHARGED {
+        let frames = if jitter_animation_frame_count > 0 {
+            jitter_animation_frame_count.to_f32()
+        } else { 1.0 }
+        let next = (weapon_state.overcharged + 1.0) * 2.0 +
+            weapon.overcharged_jitter_frame_index
+        weapon.overcharged_jitter_frame_index =
+            next - std.f32.floor(next / frames) * frames
+    } else {
+        weapon.overcharged_jitter_index = -1
+    }
+    if weapon.rendered {
+        let turn_i = signed_angular_difference(
+            weapon.last_render_facing.yaw, weapon.render_facing.yaw) * 30.0
+        let turn_j = signed_angular_difference(
+            weapon.last_render_facing.pitch,
+            weapon.render_facing.pitch) * -30.0
+        let target_i = if turn_i < -1.0 { -1.0 }
+            else if turn_i > 1.0 { 1.0 } else { turn_i }
+        let target_j = if turn_j < -1.0 { -1.0 }
+            else if turn_j > 1.0 { 1.0 } else { turn_j }
+        let (_, new_pos_i, new_vel_i) = accelerate_to_position(
+            weapon.position.i, weapon.position_velocity.i,
+            unit.throttle.i, 0.08, 0.5, -1.0, 1.0, false)
+        weapon.position.i = new_pos_i
+        weapon.position_velocity.i = new_vel_i
+        let (_, new_pos_j, new_vel_j) = accelerate_to_position(
+            weapon.position.j, weapon.position_velocity.j,
+            unit.throttle.j, 0.08, 0.5, -1.0, 1.0, false)
+        weapon.position.j = new_pos_j
+        weapon.position_velocity.j = new_vel_j
+        let (_, new_turn_i, new_turn_vel_i) = accelerate_to_position(
+            weapon.turning.i, weapon.turning_velocity.i, target_i,
+            0.03, 0.2, -1.0, 1.0, false)
+        weapon.turning.i = new_turn_i
+        weapon.turning_velocity.i = new_turn_vel_i
+        let (_, new_turn_j, new_turn_vel_j) = accelerate_to_position(
+            weapon.turning.j, weapon.turning_velocity.j, target_j,
+            0.03, 0.2, -1.0, 1.0, false)
+        weapon.turning.j = new_turn_j
+        weapon.turning_velocity.j = new_turn_vel_j
+    }
+    let (_, push, push_velocity) = accelerate_to_position(
+        weapon.firing_push_back, weapon.firing_push_back_velocity,
+        0.0, 0.01, 0.2, 0.0, 1.0, false)
+    weapon.firing_push_back = push
+    weapon.firing_push_back_velocity = push_velocity
+    if weapon.firing_push_back == 1.0 {
+        weapon.firing_push_back_velocity = 0.0
+    }
+    if weapon.interpolation_frame_count > 0 {
+        weapon.interpolation_frame_index += 1
+        if weapon.interpolation_frame_index >= weapon.interpolation_frame_count {
+            weapon.interpolation_frame_count = 0
+            weapon.interpolation_frame_index = 0
+        }
+    }
+    let active = unit.autoaim_level != 0.0 || unit.zoom_level != -1 ||
+        weapon.firing_push_back != 0.0 || weapon.position.i != 0.0 ||
+        weapon.position.j != 0.0 || weapon.turning.i != 0.0 ||
+        weapon.turning.j != 0.0
+    if active {
+        weapon.ticks_idle = 0
+        if weapon.state == FP_STATE_POSING {
+            let idle_change = first_person_weapon_set_state(mut weapon,
+                FP_STATE_IDLE, true,
+                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                animation_indices, graph_node_count)
+            if idle_change.accepted { mut_change = idle_change }
+        }
+    } else if weapon.state == FP_STATE_IDLE {
+        if weapon.ticks_until_pose == 0 {
+            let chosen = if random_range >= 0.0 { random_range } else {
+                idle_time_lower + (idle_time_upper - idle_time_lower) *
+                    (0.5 + random_roll * 0.5)
+            }
+            weapon.ticks_until_pose = (chosen * 30.0).to_i32().to_i16()
+        }
+        weapon.ticks_idle += 1
+        if weapon.ticks_idle > weapon.ticks_until_pose {
+            weapon.ticks_until_pose = 0
+            if random_roll >= idle_skip_fraction {
+                let pose_change = first_person_weapon_set_state(mut weapon,
+                    FP_STATE_POSING, true,
+                    weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                    weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                    weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                    animation_indices, graph_node_count)
+                if pose_change.accepted { mut_change = pose_change }
+            }
+        }
+    } else {
+        weapon.ticks_idle = 0
+    }
+    weapon.ticks_until_predict -= 1
+    if weapon.ticks_until_predict <= 0 {
+        first_person_weapon_predict(mut weapon)
+    }
+    mut_change
+}
+
+// first_person_weapon_build_node_matrices: camera facing capture, optional
+// orientation interpolation and the model-animation graph transform.
+pub fn first_person_weapon_build_node_matrices(
+    mut weapon: FpFirstPersonWeapon, nodes: [AnimationDefinitionsGraphNode],
+    position: CameraPoint3, forward: CameraVector3, up: CameraVector3) -> i32 {
+    if !weapon.rendered {
+        weapon.render_facing = cam_euler2_from_vector3d(forward)
+        weapon.render_position = position
+    }
+    if weapon.interpolation_frame_count > 0 {
+        first_person_weapon_interpolate_orientations(mut weapon,
+            nodes.len().to_i32())
+    }
+    weapon.last_render_facing = weapon.render_facing
+    weapon.last_render_position = weapon.render_position
+    weapon.render_facing = cam_euler2_from_vector3d(forward)
+    weapon.render_position = position
+    weapon.render_forward = forward
+    weapon.rendered = true
+    let count = model_animations_graph_node_matrices_from_orientations(
+        nodes, weapon.node_orientations, position, forward, up,
+        mut weapon.node_matrices)
+    count
+}
+
+// first_person_weapon_get_marker_by_name over caller marker records. The
+// marker's node index is mapped through the weapon remapping table.
+pub fn first_person_weapon_get_marker(
+    weapon: FpFirstPersonWeapon, marker_names: [str],
+    marker_node_indices: [i32], marker_matrices: [CameraMatrix4x3],
+    name: str) -> FpMarkerTransform {
+    if !weapon.weapon_node_remapping_table_valid {
+        return FpMarkerTransform {
+            found: false, matrix: first_person_weapon_identity_matrix(),
+        }
+    }
+    let limit = if marker_names.len() > marker_node_indices.len() {
+        marker_node_indices.len()
+    } else if marker_names.len() > marker_matrices.len() {
+        marker_matrices.len()
+    } else { marker_names.len() }
+    let mut_i: u64 = 0
+    while mut_i < limit {
+        if marker_names[mut_i] == name {
+            let model_node = marker_node_indices[mut_i]
+            if model_node < 0 || model_node >= 64 { break }
+            let graph_node =
+                weapon.weapon_node_remapping_table[model_node.to_u64()]
+            if graph_node < 0 || graph_node >= 64 { break }
+            return FpMarkerTransform {
+                found: true,
+                matrix: weapon.node_matrices[graph_node.to_u64()],
+            }
+        }
+        mut_i += 1
+    }
+    FpMarkerTransform { found: false, matrix: first_person_weapon_identity_matrix() }
+}
+
+pub fn first_person_weapon_center_flashlight(
+    weapon: FpFirstPersonWeapon, marker_names: [str],
+    marker_node_indices: [i32], marker_matrices: [CameraMatrix4x3])
+    -> FpMarkerTransform {
+    let marker = first_person_weapon_get_marker(weapon, marker_names,
+        marker_node_indices, marker_matrices, "flashlight")
+    if !marker.found { return marker }
+    FpMarkerTransform {
+        found: true,
+        matrix: CameraMatrix4x3 {
+            scale: marker.matrix.scale,
+            forward: marker.matrix.forward,
+            left: marker.matrix.left,
+            up: marker.matrix.up,
+            position: CameraPoint3 {
+                x: marker.matrix.position.x - marker.matrix.forward.i * 0.5,
+                y: marker.matrix.position.y - marker.matrix.forward.j * 0.5,
+                z: marker.matrix.position.z - marker.matrix.forward.k * 0.5,
+            },
+        },
+    }
+}
+
+pub fn first_person_weapon_adjust_light(
+    weapon: FpFirstPersonWeapon, marker_names: [str],
+    marker_node_indices: [i32], marker_matrices: [CameraMatrix4x3],
+    marker_name: str, local_player_index: i16, render_player_index: i16,
+    player_index_valid: bool) -> FpMarkerTransform {
+    if !player_index_valid || local_player_index == -1 ||
+        local_player_index != render_player_index || !weapon.visible {
+        return FpMarkerTransform {
+            found: false, matrix: first_person_weapon_identity_matrix(),
+        }
+    }
+    first_person_weapon_get_marker(weapon, marker_names,
+        marker_node_indices, marker_matrices, marker_name)
+}
+
+pub fn first_person_weapon_draw_plan(
+    weapon: FpFirstPersonWeapon, weapon_model_index: i32,
+    hands_model_index: i32, perspective: i32, zoom_level: i32,
+    blind: bool, unit_camouflaged: bool, unit_camouflage_amount: f32)
+    -> FpDrawPlan {
+    let visible = perspective == FP_PERSPECTIVE_FIRST_PERSON &&
+        zoom_level == -1 && !blind && weapon.visible &&
+        weapon.unit_index != -1 && weapon.weapon_index != -1
+    FpDrawPlan {
+        visible: visible,
+        weapon_model_index: if visible { weapon_model_index } else { -1 },
+        hands_model_index: if visible { hands_model_index } else { -1 },
+        weapon_node_count: if visible { 64 } else { 0 },
+        model_effect_active_camouflage: unit_camouflaged ||
+            unit_camouflage_amount > 0.0,
+        model_effect_intensity: if unit_camouflaged { 1.0 }
+            else { unit_camouflage_amount },
+        model_effect_parameter: unit_camouflage_amount,
+        first_person_bit: true,
+        weapon_remapped: visible && weapon.weapon_node_remapping_table_valid,
+        hands_remapped: visible && weapon.hands_node_remapping_table_valid,
+    }
+}
+
+pub fn first_person_weapon_off_center_offset(
+    weapon: FpFirstPersonWeapon, yaw: f32) -> (f32, f32) {
+    let _ = yaw
+    (weapon.position.i, weapon.position.j)
+}
+
+pub fn first_person_weapon_strip_path(name: str) -> str {
+    let index: u64 = 0
+    let mut_last: u64 = 0
+    while index < name.len() {
+        if name.byte(index) == 92 || name.byte(index) == 47 {
+            mut_last = index + 1
+        }
+        index += 1
+    }
+    if mut_last >= name.len() { "" } else { name[mut_last..name.len()] }
+}
+
 test "first person weapon message state animation map" {
     assert first_person_weapon_state_from_message(FP_MESSAGE_PRIMARY_FIRE) == FP_STATE_PRIMARY_FIRE.to_i32()
     assert first_person_weapon_state_from_message(FP_MESSAGE_RELOAD_WHILE_EMPTY)
@@ -360,4 +1421,260 @@ test "first person weapon next state and transition guards" {
     assert !first_person_weapon_animation_fits(33, 32)
     assert !first_person_weapon_animation_fits(65, 70)
     assert !first_person_weapon_animation_fits(-1, 10)
+}
+
+test "first person weapon runtime visibility predict remapping and interpolation" {
+    let weapon = first_person_weapon_default()
+    assert weapon.weapon_index == -1 && weapon.unit_index == -1
+    assert !weapon.visible
+    weapon.weapon_index = 7
+    weapon.visible = true
+    assert first_person_weapon_get_local_index(weapon, 7) == 0
+    assert first_person_weapon_get_local_index(weapon, 8) == -1
+    weapon.visible = true
+    assert first_person_weapon_get_local_index(weapon, 7) == 0
+    assert first_person_weapon_set_visibility(mut weapon, false) ==
+        FP_EFFECT_REQUEST_STOP
+    assert first_person_weapon_set_visibility(mut weapon, false) ==
+        FP_EFFECT_REQUEST_NONE
+    weapon.visible = true
+    assert first_person_weapon_forget_weapon(mut weapon) ==
+        FP_EFFECT_REQUEST_STOP
+    assert weapon.weapon_index == -1 && !weapon.visible
+    first_person_weapon_predict(mut weapon)
+    assert weapon.ticks_until_predict == FP_WEAPON_TICKS_PER_SECOND
+    let table: [i16; 4] = [-1; 4]
+    let valid = first_person_weapon_build_remapping_table(
+        ["root", "gun", "muzzle"], ["root", "flashlight", "gun", "muzzle"],
+        mut table)
+    assert valid && table[0] == 0 && table[1] == 2 && table[2] == 3
+    let bad = first_person_weapon_build_remapping_table(
+        ["root", "missing"], ["root"], mut table)
+    assert !bad && table[0] == 0 && table[1] == -1
+    let matrices: [CameraMatrix4x3; 4] = [first_person_weapon_identity_matrix(); 4]
+    let out_matrices: [CameraMatrix4x3; 4] = [first_person_weapon_identity_matrix(); 4]
+    let good_table: [i16; 4] = [-1; 4]
+    let _ = first_person_weapon_build_remapping_table(
+        ["root", "gun", "muzzle"], ["root", "gun", "muzzle"], mut good_table)
+    let remapped = first_person_weapon_remap_table(
+        ["root", "gun", "muzzle"], ["root", "gun", "muzzle"], matrices,
+        good_table, mut out_matrices)
+    assert remapped == 3
+    let weapon2 = first_person_weapon_default()
+    weapon2.node_orientations[0] = ModelsOrientation {
+        rotation: CameraQuaternion {
+            v: CameraVector3 { i: 0.0, j: 0.0, k: 0.0 }, w: 1.0,
+        },
+        translation: CameraPoint3 { x: 1.0, y: 2.0, z: 3.0 },
+        scale: 1.0,
+    }
+    first_person_weapon_start_interpolation(mut weapon2, 4, 1)
+    assert weapon2.interpolation_frame_count == 4
+    assert std.f32.abs(weapon2.original_node_orientations[0].translation.x -
+        1.0) < 0.0001
+    weapon2.node_orientations[0].translation.x = 3.0
+    weapon2.interpolation_frame_index = 2
+    first_person_weapon_interpolate_orientations(mut weapon2, 1)
+    assert std.f32.abs(weapon2.node_orientations[0].translation.x - 2.5) <
+        0.01
+}
+
+test "first person weapon state transitions messages and next state" {
+    let indices: [i16; 28] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+        19, 20, 21, 22, 23, 24, 25, 26, 27,
+    ]
+    let weapon = first_person_weapon_default()
+    weapon.weapon_index = 5
+    let change = first_person_weapon_set_state(mut weapon, FP_STATE_READY,
+        false, false, false, false, indices, 12)
+    assert change.accepted && change.state == FP_STATE_READY
+    assert change.animation_index == FP_ANIM_READY
+    assert change.interpolation_frames == 0
+    assert weapon.state_animation.index == FP_ANIM_READY
+    let ignored = first_person_weapon_set_state(mut weapon, FP_STATE_READY,
+        false, false, false, false, indices, 12)
+    assert !ignored.accepted
+    weapon.state = FP_STATE_IDLE
+    let fire = first_person_weapon_set_state(mut weapon,
+        FP_STATE_PRIMARY_FIRE, false, false, false, false, indices, 12)
+    assert fire.accepted && fire.state == FP_STATE_PRIMARY_FIRE
+    assert fire.interpolation_frames == 3 && fire.animation_index ==
+        FP_ANIM_PRIMARY_FIRE
+    assert weapon.interpolation_frame_count == 3
+    let mute = first_person_weapon_default()
+    mute.weapon_index = 6
+    mute.current_sound_index = 99
+    mute.current_sound_state = FP_STATE_IDLE
+    let stop = first_person_weapon_set_state(mut mute, FP_STATE_PRIMARY_FIRE,
+        true, false, false, false, indices, 12)
+    assert stop.accepted && stop.stop_sound
+    assert mute.current_sound_index == -1 && mute.current_sound_state == -1
+    let empty = FpWeaponSnapshot {
+        weapon_index: 5, definition_index: 20,
+        weapon_type: FP_WEAPON_TYPE_SHOTGUN, flags: 0, shots_loaded: 0,
+        shots_total: 4, magazine_state_timer: 0,
+        magazine_original_time: 0, magazine_state_active: false,
+        overcharged: 0.0, magazine_loaded_maximum: 8,
+        first_person_model_index: 3, first_person_animations_index: 4,
+    }
+    let shotgun = first_person_weapon_default()
+    shotgun.weapon_index = 5
+    let mut_shotgun = first_person_weapon_message(mut shotgun,
+        FP_MESSAGE_RELOAD_WHILE_EMPTY, empty, indices, 12)
+    assert mut_shotgun.handled && mut_shotgun.unzoom_requested
+    assert shotgun.shotgun_shells_to_reload == 4 && shotgun.shotgun_empty
+    assert shotgun.shotgun_reload_type == SHOTGUN_RELOAD_TYPE_FIRST_ROUND
+    assert mut_shotgun.state_change.state == FP_STATE_SHOTGUN_ENTER_RELOAD
+    let drop = first_person_weapon_message(mut shotgun, FP_MESSAGE_DROP,
+        empty, indices, 12)
+    assert drop.forgot_weapon && !shotgun.visible && shotgun.weapon_index == -1
+    let ready = FpWeaponSnapshot { weapon_type: FP_WEAPON_TYPE_UNDEFINED,
+        ..empty }
+    let pistol = first_person_weapon_default()
+    pistol.weapon_index = 8
+    pistol.state = FP_STATE_IDLE
+    let ready_message = first_person_weapon_message(mut pistol,
+        FP_MESSAGE_READY, ready, indices, 12)
+    assert ready_message.switched_weapons &&
+        ready_message.clear_interpolation
+    assert ready_message.state_change.state == FP_STATE_READY
+    let firing = first_person_weapon_default()
+    firing.weapon_index = 8
+    let fire_message = first_person_weapon_message(mut firing,
+        FP_MESSAGE_PRIMARY_FIRE, ready, indices, 12)
+    assert fire_message.firing_push_back_added &&
+        firing.firing_push_back_velocity == FP_WEAPON_FIRING_PUSH_BACK_VELOCITY
+    assert firing.state == FP_STATE_PRIMARY_FIRE
+    // put_away holds its frame by decrementing the anim index.
+    let put_away = first_person_weapon_default()
+    put_away.state = FP_STATE_PUT_AWAY
+    put_away.state_animation.frame_index = 3
+    let held = first_person_weapon_next_state_apply(mut put_away, false, indices, 12)
+    assert !held.accepted && put_away.state_animation.frame_index == 2
+    // Overheated state advances to exit/idle based on weapon flags.
+    let over = first_person_weapon_default()
+    over.weapon_index = 9
+    over.state = FP_STATE_OVERHEATED
+    over.ticks_until_predict = FP_WEAPON_TICKS_PER_SECOND
+    let over_unit = FpUnitSnapshot {
+        unit_index: 1, current_weapon_index: 0,
+        weapon_object_indices: [9, -1, -1, -1],
+        throttle: RealVector2D { i: 0.0, j: 0.0 }, flying: false,
+        unit_control_flags: 0, autoaim_level: 0.0, zoom_level: -1,
+    }
+    let over_weapon = FpWeaponSnapshot {
+        weapon_index: 9, definition_index: 20,
+        weapon_type: FP_WEAPON_TYPE_PLASMA_RIFLE,
+        flags: FP_WEAPON_FLAG_OVERHEATED, shots_loaded: 5,
+        shots_total: 10, magazine_state_timer: 0,
+        magazine_original_time: 0, magazine_state_active: false,
+        overcharged: 0.0, magazine_loaded_maximum: 10,
+        first_person_model_index: 3, first_person_animations_index: 4,
+    }
+    let over_motion = first_person_weapon_update_motion(mut over,
+        over_unit, over_weapon, 1, 2, 1.0, 2.0, 0.5, 1.5, 0.9, 4, indices, 12)
+    assert over.ticks_until_predict == FP_WEAPON_TICKS_PER_SECOND - 1
+    assert !over_motion.accepted
+    // Switching a valid weapon populates remap tables and resets the state.
+    let switch_target = first_person_weapon_default()
+    switch_target.unit_index = 1
+    let candidate = FpWeaponSnapshot {
+        weapon_index: 9, definition_index: 20,
+        weapon_type: FP_WEAPON_TYPE_PLASMA_RIFLE, flags: 0,
+        shots_loaded: 5, shots_total: 10, magazine_state_timer: 0,
+        magazine_original_time: 0, magazine_state_active: false,
+        overcharged: 0.0, magazine_loaded_maximum: 10,
+        first_person_model_index: 3, first_person_animations_index: 4,
+    }
+    let switched = first_person_weapon_switch_weapons(mut switch_target,
+        candidate, 7, ["root"], ["root", "gun"], ["root", "gun"],
+        indices)
+    assert switched.switched && switch_target.weapon_index == 9
+    assert switch_target.weapon_node_remapping_table_valid &&
+        switch_target.hands_node_remapping_table_valid
+    assert switch_target.state == FP_STATE_IDLE
+}
+
+test "first person weapon markers flashlight draw plan and update" {
+    let indices: [i16; 28] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+        19, 20, 21, 22, 23, 24, 25, 26, 27,
+    ]
+    let weapon = first_person_weapon_default()
+    weapon.weapon_index = 5
+    weapon.weapon_node_remapping_table_valid = true
+    weapon.weapon_node_remapping_table[0] = 1
+    weapon.node_matrices[1] = first_person_weapon_identity_matrix()
+    let names: [str; 2] = ["flashlight", "muzzle"]
+    let nodes: [i32; 2] = [0, 0]
+    let matrices: [CameraMatrix4x3; 2] = [first_person_weapon_identity_matrix(); 2]
+    let marker = first_person_weapon_get_marker(weapon, names, nodes,
+        matrices, "flashlight")
+    assert marker.found
+    let missing = first_person_weapon_get_marker(weapon, names, nodes,
+        matrices, "none")
+    assert !missing.found
+    let centered = first_person_weapon_center_flashlight(weapon, names,
+        nodes, matrices)
+    assert centered.found && centered.matrix.position.x == -0.5
+    let plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1, false,
+        false, 0.0)
+    assert !plan.visible
+    weapon.visible = true
+    weapon.unit_index = 1
+    let adjusted = first_person_weapon_adjust_light(weapon, names, nodes,
+        matrices, "flashlight", 0, 0, true)
+    assert adjusted.found
+    let no_light = first_person_weapon_adjust_light(weapon, names, nodes,
+        matrices, "flashlight", 0, 1, true)
+    assert !no_light.found
+    let visible_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1,
+        false, true, 0.25)
+    assert visible_plan.visible && visible_plan.weapon_model_index == 3 &&
+        visible_plan.hands_model_index == 7
+    assert visible_plan.model_effect_active_camouflage
+    assert visible_plan.model_effect_intensity == 1.0
+    let blind_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1,
+        true, false, 0.0)
+    assert !blind_plan.visible
+    let zoom_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, 1,
+        false, false, 0.0)
+    assert !zoom_plan.visible
+    let unit = FpUnitSnapshot {
+        unit_index: 1, current_weapon_index: 0,
+        weapon_object_indices: [5, -1, -1, -1],
+        throttle: RealVector2D { i: 0.0, j: 0.0 }, flying: false,
+        unit_control_flags: 0, autoaim_level: 0.0, zoom_level: -1,
+    }
+    let snapshot = FpWeaponSnapshot {
+        weapon_index: 5, definition_index: 20,
+        weapon_type: FP_WEAPON_TYPE_SHOTGUN, flags: 0, shots_loaded: 4,
+        shots_total: 10, magazine_state_timer: 0,
+        magazine_original_time: 0, magazine_state_active: false,
+        overcharged: 0.0, magazine_loaded_maximum: 10,
+        first_person_model_index: 3, first_person_animations_index: 4,
+    }
+    let motion = first_person_weapon_update_motion(mut weapon, unit,
+        snapshot, 3, 4, 1.0, 2.0, 0.5, 0.5, 0.25, 8, indices, 12)
+    assert motion.state == -1
+    let nodes = [AnimationDefinitionsGraphNode {
+        name: [0; 32], next_sibling_node_index: -1,
+        first_child_node_index: -1, parent_node_index: -1, pad: 0,
+        flags: 0, base_vector: CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        range: 0.0, pad1: 0,
+    }]
+    weapon.state_animation.index = 0
+    let count = first_person_weapon_build_node_matrices(mut weapon, nodes,
+        CameraPoint3 { x: 0.0, y: 0.0, z: 0.0 },
+        CameraVector3 { i: 1.0, j: 0.0, k: 0.0 },
+        CameraVector3 { i: 0.0, j: 0.0, k: 1.0 })
+    assert count == 1 && weapon.rendered
+    let animations = [model_animations_animation_empty()]
+    let advance = first_person_weapon_advance_animation(mut weapon,
+        animations, 0.5, indices, 12)
+    assert weapon.state_animation.index >= -1
+    let _ = advance
+    assert first_person_weapon_strip_path("a\\b\\c") == "c"
+    assert first_person_weapon_strip_path("c") == "c"
 }
