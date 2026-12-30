@@ -66,7 +66,7 @@ struct AiActorRuntime {
 }
 
 @derive(Copy)
-struct AiEncounterConfig {
+pub struct AiEncounterConfig {
     name_hash: u32,
     flags: u32,
     respawn_lower: f32,
@@ -74,7 +74,7 @@ struct AiEncounterConfig {
 }
 
 @derive(Copy)
-struct AiEncounterRuntime {
+pub struct AiEncounterRuntime {
     active: bool,
     force_active: bool,
     visited: bool,
@@ -85,6 +85,8 @@ struct AiEncounterRuntime {
     remain_active: u32,
     respawn_enabled: bool,
     respawn_delay: u32,
+    command_list: i32,
+    command_list_timer: u32,
 }
 
 pub struct CampaignState {
@@ -100,6 +102,8 @@ pub struct CampaignState {
     actor_runtime: Vec<AiActorRuntime>,
     encounter_configs: Vec<AiEncounterConfig>,
     encounter_runtime: Vec<AiEncounterRuntime>,
+    hs: HsCampaignRuntime,
+    scenario_objects: Vec<ScenarioObject>,
 }
 
 pub fn empty_campaign() -> CampaignState {
@@ -111,6 +115,8 @@ pub fn empty_campaign() -> CampaignState {
         actor_runtime: Vec.new<AiActorRuntime>(),
         encounter_configs: Vec.new<AiEncounterConfig>(),
         encounter_runtime: Vec.new<AiEncounterRuntime>(),
+        hs: hs_campaign_empty(),
+        scenario_objects: Vec.new<ScenarioObject>(),
     }
 }
 
@@ -235,6 +241,8 @@ fn encounter_runtime_new(encounter: AiEncounter,
         } else { 0 },
         respawn_enabled: (config.flags & CAMPAIGN_ENCOUNTER_RESPAWN_FLAG) != 0,
         respawn_delay: 0,
+        command_list: -1,
+        command_list_timer: 0,
     }
 }
 
@@ -370,7 +378,10 @@ pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
                     squad_palette
                 }
                 if palette == 0 || variant_index < 0 ||
-                    variant_index.to_u64() >= palette_count { return false }
+                    variant_index.to_u64() >= palette_count {
+                    li += 1
+                    continue
+                }
                 let palette_entry = palette + variant_index.to_u64() * 16
                 let definition_id = chupa.halo.u32_le(tags, palette_entry + 12)
                 let hostile = variant_hostile(tags,
@@ -426,9 +437,14 @@ pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
         si2 += 1
     }
     let global_count = chupa.halo.u32_le(tags, root + 1192).to_u64()
-    if global_count > 1024 || (global_count != 0 &&
-        scenario_offset(tags, root + 1196, global_count * 92) == 0) { return false }
+    if global_count > 1024 { return false }
+    let global_rows = if global_count == 0 { 0 } else {
+        scenario_offset(tags, root + 1196, global_count * 92)
+    }
+    if global_count != 0 && global_rows == 0 { return false }
     out.globals = global_count.to_u32()
+    if !hs_campaign_load(tags, root, script_count, script_rows,
+        global_count, global_rows, mut out.hs) { return false }
     true
 }
 
@@ -474,6 +490,7 @@ pub fn campaign_reset(mut state: CampaignState,
     state.shots = 0
     state.kills = 0
     state.script_ticks = 0
+    hs_campaign_reset(mut state)
 }
 
 fn sync_encounter_activation(mut state: CampaignState) {
@@ -501,7 +518,7 @@ fn sync_encounter_activation(mut state: CampaignState) {
     }
 }
 
-fn campaign_spawn_encounter(mut state: CampaignState,
+pub fn campaign_spawn_encounter(mut state: CampaignState,
                             mut objects: chupa.halo.ObjectMap,
                             encounter_index: u64) -> bool {
     let team = state.encounters[encounter_index].team
@@ -566,7 +583,7 @@ fn damage_player(mut gear: ScenarioGear, amount: f64) {
     gear_apply_damage(mut gear, amount)
 }
 
-fn actor_is_alive(objects: chupa.halo.ObjectMap, actor: AiActor,
+pub fn actor_is_alive(objects: chupa.halo.ObjectMap, actor: AiActor,
                   runtime: AiActorRuntime) -> bool {
     if runtime.dead { return false }
     if actor.object_id == CAMPAIGN_ACTOR_OBJECT_NONE { return true }
@@ -587,7 +604,7 @@ fn actor_collision_radius(actor: AiActor) -> f64 {
     }
 }
 
-fn campaign_line_of_sight(world: CollisionWorld, from: chupa.simulation.SimPoint,
+pub fn campaign_line_of_sight(world: CollisionWorld, from: chupa.simulation.SimPoint,
                           from_lift: f64, to: chupa.simulation.SimPoint,
                           to_lift: f64) -> bool {
     if world.structure.nodes.len() == 0 { return true }
@@ -716,7 +733,7 @@ fn actor_apply_damage(mut state: CampaignState,
     false
 }
 
-fn mark_actor_dead(mut state: CampaignState,
+pub fn mark_actor_dead(mut state: CampaignState,
                    mut objects: chupa.halo.ObjectMap,
                    actor_index: u64) {
     let actor = state.actors[actor_index]
@@ -798,6 +815,9 @@ fn player_fire(mut state: CampaignState, mut objects: chupa.halo.ObjectMap,
 fn wake_script_at(mut state: CampaignState, script_index: u64) -> bool {
     if script_index >= state.scripts.len() ||
         state.scripts[script_index].started { return false }
+    if state.hs.loaded {
+        if !hs_campaign_wake_script(mut state, script_index) { return false }
+    }
     state.scripts[script_index].started = true
     state.script_ticks += 1
     true
@@ -1029,29 +1049,33 @@ fn campaign_tick_internal(mut state: CampaignState,
     state.ticks += 1
     ensure_runtime(mut state)
     sync_encounter_activation(mut state)
-
-    // Startup scripts run once; dormant scripts wait for script transitions;
-    // continuous scripts run each tick. A startup script places encounter 0.
-    let s: u64 = 0
-    while s < state.scripts.len() {
-        let script = state.scripts[s]
-        if script.script_type == CAMPAIGN_SCRIPT_STARTUP && !script.started {
-            state.scripts[s].started = true
-            state.script_ticks += 1
-            if state.encounters.len() != 0 {
-                let mut_runtime = state.encounter_runtime[0]
-                mut_runtime.active = true
-                mut_runtime.visited = true
-                mut_runtime.cleared = false
-                mut_runtime.remain_active = CAMPAIGN_ENCOUNTER_REMAIN_ACTIVE
-                state.encounter_runtime[0] = mut_runtime
-                state.encounters[0].active = true
+    if state.hs.loaded {
+        let _ = hs_campaign_tick(mut state, mut objects, mut gear, player,
+            player_facing, facing_known, world)
+    } else {
+        // Startup scripts run once; dormant scripts wait for script transitions;
+        // continuous scripts run each tick. A startup script places encounter 0.
+        let s: u64 = 0
+        while s < state.scripts.len() {
+            let script = state.scripts[s]
+            if script.script_type == CAMPAIGN_SCRIPT_STARTUP && !script.started {
+                state.scripts[s].started = true
+                state.script_ticks += 1
+                if state.encounters.len() != 0 {
+                    let mut_runtime = state.encounter_runtime[0]
+                    mut_runtime.active = true
+                    mut_runtime.visited = true
+                    mut_runtime.cleared = false
+                    mut_runtime.remain_active = CAMPAIGN_ENCOUNTER_REMAIN_ACTIVE
+                    state.encounter_runtime[0] = mut_runtime
+                    state.encounters[0].active = true
+                }
+            } else if script.script_type == CAMPAIGN_SCRIPT_CONTINUOUS {
+                if !script.started { state.scripts[s].started = true }
+                state.script_ticks += 1
             }
-        } else if script.script_type == CAMPAIGN_SCRIPT_CONTINUOUS {
-            if !script.started { state.scripts[s].started = true }
-            state.script_ticks += 1
+            s += 1
         }
-        s += 1
     }
 
     // Wake encounters in proximity of the player and any live actor.
@@ -1428,6 +1452,13 @@ fn campaign_tick_internal(mut state: CampaignState,
             }
             ai2 += 1
         }
+        if mut_runtime.command_list >= 0 &&
+            mut_runtime.command_list_timer > 0 {
+            mut_runtime.command_list_timer -= 1
+            if mut_runtime.command_list_timer == 0 {
+                mut_runtime.command_list = -1
+            }
+        }
         mut_runtime.enemy_alive = mut_alive_hostiles > 0
         mut_runtime.enemy_visible = mut_visible_enemy
         if mut_runtime.active {
@@ -1483,6 +1514,217 @@ pub fn campaign_tick_world(mut state: CampaignState,
                            fired: bool, world: CollisionWorld) -> (u32, bool) {
     campaign_tick_internal(mut state, mut objects, mut gear,
         player.walker.center, player.facing, true, fired, world)
+}
+
+pub fn campaign_attach_scenario_objects(mut state: CampaignState,
+                                        placements: ScenarioObjects) {
+    state.scenario_objects.clear()
+    let i: u64 = 0
+    while i < placements.items.len() {
+        state.scenario_objects.push(placements.items[i])
+        i += 1
+    }
+}
+
+fn campaign_hs_ai_ref_matches(actor: AiActor, ai_value: i32) -> bool {
+    let encounter = (ai_value & 0xffff).to_u64()
+    if actor.encounter.to_i32().to_u64() != encounter { return false }
+    let kind = (ai_value.to_u32() >> 30).to_i32()
+    if kind == 2 {
+        let squad = ((ai_value.to_u32() >> 16) & 0xff).to_i32()
+        return actor.squad.to_i32() == squad
+    }
+    true
+}
+
+pub fn campaign_hs_ai_place(mut state: CampaignState,
+                            mut objects: chupa.halo.ObjectMap,
+                            ai_value: i32) -> bool {
+    ensure_runtime(mut state)
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounters.len() { return false }
+    let ei = encounter.to_u64()
+    state.encounters[ei].active = true
+    let mut_runtime = state.encounter_runtime[ei]
+    mut_runtime.active = true
+    mut_runtime.visited = true
+    mut_runtime.cleared = false
+    mut_runtime.force_active = true
+    mut_runtime.remain_active = CAMPAIGN_ENCOUNTER_REMAIN_ACTIVE
+    state.encounter_runtime[ei] = mut_runtime
+    campaign_spawn_encounter(mut state, mut objects, ei)
+}
+
+pub fn campaign_hs_ai_kill(mut state: CampaignState,
+                           mut objects: chupa.halo.ObjectMap,
+                           ai_value: i32, silent: bool) {
+    ensure_runtime(mut state)
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if campaign_hs_ai_ref_matches(actor, ai_value) {
+            let runtime = state.actor_runtime[i]
+            if !runtime.dead {
+                if actor.object_id != CAMPAIGN_ACTOR_OBJECT_NONE {
+                    mark_actor_dead(mut state, mut objects, i)
+                    if silent && actor.hostile && state.kills > 0 {
+                        state.kills -= 1
+                    }
+                } else {
+                    state.actor_runtime[i].dead = true
+                }
+            }
+        }
+        i += 1
+    }
+}
+
+pub fn campaign_hs_ai_erase(mut state: CampaignState,
+                            mut objects: chupa.halo.ObjectMap,
+                            ai_value: i32) {
+    ensure_runtime(mut state)
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if campaign_hs_ai_ref_matches(actor, ai_value) {
+            if actor.object_id != CAMPAIGN_ACTOR_OBJECT_NONE {
+                let _ = chupa.halo.object_header_delete(mut objects,
+                    actor.object_id)
+                state.actors[i].object_id = CAMPAIGN_ACTOR_OBJECT_NONE
+            }
+            let mut_runtime = state.actor_runtime[i]
+            mut_runtime.dead = true
+            mut_runtime.mode = CAMPAIGN_ACTOR_MODE_BRAINDEAD
+            mut_runtime.visible = false
+            state.actor_runtime[i] = mut_runtime
+        }
+        i += 1
+    }
+}
+
+pub fn campaign_hs_ai_erase_all(mut state: CampaignState,
+                                mut objects: chupa.halo.ObjectMap) {
+    ensure_runtime(mut state)
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if actor.object_id != CAMPAIGN_ACTOR_OBJECT_NONE {
+            let _ = chupa.halo.object_header_delete(mut objects,
+                actor.object_id)
+            state.actors[i].object_id = CAMPAIGN_ACTOR_OBJECT_NONE
+        }
+        let mut_runtime = state.actor_runtime[i]
+        mut_runtime.dead = true
+        mut_runtime.mode = CAMPAIGN_ACTOR_MODE_BRAINDEAD
+        state.actor_runtime[i] = mut_runtime
+        i += 1
+    }
+}
+
+pub fn campaign_hs_ai_living_count(state: CampaignState,
+                                   objects: chupa.halo.ObjectMap,
+                                   ai_value: i32) -> i32 {
+    let mut_count: i32 = 0
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if campaign_hs_ai_ref_matches(actor, ai_value) &&
+            actor.object_id != CAMPAIGN_ACTOR_OBJECT_NONE &&
+            actor_is_alive(objects, actor, state.actor_runtime[i]) {
+            mut_count += 1
+        }
+        i += 1
+    }
+    mut_count
+}
+
+pub fn campaign_hs_ai_collect_objects(state: CampaignState,
+                                      objects: chupa.halo.ObjectMap,
+                                      ai_value: i32,
+                                      mut ids: Vec<u32>) -> u32 {
+    let mut_count: u32 = 0
+    let i: u64 = 0
+    while i < state.actors.len() {
+        let actor = state.actors[i]
+        if campaign_hs_ai_ref_matches(actor, ai_value) &&
+            actor.object_id != CAMPAIGN_ACTOR_OBJECT_NONE &&
+            actor_is_alive(objects, actor, state.actor_runtime[i]) {
+            ids.push(actor.object_id)
+            mut_count += 1
+        }
+        i += 1
+    }
+    mut_count
+}
+
+pub fn campaign_hs_ai_force_active(mut state: CampaignState,
+                                   ai_value: i32, active: bool) {
+    ensure_runtime(mut state)
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounters.len() { return }
+    let ei = encounter.to_u64()
+    let mut_runtime = state.encounter_runtime[ei]
+    mut_runtime.force_active = active
+    mut_runtime.active = active
+    if active {
+        mut_runtime.visited = true
+        mut_runtime.cleared = false
+        mut_runtime.remain_active = CAMPAIGN_ENCOUNTER_REMAIN_ACTIVE
+    } else {
+        mut_runtime.remain_active = 0
+    }
+    state.encounter_runtime[ei] = mut_runtime
+    state.encounters[ei].active = active
+}
+
+pub fn campaign_hs_ai_set_respawn(mut state: CampaignState,
+                                  ai_value: i32, seconds: f32) {
+    ensure_runtime(mut state)
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounters.len() { return }
+    let ei = encounter.to_u64()
+    let mut_runtime = state.encounter_runtime[ei]
+    mut_runtime.respawn_enabled = seconds >= 0.0
+    mut_runtime.respawn_delay = 0
+    state.encounter_runtime[ei] = mut_runtime
+}
+
+pub fn campaign_hs_ai_command_list(mut state: CampaignState,
+                                   ai_value: i32, list_value: i32) {
+    ensure_runtime(mut state)
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounters.len() { return }
+    let ei = encounter.to_u64()
+    let mut_runtime = state.encounter_runtime[ei]
+    mut_runtime.command_list = if list_value >= 0 { list_value } else { -1 }
+    mut_runtime.command_list_timer = if list_value >= 0 { 30 } else { 0 }
+    state.encounter_runtime[ei] = mut_runtime
+}
+
+pub fn campaign_hs_ai_command_list_advance(mut state: CampaignState,
+                                           ai_value: i32) {
+    ensure_runtime(mut state)
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounters.len() { return }
+    let ei = encounter.to_u64()
+    let mut_runtime = state.encounter_runtime[ei]
+    mut_runtime.command_list = -1
+    mut_runtime.command_list_timer = 0
+    state.encounter_runtime[ei] = mut_runtime
+}
+
+pub fn campaign_hs_ai_command_list_status(state: CampaignState,
+                                          ai_value: i32) -> i32 {
+    let encounter = (ai_value & 0xffff)
+    if encounter < 0 ||
+        encounter.to_u64() >= state.encounter_runtime.len() { return 1 }
+    let runtime = state.encounter_runtime[encounter.to_u64()]
+    if runtime.command_list < 0 { 1 } else { 3 }
 }
 
 test "empty campaign tables summarize and reset" {
