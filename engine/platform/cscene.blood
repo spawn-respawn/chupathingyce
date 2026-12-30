@@ -87,6 +87,9 @@ fn cscn_material(source: [u8], at: u64) -> GlbMaterial needs { std.Unsafe } {
 pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMotion]) -> u32 needs { std.Unsafe, GlbHost } {
     if out.len() == 0 { return GLB_ERROR_SOURCE }
     out[0] = empty_scene()
+    // CSC1 is built directly from raw v5 map textures and lighting, which are
+    // display-encoded like the Xbox framebuffer rather than linear light.
+    out[0].display_space = true
     if motion.len() != 0 { motion[0] = empty_motion() }
     if source.len() < 80 || cscn_u32(source, 0) != 0x31435343 {
         return GLB_ERROR_LAYOUT
