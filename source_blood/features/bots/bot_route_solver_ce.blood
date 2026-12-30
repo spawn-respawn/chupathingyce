@@ -26,7 +26,7 @@ pub struct BotCeDiagnostics {
     goal_rejected: bool,
 }
 
-// Passed read-only to step for both search and route straightening. A
+// Per-tick snapshot for both search and route straightening. A
 // collision test must resolve the current body, not the one at submission.
 pub struct BotCeSearch<H> {
     tokens: [u64; 32],
@@ -41,7 +41,7 @@ pub struct BotCeJobs<H> {
     active: fn(H, u32, u64) -> bool,
     submit: fn(mut H, u32, u64, u64, move BotCeRequest) -> bool,
     refresh: fn(mut H, u32, u64, chupa.navigation.SnPoint, chupa.navigation.SnPoint) -> bool,
-    step: fn(mut H, u64, u64, u64, BotCeSearch<H>),
+    step: fn(mut H, u64, u64, u64, move BotCeSearch<H>),
     status: fn(H, u32, u64) -> u32,
     take: fn(mut H, u32, u64, u64, u64, mut chupa.navigation.SnRoute, mut BotCeDiagnostics) -> u32,
 }
@@ -125,8 +125,10 @@ pub fn bot_route_solver_ce_update<H>(mut solver: BotRouteSolverCe<H>, resource: 
         }
         client += 1
     }
+    // Give the callback its own snapshot so host cannot retain a borrow of solver.
+    let search = solver.search.clone()
     let step = solver.jobs.step
-    step(mut solver.host, resource, BOT_ROUTE_SOLVER_OBSTACLE_REVISION, now.to_u64(), solver.search)
+    step(mut solver.host, resource, BOT_ROUTE_SOLVER_OBSTACLE_REVISION, now.to_u64(), move search)
 }
 
 pub fn bot_route_solver_ce_begin<H>(mut solver: BotRouteSolverCe<H>, client: u32, unit: i32,

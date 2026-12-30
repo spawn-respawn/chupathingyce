@@ -118,7 +118,7 @@ fn ce_test_clear(mut host: BotCeFixture, unit: i32, a: chupa.navigation.SnPoint,
     ap == 1 && bp == 2
 }
 fn ce_test_step(mut host: BotCeFixture, resource: u64, obstacles: u64, tick: u64,
-                search: BotCeSearch<BotCeFixture>) {
+                move search: BotCeSearch<BotCeFixture>) {
     assert resource == 10 && obstacles == 0
     host.steps += 1
     host.waiting = false
