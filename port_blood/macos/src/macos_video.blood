@@ -76,29 +76,49 @@ pub fn macos_window_toggle_full_screen_space(window: MacosWindowSnapshot)
     MacosFullScreenRequest { send_toggle: window.present }
 }
 
-pub fn macos_metal_library_compile(device_present: bool,
-                                   source_present: bool,
-                                   classes_available: bool)
+@derive(Copy)
+pub struct MacosMetalLibraryCompileFlags {
+    device_present: bool,
+    source_present: bool,
+    classes_available: bool,
+}
+
+pub fn macos_metal_library_compile(flags: MacosMetalLibraryCompileFlags)
     -> MacosMetalCompileRequest {
-    let valid = device_present && source_present && classes_available
+    let valid = flags.device_present && flags.source_present && flags.classes_available
     MacosMetalCompileRequest { valid: valid,
         preserve_invariance: valid, suite_present: valid }
 }
 
-pub fn macos_metal_library_prepare(device_present: bool,
-                                   source_present: bool,
-                                   classes_available: bool)
-    -> MacosMetalCompileRequest {
-    macos_metal_library_compile(device_present, source_present, classes_available)
+@derive(Copy)
+pub struct MacosMetalLibraryPrepareFlags {
+    device_present: bool,
+    source_present: bool,
+    classes_available: bool,
 }
 
-pub fn macos_metal_capture_start(device_present: bool, path_present: bool,
-                                 classes_available: bool)
+pub fn macos_metal_library_prepare(flags: MacosMetalLibraryPrepareFlags)
+    -> MacosMetalCompileRequest {
+    macos_metal_library_compile(MacosMetalLibraryCompileFlags {
+        device_present: flags.device_present,
+        source_present: flags.source_present,
+        classes_available: flags.classes_available,
+    })
+}
+
+@derive(Copy)
+pub struct MacosMetalCaptureStartFlags {
+    device_present: bool,
+    path_present: bool,
+    classes_available: bool,
+}
+
+pub fn macos_metal_capture_start(flags: MacosMetalCaptureStartFlags)
     -> MacosMetalCaptureRequest {
-    let valid = device_present && path_present && classes_available
+    let valid = flags.device_present && flags.path_present && flags.classes_available
     MacosMetalCaptureRequest { start: valid,
         destination: MACOS_METAL_CAPTURE_DESTINATION_GPU_TRACE,
-        path_supplied: path_present }
+        path_supplied: flags.path_present }
 }
 
 pub fn macos_metal_capture_stop(manager_available: bool)
@@ -131,13 +151,29 @@ test "macos swap interval requires a current GL context" {
 }
 
 test "macos metal requests require their host classes and inputs" {
-    let compile = macos_metal_library_compile(true, true, true)
+    let compile = macos_metal_library_compile(MacosMetalLibraryCompileFlags {
+        device_present: true,
+        source_present: true,
+        classes_available: true,
+    })
     assert compile.valid && compile.preserve_invariance && compile.suite_present
-    assert !macos_metal_library_prepare(true, false, true).valid
-    let capture = macos_metal_capture_start(true, true, true)
+    assert !macos_metal_library_prepare(MacosMetalLibraryPrepareFlags {
+        device_present: true,
+        source_present: false,
+        classes_available: true,
+    }).valid
+    let capture = macos_metal_capture_start(MacosMetalCaptureStartFlags {
+        device_present: true,
+        path_present: true,
+        classes_available: true,
+    })
     assert capture.start && capture.path_supplied &&
         capture.destination == MACOS_METAL_CAPTURE_DESTINATION_GPU_TRACE
-    assert !macos_metal_capture_start(true, false, true).start
+    assert !macos_metal_capture_start(MacosMetalCaptureStartFlags {
+        device_present: true,
+        path_present: false,
+        classes_available: true,
+    }).start
     assert macos_metal_capture_stop(true).stop
     assert !macos_metal_capture_stop(false).stop
     assert macos_metal_default_device(true)

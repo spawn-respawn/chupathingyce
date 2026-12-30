@@ -148,9 +148,14 @@ pub fn ai_actor_is_fighting(combat_status: i32, action: i32,
     mut_result
 }
 
-pub fn ai_actor_has_ranged_weapon(weapon_present: bool,
-                                  ranged_attack_inhibited: bool) -> bool {
-    weapon_present && !ranged_attack_inhibited
+@derive(Copy)
+pub struct AiActorHasRangedWeaponFlags {
+    weapon_present: bool,
+    ranged_attack_inhibited: bool,
+}
+
+pub fn ai_actor_has_ranged_weapon(flags: AiActorHasRangedWeaponFlags) -> bool {
+    flags.weapon_present && !flags.ranged_attack_inhibited
 }
 
 pub fn ai_actor_attacking_target(target_type: i32, action_class: i32,
@@ -166,17 +171,22 @@ pub fn ai_actor_attacking_target(target_type: i32, action_class: i32,
     (false, false)
 }
 
+@derive(Copy)
+pub struct AiActorDestinationToleranceFlags {
+    in_vehicle: bool,
+    obey_radius_valid: bool,
+}
+
 // actor_destination_tolerance.
-pub fn ai_actor_destination_tolerance(in_vehicle: bool,
+pub fn ai_actor_destination_tolerance(flags: AiActorDestinationToleranceFlags,
                                       vehicle_destination_radius: f32,
-                                      obey_radius_valid: bool,
                                       obey_radius: f32,
                                       action: i32) -> f32 {
     let mut_tolerance: f32 = 0.5
-    if in_vehicle {
+    if flags.in_vehicle {
         mut_tolerance = vehicle_destination_radius
     }
-    if action == AI_ACTOR_ACTION_OBEY && obey_radius_valid {
+    if action == AI_ACTOR_ACTION_OBEY && flags.obey_radius_valid {
         mut_tolerance = obey_radius
     }
     if action == AI_ACTOR_ACTION_VEHICLE_ACTION {
@@ -219,10 +229,17 @@ pub fn ai_actor_get_timeslice(state_in: AiActorTimesliceState, action: i32,
     AiActorTimesliceResult { state: mut_state, timeslice: mut_timeslice }
 }
 
+@derive(Copy)
+pub struct AiActorUnitEffectFlags {
+    deaf: bool,
+    ignore: bool,
+}
+
 // actor_handle_unit_effect state update. The caller applies stimulus side
 // effects (heard shooting, just killed, bumped, acknowledged) from the flags.
 pub fn ai_actor_unit_effect(current_effect: i32, effect_type: i32,
-                            deaf: bool, ignore: bool) -> AiActorUnitEffectResult {
+                            flags: AiActorUnitEffectFlags) -> AiActorUnitEffectResult {
+    let ignore = flags.ignore
     let mut_unit_effect = current_effect
     let mut_decay: i32 = 0
     if current_effect == -1 || current_effect <= effect_type {
@@ -239,12 +256,12 @@ pub fn ai_actor_unit_effect(current_effect: i32, effect_type: i32,
         refresh_stimuli: false,
     }
     if effect_type == AI_ACTOR_UNIT_EFFECT_SHOOTING {
-        if !deaf && !ignore {
+        if !flags.deaf && !ignore {
             mut_result.sets_shooting = true
             mut_result.refresh_stimuli = true
         }
     } else if effect_type == AI_ACTOR_UNIT_EFFECT_DEATH_SCREAM {
-        if !deaf && !ignore {
+        if !flags.deaf && !ignore {
             mut_result.marks_dead = true
             mut_result.refresh_stimuli = true
         }
@@ -261,27 +278,37 @@ pub fn ai_actor_unit_effect(current_effect: i32, effect_type: i32,
     mut_result
 }
 
+@derive(Copy)
+pub struct AiActorSetActiveFlags {
+    active: bool,
+    already_active: bool,
+    dormant: bool,
+    swarm: bool,
+    swarm_cache_available: bool,
+}
+
 // actor_set_active result: active toggles dormant/mode state; a swarm that
 // cannot allocate its cache asks to be erased next tick.
-pub fn ai_actor_set_active(active: bool, already_active: bool, dormant: bool,
-                           mode: i32, swarm: bool, swarm_cache_available: bool)
+pub fn ai_actor_set_active(flags: AiActorSetActiveFlags,
+                           mode: i32)
     -> (bool, bool, bool, bool) {
+    let dormant = flags.dormant
     // returns (meta_active, dormant, erase_next_tick, success)
-    if already_active == active {
-        return (already_active, dormant, false, true)
+    if flags.already_active == flags.active {
+        return (flags.already_active, dormant, false, true)
     }
     let mut_erase = false
     let mut_success = true
-    if active {
-        if swarm && !swarm_cache_available {
+    if flags.active {
+        if flags.swarm && !flags.swarm_cache_available {
             mut_erase = true
             mut_success = false
         }
     }
     if !mut_success {
-        return (already_active, dormant, mut_erase, false)
+        return (flags.already_active, dormant, mut_erase, false)
     }
-    if active {
+    if flags.active {
         (true, if mode == AI_ACTOR_MODE_BRAINDEAD { false } else { dormant },
             mut_erase, true)
     } else {
@@ -291,25 +318,36 @@ pub fn ai_actor_set_active(active: bool, already_active: bool, dormant: bool,
 
 const AI_ACTOR_ACTION_VEHICLE_ACTION: i32 = 9
 
+@derive(Copy)
+pub struct AiActorDecisionLoopStepFlags {
+    action_performed: bool,
+    action_changed: bool,
+}
+
 // actor_decision_loop continuation: loop until a performed action did not
 // change the action, the iteration cap is hit, or no action was performed
 // and nothing changed. Returns (continue_loop, report_infinite_loop).
-pub fn ai_actor_decision_loop_step(iteration: i32, action_performed: bool,
-                                   action_changed: bool) -> (bool, bool) {
-    if (action_performed && !action_changed) ||
+pub fn ai_actor_decision_loop_step(iteration: i32, flags: AiActorDecisionLoopStepFlags) -> (bool, bool) {
+    if (flags.action_performed && !flags.action_changed) ||
         iteration >= AI_ACTOR_MAX_DECISION_LOOP_ITERATIONS.to_i32() {
         return (false, iteration >= AI_ACTOR_MAX_DECISION_LOOP_ITERATIONS.to_i32())
     }
-    if !action_performed && !action_changed { return (false, false) }
+    if !flags.action_performed && !flags.action_changed { return (false, false) }
     (true, false)
+}
+
+@derive(Copy)
+pub struct AiActorSetTeamAppliesFlags {
+    swarm: bool,
+    swarm_cache_present: bool,
+    unit_present: bool,
 }
 
 // actor_set_team target scope: swarm members both with and without a cached
 // swarm datum, or a single attached unit.
-pub fn ai_actor_set_team_applies(swarm: bool, swarm_cache_present: bool,
-                                 unit_present: bool) -> (bool, bool) {
+pub fn ai_actor_set_team_applies(flags: AiActorSetTeamAppliesFlags) -> (bool, bool) {
     // returns (applies_to_swarm, applies_to_unit)
-    if swarm { (true, false) } else { (false, unit_present) }
+    if flags.swarm { (true, false) } else { (false, flags.unit_present) }
 }
 
 // actor_handle_communication maps received information packets onto
@@ -367,20 +405,44 @@ test "actor predicates and timeslice" {
     assert ai_actor_is_fighting(7, AI_ACTOR_ACTION_FLEE, 0)
     assert !ai_actor_is_fighting(7, AI_ACTOR_ACTION_FLEE, 1)
     assert !ai_actor_is_fighting(6, 3, 0)
-    assert ai_actor_has_ranged_weapon(true, false)
-    assert !ai_actor_has_ranged_weapon(true, true)
-    assert !ai_actor_has_ranged_weapon(false, false)
+    assert ai_actor_has_ranged_weapon(AiActorHasRangedWeaponFlags {
+        weapon_present: true,
+        ranged_attack_inhibited: false,
+    })
+    assert !ai_actor_has_ranged_weapon(AiActorHasRangedWeaponFlags {
+        weapon_present: true,
+        ranged_attack_inhibited: true,
+    })
+    assert !ai_actor_has_ranged_weapon(AiActorHasRangedWeaponFlags {
+        weapon_present: false,
+        ranged_attack_inhibited: false,
+    })
     let attack = ai_actor_attacking_target(11, 4, false, 1)
     assert attack.0 && !attack.1
     let grenade = ai_actor_attacking_target(11, 4, true, 0)
     assert grenade.0 && grenade.1
     assert !ai_actor_attacking_target(8, 4, true, 1).0
     assert !ai_actor_attacking_target(11, 3, true, 1).0
-    assert ai_actor_destination_tolerance(false, 0.0, false, 0.0, 3) == 0.5
-    assert ai_actor_destination_tolerance(true, 2.0, false, 0.0, 3) == 2.0
-    assert ai_actor_destination_tolerance(false, 0.0, true, 0.1, AI_ACTOR_ACTION_OBEY) == 0.2
-    assert ai_actor_destination_tolerance(false, 0.0, true, 1.5, AI_ACTOR_ACTION_OBEY) == 1.5
-    assert ai_actor_destination_tolerance(true, 2.0, false, 0.0, 9) == 0.7
+    assert ai_actor_destination_tolerance(AiActorDestinationToleranceFlags {
+        in_vehicle: false,
+        obey_radius_valid: false,
+    }, 0.0, 0.0, 3) == 0.5
+    assert ai_actor_destination_tolerance(AiActorDestinationToleranceFlags {
+        in_vehicle: true,
+        obey_radius_valid: false,
+    }, 2.0, 0.0, 3) == 2.0
+    assert ai_actor_destination_tolerance(AiActorDestinationToleranceFlags {
+        in_vehicle: false,
+        obey_radius_valid: true,
+    }, 0.0, 0.1, AI_ACTOR_ACTION_OBEY) == 0.2
+    assert ai_actor_destination_tolerance(AiActorDestinationToleranceFlags {
+        in_vehicle: false,
+        obey_radius_valid: true,
+    }, 0.0, 1.5, AI_ACTOR_ACTION_OBEY) == 1.5
+    assert ai_actor_destination_tolerance(AiActorDestinationToleranceFlags {
+        in_vehicle: true,
+        obey_radius_valid: false,
+    }, 2.0, 0.0, 9) == 0.7
     let base = AiActorTimesliceState {
         service_timer: 0, last_highest_service_timer: 0,
         current_highest_service_timer: 0, time_given_this_frame: false,
@@ -403,45 +465,105 @@ test "actor predicates and timeslice" {
 }
 
 test "actor unit effect and activation policy" {
-    let shooting = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, false, false)
+    let shooting = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, AiActorUnitEffectFlags {
+        deaf: false,
+        ignore: false,
+    })
     assert shooting.accepted
     assert shooting.sets_shooting
     assert shooting.refresh_stimuli
     assert shooting.prop_unit_effect_decay_ticks == 30
-    let deaf = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, true, false)
+    let deaf = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_SHOOTING, AiActorUnitEffectFlags {
+        deaf: true,
+        ignore: false,
+    })
     assert !deaf.sets_shooting
     assert !deaf.refresh_stimuli
-    let magic = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT, false, false)
+    let magic = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT, AiActorUnitEffectFlags {
+        deaf: false,
+        ignore: false,
+    })
     assert magic.marks_acknowledged
     assert magic.prop_unit_effect_decay_ticks == 150
-    let lower = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_BUMP, false, false)
+    let lower = ai_actor_unit_effect(-1, AI_ACTOR_UNIT_EFFECT_BUMP, AiActorUnitEffectFlags {
+        deaf: false,
+        ignore: false,
+    })
     assert lower.refresh_stimuli
     assert !lower.marks_dead
     let stale = ai_actor_unit_effect(AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT,
-        AI_ACTOR_UNIT_EFFECT_BUMP, false, false)
+        AI_ACTOR_UNIT_EFFECT_BUMP, AiActorUnitEffectFlags { deaf: false, ignore: false })
     assert stale.prop_unit_effect == AI_ACTOR_UNIT_EFFECT_MAGIC_SIGHT
     assert !stale.accepted
-    let same = ai_actor_set_active(true, true, false, 2, false, true)
+    let same = ai_actor_set_active(AiActorSetActiveFlags {
+        active: true,
+        already_active: true,
+        dormant: false,
+        swarm: false,
+        swarm_cache_available: true,
+    }, 2)
     assert same.0 && !same.2
-    let activate = ai_actor_set_active(true, false, true, 0, false, true)
+    let activate = ai_actor_set_active(AiActorSetActiveFlags {
+        active: true,
+        already_active: false,
+        dormant: true,
+        swarm: false,
+        swarm_cache_available: true,
+    }, 0)
     assert activate.0
     assert !activate.1
-    let deactivate = ai_actor_set_active(false, true, false, 3, false, true)
+    let deactivate = ai_actor_set_active(AiActorSetActiveFlags {
+        active: false,
+        already_active: true,
+        dormant: false,
+        swarm: false,
+        swarm_cache_available: true,
+    }, 3)
     assert !deactivate.0
     assert deactivate.1
-    let blocked = ai_actor_set_active(true, false, true, 3, true, false)
+    let blocked = ai_actor_set_active(AiActorSetActiveFlags {
+        active: true,
+        already_active: false,
+        dormant: true,
+        swarm: true,
+        swarm_cache_available: false,
+    }, 3)
     assert !blocked.0
     assert blocked.2
 }
 
 test "actor decision loop communication and service tick policy" {
-    assert ai_actor_decision_loop_step(1, true, true) == (true, false)
-    assert ai_actor_decision_loop_step(1, true, false) == (false, false)
-    assert ai_actor_decision_loop_step(1, false, false) == (false, false)
-    assert ai_actor_decision_loop_step(10, true, true) == (false, true)
-    assert ai_actor_set_team_applies(true, false, false) == (true, false)
-    assert ai_actor_set_team_applies(false, false, true) == (false, true)
-    assert ai_actor_set_team_applies(false, false, false) == (false, false)
+    assert ai_actor_decision_loop_step(1, AiActorDecisionLoopStepFlags {
+        action_performed: true,
+        action_changed: true,
+    }) == (true, false)
+    assert ai_actor_decision_loop_step(1, AiActorDecisionLoopStepFlags {
+        action_performed: true,
+        action_changed: false,
+    }) == (false, false)
+    assert ai_actor_decision_loop_step(1, AiActorDecisionLoopStepFlags {
+        action_performed: false,
+        action_changed: false,
+    }) == (false, false)
+    assert ai_actor_decision_loop_step(10, AiActorDecisionLoopStepFlags {
+        action_performed: true,
+        action_changed: true,
+    }) == (false, true)
+    assert ai_actor_set_team_applies(AiActorSetTeamAppliesFlags {
+        swarm: true,
+        swarm_cache_present: false,
+        unit_present: false,
+    }) == (true, false)
+    assert ai_actor_set_team_applies(AiActorSetTeamAppliesFlags {
+        swarm: false,
+        swarm_cache_present: false,
+        unit_present: true,
+    }) == (false, true)
+    assert ai_actor_set_team_applies(AiActorSetTeamAppliesFlags {
+        swarm: false,
+        swarm_cache_present: false,
+        unit_present: false,
+    }) == (false, false)
     assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_COMBAT_STIMULUS) == 1
     assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_TARGET_KNOWLEDGE) == 2
     assert ai_actor_communication_stimulus(AI_ACTOR_INFORMATION_ALLEGIANCE) == 0

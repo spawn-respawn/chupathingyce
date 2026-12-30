@@ -32,8 +32,15 @@ pub const D3DCMP_GREATER: u32 = 5
 pub const D3DCMP_NOTEQUAL: u32 = 6
 pub const D3DCMP_GREATEREQUAL: u32 = 7
 
-pub fn nv2a_register_expression(reg: u32, stage: i32, unique_c0: bool,
-                                unique_c1: bool) -> str {
+@derive(Copy)
+pub struct Nv2aRegisterExpressionFlags {
+    unique_c0: bool,
+    unique_c1: bool,
+}
+
+pub fn nv2a_register_expression(reg: u32, stage: i32, flags: Nv2aRegisterExpressionFlags) -> str {
+    let unique_c0 = flags.unique_c0
+    let unique_c1 = flags.unique_c1
     if reg == NV2A_REGISTER_C0 {
         if stage < 0 { "ps_final_c0" }
         else { "ps_c0[${if unique_c0 { stage } else { 0 }}]" }
@@ -124,16 +131,29 @@ pub fn nv2a_input_mapping_class(input: u32) -> u32 {
 }
 
 test "nv2a register and combiner names" {
-    assert nv2a_register_expression(NV2A_REGISTER_C0, 2, true, false) ==
+    assert nv2a_register_expression(NV2A_REGISTER_C0, 2, Nv2aRegisterExpressionFlags {
+        unique_c0: true,
+        unique_c1: false,
+    }) ==
         "ps_c0[2]"
-    assert nv2a_register_expression(NV2A_REGISTER_C0, 2, false, false) ==
+    assert nv2a_register_expression(NV2A_REGISTER_C0, 2, Nv2aRegisterExpressionFlags {
+        unique_c0: false,
+        unique_c1: false,
+    }) ==
         "ps_c0[0]"
-    assert nv2a_register_expression(NV2A_REGISTER_C1, -1, true, true) ==
+    assert nv2a_register_expression(NV2A_REGISTER_C1, -1, Nv2aRegisterExpressionFlags {
+        unique_c0: true,
+        unique_c1: true,
+    }) ==
         "ps_final_c1"
-    assert nv2a_register_expression(NV2A_REGISTER_V1R0_SUM, -1, false,
-        false) == "v1r0_sum"
-    assert nv2a_register_expression(NV2A_REGISTER_V1R0_SUM, 1, false,
-        false) == "vec4(0.0)"
+    assert nv2a_register_expression(NV2A_REGISTER_V1R0_SUM, -1, Nv2aRegisterExpressionFlags {
+        unique_c0: false,
+        unique_c1: false,
+    }) == "v1r0_sum"
+    assert nv2a_register_expression(NV2A_REGISTER_V1R0_SUM, 1, Nv2aRegisterExpressionFlags {
+        unique_c0: false,
+        unique_c1: false,
+    }) == "vec4(0.0)"
     assert nv2a_destination_name(NV2A_REGISTER_T2) == .Some("t2")
     assert nv2a_destination_name(7).is_none()
     assert nv2a_combiner_input_suffix(0x10, true) == ".a"

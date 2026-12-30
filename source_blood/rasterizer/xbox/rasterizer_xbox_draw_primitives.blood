@@ -149,12 +149,16 @@ pub fn rasterizer_geometry_vertex_size(vertex_type: i16) -> i32 {
     0
 }
 
+@derive(Copy)
+pub struct RasterizerDynamicGeometryInitializeFlags {
+    device_present: bool,
+    allocation_succeeds: bool,
+}
+
 pub fn rasterizer_dynamic_geometry_initialize(
     mut state: RasterizerDynamicGeometryState,
-    device_present: bool,
-    allocation_succeeds: bool
-) -> bool {
-    let success = device_present && allocation_succeeds
+    flags: RasterizerDynamicGeometryInitializeFlags) -> bool {
+    let success = flags.device_present && flags.allocation_succeeds
     state.triangle_maximum = RASTERIZER_MAXIMUM_DYNAMIC_TRIANGLES
     if success { state.index_hardware_format_id = 1 } else { state.index_hardware_format_id = 0 }
     let vertex_type: i32 = 0
@@ -399,28 +403,33 @@ pub fn rasterizer_draw_dynamic_vertices_plan(
     request
 }
 
+@derive(Copy)
+pub struct RasterizerDrawPlanFlags {
+    use_dynamic_triangles: bool,
+    use_dynamic_vertices: bool,
+}
+
 pub fn rasterizer_draw_plan(
     state: RasterizerDynamicGeometryState,
-    use_dynamic_triangles: bool,
+    flags: RasterizerDrawPlanFlags,
     dynamic_triangle_buffer_index: i32,
     first_triangle_index: i32, triangle_count: i32,
     triangle_type: i16, triangle_buffer_count: i32, triangle_buffer_id: u32,
-    use_dynamic_vertices: bool,
     dynamic_vertex_buffer_index: i32,
     vertex_type: i16, vertex_buffer_id: u32
 ) -> RasterizerDrawRequest {
-    if use_dynamic_triangles {
+    if flags.use_dynamic_triangles {
         if dynamic_triangle_buffer_index < 0 || dynamic_triangle_buffer_index >= state.triangle_buffer_count {
             return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: true, error_count: 1 }
         }
         let dynamic_buffer = state.triangle_buffers[dynamic_triangle_buffer_index.to_u64()]
         let (ok, clamped) = draw_primitives_dynamic_triangle_count_valid(dynamic_buffer.triangle_count, first_triangle_index, triangle_count)
         if !ok { return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: true, error_count: 1 } }
-        return rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
+        return rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, flags.use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
     }
     let (ok, clamped) = draw_primitives_triangle_buffer_valid(triangle_type, triangle_buffer_count, triangle_count)
     if !ok { return RasterizerDrawRequest { valid: false, draw: false, vertex_type: 0, layout_index: -1, primitive_type: 0, first_vertex: 0, vertex_count: 0, index_count: 0, vertex_stride: 0, vertex_buffer_id: 0, index_buffer_id: 0, byte_order: 0, dynamic: false, error_count: 1 } }
-    rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
+    rasterizer_draw_plan_result(state, clamped, first_triangle_index, triangle_type, triangle_buffer_count, triangle_buffer_id, flags.use_dynamic_vertices, dynamic_vertex_buffer_index, vertex_type, vertex_buffer_id)
 }
 
 fn rasterizer_draw_plan_result(
@@ -464,15 +473,21 @@ pub fn rasterizer_draw(
 ) -> RasterizerDrawRequest {
     let use_dynamic_triangles = dynamic_triangle_buffer_index != xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
     let use_dynamic_vertices = dynamic_vertex_buffer_index != xbox_rasterizer_xbox_draw_primitives_RASTERIZER_NONE
-    rasterizer_draw_plan(state, use_dynamic_triangles, dynamic_triangle_buffer_index,
+    rasterizer_draw_plan(state, RasterizerDrawPlanFlags {
+        use_dynamic_triangles: use_dynamic_triangles,
+        use_dynamic_vertices: use_dynamic_vertices,
+    }, dynamic_triangle_buffer_index,
         first_triangle_index, triangle_count, triangle_type, triangle_buffer_count,
-        triangle_buffer_id, use_dynamic_vertices, dynamic_vertex_buffer_index,
+        triangle_buffer_id, dynamic_vertex_buffer_index,
         vertex_type, vertex_buffer_id)
 }
 
 test "dynamic geometry allocates typed buffers and validates draws" {
     let state = rasterizer_dynamic_geometry_state_empty()
-    assert rasterizer_dynamic_geometry_initialize(mut state, true, true)
+    assert rasterizer_dynamic_geometry_initialize(mut state, RasterizerDynamicGeometryInitializeFlags {
+        device_present: true,
+        allocation_succeeds: true,
+    })
     rasterizer_dynamic_geometry_begin(mut state, 0, 1, false)
     let triangles = xbox_rasterizer_xbox_draw_primitives_rasterizer_dynamic_triangles_new(mut state, 4)
     assert triangles == 0 && state.triangle_count == 4

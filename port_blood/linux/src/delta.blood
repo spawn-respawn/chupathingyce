@@ -25,10 +25,17 @@ pub fn delta_widens(builtin_announce: i32, builtin_minimum: i32, builtin_maximum
         announce: i32, minimum: i32, maximum: i32) -> bool {
     announce > builtin_announce || minimum < builtin_minimum || maximum > builtin_maximum
 }
-pub fn delta_refresh_delay(online: bool, failed: bool, server: bool) -> i64 {
-    if !online { DELTA_OFFLINE_INTERVAL }
-    else if failed { DELTA_RETRY_INTERVAL }
-    else if server { DELTA_SERVER_REFRESH_INTERVAL }
+@derive(Copy)
+pub struct DeltaRefreshDelayFlags {
+    online: bool,
+    failed: bool,
+    server: bool,
+}
+
+pub fn delta_refresh_delay(flags: DeltaRefreshDelayFlags) -> i64 {
+    if !flags.online { DELTA_OFFLINE_INTERVAL }
+    else if flags.failed { DELTA_RETRY_INTERVAL }
+    else if flags.server { DELTA_SERVER_REFRESH_INTERVAL }
     else { DELTA_REFRESH_INTERVAL }
 }
 pub fn delta_platform_floor_refuses(floor: i32, legacy_version: i32) -> bool {
@@ -46,10 +53,26 @@ test "delta legacy serials widening and refresh delays" {
     assert delta_widens(100, 10, 120, 101, 10, 120)
     assert delta_widens(100, 10, 120, 100, 9, 120)
     assert !delta_widens(100, 10, 120, 100, 10, 120)
-    assert delta_refresh_delay(false, false, false) == DELTA_OFFLINE_INTERVAL
-    assert delta_refresh_delay(true, true, false) == DELTA_RETRY_INTERVAL
-    assert delta_refresh_delay(true, false, true) == DELTA_SERVER_REFRESH_INTERVAL
-    assert delta_refresh_delay(true, false, false) == DELTA_REFRESH_INTERVAL
+    assert delta_refresh_delay(DeltaRefreshDelayFlags {
+        online: false,
+        failed: false,
+        server: false,
+    }) == DELTA_OFFLINE_INTERVAL
+    assert delta_refresh_delay(DeltaRefreshDelayFlags {
+        online: true,
+        failed: true,
+        server: false,
+    }) == DELTA_RETRY_INTERVAL
+    assert delta_refresh_delay(DeltaRefreshDelayFlags {
+        online: true,
+        failed: false,
+        server: true,
+    }) == DELTA_SERVER_REFRESH_INTERVAL
+    assert delta_refresh_delay(DeltaRefreshDelayFlags {
+        online: true,
+        failed: false,
+        server: false,
+    }) == DELTA_REFRESH_INTERVAL
     assert delta_platform_floor_refuses(20, 19)
     assert !delta_platform_floor_refuses(20, 20)
     assert delta_hold_active(100, 50)

@@ -54,27 +54,36 @@ pub struct OpenSauceMapFlags {
     multiplayer: bool,
 }
 
-pub fn opensauce_session_map_flags(header_ok: bool, map_type: u16,
-                                   local_only: bool, yelo_flags: u16)
+@derive(Copy)
+pub struct OpensauceSessionMapFlagInputs {
+    header_ok: bool,
+    local_only: bool,
+}
+
+pub fn opensauce_session_map_flags(options: OpensauceSessionMapFlagInputs, map_type: u16, yelo_flags: u16)
     -> Option<OpenSauceMapFlags> {
-    if !header_ok { return .None }
+    if !options.header_ok { return .None }
     .Some(OpenSauceMapFlags {
-        flags: if local_only { yelo_flags } else { 0 },
+        flags: if options.local_only { yelo_flags } else { 0 },
         multiplayer: map_type ==
             OPENSAUCE_MAP_TYPE_MULTIPLAYER.to_u16(),
     })
 }
 
+@derive(Copy)
+pub struct OpensauceMapsNamedFlaggedFlags {
+    file_found: bool,
+    header_ok: bool,
+    local_only: bool,
+}
+
 pub fn opensauce_maps_named_flagged(map_name: str, family: i32,
-                                    file_found: bool,
-                                    header_ok: bool, map_type: u16,
-                                    local_only: bool, yelo_flags: u16)
+                                    options: OpensauceMapsNamedFlaggedFlags, map_type: u16, yelo_flags: u16)
     -> bool {
-    if !opensauce_session_map_header(map_name, family, file_found) {
+    if !opensauce_session_map_header(map_name, family, options.file_found) {
         return false
     }
-    let flags = opensauce_session_map_flags(header_ok, map_type,
-        local_only, yelo_flags) ?? OpenSauceMapFlags { flags: 0,
+    let flags = opensauce_session_map_flags(OpensauceSessionMapFlagInputs { header_ok: options.header_ok, local_only: options.local_only }, map_type, yelo_flags) ?? OpenSauceMapFlags { flags: 0,
             multiplayer: false }
     flags.flags != 0
 }
@@ -85,9 +94,14 @@ pub fn opensauce_session_campaign_map(header_ok: bool, opensauce: i32,
         map_type == OPENSAUCE_MAP_TYPE_CAMPAIGN
 }
 
-pub fn opensauce_maps_cooperative_level(config_coop: bool,
-                                        is_campaign_map: bool) -> bool {
-    config_coop && is_campaign_map
+@derive(Copy)
+pub struct OpensauceMapsCooperativeLevelFlags {
+    config_coop: bool,
+    is_campaign_map: bool,
+}
+
+pub fn opensauce_maps_cooperative_level(flags: OpensauceMapsCooperativeLevelFlags) -> bool {
+    flags.config_coop && flags.is_campaign_map
 }
 
 @derive(Copy)
@@ -213,17 +227,31 @@ test "OpenSauce session flags coop refusal and hosting cache" {
     assert !opensauce_session_map_header("a", 0, true)
     assert !opensauce_session_map_header("a@ce", 4, true)
     assert !opensauce_session_map_header("", 1, true)
-    let flags = opensauce_session_map_flags(true, 1, true, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
+    let flags = opensauce_session_map_flags(OpensauceSessionMapFlagInputs { header_ok: true, local_only: true }, 1, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
     assert flags.flags == 5 && flags.multiplayer
-    assert opensauce_session_map_flags(false, 1, true, 5) is .None
-    let no_flags = opensauce_session_map_flags(true, 0, false, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
+    assert opensauce_session_map_flags(OpensauceSessionMapFlagInputs { header_ok: false, local_only: true }, 1, 5) is .None
+    let no_flags = opensauce_session_map_flags(OpensauceSessionMapFlagInputs { header_ok: true, local_only: false }, 0, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
     assert no_flags.flags == 0 && !no_flags.multiplayer
-    assert opensauce_maps_named_flagged("a@ce", 1, true, true, 1, true, 5)
-    assert !opensauce_maps_named_flagged("a@ce", 1, true, true, 1, false, 5)
+    assert opensauce_maps_named_flagged("a@ce", 1, OpensauceMapsNamedFlaggedFlags {
+        file_found: true,
+        header_ok: true,
+        local_only: true,
+    }, 1, 5)
+    assert !opensauce_maps_named_flagged("a@ce", 1, OpensauceMapsNamedFlaggedFlags {
+        file_found: true,
+        header_ok: true,
+        local_only: false,
+    }, 1, 5)
     assert opensauce_session_campaign_map(true, 1, 0)
     assert !opensauce_session_campaign_map(true, 1, 1)
-    assert opensauce_maps_cooperative_level(true, true)
-    assert !opensauce_maps_cooperative_level(false, true)
+    assert opensauce_maps_cooperative_level(OpensauceMapsCooperativeLevelFlags {
+        config_coop: true,
+        is_campaign_map: true,
+    })
+    assert !opensauce_maps_cooperative_level(OpensauceMapsCooperativeLevelFlags {
+        config_coop: false,
+        is_campaign_map: true,
+    })
 
     let server = opensauce_maps_session_now(OpenSauceSessionInput {
         server_present: true, client_present: false,

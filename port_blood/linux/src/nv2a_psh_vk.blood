@@ -16,12 +16,17 @@ pub struct PshStage {
     sampled: bool,
 }
 
-pub fn register_expression(reg: u32, stage: i32, unique_c0: bool,
-                           unique_c1: bool) -> str {
+@derive(Copy)
+pub struct RegisterExpressionFlags {
+    unique_c0: bool,
+    unique_c1: bool,
+}
+
+pub fn register_expression(reg: u32, stage: i32, flags: RegisterExpressionFlags) -> str {
     let mut_name = if reg < 16 { "r${reg}" }
         else if reg < 32 { "c${reg}" } else { "SC${reg}" }
-    if unique_c0 && stage >= 0 { "unique_c0_${stage}" }
-    else if unique_c1 && stage >= 0 { "unique_c1_${stage}" }
+    if flags.unique_c0 && stage >= 0 { "unique_c0_${stage}" }
+    else if flags.unique_c1 && stage >= 0 { "unique_c1_${stage}" }
     else { mut_name }
 }
 
@@ -94,9 +99,15 @@ pub fn nv2a_vk_pixel_shader_to_glsl(key: u32, stages: Vec<PshStage>) -> str {
 }
 
 test "pixel shader mapping and operators" {
-    assert register_expression(0, 0, false, false) == "r0"
-    assert register_expression(16, 1, true, false) == "unique_c0_1"
-    assert register_expression(32, 0, false, true) == "unique_c1_0"
+    assert register_expression(0, 0, RegisterExpressionFlags { unique_c0: false, unique_c1: false }) == "r0"
+    assert register_expression(16, 1, RegisterExpressionFlags {
+        unique_c0: true,
+        unique_c1: false,
+    }) == "unique_c0_1"
+    assert register_expression(32, 0, RegisterExpressionFlags {
+        unique_c0: false,
+        unique_c1: true,
+    }) == "unique_c1_0"
     assert combiner_input(0, false) == ""
     assert combiner_input(1, false) == "0.0"
     assert destination_name(3) == "r3"

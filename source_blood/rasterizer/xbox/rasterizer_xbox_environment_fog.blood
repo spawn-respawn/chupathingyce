@@ -259,13 +259,18 @@ fn rasterizer_fog_pin(value: f32, lower: f32, upper: f32) -> f32 {
     if value < lower { lower } else if value > upper { upper } else { value }
 }
 
-pub fn rasterizer_environment_fog_screen_is_active(
-    mut state: RasterizerFogState,
+@derive(Copy)
+pub struct RasterizerEnvironmentFogScreenIsActiveFlags {
     screen_present: bool,
-    screen: RasterizerFogScreen,
     drawing_mode_normal: bool,
     draw_fog_screen: bool,
     target_primary: bool,
+}
+
+pub fn rasterizer_environment_fog_screen_is_active(
+    mut state: RasterizerFogState,
+    flags: RasterizerEnvironmentFogScreenIsActiveFlags,
+    screen: RasterizerFogScreen,
     camera_position: RasterizerFogVector3,
     plane_normal: RasterizerFogVector3,
     plane_d: f32,
@@ -275,8 +280,8 @@ pub fn rasterizer_environment_fog_screen_is_active(
     frame_index: u32
 ) -> (bool, f32) {
     state.screen_active = false
-    if !screen_present || planar_maximum_depth == 0.0 ||
-        !drawing_mode_normal || !draw_fog_screen || !target_primary ||
+    if !flags.screen_present || planar_maximum_depth == 0.0 ||
+        !flags.drawing_mode_normal || !flags.draw_fog_screen || !flags.target_primary ||
         screen.layer_count <= 0 || !rasterizer_environment_fog_screen_layer_count_valid(screen.layer_count, state.layer_count_reported).0 ||
         screen.map_index == -1 || screen.far_distance == 0.0 || screen.far_density == 0.0 ||
         (((runtime_flags & RASTERIZER_FOG_FLAG_USE_FIXED_DENSITY) != 0) && screen_external_intensity <= 0.0) {
@@ -383,9 +388,15 @@ fn rasterizer_fog_rgb_pixel32(color: RasterizerFogRgb) -> u32 {
         rasterizer_fog_clamp8(color.blue)
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogBeginFlags {
+    drawing_mode_normal: bool,
+    draw_fog: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(
     mut state: RasterizerFogState,
-    drawing_mode_normal: bool, draw_fog: bool,
+    flags: XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogBeginFlags,
     camera_position: RasterizerFogVector3,
     plane_normal: RasterizerFogVector3, plane_d: f32,
     atmosphere_max_distance: f32, planar_max_depth: f32,
@@ -403,7 +414,7 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(
         alpha_reference: 0, z_test: false, z_compare_equal: false,
         z_write: false, zbias: 0, pixel_shader: rasterizer_fog_pixel_shader_empty(),
     }
-    if !drawing_mode_normal || !draw_fog { return plan }
+    if !flags.drawing_mode_normal || !flags.draw_fog { return plan }
     let distance = camera_position.i * plane_normal.i + camera_position.j * plane_normal.j +
         camera_position.k * plane_normal.k - plane_d
     let mut_atm = rasterizer_fog_pin(distance / atmosphere_max_distance, 0.0, 1.0)
@@ -450,12 +461,18 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(
     }
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogDrawFlags {
+    drawing_mode_normal: bool,
+    draw_fog: bool,
+    statistics_mode: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_draw(
-    drawing_mode_normal: bool, draw_fog: bool,
+    flags: XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogDrawFlags,
     shader_type: i16, shader_permutation_index: i16,
     dynamic_triangle_buffer_index: i32, first_triangle_index: i32,
-    triangle_count: i32, vertex_type: i16, statistics_mode: bool
-) -> RasterizerFogDrawPlan {
+    triangle_count: i32, vertex_type: i16) -> RasterizerFogDrawPlan {
     let plan = RasterizerFogDrawPlan {
         draw: false, shader_type: shader_type,
         vertex_shader_index: RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG,
@@ -464,23 +481,28 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_draw(
         first_triangle_index: first_triangle_index, triangle_count: triangle_count,
         environment_fog_dynamic_draw_count_inc: false,
     }
-    if !drawing_mode_normal || !draw_fog || shader_type != RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT {
+    if !flags.drawing_mode_normal || !flags.draw_fog || shader_type != RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT {
         return plan
     }
     plan.draw = true
-    plan.environment_fog_dynamic_draw_count_inc = statistics_mode
+    plan.environment_fog_dynamic_draw_count_inc = flags.statistics_mode
     plan
+}
+
+@derive(Copy)
+pub struct RasterizerEnvironmentFogScreenModelBeginFlags {
+    active: bool,
+    statistics_mode: bool,
 }
 
 pub fn rasterizer_environment_fog_screen_model_begin(
     mut state: RasterizerFogState,
-    active: bool,
+    flags: RasterizerEnvironmentFogScreenModelBeginFlags,
     params: RasterizerFogModelParameters,
     camera_position: RasterizerFogVector3,
     camera_forward: RasterizerFogVector3,
-    screen_far_distance: f32,
-    statistics_mode: bool
-) -> RasterizerFogScreenModelPlan {
+    screen_far_distance: f32) -> RasterizerFogScreenModelPlan {
+    let active = flags.active
     let plan = RasterizerFogScreenModelPlan {
         active: active, admit: false,
         environment_fog_screen_model_count_inc: false,
@@ -499,25 +521,30 @@ pub fn rasterizer_environment_fog_screen_model_begin(
         plan.active = true
         plan.admit = true
         plan.first_person = (params.geometry_flags & (1u32 << 7)) != 0
-        plan.environment_fog_screen_model_count_inc = statistics_mode
+        plan.environment_fog_screen_model_count_inc = flags.statistics_mode
     }
     plan
+}
+
+@derive(Copy)
+pub struct RasterizerEnvironmentFogScreenModelSubmitFlags {
+    drawing_mode_normal: bool,
+    draw_fog_screen: bool,
+    first_person: bool,
 }
 
 pub fn rasterizer_environment_fog_screen_model_submit(
     mut state: RasterizerFogState,
     model: RasterizerFogModelParameters,
-    drawing_mode_normal: bool,
-    draw_fog_screen: bool,
-    first_person: bool
-) -> RasterizerFogScreenModelPlan {
+    flags: RasterizerEnvironmentFogScreenModelSubmitFlags) -> RasterizerFogScreenModelPlan {
+    let first_person = flags.first_person
     let plan = RasterizerFogScreenModelPlan {
         active: false, admit: false, environment_fog_screen_model_count_inc: false,
         base_map_scale: model.base_map_scale, first_person: first_person,
         node_matrix_count: model.node_matrix_count,
         opaque_model_count: state.opaque_model_count, too_many_opaque_models: false,
     }
-    if !drawing_mode_normal || !draw_fog_screen { return plan }
+    if !flags.drawing_mode_normal || !flags.draw_fog_screen { return plan }
     if state.opaque_model_count < RASTERIZER_FOG_MAX_OPAQUE_MODELS {
         state.opaque_model_count += 1
         plan.opaque_model_count = state.opaque_model_count
@@ -540,12 +567,17 @@ pub fn rasterizer_environment_fog_screen_model_end(mut state: RasterizerFogState
     state.model_present = false
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogScreenBeginFlags {
+    active: bool,
+    draw_first_pass: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_begin(
     mut state: RasterizerFogState,
-    pass: i16, active: bool, screen: RasterizerFogScreen,
+    pass: i16, flags: XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogScreenBeginFlags, screen: RasterizerFogScreen,
     window_index: i32, viewport_width: i16, viewport_height: i16,
-    vertical_field_of_view: f32, draw_first_pass: bool
-) -> RasterizerFogScreenBeginPlan {
+    vertical_field_of_view: f32) -> RasterizerFogScreenBeginPlan {
     let plan = RasterizerFogScreenBeginPlan {
         active: false, pass: pass, layer_count: screen.layer_count,
         eye_density: state.fog_eye_density, layer_spacing: 0.0,
@@ -553,7 +585,7 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_be
         screen_constants: [0.0; 20], fog_screen_flag: false,
         fog_screen_model_flag: false, rotation: 0.0, base_z: 0.0,
     }
-    if pass < 0 || pass > 1 || !active || state.fog_eye_density <= 0.0 ||
+    if pass < 0 || pass > 1 || !flags.active || state.fog_eye_density <= 0.0 ||
         window_index < 0 || window_index >= 4 || viewport_width <= 0 || viewport_height <= 0 {
         state.local_fog_pass = pass
         return plan
@@ -581,7 +613,7 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_be
         win.rotation = 0.0
         win.base_z = 0.0
     }
-    if draw_first_pass {
+    if flags.draw_first_pass {
         state.local_fog_screen_flag = true
     }
     RasterizerFogScreenBeginPlan {
@@ -595,12 +627,17 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_be
     }
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogScreenDrawFlags {
+    active: bool,
+    fog_screen_flag: bool,
+    statistics_mode: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_draw(
-    active: bool, pass: i16, fog_screen_flag: bool,
+    flags: XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogScreenDrawFlags, pass: i16,
     shader_permutation_index: i16, dynamic_triangle_buffer_index: i32,
-    first_triangle_index: i32, triangle_count: i32, vertex_type: i16,
-    statistics_mode: bool
-) -> RasterizerFogDrawPlan {
+    first_triangle_index: i32, triangle_count: i32, vertex_type: i16) -> RasterizerFogDrawPlan {
     let plan = RasterizerFogDrawPlan {
         draw: false, shader_type: RASTERIZER_FOG_SHADER_TYPE_ENVIRONMENT,
         vertex_shader_index: RASTERIZER_FOG_VERTEX_SHADER_ENVIRONMENT_FOG_SCREEN,
@@ -609,9 +646,9 @@ pub fn xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_dr
         first_triangle_index: first_triangle_index, triangle_count: triangle_count,
         environment_fog_dynamic_draw_count_inc: false,
     }
-    if !active || (pass != 0 && pass != 1) || !fog_screen_flag { return plan }
+    if !flags.active || (pass != 0 && pass != 1) || !flags.fog_screen_flag { return plan }
     plan.draw = true
-    plan.environment_fog_dynamic_draw_count_inc = statistics_mode
+    plan.environment_fog_dynamic_draw_count_inc = flags.statistics_mode
     plan
 }
 
@@ -637,7 +674,10 @@ test "environment fog begin and screen activation policies match source" {
     let camera = RasterizerFogVector3 { i: 0.0, j: 0.0, k: 0.0 }
     let normal = RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }
     let color = RasterizerFogRgb { red: 0.5, green: 0.5, blue: 0.5 }
-    let begin = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(mut state, true, true,
+    let begin = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_begin(mut state, XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogBeginFlags {
+        drawing_mode_normal: true,
+        draw_fog: true,
+    },
         camera, normal, -10.0, 20.0, 10.0, 0, 0.5, 0.5, color, color)
     assert begin.active && begin.atmospheric_eye_density == 0.5
     assert begin.planar_eye_density == 0.0
@@ -652,7 +692,12 @@ test "environment fog begin and screen activation policies match source" {
         wind_acceleration_weight: 0.5, wind_perpendicular_weight: 0.5,
     }
     let (active, density) = rasterizer_environment_fog_screen_is_active(mut state,
-        true, screen, true, true, true, camera, normal, 0.0, 10.0, 0, 0.0, 1)
+        RasterizerEnvironmentFogScreenIsActiveFlags {
+            screen_present: true,
+            drawing_mode_normal: true,
+            draw_fog_screen: true,
+            target_primary: true,
+        }, screen, camera, normal, 0.0, 10.0, 0, 0.0, 1)
     assert active && density > 0.0
     let wind_input = state.windows[0].wind
     let win = rasterizer_environment_fog_screen_wind_update(
@@ -668,13 +713,24 @@ test "environment fog begin and screen activation policies match source" {
         base_map_scale: RasterizerFogVector2 { i: 1.0, j: 1.0 },
         geometry_flags: 1u32 << 7, node_matrix_count: 2,
     }
-    let model_plan = rasterizer_environment_fog_screen_model_begin(mut state, true,
-        advance, camera, RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }, 9.0, false)
+    let model_plan = rasterizer_environment_fog_screen_model_begin(mut state, RasterizerEnvironmentFogScreenModelBeginFlags {
+        active: true,
+        statistics_mode: false,
+    },
+        advance, camera, RasterizerFogVector3 { i: 1.0, j: 0.0, k: 0.0 }, 9.0)
     assert model_plan.admit && model_plan.first_person
     let submit = rasterizer_environment_fog_screen_model_submit(mut state, model,
-        true, true, true)
+        RasterizerEnvironmentFogScreenModelSubmitFlags {
+            drawing_mode_normal: true,
+            draw_fog_screen: true,
+            first_person: true,
+        })
     assert submit.admit && submit.first_person && submit.opaque_model_count == 1
-    let draw = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_draw(true, 0, true, 3, 2, 0, 4, 5, false)
+    let draw = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_draw(XboxRasterizerXboxEnvironmentFogRasterizerEnvironmentFogScreenDrawFlags {
+        active: true,
+        fog_screen_flag: true,
+        statistics_mode: false,
+    }, 0, 3, 2, 0, 4, 5)
     assert draw.draw && draw.vertex_shader_index == 8
     let after = xbox_rasterizer_xbox_environment_fog_rasterizer_environment_fog_screen_end(mut state, true, 0, 2)
     assert after == 0 && state.windows[0].animation_index == 1

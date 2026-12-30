@@ -116,16 +116,22 @@ pub fn hs_not(value: bool) -> bool {
     !value
 }
 
+@derive(Copy)
+pub struct HsPrintPolicyFlags {
+    terminal_shows: bool,
+    custom_edition: bool,
+    shadowrun_mode_active: bool,
+}
+
 // hs_print: terminal chatter visibility and the Shadowrun log branch. The
 // developer_mode >= 4 fallback is Halo Custom Edition only.
-pub fn hs_print_policy(terminal_shows: bool, custom_edition: bool,
-                       developer_mode: i32,
-                       shadowrun_mode_active: bool) -> HsLibraryPrintPolicy {
-    let console_show = terminal_shows ||
-        (custom_edition && developer_mode >= 4)
+pub fn hs_print_policy(flags: HsPrintPolicyFlags,
+                       developer_mode: i32) -> HsLibraryPrintPolicy {
+    let console_show = flags.terminal_shows ||
+        (flags.custom_edition && developer_mode >= 4)
     HsLibraryPrintPolicy {
         console_show: console_show,
-        shadowrun_log: shadowrun_mode_active,
+        shadowrun_log: flags.shadowrun_mode_active,
     }
 }
 
@@ -166,12 +172,17 @@ pub fn hs_trigger_volume_test_objects(inside: [bool], all: bool) -> bool {
     mut_result
 }
 
+@derive(Copy)
+pub struct HsTriggerVolumeTestObjectsAllFlags {
+    coop_any_player_will_do: bool,
+    waiting_on_call: bool,
+}
+
 // hs_trigger_volume_test_objects_all: in network co-op a test of the players
 // passes for any player, and when waiting on the call the rest are gathered.
 pub fn hs_trigger_volume_test_objects_all(
-    inside: [bool], coop_any_player_will_do: bool,
-    waiting_on_call: bool) -> HsLibraryTriggerVolumeResult {
-    if !coop_any_player_will_do {
+    inside: [bool], flags: HsTriggerVolumeTestObjectsAllFlags) -> HsLibraryTriggerVolumeResult {
+    if !flags.coop_any_player_will_do {
         HsLibraryTriggerVolumeResult {
             inside: hs_trigger_volume_test_objects(inside, true),
             gather: false,
@@ -180,7 +191,7 @@ pub fn hs_trigger_volume_test_objects_all(
         let any_inside = hs_trigger_volume_test_objects(inside, false)
         HsLibraryTriggerVolumeResult {
             inside: any_inside,
-            gather: any_inside && waiting_on_call,
+            gather: any_inside && flags.waiting_on_call,
         }
     }
 }
@@ -195,11 +206,16 @@ pub fn hs_trigger_volume_debug_valid(trigger_volume_index: i32,
         trigger_volume_index < maximum_trigger_volumes
 }
 
+@derive(Copy)
+pub struct HsUnitCanSeeObjectFlags {
+    object_exists: bool,
+    unit_can_see_point: bool,
+}
+
 // hs_unit_can_see_object: the object must exist, then the adapter's
 // unit_can_see_point result decides.
-pub fn hs_unit_can_see_object(object_exists: bool,
-                              unit_can_see_point: bool) -> bool {
-    object_exists && unit_can_see_point
+pub fn hs_unit_can_see_object(flags: HsUnitCanSeeObjectFlags) -> bool {
+    flags.object_exists && flags.unit_can_see_point
 }
 
 // hs_unit_can_see_flag: the reference treats cutscene flag index 0 as absent.
@@ -223,18 +239,28 @@ pub fn hs_any_player_can_see(player_unit_indices: [i32],
     false
 }
 
+@derive(Copy)
+pub struct HsObjectsCanSeeObjectFlags {
+    object_exists: bool,
+    any_player_will_do: bool,
+    any_player_can_see: bool,
+}
+
 pub fn hs_objects_can_see_object(
-    object_exists: bool, any_player_will_do: bool, any_player_can_see: bool,
+    flags: HsObjectsCanSeeObjectFlags,
     unit_exists: [bool], unit_can_see_object: [bool]) -> bool {
-    if object_exists && any_player_will_do {
-        return any_player_can_see
+    if flags.object_exists && flags.any_player_will_do {
+        return flags.any_player_can_see
     }
     let mut_at: u64 = 0
     while mut_at < unit_exists.len() {
         if unit_exists[mut_at] &&
             mut_at < unit_can_see_object.len() &&
             hs_unit_can_see_object(
-                object_exists, unit_can_see_object[mut_at]) {
+                HsUnitCanSeeObjectFlags {
+                    object_exists: flags.object_exists,
+                    unit_can_see_point: unit_can_see_object[mut_at],
+                }) {
             return true
         }
         mut_at += 1
@@ -242,15 +268,20 @@ pub fn hs_objects_can_see_object(
     false
 }
 
+@derive(Copy)
+pub struct HsObjectsCanSeeFlagFlags {
+    any_player_will_do: bool,
+    any_player_can_see: bool,
+}
+
 pub fn hs_objects_can_see_flag(
-    cutscene_flag_index: i32, any_player_will_do: bool,
-    any_player_can_see: bool, unit_exists: [bool],
+    cutscene_flag_index: i32, flags: HsObjectsCanSeeFlagFlags, unit_exists: [bool],
     unit_can_see_flag: [bool]) -> bool {
     if cutscene_flag_index == 0 {
         return false
     }
-    if any_player_will_do {
-        return any_player_can_see
+    if flags.any_player_will_do {
+        return flags.any_player_can_see
     }
     let mut_at: u64 = 0
     while mut_at < unit_exists.len() {
@@ -342,20 +373,25 @@ pub fn hs_object_is_or_contains_player(
     false
 }
 
+@derive(Copy)
+pub struct HsObjectCreatePolicyFlags {
+    object_exists: bool,
+    console_object_allowed: bool,
+}
+
 // hs_object_create: an existing object warns; a missing one is created only
 // when the console quota allows it (the adapter counts it).
-pub fn hs_object_create_policy(object_name_index: i32, object_exists: bool,
-                               console_object_allowed: bool)
+pub fn hs_object_create_policy(object_name_index: i32, flags: HsObjectCreatePolicyFlags)
     -> HsLibraryObjectCreatePolicy {
     if object_name_index == HS_LIBRARY_NONE {
         HsLibraryObjectCreatePolicy {
             warn_exists: false, create: false, console_count: false,
         }
-    } else if object_exists {
+    } else if flags.object_exists {
         HsLibraryObjectCreatePolicy {
             warn_exists: true, create: false, console_count: false,
         }
-    } else if console_object_allowed {
+    } else if flags.console_object_allowed {
         HsLibraryObjectCreatePolicy {
             warn_exists: false, create: true, console_count: true,
         }
@@ -381,16 +417,21 @@ pub fn hs_object_create_anew_policy(object_name_index: i32,
     }
 }
 
+@derive(Copy)
+pub struct HsObjectDestroyPolicyFlags {
+    object_exists: bool,
+    is_or_contains_player: bool,
+}
+
 // hs_object_destroy: a deleted object is none; a player (or something that
 // contains one) is refused with the player error.
-pub fn hs_object_destroy_policy(object_exists: bool,
-                                is_or_contains_player: bool)
+pub fn hs_object_destroy_policy(flags: HsObjectDestroyPolicyFlags)
     -> HsLibraryObjectDestroyPolicy {
-    if !object_exists {
+    if !flags.object_exists {
         HsLibraryObjectDestroyPolicy {
             delete_object: false, player_error: false,
         }
-    } else if is_or_contains_player {
+    } else if flags.is_or_contains_player {
         HsLibraryObjectDestroyPolicy {
             delete_object: false, player_error: true,
         }
@@ -401,10 +442,15 @@ pub fn hs_object_destroy_policy(object_exists: bool,
     }
 }
 
+@derive(Copy)
+pub struct HsObjectDestroyByNamePolicyFlags {
+    object_exists: bool,
+    is_or_contains_player: bool,
+}
+
 pub fn hs_object_destroy_by_name_policy(object_name_index: i32,
                                         resolved_object_index: i32,
-                                        object_exists: bool,
-                                        is_or_contains_player: bool)
+                                        flags: HsObjectDestroyByNamePolicyFlags)
     -> HsLibraryObjectDestroyPolicy {
     if object_name_index == HS_LIBRARY_NONE ||
         resolved_object_index == HS_LIBRARY_NONE {
@@ -412,7 +458,10 @@ pub fn hs_object_destroy_by_name_policy(object_name_index: i32,
             delete_object: false, player_error: false,
         }
     } else {
-        hs_object_destroy_policy(object_exists, is_or_contains_player)
+        hs_object_destroy_policy(HsObjectDestroyPolicyFlags {
+            object_exists: flags.object_exists,
+            is_or_contains_player: flags.is_or_contains_player,
+        })
     }
 }
 
@@ -544,11 +593,16 @@ pub fn hs_objects_delete_by_definition_matches(
     object_definition_index == target_definition_index
 }
 
+@derive(Copy)
+pub struct HsEffectNewFromObjectMarkerAppliesFlags {
+    object_exists: bool,
+    marker_found: bool,
+}
+
 pub fn hs_effect_new_from_object_marker_applies(
-    effect_definition_index: i32, object_exists: bool,
-    marker_found: bool) -> bool {
+    effect_definition_index: i32, flags: HsEffectNewFromObjectMarkerAppliesFlags) -> bool {
     effect_definition_index != HS_LIBRARY_NONE &&
-        object_exists && marker_found
+        flags.object_exists && flags.marker_found
 }
 
 pub fn hs_cutscene_flag_index_valid(cutscene_flag_index: i32,
@@ -556,34 +610,56 @@ pub fn hs_cutscene_flag_index_valid(cutscene_flag_index: i32,
     cutscene_flag_index >= 0 && cutscene_flag_index < cutscene_flag_count
 }
 
+@derive(Copy)
+pub struct HsSoundGetGainResolveFlags {
+    sound_loaded: bool,
+    looping_sound_loaded: bool,
+}
+
 // hs_sound_get_gain_reference / hs_sound_get_gain / hs_sound_set_gain.
 pub fn hs_sound_get_gain_resolve(
-    sound_loaded: bool, sound_gain: f32, looping_sound_loaded: bool,
+    flags: HsSoundGetGainResolveFlags, sound_gain: f32,
     looping_track_count: i32, first_track_gain: f32) -> HsLibrarySoundGain {
-    if sound_loaded {
+    if flags.sound_loaded {
         HsLibrarySoundGain { found: true, gain: sound_gain }
-    } else if looping_sound_loaded && looping_track_count > 0 {
+    } else if flags.looping_sound_loaded && looping_track_count > 0 {
         HsLibrarySoundGain { found: true, gain: first_track_gain }
     } else {
         HsLibrarySoundGain { found: false, gain: 0.0 }
     }
 }
 
-pub fn hs_sound_get_gain(sound_loaded: bool, sound_gain: f32,
-                         looping_sound_loaded: bool, looping_track_count: i32,
+@derive(Copy)
+pub struct HsSoundGetGainFlags {
+    sound_loaded: bool,
+    looping_sound_loaded: bool,
+}
+
+pub fn hs_sound_get_gain(flags: HsSoundGetGainFlags, sound_gain: f32, looping_track_count: i32,
                          first_track_gain: f32) -> f32 {
     let resolved = hs_sound_get_gain_resolve(
-        sound_loaded, sound_gain, looping_sound_loaded,
+        HsSoundGetGainResolveFlags {
+            sound_loaded: flags.sound_loaded,
+            looping_sound_loaded: flags.looping_sound_loaded,
+        }, sound_gain,
         looping_track_count, first_track_gain)
     if resolved.found { resolved.gain } else { 0.0 }
 }
 
-pub fn hs_sound_set_gain(sound_loaded: bool, sound_gain: f32,
-                         looping_sound_loaded: bool, looping_track_count: i32,
+@derive(Copy)
+pub struct HsSoundSetGainFlags {
+    sound_loaded: bool,
+    looping_sound_loaded: bool,
+}
+
+pub fn hs_sound_set_gain(flags: HsSoundSetGainFlags, sound_gain: f32, looping_track_count: i32,
                          first_track_gain: f32, new_gain: f32)
     -> HsLibrarySoundGain {
     let resolved = hs_sound_get_gain_resolve(
-        sound_loaded, sound_gain, looping_sound_loaded,
+        HsSoundGetGainResolveFlags {
+            sound_loaded: flags.sound_loaded,
+            looping_sound_loaded: flags.looping_sound_loaded,
+        }, sound_gain,
         looping_track_count, first_track_gain)
     if resolved.found {
         HsLibrarySoundGain { found: true, gain: new_gain }
@@ -592,12 +668,23 @@ pub fn hs_sound_set_gain(sound_loaded: bool, sound_gain: f32,
     }
 }
 
+@derive(Copy)
+pub struct HsObjectOrientPolicyFlags {
+    object_exists: bool,
+    has_parent: bool,
+    is_unit: bool,
+    is_player: bool,
+    set_position: bool,
+    set_facing: bool,
+}
+
 // hs_object_orient effect selection from object existence, parent, unit and
 // player classification and the set_position/set_facing flags.
 pub fn hs_object_orient_policy(
-    object_exists: bool, has_parent: bool, is_unit: bool, is_player: bool,
-    set_position: bool, set_facing: bool) -> HsLibraryOrientPolicy {
-    if !object_exists {
+    flags: HsObjectOrientPolicyFlags) -> HsLibraryOrientPolicy {
+    let is_player = flags.is_player
+    let set_position = flags.set_position
+    if !flags.object_exists {
         return HsLibraryOrientPolicy {
             release_item: false, detach_from_parent: false,
             reset_object: false, unit_desired_vectors: false,
@@ -606,14 +693,14 @@ pub fn hs_object_orient_policy(
         }
     }
     HsLibraryOrientPolicy {
-        release_item: set_position && is_unit,
-        detach_from_parent: set_position && has_parent,
+        release_item: set_position && flags.is_unit,
+        detach_from_parent: set_position && flags.has_parent,
         reset_object: true,
-        unit_desired_vectors: is_unit && set_facing,
+        unit_desired_vectors: flags.is_unit && flags.set_facing,
         player_teleport: is_player && set_position,
-        player_local_facing: is_player && set_facing,
+        player_local_facing: is_player && flags.set_facing,
         object_position: set_position && !is_player,
-        object_facing: set_facing && !is_player,
+        object_facing: flags.set_facing && !is_player,
     }
 }
 
@@ -656,40 +743,47 @@ pub fn hs_object_set_facing_applies(object_exists: bool) -> bool {
     object_exists
 }
 
+@derive(Copy)
+pub struct HsTeleportPlayersNotInTriggerVolumeStepFlags {
+    inside_trigger_volume: bool,
+    coop: bool,
+    host_flag_available: bool,
+    unit_near_and_same_bsp: bool,
+    arrive_can_reach: bool,
+}
+
 // hs_teleport_players_not_in_trigger_volume: per-player decision for the
 // normal and host-with-flag co-op path. The caller resolves unit_near and
 // coop_scripts_arrive_at.
 pub fn hs_teleport_players_not_in_trigger_volume_step(
-    unit_index: i32, inside_trigger_volume: bool, coop: bool,
-    host_flag_available: bool, unit_near_and_same_bsp: bool,
-    arrive_can_reach: bool, arrived_count: i32, arrived_capacity: i32)
+    unit_index: i32, flags: HsTeleportPlayersNotInTriggerVolumeStepFlags, arrived_count: i32, arrived_capacity: i32)
     -> HsLibraryTeleportStep {
-    if unit_index == HS_LIBRARY_NONE || inside_trigger_volume {
+    if unit_index == HS_LIBRARY_NONE || flags.inside_trigger_volume {
         return HsLibraryTeleportStep {
             kind: HS_LIBRARY_TELEPORT_STEP_SKIP, orient: false,
             use_arrive: false, arrived: false,
             arrived_count: arrived_count,
         }
     }
-    if coop && !host_flag_available {
+    if flags.coop && !flags.host_flag_available {
         return HsLibraryTeleportStep {
             kind: HS_LIBRARY_TELEPORT_STEP_SKIP, orient: false,
             use_arrive: false, arrived: false,
             arrived_count: arrived_count,
         }
     }
-    if !host_flag_available {
+    if !flags.host_flag_available {
         return HsLibraryTeleportStep {
             kind: HS_LIBRARY_TELEPORT_STEP_ORIENT, orient: true,
             use_arrive: false, arrived: false,
             arrived_count: arrived_count,
         }
     }
-    let mut_here = unit_near_and_same_bsp
+    let mut_here = flags.unit_near_and_same_bsp
     let mut_use_arrive = false
     if !mut_here {
         mut_use_arrive = true
-        mut_here = arrive_can_reach
+        mut_here = flags.arrive_can_reach
     }
     let mut_arrived = false
     let mut_count = arrived_count
@@ -725,12 +819,28 @@ test "hs library effects damage and scale helpers" {
 test "hs library print players and trigger volumes" {
     assert hs_not(false)
     assert !hs_not(true)
-    let policy = hs_print_policy(true, false, 0, false)
+    let policy = hs_print_policy(HsPrintPolicyFlags {
+        terminal_shows: true,
+        custom_edition: false,
+        shadowrun_mode_active: false,
+    }, 0)
     assert policy.console_show && !policy.shadowrun_log
-    let dev = hs_print_policy(false, true, 4, true)
+    let dev = hs_print_policy(HsPrintPolicyFlags {
+        terminal_shows: false,
+        custom_edition: true,
+        shadowrun_mode_active: true,
+    }, 4)
     assert dev.console_show && dev.shadowrun_log
-    assert !hs_print_policy(false, false, 4, false).console_show
-    assert !hs_print_policy(false, true, 3, false).console_show
+    assert !hs_print_policy(HsPrintPolicyFlags {
+        terminal_shows: false,
+        custom_edition: false,
+        shadowrun_mode_active: false,
+    }, 4).console_show
+    assert !hs_print_policy(HsPrintPolicyFlags {
+        terminal_shows: false,
+        custom_edition: true,
+        shadowrun_mode_active: false,
+    }, 3).console_show
     let players: [i32; 4] = [10, -1, 11, -1]
     let out: [i32; 4] = [0; 4]
     let count = hs_players_units(players, mut out)
@@ -747,11 +857,20 @@ test "hs library print players and trigger volumes" {
     let only_out: [bool; 1] = [false]
     assert !hs_trigger_volume_test_objects(only_out, true)
     assert !hs_trigger_volume_test_objects(only_out, false)
-    let all_result = hs_trigger_volume_test_objects_all(mixed, false, false)
+    let all_result = hs_trigger_volume_test_objects_all(mixed, HsTriggerVolumeTestObjectsAllFlags {
+        coop_any_player_will_do: false,
+        waiting_on_call: false,
+    })
     assert !all_result.inside && !all_result.gather
-    let any_cold = hs_trigger_volume_test_objects_all(mixed, true, false)
+    let any_cold = hs_trigger_volume_test_objects_all(mixed, HsTriggerVolumeTestObjectsAllFlags {
+        coop_any_player_will_do: true,
+        waiting_on_call: false,
+    })
     assert any_cold.inside && !any_cold.gather
-    let any_waiting = hs_trigger_volume_test_objects_all(mixed, true, true)
+    let any_waiting = hs_trigger_volume_test_objects_all(mixed, HsTriggerVolumeTestObjectsAllFlags {
+        coop_any_player_will_do: true,
+        waiting_on_call: true,
+    })
     assert any_waiting.inside && any_waiting.gather
     assert hs_trigger_volume_test_objects_any(mixed)
     assert !hs_trigger_volume_test_objects_any(none_in)
@@ -762,9 +881,15 @@ test "hs library print players and trigger volumes" {
 }
 
 test "hs library visibility and object containment" {
-    assert hs_unit_can_see_object(true, true)
-    assert !hs_unit_can_see_object(false, true)
-    assert !hs_unit_can_see_object(true, false)
+    assert hs_unit_can_see_object(HsUnitCanSeeObjectFlags { object_exists: true, unit_can_see_point: true })
+    assert !hs_unit_can_see_object(HsUnitCanSeeObjectFlags {
+        object_exists: false,
+        unit_can_see_point: true,
+    })
+    assert !hs_unit_can_see_object(HsUnitCanSeeObjectFlags {
+        object_exists: true,
+        unit_can_see_point: false,
+    })
     assert hs_unit_can_see_flag(1, true)
     assert !hs_unit_can_see_flag(0, true)
     assert !hs_unit_can_see_flag(1, false)
@@ -776,19 +901,44 @@ test "hs library visibility and object containment" {
     let unit_exists: [bool; 3] = [true, true, false]
     let unit_sees: [bool; 3] = [false, true, true]
     assert hs_objects_can_see_object(
-        true, false, false, unit_exists, unit_sees)
+        HsObjectsCanSeeObjectFlags {
+            object_exists: true,
+            any_player_will_do: false,
+            any_player_can_see: false,
+        }, unit_exists, unit_sees)
     assert !hs_objects_can_see_object(
-        false, false, false, unit_exists, unit_sees)
+        HsObjectsCanSeeObjectFlags {
+            object_exists: false,
+            any_player_will_do: false,
+            any_player_can_see: false,
+        }, unit_exists, unit_sees)
     assert hs_objects_can_see_object(
-        true, true, true, unit_exists, unit_sees)
+        HsObjectsCanSeeObjectFlags {
+            object_exists: true,
+            any_player_will_do: true,
+            any_player_can_see: true,
+        }, unit_exists, unit_sees)
     assert !hs_objects_can_see_object(
-        false, true, true, unit_exists, unit_sees)
+        HsObjectsCanSeeObjectFlags {
+            object_exists: false,
+            any_player_will_do: true,
+            any_player_can_see: true,
+        }, unit_exists, unit_sees)
     assert hs_objects_can_see_flag(
-        1, false, false, unit_exists, unit_sees)
+        1, HsObjectsCanSeeFlagFlags {
+        any_player_will_do: false,
+        any_player_can_see: false,
+    }, unit_exists, unit_sees)
     assert !hs_objects_can_see_flag(
-        0, true, true, unit_exists, unit_sees)
+        0, HsObjectsCanSeeFlagFlags {
+            any_player_will_do: true,
+            any_player_can_see: true,
+        }, unit_exists, unit_sees)
     assert hs_objects_can_see_flag(
-        1, true, true, unit_exists, unit_sees)
+        1, HsObjectsCanSeeFlagFlags {
+            any_player_will_do: true,
+            any_player_can_see: true,
+        }, unit_exists, unit_sees)
     // Tree: root 0 -> child 1 -> sibling 2; 3 is parent of 0.
     // player_units[2] is true.
     let parents: [i32; 4] = [3, 0, 0, -1]
@@ -824,29 +974,56 @@ test "hs library visibility and object containment" {
 }
 
 test "hs library object create destroy and listing" {
-    let missing = hs_object_create_policy(-1, false, true)
+    let missing = hs_object_create_policy(-1, HsObjectCreatePolicyFlags {
+        object_exists: false,
+        console_object_allowed: true,
+    })
     assert !missing.warn_exists && !missing.create && !missing.console_count
-    let existing = hs_object_create_policy(3, true, true)
+    let existing = hs_object_create_policy(3, HsObjectCreatePolicyFlags {
+        object_exists: true,
+        console_object_allowed: true,
+    })
     assert existing.warn_exists && !existing.create
-    let create = hs_object_create_policy(3, false, true)
+    let create = hs_object_create_policy(3, HsObjectCreatePolicyFlags {
+        object_exists: false,
+        console_object_allowed: true,
+    })
     assert !create.warn_exists && create.create && create.console_count
-    let denied = hs_object_create_policy(3, false, false)
+    let denied = hs_object_create_policy(3, HsObjectCreatePolicyFlags {
+        object_exists: false,
+        console_object_allowed: false,
+    })
     assert !denied.create && !denied.warn_exists
     let anew_existing = hs_object_create_anew_policy(3, true)
     assert anew_existing.attempt && anew_existing.destroy_existing
     let anew_missing = hs_object_create_anew_policy(3, false)
     assert anew_missing.attempt && !anew_missing.destroy_existing
     assert !hs_object_create_anew_policy(-1, true).attempt
-    let destroyed = hs_object_destroy_policy(true, false)
+    let destroyed = hs_object_destroy_policy(HsObjectDestroyPolicyFlags {
+        object_exists: true,
+        is_or_contains_player: false,
+    })
     assert destroyed.delete_object && !destroyed.player_error
-    let refused = hs_object_destroy_policy(true, true)
+    let refused = hs_object_destroy_policy(HsObjectDestroyPolicyFlags {
+        object_exists: true,
+        is_or_contains_player: true,
+    })
     assert !refused.delete_object && refused.player_error
-    let absent = hs_object_destroy_policy(false, true)
+    let absent = hs_object_destroy_policy(HsObjectDestroyPolicyFlags {
+        object_exists: false,
+        is_or_contains_player: true,
+    })
     assert !absent.delete_object && !absent.player_error
     assert hs_object_destroy_by_name_policy(
-        2, 9, true, false).delete_object
+        2, 9, HsObjectDestroyByNamePolicyFlags {
+        object_exists: true,
+        is_or_contains_player: false,
+    }).delete_object
     assert !hs_object_destroy_by_name_policy(
-        2, -1, true, false).delete_object
+        2, -1, HsObjectDestroyByNamePolicyFlags {
+        object_exists: true,
+        is_or_contains_player: false,
+    }).delete_object
     assert hs_object_unseat_player_candidate(4, 0)
     assert !hs_object_unseat_player_candidate(4, 4)
     assert !hs_object_unseat_player_candidate(-1, 0)
@@ -902,68 +1079,168 @@ test "hs library shield permutation sound and orientation" {
     assert hs_damage_object_applies(4, true)
     assert !hs_damage_object_applies(-1, true)
     assert !hs_damage_object_applies(4, false)
-    assert hs_effect_new_from_object_marker_applies(2, true, true)
-    assert !hs_effect_new_from_object_marker_applies(-1, true, true)
-    assert !hs_effect_new_from_object_marker_applies(2, false, true)
+    assert hs_effect_new_from_object_marker_applies(2, HsEffectNewFromObjectMarkerAppliesFlags {
+        object_exists: true,
+        marker_found: true,
+    })
+    assert !hs_effect_new_from_object_marker_applies(-1, HsEffectNewFromObjectMarkerAppliesFlags {
+        object_exists: true,
+        marker_found: true,
+    })
+    assert !hs_effect_new_from_object_marker_applies(2, HsEffectNewFromObjectMarkerAppliesFlags {
+        object_exists: false,
+        marker_found: true,
+    })
     assert hs_cutscene_flag_index_valid(0, 10)
     assert hs_cutscene_flag_index_valid(9, 10)
     assert !hs_cutscene_flag_index_valid(10, 10)
     assert !hs_cutscene_flag_index_valid(-1, 10)
-    let sound = hs_sound_get_gain_resolve(true, 0.75, false, 0, 0.2)
+    let sound = hs_sound_get_gain_resolve(HsSoundGetGainResolveFlags {
+        sound_loaded: true,
+        looping_sound_loaded: false,
+    }, 0.75, 0, 0.2)
     assert sound.found && sound.gain == 0.75
-    let looping = hs_sound_get_gain_resolve(false, 0.75, true, 2, 0.2)
+    let looping = hs_sound_get_gain_resolve(HsSoundGetGainResolveFlags {
+        sound_loaded: false,
+        looping_sound_loaded: true,
+    }, 0.75, 2, 0.2)
     assert looping.found && looping.gain == 0.2
-    let no_tracks = hs_sound_get_gain_resolve(false, 0.75, true, 0, 0.2)
+    let no_tracks = hs_sound_get_gain_resolve(HsSoundGetGainResolveFlags {
+        sound_loaded: false,
+        looping_sound_loaded: true,
+    }, 0.75, 0, 0.2)
     assert !no_tracks.found
-    assert hs_sound_get_gain(true, 0.75, false, 0, 0.2) == 0.75
-    assert hs_sound_get_gain(false, 0.75, false, 0, 0.2) == 0.0
-    let set = hs_sound_set_gain(true, 0.75, false, 0, 0.2, 0.5)
+    assert hs_sound_get_gain(HsSoundGetGainFlags {
+        sound_loaded: true,
+        looping_sound_loaded: false,
+    }, 0.75, 0, 0.2) == 0.75
+    assert hs_sound_get_gain(HsSoundGetGainFlags {
+        sound_loaded: false,
+        looping_sound_loaded: false,
+    }, 0.75, 0, 0.2) == 0.0
+    let set = hs_sound_set_gain(HsSoundSetGainFlags {
+        sound_loaded: true,
+        looping_sound_loaded: false,
+    }, 0.75, 0, 0.2, 0.5)
     assert set.found && set.gain == 0.5
-    assert !hs_sound_set_gain(false, 0.75, false, 0, 0.2, 0.5).found
+    assert !hs_sound_set_gain(HsSoundSetGainFlags {
+        sound_loaded: false,
+        looping_sound_loaded: false,
+    }, 0.75, 0, 0.2, 0.5).found
     let orient = hs_object_orient_policy(
-        true, true, true, true, true, true)
+        HsObjectOrientPolicyFlags {
+            object_exists: true,
+            has_parent: true,
+            is_unit: true,
+            is_player: true,
+            set_position: true,
+            set_facing: true,
+        })
     assert orient.release_item && orient.detach_from_parent
     assert orient.reset_object && orient.unit_desired_vectors
     assert orient.player_teleport && orient.player_local_facing
     assert !orient.object_position && !orient.object_facing
     let non_player = hs_object_orient_policy(
-        true, false, true, false, true, true)
+        HsObjectOrientPolicyFlags {
+            object_exists: true,
+            has_parent: false,
+            is_unit: true,
+            is_player: false,
+            set_position: true,
+            set_facing: true,
+        })
     assert !non_player.player_teleport && !non_player.detach_from_parent
     assert non_player.object_position && non_player.object_facing
     let non_unit = hs_object_orient_policy(
-        true, false, false, false, true, true)
+        HsObjectOrientPolicyFlags {
+            object_exists: true,
+            has_parent: false,
+            is_unit: false,
+            is_player: false,
+            set_position: true,
+            set_facing: true,
+        })
     assert !non_unit.release_item && !non_unit.unit_desired_vectors
     let missing_orient = hs_object_orient_policy(
-        false, true, true, true, true, true)
+        HsObjectOrientPolicyFlags {
+            object_exists: false,
+            has_parent: true,
+            is_unit: true,
+            is_player: true,
+            set_position: true,
+            set_facing: true,
+        })
     assert !missing_orient.reset_object && !missing_orient.release_item
     assert hs_object_teleport_applies(3)
     assert !hs_object_teleport_applies(-1)
     assert hs_object_set_facing_applies(true)
     assert !hs_object_set_facing_applies(false)
     let skipped = hs_teleport_players_not_in_trigger_volume_step(
-        3, true, false, false, false, false, 0, 4)
+        3, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: true,
+        coop: false,
+        host_flag_available: false,
+        unit_near_and_same_bsp: false,
+        arrive_can_reach: false,
+    }, 0, 4)
     assert skipped.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
     let none = hs_teleport_players_not_in_trigger_volume_step(
-        -1, false, false, false, false, false, 0, 4)
+        -1, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: false,
+        host_flag_available: false,
+        unit_near_and_same_bsp: false,
+        arrive_can_reach: false,
+    }, 0, 4)
     assert none.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
     let normal = hs_teleport_players_not_in_trigger_volume_step(
-        3, false, false, false, false, false, 0, 4)
+        3, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: false,
+        host_flag_available: false,
+        unit_near_and_same_bsp: false,
+        arrive_can_reach: false,
+    }, 0, 4)
     assert normal.kind == HS_LIBRARY_TELEPORT_STEP_ORIENT &&
         normal.orient && !normal.arrived
     let coop_client = hs_teleport_players_not_in_trigger_volume_step(
-        3, false, true, false, true, false, 0, 4)
+        3, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: true,
+        host_flag_available: false,
+        unit_near_and_same_bsp: true,
+        arrive_can_reach: false,
+    }, 0, 4)
     assert coop_client.kind == HS_LIBRARY_TELEPORT_STEP_SKIP
     let first = hs_teleport_players_not_in_trigger_volume_step(
-        3, false, true, true, true, false, 0, 4)
+        3, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: true,
+        host_flag_available: true,
+        unit_near_and_same_bsp: true,
+        arrive_can_reach: false,
+    }, 0, 4)
     assert first.kind == HS_LIBRARY_TELEPORT_STEP_COOP
     assert first.orient && first.arrived && !first.use_arrive
     assert first.arrived_count == 1
     let second = hs_teleport_players_not_in_trigger_volume_step(
-        4, false, true, true, false, true, 1, 4)
+        4, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: true,
+        host_flag_available: true,
+        unit_near_and_same_bsp: false,
+        arrive_can_reach: true,
+    }, 1, 4)
     assert second.kind == HS_LIBRARY_TELEPORT_STEP_COOP
     assert !second.orient && second.use_arrive && second.arrived
     assert second.arrived_count == 2
     let full = hs_teleport_players_not_in_trigger_volume_step(
-        5, false, true, true, true, false, 4, 4)
+        5, HsTeleportPlayersNotInTriggerVolumeStepFlags {
+        inside_trigger_volume: false,
+        coop: true,
+        host_flag_available: true,
+        unit_near_and_same_bsp: true,
+        arrive_can_reach: false,
+    }, 4, 4)
     assert !full.orient && !full.arrived && full.arrived_count == 4
 }

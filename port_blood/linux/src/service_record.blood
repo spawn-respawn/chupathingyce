@@ -401,28 +401,48 @@ pub fn service_record_parse(record: ServiceRecord, text: str)
     (mut_known, mut_record)
 }
 
-pub fn service_record_load_file(text: str, file_open: bool,
-                                read_ok: bool) -> (i32, ServiceRecord) {
-    if !file_open { return (-1, service_record_empty()) }
-    if !read_ok || text.len() > SERVICE_RECORD_MAXIMUM_FILE {
+@derive(Copy)
+pub struct ServiceRecordLoadFileFlags {
+    file_open: bool,
+    read_ok: bool,
+}
+
+pub fn service_record_load_file(text: str, flags: ServiceRecordLoadFileFlags) -> (i32, ServiceRecord) {
+    if !flags.file_open { return (-1, service_record_empty()) }
+    if !flags.read_ok || text.len() > SERVICE_RECORD_MAXIMUM_FILE {
         return (0, service_record_empty())
     }
     let parsed = service_record_parse(service_record_empty(), text)
     if parsed.0 { (1, parsed.1) } else { (0, service_record_empty()) }
 }
 
-pub fn service_record_load(text: str, file_open: bool, read_ok: bool)
+@derive(Copy)
+pub struct ServiceRecordLoadFlags {
+    file_open: bool,
+    read_ok: bool,
+}
+
+pub fn service_record_load(text: str, flags: ServiceRecordLoadFlags)
     -> (i32, ServiceRecord) {
-    let loaded = service_record_load_file(text, file_open, read_ok)
+    let loaded = service_record_load_file(text, ServiceRecordLoadFileFlags {
+        file_open: flags.file_open,
+        read_ok: flags.read_ok,
+    })
     (if loaded.0 != 0 { 1 } else { 0 }, loaded.1)
 }
 
-pub fn service_record_save(record: ServiceRecord, file_open: bool,
-                           write_ok: bool, replace_ok: bool) -> (i32, str) {
+@derive(Copy)
+pub struct ServiceRecordSaveFlags {
+    file_open: bool,
+    write_ok: bool,
+    replace_ok: bool,
+}
+
+pub fn service_record_save(record: ServiceRecord, flags: ServiceRecordSaveFlags) -> (i32, str) {
     let text = service_record_format(record)
-    if !file_open { return (0, text) }
-    if !write_ok { return (0, text) }
-    if !replace_ok { return (0, text) }
+    if !flags.file_open { return (0, text) }
+    if !flags.write_ok { return (0, text) }
+    if !flags.replace_ok { return (0, text) }
     (1, text)
 }
 
@@ -464,10 +484,17 @@ test "service record add format and parse" {
     assert parsed.1.medals[0] == 2 && parsed.1.maps[0].name == "bloodgulch"
     let bad = service_record_parse(service_record_empty(), "games 4\n")
     assert !bad.0 && bad.1.games == 0
-    let loaded = service_record_load(text, true, true)
+    let loaded = service_record_load(text, ServiceRecordLoadFlags { file_open: true, read_ok: true })
     assert loaded.0 == 1 && loaded.1.games == 1
-    assert service_record_load_file(text, false, true).0 == -1
-    assert service_record_save(added, true, true, true).0 == 1
+    assert service_record_load_file(text, ServiceRecordLoadFileFlags {
+        file_open: false,
+        read_ok: true,
+    }).0 == -1
+    assert service_record_save(added, ServiceRecordSaveFlags {
+        file_open: true,
+        write_ok: true,
+        replace_ok: true,
+    }).0 == 1
 }
 
 fn vec_from(items: [str; 1]) -> Vec<str> {

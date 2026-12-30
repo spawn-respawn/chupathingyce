@@ -6,8 +6,14 @@ namespace chupa.port.linux_game_mcc_grenades
 pub const MCC_GRENADE_MAX_COUNT: i16 = 127
 pub const MCC_GRENADE_TYPES_MAX: i16 = 4
 
-pub fn mcc_grenades_active(mcc_tags_loaded: bool, opensauce_four: bool) -> bool {
-    mcc_tags_loaded || opensauce_four
+@derive(Copy)
+pub struct MccGrenadesActiveFlags {
+    mcc_tags_loaded: bool,
+    opensauce_four: bool,
+}
+
+pub fn mcc_grenades_active(flags: MccGrenadesActiveFlags) -> bool {
+    flags.mcc_tags_loaded || flags.opensauce_four
 }
 
 pub fn mcc_grenades_type_count(active: bool, globals_count: i32) -> i16 {
@@ -43,16 +49,22 @@ pub fn mcc_grenades_next_type(counts: [i16], current: i16, delta: i16) -> i16 {
     -1
 }
 
-pub fn mcc_grenades_pickup_allowed(powerup_grenade: bool, definition_valid: bool,
-                                   count: i16, maximum_count: i16,
-                                   unit_valid: bool) -> bool {
-    powerup_grenade && definition_valid && unit_valid &&
+@derive(Copy)
+pub struct MccGrenadesPickupAllowedFlags {
+    powerup_grenade: bool,
+    definition_valid: bool,
+    unit_valid: bool,
+}
+
+pub fn mcc_grenades_pickup_allowed(flags: MccGrenadesPickupAllowedFlags,
+                                   count: i16, maximum_count: i16) -> bool {
+    flags.powerup_grenade && flags.definition_valid && flags.unit_valid &&
         count.to_f64() < std.f64.min(maximum_count.to_f64(), MCC_GRENADE_MAX_COUNT.to_f64())
 }
 
 test "MCC grenade counts clamp and cycle" {
-    assert mcc_grenades_active(true, false)
-    assert mcc_grenades_active(false, true)
+    assert mcc_grenades_active(MccGrenadesActiveFlags { mcc_tags_loaded: true, opensauce_four: false })
+    assert mcc_grenades_active(MccGrenadesActiveFlags { mcc_tags_loaded: false, opensauce_four: true })
     assert mcc_grenades_type_count(true, 4) == 4
     assert mcc_grenades_type_count(true, 9) == 4
     assert mcc_grenades_type_count(false, 4) == 0
@@ -71,7 +83,19 @@ test "MCC grenade next-type and pickup rules" {
     assert mcc_grenades_next_type(counts, 1, -1) == 3
     let empty: [i16; 4] = [0, 0, 0, 0]
     assert mcc_grenades_next_type(empty, 0, 1) == -1
-    assert mcc_grenades_pickup_allowed(true, true, 2, 4, true)
-    assert !mcc_grenades_pickup_allowed(true, true, 4, 4, true)
-    assert !mcc_grenades_pickup_allowed(false, true, 2, 4, true)
+    assert mcc_grenades_pickup_allowed(MccGrenadesPickupAllowedFlags {
+        powerup_grenade: true,
+        definition_valid: true,
+        unit_valid: true,
+    }, 2, 4)
+    assert !mcc_grenades_pickup_allowed(MccGrenadesPickupAllowedFlags {
+        powerup_grenade: true,
+        definition_valid: true,
+        unit_valid: true,
+    }, 4, 4)
+    assert !mcc_grenades_pickup_allowed(MccGrenadesPickupAllowedFlags {
+        powerup_grenade: false,
+        definition_valid: true,
+        unit_valid: true,
+    }, 2, 4)
 }

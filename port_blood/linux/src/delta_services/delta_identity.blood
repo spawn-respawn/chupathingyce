@@ -69,12 +69,18 @@ pub fn delta_identity_menu_name(name: str, length: i32) -> str {
     std.text.from_utf8_slice(mut_out.view_of()) ?? ""
 }
 
-pub fn delta_identity_user_result(local: i32, size_ok: bool,
-                                  name_valid: bool, player_id_ok: bool,
-                                  own_tag: bool) -> i32 {
-    if !size_ok || local < 0 || local >= DELTA_IDENTITY_LOCAL_PLAYERS { 2 }
-    else if !player_id_ok { 1 }
-    else if !name_valid || own_tag { 1 } else { 0 }
+@derive(Copy)
+pub struct DeltaIdentityUserResultFlags {
+    size_ok: bool,
+    name_valid: bool,
+    player_id_ok: bool,
+    own_tag: bool,
+}
+
+pub fn delta_identity_user_result(local: i32, flags: DeltaIdentityUserResultFlags) -> i32 {
+    if !flags.size_ok || local < 0 || local >= DELTA_IDENTITY_LOCAL_PLAYERS { 2 }
+    else if !flags.player_id_ok { 1 }
+    else if !flags.name_valid || flags.own_tag { 1 } else { 0 }
 }
 
 test "delta identity parses hex ids and guest bits" {
@@ -95,7 +101,22 @@ test "delta identity menu names sanitize controls and trailing spaces" {
     assert delta_identity_menu_name("A\tB", 16) == "A?B"
     assert delta_identity_menu_name("abcdef", 3) == "abc"
     assert delta_identity_menu_name("", 16) == ""
-    assert delta_identity_user_result(0, true, true, true, false) == 0
-    assert delta_identity_user_result(9, true, true, true, false) == 2
-    assert delta_identity_user_result(0, true, true, false, false) == 1
+    assert delta_identity_user_result(0, DeltaIdentityUserResultFlags {
+        size_ok: true,
+        name_valid: true,
+        player_id_ok: true,
+        own_tag: false,
+    }) == 0
+    assert delta_identity_user_result(9, DeltaIdentityUserResultFlags {
+        size_ok: true,
+        name_valid: true,
+        player_id_ok: true,
+        own_tag: false,
+    }) == 2
+    assert delta_identity_user_result(0, DeltaIdentityUserResultFlags {
+        size_ok: true,
+        name_valid: true,
+        player_id_ok: false,
+        own_tag: false,
+    }) == 1
 }

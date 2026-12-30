@@ -228,17 +228,29 @@ pub fn detail_object_build_vertices(detail_object_count: i32,
     (mut_written, state)
 }
 
+@derive(Copy)
+pub struct RasterizerDetailObjectsInitializeFlags {
+    device_present: bool,
+    buffer_created: bool,
+}
+
 pub fn rasterizer_detail_objects_initialize(mut state: DetailObjectPolicyState,
-    device_present: bool, buffer_created: bool) -> bool {
+    flags: RasterizerDetailObjectsInitializeFlags) -> bool {
     let mut_state = state
-    let success = device_present && buffer_created
+    let success = flags.device_present && flags.buffer_created
     mut_state.initialized = success
     state = mut_state
     success
 }
 
+@derive(Copy)
+pub struct RasterizerDetailObjectsBeginFlags {
+    draw_enabled: bool,
+    device_present: bool,
+}
+
 pub fn _rasterizer_detail_objects_begin(state: DetailObjectPolicyState,
-    draw_enabled: bool, window_count: i32, device_present: bool,
+    flags: RasterizerDetailObjectsBeginFlags, window_count: i32,
     screen_facing_offset_multiplier: f32) -> DetailObjectBeginEffect {
     let mut_effect = DetailObjectBeginEffect {
         began: false,
@@ -254,7 +266,7 @@ pub fn _rasterizer_detail_objects_begin(state: DetailObjectPolicyState,
         pixel_shader_combiner_count: 0,
         pixel_shader_texture_modes: 0,
         layout_stride: 8,
-        vertex_buffer_valid: state.initialized && device_present && draw_enabled && window_count <= 1,
+        vertex_buffer_valid: state.initialized && flags.device_present && flags.draw_enabled && window_count <= 1,
     }
     if !mut_effect.vertex_buffer_valid { return mut_effect }
     mut_effect.began = true
@@ -465,10 +477,19 @@ test "detail object draw plan projects cell positions" {
 
 test "detail object begin configures state only when eligible" {
     let state = detail_object_policy_state_empty()
-    let effect = _rasterizer_detail_objects_begin(state, true, 1, true, 0.5)
+    let effect = _rasterizer_detail_objects_begin(state, RasterizerDetailObjectsBeginFlags {
+        draw_enabled: true,
+        device_present: true,
+    }, 1, 0.5)
     assert !effect.began
-    let initialized = rasterizer_detail_objects_initialize(mut state, true, true)
+    let initialized = rasterizer_detail_objects_initialize(mut state, RasterizerDetailObjectsInitializeFlags {
+        device_present: true,
+        buffer_created: true,
+    })
     assert initialized
-    let effect2 = _rasterizer_detail_objects_begin(state, true, 1, true, 0.5)
+    let effect2 = _rasterizer_detail_objects_begin(state, RasterizerDetailObjectsBeginFlags {
+        draw_enabled: true,
+        device_present: true,
+    }, 1, 0.5)
     assert effect2.began && effect2.vertex_constant_block[7] == 0.5
 }

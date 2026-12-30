@@ -756,6 +756,12 @@ pub fn tag_runtime_tag_loaded_near(tags: [u8], base: u32,
     tag_runtime_tag_loaded(tags, base, instances, tag_count, group_tag, name_address)
 }
 
+@derive(Copy)
+pub struct TagRuntimeVerifyReferenceFlags {
+    allow_salt: bool,
+    ce_mode: bool,
+}
+
 // verify_tag_reference: on a Halo PC/Custom Edition map the reference index is
 // authoritative (tag_index_is_group); otherwise the name/group lookup resolves
 // it. `matches` reports the C assertion that the reference's stored index is
@@ -763,8 +769,8 @@ pub fn tag_runtime_tag_loaded_near(tags: [u8], base: u32,
 pub fn tag_runtime_verify_reference(tags: [u8], base: u32,
                                     reference: TagRuntimeReference,
                                     instances: [TagRuntimeInstance], tag_count: i32,
-                                    allow_salt: bool, ce_mode: bool) -> TagRuntimeReferenceCheck {
-    if ce_mode {
+                                    flags: TagRuntimeVerifyReferenceFlags) -> TagRuntimeReferenceCheck {
+    if flags.ce_mode {
         let resolved = if tag_runtime_index_is_group(instances, tag_count,
             reference.index, reference.group_tag) { reference.index } else { TAG_RUNTIME_NONE }
         let matches = resolved == reference.index
@@ -1137,7 +1143,7 @@ test "tag runtime instances tags groups holding and names" {
         name_length: 8, index: 0x00010000,
     }
     let verified = tag_runtime_verify_reference(tags, base, reference,
-        instances, 3, false, false)
+        instances, 3, TagRuntimeVerifyReferenceFlags { allow_salt: false, ce_mode: false })
     assert verified.code == TAG_RUNTIME_OK && verified.matches
     assert verified.index == 0x00010000
     let stale = TagRuntimeReference {
@@ -1145,15 +1151,15 @@ test "tag runtime instances tags groups holding and names" {
         name_length: 8, index: TAG_RUNTIME_NONE,
     }
     let mismatch = tag_runtime_verify_reference(tags, base, stale,
-        instances, 3, false, false)
+        instances, 3, TagRuntimeVerifyReferenceFlags { allow_salt: false, ce_mode: false })
     assert mismatch.code == TAG_RUNTIME_ERR_REFERENCE && !mismatch.matches
     assert mismatch.index == 0x00010000
     let ce = tag_runtime_verify_reference(tags, base, reference,
-        instances, 3, false, true)
+        instances, 3, TagRuntimeVerifyReferenceFlags { allow_salt: false, ce_mode: true })
     assert ce.code == TAG_RUNTIME_OK && ce.matches && ce.index == 0x00010000
     let ce_bad = tag_runtime_verify_reference(tags, base, TagRuntimeReference {
         group_tag: 0x6f626a65, name: 0, name_length: 0, index: 0x00010000,
-    }, instances, 3, false, true)
+    }, instances, 3, TagRuntimeVerifyReferenceFlags { allow_salt: false, ce_mode: true })
     assert ce_bad.code == TAG_RUNTIME_ERR_REFERENCE && ce_bad.index == TAG_RUNTIME_NONE
 }
 

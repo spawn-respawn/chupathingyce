@@ -25,9 +25,15 @@ pub fn memory_release(pointer_present: bool) -> bool {
     pointer_present
 }
 
-pub fn file_read(seek_ok: bool, read_ok: bool, bytes_read: u32,
+@derive(Copy)
+pub struct FileReadFlags {
+    seek_ok: bool,
+    read_ok: bool,
+}
+
+pub fn file_read(flags: FileReadFlags, bytes_read: u32,
                  size: u32) -> bool {
-    seek_ok && read_ok && bytes_read == size
+    flags.seek_ok && flags.read_ok && bytes_read == size
 }
 
 pub struct HitSoundToneResult {
@@ -46,22 +52,45 @@ pub fn tone_make(mono_ok: bool, decoded_frames: i32,
     HitSoundToneResult { ok: false, frames: 0 }
 }
 
-pub fn ting_load_from(file_open: bool, header_ok: bool,
-                      resource_ok: bool, samples_ok: bool,
-                      read_ok: bool, tone_ok: bool) -> bool {
-    file_open && header_ok && resource_ok && samples_ok && read_ok &&
-        tone_ok
+@derive(Copy)
+pub struct TingLoadFromFlags {
+    file_open: bool,
+    header_ok: bool,
+    resource_ok: bool,
+    samples_ok: bool,
+    read_ok: bool,
+    tone_ok: bool,
 }
 
-pub fn ting_load(map_sounds_ok: bool, halo_pc_sounds_ok: bool) -> bool {
-    map_sounds_ok || halo_pc_sounds_ok
+pub fn ting_load_from(flags: TingLoadFromFlags) -> bool {
+    flags.file_open && flags.header_ok && flags.resource_ok && flags.samples_ok && flags.read_ok &&
+        flags.tone_ok
 }
 
-pub fn file_load(value_present: bool, path_ok: bool, file_open: bool,
-                 size_ok: bool, data_ok: bool, format_ok: bool,
-                 tone_ok: bool) -> bool {
-    value_present && path_ok && file_open && size_ok && data_ok &&
-        format_ok && tone_ok
+@derive(Copy)
+pub struct TingLoadFlags {
+    map_sounds_ok: bool,
+    halo_pc_sounds_ok: bool,
+}
+
+pub fn ting_load(flags: TingLoadFlags) -> bool {
+    flags.map_sounds_ok || flags.halo_pc_sounds_ok
+}
+
+@derive(Copy)
+pub struct FileLoadFlags {
+    value_present: bool,
+    path_ok: bool,
+    file_open: bool,
+    size_ok: bool,
+    data_ok: bool,
+    format_ok: bool,
+    tone_ok: bool,
+}
+
+pub fn file_load(flags: FileLoadFlags) -> bool {
+    flags.value_present && flags.path_ok && flags.file_open && flags.size_ok && flags.data_ok &&
+        flags.format_ok && flags.tone_ok
 }
 
 pub fn tone_forget(mut state: HitSoundState) {
@@ -70,13 +99,20 @@ pub fn tone_forget(mut state: HitSoundState) {
     state.frames = 0
 }
 
-pub fn tone_read(mut state: HitSoundState, hit_sounds_enabled: bool,
-                 changes: u32, ting_ok: bool, file_ok: bool,
+@derive(Copy)
+pub struct ToneReadFlags {
+    hit_sounds_enabled: bool,
+    ting_ok: bool,
+    file_ok: bool,
+}
+
+pub fn tone_read(mut state: HitSoundState, flags: ToneReadFlags,
+                 changes: u32,
                  resampled_frames: i32) {
     tone_forget(mut state)
     state.read_at = changes
-    if hit_sounds_enabled {
-        let ok = ting_ok || file_ok
+    if flags.hit_sounds_enabled {
+        let ok = flags.ting_ok || flags.file_ok
         if ok && resampled_frames > 0 {
             state.samples_present = true
             state.frames = resampled_frames
@@ -84,15 +120,25 @@ pub fn tone_read(mut state: HitSoundState, hit_sounds_enabled: bool,
     }
 }
 
+@derive(Copy)
+pub struct HitSoundMapLoadedFlags {
+    map_has_ting: bool,
+    hit_sounds_enabled: bool,
+    ting_ok: bool,
+    file_ok: bool,
+}
+
 pub fn hit_sound_map_loaded(mut state: HitSoundState,
-                            map_has_ting: bool,
-                            hit_sounds_enabled: bool, changes: u32,
-                            ting_ok: bool, file_ok: bool,
+                            flags: HitSoundMapLoadedFlags, changes: u32,
                             resampled_frames: i32) {
     tone_forget(mut state)
-    state.wanted = !map_has_ting
+    state.wanted = !flags.map_has_ting
     if state.wanted {
-        tone_read(mut state, hit_sounds_enabled, changes, ting_ok, file_ok,
+        tone_read(mut state, ToneReadFlags {
+            hit_sounds_enabled: flags.hit_sounds_enabled,
+            ting_ok: flags.ting_ok,
+            file_ok: flags.file_ok,
+        }, changes,
             resampled_frames)
     }
 }
@@ -102,52 +148,126 @@ pub fn hit_sound_map_unloaded(mut state: HitSoundState) {
     state.wanted = false
 }
 
+@derive(Copy)
+pub struct HitSoundUpdateFlags {
+    hit_sounds_enabled: bool,
+    ting_ok: bool,
+    file_ok: bool,
+}
+
 pub fn hit_sound_update(mut state: HitSoundState,
-                        hit_sounds_enabled: bool, changes: u32,
-                        ting_ok: bool, file_ok: bool,
+                        flags: HitSoundUpdateFlags, changes: u32,
                         resampled_frames: i32) {
     if state.wanted && state.read_at != changes {
-        tone_read(mut state, hit_sounds_enabled, changes, ting_ok, file_ok,
+        tone_read(mut state, ToneReadFlags {
+            hit_sounds_enabled: flags.hit_sounds_enabled,
+            ting_ok: flags.ting_ok,
+            file_ok: flags.file_ok,
+        }, changes,
             resampled_frames)
     }
 }
 
+@derive(Copy)
+pub struct HitSoundPlayFlags {
+    voice_open_ok: bool,
+    voice_queued: bool,
+    submit_ok: bool,
+}
+
 // hit_sound_play: false when no tone is loaded, no voice opens, or the
 // voice already has samples queued.
-pub fn hit_sound_play(mut state: HitSoundState, voice_open_ok: bool,
-                      voice_queued: bool, submit_ok: bool) -> bool {
+pub fn hit_sound_play(mut state: HitSoundState, flags: HitSoundPlayFlags) -> bool {
     if state.frames == 0 { return false }
-    if !state.voice_present && voice_open_ok {
+    if !state.voice_present && flags.voice_open_ok {
         state.voice_present = true
     }
-    if !state.voice_present || voice_queued { return false }
-    submit_ok
+    if !state.voice_present || flags.voice_queued { return false }
+    flags.submit_ok
 }
 
 test "hit sound load update and play state" {
     let state = hit_sound_state_empty()
     assert memory_release(true) && !memory_release(false)
-    assert file_read(true, true, 4, 4) && !file_read(true, true, 3, 4)
+    assert file_read(FileReadFlags {
+        seek_ok: true,
+        read_ok: true,
+    }, 4, 4) && !file_read(FileReadFlags { seek_ok: true, read_ok: true }, 3, 4)
     let tone = tone_make(true, 100, 22050)
     assert tone.ok && tone.frames == 22050
     assert !tone_make(true, 0, 100).ok
     assert !tone_make(false, 100, 100).ok
-    assert ting_load_from(true, true, true, true, true, true)
-    assert !ting_load_from(true, true, true, true, false, true)
-    assert ting_load(true, false) && !ting_load(false, false)
-    assert file_load(true, true, true, true, true, true, true)
-    assert !file_load(true, true, true, true, true, false, true)
+    assert ting_load_from(TingLoadFromFlags {
+        file_open: true,
+        header_ok: true,
+        resource_ok: true,
+        samples_ok: true,
+        read_ok: true,
+        tone_ok: true,
+    })
+    assert !ting_load_from(TingLoadFromFlags {
+        file_open: true,
+        header_ok: true,
+        resource_ok: true,
+        samples_ok: true,
+        read_ok: false,
+        tone_ok: true,
+    })
+    assert ting_load(TingLoadFlags {
+        map_sounds_ok: true,
+        halo_pc_sounds_ok: false,
+    }) && !ting_load(TingLoadFlags { map_sounds_ok: false, halo_pc_sounds_ok: false })
+    assert file_load(FileLoadFlags {
+        value_present: true,
+        path_ok: true,
+        file_open: true,
+        size_ok: true,
+        data_ok: true,
+        format_ok: true,
+        tone_ok: true,
+    })
+    assert !file_load(FileLoadFlags {
+        value_present: true,
+        path_ok: true,
+        file_open: true,
+        size_ok: true,
+        data_ok: true,
+        format_ok: false,
+        tone_ok: true,
+    })
 
-    hit_sound_map_loaded(mut state, false, true, 10, true, false, 500)
+    hit_sound_map_loaded(mut state, HitSoundMapLoadedFlags {
+        map_has_ting: false,
+        hit_sounds_enabled: true,
+        ting_ok: true,
+        file_ok: false,
+    }, 10, 500)
     assert state.wanted && state.read_at == 10 &&
         state.samples_present && state.frames == 500
-    assert hit_sound_play(mut state, true, false, true)
+    assert hit_sound_play(mut state, HitSoundPlayFlags {
+        voice_open_ok: true,
+        voice_queued: false,
+        submit_ok: true,
+    })
     assert state.voice_present
-    assert !hit_sound_play(mut state, true, true, true)
-    hit_sound_update(mut state, true, 11, false, true, 600)
+    assert !hit_sound_play(mut state, HitSoundPlayFlags {
+        voice_open_ok: true,
+        voice_queued: true,
+        submit_ok: true,
+    })
+    hit_sound_update(mut state, HitSoundUpdateFlags {
+        hit_sounds_enabled: true,
+        ting_ok: false,
+        file_ok: true,
+    }, 11, 600)
     assert state.read_at == 11 && state.frames == 600
     assert !state.voice_present
-    hit_sound_map_loaded(mut state, true, true, 11, true, true, 100)
+    hit_sound_map_loaded(mut state, HitSoundMapLoadedFlags {
+        map_has_ting: true,
+        hit_sounds_enabled: true,
+        ting_ok: true,
+        file_ok: true,
+    }, 11, 100)
     assert !state.wanted && state.frames == 0 && !state.samples_present
     hit_sound_map_unloaded(mut state)
     assert !state.wanted && !state.voice_present

@@ -79,7 +79,7 @@ pub fn refuse(message: str, error_size: i32) -> (i32, str) {
     }
     let limit = (error_size - 1).to_u64()
     if message.len() > limit {
-        (0, message[0..limit].clone())
+        (0, message[0..std.text.floor_char_boundary(message, limit)].clone())
     } else {
         (0, message.clone())
     }
@@ -217,13 +217,19 @@ fn host_hash_prefix(hash: [u8; 32]) -> u32 {
         hash[2].to_u32() << 8 | hash[3].to_u32()
 }
 
-fn host_refused(blocked: bool, mismatched: bool, error: str)
+@derive(Copy)
+struct HostRefusedFlags {
+    blocked: bool,
+    mismatched: bool,
+}
+
+fn host_refused(flags: HostRefusedFlags, error: str)
     -> MapHostInstallResult {
     MapHostInstallResult {
         ok: false,
         installed: "",
-        blocked: blocked,
-        mismatched: mismatched,
+        blocked: flags.blocked,
+        mismatched: flags.mismatched,
         error: error.clone(),
     }
 }
@@ -234,7 +240,7 @@ pub fn map_host_install(input: MapHostInstallInput)
     let mut_mismatched = false
     if !chupa.port.linux_src_map_quick_check.map_quick_check_name(input.name) ||
         input.name.len() >= MAP_HOST_NAME_SIZE {
-        return host_refused(false, false,
+        return host_refused(HostRefusedFlags { blocked: false, mismatched: false },
             "its name is not a map file's name we keep")
     }
     let hashed_option = host_hashed_name(input.name)
@@ -252,31 +258,46 @@ pub fn map_host_install(input: MapHostInstallInput)
         mut_prefix = pair.1
     }
     if input.quarantine_size < 0 {
-        return host_refused(false, false, "it isn't in the quarantine folder")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: false,
+        }, "it isn't in the quarantine folder")
     }
     let mut_quick_ok = false
     if input.quarantine_size > 0xffffffffi64 {
-        return host_refused(false, false, "it is larger than any map")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: false,
+        }, "it is larger than any map")
     }
     let quick_name = if mut_hashed { mut_base.clone() } else { input.name.clone() }
     let quick = chupa.port.linux_src_map_quick_check.map_quick_check_run(
         input.quick_header, input.quarantine_size.to_u32(),
-        quick_name, input.limit, input.quick_header_read_ok,
-        input.quick_tags, input.quick_tag_read_ok)
+        quick_name, input.limit, chupa.port.linux_src_map_quick_check.MapQuickCheckRunFlags {
+        header_read_ok: input.quick_header_read_ok,
+        tag_read_ok: input.quick_tag_read_ok,
+    },
+        input.quick_tags)
     if !quick.ok {
-        return host_refused(false, false,
+        return host_refused(HostRefusedFlags { blocked: false, mismatched: false },
             if quick.error.len() > 0 { quick.error.clone() } else { "it is larger than any map" })
     }
     mut_quick_ok = quick.ok
     let _ = mut_quick_ok
     if !input.hashes_ok {
-        return host_refused(false, false, "it could not be read back")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: false,
+        }, "it could not be read back")
     }
     if input.map_hash[0] != input.offered[0] ||
         input.map_hash[1] != input.offered[1] ||
         input.map_hash[2] != input.offered[2] ||
         input.map_hash[3] != input.offered[3] {
-        return host_refused(false, true, "it is not the file the host offered")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: true,
+        }, "it is not the file the host offered")
     }
     // Compare all 32 bytes of the offered hash.
     let mut_hash_same = true
@@ -288,26 +309,32 @@ pub fn map_host_install(input: MapHostInstallInput)
         mut_i += 1
     }
     if !mut_hash_same {
-        return host_refused(false, true, "it is not the file the host offered")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: true,
+        }, "it is not the file the host offered")
     }
     let hash_prefix = host_hash_prefix(input.map_hash)
     let hash_version = if hash_prefix != 0 { hash_prefix } else { 1 }
     if !input.header_read_ok || input.header.len() < 0x68 {
-        return host_refused(false, false, "it could not be read back")
+        return host_refused(HostRefusedFlags {
+            blocked: false,
+            mismatched: false,
+        }, "it could not be read back")
     }
     let checksum = host_u32le(input.header.view_of(), 0x64)
     if input.version != 0 && input.version != hash_version &&
         input.version != checksum {
-        return host_refused(false, true,
+        return host_refused(HostRefusedFlags { blocked: false, mismatched: true },
             "its version is ${host_hex32(hash_version)}, the host's ${host_hex32(input.version)}: another version of the map")
     }
     if mut_hashed && hash_prefix != mut_prefix {
-        return host_refused(false, true,
+        return host_refused(HostRefusedFlags { blocked: false, mismatched: true },
             "its hash doesn't begin as its name says")
     }
     if input.blacklist_present && input.blacklist_blocked {
         mut_blocked = true
-        return host_refused(mut_blocked, false,
+        return host_refused(HostRefusedFlags { blocked: mut_blocked, mismatched: false },
             "it is on the blacklist: ${input.blacklist_reason}")
     }
     let mut_installed = if mut_hashed { mut_base.clone() } else { input.name.clone() }
@@ -337,7 +364,7 @@ pub fn map_host_install(input: MapHostInstallInput)
             error: "",
         }
     }
-    host_refused(false, mut_mismatched,
+    host_refused(HostRefusedFlags { blocked: false, mismatched: mut_mismatched },
         "maps_ce/${input.name}.map could not be put in place (is it there already?)")
 }
 

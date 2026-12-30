@@ -146,23 +146,34 @@ pub fn ai_script_count_for_type(count_type: i32, current_count: i32,
     }
 }
 
+@derive(Copy)
+pub struct AiScriptAssessStatusFlags {
+    active: bool,
+    shoot_or_grenade: bool,
+}
+
 // ai_scripting_assess_status.
-pub fn ai_script_assess_status(active: bool, mode: i32, combat_status: i32,
-                               target_type: i32, shoot_or_grenade: bool) -> i32 {
-    if !active { return AI_SCRIPT_STATUS_INACTIVE }
+pub fn ai_script_assess_status(flags: AiScriptAssessStatusFlags, mode: i32, combat_status: i32,
+                               target_type: i32) -> i32 {
+    if !flags.active { return AI_SCRIPT_STATUS_INACTIVE }
     if mode < AI_SCRIPT_MODE_COMBAT { return AI_SCRIPT_STATUS_ALERT }
     if combat_status == 0 { return AI_SCRIPT_STATUS_COMBAT }
     if target_type < 6 { return AI_SCRIPT_STATUS_SEARCHING }
     if target_type < 10 { return AI_SCRIPT_STATUS_ENGAGED }
-    if shoot_or_grenade { AI_SCRIPT_STATUS_ATTACKING } else { AI_SCRIPT_STATUS_DEFAULT }
+    if flags.shoot_or_grenade { AI_SCRIPT_STATUS_ATTACKING } else { AI_SCRIPT_STATUS_DEFAULT }
+}
+
+@derive(Copy)
+pub struct AiScriptCommandListStatusFlags {
+    has_command: bool,
+    waiting_for_advance: bool,
 }
 
 // ai_scripting_command_list_status_internal.
-pub fn ai_script_command_list_status(has_command: bool,
-                                     waiting_for_advance: bool) -> i32 {
-    if !has_command {
+pub fn ai_script_command_list_status(flags: AiScriptCommandListStatusFlags) -> i32 {
+    if !flags.has_command {
         AI_SCRIPT_COMMAND_STATUS_FINISHED
-    } else if waiting_for_advance {
+    } else if flags.waiting_for_advance {
         AI_SCRIPT_COMMAND_STATUS_WAITING
     } else {
         AI_SCRIPT_COMMAND_STATUS_RUNNING
@@ -301,16 +312,46 @@ test "ai script status, counts and command list policy" {
     assert ai_script_count_for_type(AI_SCRIPT_COUNT_NONSARM, 10, 4) == 6
     assert ai_script_count_for_type(AI_SCRIPT_COUNT_NONSARM, 2, 4) == 0
     assert ai_script_count_for_type(9, 10, 4) == 0
-    assert ai_script_assess_status(false, 3, 4, 10, true) == AI_SCRIPT_STATUS_INACTIVE
-    assert ai_script_assess_status(true, 2, 4, 10, true) == AI_SCRIPT_STATUS_ALERT
-    assert ai_script_assess_status(true, 3, 0, 10, true) == AI_SCRIPT_STATUS_COMBAT
-    assert ai_script_assess_status(true, 3, 4, 5, true) == AI_SCRIPT_STATUS_SEARCHING
-    assert ai_script_assess_status(true, 3, 4, 9, true) == AI_SCRIPT_STATUS_ENGAGED
-    assert ai_script_assess_status(true, 3, 4, 10, true) == AI_SCRIPT_STATUS_ATTACKING
-    assert ai_script_assess_status(true, 3, 4, 10, false) == AI_SCRIPT_STATUS_DEFAULT
-    assert ai_script_command_list_status(false, true) == AI_SCRIPT_COMMAND_STATUS_FINISHED
-    assert ai_script_command_list_status(true, true) == AI_SCRIPT_COMMAND_STATUS_WAITING
-    assert ai_script_command_list_status(true, false) == AI_SCRIPT_COMMAND_STATUS_RUNNING
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: false,
+        shoot_or_grenade: true,
+    }, 3, 4, 10) == AI_SCRIPT_STATUS_INACTIVE
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: true,
+    }, 2, 4, 10) == AI_SCRIPT_STATUS_ALERT
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: true,
+    }, 3, 0, 10) == AI_SCRIPT_STATUS_COMBAT
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: true,
+    }, 3, 4, 5) == AI_SCRIPT_STATUS_SEARCHING
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: true,
+    }, 3, 4, 9) == AI_SCRIPT_STATUS_ENGAGED
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: true,
+    }, 3, 4, 10) == AI_SCRIPT_STATUS_ATTACKING
+    assert ai_script_assess_status(AiScriptAssessStatusFlags {
+        active: true,
+        shoot_or_grenade: false,
+    }, 3, 4, 10) == AI_SCRIPT_STATUS_DEFAULT
+    assert ai_script_command_list_status(AiScriptCommandListStatusFlags {
+        has_command: false,
+        waiting_for_advance: true,
+    }) == AI_SCRIPT_COMMAND_STATUS_FINISHED
+    assert ai_script_command_list_status(AiScriptCommandListStatusFlags {
+        has_command: true,
+        waiting_for_advance: true,
+    }) == AI_SCRIPT_COMMAND_STATUS_WAITING
+    assert ai_script_command_list_status(AiScriptCommandListStatusFlags {
+        has_command: true,
+        waiting_for_advance: false,
+    }) == AI_SCRIPT_COMMAND_STATUS_RUNNING
     assert ai_script_command_list_recent(100, 250)
     assert !ai_script_command_list_recent(100, 251)
     assert !ai_script_command_list_recent(-1, 100)

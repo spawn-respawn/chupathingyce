@@ -39,18 +39,23 @@ pub fn powerup_timers_seconds(ticks: i32) -> i32 {
         POWERUP_TIMERS_TICKS_PER_SECOND }
 }
 
+@derive(Copy)
+pub struct PowerupTimersOvershieldTicksFlags {
+    unit_exists: bool,
+    game_running: bool,
+    over_charging: bool,
+}
+
 // Ticks left of the overshield above full, or 0 when none drains (no unit,
 // not a running game, no shield, or at/below full). A charging shield counts
 // as charged to its maximum.
-pub fn powerup_timers_overshield_ticks(unit_exists: bool,
-                                       game_running: bool,
+pub fn powerup_timers_overshield_ticks(flags: PowerupTimersOvershieldTicksFlags,
                                        maximum_shield: f32,
-                                       shield: f32,
-                                       over_charging: bool) -> i32 {
-    if !unit_exists || !game_running || maximum_shield <= 0.0 {
+                                       shield: f32) -> i32 {
+    if !flags.unit_exists || !flags.game_running || maximum_shield <= 0.0 {
         return 0
     }
-    let above_full = if over_charging {
+    let above_full = if flags.over_charging {
         POWERUP_TIMERS_OVERSHIELD_MAXIMUM - 1.0
     } else {
         shield - 1.0
@@ -176,15 +181,37 @@ test "powerup timers config seconds and overshield ticks" {
     assert powerup_timers_seconds(31) == 2
     assert powerup_timers_seconds(0) == 0
     assert powerup_timers_seconds(-5) == 0
-    assert powerup_timers_overshield_ticks(false, true, 1.0, 2.0, false) == 0
-    assert powerup_timers_overshield_ticks(true, false, 1.0, 2.0, false) == 0
-    assert powerup_timers_overshield_ticks(true, true, 0.0, 2.0, false) == 0
-    assert powerup_timers_overshield_ticks(true, true, 1.0, 1.0, false) == 0
-    let ticks = powerup_timers_overshield_ticks(true, true, 1.0, 1.5,
-        false)
+    assert powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: false,
+        game_running: true,
+        over_charging: false,
+    }, 1.0, 2.0) == 0
+    assert powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: true,
+        game_running: false,
+        over_charging: false,
+    }, 1.0, 2.0) == 0
+    assert powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: true,
+        game_running: true,
+        over_charging: false,
+    }, 0.0, 2.0) == 0
+    assert powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: true,
+        game_running: true,
+        over_charging: false,
+    }, 1.0, 1.0) == 0
+    let ticks = powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: true,
+        game_running: true,
+        over_charging: false,
+    }, 1.0, 1.5)
     assert ticks > 600 && ticks < 800
-    let charging = powerup_timers_overshield_ticks(true, true, 1.0, 1.0,
-        true)
+    let charging = powerup_timers_overshield_ticks(PowerupTimersOvershieldTicksFlags {
+        unit_exists: true,
+        game_running: true,
+        over_charging: true,
+    }, 1.0, 1.0)
     assert charging > ticks
 }
 

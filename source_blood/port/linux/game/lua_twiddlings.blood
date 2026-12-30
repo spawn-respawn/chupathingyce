@@ -263,24 +263,41 @@ pub fn lua_twiddlings_real_access_valid(offset: u32, size: u32) -> bool {
     offset == 0 && size == 4u32
 }
 
+@derive(Copy)
+pub struct LuaTwiddlingsCameraUpdateFlags {
+    write: bool,
+    initialized: bool,
+    first_person: bool,
+}
+
 // the first local player's camera update while the first-person camera is
 // active, else 0; never writable.
-pub fn lua_twiddlings_camera_update(write: bool, initialized: bool,
-                                    first_person: bool) -> u32 {
-    if !write && initialized && first_person {
+pub fn lua_twiddlings_camera_update(flags: LuaTwiddlingsCameraUpdateFlags) -> u32 {
+    if !flags.write && flags.initialized && flags.first_person {
         0x004476C0u32
     } else { 0 }
 }
 
-pub fn lua_twiddlings_difficulty_readable(write: bool,
-                                          initialized: bool) -> bool {
-    !write && initialized
+@derive(Copy)
+pub struct LuaTwiddlingsDifficultyReadableFlags {
+    write: bool,
+    initialized: bool,
 }
 
-pub fn lua_twiddlings_race_readable_clause(write: bool, initialized: bool,
-                                           running: bool,
-                                           is_race: bool) -> bool {
-    !write && initialized && running && is_race
+pub fn lua_twiddlings_difficulty_readable(flags: LuaTwiddlingsDifficultyReadableFlags) -> bool {
+    !flags.write && flags.initialized
+}
+
+@derive(Copy)
+pub struct LuaTwiddlingsRaceReadableClauseFlags {
+    write: bool,
+    initialized: bool,
+    running: bool,
+    is_race: bool,
+}
+
+pub fn lua_twiddlings_race_readable_clause(flags: LuaTwiddlingsRaceReadableClauseFlags) -> bool {
+    !flags.write && flags.initialized && flags.running && flags.is_race
 }
 
 // twiddlings_tag_index_count's Custom Edition clip to the map's own tags.
@@ -555,17 +572,62 @@ test "twiddlings cache ranges, group swap and read gates" {
     assert lua_twiddlings_real_access_valid(0, 4)
     assert !lua_twiddlings_real_access_valid(2, 4)
     assert !lua_twiddlings_real_access_valid(0, 2)
-    assert lua_twiddlings_camera_update(false, true, true) == 0x004476C0
-    assert lua_twiddlings_camera_update(true, true, true) == 0
-    assert lua_twiddlings_camera_update(false, false, true) == 0
-    assert lua_twiddlings_camera_update(false, true, false) == 0
-    assert lua_twiddlings_difficulty_readable(false, true)
-    assert !lua_twiddlings_difficulty_readable(true, true)
-    assert !lua_twiddlings_difficulty_readable(false, false)
-    assert lua_twiddlings_race_readable_clause(false, true, true, true)
-    assert !lua_twiddlings_race_readable_clause(true, true, true, true)
-    assert !lua_twiddlings_race_readable_clause(false, true, false, true)
-    assert !lua_twiddlings_race_readable_clause(false, true, true, false)
+    assert lua_twiddlings_camera_update(LuaTwiddlingsCameraUpdateFlags {
+        write: false,
+        initialized: true,
+        first_person: true,
+    }) == 0x004476C0
+    assert lua_twiddlings_camera_update(LuaTwiddlingsCameraUpdateFlags {
+        write: true,
+        initialized: true,
+        first_person: true,
+    }) == 0
+    assert lua_twiddlings_camera_update(LuaTwiddlingsCameraUpdateFlags {
+        write: false,
+        initialized: false,
+        first_person: true,
+    }) == 0
+    assert lua_twiddlings_camera_update(LuaTwiddlingsCameraUpdateFlags {
+        write: false,
+        initialized: true,
+        first_person: false,
+    }) == 0
+    assert lua_twiddlings_difficulty_readable(LuaTwiddlingsDifficultyReadableFlags {
+        write: false,
+        initialized: true,
+    })
+    assert !lua_twiddlings_difficulty_readable(LuaTwiddlingsDifficultyReadableFlags {
+        write: true,
+        initialized: true,
+    })
+    assert !lua_twiddlings_difficulty_readable(LuaTwiddlingsDifficultyReadableFlags {
+        write: false,
+        initialized: false,
+    })
+    assert lua_twiddlings_race_readable_clause(LuaTwiddlingsRaceReadableClauseFlags {
+        write: false,
+        initialized: true,
+        running: true,
+        is_race: true,
+    })
+    assert !lua_twiddlings_race_readable_clause(LuaTwiddlingsRaceReadableClauseFlags {
+        write: true,
+        initialized: true,
+        running: true,
+        is_race: true,
+    })
+    assert !lua_twiddlings_race_readable_clause(LuaTwiddlingsRaceReadableClauseFlags {
+        write: false,
+        initialized: true,
+        running: false,
+        is_race: true,
+    })
+    assert !lua_twiddlings_race_readable_clause(LuaTwiddlingsRaceReadableClauseFlags {
+        write: false,
+        initialized: true,
+        running: true,
+        is_race: false,
+    })
     assert lua_twiddlings_tag_index_count_clip(100, 80, true) == 80
     assert lua_twiddlings_tag_index_count_clip(60, 80, true) == 60
     assert lua_twiddlings_tag_index_count_clip(100, 80, false) == 100

@@ -247,12 +247,17 @@ pub fn bitmap_extract_border_broken_x(plate_pixels: [u32], width: i32,
     -1
 }
 
+@derive(Copy)
+pub struct BitmapExtractFindBitmapBoundsFlags {
+    extract_sequences: bool,
+    usage_alpha_blend: bool,
+}
+
 pub fn bitmap_extract_find_bitmap_bounds(
     plate_pixels: [u32], width: i32, height: i32,
-    bounds: BitmapExtractRect, extract_sequences: bool,
+    bounds: BitmapExtractRect, flags: BitmapExtractFindBitmapBoundsFlags,
     top_reference: u32, bottom_reference: u32,
-    adjusted_bounds_reference: u32,
-    usage_alpha_blend: bool) -> BitmapExtractBoundsResult {
+    adjusted_bounds_reference: u32) -> BitmapExtractBoundsResult {
     let mut_x0 = BITMAP_EXTRACT_BOUNDS_EMPTY
     let mut_y0 = BITMAP_EXTRACT_BOUNDS_EMPTY
     let mut_x1 = BITMAP_EXTRACT_BOUNDS_EMPTY_MIN
@@ -275,11 +280,11 @@ pub fn bitmap_extract_find_bitmap_bounds(
                     mut_y.to_u64() * width.to_u64() + mut_x.to_u64()]
                 let rgb = color & 0x00FFFFFF
                 let mut_contains = true
-                if extract_sequences {
+                if flags.extract_sequences {
                     if rgb == top_reference || rgb == bottom_reference ||
                         rgb == adjusted_bounds_reference {
                         mut_contains = false
-                    } else if usage_alpha_blend &&
+                    } else if flags.usage_alpha_blend &&
                         (color & 0xFF000000) == 0 {
                         mut_contains = false
                     }
@@ -819,6 +824,12 @@ pub struct BitmapExtractScanResult {
     bounds: BitmapExtractRect,
 }
 
+@derive(Copy)
+pub struct BitmapExtractScanSequenceFlags {
+    single_sequence: bool,
+    filthy_fix: bool,
+}
+
 // extract_sequence's inner column scan: finds one bitmap's bounds starting
 // at column start_x within rows top..bottom, stopping at the first blank
 // column after a bitmap (or at the plate's right edge), then extends the
@@ -827,8 +838,8 @@ pub fn bitmap_extract_scan_sequence(plate_pixels: [u32], width: i32,
                                     height: i32, top: i32, bottom: i32,
                                     top_reference: u32,
                                     bottom_reference: u32,
-                                    single_sequence: bool,
-                                    start_x: i32, filthy_fix: bool)
+                                    flags: BitmapExtractScanSequenceFlags,
+                                    start_x: i32)
     -> BitmapExtractScanResult {
     let empty_bounds = BitmapExtractRect {
         x0: BITMAP_EXTRACT_BOUNDS_EMPTY, y0: top,
@@ -869,7 +880,7 @@ pub fn bitmap_extract_scan_sequence(plate_pixels: [u32], width: i32,
             }
             y += 1
         }
-        if (mut_found_bottom || single_sequence) && !mut_found_bitmap {
+        if (mut_found_bottom || flags.single_sequence) && !mut_found_bitmap {
             if mut_state == 1 { mut_state = 2 }
         }
         if mut_state == 1 && !mut_found_bitmap { mut_state = 2 }
@@ -882,7 +893,7 @@ pub fn bitmap_extract_scan_sequence(plate_pixels: [u32], width: i32,
     }
     bounds.x1 += 1
     bounds.y1 += 1
-    if filthy_fix {
+    if flags.filthy_fix {
         let trimmed = bitmap_extract_trim_sequence_bounds(plate_pixels,
             width, height, bounds, top_reference)
         return BitmapExtractScanResult {
@@ -941,13 +952,18 @@ pub struct BitmapExtractDebugPlatePlan {
     mipmap_count: i32,
 }
 
+@derive(Copy)
+pub struct BitmapExtractDebugPlatePlanFlags {
+    border: bool,
+    include_mipmaps: bool,
+}
+
 // extract_build_debug_plate's output dimensions: one slice per 2D image, one
 // per 3D z-slice or six cube faces, optional border gaps, and the stacked
 // mipmap rows below the base image .
 pub fn bitmap_extract_debug_plate_plan(bitmap_type: i16, width: i32,
                                        height: i32, depth: i32,
-                                       mipmap_count: i32, border: bool,
-                                       include_mipmaps: bool)
+                                       mipmap_count: i32, flags: BitmapExtractDebugPlatePlanFlags)
     -> BitmapExtractDebugPlatePlan {
     let invalid = BitmapExtractDebugPlatePlan {
         valid: false, width: 0, height: 0, slice_count: 0, mipmap_count: 0,
@@ -964,19 +980,19 @@ pub fn bitmap_extract_debug_plate_plan(bitmap_type: i16, width: i32,
     } else {
         6
     }
-    let debug_width = if border {
+    let debug_width = if flags.border {
         (width + 3) * slice_count + 3
     } else {
         width * slice_count
     }
-    let mut_height = height + if border { 8 } else { 0 }
-    if include_mipmaps {
+    let mut_height = height + if flags.border { 8 } else { 0 }
+    if flags.include_mipmaps {
         let mut_mip = 1
         while mut_mip <= mipmap_count {
             let mip_height = if mut_mip >= 30 { 0 } else {
                 height >> mut_mip
             }
-            mut_height += mip_height + if border { 4 } else { 0 }
+            mut_height += mip_height + if flags.border { 4 } else { 0 }
             mut_mip += 1
         }
     }
@@ -1161,22 +1177,34 @@ test "bitmap extract bitmap bounds" {
         0x111111, 0x111111, 0x111111, 0x111111,
     ]
     let full = BitmapExtractRect { x0: 0, y0: 0, x1: 4, y1: 4 }
-    let kept = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, true,
-        0x111111, 0x222222, 0x333333, false)
+    let kept = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, BitmapExtractFindBitmapBoundsFlags {
+        extract_sequences: true,
+        usage_alpha_blend: false,
+    },
+        0x111111, 0x222222, 0x333333)
     assert kept.found && kept.x0 == 1 && kept.y0 == 1 &&
         kept.x1 == 3 && kept.y1 == 3
-    let blend = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, true,
-        0x111111, 0x222222, 0x333333, true)
+    let blend = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, BitmapExtractFindBitmapBoundsFlags {
+        extract_sequences: true,
+        usage_alpha_blend: true,
+    },
+        0x111111, 0x222222, 0x333333)
     assert blend.found && blend.x0 == 1 && blend.y0 == 1 &&
         blend.x1 == 2 && blend.y1 == 2
-    let all = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, false,
-        0x111111, 0x222222, 0x333333, false)
+    let all = bitmap_extract_find_bitmap_bounds(refs, 4, 4, full, BitmapExtractFindBitmapBoundsFlags {
+        extract_sequences: false,
+        usage_alpha_blend: false,
+    },
+        0x111111, 0x222222, 0x333333)
     assert all.found && all.x0 == 0 && all.y0 == 0 &&
         all.x1 == 4 && all.y1 == 4
     let empty_plate: [u32; 4] = [0x111111, 0x111111, 0x111111, 0x111111]
     let none = bitmap_extract_find_bitmap_bounds(empty_plate, 2, 2,
-        BitmapExtractRect { x0: 0, y0: 0, x1: 2, y1: 2 }, true,
-        0x111111, 0x222222, 0x333333, false)
+        BitmapExtractRect { x0: 0, y0: 0, x1: 2, y1: 2 }, BitmapExtractFindBitmapBoundsFlags {
+        extract_sequences: true,
+        usage_alpha_blend: false,
+    },
+        0x111111, 0x222222, 0x333333)
     assert !none.found
 }
 
@@ -1400,12 +1428,12 @@ test "bitmap extract registration scanning and debug plate" {
         bottom, bottom, 0xFFA0B0C0, bottom,
     ]
     let scan = bitmap_extract_scan_sequence(plate, 4, 4, 0, 3, top,
-        bottom, false, 0, false)
+        bottom, BitmapExtractScanSequenceFlags { single_sequence: false, filthy_fix: false }, 0)
     assert scan.found && scan.bounds.x0 == 2 && scan.bounds.x1 == 3
     assert scan.bounds.y0 == 0 && scan.bounds.y1 == 4
     let blank_plate: [u32; 4] = [top, top, top, top]
     let blank = bitmap_extract_scan_sequence(blank_plate, 2, 2, 0, 2, top,
-        bottom, false, 0, false)
+        bottom, BitmapExtractScanSequenceFlags { single_sequence: false, filthy_fix: false }, 0)
     assert !blank.found
     let trimmable: [u32; 16] = [
         top, top, top, top,
@@ -1418,17 +1446,17 @@ test "bitmap extract registration scanning and debug plate" {
     assert trimmed.y0 == 1 && trimmed.y1 == 3
 
     let plan = bitmap_extract_debug_plate_plan(BITMAPS_TYPE_3D, 8, 4, 2,
-        2, true, true)
+        2, BitmapExtractDebugPlatePlanFlags { border: true, include_mipmaps: true })
     assert plan.valid && plan.slice_count == 2
     assert plan.width == (8 + 3) * 2 + 3
     // height 4 + 8 border; mip 1 adds 2+4; mip 2 adds 1+4.
     assert plan.height == 4 + 8 + 2 + 4 + 1 + 4
     let no_border = bitmap_extract_debug_plate_plan(BITMAPS_TYPE_CUBE_MAP,
-        8, 8, 1, 0, false, false)
+        8, 8, 1, 0, BitmapExtractDebugPlatePlanFlags { border: false, include_mipmaps: false })
     assert no_border.valid && no_border.slice_count == 6 &&
         no_border.width == 48 && no_border.height == 8
     assert !bitmap_extract_debug_plate_plan(BITMAPS_TYPE_3D, 8, 8, 0, 0,
-        false, false).valid
+        BitmapExtractDebugPlatePlanFlags { border: false, include_mipmaps: false }).valid
 }
 
 test "bitmap extract run admission and without sequences" {

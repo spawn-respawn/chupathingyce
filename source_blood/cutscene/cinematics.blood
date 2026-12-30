@@ -147,12 +147,17 @@ pub fn cinematic_can_be_skipped(globals: CinematicGlobalData) -> bool {
     globals.can_be_skipped != 0
 }
 
+@derive(Copy)
+pub struct CinematicPortSkipHoldsSavesFlags {
+    map_kind_is_xbox: bool,
+    network_coop_active: bool,
+}
+
 pub fn cinematic_port_skip_holds_saves(globals: CinematicGlobalData,
                                        skip: CinematicSkipState,
-                                       map_kind_is_xbox: bool,
-                                       network_coop_active: bool) -> bool {
+                                       flags: CinematicPortSkipHoldsSavesFlags) -> bool {
     globals.can_be_skipped != 0 && skip.checkpoint_taken &&
-        (!map_kind_is_xbox || network_coop_active)
+        (!flags.map_kind_is_xbox || flags.network_coop_active)
 }
 
 pub fn cinematic_port_skip_note_saved(globals: CinematicGlobalData,
@@ -268,15 +273,20 @@ pub fn cinematic_title_holding(timing: CinematicTitleTiming, time: i16,
         time.to_f32() <= timing.fade_in_time
 }
 
+@derive(Copy)
+pub struct CinematicTitleFadeAmountFlags {
+    stubbs_mode_active: bool,
+    game_in_editor: bool,
+}
+
 pub fn cinematic_title_fade_amount(time: i16, timing: CinematicTitleTiming,
-                                   stubbs_mode_active: bool,
-                                   game_in_editor: bool) -> f32 {
-    if game_in_editor {
+                                   flags: CinematicTitleFadeAmountFlags) -> f32 {
+    if flags.game_in_editor {
         return 1.0
     }
     let title_time = time.to_f32()
     let fade_out_start = cinematic_title_fade_out_start(timing,
-        stubbs_mode_active)
+        flags.stubbs_mode_active)
     let fade: f32 = 1.0
     if title_time < timing.fade_in_time {
         fade = title_time / timing.fade_in_time
@@ -352,14 +362,20 @@ pub fn cinematic_title_get_times(scenario_valid: bool, title_index: i16,
     }
 }
 
+@derive(Copy)
+pub struct CinematicTitleUpdateFlags {
+    paused: bool,
+    game_in_editor: bool,
+    stubbs_mode_active: bool,
+}
+
 // The per-slot timing half of cinematic_render's queued-title loop.
 pub fn cinematic_title_update(mut title: CinematicTitle,
                               timing: CinematicTitleTiming,
-                              elapsed_ticks: i32, paused: bool,
-                              game_in_editor: bool, stubbs_mode_active: bool) {
+                              elapsed_ticks: i32, flags: CinematicTitleUpdateFlags) {
     if title.title_index == CINE_NONE { return }
-    let elapsed = if paused { 0 } else { elapsed_ticks }
-    if cinematic_title_holding(timing, title.time, stubbs_mode_active) {
+    let elapsed = if flags.paused { 0 } else { elapsed_ticks }
+    if cinematic_title_holding(timing, title.time, flags.stubbs_mode_active) {
         let short_time = (title.time.to_i32() + elapsed).to_i16()
         if short_time.to_f32() > timing.fade_in_time {
             title.time = timing.fade_in_time.to_i16()
@@ -369,9 +385,9 @@ pub fn cinematic_title_update(mut title: CinematicTitle,
         return
     }
     title.time = (title.time.to_i32() + elapsed).to_i16()
-    if !game_in_editor &&
+    if !flags.game_in_editor &&
         title.time.to_f32() >= cinematic_title_fade_out_start(timing,
-            stubbs_mode_active) + timing.fade_out_time {
+            flags.stubbs_mode_active) + timing.fade_out_time {
         title.title_index = CINE_NONE
         title.time = CINE_NONE
     }
@@ -472,22 +488,40 @@ test "cinematic skip checkpoint policy" {
     cinematic_initialize_for_new_map(mut globals)
     let skip = cinematic_skip_state_empty()
     assert !cinematic_can_be_skipped(globals)
-    assert !cinematic_port_skip_holds_saves(globals, skip, false, false)
+    assert !cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: false,
+        network_coop_active: false,
+    })
     cinematic_skip_start(mut globals, mut skip)
     assert cinematic_can_be_skipped(globals)
     assert !skip.checkpoint_taken
-    assert !cinematic_port_skip_holds_saves(globals, skip, false, true)
+    assert !cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: false,
+        network_coop_active: true,
+    })
     cinematic_port_skip_note_saved(globals, mut skip)
     assert skip.checkpoint_taken
-    assert cinematic_port_skip_holds_saves(globals, skip, false, false)
-    assert cinematic_port_skip_holds_saves(globals, skip, true, true)
-    assert !cinematic_port_skip_holds_saves(globals, skip, true, false)
+    assert cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: false,
+        network_coop_active: false,
+    })
+    assert cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: true,
+        network_coop_active: true,
+    })
+    assert !cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: true,
+        network_coop_active: false,
+    })
     skip.checkpoint_taken = false
     cinematic_port_skip_note_loaded(globals, mut skip)
     assert skip.checkpoint_taken
     cinematic_skip_stop(mut globals)
     assert !cinematic_can_be_skipped(globals)
-    assert !cinematic_port_skip_holds_saves(globals, skip, false, true)
+    assert !cinematic_port_skip_holds_saves(globals, skip, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: false,
+        network_coop_active: true,
+    })
     cinematic_port_skip_note_loaded(globals, mut skip)
     assert !skip.checkpoint_taken
 }
@@ -498,14 +532,29 @@ test "cinematic title timing fade, holding and expiry" {
     }
     assert cinematic_title_fade_out_start(timing, false) == 3.0
     assert cinematic_title_fade_out_start(timing, true) == 5.0
-    assert cinematic_title_fade_amount(1, timing, false, false) == 0.5
-    assert cinematic_title_fade_amount(2, timing, false, false) == 1.0
-    assert cinematic_title_fade_amount(3, timing, false, false) == 1.0
+    assert cinematic_title_fade_amount(1, timing, CinematicTitleFadeAmountFlags {
+        stubbs_mode_active: false,
+        game_in_editor: false,
+    }) == 0.5
+    assert cinematic_title_fade_amount(2, timing, CinematicTitleFadeAmountFlags {
+        stubbs_mode_active: false,
+        game_in_editor: false,
+    }) == 1.0
+    assert cinematic_title_fade_amount(3, timing, CinematicTitleFadeAmountFlags {
+        stubbs_mode_active: false,
+        game_in_editor: false,
+    }) == 1.0
     let fade = cinematic_title_fade_amount(3, CinematicTitleTiming {
         fade_in_time: 2.0, up_time: 2.0, fade_out_time: 2.0,
-    }, false, false)
+    }, CinematicTitleFadeAmountFlags {
+        stubbs_mode_active: false,
+        game_in_editor: false,
+    })
     assert fade == 0.5
-    assert cinematic_title_fade_amount(0, timing, false, true) == 1.0
+    assert cinematic_title_fade_amount(0, timing, CinematicTitleFadeAmountFlags {
+        stubbs_mode_active: false,
+        game_in_editor: true,
+    }) == 1.0
     let stubbs_timing = CinematicTitleTiming {
         fade_in_time: 2.0, up_time: 0.0, fade_out_time: 1.0,
     }
@@ -518,21 +567,45 @@ test "cinematic title timing fade, holding and expiry" {
             fade_out_time: 0.0 }, false) == 1.0
 
     let title = CinematicTitle { title_index: 4, time: 0 }
-    cinematic_title_update(mut title, timing, 2, false, false, false)
+    cinematic_title_update(mut title, timing, 2, CinematicTitleUpdateFlags {
+        paused: false,
+        game_in_editor: false,
+        stubbs_mode_active: false,
+    })
     assert title.title_index == 4 && title.time == 2
-    cinematic_title_update(mut title, timing, 15, true, false, false)
+    cinematic_title_update(mut title, timing, 15, CinematicTitleUpdateFlags {
+        paused: true,
+        game_in_editor: false,
+        stubbs_mode_active: false,
+    })
     assert title.time == 2
-    cinematic_title_update(mut title, timing, 200, false, false, false)
+    cinematic_title_update(mut title, timing, 200, CinematicTitleUpdateFlags {
+        paused: false,
+        game_in_editor: false,
+        stubbs_mode_active: false,
+    })
     assert title.title_index == -1 && title.time == -1
     let edited = CinematicTitle { title_index: 4, time: 0 }
     cinematic_title_update(mut edited, CinematicTitleTiming {
         fade_in_time: 0.5, up_time: 0.0, fade_out_time: 0.0,
-    }, 100, false, true, false)
+    }, 100, CinematicTitleUpdateFlags {
+        paused: false,
+        game_in_editor: true,
+        stubbs_mode_active: false,
+    })
     assert edited.title_index == 4
     let held = CinematicTitle { title_index: 4, time: 0 }
-    cinematic_title_update(mut held, stubbs_timing, 30, false, false, true)
+    cinematic_title_update(mut held, stubbs_timing, 30, CinematicTitleUpdateFlags {
+        paused: false,
+        game_in_editor: false,
+        stubbs_mode_active: true,
+    })
     assert held.title_index == 4 && held.time == 2
-    cinematic_title_update(mut held, stubbs_timing, 30, false, false, true)
+    cinematic_title_update(mut held, stubbs_timing, 30, CinematicTitleUpdateFlags {
+        paused: false,
+        game_in_editor: false,
+        stubbs_mode_active: true,
+    })
     assert held.title_index == 4 && held.time == 2
     let titles: [CinematicTitleTiming; 2] = [
         timing, CinematicTitleTiming {

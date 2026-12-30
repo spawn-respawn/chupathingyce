@@ -157,26 +157,36 @@ pub fn ce_find_cabinet(input: CeFindCabinetInput) -> CeFindCabinetPlan {
     }
 }
 
+@derive(Copy)
+pub struct CeInstallerIsInstallerResultFlags {
+    import_open_ok: bool,
+    cabinet_found: bool,
+}
+
 // ce_installer_is_installer: the file opens as a cabinet import and has a
 // cabinet of maps inside.
-pub fn ce_installer_is_installer_result(import_open_ok: bool,
-                                        cabinet_found: bool) -> bool {
-    import_open_ok && cabinet_found
+pub fn ce_installer_is_installer_result(flags: CeInstallerIsInstallerResultFlags) -> bool {
+    flags.import_open_ok && flags.cabinet_found
+}
+
+@derive(Copy)
+pub struct CeInstallerExtractPlanFlags {
+    import_open_ok: bool,
+    cabinet_found: bool,
+    extract_ok: bool,
 }
 
 // ce_installer_extract_plan: the full outcome of ce_installer_extract_maps:
 // a failed open returns 0 silently; a missing cabinet fails with the
 // installer message; a cabinet logs its map counts and extracts.
-pub fn ce_installer_extract_plan(import_open_ok: bool,
-                                 cabinet_found: bool, found_maps: i32,
-                                 kept_maps: i32, folder: str,
-                                 extract_ok: bool) -> CeExtractPlan {
-    if !import_open_ok {
+pub fn ce_installer_extract_plan(flags: CeInstallerExtractPlanFlags, found_maps: i32,
+                                 kept_maps: i32, folder: str) -> CeExtractPlan {
+    if !flags.import_open_ok {
         return CeExtractPlan {
             result: 0, log_line: "", fail_message: "",
         }
     }
-    if !cabinet_found {
+    if !flags.cabinet_found {
         return CeExtractPlan {
             result: 0,
             log_line: "",
@@ -185,7 +195,7 @@ pub fn ce_installer_extract_plan(import_open_ok: bool,
         }
     }
     CeExtractPlan {
-        result: if extract_ok { 1 } else { 0 },
+        result: if flags.extract_ok { 1 } else { 0 },
         log_line:
             "the Custom Edition installer has ${found_maps} maps, ${kept_maps} of them already in ${folder}",
         fail_message: "",
@@ -198,11 +208,17 @@ pub fn ce_cabinet_offset(found: bool, offset: u64, file_size: u64)
     .Some(offset)
 }
 
-fn ce_candidate(at: u64, is_cabinet: bool, count_maps_ok: bool,
-                found: bool) -> CeCabinetCandidateProbe {
+@derive(Copy)
+struct CeCandidateFlags {
+    is_cabinet: bool,
+    count_maps_ok: bool,
+    found: bool,
+}
+
+fn ce_candidate(at: u64, flags: CeCandidateFlags) -> CeCabinetCandidateProbe {
     CeCabinetCandidateProbe {
-        at: at, is_cabinet: is_cabinet, count_maps_ok: count_maps_ok,
-        found: found,
+        at: at, is_cabinet: flags.is_cabinet, count_maps_ok: flags.count_maps_ok,
+        found: flags.found,
     }
 }
 
@@ -260,9 +276,21 @@ test "CE installer cabinet request sizing and signature scan" {
 
 test "CE installer find cabinet finds the first mapped cabinet" {
     let candidates = Vec.with_capacity<CeCabinetCandidateProbe>(3)
-    candidates.push(ce_candidate(10, false, true, true))
-    candidates.push(ce_candidate(20, true, true, true))
-    candidates.push(ce_candidate(30, true, true, true))
+    candidates.push(ce_candidate(10, CeCandidateFlags {
+        is_cabinet: false,
+        count_maps_ok: true,
+        found: true,
+    }))
+    candidates.push(ce_candidate(20, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
+    candidates.push(ce_candidate(30, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
     let chunks = Vec.with_capacity<CeSearchChunkProbe>(1)
     chunks.push(ce_chunk(true, candidates))
     let plan = ce_find_cabinet(ce_input(100, chunks))
@@ -274,8 +302,8 @@ test "CE installer find cabinet finds the first mapped cabinet" {
     assert ce_cabinet_offset(plan.found, plan.offset, 100) is .Some(20)
 
     let rejected = Vec.with_capacity<CeCabinetCandidateProbe>(2)
-    rejected.push(ce_candidate(2, true, false, true))
-    rejected.push(ce_candidate(12, true, true, false))
+    rejected.push(ce_candidate(2, CeCandidateFlags { is_cabinet: true, count_maps_ok: false, found: true }))
+    rejected.push(ce_candidate(12, CeCandidateFlags { is_cabinet: true, count_maps_ok: true, found: false }))
     let rejecting_chunks = Vec.with_capacity<CeSearchChunkProbe>(1)
     rejecting_chunks.push(ce_chunk(true, rejected))
     let none = ce_find_cabinet(ce_input(32, rejecting_chunks))
@@ -287,8 +315,16 @@ test "CE installer find cabinet walks chunks and stops at failures" {
     let first = Vec.new<CeCabinetCandidateProbe>()
     let second_candidates = Vec.with_capacity<CeCabinetCandidateProbe>(2)
     // An out-of-window candidate is ignored; the next one fits.
-    second_candidates.push(ce_candidate(CE_SEARCH_CHUNK, true, true, true))
-    second_candidates.push(ce_candidate(7, true, true, true))
+    second_candidates.push(ce_candidate(CE_SEARCH_CHUNK, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
+    second_candidates.push(ce_candidate(7, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
     let chunks = Vec.with_capacity<CeSearchChunkProbe>(2)
     chunks.push(ce_chunk(true, first))
     chunks.push(ce_chunk(true, second_candidates))
@@ -309,8 +345,16 @@ test "CE installer find cabinet walks chunks and stops at failures" {
 
     // A candidate at + SIG past the final short window is ignored.
     let edge_candidates = Vec.with_capacity<CeCabinetCandidateProbe>(2)
-    edge_candidates.push(ce_candidate(5, true, true, true))
-    edge_candidates.push(ce_candidate(2, true, true, true))
+    edge_candidates.push(ce_candidate(5, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
+    edge_candidates.push(ce_candidate(2, CeCandidateFlags {
+        is_cabinet: true,
+        count_maps_ok: true,
+        found: true,
+    }))
     let edge_chunks = Vec.with_capacity<CeSearchChunkProbe>(1)
     edge_chunks.push(ce_chunk(true, edge_candidates))
     let edge = ce_find_cabinet(ce_input(10, edge_chunks))
@@ -329,30 +373,52 @@ test "CE installer find cabinet walks chunks and stops at failures" {
 }
 
 test "CE installer open and extraction outcomes" {
-    assert ce_installer_is_installer_result(true, true)
-    assert !ce_installer_is_installer_result(false, true)
-    assert !ce_installer_is_installer_result(true, false)
+    assert ce_installer_is_installer_result(CeInstallerIsInstallerResultFlags {
+        import_open_ok: true,
+        cabinet_found: true,
+    })
+    assert !ce_installer_is_installer_result(CeInstallerIsInstallerResultFlags {
+        import_open_ok: false,
+        cabinet_found: true,
+    })
+    assert !ce_installer_is_installer_result(CeInstallerIsInstallerResultFlags {
+        import_open_ok: true,
+        cabinet_found: false,
+    })
 
     assert ce_cabinet_offset(true, 10, 100) is .Some(10)
     assert ce_cabinet_offset(true, 100, 100) is .None
 
-    let missing = ce_installer_extract_plan(true, false, 0, 0, "maps_ce",
-        false)
+    let missing = ce_installer_extract_plan(CeInstallerExtractPlanFlags {
+        import_open_ok: true,
+        cabinet_found: false,
+        extract_ok: false,
+    }, 0, 0, "maps_ce")
     assert missing.result == 0
     assert missing.fail_message ==
         "This is not Custom Edition's installer, halocesetup_en_1.00.exe."
     assert missing.log_line == ""
-    let closed = ce_installer_extract_plan(false, true, 12, 3, "maps_ce",
-        true)
+    let closed = ce_installer_extract_plan(CeInstallerExtractPlanFlags {
+        import_open_ok: false,
+        cabinet_found: true,
+        extract_ok: true,
+    }, 12, 3, "maps_ce")
     assert closed.result == 0 && closed.fail_message == "" &&
         closed.log_line == ""
-    let extracted = ce_installer_extract_plan(true, true, 12, 3, "maps_ce",
-        true)
+    let extracted = ce_installer_extract_plan(CeInstallerExtractPlanFlags {
+        import_open_ok: true,
+        cabinet_found: true,
+        extract_ok: true,
+    }, 12, 3, "maps_ce")
     assert extracted.result == 1 && extracted.fail_message == ""
     assert extracted.log_line ==
         "the Custom Edition installer has 12 maps, 3 of them already in maps_ce"
-    let failed_extract = ce_installer_extract_plan(true, true, 12, 3,
-        "maps_ce", false)
+    let failed_extract = ce_installer_extract_plan(CeInstallerExtractPlanFlags {
+        import_open_ok: true,
+        cabinet_found: true,
+        extract_ok: false,
+    }, 12, 3,
+        "maps_ce")
     assert failed_extract.result == 0 &&
         failed_extract.log_line == extracted.log_line
 }

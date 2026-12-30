@@ -617,9 +617,15 @@ pub fn map_share_client_join_action(state: i32, rejection: i32,
     }
 }
 
+@derive(Copy)
+pub struct MapShareClientShortFormRetryDueFlags {
+    short_form: bool,
+    share_extra: bool,
+}
+
 pub fn map_share_client_short_form_retry_due(
-    elapsed: i32, short_form: bool, share_extra: bool) -> bool {
-    !short_form && share_extra && elapsed > MAP_SHARE_CLIENT_SHORT_FORM_DELAY
+    elapsed: i32, flags: MapShareClientShortFormRetryDueFlags) -> bool {
+    !flags.short_form && flags.share_extra && elapsed > MAP_SHARE_CLIENT_SHORT_FORM_DELAY
 }
 
 pub fn map_share_client_stream_timeout(
@@ -787,8 +793,14 @@ test "map share client piece scheduling and timeouts" {
         MAP_SHARE_CLIENT_JOIN_JOINED
     assert map_share_client_join_action(0, 1, 10, false) ==
         MAP_SHARE_CLIENT_JOIN_FAIL_FULL
-    assert map_share_client_short_form_retry_due(9000, false, true)
-    assert !map_share_client_short_form_retry_due(7000, false, true)
+    assert map_share_client_short_form_retry_due(9000, MapShareClientShortFormRetryDueFlags {
+        short_form: false,
+        share_extra: true,
+    })
+    assert !map_share_client_short_form_retry_due(7000, MapShareClientShortFormRetryDueFlags {
+        short_form: false,
+        share_extra: true,
+    })
     assert map_share_client_stream_timeout(30001, 0, 0) ==
         MAP_SHARE_CLIENT_TIMEOUT_SILENCE
     assert map_share_client_stream_timeout(0, 60001, 0) ==
@@ -845,8 +857,14 @@ pub fn map_share_client_machine_name() -> [u8; 19] {
     b"Chupathingy map bot"
 }
 
-pub fn map_share_fetching(fetching: bool, player: bool) -> bool {
-    fetching || player
+@derive(Copy)
+pub struct MapShareFetchingFlags {
+    fetching: bool,
+    player: bool,
+}
+
+pub fn map_share_fetching(flags: MapShareFetchingFlags) -> bool {
+    flags.fetching || flags.player
 }
 
 // fetch_connect's HELLO body: "MHS1", version, 1 and the offered hash.
@@ -1187,8 +1205,11 @@ test "map share client machine name, size cap and held lookup" {
     assert map_share_client_maximum_bytes(100) == 100u32 << 20
     assert map_share_client_maximum_bytes(-5) == 512u32 << 20
     assert map_share_client_maximum_bytes(999) == 512u32 << 20
-    assert map_share_fetching(true, false) &&
-        map_share_fetching(false, true) && !map_share_fetching(false, false)
+    assert map_share_fetching(MapShareFetchingFlags { fetching: true, player: false }) &&
+        map_share_fetching(MapShareFetchingFlags {
+            fetching: false,
+            player: true,
+        }) && !map_share_fetching(MapShareFetchingFlags { fetching: false, player: false })
     let fetch = map_share_client_fetch_empty()
     fetch.held[0] = 0x12345678
     fetch.held[1] = 0x9abcdef0

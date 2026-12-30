@@ -179,12 +179,17 @@ pub fn render_particle_model_policy_empty() -> RenderParticleModelPolicy {
     }
 }
 
+@derive(Copy)
+pub struct LocalPlayerIsFirstPersonFlags {
+    perspective_first_person: bool,
+    unit_parented: bool,
+    parent_seat_is_gunner: bool,
+}
+
 // local_player_is_first_person: the perspective is first person, or the
 // player's unit is riding a parent unit in the gunner seat.
-pub fn local_player_is_first_person(perspective_first_person: bool,
-                                    unit_parented: bool,
-                                    parent_seat_is_gunner: bool) -> bool {
-    perspective_first_person || (unit_parented && parent_seat_is_gunner)
+pub fn local_player_is_first_person(flags: LocalPlayerIsFirstPersonFlags) -> bool {
+    flags.perspective_first_person || (flags.unit_parented && flags.parent_seat_is_gunner)
 }
 
 // rendered_particle_datum comparison: definition, cluster, first-person flag.
@@ -332,17 +337,22 @@ pub fn render_particles_group_runs(keys: [RenderParticleSortKey], count: i32,
     mut_group_count
 }
 
+@derive(Copy)
+pub struct RenderParticlePlaceFlags {
+    attached_to_local_player: bool,
+    object_exists: bool,
+}
+
 // render_particle_place: attaches the particle to the host-supplied node
 // matrix, or uses its already interpolated free position/direction. Returns
 // FALSE when an attached particle's object no longer exists (deleted).
 pub fn render_particle_place(particle: RenderParticleDatum,
-                             attached_to_local_player: bool,
+                             flags: RenderParticlePlaceFlags,
                              node_matrix: CameraMatrix4x3,
-                             object_exists: bool,
                              render_position: CameraPoint3)
     -> (bool, CameraPoint3, CameraVector3) {
     if particle.object_index != RENDER_PARTICLE_NONE {
-        if !attached_to_local_player && !object_exists {
+        if !flags.attached_to_local_player && !flags.object_exists {
             return (false, cam_zero_point(), cam_zero_vector())
         }
         (true,
@@ -573,15 +583,23 @@ pub fn render_particle_model_vertex_texture(sprite_bounds_x0: f32,
     }
 }
 
+@derive(Copy)
+pub struct RenderParticleModelAlphaFlags {
+    framebuffer_blend_function: bool,
+    nonlinear_tint: bool,
+}
+
 // The C model alpha blend: framebuffer_blend_function && !nonlinear_tint uses
 // fade*255 directly, otherwise scales the color's alpha.
 pub fn render_particle_model_alpha(color: RenderArgbaColor, fade: f32,
-                                   framebuffer_blend_function: bool,
-                                   nonlinear_tint: bool) -> f32 {
-    let mut_alpha = if framebuffer_blend_function && !nonlinear_tint {
+                                   flags: RenderParticleModelAlphaFlags) -> f32 {
+    let mut_alpha = if flags.framebuffer_blend_function && !flags.nonlinear_tint {
         fade * 255.0
     } else {
-        (build_sprite_pixel(color, 1.0, false, false) >> 24).to_f32() * fade
+        (build_sprite_pixel(color, 1.0, BuildSpritePixelFlags {
+            framebuffer_blend_function: false,
+            nonlinear_tint: false,
+        }) >> 24).to_f32() * fade
     }
     if mut_alpha < 0.0 { 0.0 }
     else if mut_alpha > 255.0 { 255.0 }
@@ -821,9 +839,21 @@ test "particle visibility collection and draw parameters" {
     let thinned = render_particle_draw_params(definition, particle, 1.0, 4,
         false)
     assert thinned.drawn == 0 || render_tuning_particle_kept(5, 4)
-    assert local_player_is_first_person(true, false, false)
-    assert local_player_is_first_person(false, true, true)
-    assert !local_player_is_first_person(false, true, false)
+    assert local_player_is_first_person(LocalPlayerIsFirstPersonFlags {
+        perspective_first_person: true,
+        unit_parented: false,
+        parent_seat_is_gunner: false,
+    })
+    assert local_player_is_first_person(LocalPlayerIsFirstPersonFlags {
+        perspective_first_person: false,
+        unit_parented: true,
+        parent_seat_is_gunner: true,
+    })
+    assert !local_player_is_first_person(LocalPlayerIsFirstPersonFlags {
+        perspective_first_person: false,
+        unit_parented: true,
+        parent_seat_is_gunner: false,
+    })
 }
 
 test "particle placement, edge fade and model policy" {
@@ -834,15 +864,24 @@ test "particle placement, edge fade and model policy" {
     let matrix = cam_matrix4x3_from_point_and_vectors(
         cam_point3(10.0, 20.0, 30.0),
         cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
-    let placed = render_particle_place(particle, false, matrix, true,
+    let placed = render_particle_place(particle, RenderParticlePlaceFlags {
+        attached_to_local_player: false,
+        object_exists: true,
+    }, matrix,
         cam_zero_point())
     assert placed.0 && placed.1.x == 11.0 && placed.1.y == 20.0 + 0.0
-    let deleted = render_particle_place(particle, false, matrix, false,
+    let deleted = render_particle_place(particle, RenderParticlePlaceFlags {
+        attached_to_local_player: false,
+        object_exists: false,
+    }, matrix,
         cam_zero_point())
     assert !deleted.0
     let free = render_particle_datum_empty()
     free.direction = cam_vector3(0.0, 0.0, 1.0)
-    let free_placed = render_particle_place(free, false, matrix, true,
+    let free_placed = render_particle_place(free, RenderParticlePlaceFlags {
+        attached_to_local_player: false,
+        object_exists: true,
+    }, matrix,
         cam_point3(4.0, 5.0, 6.0))
     assert free_placed.0 && free_placed.1.x == 4.0 &&
         free_placed.2.k == 1.0
@@ -870,6 +909,9 @@ test "particle placement, edge fade and model policy" {
     let uv = render_particle_model_vertex_texture(0.0, 0.0, 1.0, 2.0,
         0.5, 0.25)
     assert uv.x == 0.5 && uv.y == 0.5
-    assert render_particle_model_alpha(RENDER_COLOR_WHITE, 0.5, true, false) ==
+    assert render_particle_model_alpha(RENDER_COLOR_WHITE, 0.5, RenderParticleModelAlphaFlags {
+        framebuffer_blend_function: true,
+        nonlinear_tint: false,
+    }) ==
         127.5
 }

@@ -65,10 +65,15 @@ pub struct XboxKernelHandle {
     same_owner: bool,
 }
 
-pub fn xbox_kernel_handle_event(manual_reset: bool,
-                                initial_state: bool) -> XboxKernelHandle {
+@derive(Copy)
+pub struct XboxKernelHandleEventFlags {
+    manual_reset: bool,
+    initial_state: bool,
+}
+
+pub fn xbox_kernel_handle_event(flags: XboxKernelHandleEventFlags) -> XboxKernelHandle {
     XboxKernelHandle { r#type: PLATFORM_HANDLE_EVENT,
-        signaled: initial_state, manual_reset: manual_reset, recursion: 0,
+        signaled: flags.initial_state, manual_reset: flags.manual_reset, recursion: 0,
         same_owner: false }
 }
 
@@ -101,14 +106,22 @@ pub fn xbox_kernel_signal_handle(handle: XboxKernelHandle)
         same_owner: handle.same_owner }
 }
 
+@derive(Copy)
+pub struct XboxKernelWaitResultFlags {
+    alertable: bool,
+    apc_ran: bool,
+    handle_valid: bool,
+    waitable: bool,
+    acquired: bool,
+}
+
 // WaitForSingleObjectEx(): outcome code by inputs.
-pub fn xbox_kernel_wait_result(alertable: bool, apc_ran: bool,
-                               handle_valid: bool, waitable: bool,
-                               milliseconds: u32, acquired: bool) -> u32 {
-    if alertable && apc_ran { return WAIT_IO_COMPLETION }
-    if !handle_valid { return WAIT_FAILED }
-    if !waitable { return WAIT_OBJECT_0 }
-    if acquired { return WAIT_OBJECT_0 }
+pub fn xbox_kernel_wait_result(flags: XboxKernelWaitResultFlags,
+                               milliseconds: u32) -> u32 {
+    if flags.alertable && flags.apc_ran { return WAIT_IO_COMPLETION }
+    if !flags.handle_valid { return WAIT_FAILED }
+    if !flags.waitable { return WAIT_OBJECT_0 }
+    if flags.acquired { return WAIT_OBJECT_0 }
     if milliseconds == 0 { return WAIT_TIMEOUT }
     WAIT_TIMEOUT
 }
@@ -146,25 +159,63 @@ test "xbox kernel errno and deadlines" {
 }
 
 test "xbox kernel handles and waits" {
-    let event = xbox_kernel_handle_event(false, true)
+    let event = xbox_kernel_handle_event(XboxKernelHandleEventFlags {
+        manual_reset: false,
+        initial_state: true,
+    })
     let acquired = xbox_kernel_try_acquire(event)
     assert acquired[0] && !acquired[1]
-    let manual = xbox_kernel_handle_event(true, true)
+    let manual = xbox_kernel_handle_event(XboxKernelHandleEventFlags {
+        manual_reset: true,
+        initial_state: true,
+    })
     assert xbox_kernel_try_acquire(manual) == [true, true]
-    let signaled = xbox_kernel_signal_handle(xbox_kernel_handle_event(false,
-        false))
+    let signaled = xbox_kernel_signal_handle(xbox_kernel_handle_event(XboxKernelHandleEventFlags {
+        manual_reset: false,
+        initial_state: false,
+    }))
     assert signaled.signaled
     let mutex = xbox_kernel_handle_mutex()
     assert xbox_kernel_try_acquire(mutex)[0]
-    assert xbox_kernel_wait_result(true, true, true, true, 0, false) ==
+    assert xbox_kernel_wait_result(XboxKernelWaitResultFlags {
+        alertable: true,
+        apc_ran: true,
+        handle_valid: true,
+        waitable: true,
+        acquired: false,
+    }, 0) ==
         WAIT_IO_COMPLETION
-    assert xbox_kernel_wait_result(false, false, false, true, 0, false) ==
+    assert xbox_kernel_wait_result(XboxKernelWaitResultFlags {
+        alertable: false,
+        apc_ran: false,
+        handle_valid: false,
+        waitable: true,
+        acquired: false,
+    }, 0) ==
         WAIT_FAILED
-    assert xbox_kernel_wait_result(false, false, true, false, 0, false) ==
+    assert xbox_kernel_wait_result(XboxKernelWaitResultFlags {
+        alertable: false,
+        apc_ran: false,
+        handle_valid: true,
+        waitable: false,
+        acquired: false,
+    }, 0) ==
         WAIT_OBJECT_0
-    assert xbox_kernel_wait_result(false, false, true, true, 0, false) ==
+    assert xbox_kernel_wait_result(XboxKernelWaitResultFlags {
+        alertable: false,
+        apc_ran: false,
+        handle_valid: true,
+        waitable: true,
+        acquired: false,
+    }, 0) ==
         WAIT_TIMEOUT
-    assert xbox_kernel_wait_result(false, false, true, true, 100, true) ==
+    assert xbox_kernel_wait_result(XboxKernelWaitResultFlags {
+        alertable: false,
+        apc_ran: false,
+        handle_valid: true,
+        waitable: true,
+        acquired: true,
+    }, 100) ==
         WAIT_OBJECT_0
     assert xbox_kernel_interlocked_increment(4) == 5
     assert xbox_kernel_interlocked_decrement(4) == 3

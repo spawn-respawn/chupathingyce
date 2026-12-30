@@ -97,7 +97,7 @@ fn env_block(data: [u8], start: u64, size: u64, base: u32, count_at: u64,
     (count, ptr)
 }
 
-fn env_open(tags: [u8], structures: [u8], bank_start: u32) -> EnvSection fails { CatalogError, chupa.serialization.ReadError } {
+fn env_open(tags: [u8], structures: [u8], bank_start: u32) -> EnvSection fails { CatalogError } {
     if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
         fail CatalogError.Malformed { at: 32 }
     }
@@ -172,7 +172,7 @@ fn env_open(tags: [u8], structures: [u8], bank_start: u32) -> EnvSection fails {
         skies: skies, sky_count: sky_count }
 }
 
-fn env_sky_offset(tags: [u8], sec: EnvSection, entry: u64) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+fn env_sky_offset(tags: [u8], sec: EnvSection, entry: u64) -> u64 fails { CatalogError } {
     let slot = word(tags, entry + 12)? & 65535
     if slot == 65535 { return 0xffffffffffffffff }
     if slot >= word(tags, 12)? ||
@@ -216,7 +216,7 @@ struct EnvFog {
     valid: bool,
 }
 
-fn env_fog(tags: [u8], structures: [u8], sec: EnvSection, ref: i32) -> EnvFog fails { CatalogError, chupa.serialization.ReadError } {
+fn env_fog(tags: [u8], structures: [u8], sec: EnvSection, ref: i32) -> EnvFog fails { CatalogError } {
     let zero = EnvFog { x: 0.0, y: 0.0, z: 0.0, d: 1.0, r: 0.0, g: 0.0, b: 0.0,
         density: 0.0, distance: 0.0, depth: 0.0, valid: false }
     if ref == -1 { return zero }
@@ -1000,10 +1000,16 @@ fn env_quat_raw(tags: [u8], at: u64) -> (f64, f64, f64, f64) fails { CatalogErro
     (qi * inv, qj * inv, qk * inv, qw * inv)
 }
 
+@derive(Copy)
+struct EnvFrameFlags {
+    use_data: bool,
+    overlay: bool,
+}
+
 fn env_frame_quat(tags: [u8], frame_at: u64, frame_size: u64, frame_count: u32,
-    index: u32, use_data: bool, overlay: bool, default_q: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) fails { CatalogError } {
-    if !use_data { return default_q }
-    if overlay {
+    index: u32, flags: EnvFrameFlags, default_q: (f64, f64, f64, f64)) -> (f64, f64, f64, f64) fails { CatalogError } {
+    if !flags.use_data { return default_q }
+    if flags.overlay {
         if index == 0 { return (0.0, 0.0, 0.0, 1.0) }
         return env_quat_raw(tags, frame_at + (index - 1).to_u64() * frame_size)?
     }
@@ -1108,10 +1114,16 @@ fn env_comp_frame(tags: [u8], clip: EnvCompClip, index: u32) -> (f64, f64, f64, 
     env_norm_quat(raw)
 }
 
+@derive(Copy)
+struct EnvRotationCompressedFlags {
+    overlay: bool,
+    use_data: bool,
+    write: bool,
+}
+
 fn env_rotation_compressed(tags: [u8], sec: EnvSection, clip_at: u64,
-    frame_count: u32, frame_size: u64, node_count: u32, overlay: bool,
-    use_data: bool, raw_size: u32, raw_ptr: u32, offset_in_raw: u32,
-    sky_id: u32, mut out: [u8], base_at: u64, write: bool) -> u32 fails { CatalogError } {
+    frame_count: u32, frame_size: u64, node_count: u32, flags: EnvRotationCompressedFlags, raw_size: u32, raw_ptr: u32, offset_in_raw: u32,
+    sky_id: u32, mut out: [u8], base_at: u64) -> u32 fails { CatalogError } {
     if raw_size < 44 { fail CatalogError.Malformed { at: clip_at + 136 } }
     let offset = offset_in_raw.to_u64()
     if raw_size.to_u64() < offset + 44 { fail CatalogError.Malformed { at: clip_at + 136 } }
@@ -1136,7 +1148,7 @@ fn env_rotation_compressed(tags: [u8], sec: EnvSection, clip_at: u64,
     let mut_ko = kf_offset
     let mut_first = first_kf
     let mut_last = last_kf
-    if use_data {
+    if flags.use_data {
         let head = word(tags, base + 44)?
         mut_kc = head & 4095
         mut_ko = head >> 12
@@ -1165,8 +1177,8 @@ fn env_rotation_compressed(tags: [u8], sec: EnvSection, clip_at: u64,
     } else if node_count == 0 || (def_off - kf_off) / 2 < 3 * node_count.to_u64() {
         fail CatalogError.Malformed { at: base + 4 }
     }
-    let clip = EnvCompClip { frame_count: frame_count, overlay: overlay,
-        use_data: use_data, keyframes_at: base + kf_off.to_u64(),
+    let clip = EnvCompClip { frame_count: frame_count, overlay: flags.overlay,
+        use_data: flags.use_data, keyframes_at: base + kf_off.to_u64(),
         kfdata_at: base + data_off.to_u64(), kf_count: mut_kc, kf_offset: mut_ko,
         first_kf: mut_first, last_kf: mut_last, default_q: default_q }
     let total = frame_count + 1
@@ -1194,7 +1206,7 @@ fn env_rotation_compressed(tags: [u8], sec: EnvSection, clip_at: u64,
         k += 1
     }
     let out_count: u32 = if mut_const { 1 } else { total }
-    if !write { return out_count }
+    if !flags.write { return out_count }
     let mut_prev = first_v
     let k: u32 = 0
     while k < out_count {
@@ -1260,8 +1272,12 @@ fn env_rotation_clip(tags: [u8], sec: EnvSection, graph: u32, sky_id: u32,
             fail CatalogError.Malformed { at: clip + 160 }
         }
         return env_rotation_compressed(tags, sec, clip, frame_count, frame_size,
-            node_count_i.to_u32(), overlay, use_data, raw_size,
-            word(tags, clip + 172)?, offset_raw, sky_id, mut out, base_at, write)?
+            node_count_i.to_u32(), EnvRotationCompressedFlags {
+            overlay: overlay,
+            use_data: use_data,
+            write: write,
+        }, raw_size,
+            word(tags, clip + 172)?, offset_raw, sky_id, mut out, base_at)?
     }
     let default_q: (f64, f64, f64, f64) = if use_data {
         (0.0, 0.0, 0.0, 1.0)
@@ -1281,8 +1297,9 @@ fn env_rotation_clip(tags: [u8], sec: EnvSection, graph: u32, sky_id: u32,
     } else { 0 }
     let total = frame_count + 1
     if total > 4096 { fail CatalogError.Malformed { at: clip + 34 } }
+    let frame_flags = EnvFrameFlags { use_data: use_data, overlay: overlay }
     let first_q = env_frame_quat(tags, frame_at, frame_size, frame_count, 0,
-        use_data, overlay, default_q)?
+        frame_flags, default_q)?
     let mut_prev = (first_q.0, first_q.2, -first_q.1, first_q.3)
     let first_v = mut_prev
     let constant = true
@@ -1290,7 +1307,7 @@ fn env_rotation_clip(tags: [u8], sec: EnvSection, graph: u32, sky_id: u32,
     let k: u32 = 1
     while k < total {
         let q = env_frame_quat(tags, frame_at, frame_size, frame_count, k,
-            use_data, overlay, default_q)?
+            frame_flags, default_q)?
         let v0 = q.0
         let v1 = q.2
         let v2 = -q.1
@@ -1316,7 +1333,7 @@ fn env_rotation_clip(tags: [u8], sec: EnvSection, graph: u32, sky_id: u32,
             (mut_prev.0, mut_prev.1, mut_prev.2, mut_prev.3)
         } else {
             let q = env_frame_quat(tags, frame_at, frame_size, frame_count, k,
-                use_data, overlay, default_q)?
+                frame_flags, default_q)?
             let v0 = q.0
             let v1 = q.2
             let v2 = -q.1
@@ -1381,8 +1398,15 @@ struct EnvCloud {
     has_volume: bool,
 }
 
+@derive(Copy)
+struct EnvSkyColorFlags {
+    outdoor: bool,
+    write: bool,
+}
+
 fn env_sky_color(tags: [u8], structures: [u8], sec: EnvSection, sky_at: u64,
-    outdoor: bool, mut out: [u8], at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    flags: EnvSkyColorFlags, mut out: [u8], at: u64) -> bool fails { CatalogError } {
+    let write = flags.write
     if sky_at == 0xffffffffffffffff {
         let i: u64 = 0
         while i < 6 {
@@ -1391,7 +1415,7 @@ fn env_sky_color(tags: [u8], structures: [u8], sec: EnvSection, sky_at: u64,
         }
         return true
     }
-    let start = sky_at + if outdoor { 88 } else { 120 }
+    let start = sky_at + if flags.outdoor { 88 } else { 120 }
     let colors: [u32; 6] = [word(tags, start)?, word(tags, start + 4)?,
         word(tags, start + 8)?, word(tags, start + 20)?,
         word(tags, start + 24)?, word(tags, start + 28)?]
@@ -1427,7 +1451,7 @@ fn env_sky_color(tags: [u8], structures: [u8], sec: EnvSection, sky_at: u64,
     true
 }
 
-fn env_analyze(tags: [u8], structures: [u8], sec: EnvSection) -> EnvCloud fails { CatalogError, chupa.serialization.ReadError } {
+fn env_analyze(tags: [u8], structures: [u8], sec: EnvSection) -> EnvCloud fails { CatalogError } {
     let cloud = EnvCloud { sky_offsets: [0; 256], active_count: 0,
         order_count: 0, active_order: [0; 256], sky_ids: [0; 256],
         sky_models: [0; 256], sun_count: 0, light_count: 0, particle_count: 0,
@@ -1534,7 +1558,7 @@ fn env_analyze(tags: [u8], structures: [u8], sec: EnvSection) -> EnvCloud fails 
 }
 
 fn env_planes(tags: [u8], structures: [u8], sec: EnvSection,
-    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError } {
     let ni: u32 = 0
     while ni < sec.node_count {
         let node = sec.nodes + ni.to_u64() * 12
@@ -1598,7 +1622,7 @@ fn env_planes(tags: [u8], structures: [u8], sec: EnvSection,
 }
 
 fn env_zones_and_volumes(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
-    mut out: [u8], zones_at: u64, volumes_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    mut out: [u8], zones_at: u64, volumes_at: u64, write: bool) -> bool fails { CatalogError } {
     let ci: u32 = 0
     while ci < sec.cluster_count {
         let cluster = sec.clusters + ci.to_u64() * 104
@@ -1613,7 +1637,10 @@ fn env_zones_and_volumes(tags: [u8], structures: [u8], sec: EnvSection, cloud: E
             cloud.sky_offsets[selected_index.to_u64()]
         } else { 0xffffffffffffffff }
         let outdoor = sky >= 0
-        if !env_sky_color(tags, structures, sec, sky_at, outdoor, mut out, zone, write)? { return false }
+        if !env_sky_color(tags, structures, sec, sky_at, EnvSkyColorFlags {
+            outdoor: outdoor,
+            write: write,
+        }, mut out, zone)? { return false }
         if !env_put_f32(mut out, zone + 24, (sky + 1).to_f64(), write) ||
             !env_put_f32(mut out, zone + 28, (weather + 1).to_f64(), write) { return false }
         if cloud.has_volume {
@@ -1644,7 +1671,7 @@ fn env_zones_and_volumes(tags: [u8], structures: [u8], sec: EnvSection, cloud: E
 }
 
 fn env_suns(tags: [u8], sec: EnvSection, cloud: EnvCloud,
-    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    mut out: [u8], base_at: u64, write: bool) -> bool fails { CatalogError } {
     let cursor: u64 = 0
     let r: u32 = 0
     while r < cloud.order_count {
@@ -1682,7 +1709,7 @@ fn env_suns(tags: [u8], sec: EnvSection, cloud: EnvCloud,
 }
 
 fn env_emit(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
-    plan: EnvPlan, mut out: [u8], write: bool) -> bool fails { CatalogError, chupa.serialization.ReadError } {
+    plan: EnvPlan, mut out: [u8], write: bool) -> bool fails { CatalogError } {
     let data_at = 48 + plan.skies.to_u64() * 8
     let planes_at = data_at
     let zones_at = planes_at + plan.planes.to_u64() * 24
@@ -1725,7 +1752,7 @@ fn env_emit(tags: [u8], structures: [u8], sec: EnvSection, cloud: EnvCloud,
 }
 
 fn env_build(tags: [u8], structures: [u8], bank_start: u32,
-    mut out: [u8], write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+    mut out: [u8], write: bool) -> u64 fails { CatalogError } {
     let sec = env_open(tags, structures, bank_start)?
     let cloud = env_analyze(tags, structures, sec)?
     let plan = EnvPlan { planes: sec.node_count, zones: sec.cluster_count,
@@ -1759,11 +1786,11 @@ pub fn world_environment(tags: [u8], structures: [u8], bank_start: u32,
     mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
         let required = try { env_build(tags, structures, bank_start, mut empty, false)? }
-            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+            catch { CatalogError.Malformed { .. } => return 0 }
         if required == 0 { return 0 }
         if out.len() < required { return required }
         let written = try { env_build(tags, structures, bank_start, mut out, true)? }
-            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
+            catch { CatalogError.Malformed { .. } => return 0 }
         if written != required { return 0 }
         required
 }

@@ -349,18 +349,23 @@ pub fn coop_enemies_player_count(player_valid: [bool]) -> i16 {
     count
 }
 
+@derive(Copy)
+pub struct CoopEnemiesExtraCountFlags {
+    network_coop_active: bool,
+    encounter_is_enemy_player: bool,
+}
+
 // coop_enemies_extra_count: multiplier or per-player growth capped at 8x
 // and clamped to the actor pool room above the 256 level actors.
 pub fn coop_enemies_extra_count(config: CoopEnemiesConfig, connection: i32,
-                                network_coop_active: bool, count: i16,
-                                encounter_is_enemy_player: bool,
+                                flags: CoopEnemiesExtraCountFlags, count: i16,
                                 player_count: i16,
                                 actual_actor_count: i32) -> i16 {
     if count <= 0 || !coop_enemies_mode_on(config.mode, connection,
-        network_coop_active) {
+        flags.network_coop_active) {
         return 0
     }
-    if !encounter_is_enemy_player { return 0 }
+    if !flags.encounter_is_enemy_player { return 0 }
     let extra: i32 = 0
     if config.mode == COOP_ENEMIES_MODE_MULTIPLIER {
         extra = count.to_i32() * (config.multiplier.to_i32() - 1)
@@ -986,42 +991,78 @@ test "coop enemies new game and extra count formula" {
     }
     // Two players at 100% adds one squad's worth.
     assert coop_enemies_extra_count(config,
-        GAME_CONNECTION_NETWORK_SERVER, true, 6, true, 2, 0) == 6
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 6, 2, 0) == 6
     // Four players at 100% triples the squad.
     assert coop_enemies_extra_count(config,
-        GAME_CONNECTION_NETWORK_SERVER, true, 6, true, 4, 0) == 18
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 6, 4, 0) == 18
     // Per-player growth caps at 8x its size (7 extra per original).
     assert coop_enemies_extra_count(CoopEnemiesConfig {
         mode: COOP_ENEMIES_MODE_PER_PLAYER, percent: 200, multiplier: 2,
-    }, GAME_CONNECTION_NETWORK_SERVER, true, 10, true, 16, 0) == 70
+    }, GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 10, 16, 0) == 70
     // Rounding: 1 * 25 * 1 / 100 with +50 gives 0? (25+50)/100=0.
     assert coop_enemies_extra_count(CoopEnemiesConfig {
         mode: COOP_ENEMIES_MODE_PER_PLAYER, percent: 25, multiplier: 2,
-    }, GAME_CONNECTION_NETWORK_SERVER, true, 1, true, 2, 0) == 0
+    }, GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 1, 2, 0) == 0
     // 3 * 25 * 1 = 75; (75+50)/100 = 1.
     assert coop_enemies_extra_count(CoopEnemiesConfig {
         mode: COOP_ENEMIES_MODE_PER_PLAYER, percent: 25, multiplier: 2,
-    }, GAME_CONNECTION_NETWORK_SERVER, true, 3, true, 2, 0) == 1
+    }, GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 3, 2, 0) == 1
     let multiplier = CoopEnemiesConfig {
         mode: COOP_ENEMIES_MODE_MULTIPLIER, percent: 100, multiplier: 4,
     }
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_SERVER, true, 5, true, 1, 0) == 15
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 5, 1, 0) == 15
     // Actor room: 1024 - 256 - 760 = 8.
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_SERVER, true, 5, true, 1, 760) == 8
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 5, 1, 760) == 8
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_SERVER, true, 5, true, 1, 900) == 0
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 5, 1, 900) == 0
     // Non-host, no mode, enemy-team false, or non-positive count.
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_CLIENT, true, 5, true, 4, 0) == 0
+        GAME_CONNECTION_NETWORK_CLIENT, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 5, 4, 0) == 0
     assert coop_enemies_extra_count(CoopEnemiesConfig {
         mode: COOP_ENEMIES_MODE_NONE, percent: 100, multiplier: 4,
-    }, GAME_CONNECTION_NETWORK_SERVER, true, 5, true, 4, 0) == 0
+    }, GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 5, 4, 0) == 0
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_SERVER, true, 5, false, 4, 0) == 0
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: false,
+    }, 5, 4, 0) == 0
     assert coop_enemies_extra_count(multiplier,
-        GAME_CONNECTION_NETWORK_SERVER, true, 0, true, 4, 0) == 0
+        GAME_CONNECTION_NETWORK_SERVER, CoopEnemiesExtraCountFlags {
+        network_coop_active: true,
+        encounter_is_enemy_player: true,
+    }, 0, 4, 0) == 0
     assert coop_enemies_player_count([true, false, true, true]) == 3
 }
 

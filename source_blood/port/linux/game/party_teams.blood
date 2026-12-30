@@ -90,9 +90,15 @@ pub fn party_teams_party_of(parties: [i32; 128],
     } else { -1 }
 }
 
-pub fn party_teams_team_game(game_valid: bool, teams: bool,
-                             coop_active: bool) -> bool {
-    game_valid && teams && !coop_active
+@derive(Copy)
+pub struct PartyTeamsTeamGameFlags {
+    game_valid: bool,
+    teams: bool,
+    coop_active: bool,
+}
+
+pub fn party_teams_team_game(flags: PartyTeamsTeamGameFlags) -> bool {
+    flags.game_valid && flags.teams && !flags.coop_active
 }
 
 pub fn party_teams_lobby_signature(count: i32,
@@ -136,10 +142,16 @@ pub fn party_teams_changes_limit(changes_so_far: i32) -> bool {
     changes_so_far < PARTY_TEAMS_CHANGES
 }
 
+@derive(Copy)
+pub struct PartyTeamsLookIntervalOkFlags {
+    in_game: bool,
+    teams: bool,
+    coop_active: bool,
+}
+
 pub fn party_teams_look_interval_ok(last_look: u32, now: u32,
-                                    in_game: bool, teams: bool,
-                                    coop_active: bool) -> bool {
-    in_game && teams && !coop_active &&
+                                    flags: PartyTeamsLookIntervalOkFlags) -> bool {
+    flags.in_game && flags.teams && !flags.coop_active &&
         now.wrapping_sub(last_look) >= PARTY_TEAMS_INTERVAL.to_u32()
 }
 
@@ -168,8 +180,16 @@ test "party teams machine tags and host option" {
     assert !party_teams_host_on(state, true)
     party_teams_host_set(mut state, true)
     assert party_teams_host_on(state, false)
-    assert party_teams_team_game(true, true, false)
-    assert !party_teams_team_game(true, true, true)
+    assert party_teams_team_game(PartyTeamsTeamGameFlags {
+        game_valid: true,
+        teams: true,
+        coop_active: false,
+    })
+    assert !party_teams_team_game(PartyTeamsTeamGameFlags {
+        game_valid: true,
+        teams: true,
+        coop_active: true,
+    })
     assert party_teams_pregame_should_arrange(1, 2)
     assert !party_teams_pregame_should_arrange(2, 2)
     assert party_teams_changes_limit(7)
@@ -191,7 +211,19 @@ test "party teams signature and movable" {
     assert !party_teams_in_game_movable(-1, 3, spawned)
     spawned[3] = true
     assert !party_teams_in_game_movable(2, 3, spawned)
-    assert party_teams_look_interval_ok(100, 600, true, true, false)
-    assert !party_teams_look_interval_ok(100, 599, true, true, false)
-    assert !party_teams_look_interval_ok(100, 600, true, true, true)
+    assert party_teams_look_interval_ok(100, 600, PartyTeamsLookIntervalOkFlags {
+        in_game: true,
+        teams: true,
+        coop_active: false,
+    })
+    assert !party_teams_look_interval_ok(100, 599, PartyTeamsLookIntervalOkFlags {
+        in_game: true,
+        teams: true,
+        coop_active: false,
+    })
+    assert !party_teams_look_interval_ok(100, 600, PartyTeamsLookIntervalOkFlags {
+        in_game: true,
+        teams: true,
+        coop_active: true,
+    })
 }

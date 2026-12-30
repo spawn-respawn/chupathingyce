@@ -117,12 +117,17 @@ pub fn layout_flag(values: [f32; 3], team_index: i16,
     }, placed.1)
 }
 
+@derive(Copy)
+pub struct ShadowrunLayoutsApplyFlags {
+    game_type_is_shadowrun: bool,
+    has_netgame_flags: bool,
+    globals_has_information: bool,
+    artifact_weapon_found: bool,
+}
+
 pub fn shadowrun_layouts_apply(layout: ShadowrunLayout, chosen: str,
-                               game_type_is_shadowrun: bool, map_name: str,
-                               has_netgame_flags: bool,
-                               reserved_after_tags: u32, room_size: u32,
-                               globals_has_information: bool,
-                               artifact_weapon_found: bool) -> ShadowrunLayoutApplyEffect {
+                               options: ShadowrunLayoutsApplyFlags, map_name: str,
+                               reserved_after_tags: u32, room_size: u32) -> ShadowrunLayoutApplyEffect {
     let effect = ShadowrunLayoutApplyEffect {
         applied: false, layout_name: layout.name.clone(),
         starts: [ShadowrunLayoutStart {
@@ -140,29 +145,29 @@ pub fn shadowrun_layouts_apply(layout: ShadowrunLayout, chosen: str,
         flag_weapon_fallback: false,
         log_missing_floor: false,
     }
-    if !map_name.contains(SHADOWRUN_LAYOUTS_MAP) || has_netgame_flags {
+    if !map_name.contains(SHADOWRUN_LAYOUTS_MAP) || options.has_netgame_flags {
         return effect
     }
     if chosen == "none" { return effect }
     if chosen.len == 0 {
-        effect.layout_name = if game_type_is_shadowrun { SHADOWRUN_LAYOUTS_DEFAULT } else { SHADOWRUN_LAYOUTS_DEFAULT_SLAYER }
+        effect.layout_name = if options.game_type_is_shadowrun { SHADOWRUN_LAYOUTS_DEFAULT } else { SHADOWRUN_LAYOUTS_DEFAULT_SLAYER }
     } else if !layout_find(chosen).0 {
-        effect.layout_name = if game_type_is_shadowrun { SHADOWRUN_LAYOUTS_DEFAULT } else { SHADOWRUN_LAYOUTS_DEFAULT_SLAYER }
+        effect.layout_name = if options.game_type_is_shadowrun { SHADOWRUN_LAYOUTS_DEFAULT } else { SHADOWRUN_LAYOUTS_DEFAULT_SLAYER }
     } else {
         effect.layout_name = chosen.clone()
     }
     effect.room_from = reserved_after_tags
     let raw_required: i32 = ((layout.red_count + layout.blue_count) * 68 +
         SHADOWRUN_LAYOUT_NETGAME_FLAG_COUNT * 24 +
-        (if globals_has_information { 0 } else { 16 }) + 15) & ~15
+        (if options.globals_has_information { 0 } else { 16 }) + 15) & ~15
     effect.room_required = raw_required.to_u32()
     if reserved_after_tags + effect.room_required > room_size {
         return effect
     }
     effect.applied = true
     effect.room_to = reserved_after_tags + effect.room_required
-    effect.has_multiplayer_information = !globals_has_information
-    effect.flag_weapon_fallback = !artifact_weapon_found
+    effect.has_multiplayer_information = !options.globals_has_information
+    effect.flag_weapon_fallback = !options.artifact_weapon_found
     effect.start_count = 0
     let red: i32 = 0
     while red < layout.red_count && effect.start_count < 32 {
@@ -199,8 +204,12 @@ test "shadowrun layouts select defaults and reserve room" {
         pickup: [1.0, 2.0, 3.0], goal: [4.0, 5.0, 6.0],
         red_count: 2, blue_count: 2, valid: true,
     }
-    let effect = shadowrun_layouts_apply(layout, "", true, "missionlet",
-        false, 1000, 5000, false, true)
+    let effect = shadowrun_layouts_apply(layout, "", ShadowrunLayoutsApplyFlags {
+        game_type_is_shadowrun: true,
+        has_netgame_flags: false,
+        globals_has_information: false,
+        artifact_weapon_found: true,
+    }, "missionlet", 1000, 5000)
     assert effect.applied
     assert effect.layout_name == SHADOWRUN_LAYOUTS_DEFAULT
     assert effect.start_count == 4

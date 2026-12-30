@@ -270,21 +270,31 @@ pub fn object_types_handling_deleted_objects() -> u32 {
     mask
 }
 
+@derive(Copy)
+pub struct ObjectTypePlaceScanNeededFlags {
+    remove_on_bsp_switch: bool,
+    bsp_already_processed: bool,
+}
+
 // Scenario placement filter used by object_types_place_objects: a BSP's
 // placements are considered once, only for types removed on a BSP switch.
-pub fn object_type_place_scan_needed(remove_on_bsp_switch: bool,
-                                     bsp_already_processed: bool,
+pub fn object_type_place_scan_needed(flags: ObjectTypePlaceScanNeededFlags,
                                      placement_offset: i16,
                                      palette_offset: i16) -> bool {
-    remove_on_bsp_switch && !bsp_already_processed &&
+    flags.remove_on_bsp_switch && !flags.bsp_already_processed &&
         placement_offset != -1 && palette_offset != -1
+}
+
+@derive(Copy)
+pub struct ObjectTypePlacementOnBspFlags {
+    position_leaf_valid: bool,
+    bounding_offset_leaf_valid: bool,
 }
 
 // object_types_place_objects' leaf test: an object stays on the BSP when
 // either its position or its transformed bounding offset has a leaf.
-pub fn object_type_placement_on_bsp(position_leaf_valid: bool,
-                                    bounding_offset_leaf_valid: bool) -> bool {
-    position_leaf_valid || bounding_offset_leaf_valid
+pub fn object_type_placement_on_bsp(flags: ObjectTypePlacementOnBspFlags) -> bool {
+    flags.position_leaf_valid || flags.bounding_offset_leaf_valid
 }
 
 // object_type_place_all's type filter: remove-on-BSP-switch types are not
@@ -300,18 +310,24 @@ pub fn object_type_name_index_valid(name_index: i16, name_count: i32) -> bool {
     name_index >= 0 && name_index.to_i32() < name_count
 }
 
+@derive(Copy)
+pub struct ObjectTypeSynchronizeActionFlags {
+    existing_object: bool,
+    existing_definition_matches: bool,
+    palette_entry_valid: bool,
+    definition_index_present: bool,
+}
+
 // object_type_synchronize decision policy for one scenario placement:
 // mismatched or missing palette entries delete the existing object, existing
 // matching definitions are reused, and new placements create only when the
 // palette entry names a definition. Return value: 1 reuse, 0 create, -1
 // delete-and-leave, -2 delete-then-create.
-pub fn object_type_synchronize_action(existing_object: bool,
-                                      existing_definition_matches: bool,
-                                      palette_entry_valid: bool,
-                                      definition_index_present: bool) -> i32 {
-    if !palette_entry_valid { return if existing_object { -1 } else { -2 } }
-    if existing_object && existing_definition_matches { return 1 }
-    if definition_index_present { return if existing_object { -2 } else { 0 } }
+pub fn object_type_synchronize_action(flags: ObjectTypeSynchronizeActionFlags) -> i32 {
+    let existing_object = flags.existing_object
+    if !flags.palette_entry_valid { return if existing_object { -1 } else { -2 } }
+    if existing_object && flags.existing_definition_matches { return 1 }
+    if flags.definition_index_present { return if existing_object { -2 } else { 0 } }
     if existing_object { -1 } else { -2 }
 }
 
@@ -324,20 +340,58 @@ test "object type lifecycle masks and placement filters" {
     assert object_type_name(OBJECT_TYPES_BIPED) == "biped"
     assert object_type_name(OBJECT_TYPES_SOUND_SCENERY) == "sound_scenery"
     assert object_type_name(-1) == "scenery"
-    assert object_type_place_scan_needed(true, false, 0, 0)
-    assert !object_type_place_scan_needed(false, false, 0, 0)
-    assert !object_type_place_scan_needed(true, true, 0, 0)
-    assert !object_type_place_scan_needed(true, false, -1, 0)
-    assert object_type_placement_on_bsp(false, true)
-    assert !object_type_placement_on_bsp(false, false)
+    assert object_type_place_scan_needed(ObjectTypePlaceScanNeededFlags {
+        remove_on_bsp_switch: true,
+        bsp_already_processed: false,
+    }, 0, 0)
+    assert !object_type_place_scan_needed(ObjectTypePlaceScanNeededFlags {
+        remove_on_bsp_switch: false,
+        bsp_already_processed: false,
+    }, 0, 0)
+    assert !object_type_place_scan_needed(ObjectTypePlaceScanNeededFlags {
+        remove_on_bsp_switch: true,
+        bsp_already_processed: true,
+    }, 0, 0)
+    assert !object_type_place_scan_needed(ObjectTypePlaceScanNeededFlags {
+        remove_on_bsp_switch: true,
+        bsp_already_processed: false,
+    }, -1, 0)
+    assert object_type_placement_on_bsp(ObjectTypePlacementOnBspFlags {
+        position_leaf_valid: false,
+        bounding_offset_leaf_valid: true,
+    })
+    assert !object_type_placement_on_bsp(ObjectTypePlacementOnBspFlags {
+        position_leaf_valid: false,
+        bounding_offset_leaf_valid: false,
+    })
     assert object_type_place_all_skips(OBJECT_TYPES_SCENERY)
     assert !object_type_place_all_skips(OBJECT_TYPES_BIPED)
     assert object_type_name_index_valid(0, 4)
     assert !object_type_name_index_valid(4, 4)
-    assert object_type_synchronize_action(false, false, true, true) == 0
-    assert object_type_synchronize_action(true, true, true, true) == 1
-    assert object_type_synchronize_action(false, false, false, true) == -2
-    assert object_type_synchronize_action(true, false, true, false) == -1
+    assert object_type_synchronize_action(ObjectTypeSynchronizeActionFlags {
+        existing_object: false,
+        existing_definition_matches: false,
+        palette_entry_valid: true,
+        definition_index_present: true,
+    }) == 0
+    assert object_type_synchronize_action(ObjectTypeSynchronizeActionFlags {
+        existing_object: true,
+        existing_definition_matches: true,
+        palette_entry_valid: true,
+        definition_index_present: true,
+    }) == 1
+    assert object_type_synchronize_action(ObjectTypeSynchronizeActionFlags {
+        existing_object: false,
+        existing_definition_matches: false,
+        palette_entry_valid: false,
+        definition_index_present: true,
+    }) == -2
+    assert object_type_synchronize_action(ObjectTypeSynchronizeActionFlags {
+        existing_object: true,
+        existing_definition_matches: false,
+        palette_entry_valid: true,
+        definition_index_present: false,
+    }) == -1
 }
 
 test "object type registry maps tags and datum sizes" {

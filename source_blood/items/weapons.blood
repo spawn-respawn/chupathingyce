@@ -156,14 +156,21 @@ pub fn weapons_trigger_charged_fraction(state: i16, timer: i16,
     0.0
 }
 
+@derive(Copy)
+pub struct WeaponsTriggerCanFireAgainFlags {
+    analog_rate_of_fire: bool,
+    latched: bool,
+    belongs_to_player: bool,
+    released_since_last_shot: bool,
+}
+
 // weapon_trigger_can_fire_again: rate of fire, age penalty, latched triggers
 // and idle tick gating.
 pub fn weapons_trigger_can_fire_again(
-    analog_rate_of_fire: bool, primary_trigger: f32, trigger_rate_of_fire: f32,
+    flags: WeaponsTriggerCanFireAgainFlags, primary_trigger: f32, trigger_rate_of_fire: f32,
     initial_rate_of_fire: f32, final_rate_of_fire: f32, age: f32,
-    age_rate_of_fire_penalty: f32, idle_ticks: i16, latched: bool,
-    belongs_to_player: bool, released_since_last_shot: bool) -> bool {
-    let fraction = if analog_rate_of_fire {
+    age_rate_of_fire_penalty: f32, idle_ticks: i16) -> bool {
+    let fraction = if flags.analog_rate_of_fire {
         primary_trigger
     } else { trigger_rate_of_fire }
     let rate_of_fire = (final_rate_of_fire - initial_rate_of_fire) * fraction +
@@ -176,19 +183,24 @@ pub fn weapons_trigger_can_fire_again(
             (age * age_rate_of_fire_penalty + 1.0) * mut_required_ticks
     }
     let result = idle_ticks.to_f32() + 1.0 >= mut_required_ticks
-    if latched && belongs_to_player && !released_since_last_shot {
+    if flags.latched && flags.belongs_to_player && !flags.released_since_last_shot {
         return false
     }
     result
 }
 
-pub fn weapons_can_be_fired(age: f32, game_engine_running: bool,
-                            has_magazine: bool,
+@derive(Copy)
+pub struct WeaponsCanBeFiredFlags {
+    game_engine_running: bool,
+    has_magazine: bool,
+}
+
+pub fn weapons_can_be_fired(age: f32, flags: WeaponsCanBeFiredFlags,
                             first_magazine_max_rounds: i16,
                             first_rounds_loaded: i16,
                             first_rounds_total: i16) -> bool {
     if age >= 1.0 { return false }
-    if game_engine_running && has_magazine &&
+    if flags.game_engine_running && flags.has_magazine &&
         first_magazine_max_rounds > 0 && first_rounds_loaded == 0 &&
         first_rounds_total == 0 {
         return false
@@ -196,15 +208,21 @@ pub fn weapons_can_be_fired(age: f32, game_engine_running: bool,
     true
 }
 
+@derive(Copy)
+pub struct WeaponsComputeMovementPenaltyFlags {
+    forward: bool,
+    airborne: bool,
+    any_magazine_reloading: bool,
+}
+
 pub fn weapons_compute_movement_penalty(
-    forward: bool, airborne: bool, forward_penalty: f32,
-    sideways_penalty: f32, movement_penalty_mode: i16,
-    any_magazine_reloading: bool) -> f32 {
-    let mut_penalty = if forward { forward_penalty } else { sideways_penalty }
+    flags: WeaponsComputeMovementPenaltyFlags, forward_penalty: f32,
+    sideways_penalty: f32, movement_penalty_mode: i16) -> f32 {
+    let mut_penalty = if flags.forward { forward_penalty } else { sideways_penalty }
     if movement_penalty_mode == 1 {
-        if !airborne { mut_penalty = 0.0 }
+        if !flags.airborne { mut_penalty = 0.0 }
     } else if movement_penalty_mode == 2 {
-        if any_magazine_reloading && !airborne { mut_penalty = 0.0 }
+        if flags.any_magazine_reloading && !flags.airborne { mut_penalty = 0.0 }
     }
     mut_penalty
 }
@@ -347,12 +365,17 @@ pub fn weapons_ejection_port_started(trigger_flags: u32,
     } else { current_position }
 }
 
+@derive(Copy)
+pub struct WeaponsTriggerOverchargedActionFlags {
+    detonates: bool,
+    releases_charge: bool,
+}
+
 pub fn weapons_trigger_overcharged_action(action: i16,
-                                          detonates: bool,
-                                          releases_charge: bool)
+                                          flags: WeaponsTriggerOverchargedActionFlags)
     -> (bool, bool) {
-    let mut_detonates = detonates
-    let mut_releases = releases_charge
+    let mut_detonates = flags.detonates
+    let mut_releases = flags.releases_charge
     if action == WEAPONS_OVERCHARGED_EXPLODES { mut_detonates = true }
     else if action == WEAPONS_OVERCHARGED_FIRE { mut_releases = true }
     (mut_detonates, mut_releases)
@@ -383,11 +406,17 @@ pub fn weapons_set_current_amount(amount: f32, uses_age: bool,
     result
 }
 
-pub fn weapons_trigger_toggle(toggled: bool, was_down: bool,
-                              down: bool) -> (bool, bool) {
-    let mut_toggled = toggled
-    if !was_down && down { mut_toggled = toggled != true }
-    (mut_toggled, down)
+@derive(Copy)
+pub struct WeaponsTriggerToggleFlags {
+    toggled: bool,
+    was_down: bool,
+    down: bool,
+}
+
+pub fn weapons_trigger_toggle(flags: WeaponsTriggerToggleFlags) -> (bool, bool) {
+    let mut_toggled = flags.toggled
+    if !flags.was_down && flags.down { mut_toggled = flags.toggled != true }
+    (mut_toggled, flags.down)
 }
 
 pub const WEAPONS_OBJECT_FLAG_AT_REST: u32 = 1 << 5
@@ -543,11 +572,17 @@ pub fn weapon_prevents_melee_attack(flags: u32,
     (flags & WEAPONS_DEF_FLAG_PREVENTS_MELEE) != 0
 }
 
+@derive(Copy)
+pub struct WeaponPutAwayPolicyFlags {
+    immediate: bool,
+    busy: bool,
+    state_interruptable: bool,
+}
+
 // weapon_put_away: succeeds when immediate or not busy and the state
 // transition is accepted.
-pub fn weapon_put_away_policy(immediate: bool, busy: bool,
-                              state_interruptable: bool) -> bool {
-    (immediate || !busy) && (immediate || state_interruptable)
+pub fn weapon_put_away_policy(flags: WeaponPutAwayPolicyFlags) -> bool {
+    (flags.immediate || !flags.busy) && (flags.immediate || flags.state_interruptable)
 }
 
 // weapon_new magazine fields: loaded is min(initial, loaded max); spare is
@@ -632,15 +667,22 @@ pub fn weapon_magazine_start_reload_policy(
     result
 }
 
+@derive(Copy)
+pub struct WeaponMagazineFinishReloadFlags {
+    flag_0: bool,
+    infinite_ammo: bool,
+    item_flag_1: bool,
+}
+
 // weapon_magazine_finish_reload: loads rounds, optionally moves them out of
 // the reserve unless infinite ammo, returns the magazine to unchambered and
 // restarts reload when room remains.
 pub fn weapon_magazine_finish_reload(
     rounds_loaded: i16, rounds_total: i16,
     rounds_loaded_maximum: i16, rounds_reloaded: i16,
-    flag_0: bool, infinite_ammo: bool, item_flag_1: bool,
+    flags: WeaponMagazineFinishReloadFlags,
     control_flags: u32) -> WeaponReloadFinish {
-    let mut_loaded = if flag_0 { 0 } else { rounds_loaded }
+    let mut_loaded = if flags.flag_0 { 0 } else { rounds_loaded }
     let mut_total = rounds_total
     let mut_to_load = if rounds_reloaded > mut_total {
         mut_total
@@ -649,11 +691,11 @@ pub fn weapon_magazine_finish_reload(
     if mut_loaded_next > rounds_loaded_maximum {
         mut_loaded_next = rounds_loaded_maximum
     }
-    if !(infinite_ammo || item_flag_1) && (control_flags & 0) == 0 {
+    if !(flags.infinite_ammo || flags.item_flag_1) && (control_flags & 0) == 0 {
         mut_total = mut_total - mut_loaded_next + mut_loaded
     }
     let can_reload_again = mut_total > 0 &&
-        mut_loaded_next < rounds_loaded_maximum && !flag_0 &&
+        mut_loaded_next < rounds_loaded_maximum && !flags.flag_0 &&
         (control_flags & 0x26) == 0
     WeaponReloadFinish {
         rounds_loaded: mut_loaded_next, rounds_total: mut_total,
@@ -732,18 +774,24 @@ pub fn weapon_projectile_distribute_forward(
     cam_rotate_vector_about_axis(forward, up, cam_sin(angle), cam_cos(angle))
 }
 
+@derive(Copy)
+pub struct WeaponTriggerBeginActionFlags {
+    can_fire: bool,
+    force: bool,
+    cannot_fire_at_max_age: bool,
+}
+
 // trigger_begin_firing action decision: 0 none, 1 charge, 2 overload, 3 fire.
-pub fn weapon_trigger_begin_action(can_fire: bool, force: bool,
+pub fn weapon_trigger_begin_action(flags: WeaponTriggerBeginActionFlags,
                                    charging_time: f32,
                                    overloading_time: f32,
-                                   cannot_fire_at_max_age: bool,
                                    age: f32) -> i32 {
-    if !can_fire { return 0 }
-    if !force && charging_time > 0.0 {
-        if cannot_fire_at_max_age && age >= 1.0 { return 3 }
+    if !flags.can_fire { return 0 }
+    if !flags.force && charging_time > 0.0 {
+        if flags.cannot_fire_at_max_age && age >= 1.0 { return 3 }
         return 1
     }
-    if !force && overloading_time > 0.0 { return 2 }
+    if !flags.force && overloading_time > 0.0 { return 2 }
     3
 }
 
@@ -1217,37 +1265,109 @@ test "weapon trigger charge fraction and fire-again timing" {
     assert std.f32.abs(weapons_trigger_charged_fraction(
         WEAPONS_TRIGGER_CHARGING, 15, 1.0) - 0.5) < 0.001
     // 10 rounds/sec requires 3 ticks between shots; idle_ticks+1 >= 3.
-    assert weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 0.0,
-        0.0, 2, false, false, false)
-    assert !weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 0.0,
-        0.0, 1, false, false, false)
+    assert weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: false,
+        latched: false,
+        belongs_to_player: false,
+        released_since_last_shot: false,
+    }, 0.0, 0.0, 10.0, 10.0, 0.0,
+        0.0, 2)
+    assert !weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: false,
+        latched: false,
+        belongs_to_player: false,
+        released_since_last_shot: false,
+    }, 0.0, 0.0, 10.0, 10.0, 0.0,
+        0.0, 1)
     // Age penalty extends the required idle ticks.
-    assert !weapons_trigger_can_fire_again(false, 0.0, 0.0, 10.0, 10.0, 1.0,
-        1.0, 2, false, false, false)
+    assert !weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: false,
+        latched: false,
+        belongs_to_player: false,
+        released_since_last_shot: false,
+    }, 0.0, 0.0, 10.0, 10.0, 1.0,
+        1.0, 2)
     // Analog rate of fire reads primary trigger instead of trigger rate.
-    assert weapons_trigger_can_fire_again(true, 1.0, 0.0, 10.0, 20.0, 0.0,
-        0.0, 1, false, false, false)
+    assert weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: true,
+        latched: false,
+        belongs_to_player: false,
+        released_since_last_shot: false,
+    }, 1.0, 0.0, 10.0, 20.0, 0.0,
+        0.0, 1)
     // Latched trigger belonging to a player stays blocked until released.
-    assert !weapons_trigger_can_fire_again(false, 0.0, 1.0, 10.0, 10.0, 0.0,
-        0.0, 30, true, true, false)
-    assert weapons_trigger_can_fire_again(false, 0.0, 1.0, 10.0, 10.0, 0.0,
-        0.0, 30, true, true, true)
+    assert !weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: false,
+        latched: true,
+        belongs_to_player: true,
+        released_since_last_shot: false,
+    }, 0.0, 1.0, 10.0, 10.0, 0.0,
+        0.0, 30)
+    assert weapons_trigger_can_fire_again(WeaponsTriggerCanFireAgainFlags {
+        analog_rate_of_fire: false,
+        latched: true,
+        belongs_to_player: true,
+        released_since_last_shot: true,
+    }, 0.0, 1.0, 10.0, 10.0, 0.0,
+        0.0, 30)
 }
 
 test "weapon can fire, movement penalty, zoom and field of view" {
-    assert weapons_can_be_fired(0.0, true, true, 32, 3, 10)
-    assert !weapons_can_be_fired(1.0, true, false, 0, 0, 0)
-    assert !weapons_can_be_fired(0.0, true, true, 32, 0, 0)
+    assert weapons_can_be_fired(0.0, WeaponsCanBeFiredFlags {
+        game_engine_running: true,
+        has_magazine: true,
+    }, 32, 3, 10)
+    assert !weapons_can_be_fired(1.0, WeaponsCanBeFiredFlags {
+        game_engine_running: true,
+        has_magazine: false,
+    }, 0, 0, 0)
+    assert !weapons_can_be_fired(0.0, WeaponsCanBeFiredFlags {
+        game_engine_running: true,
+        has_magazine: true,
+    }, 32, 0, 0)
     // Outside a game engine an empty magazine still fires.
-    assert weapons_can_be_fired(0.0, false, true, 32, 0, 0)
-    assert !weapons_can_be_fired(0.0, true, true, 32, 0, 0)
-    assert weapons_can_be_fired(0.0, true, true, 0, 0, 0)
-    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 0, false) == 0.5
-    assert weapons_compute_movement_penalty(false, false, 0.5, 0.25, 0, false) == 0.25
-    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 1, false) == 0.0
-    assert weapons_compute_movement_penalty(true, true, 0.5, 0.25, 1, false) == 0.5
-    assert weapons_compute_movement_penalty(true, false, 0.5, 0.25, 2, true) == 0.0
-    assert weapons_compute_movement_penalty(true, true, 0.5, 0.25, 2, true) == 0.5
+    assert weapons_can_be_fired(0.0, WeaponsCanBeFiredFlags {
+        game_engine_running: false,
+        has_magazine: true,
+    }, 32, 0, 0)
+    assert !weapons_can_be_fired(0.0, WeaponsCanBeFiredFlags {
+        game_engine_running: true,
+        has_magazine: true,
+    }, 32, 0, 0)
+    assert weapons_can_be_fired(0.0, WeaponsCanBeFiredFlags {
+        game_engine_running: true,
+        has_magazine: true,
+    }, 0, 0, 0)
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: true,
+        airborne: false,
+        any_magazine_reloading: false,
+    }, 0.5, 0.25, 0) == 0.5
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: false,
+        airborne: false,
+        any_magazine_reloading: false,
+    }, 0.5, 0.25, 0) == 0.25
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: true,
+        airborne: false,
+        any_magazine_reloading: false,
+    }, 0.5, 0.25, 1) == 0.0
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: true,
+        airborne: true,
+        any_magazine_reloading: false,
+    }, 0.5, 0.25, 1) == 0.5
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: true,
+        airborne: false,
+        any_magazine_reloading: true,
+    }, 0.5, 0.25, 2) == 0.0
+    assert weapons_compute_movement_penalty(WeaponsComputeMovementPenaltyFlags {
+        forward: true,
+        airborne: true,
+        any_magazine_reloading: true,
+    }, 0.5, 0.25, 2) == 0.5
     // Zoom cycles 0 -> 1 -> none -> 0; reloading keeps the level.
     assert weapons_rotate_zoom_level(0, 2, false) == 1
     assert weapons_rotate_zoom_level(1, 2, false) == -1
@@ -1310,10 +1430,16 @@ test "weapon ejection port, overcharge action and current amount" {
     assert weapons_ejection_port_started(0, 0.5, false, 0.2) == 1.0
     assert weapons_ejection_port_started(0, 0.0, false, 0.2) == 0.2
     let explodes = weapons_trigger_overcharged_action(
-        WEAPONS_OVERCHARGED_EXPLODES, false, false)
+        WEAPONS_OVERCHARGED_EXPLODES, WeaponsTriggerOverchargedActionFlags {
+        detonates: false,
+        releases_charge: false,
+    })
     assert explodes.0 && !explodes.1
     let fires = weapons_trigger_overcharged_action(WEAPONS_OVERCHARGED_FIRE,
-        false, false)
+        WeaponsTriggerOverchargedActionFlags {
+            detonates: false,
+            releases_charge: false,
+        })
     assert !fires.0 && fires.1
     let amount = weapons_set_current_amount(0.5, false, 32, 0.0, 4, 4)
     assert amount.magazine_rounds_loaded == 16
@@ -1322,9 +1448,17 @@ test "weapon ejection port, overcharge action and current amount" {
     assert aged.age == 0.75
     assert weapons_set_current_amount(-2.0, true, 0, 0.0, 0, 0).age == 1.0
     assert weapons_set_current_amount(2.0, true, 0, 0.0, 0, 0).age == 0.0
-    let toggle = weapons_trigger_toggle(false, false, true)
+    let toggle = weapons_trigger_toggle(WeaponsTriggerToggleFlags {
+        toggled: false,
+        was_down: false,
+        down: true,
+    })
     assert toggle.0 && toggle.1
-    let held = weapons_trigger_toggle(true, true, true)
+    let held = weapons_trigger_toggle(WeaponsTriggerToggleFlags {
+        toggled: true,
+        was_down: true,
+        down: true,
+    })
     assert held.0 && held.1
 }
 
@@ -1350,10 +1484,26 @@ test "weapon placement, readiness and flag predicates" {
         WEAPONS_TRIGGER_IDLE)
     assert weapon_prevents_melee_attack(0, WEAPONS_TRIGGER_CHARGED)
     assert !weapon_prevents_melee_attack(0, WEAPONS_TRIGGER_IDLE)
-    assert weapon_put_away_policy(true, true, false)
-    assert weapon_put_away_policy(false, false, true)
-    assert !weapon_put_away_policy(false, true, true)
-    assert !weapon_put_away_policy(false, false, false)
+    assert weapon_put_away_policy(WeaponPutAwayPolicyFlags {
+        immediate: true,
+        busy: true,
+        state_interruptable: false,
+    })
+    assert weapon_put_away_policy(WeaponPutAwayPolicyFlags {
+        immediate: false,
+        busy: false,
+        state_interruptable: true,
+    })
+    assert !weapon_put_away_policy(WeaponPutAwayPolicyFlags {
+        immediate: false,
+        busy: true,
+        state_interruptable: true,
+    })
+    assert !weapon_put_away_policy(WeaponPutAwayPolicyFlags {
+        immediate: false,
+        busy: false,
+        state_interruptable: false,
+    })
 }
 
 test "weapon magazines, reset and reload transitions" {
@@ -1390,20 +1540,32 @@ test "weapon magazines, reset and reload transitions" {
     let blocked = weapon_magazine_start_reload_policy(WEAPONS_MAGAZINE_RELOADING,
         true, 20, 5, 32, 0, 30)
     assert !blocked.allowed
-    let finished = weapon_magazine_finish_reload(5, 20, 32, 10, false, false,
-        false, 0)
+    let finished = weapon_magazine_finish_reload(5, 20, 32, 10, WeaponMagazineFinishReloadFlags {
+        flag_0: false,
+        infinite_ammo: false,
+        item_flag_1: false,
+    }, 0)
     assert finished.rounds_loaded == 15 && finished.rounds_total == 10 &&
         finished.state == WEAPONS_MAGAZINE_UNCHAMBERED &&
         finished.state_timer == 0 && finished.start_reload_again
-    let infinite = weapon_magazine_finish_reload(5, 20, 32, 10, false, true,
-        false, 0)
+    let infinite = weapon_magazine_finish_reload(5, 20, 32, 10, WeaponMagazineFinishReloadFlags {
+        flag_0: false,
+        infinite_ammo: true,
+        item_flag_1: false,
+    }, 0)
     assert infinite.rounds_total == 20
-    let partial = weapon_magazine_finish_reload(5, 20, 32, 30, false, false,
-        false, 0)
+    let partial = weapon_magazine_finish_reload(5, 20, 32, 30, WeaponMagazineFinishReloadFlags {
+        flag_0: false,
+        infinite_ammo: false,
+        item_flag_1: false,
+    }, 0)
     assert partial.rounds_loaded == 25 && partial.rounds_total == 0 &&
         !partial.start_reload_again
-    let forced = weapon_magazine_finish_reload(5, 20, 32, 10, true, false,
-        false, 0)
+    let forced = weapon_magazine_finish_reload(5, 20, 32, 10, WeaponMagazineFinishReloadFlags {
+        flag_0: true,
+        infinite_ammo: false,
+        item_flag_1: false,
+    }, 0)
     assert forced.rounds_loaded == 10
 }
 
@@ -1467,11 +1629,31 @@ test "weapon fire gate, projectile fan and trigger modes" {
         cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0),
         WEAPON_TRIGGER_DISTRIBUTION_POINT, 0.5, 1, 3)
     assert point.i == 1.0
-    assert weapon_trigger_begin_action(true, false, 1.0, 0.0, false, 0.0) == 1
-    assert weapon_trigger_begin_action(true, false, 1.0, 0.0, true, 1.0) == 3
-    assert weapon_trigger_begin_action(true, false, 0.0, 1.0, false, 0.0) == 2
-    assert weapon_trigger_begin_action(true, true, 1.0, 1.0, false, 0.0) == 3
-    assert weapon_trigger_begin_action(false, true, 1.0, 0.0, false, 0.0) == 0
+    assert weapon_trigger_begin_action(WeaponTriggerBeginActionFlags {
+        can_fire: true,
+        force: false,
+        cannot_fire_at_max_age: false,
+    }, 1.0, 0.0, 0.0) == 1
+    assert weapon_trigger_begin_action(WeaponTriggerBeginActionFlags {
+        can_fire: true,
+        force: false,
+        cannot_fire_at_max_age: true,
+    }, 1.0, 0.0, 1.0) == 3
+    assert weapon_trigger_begin_action(WeaponTriggerBeginActionFlags {
+        can_fire: true,
+        force: false,
+        cannot_fire_at_max_age: false,
+    }, 0.0, 1.0, 0.0) == 2
+    assert weapon_trigger_begin_action(WeaponTriggerBeginActionFlags {
+        can_fire: true,
+        force: true,
+        cannot_fire_at_max_age: false,
+    }, 1.0, 1.0, 0.0) == 3
+    assert weapon_trigger_begin_action(WeaponTriggerBeginActionFlags {
+        can_fire: false,
+        force: true,
+        cannot_fire_at_max_age: false,
+    }, 1.0, 0.0, 0.0) == 0
     assert weapon_trigger_release_charge_state(1.0, 2) ==
         WEAPONS_TRIGGER_SPEWING
     assert weapon_trigger_release_charge_state(0.0, 2) == WEAPONS_TRIGGER_IDLE
@@ -1894,7 +2076,11 @@ pub fn weapon_object_put_away(weapon: WeaponObjectRuntime, away: bool,
                               definition: WeaponObjectDefinition)
     -> WeaponObjectRuntime {
     let mut_rt = weapon
-    let immediate = !weapon_put_away_policy(false, false, false) ||
+    let immediate = !weapon_put_away_policy(WeaponPutAwayPolicyFlags {
+        immediate: false,
+        busy: false,
+        state_interruptable: false,
+    }) ||
         away
     let _ = immediate
     mut_rt.put_away = away

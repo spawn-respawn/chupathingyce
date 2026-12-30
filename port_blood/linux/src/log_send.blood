@@ -192,15 +192,21 @@ pub fn log_send_state_empty() -> LogSendState {
 
 pub fn log_send_available() -> bool { true }
 
+@derive(Copy)
+pub struct LogSendStartFlags {
+    with_settings: bool,
+    folder_exists: bool,
+    log_found: bool,
+}
+
 pub fn log_send_start(state: LogSendState, logs_folder: str,
-                      with_settings: bool, folder_exists: bool,
-                      log_found: bool, log_path: str) -> LogSendStart {
-    if !folder_exists || !log_found {
+                      flags: LogSendStartFlags, log_path: str) -> LogSendStart {
+    if !flags.folder_exists || !flags.log_found {
         return LogSendStart { ok: false, state: log_send_state_copy(state),
             error: "no logs to send" }
     }
     let mut_state = LogSendState { running: true, code: 0, error: "",
-        started: true, with_settings: with_settings }
+        started: true, with_settings: flags.with_settings }
     let _ = logs_folder
     let _ = log_path
     LogSendStart { ok: true, state: mut_state, error: "" }
@@ -264,7 +270,11 @@ test "log send text redaction forms and json" {
 
 test "log send lifecycle and urls" {
     let state = log_send_state_empty()
-    let started = log_send_start(state, "logs", true, true, true, "logs/debug.txt")
+    let started = log_send_start(state, "logs", LogSendStartFlags {
+        with_settings: true,
+        folder_exists: true,
+        log_found: true,
+    }, "logs/debug.txt")
     assert started.ok && started.state.running
     let poll = log_send_poll(started.state, 200, true, "")
     assert poll.finished && poll.code == 200 && !poll.state.running

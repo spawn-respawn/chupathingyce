@@ -482,19 +482,27 @@ pub fn player_input_enabled(globals: PlayersGlobalsState) -> bool {
     !globals.input_disabled
 }
 
+@derive(Copy)
+pub struct PlayerAirbornePolicyFlags {
+    unit_present: bool,
+    root_outside_map: bool,
+    unit_parent_none: bool,
+    unit_is_biped: bool,
+    biped_flying: bool,
+    unit_is_vehicle: bool,
+    parent_vehicle_present: bool,
+    passenger_dialogue_allowed: bool,
+}
+
 // player_is_in_the_air policy from player_is_in_the_air.
-pub fn player_airborne_policy(unit_present: bool, root_outside_map: bool,
-                              unit_parent_none: bool, unit_is_biped: bool,
-                              biped_flying: bool, unit_is_vehicle: bool,
-                              parent_vehicle_present: bool,
-                              passenger_dialogue_allowed: bool,
+pub fn player_airborne_policy(flags: PlayerAirbornePolicyFlags,
                               vehicle_unknown_state: i16) -> bool {
-    if !unit_present { return false }
-    if root_outside_map { return true }
-    if unit_parent_none {
-        if unit_is_biped { return biped_flying }
-        if !unit_is_vehicle { return false }
-    } else if !parent_vehicle_present || !passenger_dialogue_allowed {
+    if !flags.unit_present { return false }
+    if flags.root_outside_map { return true }
+    if flags.unit_parent_none {
+        if flags.unit_is_biped { return flags.biped_flying }
+        if !flags.unit_is_vehicle { return false }
+    } else if !flags.parent_vehicle_present || !flags.passenger_dialogue_allowed {
         return false
     }
     vehicle_unknown_state > 2
@@ -552,12 +560,17 @@ pub fn players_machine_remove_player(machine_list: [i32; 4],
     result
 }
 
+@derive(Copy)
+pub struct PlayersStartingLocationTakenFlags {
+    other_player: bool,
+    other_has_unit: bool,
+}
+
 // starting_location_taken: another player's unit within 0.5 units makes the
 // location taken.
-pub fn players_starting_location_taken(other_player: bool,
-                                       other_has_unit: bool,
+pub fn players_starting_location_taken(flags: PlayersStartingLocationTakenFlags,
                                        distance_squared: f32) -> bool {
-    other_player && other_has_unit &&
+    flags.other_player && flags.other_has_unit &&
         distance_squared < PLAYERS_STARTING_LOCATION_TAKEN_DISTANCE_SQ
 }
 
@@ -606,20 +619,34 @@ pub fn players_note_checkpoint(
     result
 }
 
+@derive(Copy)
+pub struct PlayersCoopSafeToSaveGlobalSafeFlags {
+    dangerous_projectiles: bool,
+    dangerous_items: bool,
+    any_unit_dangerous: bool,
+}
+
 // players_coop_safe_to_save: global danger checks veto; then one living
 // player on the ground, unseen, with no dangerous effect or moving vehicle.
 pub fn players_coop_safe_to_save_global_safe(
-    dangerous_projectiles: bool, dangerous_items: bool,
-    any_unit_dangerous: bool) -> bool {
-    !(dangerous_projectiles || dangerous_items || any_unit_dangerous)
+    flags: PlayersCoopSafeToSaveGlobalSafeFlags) -> bool {
+    !(flags.dangerous_projectiles || flags.dangerous_items || flags.any_unit_dangerous)
+}
+
+@derive(Copy)
+pub struct PlayersCoopSafePlayerOkFlags {
+    unit_present: bool,
+    unit_dead: bool,
+    airborne: bool,
+    enemies_see: bool,
+    dangerous_effect: bool,
+    vehicle_moving: bool,
 }
 
 pub fn players_coop_safe_player_ok(
-    unit_present: bool, unit_dead: bool, airborne: bool,
-    enemies_see: bool, dangerous_effect: bool,
-    vehicle_moving: bool) -> bool {
-    unit_present && !unit_dead && !airborne && !enemies_see &&
-        !dangerous_effect && !vehicle_moving
+    flags: PlayersCoopSafePlayerOkFlags) -> bool {
+    flags.unit_present && !flags.unit_dead && !flags.airborne && !flags.enemies_see &&
+        !flags.dangerous_effect && !flags.vehicle_moving
 }
 
 // player_handle_action result: returns whether the action consumed the
@@ -798,18 +825,66 @@ test "player local mapping, death and airborne policy" {
     assert player_input_enabled(players_globals_new())
     player_input_enable(mut globals, false)
     assert !player_input_enabled(globals)
-    assert !player_airborne_policy(false, false, true, true, false, false,
-        false, false, 0)
-    assert player_airborne_policy(true, true, true, false, false, false,
-        false, false, 0)
-    assert player_airborne_policy(true, false, true, true, true, false,
-        false, false, 0)
-    assert !player_airborne_policy(true, false, true, true, false, false,
-        false, false, 0)
-    assert player_airborne_policy(true, false, false, false, false, true,
-        true, true, 3)
-    assert !player_airborne_policy(true, false, false, false, false, true,
-        true, true, 2)
+    assert !player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: false,
+        root_outside_map: false,
+        unit_parent_none: true,
+        unit_is_biped: true,
+        biped_flying: false,
+        unit_is_vehicle: false,
+        parent_vehicle_present: false,
+        passenger_dialogue_allowed: false,
+    }, 0)
+    assert player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: true,
+        root_outside_map: true,
+        unit_parent_none: true,
+        unit_is_biped: false,
+        biped_flying: false,
+        unit_is_vehicle: false,
+        parent_vehicle_present: false,
+        passenger_dialogue_allowed: false,
+    }, 0)
+    assert player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: true,
+        root_outside_map: false,
+        unit_parent_none: true,
+        unit_is_biped: true,
+        biped_flying: true,
+        unit_is_vehicle: false,
+        parent_vehicle_present: false,
+        passenger_dialogue_allowed: false,
+    }, 0)
+    assert !player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: true,
+        root_outside_map: false,
+        unit_parent_none: true,
+        unit_is_biped: true,
+        biped_flying: false,
+        unit_is_vehicle: false,
+        parent_vehicle_present: false,
+        passenger_dialogue_allowed: false,
+    }, 0)
+    assert player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: true,
+        root_outside_map: false,
+        unit_parent_none: false,
+        unit_is_biped: false,
+        biped_flying: false,
+        unit_is_vehicle: true,
+        parent_vehicle_present: true,
+        passenger_dialogue_allowed: true,
+    }, 3)
+    assert !player_airborne_policy(PlayerAirbornePolicyFlags {
+        unit_present: true,
+        root_outside_map: false,
+        unit_parent_none: false,
+        unit_is_biped: false,
+        biped_flying: false,
+        unit_is_vehicle: true,
+        parent_vehicle_present: true,
+        passenger_dialogue_allowed: true,
+    }, 2)
     assert players_any_dead([false, true], [false, false])
     assert !players_any_dead([false, true], [true, false])
     assert !players_any_dead([true, true], [false, false])
@@ -823,9 +898,18 @@ test "player local mapping, death and airborne policy" {
     assert !players_machine_add_player([1, 2, 3, 4], 9).0
     let removed = players_machine_remove_player([1, 2, 3, 4], 2)
     assert removed[1] == -1 && removed[3] == 4
-    assert players_starting_location_taken(true, true, 0.1)
-    assert !players_starting_location_taken(false, true, 0.1)
-    assert !players_starting_location_taken(true, true, 0.3)
+    assert players_starting_location_taken(PlayersStartingLocationTakenFlags {
+        other_player: true,
+        other_has_unit: true,
+    }, 0.1)
+    assert !players_starting_location_taken(PlayersStartingLocationTakenFlags {
+        other_player: false,
+        other_has_unit: true,
+    }, 0.1)
+    assert !players_starting_location_taken(PlayersStartingLocationTakenFlags {
+        other_player: true,
+        other_has_unit: true,
+    }, 0.3)
     assert players_fix_loaded_control(5, 1, [-1, 5, -1, -1]) == 5
     assert players_fix_loaded_control(4, -1, [-1, 5, -1, -1]) == -1
     assert players_coop_checkpoint_rule(GAME_CONNECTION_NETWORK_SERVER, true)
@@ -839,14 +923,40 @@ test "player local mapping, death and airborne policy" {
     assert checkpoint.has_position[0] && !checkpoint.has_position[1] &&
         checkpoint.has_position[2]
     assert checkpoint.positions[0].x == 1.0
-    assert players_coop_safe_to_save_global_safe(false, false, false)
-    assert !players_coop_safe_to_save_global_safe(true, false, false)
-    assert players_coop_safe_player_ok(true, false, false, false, false,
-        false)
-    assert !players_coop_safe_player_ok(true, true, false, false, false,
-        false)
-    assert !players_coop_safe_player_ok(true, false, true, false, false,
-        false)
+    assert players_coop_safe_to_save_global_safe(PlayersCoopSafeToSaveGlobalSafeFlags {
+        dangerous_projectiles: false,
+        dangerous_items: false,
+        any_unit_dangerous: false,
+    })
+    assert !players_coop_safe_to_save_global_safe(PlayersCoopSafeToSaveGlobalSafeFlags {
+        dangerous_projectiles: true,
+        dangerous_items: false,
+        any_unit_dangerous: false,
+    })
+    assert players_coop_safe_player_ok(PlayersCoopSafePlayerOkFlags {
+        unit_present: true,
+        unit_dead: false,
+        airborne: false,
+        enemies_see: false,
+        dangerous_effect: false,
+        vehicle_moving: false,
+    })
+    assert !players_coop_safe_player_ok(PlayersCoopSafePlayerOkFlags {
+        unit_present: true,
+        unit_dead: true,
+        airborne: false,
+        enemies_see: false,
+        dangerous_effect: false,
+        vehicle_moving: false,
+    })
+    assert !players_coop_safe_player_ok(PlayersCoopSafePlayerOkFlags {
+        unit_present: true,
+        unit_dead: false,
+        airborne: true,
+        enemies_see: false,
+        dangerous_effect: false,
+        vehicle_moving: false,
+    })
     assert player_handle_action_consumes(PLAYERS_ACTION_TOUCH_DEVICE, false)
     assert player_handle_action_consumes(PLAYERS_ACTION_SWAP_FOR_POWERUP,
         true)

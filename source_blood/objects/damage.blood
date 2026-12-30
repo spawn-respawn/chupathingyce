@@ -548,21 +548,26 @@ pub fn damage_data_new_defaults(definition_index: i32)
     }
 }
 
+@derive(Copy)
+pub struct DamageDataValidateOwnerFlags {
+    player_exists: bool,
+    object_exists: bool,
+}
+
 pub fn damage_data_validate_owner(owner_player_index: i32,
-                                  player_exists: bool,
-                                  owner_object_index: i32,
-                                  object_exists: bool)
+                                  flags: DamageDataValidateOwnerFlags,
+                                  owner_object_index: i32)
     -> DamageOwnerIndices {
     let result = DamageOwnerIndices {
         owner_player_index: owner_player_index,
         owner_object_index: owner_object_index,
         player_cleared: false, object_cleared: false,
     }
-    if owner_player_index != -1 && !player_exists {
+    if owner_player_index != -1 && !flags.player_exists {
         result.owner_player_index = -1
         result.player_cleared = true
     }
-    if owner_object_index != -1 && !object_exists {
+    if owner_object_index != -1 && !flags.object_exists {
         result.owner_object_index = -1
         result.object_cleared = true
     }
@@ -614,17 +619,23 @@ pub fn damage_impulse_acceleration(direction: CameraVector3,
     cam_vec_scale(normalized, scale)
 }
 
+@derive(Copy)
+pub struct DamageShieldUpdateStepFlags {
+    dead: bool,
+    game_engine_running: bool,
+    over_charging: bool,
+}
+
 // object_damage_update shield recharge/overcharge tick.
 pub fn damage_shield_update_step(shield_vitality: f32,
                                  maximum_shield_vitality: f32,
-                                 dead: bool, game_engine_running: bool,
-                                 over_charging: bool) -> DamageShieldUpdate {
+                                 flags: DamageShieldUpdateStepFlags) -> DamageShieldUpdate {
     let result = DamageShieldUpdate {
         shield_vitality: shield_vitality,
-        shield_charging: false, shield_over_charging: over_charging,
+        shield_charging: false, shield_over_charging: flags.over_charging,
     }
-    if max_shield_zero(maximum_shield_vitality) || dead { return result }
-    if over_charging {
+    if max_shield_zero(maximum_shield_vitality) || flags.dead { return result }
+    if flags.over_charging {
         let next = shield_vitality + 0.033333335
         if next >= 3.0 {
             result.shield_vitality = 3.0
@@ -634,7 +645,7 @@ pub fn damage_shield_update_step(shield_vitality: f32,
             result.shield_vitality = next
             result.shield_charging = true
         }
-    } else if shield_vitality > 1.0 && game_engine_running {
+    } else if shield_vitality > 1.0 && flags.game_engine_running {
         result.shield_vitality = shield_vitality
         result.shield_charging = true
     }
@@ -888,10 +899,16 @@ test "damage owner validation, flags and shield update" {
     assert defaults.owner_player_index == -1 &&
         defaults.owner_object_index == -1 && defaults.scale == 1.0 &&
         defaults.multiplier == 1.0
-    let validate = damage_data_validate_owner(5, false, 9, true)
+    let validate = damage_data_validate_owner(5, DamageDataValidateOwnerFlags {
+        player_exists: false,
+        object_exists: true,
+    }, 9)
     assert validate.owner_player_index == -1 && validate.player_cleared
     assert validate.owner_object_index == 9 && !validate.object_cleared
-    let both = damage_data_validate_owner(5, true, 9, false)
+    let both = damage_data_validate_owner(5, DamageDataValidateOwnerFlags {
+        player_exists: true,
+        object_exists: false,
+    }, 9)
     assert both.owner_player_index == 5 && !both.player_cleared
     assert both.owner_object_index == -1 && both.object_cleared
     assert (damage_can_take_damage_flags(0, false) &
@@ -915,13 +932,29 @@ test "damage owner validation, flags and shield update" {
         30.0, 1.0, 1.0)
     assert zero_impulse.i == 0.0 && zero_impulse.j == 0.0 &&
         zero_impulse.k == 0.0
-    let update = damage_shield_update_step(1.0, 50.0, false, true, false)
+    let update = damage_shield_update_step(1.0, 50.0, DamageShieldUpdateStepFlags {
+        dead: false,
+        game_engine_running: true,
+        over_charging: false,
+    })
     assert update.shield_vitality == 1.0 && !update.shield_charging
-    let over = damage_shield_update_step(2.99, 50.0, false, true, true)
+    let over = damage_shield_update_step(2.99, 50.0, DamageShieldUpdateStepFlags {
+        dead: false,
+        game_engine_running: true,
+        over_charging: true,
+    })
     assert over.shield_vitality == 3.0 && !over.shield_over_charging
-    let over_mid = damage_shield_update_step(2.0, 50.0, false, true, true)
+    let over_mid = damage_shield_update_step(2.0, 50.0, DamageShieldUpdateStepFlags {
+        dead: false,
+        game_engine_running: true,
+        over_charging: true,
+    })
     assert over_mid.shield_vitality > 2.0 && over_mid.shield_charging
-    let no_shield = damage_shield_update_step(0.0, 0.0, false, true, false)
+    let no_shield = damage_shield_update_step(0.0, 0.0, DamageShieldUpdateStepFlags {
+        dead: false,
+        game_engine_running: true,
+        over_charging: false,
+    })
     assert no_shield.shield_vitality == 0.0 && !no_shield.shield_charging
     assert std.f32.abs(damage_shield_recharge_step(0.5, 0) - 0.53333336) <
         0.0001
@@ -1845,16 +1878,21 @@ pub fn damage_replay_aftermath(outcome: ObjectDamageOutcome)
     replay
 }
 
-pub fn damage_port_hit_sound(enabled: bool, total_damage: f32,
+@derive(Copy)
+pub struct DamagePortHitSoundFlags {
+    enabled: bool,
+    owner_player_is_local: bool,
+    game_engine_running: bool,
+    played_this_tick: bool,
+}
+
+pub fn damage_port_hit_sound(flags: DamagePortHitSoundFlags, total_damage: f32,
                              owner_player_index: i32,
-                             owner_player_is_local: bool,
-                             victim_player_index: i32,
-                             game_engine_running: bool,
-                             played_this_tick: bool) -> bool {
-    enabled && total_damage > 0.0 && owner_player_index != -1 &&
-        game_engine_running && victim_player_index != -1 &&
+                             victim_player_index: i32) -> bool {
+    flags.enabled && total_damage > 0.0 && owner_player_index != -1 &&
+        flags.game_engine_running && victim_player_index != -1 &&
         victim_player_index != owner_player_index &&
-        owner_player_is_local && !played_this_tick
+        flags.owner_player_is_local && !flags.played_this_tick
 }
 
 pub fn damage_can_take_damage(map: ObjectMap, id: u32) -> bool {
@@ -2022,8 +2060,28 @@ test "area of effect falloff and hit sound policy" {
         profile)
     assert out.applied && out.total_damage > 0.0 &&
         out.total_damage < 40.0
-    assert damage_port_hit_sound(true, 10.0, 1, true, 2, true, false)
-    assert !damage_port_hit_sound(false, 10.0, 1, true, 2, true, false)
-    assert !damage_port_hit_sound(true, 10.0, 1, false, 2, true, false)
-    assert !damage_port_hit_sound(true, 10.0, 1, true, 2, true, true)
+    assert damage_port_hit_sound(DamagePortHitSoundFlags {
+        enabled: true,
+        owner_player_is_local: true,
+        game_engine_running: true,
+        played_this_tick: false,
+    }, 10.0, 1, 2)
+    assert !damage_port_hit_sound(DamagePortHitSoundFlags {
+        enabled: false,
+        owner_player_is_local: true,
+        game_engine_running: true,
+        played_this_tick: false,
+    }, 10.0, 1, 2)
+    assert !damage_port_hit_sound(DamagePortHitSoundFlags {
+        enabled: true,
+        owner_player_is_local: false,
+        game_engine_running: true,
+        played_this_tick: false,
+    }, 10.0, 1, 2)
+    assert !damage_port_hit_sound(DamagePortHitSoundFlags {
+        enabled: true,
+        owner_player_is_local: true,
+        game_engine_running: true,
+        played_this_tick: true,
+    }, 10.0, 1, 2)
 }

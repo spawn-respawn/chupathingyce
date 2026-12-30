@@ -16,8 +16,14 @@ pub fn opensauce_map_four_grenades(active: bool, globals_count: i32) -> bool {
     active && globals_count > 2 && globals_count <= 4
 }
 
-pub fn opensauce_map_script_extension(active: bool, has_syntax: bool) -> bool {
-    active && has_syntax
+@derive(Copy)
+pub struct OpensauceMapScriptExtensionFlags {
+    active: bool,
+    has_syntax: bool,
+}
+
+pub fn opensauce_map_script_extension(flags: OpensauceMapScriptExtensionFlags) -> bool {
+    flags.active && flags.has_syntax
 }
 
 test "OpenSauce map header and flags" {
@@ -29,6 +35,12 @@ test "OpenSauce map header and flags" {
     assert !opensauce_map_flags_valid(5, 3)
     assert opensauce_map_four_grenades(true, 4)
     assert !opensauce_map_four_grenades(true, 2)
-    assert opensauce_map_script_extension(true, true)
-    assert !opensauce_map_script_extension(false, true)
+    assert opensauce_map_script_extension(OpensauceMapScriptExtensionFlags {
+        active: true,
+        has_syntax: true,
+    })
+    assert !opensauce_map_script_extension(OpensauceMapScriptExtensionFlags {
+        active: false,
+        has_syntax: true,
+    })
 }

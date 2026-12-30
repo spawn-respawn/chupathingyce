@@ -79,18 +79,30 @@ pub fn mcc_network_campaign_entry_size() -> u16 {
     MCC_NETWORK_CAMPAIGN_SNAPSHOT_BYTES
 }
 
+@derive(Copy)
+pub struct MccNetworkCampaignTickFlags {
+    mcc_session: bool,
+    tags_loaded: bool,
+    is_server: bool,
+}
+
 // mcc_network_campaign_tick: send a complete campaign replacement every
 // third tick from a host in an MCC session with tags loaded.
-pub fn mcc_network_campaign_tick(mcc_session: bool, tags_loaded: bool,
-                                 is_server: bool, now: i32) -> bool {
-    if !mcc_session { return false }
-    if !tags_loaded || !is_server || now % 3 != 0 { return false }
+pub fn mcc_network_campaign_tick(flags: MccNetworkCampaignTickFlags, now: i32) -> bool {
+    if !flags.mcc_session { return false }
+    if !flags.tags_loaded || !flags.is_server || now % 3 != 0 { return false }
     true
 }
 
-pub fn mcc_network_handle_campaign(tags_loaded: bool, is_client: bool,
+@derive(Copy)
+pub struct MccNetworkHandleCampaignFlags {
+    tags_loaded: bool,
+    is_client: bool,
+}
+
+pub fn mcc_network_handle_campaign(flags: MccNetworkHandleCampaignFlags,
                                    count: i16) -> bool {
-    tags_loaded && is_client && count == 1
+    flags.tags_loaded && flags.is_client && count == 1
 }
 
 @derive(Copy)
@@ -237,8 +249,11 @@ pub fn mcc_network_host_tick(mut state: MccNetworkState,
             object_names_tick: false, inventory_messages: mut_messages,
             delta_messages: mut_delta }
     }
-    mut_campaign = mcc_network_campaign_tick(true, input.tags_loaded,
-        input.is_server, input.now)
+    mut_campaign = mcc_network_campaign_tick(MccNetworkCampaignTickFlags {
+        mcc_session: true,
+        tags_loaded: input.tags_loaded,
+        is_server: input.is_server,
+    }, input.now)
     mut_object_names = true
     if !input.grenades_active || input.grenade_type_count <= 2 ||
         !input.is_server || input.now % 3 != 0 {
@@ -310,10 +325,16 @@ pub struct MccNetworkLocalUnit {
     counts: [u8; 2],
 }
 
+@derive(Copy)
+pub struct MccNetworkClientTickFlags {
+    grenades_active: bool,
+    is_client: bool,
+}
+
 pub fn mcc_network_client_tick(mut state: MccNetworkState,
-    grenades_active: bool, is_client: bool, now: i32,
+    flags: MccNetworkClientTickFlags, now: i32,
     local_units: [MccNetworkLocalUnit]) -> bool {
-    if !grenades_active || !is_client { return false }
+    if !flags.grenades_active || !flags.is_client { return false }
     mcc_network_observe_clock(mut state, now)
     let mut_i: u64 = 0
     while mut_i < local_units.len() && mut_i < 4 {
@@ -398,12 +419,17 @@ pub fn mcc_network_take_counts(mut state: MccNetworkState,
     mut_result
 }
 
+@derive(Copy)
+pub struct MccNetworkHandleInventoriesFlags {
+    grenades_active: bool,
+    is_client: bool,
+}
+
 // handle_inventories: filter the entries the client accepts (active client,
 // count in range, reserved bytes zero) for take_counts.
-pub fn mcc_network_handle_inventories(grenades_active: bool,
-    is_client: bool, entries: [MccNetworkInventory], count: i16,
+pub fn mcc_network_handle_inventories(flags: MccNetworkHandleInventoriesFlags, entries: [MccNetworkInventory], count: i16,
     now: i32) -> Option<Vec<MccNetworkInventory>> {
-    if !grenades_active || !is_client || count < 0 || count > 255 {
+    if !flags.grenades_active || !flags.is_client || count < 0 || count > 255 {
         return .None
     }
     let _ = now
@@ -421,14 +447,20 @@ pub fn mcc_network_handle_inventories(grenades_active: bool,
     .Some(out)
 }
 
+@derive(Copy)
+pub struct MccNetworkDeltaGrenadesFlags {
+    grenades_active: bool,
+    tags_loaded: bool,
+    is_client: bool,
+}
+
 // delta_grenades: filter Delta Peer GRENADE_COUNTS entries for the same
 // local OpenSauce-map path.
-pub fn mcc_network_delta_grenades(grenades_active: bool,
-    tags_loaded: bool, grenade_type_count: i32, is_client: bool,
+pub fn mcc_network_delta_grenades(flags: MccNetworkDeltaGrenadesFlags, grenade_type_count: i32,
     entries: [MccNetworkDeltaEntry], count: i32, now: i32)
     -> Option<Vec<MccNetworkDeltaEntry>> {
-    if !grenades_active || tags_loaded || grenade_type_count <= 2 ||
-        !is_client { return .None }
+    if !flags.grenades_active || flags.tags_loaded || grenade_type_count <= 2 ||
+        !flags.is_client { return .None }
     let _ = now
     let out = Vec.new<MccNetworkDeltaEntry>()
     let mut_entry: i32 = 0
@@ -456,12 +488,34 @@ test "MCC network clock next due and send batching" {
     let state = mcc_network_state_empty()
     assert mcc_network_inventory_entry_size() == 8
     assert mcc_network_campaign_entry_size() == 776
-    assert mcc_network_campaign_tick(true, true, true, 3)
-    assert !mcc_network_campaign_tick(true, true, true, 4)
-    assert !mcc_network_campaign_tick(true, true, false, 3)
-    assert !mcc_network_campaign_tick(false, true, true, 3)
-    assert mcc_network_handle_campaign(true, true, 1)
-    assert !mcc_network_handle_campaign(true, false, 1)
+    assert mcc_network_campaign_tick(MccNetworkCampaignTickFlags {
+        mcc_session: true,
+        tags_loaded: true,
+        is_server: true,
+    }, 3)
+    assert !mcc_network_campaign_tick(MccNetworkCampaignTickFlags {
+        mcc_session: true,
+        tags_loaded: true,
+        is_server: true,
+    }, 4)
+    assert !mcc_network_campaign_tick(MccNetworkCampaignTickFlags {
+        mcc_session: true,
+        tags_loaded: true,
+        is_server: false,
+    }, 3)
+    assert !mcc_network_campaign_tick(MccNetworkCampaignTickFlags {
+        mcc_session: false,
+        tags_loaded: true,
+        is_server: true,
+    }, 3)
+    assert mcc_network_handle_campaign(MccNetworkHandleCampaignFlags {
+        tags_loaded: true,
+        is_client: true,
+    }, 1)
+    assert !mcc_network_handle_campaign(MccNetworkHandleCampaignFlags {
+        tags_loaded: true,
+        is_client: false,
+    }, 1)
 
     mcc_network_observe_clock(mut state, 100)
     assert state.last_tick == 100
@@ -499,7 +553,10 @@ test "MCC network own counts inventory filtering and host tick" {
 
     let local: [MccNetworkLocalUnit; 1] = [
         MccNetworkLocalUnit { unit: 5, counts: [4, 2] }]
-    assert mcc_network_client_tick(mut state, true, true, 20, local)
+    assert mcc_network_client_tick(mut state, MccNetworkClientTickFlags {
+        grenades_active: true,
+        is_client: true,
+    }, 20, local)
     assert state.own[5].counts[0] == 4
 
     mcc_network_note_own(mut state, 5, true, [1, 0], 100)
@@ -525,10 +582,16 @@ test "MCC network own counts inventory filtering and host tick" {
         MccNetworkInventory { unit: 6, counts: [0, 0],
             reserved: [1, 0] },
     ]
-    let filtered = mcc_network_handle_inventories(true, true, entries, 2,
+    let filtered = mcc_network_handle_inventories(MccNetworkHandleInventoriesFlags {
+        grenades_active: true,
+        is_client: true,
+    }, entries, 2,
         300) ?? Vec.new<MccNetworkInventory>()
     assert filtered.len() == 1 && filtered[0].unit == 5
-    assert mcc_network_handle_inventories(false, true, entries, 2, 300)
+    assert mcc_network_handle_inventories(MccNetworkHandleInventoriesFlags {
+        grenades_active: false,
+        is_client: true,
+    }, entries, 2, 300)
         is .None
 
     let candidates = mcc_network_test_candidates()

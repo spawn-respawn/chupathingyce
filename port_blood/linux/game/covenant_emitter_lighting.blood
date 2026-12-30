@@ -21,12 +21,21 @@ pub fn kind_config_name(kind: i32) -> str {
     return "display.jackal_shield_lighting"
 }
 
-pub fn shield_visible(has_model: bool, body_alive: bool, shield_positive: bool,
-    depleted: bool, shield_region_permutation_zero: bool, region_destroyed: bool) -> bool {
-    if !has_model || !body_alive || !shield_positive || depleted {
+@derive(Copy)
+pub struct ShieldVisibleFlags {
+    has_model: bool,
+    body_alive: bool,
+    shield_positive: bool,
+    depleted: bool,
+    shield_region_permutation_zero: bool,
+    region_destroyed: bool,
+}
+
+pub fn shield_visible(flags: ShieldVisibleFlags) -> bool {
+    if !flags.has_model || !flags.body_alive || !flags.shield_positive || flags.depleted {
         return false
     }
-    return shield_region_permutation_zero && !region_destroyed
+    return flags.shield_region_permutation_zero && !flags.region_destroyed
 }
 
 pub fn sample_radius(kind: i32) -> f32 {
@@ -46,9 +55,30 @@ test "covenant emitter lighting policy" {
     assert EMITTER_LIGHTS == 8
     assert kind_config_name(0) == "display.jackal_shield_lighting"
     assert kind_config_name(4) == "display.needler_lighting"
-    assert shield_visible(true, true, true, false, true, false)
-    assert !shield_visible(true, true, true, true, true, false)
-    assert !shield_visible(true, true, true, false, false, false)
+    assert shield_visible(ShieldVisibleFlags {
+        has_model: true,
+        body_alive: true,
+        shield_positive: true,
+        depleted: false,
+        shield_region_permutation_zero: true,
+        region_destroyed: false,
+    })
+    assert !shield_visible(ShieldVisibleFlags {
+        has_model: true,
+        body_alive: true,
+        shield_positive: true,
+        depleted: true,
+        shield_region_permutation_zero: true,
+        region_destroyed: false,
+    })
+    assert !shield_visible(ShieldVisibleFlags {
+        has_model: true,
+        body_alive: true,
+        shield_positive: true,
+        depleted: false,
+        shield_region_permutation_zero: false,
+        region_destroyed: false,
+    })
     assert sample_radius(2) == 2.8 && sample_radius(0) == 3.6
     assert luminance_boost_needed(0.1, 0.5)
     assert !luminance_boost_needed(0.5, 0.5)

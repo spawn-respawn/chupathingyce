@@ -83,12 +83,18 @@ pub fn p2p_lobby_put_text(text: str, maximum: i32) -> Vec<u8> {
     out
 }
 
-pub fn p2p_lobby_flags(base: i32, has_password: bool,
-                        dedicated: bool, version: i32,
-                        closed: bool) -> i32 {
+@derive(Copy)
+pub struct P2pLobbyFlagInputs {
+    has_password: bool,
+    dedicated: bool,
+    closed: bool,
+}
+
+pub fn p2p_lobby_flags(base: i32, flags: P2pLobbyFlagInputs, version: i32) -> i32 {
+    let closed = flags.closed
     let mut_flags = base
-    if has_password && !closed { mut_flags |= P2P_LISTING_PASSWORD }
-    if dedicated && !closed && version >= 39 {
+    if flags.has_password && !closed { mut_flags |= P2P_LISTING_PASSWORD }
+    if flags.dedicated && !closed && version >= 39 {
         mut_flags |= P2P_LISTING_DEDICATED_OPENCE
     }
     if closed { mut_flags |= P2P_LISTING_CLOSED }
@@ -164,10 +170,10 @@ test "p2p lobby text and byte order" {
 }
 
 test "p2p lobby flags population and header" {
-    let flags = p2p_lobby_flags(P2P_LISTING_OPEN, true, true, 39, false)
+    let flags = p2p_lobby_flags(P2P_LISTING_OPEN, P2pLobbyFlagInputs { has_password: true, dedicated: true, closed: false }, 39)
     assert (flags & P2P_LISTING_PASSWORD) != 0
     assert (flags & P2P_LISTING_DEDICATED_OPENCE) != 0
-    let closed = p2p_lobby_flags(P2P_LISTING_OPEN, true, true, 39, true)
+    let closed = p2p_lobby_flags(P2P_LISTING_OPEN, P2pLobbyFlagInputs { has_password: true, dedicated: true, closed: true }, 39)
     assert p2p_lobby_is_tombstone(closed)
     assert (closed & P2P_LISTING_PASSWORD) == 0
     assert p2p_lobby_population_bytes(10, 16, 2, true) == [8, 2, 16, 1]

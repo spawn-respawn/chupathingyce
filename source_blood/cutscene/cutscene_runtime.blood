@@ -602,10 +602,19 @@ pub fn cutscene_runtime_can_be_skipped(runtime: CutsceneRuntime) -> bool {
         cinematic_can_be_skipped(runtime.globals)
 }
 
+@derive(Copy)
+pub struct CutsceneRuntimeCanSaveFlags {
+    map_kind_is_xbox: bool,
+    network_coop_active: bool,
+}
+
 pub fn cutscene_runtime_can_save(runtime: CutsceneRuntime,
-    map_kind_is_xbox: bool, network_coop_active: bool) -> bool {
+    flags: CutsceneRuntimeCanSaveFlags) -> bool {
     cinematic_port_skip_holds_saves(runtime.globals,
-        runtime.skip_state, map_kind_is_xbox, network_coop_active)
+        runtime.skip_state, CinematicPortSkipHoldsSavesFlags {
+        map_kind_is_xbox: flags.map_kind_is_xbox,
+        network_coop_active: flags.network_coop_active,
+    })
 }
 
 pub fn cutscene_runtime_note_saved(mut runtime: CutsceneRuntime) {
@@ -833,12 +842,19 @@ pub fn cutscene_runtime_update(mut runtime: CutsceneRuntime,
                 runtime, mut_title.title_index)
             if timing_result.0 {
                 cinematic_title_update(mut mut_title, timing_result.1,
-                    mut_delta, false, false, false)
+                    mut_delta, CinematicTitleUpdateFlags {
+                    paused: false,
+                    game_in_editor: false,
+                    stubbs_mode_active: false,
+                })
                 runtime.globals.queued_titles[mut_slot] = mut_title
             } else {
                 cinematic_title_update(mut mut_title,
-                    cine_empty_title_timing(), mut_delta, false,
-                    false, false)
+                    cine_empty_title_timing(), mut_delta, CinematicTitleUpdateFlags {
+                    paused: false,
+                    game_in_editor: false,
+                    stubbs_mode_active: false,
+                })
                 runtime.globals.queued_titles[mut_slot] = mut_title
             }
             if mut_title.title_index != CINE_NONE {
@@ -1173,11 +1189,20 @@ test "cutscene runtime skip hold checkpoint gating and abort" {
     assert runtime.skip_hold_ticks == 0
     assert !cutscene_runtime_update_skip(mut runtime, true, 20, mut empty)
     assert runtime.skip_hold_ticks == 20
-    assert !cutscene_runtime_can_save(runtime, true, false)
+    assert !cutscene_runtime_can_save(runtime, CutsceneRuntimeCanSaveFlags {
+        map_kind_is_xbox: true,
+        network_coop_active: false,
+    })
     // Once the skip checkpoint is marked saved, saves are held until skipped.
     cutscene_runtime_note_saved(mut runtime)
-    assert cutscene_runtime_can_save(runtime, true, true)
-    assert cutscene_runtime_can_save(runtime, false, false)
+    assert cutscene_runtime_can_save(runtime, CutsceneRuntimeCanSaveFlags {
+        map_kind_is_xbox: true,
+        network_coop_active: true,
+    })
+    assert cutscene_runtime_can_save(runtime, CutsceneRuntimeCanSaveFlags {
+        map_kind_is_xbox: false,
+        network_coop_active: false,
+    })
 
     // Reaching the hold threshold skips and emits Skip/Stop/Finish.
     let skip_cmds = Vec.new<CutsceneCommand>()

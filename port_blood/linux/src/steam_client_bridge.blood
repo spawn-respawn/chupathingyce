@@ -130,13 +130,19 @@ pub fn steam_bridge_ask(input: SteamBridgeAskInput)
             input.state.subscribed }, cleared: cleared }
 }
 
+@derive(Copy)
+pub struct SteamBridgeRemovableFlags {
+    id_ok: bool,
+    found: bool,
+    subscribed: bool,
+    downloader_holds: bool,
+}
+
 pub fn steam_bridge_removable(status: i32, connected: i32,
-                              id_ok: bool, found: bool,
-                              subscribed: bool,
-                              downloader_holds: bool) -> bool {
-    if status != STEAM_BRIDGE_READY || !id_ok { return false }
-    ((connected & 4) != 0 && downloader_holds) ||
-        ((connected & 2) != 0 && found && subscribed)
+                              flags: SteamBridgeRemovableFlags) -> bool {
+    if status != STEAM_BRIDGE_READY || !flags.id_ok { return false }
+    ((connected & 4) != 0 && flags.downloader_holds) ||
+        ((connected & 2) != 0 && flags.found && flags.subscribed)
 }
 
 pub fn steam_bridge_subscribe_needs(sign_in_needed: bool) -> i32 {
@@ -199,10 +205,18 @@ test "steam bridge watched and ask decisions" {
         state: SteamBridgeItem { state: 0, subscribed: true, downloaded: 0,
             total: 0, retrying: false }, want: 5 })
     assert !cancel.asked
-    assert steam_bridge_removable(STEAM_BRIDGE_READY, 6, true, true, true,
-        false)
-    assert !steam_bridge_removable(STEAM_BRIDGE_READY, 4, true, true, true,
-        false)
+    assert steam_bridge_removable(STEAM_BRIDGE_READY, 6, SteamBridgeRemovableFlags {
+        id_ok: true,
+        found: true,
+        subscribed: true,
+        downloader_holds: false,
+    })
+    assert !steam_bridge_removable(STEAM_BRIDGE_READY, 4, SteamBridgeRemovableFlags {
+        id_ok: true,
+        found: true,
+        subscribed: true,
+        downloader_holds: false,
+    })
     assert steam_bridge_subscribe_needs(true) == 2
     assert steam_bridge_can_unsubscribe(2)
 }

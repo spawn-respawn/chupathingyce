@@ -14,9 +14,15 @@ pub fn opensauce_additive_weapon_setting(value: f32) -> f32 {
         std.f32.min(OPENSAUCE_ADDITIVE_MAXIMUM_WEAPON_OFFSET, value))
 }
 
-pub fn opensauce_additive_motion_blur_amount(map_active: bool, enabled: bool,
+@derive(Copy)
+pub struct OpensauceAdditiveMotionBlurAmountFlags {
+    map_active: bool,
+    enabled: bool,
+}
+
+pub fn opensauce_additive_motion_blur_amount(flags: OpensauceAdditiveMotionBlurAmountFlags,
                                              config_value: f32) -> f32 {
-    if !map_active || !enabled || !config_value.is_finite() { return 0.0 }
+    if !flags.map_active || !flags.enabled || !config_value.is_finite() { return 0.0 }
     std.f32.max(0.0, std.f32.min(OPENSAUCE_ADDITIVE_MAXIMUM_BLUR_AMOUNT, config_value))
 }
 
@@ -53,9 +59,24 @@ test "opensauce additive weapon offsets clamp and follow camera basis" {
 }
 
 test "opensauce additive motion blur gating and clamp" {
-    assert opensauce_additive_motion_blur_amount(false, true, 2.0) == 0.0
-    assert opensauce_additive_motion_blur_amount(true, false, 2.0) == 0.0
-    assert opensauce_additive_motion_blur_amount(true, true, -1.0) == 0.0
-    assert opensauce_additive_motion_blur_amount(true, true, 9.0) == 5.0
-    assert opensauce_additive_motion_blur_amount(true, true, 1.5) == 1.5
+    assert opensauce_additive_motion_blur_amount(OpensauceAdditiveMotionBlurAmountFlags {
+        map_active: false,
+        enabled: true,
+    }, 2.0) == 0.0
+    assert opensauce_additive_motion_blur_amount(OpensauceAdditiveMotionBlurAmountFlags {
+        map_active: true,
+        enabled: false,
+    }, 2.0) == 0.0
+    assert opensauce_additive_motion_blur_amount(OpensauceAdditiveMotionBlurAmountFlags {
+        map_active: true,
+        enabled: true,
+    }, -1.0) == 0.0
+    assert opensauce_additive_motion_blur_amount(OpensauceAdditiveMotionBlurAmountFlags {
+        map_active: true,
+        enabled: true,
+    }, 9.0) == 5.0
+    assert opensauce_additive_motion_blur_amount(OpensauceAdditiveMotionBlurAmountFlags {
+        map_active: true,
+        enabled: true,
+    }, 1.5) == 1.5
 }

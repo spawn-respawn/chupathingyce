@@ -466,12 +466,18 @@ pub fn forge_ai_pack_category(category: i32) -> i32 {
     else { FORGE_AI_NONE }
 }
 
+@derive(Copy)
+pub struct ForgeAiTagsOfferedFlags {
+    source_map_present: bool,
+    imported: bool,
+}
+
 // forge_ai_tags_offered: the map's own, an actor variant, a pack's own
 // object, or one imported from another map.
-pub fn forge_ai_tags_offered(source_map_present: bool, group_tag: u32,
-                             faction_of_tag: i32, imported: bool) -> bool {
-    !source_map_present || group_tag == FORGE_AI_ACTOR_VARIANT_TAG ||
-        faction_of_tag != FORGE_AI_NONE || imported
+pub fn forge_ai_tags_offered(flags: ForgeAiTagsOfferedFlags, group_tag: u32,
+                             faction_of_tag: i32) -> bool {
+    !flags.source_map_present || group_tag == FORGE_AI_ACTOR_VARIANT_TAG ||
+        faction_of_tag != FORGE_AI_NONE || flags.imported
 }
 
 // source_open's readable check (without the host's endianness test).
@@ -880,21 +886,35 @@ pub fn forge_ai_catalog_entry_offered(has_base_address: bool, group_tag: u32,
         forge_ai_catalog_offers(group_tag, path)
 }
 
+@derive(Copy)
+pub struct ForgeAiTagsWantedFlags {
+    enabled: bool,
+    game_requested: bool,
+    scenario_present: bool,
+    same_level: bool,
+    local_connection: bool,
+    map_known: bool,
+    campaign_map: bool,
+    halo3_map: bool,
+}
+
 // forge_ai_tags_wanted: Forge on, requested on this map, local, known and a
 // multiplayer non-Halo-3 map.
-pub fn forge_ai_tags_wanted(enabled: bool, game_requested: bool,
-                            scenario_present: bool, same_level: bool,
-                            local_connection: bool, map_known: bool,
-                            campaign_map: bool, halo3_map: bool) -> bool {
-    enabled && game_requested && scenario_present && same_level &&
-        local_connection && map_known && !campaign_map && !halo3_map
+pub fn forge_ai_tags_wanted(flags: ForgeAiTagsWantedFlags) -> bool {
+    flags.enabled && flags.game_requested && flags.scenario_present && flags.same_level &&
+        flags.local_connection && flags.map_known && !flags.campaign_map && !flags.halo3_map
+}
+
+@derive(Copy)
+pub struct ForgeAiTagsImportAllowedFlags {
+    full_list: bool,
+    game_active_or_requested: bool,
+    local_connection: bool,
 }
 
 // forge_ai_tags_import_allowed (forge.c's inputs supplied by caller).
-pub fn forge_ai_tags_import_allowed(full_list: bool,
-                                    game_active_or_requested: bool,
-                                    local_connection: bool) -> bool {
-    full_list && game_active_or_requested && local_connection
+pub fn forge_ai_tags_import_allowed(flags: ForgeAiTagsImportAllowedFlags) -> bool {
+    flags.full_list && flags.game_active_or_requested && flags.local_connection
 }
 
 // import_roots' request shape: map short name and roots count.
@@ -1042,15 +1062,30 @@ test "forge ai roots and faction lookup" {
 }
 
 test "forge ai offered and import policy" {
-    assert forge_ai_tags_offered(false, 0x12345678, FORGE_AI_NONE, false)
-    assert forge_ai_tags_offered(true, FORGE_AI_ACTOR_VARIANT_TAG,
-        FORGE_AI_NONE, false)
-    assert forge_ai_tags_offered(true, FORGE_AI_WEAPON_DEFINITION_TAG,
-        0, false)
-    assert forge_ai_tags_offered(true, FORGE_AI_WEAPON_DEFINITION_TAG,
-        FORGE_AI_NONE, true)
-    assert !forge_ai_tags_offered(true, FORGE_AI_WEAPON_DEFINITION_TAG,
-        FORGE_AI_NONE, false)
+    assert forge_ai_tags_offered(ForgeAiTagsOfferedFlags {
+        source_map_present: false,
+        imported: false,
+    }, 0x12345678, FORGE_AI_NONE)
+    assert forge_ai_tags_offered(ForgeAiTagsOfferedFlags {
+        source_map_present: true,
+        imported: false,
+    }, FORGE_AI_ACTOR_VARIANT_TAG,
+        FORGE_AI_NONE)
+    assert forge_ai_tags_offered(ForgeAiTagsOfferedFlags {
+        source_map_present: true,
+        imported: false,
+    }, FORGE_AI_WEAPON_DEFINITION_TAG,
+        0)
+    assert forge_ai_tags_offered(ForgeAiTagsOfferedFlags {
+        source_map_present: true,
+        imported: true,
+    }, FORGE_AI_WEAPON_DEFINITION_TAG,
+        FORGE_AI_NONE)
+    assert !forge_ai_tags_offered(ForgeAiTagsOfferedFlags {
+        source_map_present: true,
+        imported: false,
+    }, FORGE_AI_WEAPON_DEFINITION_TAG,
+        FORGE_AI_NONE)
     let imports: [ForgeAiImportRecord; 2] = [
         ForgeAiImportRecord { group_tag: FORGE_AI_VEHICLE_DEFINITION_TAG,
             path: "vehicles\\warthog\\warthog", source: 1 },
@@ -1086,14 +1121,66 @@ test "forge ai offered and import policy" {
         FORGE_AI_LIMIT_MEMORY
     assert forge_ai_import_limits(0, 0, 0, FORGE_AI_MAXIMUM_IMPORT_DATA) ==
         FORGE_AI_LIMIT_MEMORY
-    assert forge_ai_tags_import_allowed(true, true, true)
-    assert !forge_ai_tags_import_allowed(false, true, true)
-    assert !forge_ai_tags_import_allowed(true, false, true)
-    assert !forge_ai_tags_import_allowed(true, true, false)
-    assert forge_ai_tags_wanted(true, true, true, true, true, true, false, false)
-    assert !forge_ai_tags_wanted(true, true, true, true, true, true, true, false)
-    assert !forge_ai_tags_wanted(true, true, true, true, true, true, false, true)
-    assert !forge_ai_tags_wanted(true, true, true, true, false, true, false, false)
+    assert forge_ai_tags_import_allowed(ForgeAiTagsImportAllowedFlags {
+        full_list: true,
+        game_active_or_requested: true,
+        local_connection: true,
+    })
+    assert !forge_ai_tags_import_allowed(ForgeAiTagsImportAllowedFlags {
+        full_list: false,
+        game_active_or_requested: true,
+        local_connection: true,
+    })
+    assert !forge_ai_tags_import_allowed(ForgeAiTagsImportAllowedFlags {
+        full_list: true,
+        game_active_or_requested: false,
+        local_connection: true,
+    })
+    assert !forge_ai_tags_import_allowed(ForgeAiTagsImportAllowedFlags {
+        full_list: true,
+        game_active_or_requested: true,
+        local_connection: false,
+    })
+    assert forge_ai_tags_wanted(ForgeAiTagsWantedFlags {
+        enabled: true,
+        game_requested: true,
+        scenario_present: true,
+        same_level: true,
+        local_connection: true,
+        map_known: true,
+        campaign_map: false,
+        halo3_map: false,
+    })
+    assert !forge_ai_tags_wanted(ForgeAiTagsWantedFlags {
+        enabled: true,
+        game_requested: true,
+        scenario_present: true,
+        same_level: true,
+        local_connection: true,
+        map_known: true,
+        campaign_map: true,
+        halo3_map: false,
+    })
+    assert !forge_ai_tags_wanted(ForgeAiTagsWantedFlags {
+        enabled: true,
+        game_requested: true,
+        scenario_present: true,
+        same_level: true,
+        local_connection: true,
+        map_known: true,
+        campaign_map: false,
+        halo3_map: true,
+    })
+    assert !forge_ai_tags_wanted(ForgeAiTagsWantedFlags {
+        enabled: true,
+        game_requested: true,
+        scenario_present: true,
+        same_level: true,
+        local_connection: false,
+        map_known: true,
+        campaign_map: false,
+        halo3_map: false,
+    })
 }
 
 test "forge ai source header and tag bounds" {

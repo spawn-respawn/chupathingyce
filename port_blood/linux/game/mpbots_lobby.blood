@@ -16,19 +16,32 @@ pub fn bots_for_team(players_on_team: i32, other_players: i32, strategy: i32) ->
     return 0
 }
 
-pub fn desired_bot_count(configured: i32, players: i32, player_limit: i32, public_game: bool,
-    public_allowed: bool) -> i32 {
+@derive(Copy)
+pub struct DesiredBotCountFlags {
+    public_game: bool,
+    public_allowed: bool,
+}
+
+pub fn desired_bot_count(configured: i32, players: i32, player_limit: i32, flags: DesiredBotCountFlags) -> i32 {
     if configured <= 0 || player_limit <= 0 { return 0 }
-    if public_game && !public_allowed { return 0 }
+    if flags.public_game && !flags.public_allowed { return 0 }
     let room = player_limit - players
     if room <= 0 { return 0 }
     if configured < room { return configured }
     return room
 }
 
-pub fn dedicated_bot_allowed(dedicated: bool, enabled: bool, matchmaking: bool, has_server_bots: bool) -> bool {
-    if !dedicated { return true }
-    return enabled && !matchmaking && !has_server_bots
+@derive(Copy)
+pub struct DedicatedBotAllowedFlags {
+    dedicated: bool,
+    enabled: bool,
+    matchmaking: bool,
+    has_server_bots: bool,
+}
+
+pub fn dedicated_bot_allowed(flags: DedicatedBotAllowedFlags) -> bool {
+    if !flags.dedicated { return true }
+    return flags.enabled && !flags.matchmaking && !flags.has_server_bots
 }
 
 pub fn server_keeps_slot(players: i32, bots: i32, configured: i32) -> i32 {
@@ -43,13 +56,34 @@ pub fn team_for_slot(slot: i32) -> i32 {
 test "mpbots lobby teams limits and dedicated rules" {
     assert bots_for_team(2, 4, BOT_TEAM_EVEN) == 2
     assert bots_for_team(4, 2, BOT_TEAM_EVEN) == 0
-    assert desired_bot_count(4, 2, 6, false, false) == 4
-    assert desired_bot_count(15, 6, 16, false, false) == 10
-    assert desired_bot_count(4, 2, 6, true, false) == 0
-    assert desired_bot_count(4, 2, 6, true, true) == 4
-    assert dedicated_bot_allowed(true, true, false, false)
-    assert !dedicated_bot_allowed(true, false, false, false)
-    assert !dedicated_bot_allowed(true, true, true, false)
+    assert desired_bot_count(4, 2, 6, DesiredBotCountFlags {
+        public_game: false,
+        public_allowed: false,
+    }) == 4
+    assert desired_bot_count(15, 6, 16, DesiredBotCountFlags {
+        public_game: false,
+        public_allowed: false,
+    }) == 10
+    assert desired_bot_count(4, 2, 6, DesiredBotCountFlags { public_game: true, public_allowed: false }) == 0
+    assert desired_bot_count(4, 2, 6, DesiredBotCountFlags { public_game: true, public_allowed: true }) == 4
+    assert dedicated_bot_allowed(DedicatedBotAllowedFlags {
+        dedicated: true,
+        enabled: true,
+        matchmaking: false,
+        has_server_bots: false,
+    })
+    assert !dedicated_bot_allowed(DedicatedBotAllowedFlags {
+        dedicated: true,
+        enabled: false,
+        matchmaking: false,
+        has_server_bots: false,
+    })
+    assert !dedicated_bot_allowed(DedicatedBotAllowedFlags {
+        dedicated: true,
+        enabled: true,
+        matchmaking: true,
+        has_server_bots: false,
+    })
     assert server_keeps_slot(1, 4, 4) == 3
     assert team_for_slot(0) == 0 && team_for_slot(3) == 1
 }

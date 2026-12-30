@@ -120,9 +120,15 @@ pub fn host_wire_rules(state: VoiceGameState) -> (bool, VoiceConfig) {
     (true, mut_config)
 }
 
-pub fn voice_in_game(in_progress: bool, engine_running: bool,
-                     postgame: bool) -> bool {
-    in_progress && engine_running && !postgame
+@derive(Copy)
+pub struct VoiceInGameFlags {
+    in_progress: bool,
+    engine_running: bool,
+    postgame: bool,
+}
+
+pub fn voice_in_game(flags: VoiceInGameFlags) -> bool {
+    flags.in_progress && flags.engine_running && !flags.postgame
 }
 
 pub fn player_place(list_index: i32, players: [i32],
@@ -142,13 +148,19 @@ pub fn player_place(list_index: i32, players: [i32],
 @derive(Copy)
 pub struct Point3 { x: f32, y: f32, z: f32 }
 
-pub fn host_world(state: VoiceGameState, in_game: bool, coop: bool,
-                  teams: bool, machines: [i32], players: [i32],
+@derive(Copy)
+pub struct HostWorldFlags {
+    in_game: bool,
+    coop: bool,
+    teams: bool,
+}
+
+pub fn host_world(state: VoiceGameState, flags: HostWorldFlags, machines: [i32], players: [i32],
                   places: [Point3], alive: [bool]) -> VoiceWorld {
     let empty_member = VoiceMember { present: false, player: 0, team: 0,
         alive: false, position: [0.0; 3] }
     let mut_world = VoiceWorld { in_game: state.channel != VOICE_CHANNEL_NONE ||
-        in_game, coop: coop, teams: teams,
+        flags.in_game, coop: flags.coop, teams: flags.teams,
         members: [empty_member; 16] }
     let mut_i: u64 = 0
     while mut_i < machines.len() && mut_i < 16 {
@@ -228,12 +240,19 @@ pub fn voice_game_set_party(state: VoiceGameState, tag: [u8; 16])
     mut_s
 }
 
+@derive(Copy)
+pub struct VoiceGameChannelStateFlags {
+    config_ok: bool,
+    in_game: bool,
+    coop: bool,
+    teams: bool,
+}
+
 pub fn voice_game_channel_state(state: VoiceGameState, channel: i32,
-                                config_ok: bool, config: VoiceConfig,
-                                voice_mode: i32, in_game: bool,
-                                coop: bool, teams: bool) -> i32 {
+                                options: VoiceGameChannelStateFlags, config: VoiceConfig,
+                                voice_mode: i32) -> i32 {
     if voice_mode == VOICE_MODE_OFF { return VOICE_OFF }
-    if !config_ok { return VOICE_NO_HOST }
+    if !options.config_ok { return VOICE_NO_HOST }
     if (config.flags & DELTA_VOICE_CONFIG_MUTED) != 0 { return VOICE_MUTED }
     let mut_bit: u32 = 0
     if channel == VOICE_CHANNEL_PARTY {
@@ -244,13 +263,13 @@ pub fn voice_game_channel_state(state: VoiceGameState, channel: i32,
     else if channel == VOICE_CHANNEL_PROXIMITY { mut_bit = DELTA_VOICE_PROXIMITY }
     else if channel == VOICE_CHANNEL_EVERYONE { mut_bit = DELTA_VOICE_EVERYONE }
     else { return VOICE_HOST_OFF }
-    if !in_game {
+    if !options.in_game {
         return if (config.channels & DELTA_VOICE_LOBBY) != 0 {
             VOICE_OPEN
         } else { VOICE_HOST_OFF }
     }
     if (config.channels & mut_bit) == 0 { return VOICE_HOST_OFF }
-    if channel == VOICE_CHANNEL_TEAM && !coop && !teams {
+    if channel == VOICE_CHANNEL_TEAM && !options.coop && !options.teams {
         return VOICE_NO_TEAMS
     }
     VOICE_OPEN
@@ -301,16 +320,23 @@ pub fn heard(state: VoiceGameState, machine: i16, player: i32,
     true
 }
 
+@derive(Copy)
+pub struct ControlsFlags {
+    pad_push: bool,
+    pad_left: bool,
+    ui_takes: bool,
+}
+
 pub fn controls(state: VoiceGameState, held: u32, pressed: u32,
-                pad_push: bool, pad_left: bool, ui_takes: bool)
+                flags: ControlsFlags)
     -> (VoiceGameState, bool, bool) {
     let mut_s = voice_game_copy(state)
-    let mut_push = ((held & (1 << 0)) != 0) || pad_push
+    let mut_push = ((held & (1 << 0)) != 0) || flags.pad_push
     let mut_next = ((pressed & (1 << 1)) != 0) ||
-        (pad_left && !state.dpad_left_held)
-    mut_s.dpad_left_held = pad_left
+        (flags.pad_left && !state.dpad_left_held)
+    mut_s.dpad_left_held = flags.pad_left
     mut_s.actions_held = held
-    if ui_takes {
+    if flags.ui_takes {
         mut_push = false
         mut_next = false
     }
@@ -346,17 +372,41 @@ test "voice channels state reasons and controls" {
     let state = voice_game_empty()
     let config = VoiceConfig { flags: 0, channels: DELTA_VOICE_TEAM |
         DELTA_VOICE_LOBBY, kbps: 32, proximity: 200 }
-    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, true,
-        config, 1, true, false, true) == VOICE_OPEN
-    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, true,
-        config, 1, true, false, false) == VOICE_NO_TEAMS
-    assert voice_game_channel_state(state, VOICE_CHANNEL_PARTY, true,
-        config, 1, true, false, true) == VOICE_NO_PARTY
-    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, false,
-        config, 1, true, false, true) == VOICE_NO_HOST
+    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, VoiceGameChannelStateFlags {
+        config_ok: true,
+        in_game: true,
+        coop: false,
+        teams: true,
+    },
+        config, 1) == VOICE_OPEN
+    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, VoiceGameChannelStateFlags {
+        config_ok: true,
+        in_game: true,
+        coop: false,
+        teams: false,
+    },
+        config, 1) == VOICE_NO_TEAMS
+    assert voice_game_channel_state(state, VOICE_CHANNEL_PARTY, VoiceGameChannelStateFlags {
+        config_ok: true,
+        in_game: true,
+        coop: false,
+        teams: true,
+    },
+        config, 1) == VOICE_NO_PARTY
+    assert voice_game_channel_state(state, VOICE_CHANNEL_TEAM, VoiceGameChannelStateFlags {
+        config_ok: false,
+        in_game: true,
+        coop: false,
+        teams: true,
+    },
+        config, 1) == VOICE_NO_HOST
     assert voice_game_channel_reason(VOICE_MUTED) == "The host muted you."
-    let (next, push, channel_next) = controls(state, 1, 2, false, false, false)
+    let (next, push, channel_next) = controls(state, 1, 2, ControlsFlags {
+        pad_push: false,
+        pad_left: false,
+        ui_takes: false,
+    })
     assert push && channel_next && next.actions_held == 1
-    assert !controls(state, 1, 2, false, false, true).1
+    assert !controls(state, 1, 2, ControlsFlags { pad_push: false, pad_left: false, ui_takes: true }).1
     assert voice_game_machine_talking(state, 3, 1 << 3)
 }

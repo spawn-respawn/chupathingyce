@@ -569,10 +569,16 @@ pub fn lua_chimera_callback_priority(text: str) -> i16 {
     else { LUA_CHIMERA_PRIORITY_DEFAULT }
 }
 
+@derive(Copy)
+pub struct LuaChimeraSetCallbackPolicyFlags {
+    function_present: bool,
+    priority_present: bool,
+}
+
 // set_callback(callback, [function], [priority]) argument policy.
 pub fn lua_chimera_set_callback_policy(
-    argument_count: i32, callback_name: str, function_present: bool,
-    function_name: str, priority_present: bool, priority_text: str,
+    argument_count: i32, callback_name: str, flags: LuaChimeraSetCallbackPolicyFlags,
+    function_name: str, priority_text: str,
 ) -> LuaChimeraCallbackEntryResult {
     let result = LuaChimeraCallbackEntryResult {
         code: LUA_CHIMERA_CALLBACK_VALID, callback: LUA_CHIMERA_CALLBACK_COUNT,
@@ -588,27 +594,33 @@ pub fn lua_chimera_set_callback_policy(
         return result
     }
     result.callback = callback
-    if priority_present {
+    if flags.priority_present {
         result.priority = lua_chimera_callback_priority(priority_text)
     }
-    if function_present && function_name.len() > 0 &&
+    if flags.function_present && function_name.len() > 0 &&
         !lua_chimera_callback_is_called(callback) {
         result.warn_never_called = true
     }
     result
 }
 
+@derive(Copy)
+pub struct LuaChimeraCallbackAllowResultFlags {
+    current_allow: bool,
+    returned_is_nil: bool,
+    returned_boolean: bool,
+}
+
 // A false callback result blocks; scripts older than API 2.02 invert it, nil
 // leaves the current answer and the final priority cannot block.
 pub fn lua_chimera_callback_allow_result(
-    current_allow: bool, returned_is_nil: bool, priority: i16,
-    script_version: f64, returned_boolean: bool,
-) -> bool {
-    if !returned_is_nil && priority != LUA_CHIMERA_PRIORITY_FINAL {
-        let allowed = returned_boolean
+    flags: LuaChimeraCallbackAllowResultFlags, priority: i16,
+    script_version: f64) -> bool {
+    if !flags.returned_is_nil && priority != LUA_CHIMERA_PRIORITY_FINAL {
+        let allowed = flags.returned_boolean
         if script_version < 2.02 { !allowed } else { allowed }
     } else {
-        current_allow
+        flags.current_allow
     }
 }
 
@@ -657,24 +669,35 @@ pub fn lua_chimera_read_bit_result(value: u32, bit: i64) -> i32 {
     ((value >> bit.to_u32()) & 1u32).to_i32()
 }
 
+@derive(Copy)
+pub struct LuaChimeraWriteBitValueFlags {
+    is_boolean: bool,
+    boolean_value: bool,
+}
+
 // write_bit's third argument: a boolean, or the integer 0 or 1.
 pub fn lua_chimera_write_bit_value(
-    is_boolean: bool, boolean_value: bool, integer_value: i64,
+    flags: LuaChimeraWriteBitValueFlags, integer_value: i64,
 ) -> (bool, bool) {
-    if is_boolean { return (true, boolean_value) }
+    if flags.is_boolean { return (true, flags.boolean_value) }
     if integer_value < 0 || integer_value > 1 { return (false, false) }
     (true, integer_value == 1)
+}
+
+@derive(Copy)
+pub struct LuaChimeraWriteBitApplyFlags {
+    read_ok: bool,
+    set: bool,
 }
 
 // Returns whether to attempt the write and the 32-bit value to write. A
 // failed read still writes zero, as Chimera's write_bit does.
 pub fn lua_chimera_write_bit_apply(
-    read_ok: bool, current: u32, bit: i64, set: bool,
-) -> (bool, u32) {
-    if !read_ok { return (true, 0) }
+    flags: LuaChimeraWriteBitApplyFlags, current: u32, bit: i64) -> (bool, u32) {
+    if !flags.read_ok { return (true, 0) }
     if !lua_chimera_bit_index_valid(bit) { return (false, current) }
     let mask = (1u32 << bit.to_u32())
-    if set { (true, current | mask) } else { (true, current & (0xffffffffu32 ^ mask)) }
+    if flags.set { (true, current | mask) } else { (true, current & (0xffffffffu32 ^ mask)) }
 }
 
 pub fn lua_chimera_select_version(
@@ -766,11 +789,17 @@ pub fn lua_chimera_global_set_policy(
     }
 }
 
+@derive(Copy)
+pub struct LuaChimeraGlobalBooleanValueFlags {
+    is_boolean: bool,
+    boolean_value: bool,
+}
+
 pub fn lua_chimera_global_boolean_value(
-    is_boolean: bool, boolean_value: bool, number_value: i64,
+    flags: LuaChimeraGlobalBooleanValueFlags, number_value: i64,
 ) -> i32 {
-    if is_boolean {
-        if boolean_value { 1 } else { 0 }
+    if flags.is_boolean {
+        if flags.boolean_value { 1 } else { 0 }
     } else if number_value != 0 {
         1
     } else {
@@ -880,21 +909,27 @@ pub fn lua_chimera_hud_message_allowed(
     }
 }
 
+@derive(Copy)
+pub struct LuaChimeraLoadUiWidgetAllowedFlags {
+    sandbox: bool,
+    menu_open: bool,
+}
+
 pub fn lua_chimera_load_ui_widget_allowed(
-    sandbox: bool, path: [u8], menu_open: bool, now: i32, last_tick: i32,
+    flags: LuaChimeraLoadUiWidgetAllowedFlags, path: [u8], now: i32, last_tick: i32,
 ) -> LuaChimeraWidgetResult {
     let result = LuaChimeraWidgetResult {
         allowed: true, reason: LUA_CHIMERA_WIDGET_REASON_NONE,
         update_tick: false, next_tick: 0,
     }
-    if !sandbox { return result }
+    if !flags.sandbox { return result }
     if lua_chimera_slice_prefix_case_equal(
         path, 0, b"ui\\shell\\") {
         result.allowed = false
         result.reason = LUA_CHIMERA_WIDGET_REASON_STOCK_MENU
         return result
     }
-    if menu_open {
+    if flags.menu_open {
         result.allowed = false
         result.reason = LUA_CHIMERA_WIDGET_REASON_MENU_OPEN
         return result
@@ -910,10 +945,16 @@ pub fn lua_chimera_load_ui_widget_allowed(
     result
 }
 
+@derive(Copy)
+pub struct LuaChimeraTickRateDecisionFlags {
+    sandbox: bool,
+    game_time_initialized: bool,
+    distributed_client: bool,
+    host_cheats_refused: bool,
+}
+
 pub fn lua_chimera_tick_rate_decision(
-    rate: f64, sandbox: bool, game_time_initialized: bool,
-    distributed_client: bool, host_cheats_refused: bool,
-) -> LuaChimeraTickRateDecision {
+    rate: f64, flags: LuaChimeraTickRateDecisionFlags) -> LuaChimeraTickRateDecision {
     let decision = LuaChimeraTickRateDecision {
         reason: LUA_CHIMERA_TICK_RATE_OK, allowed: false, new_speed: 0.0,
     }
@@ -921,15 +962,15 @@ pub fn lua_chimera_tick_rate_decision(
         decision.reason = LUA_CHIMERA_TICK_RATE_TOO_SMALL
         return decision
     }
-    if sandbox {
+    if flags.sandbox {
         decision.reason = LUA_CHIMERA_TICK_RATE_SANDBOX
         return decision
     }
-    if !game_time_initialized {
+    if !flags.game_time_initialized {
         decision.reason = LUA_CHIMERA_TICK_RATE_NO_GAME
         return decision
     }
-    if distributed_client || host_cheats_refused {
+    if flags.distributed_client || flags.host_cheats_refused {
         decision.reason = LUA_CHIMERA_TICK_RATE_NETWORK
         return decision
     }
@@ -1120,10 +1161,15 @@ pub fn lua_chimera_file_arguments_valid(
     argument_count >= minimum && argument_count <= maximum
 }
 
+@derive(Copy)
+pub struct LuaChimeraWriteFileAppendFlags {
+    is_boolean: bool,
+    boolean_value: bool,
+}
+
 pub fn lua_chimera_write_file_append(
-    argument_count: i32, is_boolean: bool, boolean_value: bool,
-) -> bool {
-    argument_count == 3 && is_boolean && boolean_value
+    argument_count: i32, flags: LuaChimeraWriteFileAppendFlags) -> bool {
+    argument_count == 3 && flags.is_boolean && flags.boolean_value
 }
 
 pub fn lua_chimera_file_data_full(
@@ -1461,15 +1507,21 @@ fn lua_chimera_entry_effective_group(entry: LuaChimeraTagInfo) -> u32 {
     }
 }
 
+@derive(Copy)
+pub struct LuaChimeraMapIsProtectedFlags {
+    tag_index_available: bool,
+    scenario_tag_valid: bool,
+}
+
 // map_is_protected: unexpected groups, empty/duplicate paths, a scenario that
 // is not one, and BSP tags the scenario does not name are protection.
 pub fn lua_chimera_map_is_protected(
-    tag_index_available: bool, scenario_tag_valid: bool,
+    flags: LuaChimeraMapIsProtectedFlags,
     scenario_group: u32, entries: [LuaChimeraTagInfo],
     bsp_tag_indices: [u16],
 ) -> bool {
-    if !tag_index_available { return false }
-    if !scenario_tag_valid || scenario_group != LUA_CHIMERA_HALO_PC_SCENARIO_GROUP {
+    if !flags.tag_index_available { return false }
+    if !flags.scenario_tag_valid || scenario_group != LUA_CHIMERA_HALO_PC_SCENARIO_GROUP {
         return true
     }
     if bsp_tag_indices.len() > LUA_CHIMERA_MAXIMUM_SCENARIO_BSPS.to_u64() {
@@ -1588,34 +1640,70 @@ test "chimera callbacks, priorities and allow semantics" {
     assert lua_chimera_callback_priority("other") ==
         LUA_CHIMERA_PRIORITY_DEFAULT
     let invalid = lua_chimera_set_callback_policy(
-        4, "tick", true, "f", true, "after")
+        4, "tick", LuaChimeraSetCallbackPolicyFlags {
+        function_present: true,
+        priority_present: true,
+    }, "f", "after")
     assert invalid.code == LUA_CHIMERA_CALLBACK_WRONG_ARGUMENTS
     let unknown = lua_chimera_set_callback_policy(
-        2, "nope", true, "f", false, "")
+        2, "nope", LuaChimeraSetCallbackPolicyFlags {
+        function_present: true,
+        priority_present: false,
+    }, "f", "")
     assert unknown.code == LUA_CHIMERA_CALLBACK_INVALID_NAME
     let warn = lua_chimera_set_callback_policy(
-        2, "prespawn", true, "on_spawn", false, "")
+        2, "prespawn", LuaChimeraSetCallbackPolicyFlags {
+        function_present: true,
+        priority_present: false,
+    }, "on_spawn", "")
     assert warn.code == LUA_CHIMERA_CALLBACK_VALID &&
         warn.callback == LUA_CHIMERA_CALLBACK_PRESPAWN &&
         warn.warn_never_called
     let valid = lua_chimera_set_callback_policy(
-        3, "tick", true, "each_tick", true, "after")
+        3, "tick", LuaChimeraSetCallbackPolicyFlags {
+        function_present: true,
+        priority_present: true,
+    }, "each_tick", "after")
     assert valid.code == LUA_CHIMERA_CALLBACK_VALID &&
         valid.priority == LUA_CHIMERA_PRIORITY_AFTER &&
         !valid.warn_never_called
     let nil_result = lua_chimera_callback_allow_result(
-        true, true, LUA_CHIMERA_PRIORITY_DEFAULT, 2.05, false)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: true,
+            returned_is_nil: true,
+            returned_boolean: false,
+        }, LUA_CHIMERA_PRIORITY_DEFAULT, 2.05)
     assert nil_result
     assert !lua_chimera_callback_allow_result(
-        true, false, LUA_CHIMERA_PRIORITY_DEFAULT, 2.05, false)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: true,
+            returned_is_nil: false,
+            returned_boolean: false,
+        }, LUA_CHIMERA_PRIORITY_DEFAULT, 2.05)
     assert !lua_chimera_callback_allow_result(
-        false, false, LUA_CHIMERA_PRIORITY_DEFAULT, 2.01, true)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: false,
+            returned_is_nil: false,
+            returned_boolean: true,
+        }, LUA_CHIMERA_PRIORITY_DEFAULT, 2.01)
     assert lua_chimera_callback_allow_result(
-        false, false, LUA_CHIMERA_PRIORITY_DEFAULT, 2.01, false)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: false,
+            returned_is_nil: false,
+            returned_boolean: false,
+        }, LUA_CHIMERA_PRIORITY_DEFAULT, 2.01)
     assert lua_chimera_callback_allow_result(
-        true, false, LUA_CHIMERA_PRIORITY_FINAL, 2.05, false)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: true,
+            returned_is_nil: false,
+            returned_boolean: false,
+        }, LUA_CHIMERA_PRIORITY_FINAL, 2.05)
     assert !lua_chimera_callback_allow_result(
-        false, false, LUA_CHIMERA_PRIORITY_FINAL, 2.05, true)
+        LuaChimeraCallbackAllowResultFlags {
+            current_allow: false,
+            returned_is_nil: false,
+            returned_boolean: true,
+        }, LUA_CHIMERA_PRIORITY_FINAL, 2.05)
 }
 
 test "chimera memory tables and bit policy" {
@@ -1639,18 +1727,39 @@ test "chimera memory tables and bit policy" {
         !lua_chimera_bit_index_valid(-1)
     assert lua_chimera_read_bit_result(0x80000001, 31) == 1
     assert lua_chimera_read_bit_result(0x80000001, 1) == 0
-    let bool_value = lua_chimera_write_bit_value(true, true, 7)
+    let bool_value = lua_chimera_write_bit_value(LuaChimeraWriteBitValueFlags {
+        is_boolean: true,
+        boolean_value: true,
+    }, 7)
     assert bool_value.0 && bool_value.1
-    assert lua_chimera_write_bit_value(false, false, 1) == (true, true)
-    assert lua_chimera_write_bit_value(false, false, 0) == (true, false)
-    assert !lua_chimera_write_bit_value(false, false, 2).0
-    let applied = lua_chimera_write_bit_apply(true, 0, 3, true)
+    assert lua_chimera_write_bit_value(LuaChimeraWriteBitValueFlags {
+        is_boolean: false,
+        boolean_value: false,
+    }, 1) == (true, true)
+    assert lua_chimera_write_bit_value(LuaChimeraWriteBitValueFlags {
+        is_boolean: false,
+        boolean_value: false,
+    }, 0) == (true, false)
+    assert !lua_chimera_write_bit_value(LuaChimeraWriteBitValueFlags {
+        is_boolean: false,
+        boolean_value: false,
+    }, 2).0
+    let applied = lua_chimera_write_bit_apply(LuaChimeraWriteBitApplyFlags {
+        read_ok: true,
+        set: true,
+    }, 0, 3)
     assert applied.0 && applied.1 == 8
-    let cleared = lua_chimera_write_bit_apply(true, 0xff, 0, false)
+    let cleared = lua_chimera_write_bit_apply(LuaChimeraWriteBitApplyFlags {
+        read_ok: true,
+        set: false,
+    }, 0xff, 0)
     assert cleared.0 && cleared.1 == 0xfe
-    let failed_read = lua_chimera_write_bit_apply(false, 0xff, 3, true)
+    let failed_read = lua_chimera_write_bit_apply(LuaChimeraWriteBitApplyFlags {
+        read_ok: false,
+        set: true,
+    }, 0xff, 3)
     assert failed_read.0 && failed_read.1 == 0
-    assert !lua_chimera_write_bit_apply(true, 0, 40, true).0
+    assert !lua_chimera_write_bit_apply(LuaChimeraWriteBitApplyFlags { read_ok: true, set: true }, 0, 40).0
 }
 
 test "chimera version checks and script value conversion" {
@@ -1705,9 +1814,18 @@ test "chimera version checks and script value conversion" {
         LUA_OPENSAUCE_HS_TYPE_STRING,
         LUA_CHIMERA_VALUE_NUMBER) ==
         LUA_CHIMERA_GLOBAL_SET_ERROR_NOT_FOUND
-    assert lua_chimera_global_boolean_value(true, true, 0) == 1
-    assert lua_chimera_global_boolean_value(false, false, 5) == 1
-    assert lua_chimera_global_boolean_value(false, true, 0) == 0
+    assert lua_chimera_global_boolean_value(LuaChimeraGlobalBooleanValueFlags {
+        is_boolean: true,
+        boolean_value: true,
+    }, 0) == 1
+    assert lua_chimera_global_boolean_value(LuaChimeraGlobalBooleanValueFlags {
+        is_boolean: false,
+        boolean_value: false,
+    }, 5) == 1
+    assert lua_chimera_global_boolean_value(LuaChimeraGlobalBooleanValueFlags {
+        is_boolean: false,
+        boolean_value: true,
+    }, 0) == 0
     assert lua_chimera_global_real_bits(1.0) == 0x3f800000
     assert lua_chimera_global_short_value(70000i64) == 70000i64.to_i32().to_i16()
 }
@@ -1777,50 +1895,88 @@ test "chimera console, HUD and widget limits" {
     let next_second = lua_chimera_hud_message_allowed(mut rate, true, 8)
     assert next_second.allowed && next_second.lines == 1
     let stock = lua_chimera_load_ui_widget_allowed(
-        true, b"UI\\SHELL\\pause", false, 100, 0)
+        LuaChimeraLoadUiWidgetAllowedFlags { sandbox: true, menu_open: false }, b"UI\\SHELL\\pause", 100, 0)
     assert !stock.allowed &&
         stock.reason == LUA_CHIMERA_WIDGET_REASON_STOCK_MENU
     let open = lua_chimera_load_ui_widget_allowed(
-        true, b"custom\\menu", true, 100, 0)
+        LuaChimeraLoadUiWidgetAllowedFlags { sandbox: true, menu_open: true }, b"custom\\menu", 100, 0)
     assert !open.allowed &&
         open.reason == LUA_CHIMERA_WIDGET_REASON_MENU_OPEN
     let soon = lua_chimera_load_ui_widget_allowed(
-        true, b"custom\\menu", false, 130, 100)
+        LuaChimeraLoadUiWidgetAllowedFlags { sandbox: true, menu_open: false }, b"custom\\menu", 130, 100)
     assert !soon.allowed &&
         soon.reason == LUA_CHIMERA_WIDGET_REASON_TOO_SOON
     let ready = lua_chimera_load_ui_widget_allowed(
-        true, b"custom\\menu", false, 160, 100)
+        LuaChimeraLoadUiWidgetAllowedFlags { sandbox: true, menu_open: false }, b"custom\\menu", 160, 100)
     assert ready.allowed && ready.update_tick && ready.next_tick == 160
     let zero_now = lua_chimera_load_ui_widget_allowed(
-        true, b"custom\\menu", false, 0, 0)
+        LuaChimeraLoadUiWidgetAllowedFlags { sandbox: true, menu_open: false }, b"custom\\menu", 0, 0)
     assert zero_now.allowed && zero_now.next_tick == 1
     let global = lua_chimera_load_ui_widget_allowed(
-        false, b"ui\\shell\\pause", true, 100, 100)
+        LuaChimeraLoadUiWidgetAllowedFlags {
+            sandbox: false,
+            menu_open: true,
+        }, b"ui\\shell\\pause", 100, 100)
     assert global.allowed && !global.update_tick
 }
 
 test "chimera tick rate and timers" {
     let too_small = lua_chimera_tick_rate_decision(
-        0.009, false, true, false, false)
+        0.009, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: true,
+        distributed_client: false,
+        host_cheats_refused: false,
+    })
     assert !too_small.allowed &&
         too_small.reason == LUA_CHIMERA_TICK_RATE_TOO_SMALL
     assert lua_chimera_tick_rate_decision(
-        60.0, true, true, false, false).reason ==
+        60.0, LuaChimeraTickRateDecisionFlags {
+        sandbox: true,
+        game_time_initialized: true,
+        distributed_client: false,
+        host_cheats_refused: false,
+    }).reason ==
         LUA_CHIMERA_TICK_RATE_SANDBOX
     assert lua_chimera_tick_rate_decision(
-        60.0, false, false, false, false).reason ==
+        60.0, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: false,
+        distributed_client: false,
+        host_cheats_refused: false,
+    }).reason ==
         LUA_CHIMERA_TICK_RATE_NO_GAME
     assert lua_chimera_tick_rate_decision(
-        60.0, false, true, true, false).reason ==
+        60.0, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: true,
+        distributed_client: true,
+        host_cheats_refused: false,
+    }).reason ==
         LUA_CHIMERA_TICK_RATE_NETWORK
     assert lua_chimera_tick_rate_decision(
-        60.0, false, true, false, true).reason ==
+        60.0, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: true,
+        distributed_client: false,
+        host_cheats_refused: true,
+    }).reason ==
         LUA_CHIMERA_TICK_RATE_NETWORK
     assert lua_chimera_tick_rate_decision(
-        3000.1, false, true, false, false).reason ==
+        3000.1, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: true,
+        distributed_client: false,
+        host_cheats_refused: false,
+    }).reason ==
         LUA_CHIMERA_TICK_RATE_TOO_HIGH
     let ok = lua_chimera_tick_rate_decision(
-        3000.0, false, true, false, false)
+        3000.0, LuaChimeraTickRateDecisionFlags {
+        sandbox: false,
+        game_time_initialized: true,
+        distributed_client: false,
+        host_cheats_refused: false,
+    })
     assert ok.allowed && ok.reason == LUA_CHIMERA_TICK_RATE_OK &&
         ok.new_speed == 100.0
     assert lua_chimera_tick_rate_read_value(true, 2.0) == 60.0
@@ -1885,9 +2041,18 @@ test "chimera execute script, files and sandbox restore" {
     assert lua_chimera_read_file_normalize(b"hello", mut tiny) == -1
     assert lua_chimera_file_arguments_valid(2, 2, 3)
     assert !lua_chimera_file_arguments_valid(1, 2, 3)
-    assert lua_chimera_write_file_append(3, true, true)
-    assert !lua_chimera_write_file_append(3, true, false)
-    assert !lua_chimera_write_file_append(2, true, true)
+    assert lua_chimera_write_file_append(3, LuaChimeraWriteFileAppendFlags {
+        is_boolean: true,
+        boolean_value: true,
+    })
+    assert !lua_chimera_write_file_append(3, LuaChimeraWriteFileAppendFlags {
+        is_boolean: true,
+        boolean_value: false,
+    })
+    assert !lua_chimera_write_file_append(2, LuaChimeraWriteFileAppendFlags {
+        is_boolean: true,
+        boolean_value: true,
+    })
     assert lua_chimera_file_data_full(
         LUA_CHIMERA_MAXIMUM_DATA_FOLDER - 5, 6)
     assert !lua_chimera_file_data_full(
@@ -2049,15 +2214,30 @@ test "chimera map protection and embedded script bounds" {
     ]
     let bsps: [u16; 1] = [1]
     assert !lua_chimera_map_is_protected(
-        true, true, 0x73636e72, allowed, bsps)
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x73636e72, allowed, bsps)
     assert !lua_chimera_map_is_protected(
-        false, false, 0, allowed, bsps)
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: false,
+            scenario_tag_valid: false,
+        }, 0, allowed, bsps)
     assert lua_chimera_map_is_protected(
-        true, false, 0x73636e72, allowed, bsps)
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: false,
+        }, 0x73636e72, allowed, bsps)
     assert lua_chimera_map_is_protected(
-        true, true, 0x77656170, allowed, bsps)
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x77656170, allowed, bsps)
     assert lua_chimera_map_is_protected(
-        true, true, 0x73636e72, allowed, [0])
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x73636e72, allowed, [0])
     let duplicate: [LuaChimeraTagInfo; 2] = [
         LuaChimeraTagInfo {
             group: 0x77656170, path: "weapons\\pistol", data: 0x300,
@@ -2067,14 +2247,20 @@ test "chimera map protection and embedded script bounds" {
         },
     ]
     assert lua_chimera_map_is_protected(
-        true, true, 0x73636e72, duplicate, [])
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x73636e72, duplicate, [])
     let bad_group: [LuaChimeraTagInfo; 1] = [
         LuaChimeraTagInfo {
             group: 0x6f626a65, path: "objects\\something", data: 0x400,
         },
     ]
     assert lua_chimera_map_is_protected(
-        true, true, 0x73636e72, bad_group, [])
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x73636e72, bad_group, [])
     let missing: [LuaChimeraTagInfo; 1] = [
         LuaChimeraTagInfo {
             group: 0x6f626a65, path: "objects\\placeholder",
@@ -2082,7 +2268,10 @@ test "chimera map protection and embedded script bounds" {
         },
     ]
     assert !lua_chimera_map_is_protected(
-        true, true, 0x73636e72, missing, [])
+        LuaChimeraMapIsProtectedFlags {
+            tag_index_available: true,
+            scenario_tag_valid: true,
+        }, 0x73636e72, missing, [])
     let span = lua_chimera_embedded_script_span(
         0x40440000 + 0x100, 0x200, 0x1000, 0x1000)
     assert span.valid && span.offset == 0x100 && span.size == 0x200

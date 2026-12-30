@@ -117,18 +117,30 @@ pub fn voice_speaker_slot(speakers: [VoiceSpeaker], machine: i32,
     if mut_free >= 0 { mut_free } else { mut_oldest }
 }
 
-pub fn voice_gate_open(mode: i32, is_test: bool, push_held: bool,
-                       input_level: f32, open_mic_level: f32,
-                       gate_until: u32, now: u32) -> bool {
-    if mode == VOICE_MODE_OPEN_MIC && !is_test {
-        return gate_until.to_i64() - now.to_i64() > 0
-    }
-    may_talk(mode, is_test, push_held)
+@derive(Copy)
+pub struct VoiceGateOpenFlags {
+    is_test: bool,
+    push_held: bool,
 }
 
-fn may_talk(mode: i32, is_test: bool, push_held: bool) -> bool {
-    mode == VOICE_MODE_OPEN_MIC || is_test ||
-        (mode == VOICE_MODE_PUSH_TO_TALK && push_held)
+pub fn voice_gate_open(mode: i32, flags: VoiceGateOpenFlags,
+                       input_level: f32, open_mic_level: f32,
+                       gate_until: u32, now: u32) -> bool {
+    if mode == VOICE_MODE_OPEN_MIC && !flags.is_test {
+        return gate_until.to_i64() - now.to_i64() > 0
+    }
+    may_talk(mode, MayTalkFlags { is_test: flags.is_test, push_held: flags.push_held })
+}
+
+@derive(Copy)
+struct MayTalkFlags {
+    is_test: bool,
+    push_held: bool,
+}
+
+fn may_talk(mode: i32, flags: MayTalkFlags) -> bool {
+    mode == VOICE_MODE_OPEN_MIC || flags.is_test ||
+        (mode == VOICE_MODE_PUSH_TO_TALK && flags.push_held)
 }
 
 pub fn voice_speaker_gain(volume: f32, channel: i32,
@@ -179,11 +191,20 @@ test "voice speaking and speaker table" {
         voice_speaker_empty(), voice_speaker_empty()]
     assert voice_speaker_slot(speakers, 7, false) == -1
     assert voice_speaker_slot(speakers, 7, true) == 0
-    assert voice_gate_open(VOICE_MODE_PUSH_TO_TALK, false, true, 0.0, 0.1,
+    assert voice_gate_open(VOICE_MODE_PUSH_TO_TALK, VoiceGateOpenFlags {
+        is_test: false,
+        push_held: true,
+    }, 0.0, 0.1,
         0, 0)
-    assert !voice_gate_open(VOICE_MODE_PUSH_TO_TALK, false, false, 0.0,
+    assert !voice_gate_open(VOICE_MODE_PUSH_TO_TALK, VoiceGateOpenFlags {
+        is_test: false,
+        push_held: false,
+    }, 0.0,
         0.1, 0, 0)
-    assert voice_gate_open(VOICE_MODE_OPEN_MIC, false, false, 0.0, 0.1,
+    assert voice_gate_open(VOICE_MODE_OPEN_MIC, VoiceGateOpenFlags {
+        is_test: false,
+        push_held: false,
+    }, 0.0, 0.1,
         100, 50)
     assert voice_proximity_range(1.0) == 4.0
     assert voice_speaker_gain(0.5, 1, [1.0, 0.5, 1.0, 0.0, 0.0]) == 0.25

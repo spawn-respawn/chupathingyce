@@ -602,15 +602,21 @@ pub fn vk_tab_move(row: i16, column: i16, direction: i16)
     VkNavigateResult { row: mut_row, column: mut_column }
 }
 
-pub fn vk_get_character(chars: VkKeyCharacters, shift_active: bool,
-                        caps_active: bool, symbols_active: bool) -> u16 {
-    let character: u16 = if shift_active {
-        if caps_active { chars.shift_caps }
-        else if symbols_active { chars.shift_symbols }
+@derive(Copy)
+pub struct VkGetCharacterFlags {
+    shift_active: bool,
+    caps_active: bool,
+    symbols_active: bool,
+}
+
+pub fn vk_get_character(chars: VkKeyCharacters, flags: VkGetCharacterFlags) -> u16 {
+    let character: u16 = if flags.shift_active {
+        if flags.caps_active { chars.shift_caps }
+        else if flags.symbols_active { chars.shift_symbols }
         else { chars.shift }
-    } else if caps_active {
-        if symbols_active { chars.caps_symbols } else { chars.caps }
-    } else if symbols_active {
+    } else if flags.caps_active {
+        if flags.symbols_active { chars.caps_symbols } else { chars.caps }
+    } else if flags.symbols_active {
         chars.symbols
     } else {
         chars.normal
@@ -683,13 +689,19 @@ pub fn vk_insert_character(mut text: [u16], buffer_size: i32,
     VkInsertResult { cursor: mut_cursor, inserted: true }
 }
 
+@derive(Copy)
+pub struct VkSelectSpecialToggleFlags {
+    shift_active: bool,
+    caps_active: bool,
+    symbols_active: bool,
+}
+
 // Selecting any key but shift clears shift; shift/caps/symbols toggle.
-pub fn vk_select_special_toggle(keycode: i16, shift_active: bool,
-                                caps_active: bool, symbols_active: bool)
+pub fn vk_select_special_toggle(keycode: i16, flags: VkSelectSpecialToggleFlags)
     -> (bool, bool, bool) {
-    let mut_shift = shift_active
-    let mut_caps = caps_active
-    let mut_symbols = symbols_active
+    let mut_shift = flags.shift_active
+    let mut_caps = flags.caps_active
+    let mut_symbols = flags.symbols_active
     if keycode == VK_SHIFT { mut_shift = !mut_shift }
     else if keycode == VK_CAPS { mut_caps = !mut_caps }
     else if keycode == VK_SYMBOLS { mut_symbols = !mut_symbols }
@@ -886,8 +898,11 @@ pub fn vk_state_key_characters(state: VkState, keycode: i16)
 
 pub fn vk_state_character(state: VkState, keycode: i16) -> u16 {
     let chars = vk_state_key_characters(state, keycode)
-    vk_get_character(chars, state.shift_active, state.caps_active,
-        state.symbols_active)
+    vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: state.shift_active,
+        caps_active: state.caps_active,
+        symbols_active: state.symbols_active,
+    })
 }
 
 pub fn vk_current_character(state: VkState) -> u16 {
@@ -2817,15 +2832,47 @@ test "virtual keyboard characters buffer and special keys" {
         normal: 97, shift: 65, caps: 65, symbols: 49, shift_caps: 65,
         shift_symbols: 33, caps_symbols: 49,
     }
-    assert vk_get_character(chars, false, false, false) == 97
-    assert vk_get_character(chars, true, false, false) == 65
-    assert vk_get_character(chars, false, true, false) == 65
-    assert vk_get_character(chars, false, false, true) == 49
-    assert vk_get_character(chars, true, true, false) == 65
-    assert vk_get_character(chars, true, false, true) == 33
-    assert vk_get_character(chars, false, true, true) == 49
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: false,
+        caps_active: false,
+        symbols_active: false,
+    }) == 97
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: true,
+        caps_active: false,
+        symbols_active: false,
+    }) == 65
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: false,
+        caps_active: true,
+        symbols_active: false,
+    }) == 65
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: false,
+        caps_active: false,
+        symbols_active: true,
+    }) == 49
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: true,
+        caps_active: true,
+        symbols_active: false,
+    }) == 65
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: true,
+        caps_active: false,
+        symbols_active: true,
+    }) == 33
+    assert vk_get_character(chars, VkGetCharacterFlags {
+        shift_active: false,
+        caps_active: true,
+        symbols_active: true,
+    }) == 49
     let zero = vk_key_characters_default()
-    assert vk_get_character(zero, false, false, false) == 0x7f
+    assert vk_get_character(zero, VkGetCharacterFlags {
+        shift_active: false,
+        caps_active: false,
+        symbols_active: false,
+    }) == 0x7f
     assert vk_free_space_in_text_buffer(64, 0) == 62
     assert vk_free_space_in_text_buffer(64, 30) == 2
     let text: [u16; 16] = [97, 98, 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -2843,11 +2890,23 @@ test "virtual keyboard characters buffer and special keys" {
     let full: [u16; 4] = [97, 98, 99, 0]
     let refused = vk_insert_character(mut full, 8, 3, 120, false)
     assert !refused.inserted && refused.cursor == 3
-    let shift_on = vk_select_special_toggle(VK_SHIFT, false, false, false)
+    let shift_on = vk_select_special_toggle(VK_SHIFT, VkSelectSpecialToggleFlags {
+        shift_active: false,
+        caps_active: false,
+        symbols_active: false,
+    })
     assert shift_on.0 && !shift_on.1
-    let after_a = vk_select_special_toggle(VK_A, true, false, true)
+    let after_a = vk_select_special_toggle(VK_A, VkSelectSpecialToggleFlags {
+        shift_active: true,
+        caps_active: false,
+        symbols_active: true,
+    })
     assert !after_a.0 && !after_a.1 && after_a.2
-    let caps = vk_select_special_toggle(VK_CAPS, false, false, false)
+    let caps = vk_select_special_toggle(VK_CAPS, VkSelectSpecialToggleFlags {
+        shift_active: false,
+        caps_active: false,
+        symbols_active: false,
+    })
     assert caps.1
 }
 

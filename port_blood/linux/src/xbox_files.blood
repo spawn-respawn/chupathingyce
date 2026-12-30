@@ -29,8 +29,14 @@ pub fn xbox_files_is_data_drive(drive: u8) -> bool {
 pub fn xbox_files_save_root_holds(kind: i32) -> bool {
     kind >= 1 && kind <= 4
 }
-pub fn xbox_files_game_folder(logs: bool, cache: bool) -> str {
-    if logs { LOGS_FOLDER } else if cache { CACHE_FOLDER } else { DATA_FOLDER }
+@derive(Copy)
+pub struct XboxFilesGameFolderFlags {
+    logs: bool,
+    cache: bool,
+}
+
+pub fn xbox_files_game_folder(flags: XboxFilesGameFolderFlags) -> str {
+    if flags.logs { LOGS_FOLDER } else if flags.cache { CACHE_FOLDER } else { DATA_FOLDER }
 }
 pub fn xbox_files_log_name(old: bool) -> str {
     if old { LOG_OLD_FILE } else { LOG_FILE }
@@ -47,9 +53,9 @@ test "xbox files drives folders and case folding" {
     assert xbox_files_drive_kind(68) == 0
     assert xbox_files_save_root_holds(xbox_files_drive_kind(122))
     assert !xbox_files_save_root_holds(xbox_files_drive_kind(100))
-    assert xbox_files_game_folder(true, false) == LOGS_FOLDER
-    assert xbox_files_game_folder(false, true) == CACHE_FOLDER
-    assert xbox_files_game_folder(false, false) == DATA_FOLDER
+    assert xbox_files_game_folder(XboxFilesGameFolderFlags { logs: true, cache: false }) == LOGS_FOLDER
+    assert xbox_files_game_folder(XboxFilesGameFolderFlags { logs: false, cache: true }) == CACHE_FOLDER
+    assert xbox_files_game_folder(XboxFilesGameFolderFlags { logs: false, cache: false }) == DATA_FOLDER
     assert xbox_files_log_name(false) == LOG_FILE
     assert xbox_files_log_name(true) == LOG_OLD_FILE
     assert xbox_files_path_length_valid(MAXIMUM_PATH - 1)

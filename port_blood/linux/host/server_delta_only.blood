@@ -26,8 +26,14 @@ pub fn delta_only_rules_reset() -> DeltaOnlyRule {
     DeltaOnlyRule { told: [false; 16], told_at: [0; 16], told_count: [0; 16] }
 }
 
-pub fn server_delta_only_set(previous_on: bool, on: bool) -> (bool, bool) {
-    if on == previous_on { (on, false) } else { (on, true) }
+@derive(Copy)
+pub struct ServerDeltaOnlySetFlags {
+    previous_on: bool,
+    on: bool,
+}
+
+pub fn server_delta_only_set(flags: ServerDeltaOnlySetFlags) -> (bool, bool) {
+    if flags.on == flags.previous_on { (flags.on, false) } else { (flags.on, true) }
 }
 
 pub fn delta_only_classify(present: bool, session: i32) -> i32 {
@@ -57,9 +63,15 @@ pub fn delta_only_step(mut rules: DeltaOnlyRule, machine: i32,
     DELTA_ACTION_NONE
 }
 
-pub fn delta_only_tell_delivery(spawned: bool, game_in_progress: bool,
-                                lobby_chat_ok: bool) -> bool {
-    spawned || (!game_in_progress && lobby_chat_ok)
+@derive(Copy)
+pub struct DeltaOnlyTellDeliveryFlags {
+    spawned: bool,
+    game_in_progress: bool,
+    lobby_chat_ok: bool,
+}
+
+pub fn delta_only_tell_delivery(flags: DeltaOnlyTellDeliveryFlags) -> bool {
+    flags.spawned || (!flags.game_in_progress && flags.lobby_chat_ok)
 }
 
 test "server delta only classification and tell then drop" {
@@ -75,11 +87,27 @@ test "server delta only classification and tell then drop" {
 }
 
 test "server delta only set transition and delivery rules" {
-    let first = server_delta_only_set(false, true)
+    let first = server_delta_only_set(ServerDeltaOnlySetFlags { previous_on: false, on: true })
     assert first.0 && first.1
-    assert !server_delta_only_set(true, true).1
-    assert delta_only_tell_delivery(true, true, false)
-    assert delta_only_tell_delivery(false, false, true)
-    assert !delta_only_tell_delivery(false, true, true)
-    assert !delta_only_tell_delivery(false, false, false)
+    assert !server_delta_only_set(ServerDeltaOnlySetFlags { previous_on: true, on: true }).1
+    assert delta_only_tell_delivery(DeltaOnlyTellDeliveryFlags {
+        spawned: true,
+        game_in_progress: true,
+        lobby_chat_ok: false,
+    })
+    assert delta_only_tell_delivery(DeltaOnlyTellDeliveryFlags {
+        spawned: false,
+        game_in_progress: false,
+        lobby_chat_ok: true,
+    })
+    assert !delta_only_tell_delivery(DeltaOnlyTellDeliveryFlags {
+        spawned: false,
+        game_in_progress: true,
+        lobby_chat_ok: true,
+    })
+    assert !delta_only_tell_delivery(DeltaOnlyTellDeliveryFlags {
+        spawned: false,
+        game_in_progress: false,
+        lobby_chat_ok: false,
+    })
 }

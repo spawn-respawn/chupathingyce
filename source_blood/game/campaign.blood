@@ -1101,19 +1101,24 @@ pub fn campaign_script_by_name_hash(state: CampaignState,
     -1
 }
 
+@derive(Copy)
+struct CampaignTickInternalFlags {
+    facing_known: bool,
+    fired: bool,
+}
+
 fn campaign_tick_internal(mut state: CampaignState,
                           mut objects: chupa.halo.ObjectMap,
                           mut gear: ScenarioGear,
                           player: chupa.simulation.SimPoint,
-                          player_facing: f64, facing_known: bool,
-                          fired: bool, world: CollisionWorld) -> (u32, bool) {
+                          player_facing: f64, flags: CampaignTickInternalFlags, world: CollisionWorld) -> (u32, bool) {
     state.ticks += 1
     ensure_runtime(mut state)
     sync_encounter_activation(mut state)
     devices_runtime_tick(mut state.devices, objects, player)
     if state.hs.loaded {
         let _ = hs_campaign_tick(mut state, mut objects, mut gear, player,
-            player_facing, facing_known, world)
+            player_facing, flags.facing_known, world)
     } else {
         // Startup scripts run once; dormant scripts wait for script transitions;
         // continuous scripts run each tick. A startup script places encounter 0.
@@ -1194,9 +1199,9 @@ fn campaign_tick_internal(mut state: CampaignState,
         ei += 1
     }
 
-    if fired {
+    if flags.fired {
         player_fire(mut state, mut objects, player, player_facing,
-            facing_known, world)
+            flags.facing_known, world)
     }
 
     // Per-actor awareness, movement, firing and object datum updates.
@@ -1565,7 +1570,7 @@ pub fn campaign_tick(mut state: CampaignState,
                     player: chupa.simulation.SimPoint,
                     fired: bool) -> (u32, bool) {
     campaign_tick_internal(mut state, mut objects, mut gear, player,
-        0.0, false, fired, collision_world_empty())
+        0.0, CampaignTickInternalFlags { facing_known: false, fired: fired }, collision_world_empty())
 }
 
 // World aware tick: uses the player's aim and BSP collision for line of sight
@@ -1576,7 +1581,10 @@ pub fn campaign_tick_world(mut state: CampaignState,
                            player: chupa.simulation.SimPlayer,
                            fired: bool, world: CollisionWorld) -> (u32, bool) {
     campaign_tick_internal(mut state, mut objects, mut gear,
-        player.walker.center, player.facing, true, fired, world)
+        player.walker.center, player.facing, CampaignTickInternalFlags {
+            facing_known: true,
+            fired: fired,
+        }, world)
 }
 
 pub fn campaign_attach_scenario_objects(mut state: CampaignState,

@@ -32,12 +32,17 @@ pub fn touch_menu_ready(dp: f32, width: i32, height: i32) -> bool {
     dp > 0.0 && width > 0 && height > 0
 }
 
-pub fn touch_skip_press_on_click(menu_active: bool, clicks: u32,
-                                 cinematic_skippable: bool,
+@derive(Copy)
+pub struct TouchSkipPressOnClickFlags {
+    menu_active: bool,
+    cinematic_skippable: bool,
+}
+
+pub fn touch_skip_press_on_click(flags: TouchSkipPressOnClickFlags, clicks: u32,
                                  skip_polls: i32) -> (i32, bool) {
     let mut_polls = skip_polls
     let mut_logged = false
-    if !menu_active && clicks != 0 && cinematic_skippable {
+    if !flags.menu_active && clicks != 0 && flags.cinematic_skippable {
         mut_polls = TOUCH_PRESS_POLLS
         mut_logged = true
     }
@@ -60,12 +65,24 @@ test "touch input dp and touch-menu settings scale" {
 }
 
 test "touch input cinematic skip press is held for two polls" {
-    let first = touch_skip_press_on_click(false, 1, true, 0)
+    let first = touch_skip_press_on_click(TouchSkipPressOnClickFlags {
+        menu_active: false,
+        cinematic_skippable: true,
+    }, 1, 0)
     assert first.0 == 1 && first.1
-    let second = touch_skip_press_on_click(false, 0, false, first.0)
+    let second = touch_skip_press_on_click(TouchSkipPressOnClickFlags {
+        menu_active: false,
+        cinematic_skippable: false,
+    }, 0, first.0)
     assert second.0 == 0 && second.1
-    let none = touch_skip_press_on_click(true, 1, true, 0)
+    let none = touch_skip_press_on_click(TouchSkipPressOnClickFlags {
+        menu_active: true,
+        cinematic_skippable: true,
+    }, 1, 0)
     assert none.0 == 0 && !none.1
-    let blocked = touch_skip_press_on_click(false, 1, false, 0)
+    let blocked = touch_skip_press_on_click(TouchSkipPressOnClickFlags {
+        menu_active: false,
+        cinematic_skippable: false,
+    }, 1, 0)
     assert blocked.0 == 0 && !blocked.1
 }

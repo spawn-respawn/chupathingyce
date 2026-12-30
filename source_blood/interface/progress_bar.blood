@@ -726,14 +726,19 @@ pub fn progress_bar_generate_gravy_rect(layer: ProgressBarLayer,
     ProgressBarRect { x0: p0.0, y0: p0.1, x1: p1.0, y1: p1.1 }
 }
 
+@derive(Copy)
+pub struct ProgressBarDisplayPlanFlags {
+    active: bool,
+    rendering_enabled: bool,
+    has_texture: bool,
+}
+
 // progress_bar_display: the first displayed progress becomes the baseline;
 // the rendered value is rescaled over the remaining span.
-pub fn progress_bar_display_plan(active: bool, progress: f32,
-                                 rendering_enabled: bool,
-                                 has_texture: bool,
+pub fn progress_bar_display_plan(flags: ProgressBarDisplayPlanFlags, progress: f32,
                                  stored_initial: f32)
     -> ProgressBarDisplayPlan {
-    if !active || progress <= 0.0 {
+    if !flags.active || progress <= 0.0 {
         return ProgressBarDisplayPlan {
             make_ready: false, render: false, normalized: 0.0,
             initial_progress: stored_initial,
@@ -741,11 +746,11 @@ pub fn progress_bar_display_plan(active: bool, progress: f32,
     }
     let mut_initial = stored_initial
     let mut_make_ready = false
-    if !has_texture && rendering_enabled {
+    if !flags.has_texture && flags.rendering_enabled {
         mut_make_ready = true
         mut_initial = progress
     }
-    if !rendering_enabled {
+    if !flags.rendering_enabled {
         return ProgressBarDisplayPlan {
             make_ready: mut_make_ready, render: false,
             normalized: 0.0, initial_progress: mut_initial,
@@ -1169,15 +1174,20 @@ pub fn progress_bar_tga_picture_acceptable(image: ProgressBarTgaImage)
         image.height.to_i32() == PROGRESS_BAR_LOADING_PICTURE_HEIGHT
 }
 
+@derive(Copy)
+pub struct ProgressBarLoadLoadingTextureFlags {
+    create_ok: bool,
+    file_present: bool,
+}
+
 // progress_bar_load_loading_texture bookkeeping: creation, lock pitch,
 // optional picture decode, black-row policy when no valid picture is read,
 // and final unlock state.
-pub fn progress_bar_load_loading_texture(create_ok: bool, lock_pitch: u32,
-                                         file_present: bool,
+pub fn progress_bar_load_loading_texture(flags: ProgressBarLoadLoadingTextureFlags, lock_pitch: u32,
                                          file_bytes: [u8],
                                          mut pixels: [u32])
     -> ProgressBarLoadTextureResult {
-    if !create_ok {
+    if !flags.create_ok {
         return ProgressBarLoadTextureResult {
             texture: progress_bar_texture_state_empty(),
             created: false,
@@ -1204,7 +1214,7 @@ pub fn progress_bar_load_loading_texture(create_ok: bool, lock_pitch: u32,
     }
     let mut_picture_read = false
     let mut_bytes_decoded: u64 = 0
-    if file_present {
+    if flags.file_present {
         let header = progress_bar_tga_load_header(file_bytes)
         if header.parsed &&
             progress_bar_tga_picture_acceptable(header.image) {
@@ -1526,8 +1536,10 @@ pub fn progress_bar_make_stuff_ready(
         request: loading_request,
     })
     let loading_result = progress_bar_load_loading_texture(
-        input.texture0_create_ok, input.texture0_lock_pitch,
-        input.loading_file_present, loading_file_bytes,
+        ProgressBarLoadLoadingTextureFlags {
+            create_ok: input.texture0_create_ok,
+            file_present: input.loading_file_present,
+        }, input.texture0_lock_pitch, loading_file_bytes,
         mut loading_pixels)
     if loading_result.created {
         mut_commands.push(ProgressBarHostCommand.LockTexture {
@@ -2190,14 +2202,30 @@ pub fn progress_bar_display(
 }
 
 test "progress bar display plan and frame timing" {
-    let first = progress_bar_display_plan(true, 0.25, true, false, 0.0)
+    let first = progress_bar_display_plan(ProgressBarDisplayPlanFlags {
+        active: true,
+        rendering_enabled: true,
+        has_texture: false,
+    }, 0.25, 0.0)
     assert first.make_ready && first.initial_progress == 0.25
     assert first.render && first.normalized == 0.0
-    let later = progress_bar_display_plan(true, 0.625, true, true, 0.25)
+    let later = progress_bar_display_plan(ProgressBarDisplayPlanFlags {
+        active: true,
+        rendering_enabled: true,
+        has_texture: true,
+    }, 0.625, 0.25)
     assert !later.make_ready && std.f32.abs(later.normalized - 0.5) < 0.001
-    let inactive = progress_bar_display_plan(false, 0.5, true, false, 0.0)
+    let inactive = progress_bar_display_plan(ProgressBarDisplayPlanFlags {
+        active: false,
+        rendering_enabled: true,
+        has_texture: false,
+    }, 0.5, 0.0)
     assert !inactive.make_ready && !inactive.render
-    let disabled = progress_bar_display_plan(true, 0.5, false, false, 0.0)
+    let disabled = progress_bar_display_plan(ProgressBarDisplayPlanFlags {
+        active: true,
+        rendering_enabled: false,
+        has_texture: false,
+    }, 0.5, 0.0)
     assert !disabled.render
     let restart = progress_bar_eachframe_plan(5000, 1000, true)
     assert restart.restart_now && restart.start_time == 5000 &&
@@ -2458,8 +2486,10 @@ test "progress bar mask texture generation and loading texture fallback" {
     let tiny: [u32; 10] = [0; 10]
     assert progress_bar_mask_texture_fill(mut tiny) == 10
     let small_pixels: [u32; 4] = [0xffffffff; 4]
-    let no_picture = progress_bar_load_loading_texture(true, 1280,
-        false, [0u8; 1], mut small_pixels)
+    let no_picture = progress_bar_load_loading_texture(ProgressBarLoadLoadingTextureFlags {
+        create_ok: true,
+        file_present: false,
+    }, 1280, [0u8; 1], mut small_pixels)
     assert no_picture.created && !no_picture.picture_read
     assert no_picture.error_kind == PROGRESS_BAR_ERROR_LOADING_PICTURE
     assert no_picture.cleared_rows == 240 &&
@@ -2470,8 +2500,10 @@ test "progress bar mask texture generation and loading texture fallback" {
         no_picture.texture.contents_ready
     assert no_picture.texture.pitch == 1280
     assert small_pixels[0] == 0 && small_pixels[3] == 0
-    let failed = progress_bar_load_loading_texture(false, 1280,
-        false, [0u8; 1], mut small_pixels)
+    let failed = progress_bar_load_loading_texture(ProgressBarLoadLoadingTextureFlags {
+        create_ok: false,
+        file_present: false,
+    }, 1280, [0u8; 1], mut small_pixels)
     assert !failed.created && failed.error_kind ==
         PROGRESS_BAR_ERROR_NONE
     assert !failed.texture.allocated

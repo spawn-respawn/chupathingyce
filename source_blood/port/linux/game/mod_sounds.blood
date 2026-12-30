@@ -1398,14 +1398,20 @@ pub fn mod_sounds_override_matches_sound(override_state: ModSoundsOverride,
     override_state.sound_present && override_state.sound_index == sound_index
 }
 
+@derive(Copy)
+pub struct ModSoundsSoundInUseFlags {
+    all: bool,
+    override_matches: bool,
+}
+
 // sounds_let_go: a sound is in use when `all` is false and either an
 // override still points at it or a sound cache block holds one of its
 // permutations (unknown0 / cache_block_index != NONE).
-pub fn mod_sounds_sound_in_use(all: bool, override_matches: bool,
+pub fn mod_sounds_sound_in_use(flags: ModSoundsSoundInUseFlags,
                                permutations: [ModSoundsPermutation],
                                first: u32, count: u32) -> bool {
-    if all { return false }
-    if override_matches { return true }
+    if flags.all { return false }
+    if flags.override_matches { return true }
     let index: u32 = 0
     while index < count {
         let slot = (first + index).to_u64()
@@ -1418,10 +1424,26 @@ pub fn mod_sounds_sound_in_use(all: bool, override_matches: bool,
     false
 }
 
-pub fn mod_sounds_sound_release_allowed(all: bool, override_matches: bool,
+@derive(Copy)
+pub struct ModSoundsSoundReleaseAllowedFlags {
+    all: bool,
+    override_matches: bool,
+}
+
+pub fn mod_sounds_sound_release_allowed(flags: ModSoundsSoundReleaseAllowedFlags,
                                         permutations: [ModSoundsPermutation],
                                         first: u32, count: u32) -> bool {
-    !mod_sounds_sound_in_use(all, override_matches, permutations, first, count)
+    !mod_sounds_sound_in_use(ModSoundsSoundInUseFlags {
+        all: flags.all,
+        override_matches: flags.override_matches,
+    }, permutations, first, count)
+}
+
+@derive(Copy)
+pub struct ModSoundsUpdateFlags {
+    remove_all: bool,
+    at_load: bool,
+    say: bool,
 }
 
 // mod_sounds_update's per-tag state machine: apply each tag's host-supplied
@@ -1431,11 +1453,12 @@ pub fn mod_sounds_sound_release_allowed(all: bool, override_matches: bool,
 // absolute sound tag index.
 pub fn mod_sounds_update(
     mut state: ModSoundsState, mut mods: ModsState,
-    maximum_kept_bytes: u32, remove_all: bool, at_load: bool, say: bool,
+    maximum_kept_bytes: u32, flags: ModSoundsUpdateFlags,
     entries: [ModSoundsUpdateEntry],
     mut definitions: [ModSoundsDefinition],
     mut overrides: [ModSoundsOverride],
     mut decisions: [ModSoundsUpdateDecision]) -> ModSoundsUpdateOutcome {
+    let at_load = flags.at_load
     let outcome = ModSoundsUpdateOutcome {
         played_count: 0,
         loaded_count: 0,
@@ -1460,7 +1483,7 @@ pub fn mod_sounds_update(
             absolute.to_u64() < overrides.len() {
             let slot = absolute.to_u64()
             let existing = overrides[slot]
-            let file_found = if remove_all { false } else { entry.file_found }
+            let file_found = if flags.remove_all { false } else { entry.file_found }
             if file_found {
                 if !entry.file_read_ok {
                     outcome.refused_count += 1
@@ -1547,7 +1570,7 @@ pub fn mod_sounds_update(
     outcome.played_count = played
     outcome.log_message = !at_load || outcome.loaded_count != 0 ||
         outcome.refused_count != 0
-    outcome.console_message = !at_load && say
+    outcome.console_message = !at_load && flags.say
     outcome
 }
 
@@ -1583,7 +1606,10 @@ pub fn mod_sounds_sounds_let_go(
             sound.permutation_count > 0 {
             sound.permutation_count.to_u32()
         } else { 0 }
-        let in_use = mod_sounds_sound_in_use(all, override_matches,
+        let in_use = mod_sounds_sound_in_use(ModSoundsSoundInUseFlags {
+            all: all,
+            override_matches: override_matches,
+        },
             permutations, first, count)
         if in_use {
             kept_sounds += 1
@@ -2107,8 +2133,11 @@ test "mod sounds override table, memory, update, replace and unload" {
     let entries: [ModSoundsUpdateEntry; 1] = [entry]
     let decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let first = mod_sounds_update(mut state, mut mods, 1000, false, true,
-        false, entries, mut definitions, mut overrides, mut decisions)
+    let first = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: true,
+        say: false,
+    }, entries, mut definitions, mut overrides, mut decisions)
     assert first.loaded_count == 1 && first.played_count == 1 &&
         first.removed_count == 0 && first.refused_count == 0
     assert first.changed_count == 1 && !first.stopped &&
@@ -2126,8 +2155,11 @@ test "mod sounds override table, memory, update, replace and unload" {
     let same_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let same_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let same = mod_sounds_update(mut state, mut mods, 1000, false, false,
-        true, same_entries, mut definitions, mut overrides,
+    let same = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: true,
+    }, same_entries, mut definitions, mut overrides,
         mut same_decisions)
     assert same.loaded_count == 0 && same.refused_count == 0 &&
         !same.stopped && same.played_count == 1
@@ -2142,8 +2174,11 @@ test "mod sounds override table, memory, update, replace and unload" {
     let remove_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let remove_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let removed = mod_sounds_update(mut state, mut mods, 1000, true, false,
-        true, remove_entries, mut definitions, mut overrides,
+    let removed = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: true,
+        at_load: false,
+        say: true,
+    }, remove_entries, mut definitions, mut overrides,
         mut remove_decisions)
     assert removed.removed_count == 1 && removed.loaded_count == 0 &&
         removed.stopped && removed.played_count == 0 && removed.changed_count == 1
@@ -2181,8 +2216,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let entries: [ModSoundsUpdateEntry; 1] = [entry]
     let decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let read_failure = mod_sounds_update(mut state, mut mods, 1000, false,
-        false, false, entries, mut definitions, mut overrides,
+    let read_failure = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, entries, mut definitions, mut overrides,
         mut decisions)
     assert read_failure.refused_count == 1 && read_failure.loaded_count == 0
     assert decisions[0].action == MOD_SOUNDS_UPDATE_REFUSED_READ &&
@@ -2194,8 +2232,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let big_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let big_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let memory_full = mod_sounds_update(mut state, mut mods, 1000, false,
-        false, false, big_entries, mut definitions, mut overrides,
+    let memory_full = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, big_entries, mut definitions, mut overrides,
         mut big_decisions)
     assert memory_full.refused_count == 1 &&
         big_decisions[0].action == MOD_SOUNDS_UPDATE_REFUSED_MEMORY &&
@@ -2208,8 +2249,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let parse_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let parse_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let parse_failure = mod_sounds_update(mut state, mut mods, 1000, false,
-        false, false, parse_entries, mut definitions, mut overrides,
+    let parse_failure = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, parse_entries, mut definitions, mut overrides,
         mut parse_decisions)
     assert parse_failure.refused_count == 1 &&
         parse_decisions[0].action == MOD_SOUNDS_UPDATE_REFUSED_PARSE &&
@@ -2221,8 +2265,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let kept_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let kept_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let kept = mod_sounds_update(mut state, mut mods, 1000, false, false,
-        false, kept_entries, mut definitions, mut overrides,
+    let kept = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, kept_entries, mut definitions, mut overrides,
         mut kept_decisions)
     assert kept.refused_count == 1 &&
         kept_decisions[0].action == MOD_SOUNDS_UPDATE_REFUSED_MEMORY
@@ -2232,8 +2279,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let ok_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let ok_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let loaded = mod_sounds_update(mut state, mut mods, 1000, false, false,
-        false, ok_entries, mut definitions, mut overrides, mut ok_decisions)
+    let loaded = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, ok_entries, mut definitions, mut overrides, mut ok_decisions)
     assert loaded.loaded_count == 1 && loaded.stopped &&
         ok_decisions[0].action == MOD_SOUNDS_UPDATE_LOADED
     assert mods.kept_bytes == 250
@@ -2250,8 +2300,11 @@ test "mod sounds update refusals, replacement and memory budget" {
     let replace_entries: [ModSoundsUpdateEntry; 1] = [entry]
     let replace_decisions: [ModSoundsUpdateDecision; 1] =
         [mod_sounds_update_decision_empty(); 1]
-    let replaced = mod_sounds_update(mut state, mut mods, 1000, false, false,
-        false, replace_entries, mut definitions, mut overrides,
+    let replaced = mod_sounds_update(mut state, mut mods, 1000, ModSoundsUpdateFlags {
+        remove_all: false,
+        at_load: false,
+        say: false,
+    }, replace_entries, mut definitions, mut overrides,
         mut replace_decisions)
     assert replaced.loaded_count == 1 && replaced.removed_count == 0 &&
         replaced.stopped && overrides[1].sound_index == 7
@@ -2263,12 +2316,27 @@ test "mod sounds update refusals, replacement and memory budget" {
     let perms: [ModSoundsPermutation; 2] =
         [mod_sounds_permutation_empty(); 2]
     perms[0].cache_block_index = 12
-    assert mod_sounds_sound_in_use(false, false, perms, 0, 1)
-    assert !mod_sounds_sound_release_allowed(false, false, perms, 0, 1)
-    assert mod_sounds_sound_release_allowed(true, false, perms, 0, 1)
-    assert mod_sounds_sound_in_use(false, true, perms, 1, 1)
+    assert mod_sounds_sound_in_use(ModSoundsSoundInUseFlags {
+        all: false,
+        override_matches: false,
+    }, perms, 0, 1)
+    assert !mod_sounds_sound_release_allowed(ModSoundsSoundReleaseAllowedFlags {
+        all: false,
+        override_matches: false,
+    }, perms, 0, 1)
+    assert mod_sounds_sound_release_allowed(ModSoundsSoundReleaseAllowedFlags {
+        all: true,
+        override_matches: false,
+    }, perms, 0, 1)
+    assert mod_sounds_sound_in_use(ModSoundsSoundInUseFlags {
+        all: false,
+        override_matches: true,
+    }, perms, 1, 1)
     perms[0].cache_block_index = MOD_SOUNDS_NONE
-    assert mod_sounds_sound_release_allowed(false, false, perms, 0, 2)
+    assert mod_sounds_sound_release_allowed(ModSoundsSoundReleaseAllowedFlags {
+        all: false,
+        override_matches: false,
+    }, perms, 0, 2)
 }
 
 test "mod sounds let go, unload and sound read dispatch" {

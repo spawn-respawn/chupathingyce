@@ -168,18 +168,23 @@ pub fn saved_game_file_is_valid(profile_index: i32) -> bool {
     (profile_index.to_u32() & SAVED_GAME_FILE_INDEX_VALID_FLAG) != 0
 }
 
+@derive(Copy)
+pub struct SavedGameFileBuildIndexFlags {
+    read_only: bool,
+    valid: bool,
+}
+
 pub fn saved_game_file_build_index(file_type: u32, memory_unit_index: u32,
-                                   n: u32, read_only: bool,
-                                   valid: bool) -> i32 {
+                                   n: u32, flags: SavedGameFileBuildIndexFlags) -> i32 {
     let bits = (((n & SAVED_GAME_FILE_INDEX_FILE_INDEX_MASK) << 8) |
         (memory_unit_index & SAVED_GAME_FILE_INDEX_MEMORY_UNIT_MASK)) << 8 |
         (file_type & SAVED_GAME_FILE_INDEX_TYPE_MASK)
-    let bits = if read_only {
+    let bits = if flags.read_only {
         bits | SAVED_GAME_FILE_INDEX_READ_ONLY_FLAG
     } else {
         bits
     }
-    let bits = if valid {
+    let bits = if flags.valid {
         bits | SAVED_GAME_FILE_INDEX_VALID_FLAG
     } else {
         bits
@@ -390,7 +395,10 @@ pub fn saved_game_file_enumerate(entries: [SavedGameFileEntry],
         if entry.file_type.to_i32() == file_type.to_i32() &&
             (include_default_profiles || entry.read_only == 0) {
             out[count.to_u64()] = saved_game_file_build_index(file_type, 0,
-                i.to_u32(), entry.read_only != 0, entry.valid != 0)
+                i.to_u32(), SavedGameFileBuildIndexFlags {
+                read_only: entry.read_only != 0,
+                valid: entry.valid != 0,
+            })
             count += 1
         }
         i += 1
@@ -409,7 +417,10 @@ pub fn saved_game_file_find_for_directory_path(entries: [SavedGameFileEntry],
         if entry.file_type.to_i32() == file_type.to_i32() &&
             saved_game_file_path_prefix_matches(directory_path, entry.path) {
             return saved_game_file_build_index(file_type, 0, i.to_u32(),
-                entry.read_only != 0, entry.valid != 0)
+                SavedGameFileBuildIndexFlags {
+                    read_only: entry.read_only != 0,
+                    valid: entry.valid != 0,
+                })
         }
         i += 1
     }
@@ -445,17 +456,27 @@ pub fn saved_game_file_last_used_index(path: str) -> i32 {
     else { -1 }
 }
 
+@derive(Copy)
+pub struct SavedGameFileNameUniquePolicyFlags {
+    name_nonempty: bool,
+    probe_succeeded: bool,
+}
+
 // saved_game_file_name_unique policy: a non-empty name is checked and the
 // create-save-game probe decides uniqueness.
-pub fn saved_game_file_name_unique_policy(name_nonempty: bool,
-                                          probe_succeeded: bool) -> bool {
-    name_nonempty && probe_succeeded
+pub fn saved_game_file_name_unique_policy(flags: SavedGameFileNameUniquePolicyFlags) -> bool {
+    flags.name_nonempty && flags.probe_succeeded
+}
+
+@derive(Copy)
+pub struct SavedGameFileIncludeDefaultsFlags {
+    profile_index_built_in: bool,
+    include_defaults: bool,
 }
 
 // enumerate_default_profiles sets whether defaults are included.
-pub fn saved_game_file_include_defaults(profile_index_built_in: bool,
-                                        include_defaults: bool) -> bool {
-    !profile_index_built_in || include_defaults
+pub fn saved_game_file_include_defaults(flags: SavedGameFileIncludeDefaultsFlags) -> bool {
+    !flags.profile_index_built_in || flags.include_defaults
 }
 
 // saved_game_file_retrieve/remember last-used directory stores updates only
@@ -467,29 +488,44 @@ pub fn saved_game_file_last_used_store_valid(path_nonempty: bool) -> bool {
 test "saved game index packing removal and checksum sizes" {
     assert std.mem.size_of<SavedGameFileEntry>() == 518
     assert saved_game_file_build_index(SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0,
-        5, false, true) == 0x80050001u32.to_i32()
+        5, SavedGameFileBuildIndexFlags { read_only: false, valid: true }) == 0x80050001u32.to_i32()
     let packed = saved_game_file_build_index(
-        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, 2, 0xabc, true, true)
+        SAVED_GAME_FILE_TYPE_PLAYER_PROFILE, 2, 0xabc, SavedGameFileBuildIndexFlags {
+            read_only: true,
+            valid: true,
+        })
     assert saved_game_file_type(packed) == 0
     assert saved_game_file_memory_unit(packed) == 2
     assert saved_game_file_file_index(packed) == 0xabc
     assert saved_game_file_is_read_only(packed)
     assert saved_game_file_is_valid(packed)
     let base = saved_game_file_build_index(
-        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 10, false, true)
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 10, SavedGameFileBuildIndexFlags {
+            read_only: false,
+            valid: true,
+        })
     let removed = saved_game_file_build_index(
-        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 4, false, true)
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 4, SavedGameFileBuildIndexFlags {
+            read_only: false,
+            valid: true,
+        })
     let moved = saved_game_file_index_after_removal(base, removed)
     assert moved != SAVED_GAME_FILE_INDEX_NONE
     assert saved_game_file_file_index(moved) == 9
     assert saved_game_file_index_after_removal(base,
         saved_game_file_build_index(SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 10,
-            false, true)) == SAVED_GAME_FILE_INDEX_NONE
+            SavedGameFileBuildIndexFlags { read_only: false, valid: true })) == SAVED_GAME_FILE_INDEX_NONE
     let earlier = saved_game_file_build_index(
-        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 2, false, true)
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 0, 2, SavedGameFileBuildIndexFlags {
+            read_only: false,
+            valid: true,
+        })
     assert saved_game_file_index_after_removal(earlier, removed) == earlier
     let other_unit = saved_game_file_build_index(
-        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 1, 8, false, true)
+        SAVED_GAME_FILE_TYPE_GAME_VARIANT, 1, 8, SavedGameFileBuildIndexFlags {
+            read_only: false,
+            valid: true,
+        })
     assert saved_game_file_index_after_removal(other_unit, removed) ==
         other_unit
     assert saved_game_file_type_checksum_size(
@@ -642,13 +678,34 @@ test "saved game names enclosing directory backup and lookup filters" {
     assert saved_game_file_last_used_index("z:\\lastmpvr.txt") == 1
     assert saved_game_file_last_used_index("z:\\lastmpmp.txt") == 2
     assert saved_game_file_last_used_index("z:\\other.txt") == -1
-    assert saved_game_file_name_unique_policy(true, true)
-    assert !saved_game_file_name_unique_policy(false, true)
-    assert !saved_game_file_name_unique_policy(true, false)
-    assert saved_game_file_include_defaults(false, false)
-    assert saved_game_file_include_defaults(false, true)
-    assert saved_game_file_include_defaults(true, true)
-    assert !saved_game_file_include_defaults(true, false)
+    assert saved_game_file_name_unique_policy(SavedGameFileNameUniquePolicyFlags {
+        name_nonempty: true,
+        probe_succeeded: true,
+    })
+    assert !saved_game_file_name_unique_policy(SavedGameFileNameUniquePolicyFlags {
+        name_nonempty: false,
+        probe_succeeded: true,
+    })
+    assert !saved_game_file_name_unique_policy(SavedGameFileNameUniquePolicyFlags {
+        name_nonempty: true,
+        probe_succeeded: false,
+    })
+    assert saved_game_file_include_defaults(SavedGameFileIncludeDefaultsFlags {
+        profile_index_built_in: false,
+        include_defaults: false,
+    })
+    assert saved_game_file_include_defaults(SavedGameFileIncludeDefaultsFlags {
+        profile_index_built_in: false,
+        include_defaults: true,
+    })
+    assert saved_game_file_include_defaults(SavedGameFileIncludeDefaultsFlags {
+        profile_index_built_in: true,
+        include_defaults: true,
+    })
+    assert !saved_game_file_include_defaults(SavedGameFileIncludeDefaultsFlags {
+        profile_index_built_in: true,
+        include_defaults: false,
+    })
     assert saved_game_file_last_used_store_valid(true)
     assert !saved_game_file_last_used_store_valid(false)
 }

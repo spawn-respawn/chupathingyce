@@ -166,21 +166,31 @@ pub fn game_state_xbox_allocate_buffer_valid(already_allocated: bool,
         address, cpu_size, gpu_size)
 }
 
+@derive(Copy)
+pub struct GameStateXboxOpenFileValidFlags {
+    buffer_allocated: bool,
+    file_open: bool,
+}
+
 // game_state_open_persistent_storage gates.
-pub fn game_state_xbox_open_file_valid(buffer_allocated: bool,
-                                       file_open: bool) -> bool {
-    buffer_allocated && !file_open
+pub fn game_state_xbox_open_file_valid(flags: GameStateXboxOpenFileValidFlags) -> bool {
+    flags.buffer_allocated && !flags.file_open
+}
+
+@derive(Copy)
+pub struct GameStateXboxHeaderTestAcceptFlags {
+    header_read: bool,
+    checksum_nonzero: bool,
+    xbox_console: bool,
+    header_valid: bool,
 }
 
 // game_state_test_persistent_storage header acceptance.
-pub fn game_state_xbox_header_test_accept(header_read: bool,
-                                          checksum_nonzero: bool,
-                                          xbox_console: bool,
-                                          header_valid: bool) -> bool {
-    let mut_present = header_read
-    if xbox_console && !mut_present { return false }
-    if !xbox_console && !mut_present { return false }
-    checksum_nonzero && header_valid
+pub fn game_state_xbox_header_test_accept(flags: GameStateXboxHeaderTestAcceptFlags) -> bool {
+    let mut_present = flags.header_read
+    if flags.xbox_console && !mut_present { return false }
+    if !flags.xbox_console && !mut_present { return false }
+    flags.checksum_nonzero && flags.header_valid
 }
 
 // Chunked I/O sound_idle boundary: after each completed 128KB/1MB chunk.
@@ -282,13 +292,42 @@ test "xbox whole-image checksum and load acceptance" {
     assert !game_state_xbox_allocate_buffer_valid(true, 0x80061000,
         0x1000, 0x1000)
     assert !game_state_xbox_allocate_buffer_valid(false, 0, 0x1000, 0x1000)
-    assert game_state_xbox_open_file_valid(true, false)
-    assert !game_state_xbox_open_file_valid(false, false)
-    assert !game_state_xbox_open_file_valid(true, true)
-    assert game_state_xbox_header_test_accept(true, true, true, true)
-    assert !game_state_xbox_header_test_accept(true, false, true, true)
-    assert !game_state_xbox_header_test_accept(false, true, true, true)
-    assert !game_state_xbox_header_test_accept(true, true, false, false)
+    assert game_state_xbox_open_file_valid(GameStateXboxOpenFileValidFlags {
+        buffer_allocated: true,
+        file_open: false,
+    })
+    assert !game_state_xbox_open_file_valid(GameStateXboxOpenFileValidFlags {
+        buffer_allocated: false,
+        file_open: false,
+    })
+    assert !game_state_xbox_open_file_valid(GameStateXboxOpenFileValidFlags {
+        buffer_allocated: true,
+        file_open: true,
+    })
+    assert game_state_xbox_header_test_accept(GameStateXboxHeaderTestAcceptFlags {
+        header_read: true,
+        checksum_nonzero: true,
+        xbox_console: true,
+        header_valid: true,
+    })
+    assert !game_state_xbox_header_test_accept(GameStateXboxHeaderTestAcceptFlags {
+        header_read: true,
+        checksum_nonzero: false,
+        xbox_console: true,
+        header_valid: true,
+    })
+    assert !game_state_xbox_header_test_accept(GameStateXboxHeaderTestAcceptFlags {
+        header_read: false,
+        checksum_nonzero: true,
+        xbox_console: true,
+        header_valid: true,
+    })
+    assert !game_state_xbox_header_test_accept(GameStateXboxHeaderTestAcceptFlags {
+        header_read: true,
+        checksum_nonzero: true,
+        xbox_console: false,
+        header_valid: false,
+    })
     assert game_state_xbox_should_idle(131072, 131072)
     assert game_state_xbox_should_idle(262144, 131072)
     assert !game_state_xbox_should_idle(131073, 131072)

@@ -239,30 +239,40 @@ pub fn ai_action_deny_transition(inputs: AiActionDenyInputs) -> AiActionDenyResu
     AiActionDenyResult { deny: mut_deny, expire_squad_timer: mut_expire }
 }
 
+@derive(Copy)
+pub struct AiActionCanStopGuardingFlags {
+    cower: bool,
+    post_combat: bool,
+}
+
 // actor_action_can_stop_guarding.
-pub fn ai_action_can_stop_guarding(cower: bool, wait_ticks: i32,
+pub fn ai_action_can_stop_guarding(flags: AiActionCanStopGuardingFlags, wait_ticks: i32,
                                    combat_status: i32,
                                    guard_threshold: i32,
                                    cower_threshold: i32,
-                                   postcombat_type: i32,
-                                   post_combat: bool) -> bool {
-    if cower {
+                                   postcombat_type: i32) -> bool {
+    if flags.cower {
         return combat_status >= cower_threshold
     }
     if wait_ticks <= 0 {
         return true
     }
     combat_status >= guard_threshold ||
-        (postcombat_type > 0 && !post_combat)
+        (postcombat_type > 0 && !flags.post_combat)
+}
+
+@derive(Copy)
+pub struct AiActionCanStopConversingFlags {
+    conversation_present: bool,
+    damage_threat: bool,
 }
 
 // actor_action_can_stop_conversing. Conversation flags carry the stop bits.
-pub fn ai_action_can_stop_conversing(conversation_present: bool,
+pub fn ai_action_can_stop_conversing(flags: AiActionCanStopConversingFlags,
                                      conversation_flags: u32,
-                                     damage_threat: bool,
                                      target_type: i32) -> bool {
-    if !conversation_present { return true }
-    if (conversation_flags & (1 << 1)) != 0 && damage_threat {
+    if !flags.conversation_present { return true }
+    if (conversation_flags & (1 << 1)) != 0 && flags.damage_threat {
         return true
     }
     if (conversation_flags & (1 << 2)) != 0 && target_type >= 9 {
@@ -359,16 +369,21 @@ pub fn ai_action_change_mode(mode: i32, action_class: i32) -> i32 {
     }
 }
 
+@derive(Copy)
+pub struct AiActionHandleSurpriseFlags {
+    vehicle_passenger: bool,
+    surprise_has_vector: bool,
+}
+
 // actor_action_handle_surprise: chooses the front/back animation based on the
 // surprise vector against desired facing and decides whether the surprise is
 // consumed.
 pub fn ai_action_handle_surprise(surprise_level: i32, required_level: i32,
-                                 vehicle_passenger: bool,
-                                 surprise_has_vector: bool,
+                                 flags: AiActionHandleSurpriseFlags,
                                  direction_dot: f32) -> (bool, i32, bool) {
     // returns (handled, animation, reset_surprise)
-    if !vehicle_passenger && surprise_level >= required_level {
-        let animation = if surprise_has_vector && direction_dot < 0.0 {
+    if !flags.vehicle_passenger && surprise_level >= required_level {
+        let animation = if flags.surprise_has_vector && direction_dot < 0.0 {
             AI_ACTION_ANIMATION_SURPRISE_BACK
         } else {
             AI_ACTION_ANIMATION_SURPRISE_FRONT
@@ -379,14 +394,20 @@ pub fn ai_action_handle_surprise(surprise_level: i32, required_level: i32,
     }
 }
 
+@derive(Copy)
+pub struct AiActionHandlePanicTransitionFlags {
+    vehicle_passenger: bool,
+    communicate_failure: bool,
+}
+
 // actor_action_handle_panic_transition decision.
 pub fn ai_action_handle_panic_transition(
-    panic_type: i32, minimum_panic_type: i32, vehicle_passenger: bool,
+    panic_type: i32, minimum_panic_type: i32, flags: AiActionHandlePanicTransitionFlags,
     action: i32, flee_panic_type: i32, last_flee_failed_time: i32,
-    current_time: i32, communicate_failure: bool,
+    current_time: i32,
     force_panic_type: i32) -> (i32, i32, i32) {
     // returns (kind, new_panic_type, new_flee_panic_type)
-    if panic_type >= minimum_panic_type && !vehicle_passenger {
+    if panic_type >= minimum_panic_type && !flags.vehicle_passenger {
         if action == AI_ACTION_FLEE.to_i32() && flee_panic_type > 0 {
             let merged = if flee_panic_type > panic_type {
                 flee_panic_type
@@ -400,7 +421,7 @@ pub fn ai_action_handle_panic_transition(
             return (AI_ACTION_PANIC_TRANSITION_REJECTED, 0, flee_panic_type)
         }
         let force = panic_type >= force_panic_type
-        if communicate_failure && !force {
+        if flags.communicate_failure && !force {
             return (AI_ACTION_PANIC_TRANSITION_CANCEL, 0, flee_panic_type)
         }
         return (AI_ACTION_PANIC_TRANSITION_TRY_FLEE, 0, flee_panic_type)
@@ -408,20 +429,28 @@ pub fn ai_action_handle_panic_transition(
     (AI_ACTION_PANIC_TRANSITION_IGNORED, 0, flee_panic_type)
 }
 
+@derive(Copy)
+pub struct AiActionHandleCombatStatusChoiceFlags {
+    allow_initiative: bool,
+    action_is_alert: bool,
+    stand_down: bool,
+    postcombat_pending: bool,
+    target_prop_present: bool,
+    target_pursuit_uncovered: bool,
+    target_pursuit_searched: bool,
+}
+
 // actor_action_handle_combat_status selection: 0 none, 1 combat selection,
 // 2 lost contact.
 pub fn ai_action_handle_combat_status_choice(
-    action_class: i32, allow_initiative: bool, combat_status: i32,
-    action_is_alert: bool, stand_down: bool, postcombat_pending: bool,
-    target_prop_present: bool, target_pursuit_uncovered: bool,
-    target_pursuit_searched: bool) -> i32 {
-    let mut_initiative = allow_initiative
+    action_class: i32, flags: AiActionHandleCombatStatusChoiceFlags, combat_status: i32) -> i32 {
+    let mut_initiative = flags.allow_initiative
     if action_class == 0 { return 0 }
     if action_class == 1 || action_class == 2 {
         if mut_initiative {
             if combat_status >= 5 { return 1 }
-            if combat_status >= 2 || action_is_alert ||
-                (combat_status == 0 && (stand_down || postcombat_pending)) {
+            if combat_status >= 2 || flags.action_is_alert ||
+                (combat_status == 0 && (flags.stand_down || flags.postcombat_pending)) {
                 return 2
             }
         }
@@ -433,26 +462,31 @@ pub fn ai_action_handle_combat_status_choice(
     if action_class == 3 {
         if mut_initiative && combat_status >= 4 { return 1 }
         if combat_status < 2 { return 2 }
-        if target_prop_present &&
-            (target_pursuit_uncovered || target_pursuit_searched) {
+        if flags.target_prop_present &&
+            (flags.target_pursuit_uncovered || flags.target_pursuit_searched) {
             return 2
         }
     }
     0
 }
 
+@derive(Copy)
+pub struct AiActionHandleCombatFailureFlags {
+    finished_melee: bool,
+    aborted_melee: bool,
+    unable_to_advance: bool,
+}
+
 // actor_action_handle_combat_failure.
 pub fn ai_action_handle_combat_failure(action: i32, charge_goal: i32,
-                                       finished_melee: bool,
-                                       aborted_melee: bool,
-                                       unable_to_advance: bool) -> bool {
+                                       flags: AiActionHandleCombatFailureFlags) -> bool {
     if action != AI_ACTION_CHARGE.to_i32() { return false }
     if charge_goal == AI_ACTION_CHARGE_GOAL_MELEE ||
         charge_goal == AI_ACTION_CHARGE_GOAL_MELEE_LEAPING {
-        finished_melee || aborted_melee || unable_to_advance
+        flags.finished_melee || flags.aborted_melee || flags.unable_to_advance
     } else if charge_goal == AI_ACTION_CHARGE_GOAL_VEHICLE_STRAFING ||
         charge_goal == AI_ACTION_CHARGE_GOAL_VEHICLE_RAMMING {
-        unable_to_advance
+        flags.unable_to_advance
     } else {
         false
     }
@@ -487,33 +521,44 @@ pub fn ai_action_handle_combat_transition(mode: i32,
     }
 }
 
+@derive(Copy)
+pub struct AiActionConsiderGrenadeFlags {
+    grenades_enabled: bool,
+    grenade_type_present: bool,
+    trajectory_type_present: bool,
+    test_grenade: bool,
+}
+
 // actor_action_consider_grenade gating.
-pub fn ai_action_consider_grenade(grenades_enabled: bool,
-                                  grenade_type_present: bool,
-                                  trajectory_type_present: bool,
+pub fn ai_action_consider_grenade(flags: AiActionConsiderGrenadeFlags,
                                   last_check_time: i32, current_time: i32,
                                   throw_delay_seconds: f32, chance: f32,
-                                  roll: f32, test_grenade: bool)
+                                  roll: f32)
     -> (bool, bool) {
     // returns (trying_to_throw, checked_now)
-    if !grenades_enabled || !grenade_type_present ||
-        !trajectory_type_present {
+    if !flags.grenades_enabled || !flags.grenade_type_present ||
+        !flags.trajectory_type_present {
         return (false, false)
     }
     let delay_ticks = (throw_delay_seconds * AI_ACTION_GRENADE_TICKS_PER_SECOND).to_i32()
     let ready = last_check_time == -1 || current_time >= last_check_time + delay_ticks
     if !ready { return (false, false) }
-    (roll < chance && test_grenade, true)
+    (roll < chance && flags.test_grenade, true)
+}
+
+@derive(Copy)
+pub struct AiActionTryToThrowGrenadeFlags {
+    unit_busy: bool,
+    known_trajectory: bool,
+    trying_to_throw: bool,
 }
 
 // actor_action_try_to_throw_grenade conditions.
-pub fn ai_action_try_to_throw_grenade(unit_busy: bool, body_damage: f32,
-                                      known_trajectory: bool,
-                                      trying_to_throw: bool,
+pub fn ai_action_try_to_throw_grenade(flags: AiActionTryToThrowGrenadeFlags, body_damage: f32,
                                       facing_dot: f32) -> (bool, bool) {
     // returns (throw_grenade, keep_trying)
-    if unit_busy || body_damage > 0.0 { return (false, trying_to_throw) }
-    if !trying_to_throw { return (false, false) }
+    if flags.unit_busy || body_damage > 0.0 { return (false, flags.trying_to_throw) }
+    if !flags.trying_to_throw { return (false, false) }
     let facing_ok = !(facing_dot < AI_ACTION_GRENADE_THROW_MINIMUM_COSINE)
     (facing_ok, !facing_ok)
 }
@@ -527,12 +572,17 @@ pub fn ai_action_allowed_to_enter_vehicle(vehicle_index: i32,
         current_time < ignore_until_time)
 }
 
+@derive(Copy)
+pub struct AiActionVehicleExitShouldExitFlags {
+    in_vehicle: bool,
+    vehicle_action: bool,
+    entry_failed: bool,
+}
+
 // actor_action_handle_vehicle_exit decision set.
-pub fn ai_action_vehicle_exit_should_exit(in_vehicle: bool,
-                                          vehicle_action: bool,
-                                          entry_failed: bool,
+pub fn ai_action_vehicle_exit_should_exit(flags: AiActionVehicleExitShouldExitFlags,
                                           driver_type: i32) -> bool {
-    in_vehicle && vehicle_action && !entry_failed && driver_type != 0
+    flags.in_vehicle && flags.vehicle_action && !flags.entry_failed && driver_type != 0
 }
 
 test "action tables and metadata" {
@@ -584,17 +634,50 @@ test "action transition gating and pursuit options" {
         obey_finished: false, ..base
     }
     assert ai_action_deny_transition(obey).deny
-    assert ai_action_can_stop_guarding(true, 0, 3, 4, 2, 0, false)
-    assert !ai_action_can_stop_guarding(true, 0, 1, 4, 2, 0, false)
-    assert ai_action_can_stop_guarding(false, 0, 0, 4, 2, 0, false)
-    assert !ai_action_can_stop_guarding(false, 5, 4, 5, 2, 0, false)
-    assert ai_action_can_stop_guarding(false, 5, 4, 5, 2, 2, false)
-    assert ai_action_can_stop_conversing(false, 0, true, 10)
-    assert ai_action_can_stop_conversing(true, 0b0010, true, 0)
-    assert !ai_action_can_stop_conversing(true, 0b0010, false, 10)
-    assert ai_action_can_stop_conversing(true, 0b0100, false, 9)
-    assert ai_action_can_stop_conversing(true, 0b1000, false, 6)
-    assert !ai_action_can_stop_conversing(true, 0b1000, false, 5)
+    assert ai_action_can_stop_guarding(AiActionCanStopGuardingFlags {
+        cower: true,
+        post_combat: false,
+    }, 0, 3, 4, 2, 0)
+    assert !ai_action_can_stop_guarding(AiActionCanStopGuardingFlags {
+        cower: true,
+        post_combat: false,
+    }, 0, 1, 4, 2, 0)
+    assert ai_action_can_stop_guarding(AiActionCanStopGuardingFlags {
+        cower: false,
+        post_combat: false,
+    }, 0, 0, 4, 2, 0)
+    assert !ai_action_can_stop_guarding(AiActionCanStopGuardingFlags {
+        cower: false,
+        post_combat: false,
+    }, 5, 4, 5, 2, 0)
+    assert ai_action_can_stop_guarding(AiActionCanStopGuardingFlags {
+        cower: false,
+        post_combat: false,
+    }, 5, 4, 5, 2, 2)
+    assert ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: false,
+        damage_threat: true,
+    }, 0, 10)
+    assert ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: true,
+        damage_threat: true,
+    }, 0b0010, 0)
+    assert !ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: true,
+        damage_threat: false,
+    }, 0b0010, 10)
+    assert ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: true,
+        damage_threat: false,
+    }, 0b0100, 9)
+    assert ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: true,
+        damage_threat: false,
+    }, 0b1000, 6)
+    assert !ai_action_can_stop_conversing(AiActionCanStopConversingFlags {
+        conversation_present: true,
+        damage_threat: false,
+    }, 0b1000, 5)
     let pursuit = AiActionPursuitInputs {
         desire_target_search: 0, desire_pursuit: 0, desire_pursuit_search: 0,
         controlling_group: false, should_return_to_idle: false,
@@ -646,54 +729,216 @@ test "action mode surprise panic and grenade transitions" {
     assert ai_action_change_mode(1, 0) == 1
     assert ai_action_change_mode(2, 4) == 3
     assert ai_action_change_mode(3, 4) == 3
-    let surprise = ai_action_handle_surprise(4, 3, false, true, -0.5)
+    let surprise = ai_action_handle_surprise(4, 3, AiActionHandleSurpriseFlags {
+        vehicle_passenger: false,
+        surprise_has_vector: true,
+    }, -0.5)
     assert surprise.0 && surprise.1 == AI_ACTION_ANIMATION_SURPRISE_BACK && surprise.2
-    let front = ai_action_handle_surprise(4, 3, false, true, 0.5)
+    let front = ai_action_handle_surprise(4, 3, AiActionHandleSurpriseFlags {
+        vehicle_passenger: false,
+        surprise_has_vector: true,
+    }, 0.5)
     assert front.1 == AI_ACTION_ANIMATION_SURPRISE_FRONT
-    assert !ai_action_handle_surprise(4, 3, true, true, -0.5).0
-    assert !ai_action_handle_surprise(2, 3, false, false, 0.0).0
-    let update = ai_action_handle_panic_transition(5, 3, false, 4, 2, -1, 0, true, 9)
+    assert !ai_action_handle_surprise(4, 3, AiActionHandleSurpriseFlags {
+        vehicle_passenger: true,
+        surprise_has_vector: true,
+    }, -0.5).0
+    assert !ai_action_handle_surprise(2, 3, AiActionHandleSurpriseFlags {
+        vehicle_passenger: false,
+        surprise_has_vector: false,
+    }, 0.0).0
+    let update = ai_action_handle_panic_transition(5, 3, AiActionHandlePanicTransitionFlags {
+        vehicle_passenger: false,
+        communicate_failure: true,
+    }, 4, 2, -1, 0, 9)
     assert update.0 == AI_ACTION_PANIC_TRANSITION_UPDATE_FLEE
     assert update.2 == 5
-    let rejected = ai_action_handle_panic_transition(5, 3, false, 3, 0, 100, 105, true, 9)
+    let rejected = ai_action_handle_panic_transition(5, 3, AiActionHandlePanicTransitionFlags {
+        vehicle_passenger: false,
+        communicate_failure: true,
+    }, 3, 0, 100, 105, 9)
     assert rejected.0 == AI_ACTION_PANIC_TRANSITION_REJECTED
-    let cancelled = ai_action_handle_panic_transition(5, 3, false, 3, 0, -1, 200, true, 9)
+    let cancelled = ai_action_handle_panic_transition(5, 3, AiActionHandlePanicTransitionFlags {
+        vehicle_passenger: false,
+        communicate_failure: true,
+    }, 3, 0, -1, 200, 9)
     assert cancelled.0 == AI_ACTION_PANIC_TRANSITION_CANCEL
-    let forced = ai_action_handle_panic_transition(9, 3, false, 3, 0, -1, 200, true, 9)
+    let forced = ai_action_handle_panic_transition(9, 3, AiActionHandlePanicTransitionFlags {
+        vehicle_passenger: false,
+        communicate_failure: true,
+    }, 3, 0, -1, 200, 9)
     assert forced.0 == AI_ACTION_PANIC_TRANSITION_TRY_FLEE
-    assert ai_action_handle_panic_transition(5, 3, true, 3, 0, -1, 200, true, 9).0 ==
+    assert ai_action_handle_panic_transition(5, 3, AiActionHandlePanicTransitionFlags {
+        vehicle_passenger: true,
+        communicate_failure: true,
+    }, 3, 0, -1, 200, 9).0 ==
         AI_ACTION_PANIC_TRANSITION_IGNORED
-    assert ai_action_handle_combat_status_choice(0, true, 7, false, false, false, true, false, false) == 0
-    assert ai_action_handle_combat_status_choice(2, true, 5, false, false, false, true, false, false) == 1
-    assert ai_action_handle_combat_status_choice(2, true, 2, false, false, false, true, false, false) == 2
-    assert ai_action_handle_combat_status_choice(1, true, 0, false, true, false, true, false, false) == 2
-    assert ai_action_handle_combat_status_choice(4, false, 4, false, false, false, true, false, false) == 1
-    assert ai_action_handle_combat_status_choice(4, false, 1, false, false, false, true, false, false) == 2
-    assert ai_action_handle_combat_status_choice(3, true, 4, false, false, false, true, false, false) == 1
-    assert ai_action_handle_combat_status_choice(3, true, 1, false, false, false, true, false, false) == 2
-    assert ai_action_handle_combat_status_choice(3, true, 3, false, false, false, true, true, false) == 2
-    assert ai_action_handle_combat_status_choice(3, true, 3, false, false, false, true, false, false) == 0
-    assert ai_action_handle_combat_failure(10, 2, true, false, false)
-    assert !ai_action_handle_combat_failure(10, 2, false, false, false)
-    assert ai_action_handle_combat_failure(10, 4, false, false, true)
-    assert !ai_action_handle_combat_failure(3, 4, false, false, true)
+    assert ai_action_handle_combat_status_choice(0, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 7) == 0
+    assert ai_action_handle_combat_status_choice(2, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 5) == 1
+    assert ai_action_handle_combat_status_choice(2, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 2) == 2
+    assert ai_action_handle_combat_status_choice(1, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: true,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 0) == 2
+    assert ai_action_handle_combat_status_choice(4, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: false,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 4) == 1
+    assert ai_action_handle_combat_status_choice(4, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: false,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 1) == 2
+    assert ai_action_handle_combat_status_choice(3, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 4) == 1
+    assert ai_action_handle_combat_status_choice(3, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 1) == 2
+    assert ai_action_handle_combat_status_choice(3, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: true,
+        target_pursuit_searched: false,
+    }, 3) == 2
+    assert ai_action_handle_combat_status_choice(3, AiActionHandleCombatStatusChoiceFlags {
+        allow_initiative: true,
+        action_is_alert: false,
+        stand_down: false,
+        postcombat_pending: false,
+        target_prop_present: true,
+        target_pursuit_uncovered: false,
+        target_pursuit_searched: false,
+    }, 3) == 0
+    assert ai_action_handle_combat_failure(10, 2, AiActionHandleCombatFailureFlags {
+        finished_melee: true,
+        aborted_melee: false,
+        unable_to_advance: false,
+    })
+    assert !ai_action_handle_combat_failure(10, 2, AiActionHandleCombatFailureFlags {
+        finished_melee: false,
+        aborted_melee: false,
+        unable_to_advance: false,
+    })
+    assert ai_action_handle_combat_failure(10, 4, AiActionHandleCombatFailureFlags {
+        finished_melee: false,
+        aborted_melee: false,
+        unable_to_advance: true,
+    })
+    assert !ai_action_handle_combat_failure(3, 4, AiActionHandleCombatFailureFlags {
+        finished_melee: false,
+        aborted_melee: false,
+        unable_to_advance: true,
+    })
     let berserk = ai_action_handle_berserk_transition(4, 3, false, 4)
     assert berserk.0 && berserk.1 && berserk.2
     assert !ai_action_handle_berserk_transition(4, 3, true, 4).0
     assert !ai_action_handle_berserk_transition(2, 3, false, 4).1
     assert ai_action_handle_combat_transition(2, true, 0) == (true, true, 3)
     assert ai_action_handle_combat_transition(3, false, 0).0 == false
-    let ready = ai_action_consider_grenade(true, true, true, 100, 200, 2.0, 0.5, 0.2, true)
+    let ready = ai_action_consider_grenade(AiActionConsiderGrenadeFlags {
+        grenades_enabled: true,
+        grenade_type_present: true,
+        trajectory_type_present: true,
+        test_grenade: true,
+    }, 100, 200, 2.0, 0.5, 0.2)
     assert ready.0 && ready.1
-    assert !ai_action_consider_grenade(true, true, true, 100, 130, 2.0, 0.5, 0.2, true).1
-    assert !ai_action_consider_grenade(false, true, true, -1, 0, 0.0, 1.0, 0.0, true).0
-    assert ai_action_try_to_throw_grenade(false, 0.0, true, true, 0.9) == (true, false)
-    assert ai_action_try_to_throw_grenade(false, 0.0, true, true, 0.8) == (false, true)
-    assert ai_action_try_to_throw_grenade(true, 0.0, true, true, 0.9) == (false, true)
+    assert !ai_action_consider_grenade(AiActionConsiderGrenadeFlags {
+        grenades_enabled: true,
+        grenade_type_present: true,
+        trajectory_type_present: true,
+        test_grenade: true,
+    }, 100, 130, 2.0, 0.5, 0.2).1
+    assert !ai_action_consider_grenade(AiActionConsiderGrenadeFlags {
+        grenades_enabled: false,
+        grenade_type_present: true,
+        trajectory_type_present: true,
+        test_grenade: true,
+    }, -1, 0, 0.0, 1.0, 0.0).0
+    assert ai_action_try_to_throw_grenade(AiActionTryToThrowGrenadeFlags {
+        unit_busy: false,
+        known_trajectory: true,
+        trying_to_throw: true,
+    }, 0.0, 0.9) == (true, false)
+    assert ai_action_try_to_throw_grenade(AiActionTryToThrowGrenadeFlags {
+        unit_busy: false,
+        known_trajectory: true,
+        trying_to_throw: true,
+    }, 0.0, 0.8) == (false, true)
+    assert ai_action_try_to_throw_grenade(AiActionTryToThrowGrenadeFlags {
+        unit_busy: true,
+        known_trajectory: true,
+        trying_to_throw: true,
+    }, 0.0, 0.9) == (false, true)
     assert ai_action_allowed_to_enter_vehicle(4, 4, 99, 100) == false
     assert ai_action_allowed_to_enter_vehicle(4, 4, 100, 100)
     assert ai_action_allowed_to_enter_vehicle(5, 4, 99, 100)
-    assert ai_action_vehicle_exit_should_exit(true, true, false, 1)
-    assert !ai_action_vehicle_exit_should_exit(true, true, true, 1)
-    assert !ai_action_vehicle_exit_should_exit(false, true, false, 1)
+    assert ai_action_vehicle_exit_should_exit(AiActionVehicleExitShouldExitFlags {
+        in_vehicle: true,
+        vehicle_action: true,
+        entry_failed: false,
+    }, 1)
+    assert !ai_action_vehicle_exit_should_exit(AiActionVehicleExitShouldExitFlags {
+        in_vehicle: true,
+        vehicle_action: true,
+        entry_failed: true,
+    }, 1)
+    assert !ai_action_vehicle_exit_should_exit(AiActionVehicleExitShouldExitFlags {
+        in_vehicle: false,
+        vehicle_action: true,
+        entry_failed: false,
+    }, 1)
 }

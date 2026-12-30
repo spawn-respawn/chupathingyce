@@ -39,10 +39,16 @@ pub fn swap_short(value: u16) -> u16 {
     ((v << 8) | (v >> 8)).to_u16()
 }
 
+@derive(Copy)
+pub struct PortUnusedFlags {
+    socket_ok: bool,
+    bind_ok: bool,
+}
+
 // Whether no socket here uses the (network-order) UDP port: socket opened
 // and bind succeeded.
-pub fn port_unused(socket_ok: bool, bind_ok: bool) -> bool {
-    socket_ok && bind_ok
+pub fn port_unused(flags: PortUnusedFlags) -> bool {
+    flags.socket_ok && flags.bind_ok
 }
 
 pub fn upnp_parse_uint(text: str) -> Option<u32> {

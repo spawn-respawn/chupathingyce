@@ -38,17 +38,28 @@ pub fn mcc_script_effects_dispose(mut s: MccScriptEffectsState, is_client: bool)
     s.remote = 0
 }
 
-pub fn mcc_script_effects_snapshot(s: MccScriptEffectsState,
-                                   tags_loaded: bool, is_client: bool) -> u32 {
-    if !s.owned || !tags_loaded { return 0 }
-    if is_client { s.remote } else { s.native_flags }
+@derive(Copy)
+pub struct MccScriptEffectsSnapshotFlags {
+    tags_loaded: bool,
+    is_client: bool,
 }
 
-pub fn mcc_script_effects_restore(mut s: MccScriptEffectsState, tags_loaded: bool,
-                                  is_client: bool, flags: u32) -> bool {
-    if !s.owned || !tags_loaded || (flags & (0xffffffffu32 ^ MCC_EFFECT_MASK)) != 0 { return false }
+pub fn mcc_script_effects_snapshot(s: MccScriptEffectsState,
+                                   flags: MccScriptEffectsSnapshotFlags) -> u32 {
+    if !s.owned || !flags.tags_loaded { return 0 }
+    if flags.is_client { s.remote } else { s.native_flags }
+}
+
+@derive(Copy)
+pub struct MccScriptEffectsRestoreFlags {
+    tags_loaded: bool,
+    is_client: bool,
+}
+
+pub fn mcc_script_effects_restore(mut s: MccScriptEffectsState, options: MccScriptEffectsRestoreFlags, flags: u32) -> bool {
+    if !s.owned || !options.tags_loaded || (flags & (0xffffffffu32 ^ MCC_EFFECT_MASK)) != 0 { return false }
     s.remote = flags
-    if !is_client { s.native_flags = flags }
+    if !options.is_client { s.native_flags = flags }
     true
 }
 
@@ -66,20 +77,30 @@ pub fn mcc_script_effects_preserve_body(tags_loaded: bool) -> bool {
     tags_loaded
 }
 
-pub fn mcc_script_effects_bump_allowed(tags_loaded: bool, flags: u32,
-                                       is_client: bool, source_valid: bool,
-                                       target_valid: bool, source_player_none: bool,
-                                       target_player_present: bool,
-                                       parented_source: bool, parented_target: bool,
-                                       source_dead: bool, target_dead: bool,
-                                       player_valid: bool, player_unit_matches: bool) -> bool {
-    if !tags_loaded { return false }
-    if !mcc_script_effect_enabled(flags, MCC_EFFECT_BUMP_POSSESSION.to_i32()) || is_client {
+@derive(Copy)
+pub struct MccScriptEffectsBumpAllowedFlags {
+    tags_loaded: bool,
+    is_client: bool,
+    source_valid: bool,
+    target_valid: bool,
+    source_player_none: bool,
+    target_player_present: bool,
+    parented_source: bool,
+    parented_target: bool,
+    source_dead: bool,
+    target_dead: bool,
+    player_valid: bool,
+    player_unit_matches: bool,
+}
+
+pub fn mcc_script_effects_bump_allowed(options: MccScriptEffectsBumpAllowedFlags, flags: u32) -> bool {
+    if !options.tags_loaded { return false }
+    if !mcc_script_effect_enabled(flags, MCC_EFFECT_BUMP_POSSESSION.to_i32()) || options.is_client {
         return true
     }
-    if !source_valid || !target_valid || source_player_none ||
-        target_player_present || parented_source || parented_target ||
-        source_dead || target_dead || !player_valid || !player_unit_matches { return true }
+    if !options.source_valid || !options.target_valid || options.source_player_none ||
+        options.target_player_present || options.parented_source || options.parented_target ||
+        options.source_dead || options.target_dead || !options.player_valid || !options.player_unit_matches { return true }
     false
 }
 
@@ -88,11 +109,26 @@ test "MCC script effects ownership snapshot and restore" {
     s.native_flags = 0b101
     mcc_script_effects_begin(mut s)
     assert s.owned && s.original == 0b101 && s.native_flags == 0
-    assert mcc_script_effects_snapshot(s, true, false) == 0
-    assert mcc_script_effects_restore(mut s, true, false, 0b11)
-    assert mcc_script_effects_snapshot(s, true, false) == 0b11
-    assert mcc_script_effects_snapshot(s, true, true) == 3
-    assert !mcc_script_effects_restore(mut s, true, false, 0x80)
+    assert mcc_script_effects_snapshot(s, MccScriptEffectsSnapshotFlags {
+        tags_loaded: true,
+        is_client: false,
+    }) == 0
+    assert mcc_script_effects_restore(mut s, MccScriptEffectsRestoreFlags {
+        tags_loaded: true,
+        is_client: false,
+    }, 0b11)
+    assert mcc_script_effects_snapshot(s, MccScriptEffectsSnapshotFlags {
+        tags_loaded: true,
+        is_client: false,
+    }) == 0b11
+    assert mcc_script_effects_snapshot(s, MccScriptEffectsSnapshotFlags {
+        tags_loaded: true,
+        is_client: true,
+    }) == 3
+    assert !mcc_script_effects_restore(mut s, MccScriptEffectsRestoreFlags {
+        tags_loaded: true,
+        is_client: false,
+    }, 0x80)
     mcc_script_effects_dispose(mut s, true)
     assert !s.owned && s.native_flags == 0
 }
@@ -104,6 +140,32 @@ test "MCC script effect predicates and bump gate" {
     assert mcc_script_effects_host_movement(flags)
     assert !mcc_script_effects_host_movement(1u32 << MCC_EFFECT_MEDUSA)
     assert mcc_script_effects_preserve_body(true)
-    assert mcc_script_effects_bump_allowed(true, flags, true, false, false, true, true, true, true, true, true, false, false)
-    assert !mcc_script_effects_bump_allowed(true, flags, false, true, true, false, false, false, false, false, false, true, true)
+    assert mcc_script_effects_bump_allowed(MccScriptEffectsBumpAllowedFlags {
+        tags_loaded: true,
+        is_client: true,
+        source_valid: false,
+        target_valid: false,
+        source_player_none: true,
+        target_player_present: true,
+        parented_source: true,
+        parented_target: true,
+        source_dead: true,
+        target_dead: true,
+        player_valid: false,
+        player_unit_matches: false,
+    }, flags)
+    assert !mcc_script_effects_bump_allowed(MccScriptEffectsBumpAllowedFlags {
+        tags_loaded: true,
+        is_client: false,
+        source_valid: true,
+        target_valid: true,
+        source_player_none: false,
+        target_player_present: false,
+        parented_source: false,
+        parented_target: false,
+        source_dead: false,
+        target_dead: false,
+        player_valid: true,
+        player_unit_matches: true,
+    }, flags)
 }

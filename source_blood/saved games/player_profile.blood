@@ -442,10 +442,16 @@ pub fn player_profile_delete_outcome(profile_index: i32,
     profile_index == -1 || delete_succeeded
 }
 
+@derive(Copy)
+pub struct PlayerProfileGetFromPathAcceptFlags {
+    open_ok: bool,
+    read_ok: bool,
+    checksum_ok: bool,
+}
+
 // player_profile_get_from_path read/checksum policy.
-pub fn player_profile_get_from_path_accept(open_ok: bool, read_ok: bool,
-                                           checksum_ok: bool) -> bool {
-    open_ok && read_ok && checksum_ok
+pub fn player_profile_get_from_path_accept(flags: PlayerProfileGetFromPathAcceptFlags) -> bool {
+    flags.open_ok && flags.read_ok && flags.checksum_ok
 }
 
 // player_profile_loaded name termination: the file's last name unit is
@@ -606,10 +612,26 @@ test "player profile list start and built-in classification" {
     assert player_profile_delete_outcome(-1, false)
     assert player_profile_delete_outcome(2, true)
     assert !player_profile_delete_outcome(2, false)
-    assert player_profile_get_from_path_accept(true, true, true)
-    assert !player_profile_get_from_path_accept(false, true, true)
-    assert !player_profile_get_from_path_accept(true, false, true)
-    assert !player_profile_get_from_path_accept(true, true, false)
+    assert player_profile_get_from_path_accept(PlayerProfileGetFromPathAcceptFlags {
+        open_ok: true,
+        read_ok: true,
+        checksum_ok: true,
+    })
+    assert !player_profile_get_from_path_accept(PlayerProfileGetFromPathAcceptFlags {
+        open_ok: false,
+        read_ok: true,
+        checksum_ok: true,
+    })
+    assert !player_profile_get_from_path_accept(PlayerProfileGetFromPathAcceptFlags {
+        open_ok: true,
+        read_ok: false,
+        checksum_ok: true,
+    })
+    assert !player_profile_get_from_path_accept(PlayerProfileGetFromPathAcceptFlags {
+        open_ok: true,
+        read_ok: true,
+        checksum_ok: false,
+    })
     assert player_profile_loaded_name_terminated(11)
     assert !player_profile_loaded_name_terminated(12)
 }

@@ -52,7 +52,13 @@ pub fn point_leaf_cell_empty() -> PointLeafCell {
     }
 }
 
-pub fn point_leaf_cache_state_empty(enabled: bool, verify: bool) -> PointLeafCacheState {
+@derive(Copy)
+pub struct PointLeafCacheStateEmptyFlags {
+    enabled: bool,
+    verify: bool,
+}
+
+pub fn point_leaf_cache_state_empty(flags: PointLeafCacheStateEmptyFlags) -> PointLeafCacheState {
     PointLeafCacheState {
         bsp_identity: 0,
         generation: 0,
@@ -60,8 +66,8 @@ pub fn point_leaf_cache_state_empty(enabled: bool, verify: bool) -> PointLeafCac
         normal: 1.0,
         initialized: false,
         usable: false,
-        enabled: enabled,
-        verify: verify,
+        enabled: flags.enabled,
+        verify: flags.verify,
         lookups: 0,
         hits: 0,
         mismatches: 0,
@@ -296,7 +302,7 @@ test "point leaf cache readiness recomputes bounds and clears cells" {
     }
     let particles = [initial]
     let no_contrails: [PointLeafCell; 0] = []
-    let state = point_leaf_cache_state_empty(true, true)
+    let state = point_leaf_cache_state_empty(PointLeafCacheStateEmptyFlags { enabled: true, verify: true })
     assert point_leaf_cache_ready(mut state, planes, 7, 1,
         mut particles, mut no_contrails)
     assert state.initialized
@@ -317,7 +323,7 @@ test "point leaf cache reuses a verified cell" {
         Bsp3dNode { plane_designator: 0, children: [leaf0, 2] },
         Bsp3dNode { plane_designator: 0, children: [leaf0, leaf1] },
     ]
-    let state = point_leaf_cache_state_empty(true, true)
+    let state = point_leaf_cache_state_empty(PointLeafCacheStateEmptyFlags { enabled: true, verify: true })
     let cells = [point_leaf_cell_empty()]
     let no_contrails: [PointLeafCell; 0] = []
     let first = point_leaf_cache_lookup(mut state, 0,
@@ -344,7 +350,7 @@ test "point leaf cache walk fallback and seed preserve leaf" {
         plane_designator: 0,
         children: [BSP3D_CHILD_LEAF_BIT.to_i32(), (BSP3D_CHILD_LEAF_BIT | 1).to_i32()],
     }]
-    let state = point_leaf_cache_state_empty(false, false)
+    let state = point_leaf_cache_state_empty(PointLeafCacheStateEmptyFlags { enabled: false, verify: false })
     let cells = [point_leaf_cell_empty()]
     let no_contrails: [PointLeafCell; 0] = []
     let result = point_leaf_cache_lookup(mut state, 0, CameraPoint3 { x: 1.0, y: 0.0, z: 0.0 },

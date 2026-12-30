@@ -848,19 +848,28 @@ pub fn shadowrun_capture_point_probe_line(collision_hits: [bool; 16]) -> [u8; 16
     line
 }
 
+@derive(Copy)
+pub struct ShadowrunReadSettingsFlags {
+    has_block: bool,
+    build_2005: bool,
+    map_2005: bool,
+    test_no_elimination: bool,
+    test_money_enabled: bool,
+}
+
 pub fn shadowrun_read_settings(mut globals: ShadowrunGlobals,
-    has_block: bool, block: [u8], build_2005: bool, map_2005: bool,
-    test_no_elimination: bool, test_money_enabled: bool,
+    flags: ShadowrunReadSettingsFlags, block: [u8],
     test_money: i32) {
+    let build_2005 = flags.build_2005
     globals.settings = shadowrun_default_settings()
     globals.build_2005 = build_2005
     globals.overtime = false
     globals.overtime_ticks = 0
     globals.money_share = 0.0
     globals.play_on = false
-    if has_block && block.len() >= SHADOWRUN_SETTINGS_BYTES {
+    if flags.has_block && block.len() >= SHADOWRUN_SETTINGS_BYTES {
         globals.settings = shadowrun_settings_from_bytes(block)
-        if build_2005 && map_2005 &&
+        if build_2005 && flags.map_2005 &&
             block.len() >= SHADOWRUN_2005_SETTINGS_SIZE {
             globals.overtime_ticks =
                 shadowrun_read_i32_le(block,
@@ -871,8 +880,8 @@ pub fn shadowrun_read_settings(mut globals: ShadowrunGlobals,
             globals.play_on = block[SHADOWRUN_2005_SETTINGS_PLAY_ON] != 0
         }
     }
-    if test_no_elimination { globals.settings.no_elimination = true }
-    if test_money_enabled {
+    if flags.test_no_elimination { globals.settings.no_elimination = true }
+    if flags.test_money_enabled {
         globals.settings.starting_money = test_money
     }
     globals.settings.round_count =
@@ -1199,17 +1208,25 @@ pub fn shadowrun_teams_alive(mut globals: ShadowrunGlobals,
 
 pub fn shadowrun_engine_nothing() -> () { }
 
+@derive(Copy)
+pub struct ShadowrunEngineInitializeForNewMapFlags {
+    teams: bool,
+    has_globals_block: bool,
+    map_2005: bool,
+    test_no_elimination: bool,
+    test_money_enabled: bool,
+}
+
 pub fn shadowrun_engine_initialize_for_new_map(
-    mut globals: ShadowrunGlobals, now: i32, teams: bool,
-    variant: ShadowrunGameVariant, has_globals_block: bool,
-    globals_block: [u8], map_2005: bool, test_no_elimination: bool,
-    test_money_enabled: bool, test_money: i32,
+    mut globals: ShadowrunGlobals, now: i32, flags: ShadowrunEngineInitializeForNewMapFlags,
+    variant: ShadowrunGameVariant,
+    globals_block: [u8], test_money: i32,
     capture_points: [ShadowrunCapturePoint; 5],
     artifact_homes: [ShadowrunArtifactHome; 5],
     artifact_weapons: [i32; 5],
     starting_location_team_indices: [i32]) -> ShadowrunInitEffect {
     let effect = ShadowrunInitEffect {
-        teams_missing: !teams,
+        teams_missing: !flags.teams,
         artifacts_created: 0,
         artifacts_failed: 0,
         invalid_starting_locations: 0,
@@ -1218,8 +1235,13 @@ pub fn shadowrun_engine_initialize_for_new_map(
     }
     globals = shadowrun_globals_empty()
     let build_2005 = game_engine_shadowrun_assault(variant)
-    shadowrun_read_settings(mut globals, has_globals_block, globals_block,
-        build_2005, map_2005, test_no_elimination, test_money_enabled,
+    shadowrun_read_settings(mut globals, ShadowrunReadSettingsFlags {
+        has_block: flags.has_globals_block,
+        build_2005: build_2005,
+        map_2005: flags.map_2005,
+        test_no_elimination: flags.test_no_elimination,
+        test_money_enabled: flags.test_money_enabled,
+    }, globals_block,
         test_money)
     let index: i32 = 0
     while index < SHADOWRUN_MAXIMUM_ARTIFACTS {
@@ -1268,7 +1290,8 @@ pub fn shadowrun_engine_statistics_append(statistic: i32) -> () {
     let _ = statistic
 }
 
-pub fn shadowrun_test_artifact_run(
+@derive(Copy)
+pub struct ShadowrunTestArtifactRunFlags {
     test_enabled: bool,
     test_carry: bool,
     buy_phase: bool,
@@ -1276,17 +1299,21 @@ pub fn shadowrun_test_artifact_run(
     artifact_available: bool,
     capture_point_available: bool,
     test_after_enabled: bool,
+    test_player_filter: bool,
+    player_present: bool,
+    player_unit_present: bool,
+    unit_has_artifact: bool,
+    artifact_taken: bool,
+}
+
+pub fn shadowrun_test_artifact_run(
+    flags: ShadowrunTestArtifactRunFlags,
     test_after_seconds: i32,
     now: i32,
     round_start_time: i32,
-    test_player_filter: bool,
-    player_present: bool,
     player_team_index: i32,
     player_local_player_index: i32,
-    player_unit_present: bool,
     unit_position: [f32; 3],
-    unit_has_artifact: bool,
-    artifact_taken: bool,
     artifact_home_position: [f32; 3],
     capture_point_position: [f32; 3]) -> ShadowrunTestArtifactResult {
     let result = ShadowrunTestArtifactResult {
@@ -1297,29 +1324,29 @@ pub fn shadowrun_test_artifact_run(
         log_at_artifact: false,
         log_move: false,
     }
-    if !test_enabled || buy_phase || between_rounds ||
-        !artifact_available || !capture_point_available ||
-        (test_after_enabled &&
+    if !flags.test_enabled || flags.buy_phase || flags.between_rounds ||
+        !flags.artifact_available || !flags.capture_point_available ||
+        (flags.test_after_enabled &&
          now < round_start_time +
              test_after_seconds * SHADOWRUN_TICKS_PER_SECOND) {
         return result
     }
-    result.selected = !test_player_filter ||
+    result.selected = !flags.test_player_filter ||
         (player_local_player_index == SHADOWRUN_NONE &&
          player_team_index == 0)
     result.log_players = true
-    if !player_present || !player_unit_present {
+    if !flags.player_present || !flags.player_unit_present {
         return result
     }
     let mut_target = false
-    if unit_has_artifact {
-        if test_carry { return result }
+    if flags.unit_has_artifact {
+        if flags.test_carry { return result }
         if shadowrun_distance_squared(unit_position,
             capture_point_position) > 0.25 {
             mut_target = true
             result.target_position = capture_point_position
         }
-    } else if !artifact_taken &&
+    } else if !flags.artifact_taken &&
         shadowrun_distance_squared(unit_position, artifact_home_position) >
             0.25 {
         mut_target = true
@@ -1500,15 +1527,23 @@ pub fn shadowrun_engine_update(mut globals: ShadowrunGlobals, now: i32,
     effect
 }
 
+@derive(Copy)
+pub struct ShadowrunEnginePlayerUpdateFlags {
+    has_flag: bool,
+    can_score: bool,
+    weapon_is_flag: bool,
+    capture_point_reaches: bool,
+    distributed_client: bool,
+}
+
 pub fn shadowrun_engine_player_update(mut globals: ShadowrunGlobals,
     player_index: i32, player: ShadowrunPlayerDatum,
     unit: ShadowrunUnitInfo, players: [ShadowrunPlayerDatum],
     artifacts: [ShadowrunArtifactObject; 5], now: i32,
-    has_flag: bool, can_score: bool, weapon_is_flag: bool,
-    weapon_flags: u32, capture_point_reaches: bool,
-    distributed_client: bool) -> ShadowrunPlayerUpdateEffect {
+    flags: ShadowrunEnginePlayerUpdateFlags,
+    weapon_flags: u32) -> ShadowrunPlayerUpdateEffect {
     let effect = ShadowrunPlayerUpdateEffect {
-        depower_active_camo: has_flag,
+        depower_active_camo: flags.has_flag,
         resurrected: false,
         resurrect_position: [0.0; 3],
         last_survivor_paid: false,
@@ -1522,7 +1557,7 @@ pub fn shadowrun_engine_player_update(mut globals: ShadowrunGlobals,
         reset_weapon_flags: weapon_flags,
         flag_reset: false,
     }
-    if distributed_client || player.unit_index == SHADOWRUN_NONE {
+    if flags.distributed_client || player.unit_index == SHADOWRUN_NONE {
         return effect
     }
     let slot = shadowrun_player_slot(player_index)
@@ -1561,7 +1596,7 @@ pub fn shadowrun_engine_player_update(mut globals: ShadowrunGlobals,
                         SHADOWRUN_TICKS_PER_SECOND < now {
                     shadowrun_add_money(mut globals, player_index,
                         globals.settings.money_last_survivor, players,
-                        distributed_client)
+                        flags.distributed_client)
                     globals.players[slot.to_u64()].last_survivor_time = now
                     effect.last_survivor_paid = true
                 }
@@ -1574,12 +1609,12 @@ pub fn shadowrun_engine_player_update(mut globals: ShadowrunGlobals,
     }
     let weapon_index =
         unit.weapon_object_indices[unit.current_weapon_index.to_u64()]
-    if weapon_index == SHADOWRUN_NONE || !can_score || !weapon_is_flag {
+    if weapon_index == SHADOWRUN_NONE || !flags.can_score || !flags.weapon_is_flag {
         return effect
     }
     if !globals.capturing {
         let point = shadowrun_capture_point_near(globals, unit.position, 1.0)
-        if point == SHADOWRUN_NONE || !capture_point_reaches {
+        if point == SHADOWRUN_NONE || !flags.capture_point_reaches {
             return effect
         }
         globals.capturing = true
@@ -1602,7 +1637,7 @@ pub fn shadowrun_engine_player_update(mut globals: ShadowrunGlobals,
         globals.capture_ticks -= 1
         if globals.capture_ticks < 0 {
             let score = shadowrun_artifact_scored(mut globals, player_index,
-                player.team_index, now, players, distributed_client)
+                player.team_index, now, players, flags.distributed_client)
             effect.captured = true
             effect.drop_current_weapon = true
             effect.score_sound = score.sound
@@ -1690,10 +1725,16 @@ pub fn shadowrun_engine_weapon_update(mut globals: ShadowrunGlobals,
     effect
 }
 
+@derive(Copy)
+pub struct ShadowrunEnginePickingUpFlags {
+    can_score: bool,
+    assault: bool,
+}
+
 pub fn shadowrun_engine_picking_up(mut globals: ShadowrunGlobals,
     weapon_index: i32, mut weapon: ShadowrunWeaponInfo,
     player_index: i32, player: ShadowrunPlayerDatum,
-    players: [ShadowrunPlayerDatum], can_score: bool, assault: bool,
+    players: [ShadowrunPlayerDatum], flags: ShadowrunEnginePickingUpFlags,
     now: i32) -> ShadowrunPickupResult {
     let result = ShadowrunPickupResult {
         allow: true,
@@ -1725,7 +1766,7 @@ pub fn shadowrun_engine_picking_up(mut globals: ShadowrunGlobals,
             return result
         }
         if shadowrun_flag_set(weapon.weapon_flags,
-            SHADOWRUN_ARTIFACT_TAKEN_BIT) && can_score {
+            SHADOWRUN_ARTIFACT_TAKEN_BIT) && flags.can_score {
             globals.artifact_warning = false
             globals.artifact_warning_ticks = 0
             result.flag_returns_increment = true
@@ -1756,7 +1797,7 @@ pub fn shadowrun_engine_picking_up(mut globals: ShadowrunGlobals,
         return result
     }
     if !shadowrun_flag_set(weapon.weapon_flags,
-        SHADOWRUN_ARTIFACT_TAKEN_BIT) && can_score {
+        SHADOWRUN_ARTIFACT_TAKEN_BIT) && flags.can_score {
         result.flag_grabs_increment = true
         let slot = shadowrun_player_slot(player_index)
         if slot != SHADOWRUN_NONE &&
@@ -1778,7 +1819,7 @@ pub fn shadowrun_engine_picking_up(mut globals: ShadowrunGlobals,
         result.sound = if player.team_index != 0 {
             SHADOWRUN_SOUND_BLUE_TEAM_HAS_THE_FLAG
         } else { SHADOWRUN_SOUND_RED_TEAM_HAS_THE_FLAG }
-        if !assault {
+        if !flags.assault {
             globals.artifact_warning = true
             globals.artifact_warning_ticks = 0
             result.ally_message =
@@ -1793,14 +1834,20 @@ pub fn shadowrun_engine_picking_up(mut globals: ShadowrunGlobals,
     result
 }
 
+@derive(Copy)
+pub struct ShadowrunEngineAllowPickUpFlags {
+    weapon_present: bool,
+    weapon_is_flag: bool,
+}
+
 pub fn shadowrun_engine_allow_pick_up(globals: ShadowrunGlobals,
     player_index: i32, player_team_index: i32,
-    weapon_index: i32, weapon_present: bool, weapon_is_flag: bool,
+    weapon_index: i32, flags: ShadowrunEngineAllowPickUpFlags,
     weapon_flags: u32, weapon_owner_team_index: i32) -> bool {
     if player_index == SHADOWRUN_NONE || weapon_index == SHADOWRUN_NONE {
         return true
     }
-    if !weapon_present || !weapon_is_flag { return true }
+    if !flags.weapon_present || !flags.weapon_is_flag { return true }
     if globals.between_rounds { return false }
     shadowrun_flag_set(weapon_flags, SHADOWRUN_ARTIFACT_TAKEN_BIT) ||
         weapon_owner_team_index != player_team_index
@@ -1893,11 +1940,18 @@ pub fn shadowrun_engine_player_damaged_player(damaging_player_index: i32,
     let _ = damage_type
 }
 
+@derive(Copy)
+pub struct ShadowrunEnginePlayerKilledPlayerFlags {
+    friendly_fire: bool,
+    distributed_client: bool,
+}
+
 pub fn shadowrun_engine_player_killed_player(mut globals: ShadowrunGlobals,
     killing_player_index: i32, dead_player_index: i32,
-    friendly_fire: bool, caster_player_index: i32,
-    players: [ShadowrunPlayerDatum], distributed_client: bool)
+    flags: ShadowrunEnginePlayerKilledPlayerFlags, caster_player_index: i32,
+    players: [ShadowrunPlayerDatum])
     -> ShadowrunKillResult {
+    let distributed_client = flags.distributed_client
     let result = ShadowrunKillResult {
         killer_found: false,
         magic: caster_player_index != SHADOWRUN_NONE,
@@ -1930,7 +1984,7 @@ pub fn shadowrun_engine_player_killed_player(mut globals: ShadowrunGlobals,
             mut_team_index =
                 players[mut_killing_player_index.to_u64()].team_index
         }
-        if friendly_fire {
+        if flags.friendly_fire {
             result.money_paid = globals.settings.money_team_kill
             result.team_money_paid = globals.settings.team_money_team_kill
             shadowrun_add_money(mut globals, mut_killing_player_index,
@@ -1990,15 +2044,21 @@ pub fn shadowrun_engine_test_flag(flag: i32) -> bool {
     flag == 0
 }
 
+@derive(Copy)
+pub struct ShadowrunEnginePlayerMaySpawnFlags {
+    should_spawn: bool,
+    player_quit: bool,
+}
+
 pub fn shadowrun_engine_player_may_spawn(mut globals: ShadowrunGlobals,
-    player_index: i32, should_spawn: bool, player_quit: bool,
+    player_index: i32, flags: ShadowrunEnginePlayerMaySpawnFlags,
     player_team_index: i32) -> bool {
     let slot = shadowrun_player_slot(player_index)
     let team = shadowrun_team(player_team_index)
     let lives = if team == 1 {
         globals.settings.lives_blue
     } else { globals.settings.lives_red }
-    if player_quit {
+    if flags.player_quit {
         if slot != SHADOWRUN_NONE &&
             globals.players[slot.to_u64()].quit_logged_round !=
                 globals.round + 1 {
@@ -2012,7 +2072,7 @@ pub fn shadowrun_engine_player_may_spawn(mut globals: ShadowrunGlobals,
          globals.players[slot.to_u64()].resurrected) {
         return true
     }
-    if !should_spawn { return false }
+    if !flags.should_spawn { return false }
     if slot != SHADOWRUN_NONE &&
         globals.players[slot.to_u64()].death_round == globals.round &&
         globals.players[slot.to_u64()].extra_lives > 0 {
@@ -2032,14 +2092,22 @@ pub fn shadowrun_engine_player_may_spawn(mut globals: ShadowrunGlobals,
     true
 }
 
+@derive(Copy)
+pub struct GameEngineShadowrunCreatureKilledFlags {
+    dead_present: bool,
+    killer_present: bool,
+    killer_is_unit: bool,
+    caster_present: bool,
+    killer_player_present: bool,
+    running: bool,
+    distributed_client: bool,
+}
+
 pub fn game_engine_shadowrun_creature_killed(mut globals: ShadowrunGlobals,
-    dead_unit_index: i32, killing_object_index: i32, dead_present: bool,
-    killer_present: bool, killer_is_unit: bool,
+    dead_unit_index: i32, killing_object_index: i32, flags: GameEngineShadowrunCreatureKilledFlags,
     caster_player_index: i32, killer_player_index: i32,
     killer_creature_master_player_index: i32,
-    caster_present: bool, killer_player_present: bool,
-    killer_team_index: i32, caster_team_index: i32, running: bool,
-    distributed_client: bool, players: [ShadowrunPlayerDatum])
+    killer_team_index: i32, caster_team_index: i32, players: [ShadowrunPlayerDatum])
     -> ShadowrunCreatureKillResult {
     let result = ShadowrunCreatureKillResult {
         paid: false,
@@ -2048,12 +2116,12 @@ pub fn game_engine_shadowrun_creature_killed(mut globals: ShadowrunGlobals,
         killer_player_index: killer_player_index,
         caster_player_index: caster_player_index,
     }
-    if !running || !dead_present || !killer_present ||
-        globals.between_rounds || distributed_client {
+    if !flags.running || !flags.dead_present || !flags.killer_present ||
+        globals.between_rounds || flags.distributed_client {
         return result
     }
-    if caster_player_index == SHADOWRUN_NONE || !killer_is_unit ||
-        !caster_present {
+    if caster_player_index == SHADOWRUN_NONE || !flags.killer_is_unit ||
+        !flags.caster_present {
         return result
     }
     let mut_killing_player_index = killer_player_index
@@ -2063,52 +2131,77 @@ pub fn game_engine_shadowrun_creature_killed(mut globals: ShadowrunGlobals,
     }
     result.killer_player_index = mut_killing_player_index
     if mut_killing_player_index == SHADOWRUN_NONE ||
-        !killer_player_present ||
+        !flags.killer_player_present ||
         killer_team_index == caster_team_index {
         return result
     }
     result.money_paid = globals.settings.money_callback98
     result.team_money_paid = globals.settings.team_money_callback98
     shadowrun_add_money(mut globals, mut_killing_player_index,
-        result.money_paid, players, distributed_client)
+        result.money_paid, players, flags.distributed_client)
     shadowrun_add_team_money(mut globals, killer_team_index,
-        result.team_money_paid, players, distributed_client)
+        result.team_money_paid, players, flags.distributed_client)
     result.paid = true
     let _ = dead_unit_index
     let _ = killing_object_index
     result
 }
 
+@derive(Copy)
+pub struct GameEngineShadowrunAssistFlags {
+    running: bool,
+    distributed_client: bool,
+}
+
 pub fn game_engine_shadowrun_assist(mut globals: ShadowrunGlobals,
-    player_index: i32, running: bool, distributed_client: bool,
+    player_index: i32, flags: GameEngineShadowrunAssistFlags,
     players: [ShadowrunPlayerDatum]) -> bool {
-    if !running || player_index == SHADOWRUN_NONE ||
-        globals.between_rounds || distributed_client {
+    if !flags.running || player_index == SHADOWRUN_NONE ||
+        globals.between_rounds || flags.distributed_client {
         return false
     }
     shadowrun_add_money(mut globals, player_index,
-        globals.settings.money_callback9c, players, distributed_client)
+        globals.settings.money_callback9c, players, flags.distributed_client)
     true
 }
 
-pub fn game_engine_shadowrun_running(shadowrun_mode_active: bool,
-    game_engine_present: bool, game_engine_type: i32) -> bool {
-    shadowrun_mode_active && game_engine_present &&
+@derive(Copy)
+pub struct GameEngineShadowrunRunningFlags {
+    shadowrun_mode_active: bool,
+    game_engine_present: bool,
+}
+
+pub fn game_engine_shadowrun_running(flags: GameEngineShadowrunRunningFlags, game_engine_type: i32) -> bool {
+    flags.shadowrun_mode_active && flags.game_engine_present &&
         game_engine_type == SHADOWRUN_GAME_ENGINE_SHADOWRUN
 }
 
-pub fn game_engine_shadowrun_slayer_shop(shadowrun_mode_active: bool,
-    game_engine_present: bool, game_engine_type: i32) -> bool {
-    shadowrun_mode_active && game_engine_present &&
+@derive(Copy)
+pub struct GameEngineShadowrunSlayerShopFlags {
+    shadowrun_mode_active: bool,
+    game_engine_present: bool,
+}
+
+pub fn game_engine_shadowrun_slayer_shop(flags: GameEngineShadowrunSlayerShopFlags, game_engine_type: i32) -> bool {
+    flags.shadowrun_mode_active && flags.game_engine_present &&
         game_engine_type == SHADOWRUN_GAME_ENGINE_SLAYER
 }
 
-pub fn game_engine_shadowrun_shop(shadowrun_mode_active: bool,
-    game_engine_present: bool, game_engine_type: i32) -> bool {
-    game_engine_shadowrun_running(shadowrun_mode_active,
-        game_engine_present, game_engine_type) ||
-        game_engine_shadowrun_slayer_shop(shadowrun_mode_active,
-            game_engine_present, game_engine_type)
+@derive(Copy)
+pub struct GameEngineShadowrunShopFlags {
+    shadowrun_mode_active: bool,
+    game_engine_present: bool,
+}
+
+pub fn game_engine_shadowrun_shop(flags: GameEngineShadowrunShopFlags, game_engine_type: i32) -> bool {
+    game_engine_shadowrun_running(GameEngineShadowrunRunningFlags {
+        shadowrun_mode_active: flags.shadowrun_mode_active,
+        game_engine_present: flags.game_engine_present,
+    }, game_engine_type) ||
+        game_engine_shadowrun_slayer_shop(GameEngineShadowrunSlayerShopFlags {
+            shadowrun_mode_active: flags.shadowrun_mode_active,
+            game_engine_present: flags.game_engine_present,
+        }, game_engine_type)
 }
 
 pub fn game_engine_shadowrun_slayer_new_map(mut globals: ShadowrunGlobals,
@@ -2126,10 +2219,17 @@ pub fn game_engine_shadowrun_slayer_player_added(
     }
 }
 
+@derive(Copy)
+pub struct GameEngineShadowrunSlayerKilledFlags {
+    friendly_fire: bool,
+    shop: bool,
+    distributed_client: bool,
+    killing_player_exists: bool,
+}
+
 pub fn game_engine_shadowrun_slayer_killed(mut globals: ShadowrunGlobals,
     killing_player_index: i32, dead_player_index: i32,
-    friendly_fire: bool, shop: bool, distributed_client: bool,
-    killing_player_exists: bool, multiple_kills: i32)
+    flags: GameEngineShadowrunSlayerKilledFlags, multiple_kills: i32)
     -> ShadowrunSlayerKillResult {
     let result = ShadowrunSlayerKillResult {
         killer_paid: 0,
@@ -2137,13 +2237,13 @@ pub fn game_engine_shadowrun_slayer_killed(mut globals: ShadowrunGlobals,
         deaths_without_kill_paid: 0,
         multikill: false,
     }
-    if !shop || distributed_client { return result }
+    if !flags.shop || flags.distributed_client { return result }
     let dead_slot = shadowrun_player_slot(dead_player_index)
     let killer_slot = if killing_player_index != dead_player_index {
         shadowrun_player_slot(killing_player_index)
     } else { SHADOWRUN_NONE }
-    if killer_slot != SHADOWRUN_NONE && !friendly_fire &&
-        killing_player_exists {
+    if killer_slot != SHADOWRUN_NONE && !flags.friendly_fire &&
+        flags.killing_player_exists {
         let multikill = multiple_kills > 1
         let pay = if multikill {
             SHADOWRUN_SLAYER_MULTIKILL_MONEY
@@ -2214,12 +2314,17 @@ pub fn game_engine_shadowrun_menus_held(running: bool,
     running && (globals.buy_phase || globals.between_rounds)
 }
 
+@derive(Copy)
+pub struct GameEngineShadowrunResurrectFlags {
+    running: bool,
+    player_quit: bool,
+}
+
 pub fn game_engine_shadowrun_resurrect(mut globals: ShadowrunGlobals,
-    player_index: i32, position: [f32; 3], running: bool,
-    player_quit: bool) -> bool {
-    if !running { return false }
+    player_index: i32, position: [f32; 3], flags: GameEngineShadowrunResurrectFlags) -> bool {
+    if !flags.running { return false }
     let slot = shadowrun_player_slot(player_index)
-    if slot == SHADOWRUN_NONE || player_quit { return false }
+    if slot == SHADOWRUN_NONE || flags.player_quit { return false }
     globals.players[slot.to_u64()].resurrected = true
     globals.players[slot.to_u64()].resurrect_position = position
     true
@@ -2232,15 +2337,20 @@ pub fn game_engine_shadowrun_hud_time(distributed_client: bool,
     host_time + (round_trip_ticks * 0.5).to_i32()
 }
 
+@derive(Copy)
+pub struct GameEngineShadowrunHudStateFlags {
+    running: bool,
+    distributed_client: bool,
+}
+
 pub fn game_engine_shadowrun_hud_state(globals: ShadowrunGlobals,
-    player_index: i32, player_team_index: i32, running: bool,
-    distributed_client: bool, local_time: i32, host_time: i32,
+    player_index: i32, player_team_index: i32, flags: GameEngineShadowrunHudStateFlags, local_time: i32, host_time: i32,
     round_trip_ticks: f32,
     artifact_views: [ShadowrunArtifactView; 5])
     -> (bool, ShadowrunHudState) {
     let state = shadowrun_hud_state_empty()
     let slot = shadowrun_player_slot(player_index)
-    if !running || slot == SHADOWRUN_NONE {
+    if !flags.running || slot == SHADOWRUN_NONE {
         return (false, state)
     }
     let round_player = globals.players[slot.to_u64()]
@@ -2258,7 +2368,7 @@ pub fn game_engine_shadowrun_hud_state(globals: ShadowrunGlobals,
     } else if globals.overtime {
         mut_end = globals.overtime_start_time + globals.overtime_ticks
     }
-    let hud_time = game_engine_shadowrun_hud_time(distributed_client,
+    let hud_time = game_engine_shadowrun_hud_time(flags.distributed_client,
         local_time, host_time, round_trip_ticks)
     state.ticks_left = mut_end - hud_time
     state.overtime = state.phase == 0 && globals.overtime
@@ -2503,15 +2613,25 @@ test "shadowrun default and serialized settings" {
         parsed.lives_red == 4
     assert parsed.artifact_touch_return
     let globals = shadowrun_globals_empty()
-    shadowrun_read_settings(mut globals, true, bytes, true, true, false,
-        false, 0)
+    shadowrun_read_settings(mut globals, ShadowrunReadSettingsFlags {
+        has_block: true,
+        build_2005: true,
+        map_2005: true,
+        test_no_elimination: false,
+        test_money_enabled: false,
+    }, bytes, 0)
     assert globals.build_2005 && globals.overtime_ticks == 45 * 30
     assert globals.play_on
     assert globals.settings.round_count == 10
     assert globals.settings.rounds_to_win == 5
     let short: [u8; 4] = [0; 4]
-    shadowrun_read_settings(mut globals, true, short, false, false, true,
-        true, 777)
+    shadowrun_read_settings(mut globals, ShadowrunReadSettingsFlags {
+        has_block: true,
+        build_2005: false,
+        map_2005: false,
+        test_no_elimination: true,
+        test_money_enabled: true,
+    }, short, 777)
     assert globals.settings.round_count == 13
     assert globals.settings.no_elimination
     assert globals.settings.starting_money == 777
@@ -2683,17 +2803,26 @@ test "shadowrun pickup capture and hud state" {
     weapon.is_flag = true
     weapon.owner_team_index = 1
     let pickup = shadowrun_engine_picking_up(mut globals, 500, mut weapon,
-        0, players[0], players, true, false, 100)
+        0, players[0], players, ShadowrunEnginePickingUpFlags { can_score: true, assault: false }, 100)
     assert pickup.allow && pickup.flag_grabs_increment
     assert pickup.sound == SHADOWRUN_SOUND_RED_TEAM_HAS_THE_FLAG
     assert (pickup.weapon_flags & 0x40) != 0
     assert globals.players[0].money == 25
     assert globals.artifact_taken && globals.artifact_warning
-    assert shadowrun_engine_allow_pick_up(globals, 1, 1, 500, true, true,
+    assert shadowrun_engine_allow_pick_up(globals, 1, 1, 500, ShadowrunEngineAllowPickUpFlags {
+        weapon_present: true,
+        weapon_is_flag: true,
+    },
         weapon.weapon_flags, 1)
-    assert !shadowrun_engine_allow_pick_up(globals, 1, 1, 500, true, true,
+    assert !shadowrun_engine_allow_pick_up(globals, 1, 1, 500, ShadowrunEngineAllowPickUpFlags {
+        weapon_present: true,
+        weapon_is_flag: true,
+    },
         0, 1)
-    assert shadowrun_engine_allow_pick_up(globals, 0, 0, 500, true, true,
+    assert shadowrun_engine_allow_pick_up(globals, 0, 0, 500, ShadowrunEngineAllowPickUpFlags {
+        weapon_present: true,
+        weapon_is_flag: true,
+    },
         0, 1)
     let unit = shadowrun_unit_info_empty()
     unit.position = [0.0, 0.0, 0.0]
@@ -2701,18 +2830,32 @@ test "shadowrun pickup capture and hud state" {
     unit.weapon_object_indices[0] = 500
     let update = shadowrun_engine_player_update(mut globals, 0,
         players[0], unit, players, [shadowrun_artifact_object_empty(); 5],
-        100, false, true, true, weapon.weapon_flags, true, false)
+        100, ShadowrunEnginePlayerUpdateFlags {
+        has_flag: false,
+        can_score: true,
+        weapon_is_flag: true,
+        capture_point_reaches: true,
+        distributed_client: false,
+    }, weapon.weapon_flags)
     assert update.capturing_started
     assert update.capture_point == 0 && update.capture_ticks == 1
     assert globals.capturing
-    let (ok, state) = game_engine_shadowrun_hud_state(globals, 0, 0, true,
-        false, 0, -1, 0.0, [shadowrun_artifact_view_empty(); 5])
+    let (ok, state) = game_engine_shadowrun_hud_state(globals, 0, 0, GameEngineShadowrunHudStateFlags {
+        running: true,
+        distributed_client: false,
+    }, 0, -1, 0.0, [shadowrun_artifact_view_empty(); 5])
     assert ok
     assert state.phase == 0 && state.lives == 1 && state.capturing
     assert state.ticks_left == globals.round_start_time + 300 * 30
     let update2 = shadowrun_engine_player_update(mut globals, 0,
         players[0], unit, players, [shadowrun_artifact_object_empty(); 5],
-        103, false, true, true, weapon.weapon_flags, true, false)
+        103, ShadowrunEnginePlayerUpdateFlags {
+        has_flag: false,
+        can_score: true,
+        weapon_is_flag: true,
+        capture_point_reaches: true,
+        distributed_client: false,
+    }, weapon.weapon_flags)
     assert update2.captured && update2.score_sound ==
         SHADOWRUN_SOUND_RED_TEAM_SCORE
 }
@@ -2778,21 +2921,43 @@ test "shadowrun variants slayer shop and engine predicates" {
     let reversed = build_game_variant_shadowrun_reversed()
     assert game_engine_shadowrun_reversed(reversed)
     assert game_engine_shadowrun_assault(reversed)
-    assert game_engine_shadowrun_running(true, true, 8)
-    assert !game_engine_shadowrun_running(true, true, 2)
-    assert game_engine_shadowrun_slayer_shop(true, true, 2)
-    assert game_engine_shadowrun_shop(true, true, 2)
+    assert game_engine_shadowrun_running(GameEngineShadowrunRunningFlags {
+        shadowrun_mode_active: true,
+        game_engine_present: true,
+    }, 8)
+    assert !game_engine_shadowrun_running(GameEngineShadowrunRunningFlags {
+        shadowrun_mode_active: true,
+        game_engine_present: true,
+    }, 2)
+    assert game_engine_shadowrun_slayer_shop(GameEngineShadowrunSlayerShopFlags {
+        shadowrun_mode_active: true,
+        game_engine_present: true,
+    }, 2)
+    assert game_engine_shadowrun_shop(GameEngineShadowrunShopFlags {
+        shadowrun_mode_active: true,
+        game_engine_present: true,
+    }, 2)
     let globals = shadowrun_globals_empty()
     game_engine_shadowrun_slayer_new_map(mut globals, true)
     globals.players[0].money = 100
     let kill = game_engine_shadowrun_slayer_killed(mut globals, 0, 1,
-        false, true, false, true, 2)
+        GameEngineShadowrunSlayerKilledFlags {
+            friendly_fire: false,
+            shop: true,
+            distributed_client: false,
+            killing_player_exists: true,
+        }, 2)
     assert kill.killer_paid == 750 && kill.multikill
     assert globals.players[0].money == 850
     assert globals.players[0].kills == 1
     globals.players[1].deaths_without_kill = 2
     let death = game_engine_shadowrun_slayer_killed(mut globals, 0, 1,
-        true, true, false, true, 1)
+        GameEngineShadowrunSlayerKilledFlags {
+            friendly_fire: true,
+            shop: true,
+            distributed_client: false,
+            killing_player_exists: true,
+        }, 1)
     assert death.deaths_without_kill_paid == 500
     assert globals.players[1].money == 500
     assert globals.players[1].deaths_paid
@@ -2805,20 +2970,35 @@ test "shadowrun spawn kill weapon and contained helpers" {
     let globals = shadowrun_globals_empty()
     globals.settings = shadowrun_default_settings()
     globals.buy_phase = true
-    assert shadowrun_engine_player_may_spawn(mut globals, 0, true, false, 0)
+    assert shadowrun_engine_player_may_spawn(mut globals, 0, ShadowrunEnginePlayerMaySpawnFlags {
+        should_spawn: true,
+        player_quit: false,
+    }, 0)
     globals.buy_phase = false
     globals.round = 2
     globals.players[0].death_round = 2
     globals.players[0].deaths = 1
-    assert !shadowrun_engine_player_may_spawn(mut globals, 0, true, false, 0)
+    assert !shadowrun_engine_player_may_spawn(mut globals, 0, ShadowrunEnginePlayerMaySpawnFlags {
+        should_spawn: true,
+        player_quit: false,
+    }, 0)
     globals.players[0].extra_lives = 1
-    assert shadowrun_engine_player_may_spawn(mut globals, 0, true, false, 0)
+    assert shadowrun_engine_player_may_spawn(mut globals, 0, ShadowrunEnginePlayerMaySpawnFlags {
+        should_spawn: true,
+        player_quit: false,
+    }, 0)
     assert globals.players[0].extra_lives == 0
-    assert !shadowrun_engine_player_may_spawn(mut globals, 0, true, true, 0)
+    assert !shadowrun_engine_player_may_spawn(mut globals, 0, ShadowrunEnginePlayerMaySpawnFlags {
+        should_spawn: true,
+        player_quit: true,
+    }, 0)
     globals.build_2005 = true
     globals.play_on = true
     globals.players[0].extra_lives = 0
-    assert shadowrun_engine_player_may_spawn(mut globals, 0, true, false, 0)
+    assert shadowrun_engine_player_may_spawn(mut globals, 0, ShadowrunEnginePlayerMaySpawnFlags {
+        should_spawn: true,
+        player_quit: false,
+    }, 0)
     assert globals.players[0].zombie
     assert shadowrun_engine_test_flag(0)
     assert !shadowrun_engine_test_flag(1)
@@ -2830,18 +3010,27 @@ test "shadowrun spawn kill weapon and contained helpers" {
     globals.settings.money_kill = 50
     globals.settings.team_money_kill = 10
     let killed = shadowrun_engine_player_killed_player(mut globals, 0, 1,
-        false, -1, players, false)
+        ShadowrunEnginePlayerKilledPlayerFlags {
+            friendly_fire: false,
+            distributed_client: false,
+        }, -1, players)
     assert killed.killer_found && killed.money_paid == 50
     assert globals.players[0].money == 60
     assert globals.players[1].deaths == 1
     let again = shadowrun_engine_player_killed_player(mut globals, 0, 1,
-        false, -1, players, false)
+        ShadowrunEnginePlayerKilledPlayerFlags {
+            friendly_fire: false,
+            distributed_client: false,
+        }, -1, players)
     assert again.again && again.money_paid == 250
-    let assist = game_engine_shadowrun_assist(mut globals, 0, true, false,
+    let assist = game_engine_shadowrun_assist(mut globals, 0, GameEngineShadowrunAssistFlags {
+        running: true,
+        distributed_client: false,
+    },
         players)
     assert assist
     assert game_engine_shadowrun_resurrect(mut globals, 0,
-        [1.0, 2.0, 3.0], true, false)
+        [1.0, 2.0, 3.0], GameEngineShadowrunResurrectFlags { running: true, player_quit: false })
     assert globals.players[0].resurrected
     let (ok, pos) = game_engine_shadowrun_capture_point_position(globals, 0)
     assert !ok && pos[0] == 0.0

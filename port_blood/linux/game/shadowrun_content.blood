@@ -145,8 +145,7 @@ pub fn shadowrun_content_winner(state: ShadowrunContentState, location: str) -> 
     SHADOWRUN_CONTENT_NEWEST
 }
 
-pub fn shadowrun_content_clash(mut state: ShadowrunContentState, location: str,
-                               kind: str, mine: str, theirs: str) -> bool {
+pub fn shadowrun_content_clash(mut state: ShadowrunContentState, location: str) -> bool {
     let winner = shadowrun_content_winner(state, location)
     state.clashes += 1
     if winner == SHADOWRUN_CONTENT_2004 { state.kept_2004 += 1 }
@@ -266,7 +265,7 @@ test "shadowrun content forced groups and clash policy" {
     assert !shadowrun_content_forced(0x12345678)
     let group_name = shadowrun_content_group_name(TAG_SRUD)
     assert group_name[0] == 0x73 && group_name[3] == 0x64
-    let clash = shadowrun_content_clash(mut state, "0x50c", "word", "1", "2")
+    let clash = shadowrun_content_clash(mut state, "0x50c")
     assert clash && state.clashes == 1
     assert shadowrun_content_is_tag_index(0x40000001, [0, 0x40000001])
     assert !shadowrun_content_is_tag_index(0x40000001, [0])

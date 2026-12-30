@@ -157,12 +157,18 @@ pub fn ctf_sound_for_swap(team_index: i32) -> i32 {
     else { CTF_SOUND_RED_TEAM_CTF }
 }
 
+@derive(Copy)
+pub struct CtfBotVariantSupportedFlags {
+    teams: bool,
+    assault: bool,
+    flag_must_reset: bool,
+}
+
 // game_engine_ctf_bot_variant_supported: standard CTF only.
-pub fn ctf_bot_variant_supported(engine_index: i32, teams: bool,
-                                 assault: bool, flag_must_reset: bool,
+pub fn ctf_bot_variant_supported(engine_index: i32, flags: CtfBotVariantSupportedFlags,
                                  single_flag_time: i32) -> bool {
-    engine_index == GAME_ENGINE_CTF && teams && !assault &&
-        !flag_must_reset && single_flag_time == 0
+    engine_index == GAME_ENGINE_CTF && flags.teams && !flags.assault &&
+        !flags.flag_must_reset && single_flag_time == 0
 }
 
 // ctf_find_flag_carrier: first player carrying the flag weapon.
@@ -231,12 +237,31 @@ test "ctf proximity flags sounds and bot support" {
     assert ctf_sound_for_return(CTF_TEAM_RED) ==
         CTF_SOUND_RED_TEAM_FLAG_RETURNED
     assert ctf_sound_for_swap(CTF_TEAM_RED) == CTF_SOUND_BLUE_TEAM_CTF
-    assert ctf_bot_variant_supported(GAME_ENGINE_CTF, true, false, false, 0)
-    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, true, true, false, 0)
-    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, true, false, true, 0)
-    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, true, false, false, 1)
-    assert !ctf_bot_variant_supported(GAME_ENGINE_SLAYER, true, false,
-        false, 0)
+    assert ctf_bot_variant_supported(GAME_ENGINE_CTF, CtfBotVariantSupportedFlags {
+        teams: true,
+        assault: false,
+        flag_must_reset: false,
+    }, 0)
+    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, CtfBotVariantSupportedFlags {
+        teams: true,
+        assault: true,
+        flag_must_reset: false,
+    }, 0)
+    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, CtfBotVariantSupportedFlags {
+        teams: true,
+        assault: false,
+        flag_must_reset: true,
+    }, 0)
+    assert !ctf_bot_variant_supported(GAME_ENGINE_CTF, CtfBotVariantSupportedFlags {
+        teams: true,
+        assault: false,
+        flag_must_reset: false,
+    }, 1)
+    assert !ctf_bot_variant_supported(GAME_ENGINE_SLAYER, CtfBotVariantSupportedFlags {
+        teams: true,
+        assault: false,
+        flag_must_reset: false,
+    }, 0)
     let players: [i32; 3] = [10, 11, 12]
     let has_unit: [bool; 3] = [true, true, true]
     let has_weapon: [bool; 3] = [false, true, false]

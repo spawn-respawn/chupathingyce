@@ -66,35 +66,57 @@ pub fn ce_delta_flush(value: f64) -> f64 {
     if value < 0.0001 && value > -0.0001 { 0.0 } else { value }
 }
 
+@derive(Copy)
+pub struct CeDeltaPositionAxisFlags {
+    offset_form: bool,
+    compact: bool,
+}
+
 // One axis of a whole or offset position.
-pub fn ce_delta_position_axis(number: u32, offset_form: bool,
-                              compact: bool) -> f64 {
-    if offset_form {
+pub fn ce_delta_position_axis(number: u32, flags: CeDeltaPositionAxisFlags) -> f64 {
+    if flags.offset_form {
         let magnitude = number & ((1u32 << 9) - 1u32)
         let magnitude_value = ce_delta_fraction(magnitude, OFFSET_BITS) *
             OFFSET_RANGE
         if (number >> 9) & 1 != 0 { -magnitude_value } else { magnitude_value }
     } else {
-        let width = if compact { COMPACT_POSITION_BITS } else {
+        let width = if flags.compact { COMPACT_POSITION_BITS } else {
             POSITION_BITS }
         ce_delta_fraction(number, width) * POSITION_RANGE - POSITION_RANGE / 2.0
     }
 }
 
+@derive(Copy)
+pub struct CeDeltaPositionApplyFlags {
+    offset_form: bool,
+    compact: bool,
+}
+
 // An offset position accumulates; a whole one replaces.
 pub fn ce_delta_position_apply(previous: f64, number: u32,
-                               offset_form: bool, compact: bool) -> f64 {
-    if offset_form {
-        previous + ce_delta_position_axis(number, true, compact)
+                               flags: CeDeltaPositionApplyFlags) -> f64 {
+    if flags.offset_form {
+        previous + ce_delta_position_axis(number, CeDeltaPositionAxisFlags {
+            offset_form: true,
+            compact: flags.compact,
+        })
     } else {
-        ce_delta_position_axis(number, false, compact)
+        ce_delta_position_axis(number, CeDeltaPositionAxisFlags {
+            offset_form: false,
+            compact: flags.compact,
+        })
     }
 }
 
-pub fn ce_delta_velocity_axis(number: u32, bits: f64, compact: bool,
-                              zero: bool) -> f64 {
-    if zero { return 0.0 }
-    let width = if compact { COMPACT_VELOCITY_BITS } else { VELOCITY_BITS }
+@derive(Copy)
+pub struct CeDeltaVelocityAxisFlags {
+    compact: bool,
+    zero: bool,
+}
+
+pub fn ce_delta_velocity_axis(number: u32, bits: f64, flags: CeDeltaVelocityAxisFlags) -> f64 {
+    if flags.zero { return 0.0 }
+    let width = if flags.compact { COMPACT_VELOCITY_BITS } else { VELOCITY_BITS }
     ce_delta_fraction(number, width) * 2.0 * bits - bits
 }
 
@@ -129,13 +151,28 @@ test "ce delta widths and fractions" {
 }
 
 test "ce delta position and velocity decode" {
-    assert ce_delta_position_axis(0, false, false) == -5000.0
-    assert ce_delta_position_axis((1u32 << 31) - 1u32, false, false) == 5000.0
-    let offset = ce_delta_position_axis((1u32 << 9) | 256u32, true, false)
+    assert ce_delta_position_axis(0, CeDeltaPositionAxisFlags {
+        offset_form: false,
+        compact: false,
+    }) == -5000.0
+    assert ce_delta_position_axis((1u32 << 31) - 1u32, CeDeltaPositionAxisFlags {
+        offset_form: false,
+        compact: false,
+    }) == 5000.0
+    let offset = ce_delta_position_axis((1u32 << 9) | 256u32, CeDeltaPositionAxisFlags {
+        offset_form: true,
+        compact: false,
+    })
     assert offset < -4.0 && offset > -4.1
-    assert ce_delta_position_apply(10.0, 0, true, false) == 10.0
-    assert ce_delta_velocity_axis(0, 100.0, false, false) == -100.0
-    assert ce_delta_velocity_axis(0, 100.0, false, true) == 0.0
+    assert ce_delta_position_apply(10.0, 0, CeDeltaPositionApplyFlags {
+        offset_form: true,
+        compact: false,
+    }) == 10.0
+    assert ce_delta_velocity_axis(0, 100.0, CeDeltaVelocityAxisFlags {
+        compact: false,
+        zero: false,
+    }) == -100.0
+    assert ce_delta_velocity_axis(0, 100.0, CeDeltaVelocityAxisFlags { compact: false, zero: true }) == 0.0
     assert ce_delta_finite_real(0x3f800000)
     assert !ce_delta_finite_real(0x7fc00000)
     assert ce_delta_readable([0, 1], CE_FIELD_ENCODINGS)

@@ -441,11 +441,17 @@ pub struct LuaOpenSaucePpGlobalCommand {
     new_value: f32,
 }
 
+@derive(Copy)
+pub struct LuaOpensauceAccessMatchFlags {
+    map_is_opensauce: bool,
+    write: bool,
+}
+
 // Converts the OpenSauce debug-options access at an address into the host
 // field slot and field offset. Outside the answered range is -1, a refused
 // write or unaligned gap is 0, and an accepted access is 1.
 pub fn lua_opensauce_access_match(
-    map_is_opensauce: bool, write: bool, address: u32, size: u32,
+    flags: LuaOpensauceAccessMatchFlags, address: u32, size: u32,
 ) -> LuaOpenSauceAccessMatch {
     let none = LuaOpenSauceAccessMatch {
         result: LUA_OPENSAUCE_ACCESS_OUTSIDE, slot: -1, field_offset: 0,
@@ -453,7 +459,7 @@ pub fn lua_opensauce_access_match(
     let first = LUA_OPENSAUCE_DEBUG_OPTIONS + LUA_OPENSAUCE_PROFILE_PRINT_LOCKS
     let last = LUA_OPENSAUCE_DEBUG_OPTIONS + LUA_OPENSAUCE_F +
         LUA_OPENSAUCE_F_COUNT * 4u32
-    if address < first || address + size > last || !map_is_opensauce {
+    if address < first || address + size > last || !flags.map_is_opensauce {
         return none
     }
     let offset = address - LUA_OPENSAUCE_DEBUG_OPTIONS
@@ -462,7 +468,7 @@ pub fn lua_opensauce_access_match(
         let field = LUA_OPENSAUCE_DEBUG_FIELDS[index]
         if offset >= field.relative_offset &&
             offset + size <= field.relative_offset + field.size {
-            if write && !field.writable {
+            if flags.write && !field.writable {
                 return LuaOpenSauceAccessMatch {
                     result: LUA_OPENSAUCE_ACCESS_REFUSED,
                     slot: field.slot, field_offset: 0,
@@ -514,12 +520,17 @@ pub fn lua_opensauce_hs_function(
     }
 }
 
+@derive(Copy)
+pub struct LuaOpensauceHsFunctionFindFlags {
+    map_is_opensauce: bool,
+    host_module_has: bool,
+}
+
 // A function is found by name only on OpenSauce maps and only when the host
 // OpenSauce module does not already own that function.
 pub fn lua_opensauce_hs_function_find(
-    name: str, map_is_opensauce: bool, host_module_has: bool,
-) -> i16 {
-    if !map_is_opensauce || host_module_has { return -1 }
+    name: str, flags: LuaOpensauceHsFunctionFindFlags) -> i16 {
+    if !flags.map_is_opensauce || flags.host_module_has { return -1 }
     let index: u64 = 0
     while index < LUA_OPENSAUCE_HS_FUNCTION_COUNT.to_u64() {
         if lua_opensauce_case_equal(
@@ -948,34 +959,37 @@ pub fn lua_opensauce_unit_integer_value(field: i16, raw: i32) -> i32 {
 test "opensauce debug option field mapping and refusal" {
     let base = LUA_OPENSAUCE_DEBUG_OPTIONS
     let f0 = lua_opensauce_access_match(
-        true, false, base + 0x78, 4)
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: false }, base + 0x78, 4)
     assert f0.result == LUA_OPENSAUCE_ACCESS_DONE && f0.slot == 3 &&
         f0.field_offset == 0
     let partial = lua_opensauce_access_match(
-        true, true, base + 0x7e, 2)
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: true }, base + 0x7e, 2)
     assert partial.result == LUA_OPENSAUCE_ACCESS_DONE &&
         partial.slot == 4 && partial.field_offset == 2
     let last = lua_opensauce_access_match(
-        true, true, base + 0x8c, 4)
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: true }, base + 0x8c, 4)
     assert last.result == LUA_OPENSAUCE_ACCESS_DONE && last.slot == 8
     // Profile debug options are read-only.
     assert lua_opensauce_access_match(
-        true, true, base + 0x64, 4).result ==
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: true }, base + 0x64, 4).result ==
         LUA_OPENSAUCE_ACCESS_REFUSED
     assert lua_opensauce_access_match(
-        true, false, base + 0x64, 4).result == LUA_OPENSAUCE_ACCESS_DONE
+        LuaOpensauceAccessMatchFlags {
+            map_is_opensauce: true,
+            write: false,
+        }, base + 0x64, 4).result == LUA_OPENSAUCE_ACCESS_DONE
     // Gaps, cross-field spans, outside addresses and ordinary maps.
     assert lua_opensauce_access_match(
-        true, false, base + 0x6c, 4).result ==
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: false }, base + 0x6c, 4).result ==
         LUA_OPENSAUCE_ACCESS_OUTSIDE
     assert lua_opensauce_access_match(
-        true, false, base + 0x78, 6).result ==
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: false }, base + 0x78, 6).result ==
         LUA_OPENSAUCE_ACCESS_OUTSIDE
     assert lua_opensauce_access_match(
-        true, false, base + 0x60, 4).result ==
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: true, write: false }, base + 0x60, 4).result ==
         LUA_OPENSAUCE_ACCESS_OUTSIDE
     assert lua_opensauce_access_match(
-        false, false, base + 0x78, 4).result ==
+        LuaOpensauceAccessMatchFlags { map_is_opensauce: false, write: false }, base + 0x78, 4).result ==
         LUA_OPENSAUCE_ACCESS_OUTSIDE
 }
 
@@ -995,11 +1009,20 @@ test "opensauce script words, globals and function table" {
     assert lua_opensauce_pp_global_index("PP_FXAA_ENABLED") == 2
     assert lua_opensauce_pp_global_index("none") == -1
     assert lua_opensauce_hs_function_find(
-        "pp_unload", true, false) == 2
+        "pp_unload", LuaOpensauceHsFunctionFindFlags {
+        map_is_opensauce: true,
+        host_module_has: false,
+    }) == 2
     assert lua_opensauce_hs_function_find(
-        "pp_unload", false, false) == -1
+        "pp_unload", LuaOpensauceHsFunctionFindFlags {
+        map_is_opensauce: false,
+        host_module_has: false,
+    }) == -1
     assert lua_opensauce_hs_function_find(
-        "pp_unload", true, true) == -1
+        "pp_unload", LuaOpensauceHsFunctionFindFlags {
+        map_is_opensauce: true,
+        host_module_has: true,
+    }) == -1
     assert lua_opensauce_hs_function_valid(19, true)
     assert !lua_opensauce_hs_function_valid(20, true)
     assert !lua_opensauce_hs_function_valid(0, false)

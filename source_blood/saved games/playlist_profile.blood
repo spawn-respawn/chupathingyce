@@ -308,22 +308,27 @@ fn playlist_profile_variant_write_i32(mut variant: PlaylistGameVariant,
         value.to_u32())
 }
 
+@derive(Copy)
+pub struct PlaylistProfileVariantCleanupFlags {
+    shadowrun_mode: bool,
+    game_browser: bool,
+}
+
 // game_engine_variant_cleanup's profile-facing sanitization: the desktop
 // build (HALO_GAME_BROWSER) takes Bomb (engine 6); game_browser selects that
 // or the console 1..5 clamp, shadowrun_mode mirrors the host mode switch.
 pub fn playlist_profile_variant_cleanup(mut variant: PlaylistGameVariant,
-                                        shadowrun_mode: bool,
-                                        game_browser: bool) {
+                                        flags: PlaylistProfileVariantCleanupFlags) {
     let original_engine = variant.game_engine_index
     playlist_profile_loaded(mut variant)
-    let max_engine = if game_browser {
+    let max_engine = if flags.game_browser {
         PLAYLIST_PROFILE_ENGINE_BOMB
     } else {
         PLAYLIST_PROFILE_LAST_STANDARD_ENGINE
     }
     variant.game_engine_index = playlist_profile_pin_i32(
         variant.game_engine_index, 1, max_engine)
-    if shadowrun_mode &&
+    if flags.shadowrun_mode &&
         (original_engine == PLAYLIST_PROFILE_ENGINE_SHADOWRUN ||
          variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB) {
         variant.game_engine_index = PLAYLIST_PROFILE_ENGINE_SHADOWRUN
@@ -387,7 +392,7 @@ pub fn playlist_profile_variant_cleanup(mut variant: PlaylistGameVariant,
                 PLAYLIST_PROFILE_MAXIMUM_ODDBALLS))
     } else if variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_SHADOWRUN {
         variant.universal_variant.teams = 1
-    } else if game_browser &&
+    } else if flags.game_browser &&
         variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB {
         variant.universal_variant.teams = 1
         let arm = playlist_profile_variant_read_i32(variant, 0)
@@ -414,16 +419,23 @@ pub fn playlist_profile_variant_cleanup(mut variant: PlaylistGameVariant,
     }
 }
 
+@derive(Copy)
+pub struct PlaylistProfileNewVariantFlags {
+    shadowrun_mode: bool,
+    game_browser: bool,
+}
+
 // playlist_profile_new: the slayer default has its system-default bit
 // cleared, is cleaned up and receives the user's name.
-pub fn playlist_profile_new_variant(name: [u16], shadowrun_mode: bool,
-                                    game_browser: bool)
+pub fn playlist_profile_new_variant(name: [u16], options: PlaylistProfileNewVariantFlags)
     -> PlaylistGameVariant {
-    let variant = playlist_profile_default_slayer_variant(shadowrun_mode)
+    let variant = playlist_profile_default_slayer_variant(options.shadowrun_mode)
     variant.flags = variant.flags & (0xffffu16 ^
         PLAYLIST_PROFILE_SYSTEM_DEFAULT_BIT)
-    playlist_profile_variant_cleanup(mut variant, shadowrun_mode,
-        game_browser)
+    playlist_profile_variant_cleanup(mut variant, PlaylistProfileVariantCleanupFlags {
+        shadowrun_mode: options.shadowrun_mode,
+        game_browser: options.game_browser,
+    })
     playlist_profile_set_variant_name(mut variant, name)
     variant
 }
@@ -579,12 +591,17 @@ pub fn playlist_profile_default_modes() -> [u8; 16] {
     modes
 }
 
+@derive(Copy)
+pub struct PlaylistProfileOptionsDefaultFlags {
+    has_variant: bool,
+    game_browser: bool,
+}
+
 // game_variant_options_default: the PC options a variant without saved
 // options uses (or a null variant); a melee-only Bomb gametype starts with
 // no weapons and no map weapons in the desktop build.
 pub fn playlist_profile_options_default(variant: PlaylistGameVariant,
-                                        has_variant: bool,
-                                        game_browser: bool)
+                                        flags: PlaylistProfileOptionsDefaultFlags)
     -> PlaylistGameVariantOptions {
     let options = playlist_profile_options_empty()
     options.friendly_fire = PLAYLIST_PROFILE_FRIENDLY_FIRE_ON
@@ -593,19 +610,19 @@ pub fn playlist_profile_options_default(variant: PlaylistGameVariant,
         PLAYLIST_PROFILE_LOADOUT_WEAPON_ASSAULT_RIFLE
     options.secondary_weapon = PLAYLIST_PROFILE_LOADOUT_WEAPON_PISTOL
     options.radar_players = PLAYLIST_PROFILE_RADAR_PLAYERS_ALL
-    if has_variant &&
+    if flags.has_variant &&
         (variant.universal_variant.flags &
          PLAYLIST_PROFILE_VARIANT_FLAG_DRAW_OBJECT_IN_MOTION_SENSOR) == 0 {
         options.radar_players = PLAYLIST_PROFILE_RADAR_PLAYERS_NONE
     }
-    let vehicle_set: u8 = if has_variant {
+    let vehicle_set: u8 = if flags.has_variant {
         variant.universal_variant.vehicle_set.to_u8()
     } else {
         0
     }
     options.vehicle_set[0] = vehicle_set
     options.vehicle_set[1] = vehicle_set
-    if game_browser && has_variant &&
+    if flags.game_browser && flags.has_variant &&
         variant.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB &&
         (variant.engine_variant[12].to_u32() &
          PLAYLIST_PROFILE_BOMB_FLAG_MELEE_ONLY.to_u32()) != 0 {
@@ -846,11 +863,16 @@ pub fn playlist_profile_map_default_count(shadowrun_mode: bool) -> i32 {
         (if shadowrun_mode { 1 } else { 0 })
 }
 
-pub fn playlist_profile_port_default_count(shadowrun_mode: bool,
-                                           game_browser: bool) -> i32 {
-    if !game_browser {
+@derive(Copy)
+pub struct PlaylistProfilePortDefaultCountFlags {
+    shadowrun_mode: bool,
+    game_browser: bool,
+}
+
+pub fn playlist_profile_port_default_count(flags: PlaylistProfilePortDefaultCountFlags) -> i32 {
+    if !flags.game_browser {
         0
-    } else if shadowrun_mode {
+    } else if flags.shadowrun_mode {
         PLAYLIST_PROFILE_NUMBER_OF_SHADOWRUN_DEFAULT_PROFILES
     } else {
         PLAYLIST_PROFILE_NUMBER_OF_PORT_DEFAULT_PROFILES
@@ -881,20 +903,28 @@ fn playlist_profile_copy_u16_text(source: [u16], mut out: [u16]) -> bool {
     true
 }
 
+@derive(Copy)
+pub struct PlaylistProfileDefaultNameFlags {
+    shadowrun_mode: bool,
+    game_browser: bool,
+}
+
 // playlist_profile_default_name: built-in port defaults after the map's 26
 // names (or Shadowrun's two), the ShadowRun 2004 override for the map's
 // first entry in Shadowrun mode, otherwise the caller-resolved map string
 // list entry (string_list_index NONE -> none).
 pub fn playlist_profile_default_name(profile_index: i32,
                                      string_list_index: i32,
-                                     shadowrun_mode: bool,
-                                     game_browser: bool,
+                                     flags: PlaylistProfileDefaultNameFlags,
                                      map_name: [u16],
                                      mut out: [u16]) -> bool {
+    let shadowrun_mode = flags.shadowrun_mode
     if out.len() > 0 { out[0] = 0 }
     let map_count = playlist_profile_map_default_count(shadowrun_mode)
-    let port_count = playlist_profile_port_default_count(shadowrun_mode,
-        game_browser)
+    let port_count = playlist_profile_port_default_count(PlaylistProfilePortDefaultCountFlags {
+        shadowrun_mode: shadowrun_mode,
+        game_browser: flags.game_browser,
+    })
     if profile_index >= map_count &&
         profile_index < map_count + port_count {
         let port_index = profile_index - map_count
@@ -927,10 +957,16 @@ pub fn playlist_profile_default_available(profile_index: i32,
     game_browser && profile_index < map_default_count + port_default_count
 }
 
+@derive(Copy)
+pub struct PlaylistProfileGetFromPathAcceptFlags {
+    open_ok: bool,
+    read_ok: bool,
+    checksum_ok: bool,
+}
+
 // playlist_profile_get_from_path checksum/read policy.
-pub fn playlist_profile_get_from_path_accept(open_ok: bool, read_ok: bool,
-                                             checksum_ok: bool) -> bool {
-    open_ok && read_ok && checksum_ok
+pub fn playlist_profile_get_from_path_accept(flags: PlaylistProfileGetFromPathAcceptFlags) -> bool {
+    flags.open_ok && flags.read_ok && flags.checksum_ok
 }
 
 // playlist_profile_delete outcome.
@@ -956,13 +992,19 @@ test "playlist variant layout slayer default and cleanup" {
         playlist_profile_default_slayer_variant(true)
     assert shadowrun_slayer.universal_variant.score_to_win == 25
 
-    let named = playlist_profile_new_variant([65, 66, 0], false, true)
+    let named = playlist_profile_new_variant([65, 66, 0], PlaylistProfileNewVariantFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    })
     assert named.flags == 0
     assert named.human_readable_game_description[0] == 65 &&
         named.human_readable_game_description[2] == 0
     let long_name: [u16; 14] = [67, 67, 67, 67, 67, 67, 67, 67, 67, 67, 67,
         67, 67, 67]
-    let truncated = playlist_profile_new_variant(long_name, false, true)
+    let truncated = playlist_profile_new_variant(long_name, PlaylistProfileNewVariantFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    })
     assert truncated.human_readable_game_description[10] == 67 &&
         truncated.human_readable_game_description[11] == 0
 
@@ -978,7 +1020,10 @@ test "playlist variant layout slayer default and cleanup" {
     dirty.universal_variant.weapon_set = 99
     dirty.universal_variant.vehicle_set = -1
     dirty.human_readable_game_description[11] = 88
-    playlist_profile_variant_cleanup(mut dirty, false, true)
+    playlist_profile_variant_cleanup(mut dirty, PlaylistProfileVariantCleanupFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    })
     assert dirty.game_engine_index == PLAYLIST_PROFILE_ENGINE_BOMB
     assert dirty.universal_variant.teams == 1 &&
         dirty.universal_variant.odd_man_out == 1
@@ -999,7 +1044,10 @@ test "playlist variant layout slayer default and cleanup" {
     ctf.universal_variant.weapon_set = -7
     ctf.engine_variant[0] = 5
     ctf.engine_variant[1] = 9
-    playlist_profile_variant_cleanup(mut ctf, false, true)
+    playlist_profile_variant_cleanup(mut ctf, PlaylistProfileVariantCleanupFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    })
     assert ctf.universal_variant.teams == 1
     assert ctf.engine_variant[0] == 1 && ctf.engine_variant[1] == 1
     assert ctf.universal_variant.health == 4.0
@@ -1013,7 +1061,10 @@ test "playlist variant layout slayer default and cleanup" {
     bomb.engine_variant[12] = 0xff
     bomb.engine_variant[13] = 9
     bomb.engine_variant[14] = 7
-    playlist_profile_variant_cleanup(mut bomb, false, true)
+    playlist_profile_variant_cleanup(mut bomb, PlaylistProfileVariantCleanupFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    })
     assert bomb.universal_variant.teams == 1
     assert playlist_profile_variant_read_i32(bomb, 0) == 60
     assert playlist_profile_variant_read_i32(bomb, 4) == 600
@@ -1023,7 +1074,10 @@ test "playlist variant layout slayer default and cleanup" {
 
     let shadowrun = playlist_profile_variant_empty()
     shadowrun.game_engine_index = 8
-    playlist_profile_variant_cleanup(mut shadowrun, true, false)
+    playlist_profile_variant_cleanup(mut shadowrun, PlaylistProfileVariantCleanupFlags {
+        shadowrun_mode: true,
+        game_browser: false,
+    })
     assert shadowrun.game_engine_index ==
         PLAYLIST_PROFILE_ENGINE_SHADOWRUN &&
         shadowrun.universal_variant.teams == 1
@@ -1036,7 +1090,10 @@ test "playlist PC options versions sanitization and defaults" {
         defaults[7] == 1 && defaults[9] == 1 && defaults[12] == 0
 
     let slayer = playlist_profile_default_slayer_variant(false)
-    let options = playlist_profile_options_default(slayer, true, true)
+    let options = playlist_profile_options_default(slayer, PlaylistProfileOptionsDefaultFlags {
+        has_variant: true,
+        game_browser: true,
+    })
     assert options.friendly_fire == 0 && options.loadout == 0 &&
         options.primary_weapon == 2 && options.secondary_weapon == 3 &&
         options.radar_players == 0 && options.vehicle_set[0] == 2 &&
@@ -1044,16 +1101,25 @@ test "playlist PC options versions sanitization and defaults" {
     let no_sensor = playlist_profile_default_slayer_variant(false)
     no_sensor.universal_variant.flags = 0
     let no_sensor_options =
-        playlist_profile_options_default(no_sensor, true, true)
+        playlist_profile_options_default(no_sensor, PlaylistProfileOptionsDefaultFlags {
+            has_variant: true,
+            game_browser: true,
+        })
     assert no_sensor_options.radar_players == 2
     let null_options = playlist_profile_options_default(
-        playlist_profile_variant_empty(), false, true)
+        playlist_profile_variant_empty(), PlaylistProfileOptionsDefaultFlags {
+            has_variant: false,
+            game_browser: true,
+        })
     assert null_options.radar_players == 0 &&
         null_options.vehicle_set[0] == 0
     let bomb = playlist_profile_default_slayer_variant(false)
     bomb.game_engine_index = PLAYLIST_PROFILE_ENGINE_BOMB
     bomb.engine_variant[12] = PLAYLIST_PROFILE_BOMB_FLAG_MELEE_ONLY
-    let bomb_options = playlist_profile_options_default(bomb, true, true)
+    let bomb_options = playlist_profile_options_default(bomb, PlaylistProfileOptionsDefaultFlags {
+        has_variant: true,
+        game_browser: true,
+    })
     assert bomb_options.loadout == 1 && bomb_options.primary_weapon == 0 &&
         bomb_options.secondary_weapon == 0 && bomb_options.no_map_weapons == 1
 
@@ -1143,13 +1209,16 @@ test "playlist PC options versions sanitization and defaults" {
 
 test "playlist full block codec and default names" {
     let variant = playlist_profile_new_variant([83, 108, 97, 121, 101, 114, 0],
-        false, true)
+        PlaylistProfileNewVariantFlags { shadowrun_mode: false, game_browser: true })
     variant.universal_variant.health = 2.5
     variant.engine_variant[0] = 1
     variant.flags = 0x1234
     let variant_signature: [u8; 20] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
         11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    let options = playlist_profile_options_default(variant, true, true)
+    let options = playlist_profile_options_default(variant, PlaylistProfileOptionsDefaultFlags {
+        has_variant: true,
+        game_browser: true,
+    })
     options.time_limit = 20
     let modes = playlist_profile_default_modes()
     let options_signature: [u8; 20] = [20, 19, 18, 17, 16, 15, 14, 13, 12,
@@ -1184,43 +1253,82 @@ test "playlist full block codec and default names" {
 
     let out: [u16; 32] = [0; 32]
     let empty_map_name: [u16; 1] = [0; 1]
-    assert playlist_profile_default_name(26, 5, false, true, empty_map_name,
+    assert playlist_profile_default_name(26, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }, empty_map_name,
         mut out)
     // "Bomb"
     assert out[0] == 66 && out[1] == 111 && out[2] == 109 &&
         out[3] == 98 && out[4] == 0
-    assert playlist_profile_default_name(35, 5, false, true, empty_map_name,
+    assert playlist_profile_default_name(35, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }, empty_map_name,
         mut out)
     // "Team Hunter"
     assert out[0] == 84 && out[1] == 101 && out[2] == 97 && out[3] == 109 &&
         out[4] == 32 && out[5] == 72 && out[10] == 114 && out[11] == 0
     assert playlist_profile_map_default_count(false) == 26
     assert playlist_profile_map_default_count(true) == 27
-    assert playlist_profile_port_default_count(false, true) == 10
-    assert playlist_profile_port_default_count(true, true) == 2
-    assert playlist_profile_port_default_count(false, false) == 0
-    assert playlist_profile_default_name(27, 5, true, true, empty_map_name,
+    assert playlist_profile_port_default_count(PlaylistProfilePortDefaultCountFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }) == 10
+    assert playlist_profile_port_default_count(PlaylistProfilePortDefaultCountFlags {
+        shadowrun_mode: true,
+        game_browser: true,
+    }) == 2
+    assert playlist_profile_port_default_count(PlaylistProfilePortDefaultCountFlags {
+        shadowrun_mode: false,
+        game_browser: false,
+    }) == 0
+    assert playlist_profile_default_name(27, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: true,
+        game_browser: true,
+    }, empty_map_name,
         mut out)
     // "Assault"
     assert out[0] == 65 && out[1] == 115 && out[6] == 116 && out[7] == 0
-    assert playlist_profile_default_name(28, 5, true, true, empty_map_name,
+    assert playlist_profile_default_name(28, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: true,
+        game_browser: true,
+    }, empty_map_name,
         mut out)
     // "Shadowrun"
     assert out[0] == 83 && out[8] == 110 && out[9] == 0
     let map_name: [u16; 8] = [66, 108, 111, 111, 100, 0, 0, 0]
-    assert playlist_profile_default_name(0, 5, false, true, map_name, mut out)
+    assert playlist_profile_default_name(0, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }, map_name, mut out)
     assert out[0] == 66 && out[1] == 108 && out[4] == 100 && out[5] == 0
-    assert playlist_profile_default_name(0, 5, true, true, map_name, mut out)
+    assert playlist_profile_default_name(0, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: true,
+        game_browser: true,
+    }, map_name, mut out)
     // "ShadowRun 2004"
     assert out[0] == 83 && out[6] == 82 && out[9] == 32 && out[10] == 50 &&
         out[13] == 52 && out[14] == 0
-    assert !playlist_profile_default_name(0, -1, false, true, map_name,
+    assert !playlist_profile_default_name(0, -1, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }, map_name,
         mut out)
-    assert !playlist_profile_default_name(36, 5, false, true, map_name,
+    assert !playlist_profile_default_name(36, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: true,
+    }, map_name,
         mut out)
-    assert !playlist_profile_default_name(26, 5, false, false, map_name,
+    assert !playlist_profile_default_name(26, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: false,
+    }, map_name,
         mut out)
-    assert playlist_profile_default_name(0, 5, false, false, map_name,
+    assert playlist_profile_default_name(0, 5, PlaylistProfileDefaultNameFlags {
+        shadowrun_mode: false,
+        game_browser: false,
+    }, map_name,
         mut out)
 
     let sanitized = playlist_profile_sanitized_variant([84, 101, 115, 116, 0],
@@ -1234,8 +1342,16 @@ test "playlist full block codec and default names" {
     assert !playlist_profile_default_available(36, 26, 10, true)
     assert !playlist_profile_default_available(26, 26, 10, false)
     assert !playlist_profile_default_available(-1, 26, 10, true)
-    assert playlist_profile_get_from_path_accept(true, true, true)
-    assert !playlist_profile_get_from_path_accept(true, false, true)
+    assert playlist_profile_get_from_path_accept(PlaylistProfileGetFromPathAcceptFlags {
+        open_ok: true,
+        read_ok: true,
+        checksum_ok: true,
+    })
+    assert !playlist_profile_get_from_path_accept(PlaylistProfileGetFromPathAcceptFlags {
+        open_ok: true,
+        read_ok: false,
+        checksum_ok: true,
+    })
     assert playlist_profile_delete_outcome(-1, false)
     assert playlist_profile_delete_outcome(3, true)
     assert !playlist_profile_delete_outcome(3, false)

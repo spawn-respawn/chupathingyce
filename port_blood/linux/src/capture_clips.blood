@@ -82,11 +82,16 @@ pub struct ClipEncoderChoice {
     hardware: bool,
 }
 
-pub fn capture_clips_encoder_choice(software_disabled: bool,
-                                    hardware_available: bool,
+@derive(Copy)
+pub struct CaptureClipsEncoderChoiceFlags {
+    software_disabled: bool,
+    hardware_available: bool,
+}
+
+pub fn capture_clips_encoder_choice(flags: CaptureClipsEncoderChoiceFlags,
                                     hardware_fps: i32)
     -> ClipEncoderChoice {
-    if !software_disabled && hardware_available {
+    if !flags.software_disabled && flags.hardware_available {
         if hardware_fps >= 60 {
             ClipEncoderChoice { max_width: 1920, max_height: 1080,
                 fps: 60, hardware: true }
@@ -117,10 +122,16 @@ pub fn capture_clips_seconds_from_config(enabled: bool,
     if !enabled { 0 } else { capture_clips_window_seconds(seconds) }
 }
 
-pub fn capture_clips_unavailable(has_mpeg4: bool, software_disabled: bool,
-                                 vaapi_device: bool) -> bool {
-    if has_mpeg4 { return false }
-    software_disabled || !vaapi_device
+@derive(Copy)
+pub struct CaptureClipsUnavailableFlags {
+    has_mpeg4: bool,
+    software_disabled: bool,
+    vaapi_device: bool,
+}
+
+pub fn capture_clips_unavailable(flags: CaptureClipsUnavailableFlags) -> bool {
+    if flags.has_mpeg4 { return false }
+    flags.software_disabled || !flags.vaapi_device
 }
 
 test "capture clips window and packet seconds" {
@@ -150,13 +161,27 @@ test "capture clips sound trim and encoders" {
         ClipPacketTime { pts: 2, is_audio: false, is_key: true }]
     assert capture_clips_trim_leading_audio(packets, 0) == 2
     assert capture_clips_trim_leading_audio(packets, 2) == 2
-    let hw = capture_clips_encoder_choice(false, true, 60)
+    let hw = capture_clips_encoder_choice(CaptureClipsEncoderChoiceFlags {
+        software_disabled: false,
+        hardware_available: true,
+    }, 60)
     assert hw.hardware && hw.max_width == 1920 && hw.fps == 60
-    let sw = capture_clips_encoder_choice(true, true, 60)
+    let sw = capture_clips_encoder_choice(CaptureClipsEncoderChoiceFlags {
+        software_disabled: true,
+        hardware_available: true,
+    }, 60)
     assert !sw.hardware && sw.max_width == 1280 && sw.fps == 30
     assert capture_clips_audio_room(95999, 0)
     assert !capture_clips_audio_room(96000, 0)
-    assert !capture_clips_unavailable(true, true, false)
-    assert capture_clips_unavailable(false, true, true)
+    assert !capture_clips_unavailable(CaptureClipsUnavailableFlags {
+        has_mpeg4: true,
+        software_disabled: true,
+        vaapi_device: false,
+    })
+    assert capture_clips_unavailable(CaptureClipsUnavailableFlags {
+        has_mpeg4: false,
+        software_disabled: true,
+        vaapi_device: true,
+    })
     assert capture_clips_seconds_from_config(false, 30) == 0
 }

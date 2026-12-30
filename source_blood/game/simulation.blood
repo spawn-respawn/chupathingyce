@@ -277,14 +277,20 @@ fn halo_encounter_blocks(e: chupa.simulation.SimEncounter,
         radius + e.radius
 }
 
+@derive(Copy)
+struct HaloEncounterStepFlags {
+    interact: bool,
+    fire: bool,
+}
+
 fn halo_encounter_step(world: CollisionWorld,
     mut encounter: chupa.simulation.SimEncounter,
     eye: chupa.simulation.SimPoint, yaw: f64, pitch: f64,
-    interact: bool, fire: bool,
+    flags: HaloEncounterStepFlags,
     mut effects: chupa.simulation.SimEffects) -> bool {
     if !encounter.active { return true }
     if encounter.delay != 0 { encounter.delay -= 1 }
-    if !encounter.equipped && interact {
+    if !encounter.equipped && flags.interact {
         let delta = CameraVector3 {
             i: (encounter.pickup.x - eye.x).to_f32(),
             j: (encounter.pickup.y - eye.y).to_f32(),
@@ -300,7 +306,7 @@ fn halo_encounter_step(world: CollisionWorld,
             effects.picked_up = true
         }
     }
-    if !encounter.equipped || !fire || encounter.rounds == 0 ||
+    if !encounter.equipped || !flags.fire || encounter.rounds == 0 ||
         encounter.delay != 0 { return true }
     encounter.rounds -= 1
     encounter.delay = encounter.interval
@@ -457,7 +463,10 @@ pub fn halo_simulation_step(world: CollisionWorld,
         picked_up: false, shot: false, empty: false, hit: false }
     let encounter = state.encounter
     let step_ok = halo_encounter_step(world, mut encounter, eye,
-        state.player.facing, state.player.pitch, input.interact, input.fire,
+        state.player.facing, state.player.pitch, HaloEncounterStepFlags {
+            interact: input.interact,
+            fire: input.fire,
+        },
         mut step_effects)
     state.encounter = encounter
     if !step_ok {
@@ -516,7 +525,7 @@ test "scenario rifle respects trigger interval, empty edge and pickup ownership"
 }
 
 pub fn advance(mut game: World, input: chupa.simulation.SimInput) -> bool
-    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe,
+    needs { std.sys.Stdio, std.Unsafe,
             chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
     fails { std.sys.IoError } {
     let gravity = game.config.walker.gravity

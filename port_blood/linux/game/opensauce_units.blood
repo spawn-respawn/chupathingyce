@@ -14,15 +14,25 @@ pub const SEAT_MELEE_NORMAL: i32 = 0
 pub const SEAT_MELEE_MOUNTED_UNIT: i32 = 1
 pub const SEAT_GRENADE_DISABLED: i32 = 1
 pub const SEAT_GRENADE_PLANT: i32 = 2
-pub fn units_seat_access_allows(flags: u32, target_occupied: bool, enemy: bool,
-        unit_sight: bool, mount_sight: bool, shield_ok: bool, health_ok: bool, ai_state_ok: bool) -> bool {
-    if (flags & SEAT_ACCESS_REQUIRES_TARGET_OCCUPIED) != 0 && !target_occupied { return false }
-    if (flags & SEAT_ACCESS_ENEMY_ONLY) != 0 && !enemy { return false }
-    if (flags & SEAT_ACCESS_RESTRICT_UNIT_SIGHT) != 0 && !unit_sight { return false }
-    if (flags & SEAT_ACCESS_RESTRICT_MOUNT_SIGHT) != 0 && !mount_sight { return false }
-    if (flags & SEAT_ACCESS_RESTRICT_UNIT_SHIELD) != 0 && !shield_ok { return false }
-    if (flags & SEAT_ACCESS_RESTRICT_UNIT_HEALTH) != 0 && !health_ok { return false }
-    if (flags & SEAT_ACCESS_RESTRICT_AI_STATE) != 0 && !ai_state_ok { return false }
+@derive(Copy)
+pub struct UnitsSeatAccessAllowsFlags {
+    target_occupied: bool,
+    enemy: bool,
+    unit_sight: bool,
+    mount_sight: bool,
+    shield_ok: bool,
+    health_ok: bool,
+    ai_state_ok: bool,
+}
+
+pub fn units_seat_access_allows(flags: u32, options: UnitsSeatAccessAllowsFlags) -> bool {
+    if (flags & SEAT_ACCESS_REQUIRES_TARGET_OCCUPIED) != 0 && !options.target_occupied { return false }
+    if (flags & SEAT_ACCESS_ENEMY_ONLY) != 0 && !options.enemy { return false }
+    if (flags & SEAT_ACCESS_RESTRICT_UNIT_SIGHT) != 0 && !options.unit_sight { return false }
+    if (flags & SEAT_ACCESS_RESTRICT_MOUNT_SIGHT) != 0 && !options.mount_sight { return false }
+    if (flags & SEAT_ACCESS_RESTRICT_UNIT_SHIELD) != 0 && !options.shield_ok { return false }
+    if (flags & SEAT_ACCESS_RESTRICT_UNIT_HEALTH) != 0 && !options.health_ok { return false }
+    if (flags & SEAT_ACCESS_RESTRICT_AI_STATE) != 0 && !options.ai_state_ok { return false }
     true
 }
 pub fn units_seat_exits_on_death(flags: u32) -> bool {
@@ -37,21 +47,68 @@ pub fn units_melee_hits(mode: i32) -> i32 {
 pub fn units_grenade_planted(mode: i32) -> bool {
     mode == SEAT_GRENADE_PLANT
 }
-pub fn units_seat_enterable(same_unit: bool, occupied: bool, decide_here: bool, biped_seats_allowed: bool) -> bool {
-    if same_unit || occupied { return false }
-    if !decide_here { return true }
-    biped_seats_allowed
+@derive(Copy)
+pub struct UnitsSeatEnterableFlags {
+    same_unit: bool,
+    occupied: bool,
+    decide_here: bool,
+    biped_seats_allowed: bool,
+}
+
+pub fn units_seat_enterable(flags: UnitsSeatEnterableFlags) -> bool {
+    if flags.same_unit || flags.occupied { return false }
+    if !flags.decide_here { return true }
+    flags.biped_seats_allowed
 }
 test "opensauce units seat access flags and targeting" {
-    assert units_seat_access_allows(SEAT_ACCESS_ENEMY_ONLY, false, true, false, false, false, false, false)
-    assert !units_seat_access_allows(SEAT_ACCESS_ENEMY_ONLY, false, false, false, false, false, false, false)
-    assert !units_seat_access_allows(SEAT_ACCESS_RESTRICT_UNIT_SHIELD, false, true, false, false, false, false, false)
+    assert units_seat_access_allows(SEAT_ACCESS_ENEMY_ONLY, UnitsSeatAccessAllowsFlags {
+        target_occupied: false,
+        enemy: true,
+        unit_sight: false,
+        mount_sight: false,
+        shield_ok: false,
+        health_ok: false,
+        ai_state_ok: false,
+    })
+    assert !units_seat_access_allows(SEAT_ACCESS_ENEMY_ONLY, UnitsSeatAccessAllowsFlags {
+        target_occupied: false,
+        enemy: false,
+        unit_sight: false,
+        mount_sight: false,
+        shield_ok: false,
+        health_ok: false,
+        ai_state_ok: false,
+    })
+    assert !units_seat_access_allows(SEAT_ACCESS_RESTRICT_UNIT_SHIELD, UnitsSeatAccessAllowsFlags {
+        target_occupied: false,
+        enemy: true,
+        unit_sight: false,
+        mount_sight: false,
+        shield_ok: false,
+        health_ok: false,
+        ai_state_ok: false,
+    })
     assert units_seat_exits_on_death(SEAT_FLAG_EXIT_ON_UNIT_DEATH)
     assert units_seat_ignored_by_seated_ai(SEAT_FLAG_IGNORED_BY_SEATED_AI)
     assert units_melee_hits(SEAT_MELEE_MOUNTED_UNIT) == 1
     assert units_grenade_planted(SEAT_GRENADE_PLANT)
     assert !units_grenade_planted(SEAT_GRENADE_DISABLED)
-    assert units_seat_enterable(false, false, false, false)
-    assert !units_seat_enterable(true, false, false, true)
-    assert units_seat_enterable(false, false, true, true)
+    assert units_seat_enterable(UnitsSeatEnterableFlags {
+        same_unit: false,
+        occupied: false,
+        decide_here: false,
+        biped_seats_allowed: false,
+    })
+    assert !units_seat_enterable(UnitsSeatEnterableFlags {
+        same_unit: true,
+        occupied: false,
+        decide_here: false,
+        biped_seats_allowed: true,
+    })
+    assert units_seat_enterable(UnitsSeatEnterableFlags {
+        same_unit: false,
+        occupied: false,
+        decide_here: true,
+        biped_seats_allowed: true,
+    })
 }

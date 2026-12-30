@@ -52,17 +52,24 @@ pub fn coop_skip_vote_clear(mut vote: CoopSkipVote) {
     vote.votes = 0
 }
 
+@derive(Copy)
+pub struct CoopHostCountSkipVotesFlags {
+    skippable: bool,
+    can_skip: bool,
+    saving_map: bool,
+    host_has_local_player: bool,
+}
+
 // host_count_skip_votes: host vote plus client votes heard/voted within
 // SKIP_VOTE_HELD_TICKS; requires strictly more than half.
 pub fn coop_host_count_skip_votes(
-    mut vote: CoopSkipVote, skippable: bool, can_skip: bool,
-    saving_map: bool, now: i32, host_has_local_player: bool,
+    mut vote: CoopSkipVote, flags: CoopHostCountSkipVotesFlags, now: i32,
     client_heard_times: [i32], client_vote_times: [i32])
     -> (CoopSkipVote, bool) {
-    if !skippable { vote.skip_save_written = false }
-    else if !saving_map { vote.skip_save_written = true }
+    if !flags.skippable { vote.skip_save_written = false }
+    else if !flags.saving_map { vote.skip_save_written = true }
     let was_offered = vote.offered
-    vote.offered = skippable && vote.skip_save_written &&
+    vote.offered = flags.skippable && vote.skip_save_written &&
         now >= vote.cooldown_until
     let became_offered = vote.offered && !was_offered
     if !vote.offered {
@@ -72,7 +79,7 @@ pub fn coop_host_count_skip_votes(
         return (vote, became_offered)
     }
     if vote.requested { return (vote, became_offered) }
-    vote.voters = if host_has_local_player { 1 } else { 0 }
+    vote.voters = if flags.host_has_local_player { 1 } else { 0 }
     vote.votes = if vote.voted { 1 } else { 0 }
     let limit = if client_heard_times.len() < client_vote_times.len() {
         client_heard_times.len()
@@ -98,10 +105,15 @@ pub fn coop_host_count_skip_votes(
     (vote, became_offered || mut_requested)
 }
 
-pub fn coop_skip_vote_status(offered: bool, voters: i32, votes: i32,
-                             voted: bool) -> (bool, i32, i32, bool) {
-    if !offered || voters <= 0 { (false, 0, 0, false) }
-    else { (true, votes, voters, voted) }
+@derive(Copy)
+pub struct CoopSkipVoteStatusFlags {
+    offered: bool,
+    voted: bool,
+}
+
+pub fn coop_skip_vote_status(flags: CoopSkipVoteStatusFlags, voters: i32, votes: i32) -> (bool, i32, i32, bool) {
+    if !flags.offered || voters <= 0 { (false, 0, 0, false) }
+    else { (true, votes, voters, flags.voted) }
 }
 
 pub fn network_coop_screen_effect_entry_size() -> i32 { 64 }
@@ -174,14 +186,19 @@ pub fn network_coop_presentation_clamped(presentation: CoopPresentation)
     result
 }
 
-pub fn network_coop_player_has_structure_bsp(is_coop: bool,
-                                             player_valid: bool,
-                                             local_player: bool,
+@derive(Copy)
+pub struct NetworkCoopPlayerHasStructureBspFlags {
+    is_coop: bool,
+    player_valid: bool,
+    local_player: bool,
+}
+
+pub fn network_coop_player_has_structure_bsp(flags: NetworkCoopPlayerHasStructureBspFlags,
                                              host_bsp: i32,
                                              player_bsp: i32) -> bool {
-    if !is_coop { return true }
-    if !player_valid { return true }
-    local_player || host_bsp == player_bsp
+    if !flags.is_coop { return true }
+    if !flags.player_valid { return true }
+    flags.local_player || host_bsp == player_bsp
 }
 
 pub fn network_coop_presentation_skippable(presentation: CoopPresentation)
@@ -191,27 +208,46 @@ pub fn network_coop_presentation_skippable(presentation: CoopPresentation)
 
 test "coop skip vote majority and status" {
     let vote = coop_skip_vote_new()
-    let (updated, _) = coop_host_count_skip_votes(mut vote, true, true,
-        false, 100, true, [], [])
+    let (updated, _) = coop_host_count_skip_votes(mut vote, CoopHostCountSkipVotesFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: true,
+    }, 100, [], [])
     assert updated.offered && updated.voters == 1 && updated.votes == 0
     updated.voted = true
-    let (voted, requested) = coop_host_count_skip_votes(mut updated, true,
-        true, false, 100, true, [], [])
+    let (voted, requested) = coop_host_count_skip_votes(mut updated, CoopHostCountSkipVotesFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: true,
+    }, 100, [], [])
     assert voted.votes == 1 && voted.voters == 1 && requested &&
         voted.requested
-    let (status_ok, votes, voters, was_voted) = coop_skip_vote_status(true,
-        2, 3, true)
+    let (status_ok, votes, voters, was_voted) = coop_skip_vote_status(CoopSkipVoteStatusFlags {
+        offered: true,
+        voted: true,
+    },
+        2, 3)
     assert status_ok && votes == 3 && voters == 2 && was_voted
-    let (no, _, _, _) = coop_skip_vote_status(false, 2, 1, true)
+    let (no, _, _, _) = coop_skip_vote_status(CoopSkipVoteStatusFlags { offered: false, voted: true }, 2, 1)
     assert !no
     let mut_client = coop_skip_vote_new()
-    let (counted, _) = coop_host_count_skip_votes(mut mut_client, true, true,
-        false, 2000, false, [1990, 1200], [1995, 100])
+    let (counted, _) = coop_host_count_skip_votes(mut mut_client, CoopHostCountSkipVotesFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: false,
+    }, 2000, [1990, 1200], [1995, 100])
     // client 0 heard and voted; client 1 heard but its vote is too old
     assert counted.voters == 2 && counted.votes == 1
     assert !counted.requested
-    let (expired, _) = coop_host_count_skip_votes(mut counted, true, true,
-        false, 1100, false, [100], [100])
+    let (expired, _) = coop_host_count_skip_votes(mut counted, CoopHostCountSkipVotesFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: false,
+    }, 1100, [100], [100])
     assert expired.voters == 0 && expired.votes == 0
 }
 
@@ -243,8 +279,24 @@ test "coop entries bounds and play once timing" {
         camera_object_offset: [0.0, 0.0, 0.0], skippable: false,
     }
     assert !network_coop_presentation_skippable(presentation)
-    assert network_coop_player_has_structure_bsp(false, false, false, 1, 2)
-    assert network_coop_player_has_structure_bsp(true, true, true, 1, 2)
-    assert !network_coop_player_has_structure_bsp(true, true, false, 1, 2)
-    assert network_coop_player_has_structure_bsp(true, true, false, 1, 1)
+    assert network_coop_player_has_structure_bsp(NetworkCoopPlayerHasStructureBspFlags {
+        is_coop: false,
+        player_valid: false,
+        local_player: false,
+    }, 1, 2)
+    assert network_coop_player_has_structure_bsp(NetworkCoopPlayerHasStructureBspFlags {
+        is_coop: true,
+        player_valid: true,
+        local_player: true,
+    }, 1, 2)
+    assert !network_coop_player_has_structure_bsp(NetworkCoopPlayerHasStructureBspFlags {
+        is_coop: true,
+        player_valid: true,
+        local_player: false,
+    }, 1, 2)
+    assert network_coop_player_has_structure_bsp(NetworkCoopPlayerHasStructureBspFlags {
+        is_coop: true,
+        player_valid: true,
+        local_player: false,
+    }, 1, 1)
 }

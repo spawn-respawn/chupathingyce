@@ -87,8 +87,14 @@ pub fn mcc_manifest_read_path(root: str, relative: str,
     .Some(mut_path)
 }
 
-pub fn document_read(read_ok: bool, json_valid: bool) -> bool {
-    read_ok && json_valid
+@derive(Copy)
+pub struct DocumentReadFlags {
+    read_ok: bool,
+    json_valid: bool,
+}
+
+pub fn document_read(flags: DocumentReadFlags) -> bool {
+    flags.read_ok && flags.json_valid
 }
 
 pub fn mcc_manifest_default_kind(kind: str) -> bool {
@@ -160,13 +166,18 @@ pub fn mcc_manifest_load(input: MccManifestLoadInput)
             manifest: mut_manifest, reason: "" }
     }
     let invalid_reason = "Invalid or incomplete Halo 1 campaign metadata."
-    if !document_read(input.modinfo_read_ok, input.modinfo_json_valid) ||
+    if !document_read(DocumentReadFlags {
+        read_ok: input.modinfo_read_ok,
+        json_valid: input.modinfo_json_valid,
+    }) ||
         input.modinfo_engine != "Halo1" || !input.modinfo_enabled {
         return MccManifestLoadResult { status: -1,
             manifest: mut_manifest, reason: invalid_reason.clone() }
     }
-    if !document_read(input.campaign_read_ok,
-        input.campaign_json_valid) {
+    if !document_read(DocumentReadFlags {
+        read_ok: input.campaign_read_ok,
+        json_valid: input.campaign_json_valid,
+    }) {
         return MccManifestLoadResult { status: -1,
             manifest: mut_manifest, reason: invalid_reason.clone() }
     }
@@ -418,8 +429,8 @@ test "MCC manifest path rules and default kind" {
         ["maps", "sub"]) is .Some("root/maps/sub")
     assert mcc_manifest_read_path("root", "a/../b",
         ["a", "b"]) is .None
-    assert document_read(true, true)
-    assert !document_read(true, false)
+    assert document_read(DocumentReadFlags { read_ok: true, json_valid: true })
+    assert !document_read(DocumentReadFlags { read_ok: true, json_valid: false })
 }
 
 test "MCC manifest load package root and digest order" {

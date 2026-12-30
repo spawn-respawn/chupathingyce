@@ -258,13 +258,19 @@ pub fn rumble_dispose_from_old_map() -> RumbleGlobals {
     rumble_globals_new()
 }
 
+@derive(Copy)
+pub struct RumbleControllerOutputFlags {
+    has_player: bool,
+    rumble_disabled: bool,
+}
+
 // rumble_update per-controller output gate: a controller with a local player
 // outputs calculated motors unless muted by player UI; a controller with no
 // player outputs zero.
-pub fn rumble_controller_output(has_player: bool, rumble_disabled: bool,
+pub fn rumble_controller_output(flags: RumbleControllerOutputFlags,
                                 motors: RumbleMotorValues)
     -> RumbleMotorValues {
-    if !has_player || rumble_disabled {
+    if !flags.has_player || flags.rumble_disabled {
         RumbleMotorValues { left: 0, right: 0 }
     } else { motors }
 }
@@ -345,9 +351,18 @@ test "rumble lifecycle, continuous motors and controller output gate" {
     rumble_player_continuous(mut globals, 4, 0.5, 0.25)
     let motors = rumble_calculate(globals.players[1], 0.0, 0.0, 0.0)
     assert motors.left > 0 && motors.right > 0
-    assert rumble_controller_output(true, false, motors).left == motors.left
-    assert rumble_controller_output(false, false, motors).left == 0
-    assert rumble_controller_output(true, true, motors).right == 0
+    assert rumble_controller_output(RumbleControllerOutputFlags {
+        has_player: true,
+        rumble_disabled: false,
+    }, motors).left == motors.left
+    assert rumble_controller_output(RumbleControllerOutputFlags {
+        has_player: false,
+        rumble_disabled: false,
+    }, motors).left == 0
+    assert rumble_controller_output(RumbleControllerOutputFlags {
+        has_player: true,
+        rumble_disabled: true,
+    }, motors).right == 0
     let cleared = rumble_dispose_from_old_map()
     assert cleared.players[1].continuous_left == 0.0
     rumble_dispose()

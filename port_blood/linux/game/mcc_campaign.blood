@@ -167,12 +167,17 @@ pub fn mcc_campaign_mix_gain(flags: u32, effects_gain: f32,
     else if music { music_gain } else { effects_gain }
 }
 
-pub fn mcc_campaign_unlimited_ammo(flags: u32, network_client: bool,
-                                   cheat_infinite_ammo: bool,
-                                   bandanna_skull: bool) -> bool {
+@derive(Copy)
+pub struct MccCampaignUnlimitedAmmoFlags {
+    network_client: bool,
+    cheat_infinite_ammo: bool,
+    bandanna_skull: bool,
+}
+
+pub fn mcc_campaign_unlimited_ammo(flags: u32, options: MccCampaignUnlimitedAmmoFlags) -> bool {
     let flags_ammo = (flags & 1) != 0
-    (if network_client { flags_ammo } else { cheat_infinite_ammo }) ||
-        bandanna_skull
+    (if options.network_client { flags_ammo } else { options.cheat_infinite_ammo }) ||
+        options.bandanna_skull
 }
 
 // mcc_campaign_nav_change: replace a matching slot, else the first empty
@@ -251,7 +256,19 @@ test "mcc campaign nav points gains and ammo" {
     assert navs[0].kind == 0
     assert mcc_campaign_mix_gain(8, 0.5, 0.2, false) == 0.0
     assert mcc_campaign_mix_gain(0, 0.5, 0.2, true) == 0.2
-    assert mcc_campaign_unlimited_ammo(1, true, false, false)
-    assert !mcc_campaign_unlimited_ammo(0, false, false, false)
-    assert mcc_campaign_unlimited_ammo(0, false, false, true)
+    assert mcc_campaign_unlimited_ammo(1, MccCampaignUnlimitedAmmoFlags {
+        network_client: true,
+        cheat_infinite_ammo: false,
+        bandanna_skull: false,
+    })
+    assert !mcc_campaign_unlimited_ammo(0, MccCampaignUnlimitedAmmoFlags {
+        network_client: false,
+        cheat_infinite_ammo: false,
+        bandanna_skull: false,
+    })
+    assert mcc_campaign_unlimited_ammo(0, MccCampaignUnlimitedAmmoFlags {
+        network_client: false,
+        cheat_infinite_ammo: false,
+        bandanna_skull: true,
+    })
 }

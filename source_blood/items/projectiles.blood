@@ -171,10 +171,16 @@ pub fn projectile_aim_linear(base_velocity: f32, origin: CameraPoint3,
     result
 }
 
+@derive(Copy)
+pub struct ProjectileAimBallisticFlags {
+    lob: bool,
+    has_forced_velocity: bool,
+}
+
 pub fn projectile_aim_ballistic(
     base_velocity: f32, gravity_scale: f32, origin: CameraPoint3,
-    target_point: CameraPoint3, lob: bool, global_gravity: f32,
-    forced_velocity: f32, has_forced_velocity: bool,
+    target_point: CameraPoint3, flags: ProjectileAimBallisticFlags, global_gravity: f32,
+    forced_velocity: f32,
     target_ballistic_fraction_min: f32, global_up: CameraVector3)
     -> ProjectileBallisticAim {
     let result = projectile_ballistic_aim_empty()
@@ -193,7 +199,7 @@ pub fn projectile_aim_ballistic(
     else { cam_sqrt(acceleration_height - b) }
     let v_max = base_velocity
     let mut_v_desired = v_max
-    if has_forced_velocity {
+    if flags.has_forced_velocity {
         mut_v_desired = forced_velocity
     } else if target_ballistic_fraction_min > 0.0 {
         let t_desired = t_max * target_ballistic_fraction_min
@@ -214,7 +220,7 @@ pub fn projectile_aim_ballistic(
             mut_v_desired * mut_v_desired
         let discriminant = b_desired * b_desired - 4.0 * a * c
         if b_desired < 0.0 && discriminant >= 0.0 {
-            let sign = if lob { 1.0 } else { -1.0 }
+            let sign = if flags.lob { 1.0 } else { -1.0 }
             let t_squared = (cam_sqrt(discriminant) * sign - b_desired) /
                 (2.0 * a)
             if t_squared > 0.0 {
@@ -257,13 +263,18 @@ pub fn projectile_aim_ballistic(
     result
 }
 
+@derive(Copy)
+pub struct ProjectileAimFlags {
+    lob: bool,
+    has_override_velocity_max: bool,
+}
+
 pub fn projectile_aim(definition: ProjectileDefinitionInput,
                       origin: CameraPoint3, target_point: CameraPoint3,
-                      lob: bool, global_gravity: f32,
+                      options: ProjectileAimFlags, global_gravity: f32,
                       override_velocity_max: f32,
-                      has_override_velocity_max: bool,
                       global_up: CameraVector3) -> ProjectileAimResult {
-    let base_velocity = if has_override_velocity_max {
+    let base_velocity = if options.has_override_velocity_max {
         override_velocity_max
     } else { definition.initial_velocity }
     let result = ProjectileAimResult {
@@ -273,8 +284,11 @@ pub fn projectile_aim(definition: ProjectileDefinitionInput,
     if (definition.flags & PROJECTILE_DEF_FLAG_AIM_BALLISTIC) != 0 &&
         definition.air_gravity_scale > 0.0 {
         let ballistic = projectile_aim_ballistic(base_velocity,
-            definition.air_gravity_scale, origin, target_point, lob,
-            global_gravity, 0.0, false, 0.0, global_up)
+            definition.air_gravity_scale, origin, target_point, ProjectileAimBallisticFlags {
+                lob: options.lob,
+                has_forced_velocity: false,
+            },
+            global_gravity, 0.0, 0.0, global_up)
         result.ok = ballistic.ok
         result.linear = false
         result.aim_vector = ballistic.aim_vector
@@ -468,12 +482,17 @@ pub fn projectile_timer_step(state: ProjectileTimerState, flags: u32,
     result
 }
 
+@derive(Copy)
+pub struct ProjectileSpeedStepFlags {
+    under_media: bool,
+    deceleration_enabled: bool,
+}
+
 // projectile_update speed/deceleration phase. `under_media` selects water
 // gravity; the final speed and average velocity model the C split across
 // deceleration boundary and clamp.
 pub fn projectile_speed_step(
-    velocity: CameraVector3, under_media: bool,
-    deceleration_enabled: bool, deceleration_timer: f32,
+    velocity: CameraVector3, flags: ProjectileSpeedStepFlags, deceleration_timer: f32,
     deceleration: f32, final_velocity: f32, initial_velocity: f32,
     minimum_velocity: f32, maximum_range: f32, timer_upper_bound: f32,
     odometer: f32, time_remaining: f32, air_gravity_scale: f32,
@@ -484,7 +503,7 @@ pub fn projectile_speed_step(
     let mut_final_speed = speed
     let mut_average_speed = speed
     let mut_action = PROJECTILE_ACTION_NONE
-    if deceleration_enabled && deceleration_timer >= 1.0 {
+    if flags.deceleration_enabled && deceleration_timer >= 1.0 {
         if speed > final_velocity && deceleration != 0.0 {
             let final_speed = speed - deceleration * time_remaining
             if final_speed <= final_velocity {
@@ -524,7 +543,7 @@ pub fn projectile_speed_step(
                 final_velocity / speed * 0.99)
         }
     }
-    let gravity = if under_media {
+    let gravity = if flags.under_media {
         global_gravity * water_gravity_scale
     } else { global_gravity * air_gravity_scale }
     mut_new_velocity.k = mut_new_velocity.k - gravity * time_remaining
@@ -1401,7 +1420,10 @@ test "projectile linear and ballistic aim solutions" {
     }
     let up = cam_vector3(0.0, 0.0, 1.0)
     let ballistic = projectile_aim(definition, origin,
-        cam_point3(10.0, 0.0, 0.0), false, 0.003565, 0.0, false, up)
+        cam_point3(10.0, 0.0, 0.0), ProjectileAimFlags {
+            lob: false,
+            has_override_velocity_max: false,
+        }, 0.003565, 0.0, up)
     assert !ballistic.linear
     assert ballistic.ok
     assert ballistic.aim_vector.i > 0.9
@@ -1409,16 +1431,25 @@ test "projectile linear and ballistic aim solutions" {
     // Linear fallback when the ballistic flag is absent.
     let plain = definition
     plain.flags = 0
-    let fallback = projectile_aim(plain, origin, target, false, 0.003565,
-        0.0, false, up)
+    let fallback = projectile_aim(plain, origin, target, ProjectileAimFlags {
+        lob: false,
+        has_override_velocity_max: false,
+    }, 0.003565,
+        0.0, up)
     assert fallback.linear && fallback.ok
     // Override max velocity is used for linear aim.
-    let override = projectile_aim(plain, origin, target, false, 0.003565,
-        20.0, true, up)
+    let override = projectile_aim(plain, origin, target, ProjectileAimFlags {
+        lob: false,
+        has_override_velocity_max: true,
+    }, 0.003565,
+        20.0, up)
     assert override.velocity == 20.0 && override.ticks == 0.25
     // Zero distance is rejected by the ballistic domain guard.
-    let zero = projectile_aim_ballistic(10.0, 1.0, origin, origin, false,
-        0.003565, 0.0, false, 0.0, up)
+    let zero = projectile_aim_ballistic(10.0, 1.0, origin, origin, ProjectileAimBallisticFlags {
+        lob: false,
+        has_forced_velocity: false,
+    },
+        0.003565, 0.0, 0.0, up)
     assert !zero.ok && zero.aim_vector.k == 0.0
     assert projectile_definition_combines_parent_velocity(
         PROJECTILE_DEF_COMBINE_INITIAL_VELOCITY_WITH_PARENT)
@@ -1486,12 +1517,18 @@ test "projectile state flags, timers and new runtime" {
 
 test "projectile speed, steering, wander and orientation" {
     let velocity = cam_vector3(0.0, 0.0, 10.0)
-    let step = projectile_speed_step(velocity, false, true, 1.0, 2.0, 4.0,
+    let step = projectile_speed_step(velocity, ProjectileSpeedStepFlags {
+        under_media: false,
+        deceleration_enabled: true,
+    }, 1.0, 2.0, 4.0,
         10.0, 0.0, 0.0, 0.0, 0.0, 0.1, 1.0, 0.0, 1.0)
     assert std.f32.abs(step.gravity_acceleration - 1.0) < 0.001
     assert std.f32.abs(step.velocity.k - 9.7) < 0.001
     assert step.distance_fraction == 1.0
-    let range = projectile_speed_step(velocity, false, true, 1.0, 0.0, 10.0,
+    let range = projectile_speed_step(velocity, ProjectileSpeedStepFlags {
+        under_media: false,
+        deceleration_enabled: true,
+    }, 1.0, 0.0, 10.0,
         10.0, 0.0, 5.0, 0.0, 4.0, 0.2, 1.0, 0.0, 1.0)
     assert range.action == PROJECTILE_ACTION_DETONATE
     assert std.f32.abs(range.distance_fraction - 0.02) < 0.001

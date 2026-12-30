@@ -57,13 +57,18 @@ pub fn opensauce_shift_valid(operand: i32) -> bool {
     operand >= 0 && operand < 32
 }
 
-pub fn opensauce_script_may_set(local_game: bool,
-                                distributed_client: bool,
-                                coop_active: bool,
-                                networked: bool) -> bool {
-    if local_game { return true }
-    if distributed_client { return false }
-    coop_active || networked
+@derive(Copy)
+pub struct OpensauceScriptMaySetFlags {
+    local_game: bool,
+    distributed_client: bool,
+    coop_active: bool,
+    networked: bool,
+}
+
+pub fn opensauce_script_may_set(flags: OpensauceScriptMaySetFlags) -> bool {
+    if flags.local_game { return true }
+    if flags.distributed_client { return false }
+    flags.coop_active || flags.networked
 }
 
 pub fn opensauce_runtime_index_ok(range: OpenSauceRuntimeRange) -> bool {
@@ -129,11 +134,36 @@ test "opensauce script fields math and gravity" {
 }
 
 test "opensauce script permissions bits and hex" {
-    assert opensauce_script_may_set(true, true, false, false)
-    assert !opensauce_script_may_set(false, true, true, true)
-    assert opensauce_script_may_set(false, false, true, false)
-    assert opensauce_script_may_set(false, false, false, true)
-    assert !opensauce_script_may_set(false, false, false, false)
+    assert opensauce_script_may_set(OpensauceScriptMaySetFlags {
+        local_game: true,
+        distributed_client: true,
+        coop_active: false,
+        networked: false,
+    })
+    assert !opensauce_script_may_set(OpensauceScriptMaySetFlags {
+        local_game: false,
+        distributed_client: true,
+        coop_active: true,
+        networked: true,
+    })
+    assert opensauce_script_may_set(OpensauceScriptMaySetFlags {
+        local_game: false,
+        distributed_client: false,
+        coop_active: true,
+        networked: false,
+    })
+    assert opensauce_script_may_set(OpensauceScriptMaySetFlags {
+        local_game: false,
+        distributed_client: false,
+        coop_active: false,
+        networked: true,
+    })
+    assert !opensauce_script_may_set(OpensauceScriptMaySetFlags {
+        local_game: false,
+        distributed_client: false,
+        coop_active: false,
+        networked: false,
+    })
     let range = OpenSauceRuntimeRange { index: 63, count: 64 }
     assert opensauce_runtime_index_ok(range)
     let over = OpenSauceRuntimeRange { index: 64, count: 64 }

@@ -131,9 +131,14 @@ pub fn monitor_correction_apply(distance: f32, snap: bool,
     [mut_sum, mut_largest, mut_snap]
 }
 
-pub fn monitor_counting(monitor_state_joined: bool,
-                        writing: bool) -> bool {
-    monitor_state_joined && writing
+@derive(Copy)
+pub struct MonitorCountingFlags {
+    monitor_state_joined: bool,
+    writing: bool,
+}
+
+pub fn monitor_counting(flags: MonitorCountingFlags) -> bool {
+    flags.monitor_state_joined && flags.writing
 }
 
 pub fn monitor_correction_snaps(snaps: [i32], kind: i32,
@@ -171,8 +176,8 @@ test "monitor counters and corrections" {
     let nan = monitor_correction_apply(std.f32.from_bits(0x7FC00000),
         false, 1.0, 3.0)
     assert nan[0] == 1.0 && nan[1] == 3.0 && nan[2] == 0.0
-    assert monitor_counting(true, true)
-    assert !monitor_counting(false, true)
+    assert monitor_counting(MonitorCountingFlags { monitor_state_joined: true, writing: true })
+    assert !monitor_counting(MonitorCountingFlags { monitor_state_joined: false, writing: true })
     assert monitor_correction_snaps([0, 1, 2], 1, true) == 2
     assert monitor_correction_snaps([0, 1, 2], 9, true) == 0
 }

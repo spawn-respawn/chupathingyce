@@ -207,26 +207,44 @@ pub struct VehicleMovingProximity {
     nearest_distance_squared: f32,
 }
 
-pub fn vehicle_place_policy(scenario_at_rest: bool, scenario_accelerates: bool,
+@derive(Copy)
+pub struct VehiclePlacePolicyFlags {
+    scenario_at_rest: bool,
+    scenario_accelerates: bool,
+}
+
+pub fn vehicle_place_policy(flags: VehiclePlacePolicyFlags,
                             object_flags: u32, item_flags: u32,
                             z: f32) -> (u32, u32, f32) {
-    let mut_object = object_flags | (if scenario_at_rest { 1 << 5 } else { 0 })
+    let mut_object = object_flags | (if flags.scenario_at_rest { 1 << 5 } else { 0 })
         | (1 << 17)
     let mut_item = item_flags |
-        (if !scenario_accelerates { 32 } else { 0 })
+        (if !flags.scenario_accelerates { 32 } else { 0 })
     let new_z = z
     let _ = new_z
     (mut_object, mut_item, z)
 }
 
-pub fn vehicle_build_update_policy(has_parent: bool, body_exists: bool)
-    -> bool {
-    has_parent && body_exists
+@derive(Copy)
+pub struct VehicleBuildUpdatePolicyFlags {
+    has_parent: bool,
+    body_exists: bool,
 }
 
-pub fn vehicle_parse_update_policy(has_parent: bool, body_exists: bool)
+pub fn vehicle_build_update_policy(flags: VehicleBuildUpdatePolicyFlags)
     -> bool {
-    has_parent && body_exists
+    flags.has_parent && flags.body_exists
+}
+
+@derive(Copy)
+pub struct VehicleParseUpdatePolicyFlags {
+    has_parent: bool,
+    body_exists: bool,
+}
+
+pub fn vehicle_parse_update_policy(flags: VehicleParseUpdatePolicyFlags)
+    -> bool {
+    flags.has_parent && flags.body_exists
 }
 
 // vehicle_hover toggling: hovering flag and reset of the physics hover state
@@ -481,19 +499,26 @@ pub fn vehicle_tread_animation_position(tread: f32,
     else { tread / wheel_circumference }
 }
 
+@derive(Copy)
+pub struct VehiclePlanePhysicsDriveFlags {
+    flag1: bool,
+    flag2: bool,
+    flag3: bool,
+}
+
 // update_human_plane physics: throttle squared, hover/thrust interpolation
 // and desired orientation from desired facing.
 pub fn vehicle_plane_physics_drive(speed: f32, forward_max: f32,
-                                   flag1: bool, flag2: bool, flag3: bool,
+                                   flags: VehiclePlanePhysicsDriveFlags,
                                    seat_power: f32, hover: f32) -> (f32, f32,
                                    f32) {
-    if flag1 { return (0.0, hover, 0.0) }
+    if flags.flag1 { return (0.0, hover, 0.0) }
     let mut_throttle = if forward_max != 0.0 {
         cam_pin(speed, 0.0, forward_max) / forward_max
     } else { 0.0 }
     mut_throttle = mut_throttle * mut_throttle
-    let mut_factor = if !flag2 {
-        if flag3 { 1.0 } else { 0.75 }
+    let mut_factor = if !flags.flag2 {
+        if flags.flag3 { 1.0 } else { 0.75 }
     } else { 0.25 }
     let target_hover = mut_factor * (1.0 - mut_throttle) * seat_power
     let new_hover = hover + (target_hover - hover) * 0.05
@@ -624,10 +649,19 @@ test "vehicle functions, stuck direction and proximity" {
         [cam_point3(1.0, 0.0, 0.0)], [0], [cam_vector3(0.0, 0.0, 0.0)],
         [7])
     assert !slow.moving
-    assert vehicle_place_policy(true, false, 0, 0, 1.0).0 == ((1 << 5) | (1 << 17))
-    assert vehicle_build_update_policy(true, true)
-    assert !vehicle_build_update_policy(false, true)
-    assert vehicle_parse_update_policy(true, false) == false
+    assert vehicle_place_policy(VehiclePlacePolicyFlags {
+        scenario_at_rest: true,
+        scenario_accelerates: false,
+    }, 0, 0, 1.0).0 == ((1 << 5) | (1 << 17))
+    assert vehicle_build_update_policy(VehicleBuildUpdatePolicyFlags { has_parent: true, body_exists: true })
+    assert !vehicle_build_update_policy(VehicleBuildUpdatePolicyFlags {
+        has_parent: false,
+        body_exists: true,
+    })
+    assert vehicle_parse_update_policy(VehicleParseUpdatePolicyFlags {
+        has_parent: true,
+        body_exists: false,
+    }) == false
     let hover = vehicle_hover_policy(0, true)
     assert (hover.0 & VEHICLE_FLAG_HOVERING) != 0
     let no_hover = vehicle_hover_policy(hover.0, false)
@@ -639,11 +673,19 @@ test "vehicle functions, stuck direction and proximity" {
     assert vehicle_speed_animation_value(-2.5, 10.0, 5.0) == 0.75
     assert vehicle_tread_animation_position(3.0, 2.0) == 1.5
     assert vehicle_tread_animation_position(3.0, 0.0) == 0.0
-    let plane = vehicle_plane_physics_drive(5.0, 10.0, false, false, false,
+    let plane = vehicle_plane_physics_drive(5.0, 10.0, VehiclePlanePhysicsDriveFlags {
+        flag1: false,
+        flag2: false,
+        flag3: false,
+    },
         1.0, 0.5)
     assert std.f32.abs(plane.0 - 0.25) < 0.001
     assert plane.2 == 0.25 && plane.1 > 0.5
-    assert vehicle_plane_physics_drive(5.0, 10.0, true, false, false, 1.0,
+    assert vehicle_plane_physics_drive(5.0, 10.0, VehiclePlanePhysicsDriveFlags {
+        flag1: true,
+        flag2: false,
+        flag3: false,
+    }, 1.0,
         0.5) == (0.0, 0.5, 0.0)
 }
 
@@ -1118,9 +1160,11 @@ pub fn update_human_plane_physics(runtime: VehicleRuntime,
     }
     let (throttle, new_hover, thrust) = vehicle_plane_physics_drive(
         mut_rt.speed, input.forward_speed_max,
-        (mut_rt.flags & VEHICLE_FLAG_CONTROL_CROUCH) != 0,
-        (mut_rt.flags & VEHICLE_FLAG_CONTROL_JUMP) != 0,
-        (mut_rt.flags & VEHICLE_FLAG_UPENDING) != 0,
+        VehiclePlanePhysicsDriveFlags {
+            flag1: (mut_rt.flags & VEHICLE_FLAG_CONTROL_CROUCH) != 0,
+            flag2: (mut_rt.flags & VEHICLE_FLAG_CONTROL_JUMP) != 0,
+            flag3: (mut_rt.flags & VEHICLE_FLAG_UPENDING) != 0,
+        },
         input.seat_power, mut_rt.hover)
     mut_rt.hover = new_hover
     mut_rt.thrust = thrust

@@ -160,10 +160,15 @@ pub fn network_rules_floor_contact(airborne: bool,
     !airborne && elevator_ticks == NETWORK_RULES_ELEVATOR_CONTACT_TICKS
 }
 
-pub fn network_rules_riding_elevator(elevator_is_machine: bool,
-                                     elevator_moving: bool,
-                                     floor_contact: bool) -> bool {
-    elevator_is_machine && (elevator_moving || floor_contact)
+@derive(Copy)
+pub struct NetworkRulesRidingElevatorFlags {
+    elevator_is_machine: bool,
+    elevator_moving: bool,
+    floor_contact: bool,
+}
+
+pub fn network_rules_riding_elevator(flags: NetworkRulesRidingElevatorFlags) -> bool {
+    flags.elevator_is_machine && (flags.elevator_moving || flags.floor_contact)
 }
 
 pub fn network_rules_elevator_correction(recorded_elevator: i32,
@@ -290,14 +295,20 @@ pub fn network_rules_mouse_is_aim_device(mouse_ms: u64, stick_ms: u64,
     mut_mouse
 }
 
-pub fn network_rules_aim_assist_blocks(game_in_progress: bool,
-                                       main_menu_active: bool,
-                                       is_host: bool, is_client: bool,
-                                       host_setting: bool,
-                                       client_policy_blocked: bool) -> bool {
-    if !game_in_progress || main_menu_active { return false }
-    if is_host { return host_setting }
-    if is_client { return client_policy_blocked }
+@derive(Copy)
+pub struct NetworkRulesAimAssistBlocksFlags {
+    game_in_progress: bool,
+    main_menu_active: bool,
+    is_host: bool,
+    is_client: bool,
+    host_setting: bool,
+    client_policy_blocked: bool,
+}
+
+pub fn network_rules_aim_assist_blocks(flags: NetworkRulesAimAssistBlocksFlags) -> bool {
+    if !flags.game_in_progress || flags.main_menu_active { return false }
+    if flags.is_host { return flags.host_setting }
+    if flags.is_client { return flags.client_policy_blocked }
     false
 }
 
@@ -367,14 +378,20 @@ pub fn network_rules_extended_options_sanitize(options: [u8; 16])
     result
 }
 
+@derive(Copy)
+pub struct NetworkRulesExtendedOptionsModeFlags {
+    slayer: bool,
+    teams: bool,
+}
+
 pub fn network_rules_extended_options_mode(options: [u8; 16],
-                                           slayer: bool, teams: bool)
+                                           flags: NetworkRulesExtendedOptionsModeFlags)
     -> (i32, bool) {
     let mode = options[NETWORK_RULES_OPTION_MODE.to_u64()].to_i32()
     let hardcore = options[NETWORK_RULES_OPTION_HARDCORE.to_u64()] != 0
-    if !slayer ||
-        (mode == NETWORK_RULES_MODE_INFECTION && !teams) ||
-        (mode == NETWORK_RULES_MODE_GUN_GAME && teams) ||
+    if !flags.slayer ||
+        (mode == NETWORK_RULES_MODE_INFECTION && !flags.teams) ||
+        (mode == NETWORK_RULES_MODE_GUN_GAME && flags.teams) ||
         mode == NETWORK_RULES_MODE_HEADHUNTER ||
         mode >= NETWORK_RULES_NUMBER_OF_MODES {
         return (NETWORK_RULES_MODE_NONE, hardcore)
@@ -396,14 +413,20 @@ pub fn network_rules_extended_options_engine_mode(options: [u8; 16],
         )
     }
     network_rules_extended_options_mode(options,
-        engine == NETWORK_RULES_ENGINE_SLAYER, teams)
+        NetworkRulesExtendedOptionsModeFlags {
+            slayer: engine == NETWORK_RULES_ENGINE_SLAYER,
+            teams: teams,
+        })
 }
 
 pub fn network_rules_modes_needed(options: [u8; 16], engine: i32,
                                   teams: bool) -> u32 {
     if engine == NETWORK_RULES_ENGINE_BOMB { return 0 }
     let (mode, hardcore) = network_rules_extended_options_mode(options,
-        engine == NETWORK_RULES_ENGINE_SLAYER, teams)
+        NetworkRulesExtendedOptionsModeFlags {
+            slayer: engine == NETWORK_RULES_ENGINE_SLAYER,
+            teams: teams,
+        })
     let mut_needed: u32 = 0
     if mode == NETWORK_RULES_MODE_SWAT {
         mut_needed = mut_needed | NETWORK_RULES_MODES_SWAT
@@ -489,17 +512,22 @@ pub fn network_rules_kind_needed(kind: u8, engine: i32) -> u32 {
             NETWORK_RULES_MODE_INFECTION.to_u8())
 }
 
-pub fn network_rules_mode_refusal(needed: u32, has_delta: bool,
-                                  has_capability: bool,
+@derive(Copy)
+pub struct NetworkRulesModeRefusalFlags {
+    has_delta: bool,
+    has_capability: bool,
+}
+
+pub fn network_rules_mode_refusal(needed: u32, flags: NetworkRulesModeRefusalFlags,
                                   machine_modes: u32,
                                   announce: u32) -> i32 {
     if needed == 0 { return NETWORK_RULES_MODE_PLAYS }
-    if !has_delta {
+    if !flags.has_delta {
         return if announce >= NETWORK_RULES_MODES_VERSION {
             NETWORK_RULES_MODE_PLAYS
         } else { NETWORK_RULES_MODE_REFUSE_VERSION }
     }
-    if !has_capability ||
+    if !flags.has_capability ||
         !network_rules_modes_played(machine_modes, needed) {
         return NETWORK_RULES_MODE_REFUSE_BUILD
     }
@@ -960,33 +988,55 @@ pub fn network_rules_join_request_refused(version: u32, tail: [u8],
         version.to_i32()
 }
 
-pub fn network_rules_snapshot_due(never_sent: bool, again_due: bool,
-                                  players_changed: bool, sent_epoch: u32,
+@derive(Copy)
+pub struct NetworkRulesSnapshotDueFlags {
+    never_sent: bool,
+    again_due: bool,
+    players_changed: bool,
+}
+
+pub fn network_rules_snapshot_due(flags: NetworkRulesSnapshotDueFlags, sent_epoch: u32,
                                   epoch: u32) -> bool {
-    never_sent || again_due || players_changed || sent_epoch != epoch
+    flags.never_sent || flags.again_due || flags.players_changed || sent_epoch != epoch
+}
+
+@derive(Copy)
+pub struct NetworkRulesHostTakesFlags {
+    from_stream: bool,
+    in_batch: bool,
 }
 
 pub fn network_rules_host_takes(epoch: u32, host_epoch: u32, kind: u8,
-                                size: i32, count: i32, from_stream: bool,
-                                in_batch: bool) -> bool {
+                                size: i32, count: i32, flags: NetworkRulesHostTakesFlags) -> bool {
     if epoch == host_epoch && host_epoch != 0 { return true }
     kind == NETWORK_RULES_CLIENT_READY_KIND &&
         size == NETWORK_RULES_HEADER_SIZE &&
-        count >= 0 && count <= 1 && from_stream && !in_batch
+        count >= 0 && count <= 1 && flags.from_stream && !flags.in_batch
 }
 
-pub fn network_rules_client_held_back(epoch_layout: bool, client: bool,
-                                      synchronized: bool, kind: u8) -> bool {
-    epoch_layout && client && !synchronized &&
+@derive(Copy)
+pub struct NetworkRulesClientHeldBackFlags {
+    epoch_layout: bool,
+    client: bool,
+    synchronized: bool,
+}
+
+pub fn network_rules_client_held_back(flags: NetworkRulesClientHeldBackFlags, kind: u8) -> bool {
+    flags.epoch_layout && flags.client && !flags.synchronized &&
         kind != NETWORK_RULES_CLIENT_READY_KIND
 }
 
+@derive(Copy)
+pub struct NetworkRulesClientTakesUnsynchronizedFlags {
+    from_stream: bool,
+    in_batch: bool,
+}
+
 pub fn network_rules_client_takes_unsynchronized(kind: u8,
-                                                 from_stream: bool,
-                                                 in_batch: bool) -> bool {
+                                                 flags: NetworkRulesClientTakesUnsynchronizedFlags) -> bool {
     kind == NETWORK_RULES_OBJECT_CHANGES_KIND ||
         kind == NETWORK_RULES_OBJECTS_SYNCHRONIZED_KIND ||
-        (kind == NETWORK_RULES_INVENTORIES_KIND && from_stream && !in_batch)
+        (kind == NETWORK_RULES_INVENTORIES_KIND && flags.from_stream && !flags.in_batch)
 }
 
 pub fn network_rules_reliable_split(size: i32, count: i32,
@@ -1002,9 +1052,14 @@ pub fn network_rules_reliable_split(size: i32, count: i32,
     count / 2
 }
 
+@derive(Copy)
+pub struct NetworkRulesUnitPartBytesFlags {
+    alive: bool,
+    placed: bool,
+}
+
 pub fn network_rules_unit_part_bytes(layout: NetworkRulesLayout, parts: u32,
-                                     where: i32, alive: bool,
-                                     placed: bool) -> i32 {
+                                     where: i32, flags: NetworkRulesUnitPartBytesFlags) -> i32 {
     let mut_bytes: i32 = 0
     let mut_bit: u32 = 0
     while mut_bit < 8 {
@@ -1013,7 +1068,7 @@ pub fn network_rules_unit_part_bytes(layout: NetworkRulesLayout, parts: u32,
             let size = layout.unit_part_size[mut_bit.to_u64()].to_i32()
             if size == 0 { return -1 }
             if layout.unit_part_at[mut_bit.to_u64()].to_i32() == where {
-                if !alive || (where == DELTA_LAYOUT_PART_AFTER_UP && !placed) {
+                if !flags.alive || (where == DELTA_LAYOUT_PART_AFTER_UP && !flags.placed) {
                     return -1
                 }
                 mut_bytes += size
@@ -1032,9 +1087,9 @@ pub fn network_rules_unit_state_length(layout: NetworkRulesLayout,
     let placed = (record[1] & 2) != 0
     let parts = record[2].to_u32()
     let after_up = network_rules_unit_part_bytes(layout, parts,
-        DELTA_LAYOUT_PART_AFTER_UP, alive, placed)
+        DELTA_LAYOUT_PART_AFTER_UP, NetworkRulesUnitPartBytesFlags { alive: alive, placed: placed })
     let last = network_rules_unit_part_bytes(layout, parts,
-        DELTA_LAYOUT_PART_LAST, alive, placed)
+        DELTA_LAYOUT_PART_LAST, NetworkRulesUnitPartBytesFlags { alive: alive, placed: placed })
     if after_up < 0 || last < 0 { return 0 }
     let mut_length: i32 = 3
     if alive {
@@ -1057,9 +1112,15 @@ pub fn network_rules_unit_state_length(layout: NetworkRulesLayout,
     if mut_length <= size { mut_length } else { 0 }
 }
 
-pub fn network_rules_revert_boundary_to(client: bool, local: bool,
-                                        ready: bool) -> bool {
-    client && !local && ready
+@derive(Copy)
+pub struct NetworkRulesRevertBoundaryToFlags {
+    client: bool,
+    local: bool,
+    ready: bool,
+}
+
+pub fn network_rules_revert_boundary_to(flags: NetworkRulesRevertBoundaryToFlags) -> bool {
+    flags.client && !flags.local && flags.ready
 }
 
 pub fn network_rules_client_settings_version(joined: u32, hosting: bool,
@@ -1067,9 +1128,15 @@ pub fn network_rules_client_settings_version(joined: u32, hosting: bool,
     if hosting { announce } else { joined }
 }
 
-pub fn network_rules_lobby_needs_both_teams(teams: bool, start_alone: bool,
+@derive(Copy)
+pub struct NetworkRulesLobbyNeedsBothTeamsFlags {
+    teams: bool,
+    start_alone: bool,
+}
+
+pub fn network_rules_lobby_needs_both_teams(flags: NetworkRulesLobbyNeedsBothTeamsFlags,
                                             player_count: i32) -> bool {
-    teams && (!start_alone || player_count > 1)
+    flags.teams && (!flags.start_alone || player_count > 1)
 }
 
 pub fn network_rules_join_retry_version(joined: u32, hosting: bool,
@@ -1093,11 +1160,17 @@ pub fn network_rules_epoch_next(current: u32) -> u32 {
     if next != 0 { next } else { 1 }
 }
 
+@derive(Copy)
+pub struct NetworkRulesBoundaryTakenFlags {
+    from_stream: bool,
+    in_batch: bool,
+}
+
 pub fn network_rules_boundary_taken(size: i32, count: i32,
-                                    from_stream: bool, in_batch: bool,
+                                    flags: NetworkRulesBoundaryTakenFlags,
                                     epoch: u32, current: u32) -> bool {
-    size == NETWORK_RULES_HEADER_SIZE && count == 0 && from_stream &&
-        !in_batch && epoch != 0 &&
+    size == NETWORK_RULES_HEADER_SIZE && count == 0 && flags.from_stream &&
+        !flags.in_batch && epoch != 0 &&
         network_rules_epoch_newer(epoch, current)
 }
 
@@ -1105,12 +1178,18 @@ pub fn network_rules_rider_ejection_up(layout: NetworkRulesLayout) -> f32 {
     layout.rider_ejection_up.to_f32() / 1000.0
 }
 
+@derive(Copy)
+pub struct NetworkRulesHostTakeReadyFlags {
+    from_stream: bool,
+    in_batch: bool,
+}
+
 pub fn network_rules_host_take_ready(kind: u8, size: i32, count: i32,
-                                     from_stream: bool, in_batch: bool)
+                                     flags: NetworkRulesHostTakeReadyFlags)
     -> bool {
     kind == NETWORK_RULES_CLIENT_READY_KIND &&
         size == NETWORK_RULES_HEADER_SIZE && count >= 0 && count <= 1 &&
-        from_stream && !in_batch
+        flags.from_stream && !flags.in_batch
 }
 
 @repr(C) @derive(Copy)
@@ -1263,9 +1342,21 @@ pub fn network_rules_engine_display_name(engine: i32, teams: bool) -> str {
 test "network rules elevator stamps and input head" {
     assert network_rules_floor_contact(false, 60)
     assert !network_rules_floor_contact(true, 60)
-    assert network_rules_riding_elevator(true, true, false)
-    assert network_rules_riding_elevator(true, false, true)
-    assert !network_rules_riding_elevator(false, true, true)
+    assert network_rules_riding_elevator(NetworkRulesRidingElevatorFlags {
+        elevator_is_machine: true,
+        elevator_moving: true,
+        floor_contact: false,
+    })
+    assert network_rules_riding_elevator(NetworkRulesRidingElevatorFlags {
+        elevator_is_machine: true,
+        elevator_moving: false,
+        floor_contact: true,
+    })
+    assert !network_rules_riding_elevator(NetworkRulesRidingElevatorFlags {
+        elevator_is_machine: false,
+        elevator_moving: true,
+        floor_contact: true,
+    })
     let error: [f32; 3] = [1.0, 1.0, 2.0]
     assert !network_rules_elevator_correction(5, 5, mut error)
     assert error[2] == 0.0
@@ -1312,9 +1403,30 @@ test "network rules aim assist shield effects and mouse policy" {
     assert !network_rules_mouse_is_aim_device(100, 50, 150, true)
     assert network_rules_mouse_is_aim_device(0, 0, 0, false)
     assert !network_rules_mouse_is_aim_device(0, 0, 0, true)
-    assert network_rules_aim_assist_blocks(true, false, true, false, true, false)
-    assert !network_rules_aim_assist_blocks(true, true, true, false, true, false)
-    assert network_rules_aim_assist_blocks(true, false, false, true, true, true)
+    assert network_rules_aim_assist_blocks(NetworkRulesAimAssistBlocksFlags {
+        game_in_progress: true,
+        main_menu_active: false,
+        is_host: true,
+        is_client: false,
+        host_setting: true,
+        client_policy_blocked: false,
+    })
+    assert !network_rules_aim_assist_blocks(NetworkRulesAimAssistBlocksFlags {
+        game_in_progress: true,
+        main_menu_active: true,
+        is_host: true,
+        is_client: false,
+        host_setting: true,
+        client_policy_blocked: false,
+    })
+    assert network_rules_aim_assist_blocks(NetworkRulesAimAssistBlocksFlags {
+        game_in_progress: true,
+        main_menu_active: false,
+        is_host: false,
+        is_client: true,
+        host_setting: true,
+        client_policy_blocked: true,
+    })
     assert network_rules_static_within(4.0, 1.0, 1.0)
     assert !network_rules_static_within(4.01, 1.0, 1.0)
     assert network_rules_static_event_reach(true, 2.0) == 4.0
@@ -1347,13 +1459,25 @@ test "network rules extended options modes and kinds" {
         NETWORK_RULES_MODES_SWAT)
     assert !network_rules_modes_played(NETWORK_RULES_MODES_PLAYED,
         NETWORK_RULES_MODES_INFECTION)
-    assert network_rules_mode_refusal(0, false, false, 0, 1) ==
+    assert network_rules_mode_refusal(0, NetworkRulesModeRefusalFlags {
+        has_delta: false,
+        has_capability: false,
+    }, 0, 1) ==
         NETWORK_RULES_MODE_PLAYS
-    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, false, true,
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, NetworkRulesModeRefusalFlags {
+        has_delta: false,
+        has_capability: true,
+    },
         0, 34) == NETWORK_RULES_MODE_REFUSE_VERSION
-    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, true, false,
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, NetworkRulesModeRefusalFlags {
+        has_delta: true,
+        has_capability: false,
+    },
         0, 35) == NETWORK_RULES_MODE_REFUSE_BUILD
-    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, true, true,
+    assert network_rules_mode_refusal(NETWORK_RULES_MODES_SWAT, NetworkRulesModeRefusalFlags {
+        has_delta: true,
+        has_capability: true,
+    },
         NETWORK_RULES_MODES_SWAT, 35) == NETWORK_RULES_MODE_PLAYS
     assert network_rules_kind_byte(NETWORK_RULES_MODE_SWAT, true) == 0x81
     assert network_rules_kind_of(swat, NETWORK_RULES_ENGINE_SLAYER, false) == 1
@@ -1438,29 +1562,75 @@ test "network rules epochs budgets addresses and forks" {
     assert network_rules_epoch_newer(1, 0xffffffff)
     assert network_rules_epoch_next(0) == 1
     assert network_rules_epoch_next(0xffffffff) == 1
-    assert network_rules_boundary_taken(8, 0, true, false, 5, 4)
-    assert !network_rules_boundary_taken(8, 0, false, true, 5, 4)
+    assert network_rules_boundary_taken(8, 0, NetworkRulesBoundaryTakenFlags {
+        from_stream: true,
+        in_batch: false,
+    }, 5, 4)
+    assert !network_rules_boundary_taken(8, 0, NetworkRulesBoundaryTakenFlags {
+        from_stream: false,
+        in_batch: true,
+    }, 5, 4)
     let layout = network_rules_layout_built_in(42)
-    assert network_rules_unit_part_bytes(layout, 0x40, 2, true, true) == 30
-    assert network_rules_unit_part_bytes(layout, 0x80, 2, true, true) == -1
+    assert network_rules_unit_part_bytes(layout, 0x40, 2, NetworkRulesUnitPartBytesFlags {
+        alive: true,
+        placed: true,
+    }) == 30
+    assert network_rules_unit_part_bytes(layout, 0x80, 2, NetworkRulesUnitPartBytesFlags {
+        alive: true,
+        placed: true,
+    }) == -1
     let deck_layout = network_rules_layout_built_in(43)
-    assert network_rules_unit_part_bytes(deck_layout, 0x80, 1, true, false) == -1
-    assert network_rules_snapshot_due(true, false, false, 1, 1)
-    assert !network_rules_snapshot_due(false, false, false, 1, 1)
-    assert network_rules_host_takes(4, 4, 1, 10, 1, false, false)
+    assert network_rules_unit_part_bytes(deck_layout, 0x80, 1, NetworkRulesUnitPartBytesFlags {
+        alive: true,
+        placed: false,
+    }) == -1
+    assert network_rules_snapshot_due(NetworkRulesSnapshotDueFlags {
+        never_sent: true,
+        again_due: false,
+        players_changed: false,
+    }, 1, 1)
+    assert !network_rules_snapshot_due(NetworkRulesSnapshotDueFlags {
+        never_sent: false,
+        again_due: false,
+        players_changed: false,
+    }, 1, 1)
+    assert network_rules_host_takes(4, 4, 1, 10, 1, NetworkRulesHostTakesFlags {
+        from_stream: false,
+        in_batch: false,
+    })
     assert network_rules_host_takes(3, 4, NETWORK_RULES_CLIENT_READY_KIND,
-        8, 1, true, false)
-    assert network_rules_client_held_back(true, true, false, 1)
-    assert network_rules_client_takes_unsynchronized(4, true, false)
-    assert !network_rules_client_takes_unsynchronized(4, false, false)
+        8, 1, NetworkRulesHostTakesFlags { from_stream: true, in_batch: false })
+    assert network_rules_client_held_back(NetworkRulesClientHeldBackFlags {
+        epoch_layout: true,
+        client: true,
+        synchronized: false,
+    }, 1)
+    assert network_rules_client_takes_unsynchronized(4, NetworkRulesClientTakesUnsynchronizedFlags {
+        from_stream: true,
+        in_batch: false,
+    })
+    assert !network_rules_client_takes_unsynchronized(4, NetworkRulesClientTakesUnsynchronizedFlags {
+        from_stream: false,
+        in_batch: false,
+    })
     assert network_rules_reliable_split(100, 10, 10, 4, 160) == 0
     assert network_rules_reliable_split(208, 20, 10, 4, 120) == 10
     assert network_rules_reliable_split(208, 20, 10, 4, 60) == -1
-    assert network_rules_revert_boundary_to(true, false, true)
+    assert network_rules_revert_boundary_to(NetworkRulesRevertBoundaryToFlags {
+        client: true,
+        local: false,
+        ready: true,
+    })
     assert network_rules_client_settings_version(35, true, 44) == 44
     assert network_rules_client_settings_version(35, false, 44) == 35
-    assert network_rules_lobby_needs_both_teams(true, false, 2)
-    assert !network_rules_lobby_needs_both_teams(true, true, 1)
+    assert network_rules_lobby_needs_both_teams(NetworkRulesLobbyNeedsBothTeamsFlags {
+        teams: true,
+        start_alone: false,
+    }, 2)
+    assert !network_rules_lobby_needs_both_teams(NetworkRulesLobbyNeedsBothTeamsFlags {
+        teams: true,
+        start_alone: true,
+    }, 1)
     assert network_rules_join_retry_version(
         NETWORK_RULES_VERSION_UNKNOWN, false, 3000) == 44
     assert network_rules_join_retry_version(35, false, 3000) == 0

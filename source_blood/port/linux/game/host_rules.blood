@@ -124,12 +124,19 @@ pub fn host_rules_item_respawn_ticks(configured: i32) -> i32 {
     host_rules_item_respawn_seconds(configured) * 30
 }
 
+@derive(Copy)
+pub struct HostRulesResolveFlags {
+    joined: bool,
+    host_config_value: bool,
+    heard: bool,
+    heard_value: bool,
+}
+
 // Resolve a rule this machine may use: hosts use their own rule; joined
 // clients use the host's heard value, or false when nothing was heard.
-pub fn host_rules_resolve(joined: bool, host_config_value: bool,
-                          heard: bool, heard_value: bool) -> bool {
-    if !joined { host_config_value }
-    else if heard { heard_value }
+pub fn host_rules_resolve(flags: HostRulesResolveFlags) -> bool {
+    if !flags.joined { flags.host_config_value }
+    else if flags.heard { flags.heard_value }
     else { false }
 }
 
@@ -149,16 +156,22 @@ pub fn host_rules_team_change_decode(heard: bool, encoded: u8,
     }
 }
 
+@derive(Copy)
+pub struct HostRulesFlagInputs {
+    player_names: bool,
+    follow_camera: bool,
+    late_join_hold: bool,
+    air_turn_aim: bool,
+}
+
 // Rules flags as HOST_RULES sends them.
-pub fn host_rules_flags(state: HostRulesState, player_names: bool,
-                        follow_camera: bool, late_join_hold: bool,
-                        air_turn_aim: bool) -> u32 {
+pub fn host_rules_flags(state: HostRulesState, flags: HostRulesFlagInputs) -> u32 {
     let mut_flags: u32 = 0
-    if player_names { mut_flags |= HOST_RULE_PLAYER_NAMES }
-    if follow_camera { mut_flags |= HOST_RULE_FOLLOW_CAMERA }
-    if late_join_hold { mut_flags |= HOST_RULE_LATE_JOIN_HOLD }
+    if flags.player_names { mut_flags |= HOST_RULE_PLAYER_NAMES }
+    if flags.follow_camera { mut_flags |= HOST_RULE_FOLLOW_CAMERA }
+    if flags.late_join_hold { mut_flags |= HOST_RULE_LATE_JOIN_HOLD }
     if state.joins_locked { mut_flags |= HOST_RULE_JOINS_LOCKED }
-    if air_turn_aim { mut_flags |= HOST_RULE_AIR_TURN_AIM }
+    if flags.air_turn_aim { mut_flags |= HOST_RULE_AIR_TURN_AIM }
     mut_flags
 }
 
@@ -206,10 +219,30 @@ test "host rules overrides and lock expiry" {
 }
 
 test "host rules resolution flags and team change encoding" {
-    assert host_rules_resolve(false, true, false, false)
-    assert !host_rules_resolve(true, true, false, true)
-    assert host_rules_resolve(true, false, true, true)
-    assert !host_rules_resolve(true, true, true, false)
+    assert host_rules_resolve(HostRulesResolveFlags {
+        joined: false,
+        host_config_value: true,
+        heard: false,
+        heard_value: false,
+    })
+    assert !host_rules_resolve(HostRulesResolveFlags {
+        joined: true,
+        host_config_value: true,
+        heard: false,
+        heard_value: true,
+    })
+    assert host_rules_resolve(HostRulesResolveFlags {
+        joined: true,
+        host_config_value: false,
+        heard: true,
+        heard_value: true,
+    })
+    assert !host_rules_resolve(HostRulesResolveFlags {
+        joined: true,
+        host_config_value: true,
+        heard: true,
+        heard_value: false,
+    })
     let policy: [i32; 1] = [-1]
     assert !host_rules_team_change_decode(false, 0, mut policy)
     assert policy[0] == TEAM_CHANGE_OFF
@@ -221,7 +254,12 @@ test "host rules resolution flags and team change encoding" {
     assert policy[0] == TEAM_CHANGE_ALLOW
     let state = host_rules_state_new()
     state.joins_locked = true
-    let flags = host_rules_flags(state, true, false, true, true)
+    let flags = host_rules_flags(state, HostRulesFlagInputs {
+        player_names: true,
+        follow_camera: false,
+        late_join_hold: true,
+        air_turn_aim: true,
+    })
     assert flags == (HOST_RULE_PLAYER_NAMES | HOST_RULE_LATE_JOIN_HOLD |
         HOST_RULE_JOINS_LOCKED | HOST_RULE_AIR_TURN_AIM)
     assert host_rules_team_change_encoded(TEAM_CHANGE_ALLOW) ==

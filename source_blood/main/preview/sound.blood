@@ -352,13 +352,19 @@ pub fn preview_sound_path_fits(path_length: u32, buffer_size: u32) -> bool {
     path_length > 0 && path_length < buffer_size
 }
 
+@derive(Copy)
+pub struct PreviewSoundOpenPlanOkFlags {
+    device_open: bool,
+    cues_decoded: bool,
+    menu: bool,
+}
+
 // sound_open's final result: every cue in range decodes; menu mode also
 // requires a positive queued count after playing the intro cue.
-pub fn preview_sound_open_plan_ok(device_open: bool, cues_decoded: bool,
-                                  menu: bool, queued_after_play: i32)
+pub fn preview_sound_open_plan_ok(flags: PreviewSoundOpenPlanOkFlags, queued_after_play: i32)
                                   -> bool {
-    if !device_open || !cues_decoded { return false }
-    if menu && queued_after_play <= 0 { return false }
+    if !flags.device_open || !flags.cues_decoded { return false }
+    if flags.menu && queued_after_play <= 0 { return false }
     true
 }
 
@@ -384,11 +390,31 @@ test "preview sound playback loop and open gating" {
     assert preview_sound_path_fits(20, 4096)
     assert !preview_sound_path_fits(0, 4096)
     assert !preview_sound_path_fits(4096, 4096)
-    assert preview_sound_open_plan_ok(true, true, true, 1000)
-    assert !preview_sound_open_plan_ok(true, true, true, 0)
-    assert preview_sound_open_plan_ok(true, true, false, 0)
-    assert !preview_sound_open_plan_ok(false, true, false, 0)
-    assert !preview_sound_open_plan_ok(true, false, false, 0)
+    assert preview_sound_open_plan_ok(PreviewSoundOpenPlanOkFlags {
+        device_open: true,
+        cues_decoded: true,
+        menu: true,
+    }, 1000)
+    assert !preview_sound_open_plan_ok(PreviewSoundOpenPlanOkFlags {
+        device_open: true,
+        cues_decoded: true,
+        menu: true,
+    }, 0)
+    assert preview_sound_open_plan_ok(PreviewSoundOpenPlanOkFlags {
+        device_open: true,
+        cues_decoded: true,
+        menu: false,
+    }, 0)
+    assert !preview_sound_open_plan_ok(PreviewSoundOpenPlanOkFlags {
+        device_open: false,
+        cues_decoded: true,
+        menu: false,
+    }, 0)
+    assert !preview_sound_open_plan_ok(PreviewSoundOpenPlanOkFlags {
+        device_open: true,
+        cues_decoded: false,
+        menu: false,
+    }, 0)
     assert preview_sound_menu_open_queued_ok(1)
     assert !preview_sound_menu_open_queued_ok(0)
 }

@@ -78,11 +78,18 @@ pub struct MenuProfilePointer {
     wheel_steps: i16,
 }
 
-pub fn name_open(profile_editing: bool, debug_open: bool,
-                 keyboard_active: bool, change_ok: bool) -> (bool, str) {
-    let mut_editing = profile_editing
-    if !mut_editing && debug_open { mut_editing = true }
-    if !keyboard_active && !change_ok {
+@derive(Copy)
+pub struct NameOpenFlags {
+    profile_editing: bool,
+    debug_open: bool,
+    keyboard_active: bool,
+    change_ok: bool,
+}
+
+pub fn name_open(flags: NameOpenFlags) -> (bool, str) {
+    let mut_editing = flags.profile_editing
+    if !mut_editing && flags.debug_open { mut_editing = true }
+    if !flags.keyboard_active && !flags.change_ok {
         return (false, "menus: CHANGE NAME: the keyboard didn't open")
     }
     (mut_editing, "")
@@ -326,5 +333,10 @@ test "profile edit color pointers and buttons" {
     assert draw.ok_caption == "OK" && draw.profile_name == "P"
     assert widget_picture(100, 50, 200.0, 25.0) == (1.0, 0.5, true)
     assert shadowed_text(0.0, 0.0, 1, "x").2 == 0x000000B0
-    assert name_process(false).0 && !name_open(true, false, true, true).0 == false
+    assert name_process(false).0 && !name_open(NameOpenFlags {
+        profile_editing: true,
+        debug_open: false,
+        keyboard_active: true,
+        change_ok: true,
+    }).0 == false
 }

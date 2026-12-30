@@ -16,8 +16,7 @@ pub struct UpdateUrl {
 }
 
 pub fn update_parse_url(url: str) -> Option<UpdateUrl> {
-    if url.len() < 8 ||
-        url[0..8].clone() != "https://" {
+    if !update_url_is_https(url) {
         return .None
     }
     let start: u64 = 8
@@ -153,10 +152,12 @@ pub fn update_executable_mode(mode: u32) -> u32 {
 }
 
 pub fn update_url_is_https(url: str) -> bool {
-    url.len() >= 8 && url[0..8].clone() == "https://"
+    url.starts_with("https://")
 }
 
 test "posix update url parse" {
+    assert !update_url_is_https("https:/é")
+    assert update_parse_url("https:/é") is .None
     let parsed = update_parse_url("https://example.org/releases/file.zip")
     assert parsed.is_some()
     let url = match parsed { .Some(value) => value,

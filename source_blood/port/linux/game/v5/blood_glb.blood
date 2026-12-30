@@ -23,12 +23,19 @@ pub fn blood_glb_kind_valid(kind: u32) -> bool {
     kind < BLOOD_GLB_KIND_COUNT
 }
 
+@derive(Copy)
+pub struct BloodGlbRequestFlags {
+    tags_present: bool,
+    pixels_present: bool,
+    structures_present: bool,
+    out_present: bool,
+}
+
 // The C wrapper rejects any missing output or input pointer before invoking
 // the pipeline; presence is kept explicit because Blood slices have no null.
-pub fn blood_glb_request(kind: u32, tags_present: bool, pixels_present: bool,
-                         structures_present: bool, out_present: bool) -> bool {
-    blood_glb_kind_valid(kind) && tags_present && pixels_present &&
-        structures_present && out_present
+pub fn blood_glb_request(kind: u32, flags: BloodGlbRequestFlags) -> bool {
+    blood_glb_kind_valid(kind) && flags.tags_present && flags.pixels_present &&
+        flags.structures_present && flags.out_present
 }
 
 // Mirrors the first pipeline pass: a zero size or a size above the host
@@ -56,10 +63,30 @@ test "blood glb pipeline accepts three kinds and exact two-pass fills" {
     assert blood_glb_kind_valid(BLOOD_GLB_KIND_WORLD)
     assert blood_glb_kind_valid(BLOOD_GLB_KIND_WORLD_LIVE)
     assert !blood_glb_kind_valid(BLOOD_GLB_KIND_COUNT)
-    assert blood_glb_request(BLOOD_GLB_KIND_BSP, true, true, true, true)
-    assert !blood_glb_request(BLOOD_GLB_KIND_BSP, false, true, true, true)
-    assert !blood_glb_request(BLOOD_GLB_KIND_BSP, true, true, true, false)
-    assert !blood_glb_request(BLOOD_GLB_KIND_COUNT, true, true, true, true)
+    assert blood_glb_request(BLOOD_GLB_KIND_BSP, BloodGlbRequestFlags {
+        tags_present: true,
+        pixels_present: true,
+        structures_present: true,
+        out_present: true,
+    })
+    assert !blood_glb_request(BLOOD_GLB_KIND_BSP, BloodGlbRequestFlags {
+        tags_present: false,
+        pixels_present: true,
+        structures_present: true,
+        out_present: true,
+    })
+    assert !blood_glb_request(BLOOD_GLB_KIND_BSP, BloodGlbRequestFlags {
+        tags_present: true,
+        pixels_present: true,
+        structures_present: true,
+        out_present: false,
+    })
+    assert !blood_glb_request(BLOOD_GLB_KIND_COUNT, BloodGlbRequestFlags {
+        tags_present: true,
+        pixels_present: true,
+        structures_present: true,
+        out_present: true,
+    })
 
     assert !blood_glb_plan(0, 4096).ok
     assert !blood_glb_plan(4097, 4096).ok

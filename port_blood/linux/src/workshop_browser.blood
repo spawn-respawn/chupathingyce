@@ -150,11 +150,17 @@ pub fn workshop_page_offered(step: i32, input: WorkshopPageInput) -> bool {
     }
 }
 
+@derive(Copy)
+pub struct WorkshopBridgeBackendFlags {
+    link_available: bool,
+    debug_steamcmd: bool,
+    client_blocked: bool,
+}
+
 pub fn workshop_bridge_backend(stored: i32, client_mcc_count: i32,
-                               link_available: bool, debug_steamcmd: bool,
-                               client_blocked: bool) -> i32 {
+                               flags: WorkshopBridgeBackendFlags) -> i32 {
     if stored == STEAM_BRIDGE_BACKEND_STEAMCMD && client_mcc_count > 0 &&
-        (!link_available || debug_steamcmd) && !client_blocked {
+        (!flags.link_available || flags.debug_steamcmd) && !flags.client_blocked {
         return STEAM_BRIDGE_BACKEND_CLIENT
     }
     stored
@@ -165,14 +171,25 @@ pub fn workshop_bridge_uses_steamcmd(stored: i32, effective: i32) -> bool {
         effective == STEAM_BRIDGE_BACKEND_STEAMCMD
 }
 
-pub fn workshop_bridge_ready(enabled: bool, effective: i32,
-                             status_ready: bool) -> bool {
-    enabled && effective != STEAM_BRIDGE_BACKEND_NONE && status_ready
+@derive(Copy)
+pub struct WorkshopBridgeReadyFlags {
+    enabled: bool,
+    status_ready: bool,
 }
 
-pub fn workshop_link_offered(link_available: bool, debug_steamcmd: bool,
+pub fn workshop_bridge_ready(flags: WorkshopBridgeReadyFlags, effective: i32) -> bool {
+    flags.enabled && effective != STEAM_BRIDGE_BACKEND_NONE && flags.status_ready
+}
+
+@derive(Copy)
+pub struct WorkshopLinkOfferedFlags {
+    link_available: bool,
+    debug_steamcmd: bool,
+}
+
+pub fn workshop_link_offered(flags: WorkshopLinkOfferedFlags,
                              effective: i32) -> bool {
-    link_available && !debug_steamcmd &&
+    flags.link_available && !flags.debug_steamcmd &&
         effective == STEAM_BRIDGE_BACKEND_STEAMCMD
 }
 
@@ -256,18 +273,39 @@ test "workshop pages bridge and preview policy" {
         workshop_url_set: false, page_count: 2, page: 2,
         status: WORKSHOP_LIST_LOADED, page_items: 20 }
     assert workshop_page_offered(-1, page2)
-    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_STEAMCMD, 1, false,
-        false, false) == STEAM_BRIDGE_BACKEND_CLIENT
-    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_CLIENT, 1, false,
-        false, false) == STEAM_BRIDGE_BACKEND_CLIENT
-    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_STEAMCMD, 1, true,
-        false, false) == STEAM_BRIDGE_BACKEND_STEAMCMD
+    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_STEAMCMD, 1, WorkshopBridgeBackendFlags {
+        link_available: false,
+        debug_steamcmd: false,
+        client_blocked: false,
+    }) == STEAM_BRIDGE_BACKEND_CLIENT
+    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_CLIENT, 1, WorkshopBridgeBackendFlags {
+        link_available: false,
+        debug_steamcmd: false,
+        client_blocked: false,
+    }) == STEAM_BRIDGE_BACKEND_CLIENT
+    assert workshop_bridge_backend(STEAM_BRIDGE_BACKEND_STEAMCMD, 1, WorkshopBridgeBackendFlags {
+        link_available: true,
+        debug_steamcmd: false,
+        client_blocked: false,
+    }) == STEAM_BRIDGE_BACKEND_STEAMCMD
     assert !workshop_bridge_uses_steamcmd(STEAM_BRIDGE_BACKEND_STEAMCMD,
         STEAM_BRIDGE_BACKEND_CLIENT)
-    assert workshop_bridge_ready(true, STEAM_BRIDGE_BACKEND_CLIENT, true)
-    assert !workshop_bridge_ready(true, STEAM_BRIDGE_BACKEND_NONE, true)
-    assert workshop_link_offered(true, false, STEAM_BRIDGE_BACKEND_STEAMCMD)
-    assert !workshop_link_offered(true, true, STEAM_BRIDGE_BACKEND_STEAMCMD)
+    assert workshop_bridge_ready(WorkshopBridgeReadyFlags {
+        enabled: true,
+        status_ready: true,
+    }, STEAM_BRIDGE_BACKEND_CLIENT)
+    assert !workshop_bridge_ready(WorkshopBridgeReadyFlags {
+        enabled: true,
+        status_ready: true,
+    }, STEAM_BRIDGE_BACKEND_NONE)
+    assert workshop_link_offered(WorkshopLinkOfferedFlags {
+        link_available: true,
+        debug_steamcmd: false,
+    }, STEAM_BRIDGE_BACKEND_STEAMCMD)
+    assert !workshop_link_offered(WorkshopLinkOfferedFlags {
+        link_available: true,
+        debug_steamcmd: true,
+    }, STEAM_BRIDGE_BACKEND_STEAMCMD)
     assert workshop_picture_bytes_valid([0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0, 0])
     assert workshop_picture_bytes_valid([0xFF, 0xD8, 0xFF, 0, 0, 0, 0, 0, 0])
     assert !workshop_picture_bytes_valid([0x47, 0x49, 0x46, 0, 0, 0, 0, 0, 0])

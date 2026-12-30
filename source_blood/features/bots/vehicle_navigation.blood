@@ -291,23 +291,28 @@ pub fn vehicle_navigation_steer(input: VehicleNavigationSteerInput,
     }
 }
 
+@derive(Copy)
+pub struct VehicleNavigationPrepareDriveFlags {
+    vehicle_valid: bool,
+    vehicle_dead: bool,
+    check_goal_segment: bool,
+}
+
 // vehicle_navigation_drive's preparation: validate the goal, arrive early,
 // reset on vehicle/goal change or 8m replan threshold, and record a new goal.
 pub fn vehicle_navigation_prepare_drive(mut driver: VehicleDriver,
                                         vehicle_index: i32,
-                                        vehicle_valid: bool,
-                                        vehicle_dead: bool,
+                                        flags: VehicleNavigationPrepareDriveFlags,
                                         origin: BotNavigationPoint,
                                         goal: BotNavigationPoint,
                                         arrival_distance: f32,
-                                        check_goal_segment: bool,
                                         now: i32)
     -> VehicleDrivePreparation {
     let failed = VehicleDrivePreparation {
         result: BOT_NAVIGATION_RESULT_FAILED, search_needed: false,
         follow_needed: false, replanned: false,
     }
-    if !vehicle_valid || vehicle_dead ||
+    if !flags.vehicle_valid || flags.vehicle_dead ||
         !goal.x.is_finite() || !goal.y.is_finite() || !goal.z.is_finite() ||
         !(arrival_distance >= 0.0) {
         return failed
@@ -341,7 +346,7 @@ pub fn vehicle_navigation_prepare_drive(mut driver: VehicleDriver,
         driver.searching = true
         driver.search_tick = now
     }
-    let _ = check_goal_segment
+    let _ = flags.check_goal_segment
     VehicleDrivePreparation {
         result: BOT_NAVIGATION_RESULT_WAITING, search_needed: true,
         follow_needed: driver.following, replanned: mut_replanned,
@@ -611,17 +616,29 @@ test "vehicle navigation slots, drive preparation and recovery" {
     let driver = vehicle_driver_empty()
     let mut_driver = driver
     let prep = vehicle_navigation_prepare_drive(mut mut_driver, 7,
-        true, false, origin, goal, 1.0, true, 100)
+        VehicleNavigationPrepareDriveFlags {
+            vehicle_valid: true,
+            vehicle_dead: false,
+            check_goal_segment: true,
+        }, origin, goal, 1.0, 100)
     assert prep.search_needed && prep.result == BOT_NAVIGATION_RESULT_WAITING
     assert mut_driver.vehicle_index == 7 && mut_driver.searching
     assert mut_driver.goal.x == 20.0 && mut_driver.polled == 100
     let arrived = vehicle_navigation_prepare_drive(mut mut_driver,
-        7, true, false, origin,
-        BotNavigationPoint { x: 0.5, y: 0.0, z: 0.0 }, 1.0, true, 101)
+        7, VehicleNavigationPrepareDriveFlags {
+        vehicle_valid: true,
+        vehicle_dead: false,
+        check_goal_segment: true,
+    }, origin,
+        BotNavigationPoint { x: 0.5, y: 0.0, z: 0.0 }, 1.0, 101)
     assert arrived.result == BOT_NAVIGATION_RESULT_ARRIVED
     assert !mut_driver.searching && !mut_driver.following
     let failed = vehicle_navigation_prepare_drive(mut mut_driver,
-        7, true, true, origin, goal, 1.0, true, 102)
+        7, VehicleNavigationPrepareDriveFlags {
+        vehicle_valid: true,
+        vehicle_dead: true,
+        check_goal_segment: true,
+    }, origin, goal, 1.0, 102)
     assert failed.result == BOT_NAVIGATION_RESULT_FAILED
     // Follow step: stall twice, reverse, then expire reverses.
     let points: [BotNavigationPoint; 2] = [

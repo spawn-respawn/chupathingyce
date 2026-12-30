@@ -170,8 +170,14 @@ pub fn direct_ip_move(state: MenuDirectIpState, choice: i16)
     (mut_next, SOUND_CURSOR)
 }
 
+@derive(Copy)
+pub struct DirectIpAcceptFlags {
+    direct_join_active: bool,
+    ui_keyboard: bool,
+}
+
 pub fn direct_ip_accept(state: MenuDirectIpState, open_time: u32,
-                        direct_join_active: bool, ui_keyboard: bool)
+                        flags: DirectIpAcceptFlags)
     -> MenuDirectIpAction {
     let mut_action = MenuDirectIpAction { state: direct_ip_copy(state),
         cancel_join: false, keyboard: false, recent_next: false,
@@ -183,9 +189,9 @@ pub fn direct_ip_accept(state: MenuDirectIpState, open_time: u32,
             mut_action.state = ended.state
             mut_action.typed = ended.typed
         } else {
-            mut_action.cancel_join = direct_join_active
-            mut_action.keyboard = ui_keyboard
-            if ui_keyboard {
+            mut_action.cancel_join = flags.direct_join_active
+            mut_action.keyboard = flags.ui_keyboard
+            if flags.ui_keyboard {
                 mut_action.state.text = ""
                 mut_action.state.typing = true
             }
@@ -205,12 +211,20 @@ pub fn direct_ip_accept(state: MenuDirectIpState, open_time: u32,
     mut_action
 }
 
+@derive(Copy)
+pub struct DirectIpPressFlags {
+    direct_join_active: bool,
+    ui_keyboard: bool,
+}
+
 pub fn direct_ip_press(state: MenuDirectIpState, button: i16,
-                       open_time: u32, direct_join_active: bool,
-                       ui_keyboard: bool) -> MenuDirectIpAction {
+                       open_time: u32, flags: DirectIpPressFlags) -> MenuDirectIpAction {
     let choice = state.choice
     if button == 0 || button == 4 {
-        direct_ip_accept(state, open_time, direct_join_active, ui_keyboard)
+        direct_ip_accept(state, open_time, DirectIpAcceptFlags {
+            direct_join_active: flags.direct_join_active,
+            ui_keyboard: flags.ui_keyboard,
+        })
     } else if button == 1 || button == 5 {
         if state.typing {
             let ended = typing_end(state, false)
@@ -302,7 +316,10 @@ pub fn direct_ip_at(x: i16, y: i16) -> i16 {
 pub fn direct_ip_pointer(state: MenuDirectIpState, pointer: MenuDirectIpPointer)
     -> (MenuDirectIpState, i32) {
     if pointer.right_clicks {
-        let action = direct_ip_press(state, 1, OPEN_SETTLE, false, false)
+        let action = direct_ip_press(state, 1, OPEN_SETTLE, DirectIpPressFlags {
+            direct_join_active: false,
+            ui_keyboard: false,
+        })
         return (action.state, SOUND_BACK)
     }
     let mut_state = direct_ip_copy(state)
@@ -362,9 +379,15 @@ pub fn wrapped_text(text: str, x: f32, y: f32, width: f32, bottom: f32)
     lines
 }
 
-pub fn button_render(selected: bool, caption: str, focused: bool) -> str {
-    let _ = selected
-    if focused { "F:${caption}" } else { "N:${caption}" }
+@derive(Copy)
+pub struct ButtonRenderFlags {
+    selected: bool,
+    focused: bool,
+}
+
+pub fn button_render(flags: ButtonRenderFlags, caption: str) -> str {
+    let _ = flags.selected
+    if flags.focused { "F:${caption}" } else { "N:${caption}" }
 }
 
 pub fn direct_ip_render(state: MenuDirectIpState, millis: u32,
@@ -405,7 +428,10 @@ test "menu direct ip focus typing and hit testing" {
     assert ended.typed == "abcd" && !ended.state.typing
     let moved = direct_ip_move(state, CHOICE_JOIN)
     assert moved.0.choice == CHOICE_JOIN && moved.1 == SOUND_CURSOR
-    let accepted = direct_ip_accept(moved.0, 400, false, false)
+    let accepted = direct_ip_accept(moved.0, 400, DirectIpAcceptFlags {
+        direct_join_active: false,
+        ui_keyboard: false,
+    })
     assert accepted.joined && accepted.typed == ""
 }
 
@@ -432,5 +458,5 @@ test "menu direct ip keys pointer and wrapping" {
         ["SERVER ADDRESS", "RECENT"], "help")
     assert draw.address == "ab_" && draw.recent == "last"
     assert shadowed_text(1.0, 2.0, 3, "x").0 == 2.0
-    assert button_render(true, "JOIN", true) == "F:JOIN"
+    assert button_render(ButtonRenderFlags { selected: true, focused: true }, "JOIN") == "F:JOIN"
 }

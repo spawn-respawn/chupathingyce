@@ -180,14 +180,19 @@ pub fn stats_depart_eligible(player: StatsPlayer) -> bool {
         player.last_tick - player.first_tick >= 10 * STATS_TICKS_PER_SECOND)
 }
 
+@derive(Copy)
+pub struct StatsCountKillFlags {
+    killer_alive: bool,
+    counts: bool,
+}
+
 // stats_count_kill: updates spree/multikill/weapon accounting for a kill
 // that counts (the killer is non-null). Returns the updated player.
-pub fn stats_count_kill(mut killer: StatsPlayer, killer_alive: bool,
-                        definition_index: i32, weapon_name: [u8],
-                        counts: bool, tick: i32) -> StatsPlayer {
+pub fn stats_count_kill(mut killer: StatsPlayer, flags: StatsCountKillFlags,
+                        definition_index: i32, weapon_name: [u8], tick: i32) -> StatsPlayer {
     let mut_kind = stats_kill_kinds(weapon_name)
-    if !killer_alive { mut_kind = mut_kind | MEDAL_KILL_FROM_GRAVE }
-    if counts && killer.used {
+    if !flags.killer_alive { mut_kind = mut_kind | MEDAL_KILL_FROM_GRAVE }
+    if flags.counts && killer.used {
         killer.feed_kills += 1
         if killer.chain > 0 &&
             tick - killer.last_kill_tick <= STATS_MULTIKILL_TICKS {
@@ -242,11 +247,18 @@ pub fn stats_game_extra_sources(host: bool) -> (str, str, str, str, str) {
     else { ("synced", "synced", "feed", "feed", "synced") }
 }
 
-pub fn stats_line_full(local_player: bool, host: bool,
-                       tracked_used: bool, tracked_delta: bool,
-                       platform_known: bool) -> bool {
-    if local_player { return true }
-    host && ((tracked_used && tracked_delta) || platform_known)
+@derive(Copy)
+pub struct StatsLineFullFlags {
+    local_player: bool,
+    host: bool,
+    tracked_used: bool,
+    tracked_delta: bool,
+    platform_known: bool,
+}
+
+pub fn stats_line_full(flags: StatsLineFullFlags) -> bool {
+    if flags.local_player { return true }
+    flags.host && ((flags.tracked_used && flags.tracked_delta) || flags.platform_known)
 }
 
 pub fn stats_player_multikills(player: StatsPlayer,
@@ -271,17 +283,20 @@ test "game stats weapon classification and kill accounting" {
     player.last_tick = 300
     player.kills = 2
     assert stats_depart_eligible(player)
-    let first = stats_count_kill(mut player, true, 10,
-        b"weapons\\pistol\\pistol", true, 100)
+    let first = stats_count_kill(mut player, StatsCountKillFlags { killer_alive: true, counts: true }, 10,
+        b"weapons\\pistol\\pistol", 100)
     assert first.feed_kills == 1 && first.spree == 1 && first.chain == 1
     assert first.weapon_count == 1
     assert first.weapons[0].kills == 1
-    let second = stats_count_kill(mut first, true, 10,
-        b"weapons\\pistol\\pistol", true, 150)
+    let second = stats_count_kill(mut first, StatsCountKillFlags { killer_alive: true, counts: true }, 10,
+        b"weapons\\pistol\\pistol", 150)
     assert second.feed_kills == 2 && second.spree == 2
     assert second.multikills == 1 && second.chain == 2
     assert second.weapons[0].kills == 2
-    let third = stats_count_kill(mut second, false, -1, b"", true, 400)
+    let third = stats_count_kill(mut second, StatsCountKillFlags {
+        killer_alive: false,
+        counts: true,
+    }, -1, b"", 400)
     assert third.unknown_weapon_kills == 1 && third.chain == 1
     let dead = stats_player_died_reset_sprees(mut third)
     assert dead.deaths == 1 && dead.spree == 0 && dead.chain == 0
@@ -297,10 +312,34 @@ test "game stats tracker lines and sources" {
     assert tracker.last_tick == 120 && tracker.first_tick == 100
     game_stats_tracker_check_game(mut tracker, 50)
     assert tracker.last_tick == 50 && tracker.first_tick == 50
-    assert stats_line_full(true, false, false, false, false)
-    assert stats_line_full(false, true, true, true, false)
-    assert !stats_line_full(false, false, true, true, true)
-    assert stats_line_full(false, true, false, false, true)
+    assert stats_line_full(StatsLineFullFlags {
+        local_player: true,
+        host: false,
+        tracked_used: false,
+        tracked_delta: false,
+        platform_known: false,
+    })
+    assert stats_line_full(StatsLineFullFlags {
+        local_player: false,
+        host: true,
+        tracked_used: true,
+        tracked_delta: true,
+        platform_known: false,
+    })
+    assert !stats_line_full(StatsLineFullFlags {
+        local_player: false,
+        host: false,
+        tracked_used: true,
+        tracked_delta: true,
+        platform_known: true,
+    })
+    assert stats_line_full(StatsLineFullFlags {
+        local_player: false,
+        host: true,
+        tracked_used: false,
+        tracked_delta: false,
+        platform_known: true,
+    })
     let (a, b, c, d, e) = stats_game_extra_sources(true)
     assert a == "host" && b == "host" && c == "host" && d == "host" &&
         e == "host"

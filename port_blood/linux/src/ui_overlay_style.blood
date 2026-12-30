@@ -119,9 +119,15 @@ pub fn ui_style_cellwall_color(theme: i32, channel: i32) -> u32 {
     } else { 0x060021FF }
 }
 
+@derive(Copy)
+pub struct UiStyleRowKindFlags {
+    selected: bool,
+    selection_rest: bool,
+}
+
 // UI_STYLE_ROW selected/rest look choice: 0 glass, 1 surface lit, 2 glass
-pub fn ui_style_row_kind(selected: bool, selection_rest: bool) -> i32 {
-    if selected && selection_rest { 0 } else if selected { 1 } else { 2 }
+pub fn ui_style_row_kind(flags: UiStyleRowKindFlags) -> i32 {
+    if flags.selected && flags.selection_rest { 0 } else if flags.selected { 1 } else { 2 }
 }
 
 pub fn ui_style_override_selected_row(theme: i32, share: f32) -> u32 {
@@ -198,9 +204,9 @@ test "ui overlay style mix and value fit" {
     assert ui_style_mix_color(0x000000FF, 0xFFFFFF00, 0.5) == 0x808080FF
     assert ui_style_cellwall_color(UI_THEME_RED, 0) == 0xFF6B6BFF
     assert ui_style_cellwall_color(9, 0) == 0x060021FF
-    assert ui_style_row_kind(true, true) == 0
-    assert ui_style_row_kind(true, false) == 1
-    assert ui_style_row_kind(false, false) == 2
+    assert ui_style_row_kind(UiStyleRowKindFlags { selected: true, selection_rest: true }) == 0
+    assert ui_style_row_kind(UiStyleRowKindFlags { selected: true, selection_rest: false }) == 1
+    assert ui_style_row_kind(UiStyleRowKindFlags { selected: false, selection_rest: false }) == 2
     assert ui_style_value_is_path("a/b")
     assert ui_style_value_is_path("a\\b")
     assert ui_style_value_cut("abcdef", 3, false) == "abc..."

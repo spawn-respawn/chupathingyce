@@ -1432,17 +1432,22 @@ fn hud_weapon_crosshair_flag_set(flags: u32, bit: i16) -> bool {
     (flags & (1u32 << bit.to_u32())) != 0
 }
 
+@derive(Copy)
+pub struct HudWeaponElementPlacementFlags {
+    mcc_child_anchors: bool,
+    ce_child_anchors: bool,
+}
+
 pub fn hud_weapon_element_placement(parent: HudAbsolutePlacement,
                                     child_anchor: i16,
-                                    mcc_child_anchors: bool,
-                                    ce_child_anchors: bool)
+                                    flags: HudWeaponElementPlacementFlags)
     -> HudAbsolutePlacement {
-    if mcc_child_anchors && child_anchor >= 1 && child_anchor <= 9 {
+    if flags.mcc_child_anchors && child_anchor >= 1 && child_anchor <= 9 {
         let placement = parent
         placement.corner = child_anchor - 1
         return placement
     }
-    if ce_child_anchors && child_anchor >= 1 &&
+    if flags.ce_child_anchors && child_anchor >= 1 &&
         child_anchor <= NUMBER_OF_HUD_ANCHORS {
         let placement = parent
         placement.corner = child_anchor - 1
@@ -2168,7 +2173,10 @@ fn hud_weapon_render_definition_recursive(
         let state_index = header.state_type.to_u64()
         let placement = hud_weapon_element_placement(
             definition.absolute_placement, header.child_anchor,
-            host.mcc_child_anchors, host.ce_child_anchors)
+            HudWeaponElementPlacementFlags {
+                mcc_child_anchors: host.mcc_child_anchors,
+                ce_child_anchors: host.ce_child_anchors,
+            })
         let command = hud_weapon_element_command_new(
             HUD_WEAPON_COMMAND_STATIC)
         command.static_command.local_player_index = local_player_index
@@ -2199,7 +2207,10 @@ fn hud_weapon_render_definition_recursive(
             .to_u8()
         let placement = hud_weapon_element_placement(
             definition.absolute_placement, header.child_anchor,
-            host.mcc_child_anchors, host.ce_child_anchors)
+            HudWeaponElementPlacementFlags {
+                mcc_child_anchors: host.mcc_child_anchors,
+                ce_child_anchors: host.ce_child_anchors,
+            })
         let command = hud_weapon_element_command_new(
             HUD_WEAPON_COMMAND_METER)
         command.meter_command.local_player_index = local_player_index
@@ -2256,7 +2267,10 @@ fn hud_weapon_render_definition_recursive(
         }
         let placement = hud_weapon_element_placement(
             definition.absolute_placement, header.child_anchor,
-            host.mcc_child_anchors, host.ce_child_anchors)
+            HudWeaponElementPlacementFlags {
+                mcc_child_anchors: host.mcc_child_anchors,
+                ce_child_anchors: host.ce_child_anchors,
+            })
         let command = hud_weapon_element_command_new(
             HUD_WEAPON_COMMAND_NUMBER)
         command.number_command.local_player_index = local_player_index
@@ -2287,7 +2301,10 @@ fn hud_weapon_render_definition_recursive(
         let state_index = element.state_type.to_u64()
         let placement = hud_weapon_element_placement(
             definition.absolute_placement, element.child_anchor,
-            host.mcc_child_anchors, host.ce_child_anchors)
+            HudWeaponElementPlacementFlags {
+                mcc_child_anchors: host.mcc_child_anchors,
+                ce_child_anchors: host.ce_child_anchors,
+            })
         let command = hud_weapon_element_command_new(
             HUD_WEAPON_COMMAND_OVERLAY)
         let overlay_command = hud_weapon_overlay_command_new(

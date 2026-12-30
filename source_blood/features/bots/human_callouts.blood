@@ -130,11 +130,18 @@ pub fn human_callouts_reset(mut state: HumanCalloutsState) {
     }
 }
 
-pub fn human_callouts_enabled(configured: bool, bots_had_bots: bool,
-                              has_teams: bool, game_running: bool,
-                              showing_postgame: bool) -> bool {
-    configured && bots_had_bots && has_teams && game_running &&
-        !showing_postgame
+@derive(Copy)
+pub struct HumanCalloutsEnabledFlags {
+    configured: bool,
+    bots_had_bots: bool,
+    has_teams: bool,
+    game_running: bool,
+    showing_postgame: bool,
+}
+
+pub fn human_callouts_enabled(flags: HumanCalloutsEnabledFlags) -> bool {
+    flags.configured && flags.bots_had_bots && flags.has_teams && flags.game_running &&
+        !flags.showing_postgame
 }
 
 // human_target_visible: living, uncamouflaged target inside the camera cone
@@ -170,15 +177,20 @@ pub fn human_callout_target_visible(camera_position: [f32; 3],
     los_clear
 }
 
+@derive(Copy)
+pub struct HumanCalloutsUpdateLocalFlags {
+    enabled: bool,
+    reporter_valid: bool,
+    reporter_ignored_perspective: bool,
+    reporter_dead: bool,
+    camera_available: bool,
+}
+
 // One local viewer's update. Contacts need consecutive one-tick-or-less
 // observations before a sighting is published; hidden/stale enemies clear.
 pub fn human_callouts_update_local(mut state: HumanCalloutsState,
-                                   enabled: bool, local_index: i32,
-                                   reporter_valid: bool,
-                                   reporter_ignored_perspective: bool,
+                                   flags: HumanCalloutsUpdateLocalFlags, local_index: i32,
                                    reporter: HumanCalloutReporter,
-                                   reporter_dead: bool,
-                                   camera_available: bool,
                                    camera_position: [f32; 3],
                                    camera_forward: [f32; 3],
                                    field_of_view: f32,
@@ -191,8 +203,8 @@ pub fn human_callouts_update_local(mut state: HumanCalloutsState,
         return HumanCalloutUpdateResult { callouts: 0, valid_reporter: false }
     }
     let local = local_index.to_u64()
-    let clear_contacts = !enabled || !reporter_valid || reporter_dead ||
-        reporter_ignored_perspective || reporter.team_index < 0 ||
+    let clear_contacts = !flags.enabled || !flags.reporter_valid || flags.reporter_dead ||
+        flags.reporter_ignored_perspective || reporter.team_index < 0 ||
         reporter.team_index >= 2
     if clear_contacts {
         let player: u64 = 0
@@ -216,7 +228,7 @@ pub fn human_callouts_update_local(mut state: HumanCalloutsState,
         state.alerts[local].valid = false
         state.reporters[local] = reporter
     }
-    if !camera_available {
+    if !flags.camera_available {
         return HumanCalloutUpdateResult { callouts: 0, valid_reporter: true }
     }
     let count: u32 = 0
@@ -267,23 +279,30 @@ pub fn human_callouts_update_local(mut state: HumanCalloutsState,
     HumanCalloutUpdateResult { callouts: count, valid_reporter: true }
 }
 
+@derive(Copy)
+pub struct HumanCalloutsDamageFlags {
+    enabled: bool,
+    local_player_matches: bool,
+    reporter_dead: bool,
+    enemy_valid: bool,
+}
+
 // human_callouts_damage: reverse the incoming vector, flatten it and mark a
 // point eight metres away from the victim; never an attacker position.
-pub fn human_callouts_damage(mut state: HumanCalloutsState, enabled: bool,
-                             local_index: i32, local_player_matches: bool,
+pub fn human_callouts_damage(mut state: HumanCalloutsState, flags: HumanCalloutsDamageFlags,
+                             local_index: i32,
                              reporter: HumanCalloutReporter,
                              reporter_unit_index: i32,
-                             reporter_dead: bool, enemy_valid: bool,
                              enemy_team: i32, enemy_player_index: i32,
                              unit_index: i32, unit_origin: [f32; 3],
                              incoming: [f32; 3], now: i32) -> bool {
-    if !enabled || local_index < 0 ||
+    if !flags.enabled || local_index < 0 ||
         local_index.to_u32() >= HUMAN_CALLOUT_MAX_LOCAL_PLAYERS ||
-        !reporter_valid_for_alert(reporter) || !enemy_valid ||
-        reporter.unit_index != unit_index || reporter_dead ||
+        !reporter_valid_for_alert(reporter) || !flags.enemy_valid ||
+        reporter.unit_index != unit_index || flags.reporter_dead ||
         reporter.unit_index != reporter_unit_index ||
         reporter.team_index == enemy_team || reporter.team_index < 0 ||
-        reporter.team_index >= 2 || !local_player_matches ||
+        reporter.team_index >= 2 || !flags.local_player_matches ||
         enemy_player_index == HUMAN_CALLOUT_NONE {
         return false
     }
@@ -406,15 +425,26 @@ test "human callouts sustain contacts and emit sightings" {
     let sightings: [HumanCalloutSighting; 4] = [HumanCalloutSighting {
         reporter_team: 0, enemy_player_index: -1, position: [0.0, 0.0, 0.0],
     }; 4]
-    let first = human_callouts_update_local(mut state, true, 0, true, false,
-        reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+    let first = human_callouts_update_local(mut state, HumanCalloutsUpdateLocalFlags {
+        enabled: true,
+        reporter_valid: true,
+        reporter_ignored_perspective: false,
+        reporter_dead: false,
+        camera_available: true,
+    }, 0,
+        reporter, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
         enemies, 100, mut sightings)
     assert first.valid_reporter && first.callouts == 0
     assert state.contacts[0][7].since == 100 && state.contacts[0][7].last_tick == 100
     let tick: i32 = 101
     while tick <= 130 {
-        let step = human_callouts_update_local(mut state, true, 0, true,
-            false, reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+        let step = human_callouts_update_local(mut state, HumanCalloutsUpdateLocalFlags {
+            enabled: true,
+            reporter_valid: true,
+            reporter_ignored_perspective: false,
+            reporter_dead: false,
+            camera_available: true,
+        }, 0, reporter, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
             1.0, enemies, tick, mut sightings)
         if tick < 130 { assert step.callouts == 0 }
         else { assert step.callouts == 1 }
@@ -424,17 +454,40 @@ test "human callouts sustain contacts and emit sightings" {
     assert sightings[0].enemy_player_index == 7
     assert sightings[0].position[0] == 10.0
     // A missed tick restarts the contact's since time.
-    let restart = human_callouts_update_local(mut state, true, 0, true,
-        false, reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+    let restart = human_callouts_update_local(mut state, HumanCalloutsUpdateLocalFlags {
+        enabled: true,
+        reporter_valid: true,
+        reporter_ignored_perspective: false,
+        reporter_dead: false,
+        camera_available: true,
+    }, 0, reporter, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
         enemies, 140, mut sightings)
     assert restart.callouts == 0 && state.contacts[0][7].since == 140
     // Ignored perspectives clear contacts and alerts.
-    let cleared = human_callouts_update_local(mut state, true, 0, true, true,
-        reporter, false, true, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
+    let cleared = human_callouts_update_local(mut state, HumanCalloutsUpdateLocalFlags {
+        enabled: true,
+        reporter_valid: true,
+        reporter_ignored_perspective: true,
+        reporter_dead: false,
+        camera_available: true,
+    }, 0,
+        reporter, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0,
         enemies, 150, mut sightings)
     assert !cleared.valid_reporter && state.contacts[0][7].last_tick == -1
-    assert human_callouts_enabled(true, true, true, true, false)
-    assert !human_callouts_enabled(true, true, true, true, true)
+    assert human_callouts_enabled(HumanCalloutsEnabledFlags {
+        configured: true,
+        bots_had_bots: true,
+        has_teams: true,
+        game_running: true,
+        showing_postgame: false,
+    })
+    assert !human_callouts_enabled(HumanCalloutsEnabledFlags {
+        configured: true,
+        bots_had_bots: true,
+        has_teams: true,
+        game_running: true,
+        showing_postgame: true,
+    })
 }
 
 test "human callouts damage bearings and nearest alert" {
@@ -442,15 +495,27 @@ test "human callouts damage bearings and nearest alert" {
     let reporter = HumanCalloutReporter {
         player_index: 3, unit_index: 4, team_index: 0,
     }
-    assert human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
-        true, 1, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
+    assert human_callouts_damage(mut state, HumanCalloutsDamageFlags {
+        enabled: true,
+        local_player_matches: true,
+        reporter_dead: false,
+        enemy_valid: true,
+    }, 1, reporter, 4, 1, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
     let alert = state.alerts[1]
     assert alert.valid && alert.team_index == 0
     assert alert.point[0] == 2.0 && alert.point[1] == 5.0 && alert.point[2] == 0.0
-    assert !human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
-        true, 0, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
-    assert !human_callouts_damage(mut state, true, 1, true, reporter, 4, false,
-        true, 1, 9, 4, [10.0, 5.0, 0.0], [0.0, 0.0, 0.0], 200)
+    assert !human_callouts_damage(mut state, HumanCalloutsDamageFlags {
+        enabled: true,
+        local_player_matches: true,
+        reporter_dead: false,
+        enemy_valid: true,
+    }, 1, reporter, 4, 0, 9, 4, [10.0, 5.0, 0.0], [1.0, 0.0, 0.0], 200)
+    assert !human_callouts_damage(mut state, HumanCalloutsDamageFlags {
+        enabled: true,
+        local_player_matches: true,
+        reporter_dead: false,
+        enemy_valid: true,
+    }, 1, reporter, 4, 1, 9, 4, [10.0, 5.0, 0.0], [0.0, 0.0, 0.0], 200)
     let alive: [bool; 4] = [true, true, false, false]
     let nearest = human_callouts_nearest_alert(mut state, true, 0,
         [0.0, 0.0, 0.0], 210, alive)

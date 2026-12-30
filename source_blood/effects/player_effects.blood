@@ -1207,10 +1207,15 @@ pub fn player_effect_initialize_for_new_map(
     globals.reference_time = game_time
 }
 
+@derive(Copy)
+pub struct PlayerEffectUpdateClearAppliesFlags {
+    has_player: bool,
+    has_unit: bool,
+}
+
 // player_effect_update: a local player with no player or no unit is reset.
-pub fn player_effect_update_clear_applies(has_player: bool,
-                                          has_unit: bool) -> bool {
-    !has_player || !has_unit
+pub fn player_effect_update_clear_applies(flags: PlayerEffectUpdateClearAppliesFlags) -> bool {
+    !flags.has_player || !flags.has_unit
 }
 
 pub fn player_effect_update_clear_datum(effect: PlayerEffectDatum)
@@ -1219,11 +1224,16 @@ pub fn player_effect_update_clear_datum(effect: PlayerEffectDatum)
     player_effect_datum_clear()
 }
 
+@derive(Copy)
+pub struct PlayerEffectContinuousRefreshAppliesFlags {
+    has_player: bool,
+    has_unit: bool,
+}
+
 // player_effect_continuous_refresh: only local players whose player has a
 // unit receive the refreshed continuous effect.
-pub fn player_effect_continuous_refresh_applies(has_player: bool,
-                                                has_unit: bool) -> bool {
-    has_player && has_unit
+pub fn player_effect_continuous_refresh_applies(flags: PlayerEffectContinuousRefreshAppliesFlags) -> bool {
+    flags.has_player && flags.has_unit
 }
 
 pub fn player_effect_continuous_distance(origin: CameraPoint3,
@@ -1474,11 +1484,26 @@ test "player effect globals init clear and fade entry points" {
     assert player_effect_index_valid(3)
     assert !player_effect_index_valid(4)
     assert !player_effect_index_valid(-1)
-    assert player_effect_update_clear_applies(false, true)
-    assert player_effect_update_clear_applies(true, false)
-    assert !player_effect_update_clear_applies(true, true)
-    assert player_effect_continuous_refresh_applies(true, true)
-    assert !player_effect_continuous_refresh_applies(true, false)
+    assert player_effect_update_clear_applies(PlayerEffectUpdateClearAppliesFlags {
+        has_player: false,
+        has_unit: true,
+    })
+    assert player_effect_update_clear_applies(PlayerEffectUpdateClearAppliesFlags {
+        has_player: true,
+        has_unit: false,
+    })
+    assert !player_effect_update_clear_applies(PlayerEffectUpdateClearAppliesFlags {
+        has_player: true,
+        has_unit: true,
+    })
+    assert player_effect_continuous_refresh_applies(PlayerEffectContinuousRefreshAppliesFlags {
+        has_player: true,
+        has_unit: true,
+    })
+    assert !player_effect_continuous_refresh_applies(PlayerEffectContinuousRefreshAppliesFlags {
+        has_player: true,
+        has_unit: false,
+    })
     let effect = player_effect_datum_new()
     effect.damage_indicator_ticks = [1, 2, 3, 4]
     let cleared = effect

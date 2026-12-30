@@ -157,14 +157,21 @@ pub fn mcc_pause_text_wrap_needed(widget: PauseWidget) -> bool {
     widget.width > 0 && widget.width < 120
 }
 
-pub fn mcc_pause_select(menu: PauseMenu, campaign: bool, network: bool,
-                        host: bool, teams: bool, local_count: i16)
+@derive(Copy)
+pub struct MccPauseSelectFlags {
+    campaign: bool,
+    network: bool,
+    host: bool,
+    teams: bool,
+}
+
+pub fn mcc_pause_select(menu: PauseMenu, flags: MccPauseSelectFlags, local_count: i16)
     -> i32 {
     let _ = menu
-    if campaign { return 0 }
-    if network && host { return 1 }
-    if network { return 2 }
-    if teams && local_count > 1 { return 3 }
+    if flags.campaign { return 0 }
+    if flags.network && flags.host { return 1 }
+    if flags.network { return 2 }
+    if flags.teams && local_count > 1 { return 3 }
     4
 }
 
@@ -183,6 +190,11 @@ test "pause widgets events and navigation" {
     assert mcc_pause_friendly_fire(menu2, true).friendly_fire
     let built = mcc_pause_children(menu, 0, 0, 0, 2)
     assert built.0.widgets.len() == 2 && built.1 == 2
-    assert mcc_pause_select(menu, false, true, false, false, 1) == 2
+    assert mcc_pause_select(menu, MccPauseSelectFlags {
+        campaign: false,
+        network: true,
+        host: false,
+        teams: false,
+    }, 1) == 2
     assert mcc_pause_build(0, 1, 4)
 }

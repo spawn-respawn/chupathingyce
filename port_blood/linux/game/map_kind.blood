@@ -78,12 +78,18 @@ pub fn map_kind_modes_on(state: MapKindState) -> u32 {
     mut_kinds
 }
 
+@derive(Copy)
+pub struct MapKindOfNameFlags {
+    pack: bool,
+    downloaded: bool,
+}
+
 pub fn map_kind_of_name(state: MapKindState, map_name: str,
-                        pack: bool, downloaded: bool) -> u32 {
+                        flags: MapKindOfNameFlags) -> u32 {
     let mut_kinds: u32 = 0
     if map_name != "" {
-        if pack { mut_kinds |= MAP_KIND_PACK }
-        if downloaded { mut_kinds |= MAP_KIND_DOWNLOADED }
+        if flags.pack { mut_kinds |= MAP_KIND_PACK }
+        if flags.downloaded { mut_kinds |= MAP_KIND_DOWNLOADED }
     }
     mut_kinds |= map_kind_modes_on(state)
     mut_kinds
@@ -117,9 +123,17 @@ pub fn map_kind_log(state: MapKindState, map_name: str) -> str {
     "map kind: ${map_name}: ${map_kind_describe(state.flags)}"
 }
 
+@derive(Copy)
+pub struct MapKindOpenFlags {
+    halo_pc_verified: bool,
+    pack: bool,
+    downloaded: bool,
+    chimera_lua: bool,
+}
+
 pub fn map_kind_open(mut state: MapKindState, version: i32, map_name: str,
-                     halo_pc_verified: bool, pack: bool, downloaded: bool,
-                     header_mode_kind: u32, chimera_lua: bool) {
+                     options: MapKindOpenFlags,
+                     header_mode_kind: u32) {
     let mut_kinds: u32 = if version == 609 {
         MAP_KIND_CUSTOM_EDITION
     } else if version == 7 {
@@ -129,18 +143,29 @@ pub fn map_kind_open(mut state: MapKindState, version: i32, map_name: str,
     } else {
         MAP_KIND_XBOX
     }
-    if (mut_kinds & MAP_KIND_HALO_PC) != 0 && halo_pc_verified {
+    if (mut_kinds & MAP_KIND_HALO_PC) != 0 && options.halo_pc_verified {
         mut_kinds |= header_mode_kind
-        if chimera_lua { mut_kinds |= MAP_KIND_CHIMERA_LUA }
+        if options.chimera_lua { mut_kinds |= MAP_KIND_CHIMERA_LUA }
     }
-    state.flags = mut_kinds | map_kind_of_name(state, map_name, pack,
-        downloaded)
+    state.flags = mut_kinds | map_kind_of_name(state, map_name, MapKindOfNameFlags {
+        pack: options.pack,
+        downloaded: options.downloaded,
+    })
+}
+
+@derive(Copy)
+pub struct MapKindMccLoadedFlags {
+    pack: bool,
+    downloaded: bool,
 }
 
 pub fn map_kind_mcc_loaded(mut state: MapKindState, map_name: str,
-                           pack: bool, downloaded: bool) {
+                           options: MapKindMccLoadedFlags) {
     state.flags = MAP_KIND_MCC |
-        map_kind_of_name(state, map_name, pack, downloaded)
+        map_kind_of_name(state, map_name, MapKindOfNameFlags {
+            pack: options.pack,
+            downloaded: options.downloaded,
+        })
 }
 
 pub fn map_kind_mcc_unloaded(mut state: MapKindState) {
@@ -326,15 +351,20 @@ fn map_kind_test_mode(kind: u32) -> MapKindMode {
 
 test "map kind open describe and mode registration" {
     let state = map_kind_state_empty()
-    map_kind_open(mut state, 609, "bloodgulch", true, false, false,
-        MAP_KIND_OPENSAUCE, true)
+    map_kind_open(mut state, 609, "bloodgulch", MapKindOpenFlags {
+        halo_pc_verified: true,
+        pack: false,
+        downloaded: false,
+        chimera_lua: true,
+    },
+        MAP_KIND_OPENSAUCE)
     assert state.flags == (MAP_KIND_CUSTOM_EDITION | MAP_KIND_OPENSAUCE |
         MAP_KIND_CHIMERA_LUA)
     assert map_kind_is(state, MAP_KIND_HALO_PC)
     assert map_kind_describe(state.flags) ==
         "custom edition, opensauce, chimera lua"
     assert map_kind_describe(0) == "none"
-    map_kind_mcc_loaded(mut state, "mcc_map", true, true)
+    map_kind_mcc_loaded(mut state, "mcc_map", MapKindMccLoadedFlags { pack: true, downloaded: true })
     assert state.flags == (MAP_KIND_MCC | MAP_KIND_PACK |
         MAP_KIND_DOWNLOADED)
     map_kind_mcc_unloaded(mut state)

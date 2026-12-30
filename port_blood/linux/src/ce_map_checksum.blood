@@ -151,12 +151,17 @@ pub struct CeMapChecksumResult {
     checksum: u32,
 }
 
-pub fn ce_map_checksum(data: [u8], size: u32, probe_ok: bool,
-                       compressed: bool, family: i32)
+@derive(Copy)
+pub struct CeMapChecksumFlags {
+    probe_ok: bool,
+    compressed: bool,
+}
+
+pub fn ce_map_checksum(data: [u8], size: u32, flags: CeMapChecksumFlags, family: i32)
     -> CeMapChecksumResult {
     if size < CE_MAP_HEADER_SIZE.to_u32() ||
-        data.len() < CE_MAP_HEADER_SIZE.to_u64() || !probe_ok ||
-        compressed || family != CONTENT_MAP_FAMILY_CUSTOM_EDITION {
+        data.len() < CE_MAP_HEADER_SIZE.to_u64() || !flags.probe_ok ||
+        flags.compressed || family != CONTENT_MAP_FAMILY_CUSTOM_EDITION {
         return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_NONE,
             checksum: 0 }
     }
@@ -174,24 +179,41 @@ pub fn memory_read(data: [u8], offset: u32, length: u32) -> bool {
     read_at(data, offset, length)
 }
 
-pub fn ce_map_checksum_memory(data: [u8], size: u32, probe_ok: bool,
-                              compressed: bool, family: i32)
+@derive(Copy)
+pub struct CeMapChecksumMemoryFlags {
+    probe_ok: bool,
+    compressed: bool,
+}
+
+pub fn ce_map_checksum_memory(data: [u8], size: u32, flags: CeMapChecksumMemoryFlags, family: i32)
     -> CeMapChecksumResult {
-    ce_map_checksum(data, size, probe_ok, compressed, family)
+    ce_map_checksum(data, size, CeMapChecksumFlags {
+        probe_ok: flags.probe_ok,
+        compressed: flags.compressed,
+    }, family)
 }
 
 pub fn file_read(data: [u8], offset: u32, length: u32) -> bool {
     read_at(data, offset, length)
 }
 
-pub fn ce_map_checksum_file(data: [u8], size: u32, file_open: bool,
-                            probe_ok: bool, compressed: bool, family: i32)
+@derive(Copy)
+pub struct CeMapChecksumFileFlags {
+    file_open: bool,
+    probe_ok: bool,
+    compressed: bool,
+}
+
+pub fn ce_map_checksum_file(data: [u8], size: u32, flags: CeMapChecksumFileFlags, family: i32)
     -> CeMapChecksumResult {
-    if !file_open || size == 0 {
+    if !flags.file_open || size == 0 {
         return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_NONE,
             checksum: 0 }
     }
-    ce_map_checksum(data, size, probe_ok, compressed, family)
+    ce_map_checksum(data, size, CeMapChecksumFlags {
+        probe_ok: flags.probe_ok,
+        compressed: flags.compressed,
+    }, family)
 }
 
 test "CE map checksum CRC ranges tags and fallback" {
@@ -208,14 +230,14 @@ test "CE map checksum CRC ranges tags and fallback" {
 
     // Header too short / invalid probe / non-CE family: no checksum.
     let short: [u8; 2048] = [0; 2048]
-    let none = ce_map_checksum(short, 1000, true, false,
+    let none = ce_map_checksum(short, 1000, CeMapChecksumFlags { probe_ok: true, compressed: false },
         CONTENT_MAP_FAMILY_CUSTOM_EDITION)
     assert none.kind == CE_MAP_CHECKSUM_NONE
-    let header_only = ce_map_checksum(short, 2048, true, false,
+    let header_only = ce_map_checksum(short, 2048, CeMapChecksumFlags { probe_ok: true, compressed: false },
         CONTENT_MAP_FAMILY_CUSTOM_EDITION)
     assert header_only.kind == CE_MAP_CHECKSUM_HEADER &&
         header_only.checksum == 0
-    let compressed = ce_map_checksum(short, 2048, true, true,
+    let compressed = ce_map_checksum(short, 2048, CeMapChecksumFlags { probe_ok: true, compressed: true },
         CONTENT_MAP_FAMILY_CUSTOM_EDITION)
     assert compressed.kind == CE_MAP_CHECKSUM_NONE
     assert file_read(short, 2044, 4)
@@ -258,7 +280,7 @@ test "CE map checksum CRC ranges tags and fallback" {
             ((bsp_addr >> (8 * mut_i)) & 0xFF).to_u8()
         mut_i += 1
     }
-    let result = ce_map_checksum(mut_data, 4096, true, false,
+    let result = ce_map_checksum(mut_data, 4096, CeMapChecksumFlags { probe_ok: true, compressed: false },
         CONTENT_MAP_FAMILY_CUSTOM_EDITION)
     assert result.kind == CE_MAP_CHECKSUM_COMPUTED
     // Range over the same bytes twice is the checksum of concatenation.

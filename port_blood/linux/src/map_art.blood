@@ -64,10 +64,16 @@ pub fn map_art_cache_relpath(path: str) -> str {
     "${mut_name}.jpg".clone()
 }
 
-pub fn map_art_download_retry(failed: bool, missing_404: bool,
+@derive(Copy)
+pub struct MapArtDownloadRetryFlags {
+    failed: bool,
+    missing_404: bool,
+}
+
+pub fn map_art_download_retry(flags: MapArtDownloadRetryFlags,
                               now: u32, failed_time: u32) -> bool {
-    if missing_404 { return false }
-    if failed { now - failed_time >= MAP_ART_RETRY_SECONDS } else { true }
+    if flags.missing_404 { return false }
+    if flags.failed { now - failed_time >= MAP_ART_RETRY_SECONDS } else { true }
 }
 
 pub fn map_art_cache_evict(slot: u32, next_serial: u32, used: [u32], count: u32) -> u32 {
@@ -96,10 +102,10 @@ test "map art site paths and custom names" {
 
 test "map art cache and retry policy" {
     assert map_art_cache_relpath("maps/ce/icefields") == "maps_ce_icefields.jpg"
-    assert map_art_download_retry(false, false, 100, 0)
-    assert !map_art_download_retry(true, true, 1000, 0)
-    assert !map_art_download_retry(true, false, 50, 0)
-    assert map_art_download_retry(true, false, 60, 0)
+    assert map_art_download_retry(MapArtDownloadRetryFlags { failed: false, missing_404: false }, 100, 0)
+    assert !map_art_download_retry(MapArtDownloadRetryFlags { failed: true, missing_404: true }, 1000, 0)
+    assert !map_art_download_retry(MapArtDownloadRetryFlags { failed: true, missing_404: false }, 50, 0)
+    assert map_art_download_retry(MapArtDownloadRetryFlags { failed: true, missing_404: false }, 60, 0)
     let used: [u32; 3] = [5, 2, 9]
     assert map_art_cache_evict(0, 10, used, 3) == 1
     assert map_art_cache_evict(0, 10, used, 0) == 0

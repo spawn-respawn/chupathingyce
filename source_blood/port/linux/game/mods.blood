@@ -277,12 +277,18 @@ pub fn mods_tag_file_find(state: ModsState, tag_name: [u8],
     host_file_index
 }
 
+@derive(Copy)
+pub struct ModsTagFileReadResultFlags {
+    stamped: bool,
+    allocated: bool,
+    read_complete: bool,
+}
+
 // mods_tag_file_read's policy: stamp present, size within
 // [header, MAXIMUM_MOD_TAG_FILE_SIZE], allocation succeeded and all bytes
 // were read. A failed read keeps the initial "cannot be read" reason.
-pub fn mods_tag_file_read_result(size: u32, stamped: bool, allocated: bool,
-                                 read_complete: bool) -> ModsTagFileReadResult {
-    if !stamped {
+pub fn mods_tag_file_read_result(size: u32, flags: ModsTagFileReadResultFlags) -> ModsTagFileReadResult {
+    if !flags.stamped {
         return ModsTagFileReadResult {
             valid: false, reason: MODS_READ_REASON_UNREADABLE, size: 0,
         }
@@ -293,12 +299,12 @@ pub fn mods_tag_file_read_result(size: u32, stamped: bool, allocated: bool,
             valid: false, reason: MODS_READ_REASON_SIZE, size: size,
         }
     }
-    if !allocated {
+    if !flags.allocated {
         return ModsTagFileReadResult {
             valid: false, reason: MODS_READ_REASON_OUT_OF_MEMORY, size: size,
         }
     }
-    if !read_complete {
+    if !flags.read_complete {
         return ModsTagFileReadResult {
             valid: false, reason: MODS_READ_REASON_UNREADABLE, size: size,
         }
@@ -376,17 +382,23 @@ pub fn mods_set_counts(mut state: ModsState, sound_count: i32,
     state.hud_picture_count = hud_picture_count
 }
 
+@derive(Copy)
+pub struct ModsUpdateFlags {
+    remove_all: bool,
+    at_load: bool,
+}
+
 // mods_update: the host calls mod_sounds_update and
 // mod_hud_pictures_update with remove_all/at_load, then records their
 // counts here; state.say tells whether the group updates say what they did.
-pub fn mods_update(mut state: ModsState, remove_all: bool, at_load: bool,
+pub fn mods_update(mut state: ModsState, flags: ModsUpdateFlags,
                    sound_count: i32, hud_picture_count: i32)
     -> ModsUpdateOutcome {
     state.sound_count = sound_count
     state.hud_picture_count = hud_picture_count
     ModsUpdateOutcome {
-        remove_all: remove_all,
-        at_load: at_load,
+        remove_all: flags.remove_all,
+        at_load: flags.at_load,
         say: state.say,
         sound_count: sound_count,
         hud_picture_count: hud_picture_count,
@@ -682,17 +694,41 @@ test "mods tag file names and file read admission" {
     state.map_loaded = true
     assert mods_tag_file_find(state, b"fire", b".sound", mut tag_file, 7) == 7
 
-    let ok = mods_tag_file_read_result(0x40, true, true, true)
+    let ok = mods_tag_file_read_result(0x40, ModsTagFileReadResultFlags {
+        stamped: true,
+        allocated: true,
+        read_complete: true,
+    })
     assert ok.valid && ok.reason == MODS_READ_REASON_NONE && ok.size == 0x40
-    assert mods_tag_file_read_result(0x40, false, true, true).reason ==
+    assert mods_tag_file_read_result(0x40, ModsTagFileReadResultFlags {
+        stamped: false,
+        allocated: true,
+        read_complete: true,
+    }).reason ==
         MODS_READ_REASON_UNREADABLE
-    assert mods_tag_file_read_result(0x3f, true, true, true).reason ==
+    assert mods_tag_file_read_result(0x3f, ModsTagFileReadResultFlags {
+        stamped: true,
+        allocated: true,
+        read_complete: true,
+    }).reason ==
         MODS_READ_REASON_SIZE
-    assert mods_tag_file_read_result(0x04000001, true, true, true).reason ==
+    assert mods_tag_file_read_result(0x04000001, ModsTagFileReadResultFlags {
+        stamped: true,
+        allocated: true,
+        read_complete: true,
+    }).reason ==
         MODS_READ_REASON_SIZE
-    assert mods_tag_file_read_result(0x40, true, false, true).reason ==
+    assert mods_tag_file_read_result(0x40, ModsTagFileReadResultFlags {
+        stamped: true,
+        allocated: false,
+        read_complete: true,
+    }).reason ==
         MODS_READ_REASON_OUT_OF_MEMORY
-    assert mods_tag_file_read_result(0x40, true, true, false).reason ==
+    assert mods_tag_file_read_result(0x40, ModsTagFileReadResultFlags {
+        stamped: true,
+        allocated: true,
+        read_complete: false,
+    }).reason ==
         MODS_READ_REASON_UNREADABLE
     assert mods_read_reason_text(MODS_READ_REASON_SIZE) ==
         "it is not the size of a tag file"
@@ -769,7 +805,7 @@ test "mods load lifecycle, held maps and scans" {
         !quiet.played
     assert quiet.let_go_previous && quiet.unload_sounds_groups &&
         quiet.remove_hud_pictures && state.scans == 2
-    let updated = mods_update(mut state, false, true, 7, 2)
+    let updated = mods_update(mut state, ModsUpdateFlags { remove_all: false, at_load: true }, 7, 2)
     assert updated.sound_count == 7 && updated.hud_picture_count == 2 &&
         updated.at_load && !updated.remove_all && !updated.say
     assert state.sound_count == 7 && state.hud_picture_count == 2

@@ -150,24 +150,42 @@ pub fn hud_hires_asset_alternate(embedded: [HudHiresPlatformEmbedded],
         embedded[asset.to_u64()].title == 2
 }
 
+@derive(Copy)
+pub struct SettingsReadFlags {
+    hud: bool,
+    titles: bool,
+}
+
 pub fn settings_read(mut state: HudHiresState, config_changes: u32,
-                     hud: bool, titles: bool) -> () {
+                     flags: SettingsReadFlags) -> () {
     if state.settings_read_at != config_changes {
         if state.settings_initialized &&
-            (hud != state.hud_enabled || titles != state.titles_enabled) {
+            (flags.hud != state.hud_enabled || flags.titles != state.titles_enabled) {
             state.settings_changes = state.settings_changes + 1u32
         }
         state.settings_read_at = config_changes
-        state.hud_enabled = hud
-        state.titles_enabled = titles
+        state.hud_enabled = flags.hud
+        state.titles_enabled = flags.titles
         state.settings_initialized = true
     }
 }
 
+@derive(Copy)
+pub struct HudHiresSettingsFlags {
+    hud: bool,
+    titles: bool,
+}
+
 pub fn hud_hires_settings(mut state: HudHiresState, config_changes: u32,
-                          hud: bool, titles: bool) -> u32 {
-    settings_read(mut state, config_changes, hud, titles)
+                          flags: HudHiresSettingsFlags) -> u32 {
+    settings_read(mut state, config_changes, SettingsReadFlags { hud: flags.hud, titles: flags.titles })
     state.settings_changes
+}
+
+@derive(Copy)
+pub struct HudHiresOverrideFindFlags {
+    hud_setting: bool,
+    titles_setting: bool,
 }
 
 pub fn hud_hires_override_find(
@@ -175,12 +193,14 @@ pub fn hud_hires_override_find(
     embedded: [HudHiresPlatformEmbedded],
     embedded_count: u32,
     config_changes: u32,
-    hud_setting: bool,
-    titles_setting: bool,
+    flags: HudHiresOverrideFindFlags,
     asset_from_host: i32,
     level0_crc: u32,
 ) -> i32 {
-    settings_read(mut state, config_changes, hud_setting, titles_setting)
+    settings_read(mut state, config_changes, SettingsReadFlags {
+        hud: flags.hud_setting,
+        titles: flags.titles_setting,
+    })
     if !state.hud_enabled && !state.titles_enabled { return -1 }
     if asset_from_host < 0 ||
         asset_from_host >= hud_hires_asset_count(embedded_count) ||
@@ -487,15 +507,20 @@ pub fn hud_hires_map_unloaded(mut state: HudHiresState) -> bool {
     stopped
 }
 
+@derive(Copy)
+pub struct HudHiresMapLoadedFlags {
+    config_hud: bool,
+    config_null_renderer: bool,
+}
+
 pub fn hud_hires_map_loaded(mut state: HudHiresState,
                             embedded: [HudHiresPlatformEmbedded],
                             embedded_count: u32,
                             assets: [i32],
-                            config_hud: bool,
-                            config_null_renderer: bool)
+                            flags: HudHiresMapLoadedFlags)
     -> HudHiresPreloadPlan {
     let stopped = hud_hires_map_unloaded(mut state)
-    if !config_hud || config_null_renderer {
+    if !flags.config_hud || flags.config_null_renderer {
         return HudHiresPreloadPlan {
             stopped: stopped, queued: 0, wanted: 0,
         }
@@ -521,12 +546,17 @@ pub fn hud_hires_map_loaded(mut state: HudHiresState,
     }
 }
 
+@derive(Copy)
+pub struct HudHiresOverrideTextureFlags {
+    decode_ok: bool,
+    config_texture_log: bool,
+}
+
 pub fn hud_hires_override_texture(mut state: HudHiresState,
                                   embedded: [HudHiresPlatformEmbedded],
                                   embedded_count: u32, asset: i32,
                                   host_texture: u32, host_levels: u32,
-                                  decode_ok: bool,
-                                  config_texture_log: bool)
+                                  flags: HudHiresOverrideTextureFlags)
     -> HudHiresTexturePlan {
     if asset < 0 || asset >= hud_hires_asset_count(embedded_count) ||
         asset.to_u64() >= state.textures.len() ||
@@ -551,7 +581,7 @@ pub fn hud_hires_override_texture(mut state: HudHiresState,
             log_kind: HUD_HIRES_LOG_NONE,
         }
     }
-    if !decode_ok || host_texture == 0 {
+    if !flags.decode_ok || host_texture == 0 {
         state.textures[at].failed = true
         return HudHiresTexturePlan {
             texture: 0, levels: 0, need_decode: true, failed: true,
@@ -561,7 +591,7 @@ pub fn hud_hires_override_texture(mut state: HudHiresState,
     state.textures[at].texture = host_texture
     state.textures[at].levels = host_levels
     let mut_log = HUD_HIRES_LOG_NONE
-    if config_texture_log { mut_log = HUD_HIRES_LOG_FIRST_DRAW }
+    if flags.config_texture_log { mut_log = HUD_HIRES_LOG_FIRST_DRAW }
     HudHiresTexturePlan {
         texture: host_texture, levels: host_levels, need_decode: true,
         failed: false, log_kind: mut_log,
@@ -589,17 +619,17 @@ test "hud hires asset shape and settings gating" {
     assert hud_hires_asset_alternate(embedded, 1)
     assert hud_hires_override_coverage(embedded, 0)
     assert hud_hires_override_point_threshold(embedded, 1)
-    assert hud_hires_settings(mut state, 1u32, true, false) == 0
-    assert hud_hires_settings(mut state, 2u32, true, true) == 1
+    assert hud_hires_settings(mut state, 1u32, HudHiresSettingsFlags { hud: true, titles: false }) == 0
+    assert hud_hires_settings(mut state, 2u32, HudHiresSettingsFlags { hud: true, titles: true }) == 1
     assert hud_hires_override_find(mut state, embedded, 2u32, 2u32,
-        true, true, 0, 1234u32) == 0
+        HudHiresOverrideFindFlags { hud_setting: true, titles_setting: true }, 0, 1234u32) == 0
     assert hud_hires_override_find(mut state, embedded, 2u32, 2u32,
-        true, true, 1, 5678u32) == 1
+        HudHiresOverrideFindFlags { hud_setting: true, titles_setting: true }, 1, 5678u32) == 1
     assert hud_hires_override_find(mut state, embedded, 2u32, 2u32,
-        true, true, 0, 999u32) == -1
+        HudHiresOverrideFindFlags { hud_setting: true, titles_setting: true }, 0, 999u32) == -1
     assert state.textures[0].other_pixels_logged
     assert hud_hires_override_find(mut state, embedded, 2u32, 3u32,
-        false, false, 0, 1234u32) == -1
+        HudHiresOverrideFindFlags { hud_setting: false, titles_setting: false }, 0, 1234u32) == -1
 }
 
 test "hud hires PNG headers and row filters decode" {
@@ -653,33 +683,33 @@ test "hud hires texture cache failure and preload policy" {
     }]
     assert preload_wanted(embedded, 1u32, state, 0)
     let loaded = hud_hires_map_loaded(mut state, embedded, 1u32,
-        [0i32], true, false)
+        [0i32], HudHiresMapLoadedFlags { config_hud: true, config_null_renderer: false })
     assert loaded.queued == 1 && loaded.wanted == 1 && state.preload_active
     assert preload_take(mut state, 0)
     assert !preload_take(mut state, 0)
     let unfiltered = hud_hires_map_unloaded(mut state)
     assert unfiltered && !state.preload_active
     let disabled = hud_hires_map_loaded(mut state, embedded, 1u32,
-        [0i32], true, true)
+        [0i32], HudHiresMapLoadedFlags { config_hud: true, config_null_renderer: true })
     assert disabled.queued == 0
     let first = hud_hires_override_texture(mut state, embedded, 1u32, 0,
-        77u32, 3u32, true, false)
+        77u32, 3u32, HudHiresOverrideTextureFlags { decode_ok: true, config_texture_log: false })
     assert first.texture == 77 && first.levels == 3 && first.need_decode
     let cached = hud_hires_override_texture(mut state, embedded, 1u32, 0,
-        88u32, 2u32, true, true)
+        88u32, 2u32, HudHiresOverrideTextureFlags { decode_ok: true, config_texture_log: true })
     assert cached.texture == 77 && cached.levels == 3 && !cached.need_decode
     state.textures[0].failed = true
     let failed = hud_hires_override_texture(mut state, embedded, 1u32, 0,
-        88u32, 2u32, false, true)
+        88u32, 2u32, HudHiresOverrideTextureFlags { decode_ok: false, config_texture_log: true })
     assert failed.failed && !failed.need_decode &&
         failed.log_kind == HUD_HIRES_LOG_NONE
     state.textures[0].failed = false
     state.textures[0].texture = 0
     let bad = hud_hires_override_texture(mut state, embedded, 1u32, 0,
-        88u32, 2u32, false, false)
+        88u32, 2u32, HudHiresOverrideTextureFlags { decode_ok: false, config_texture_log: false })
     assert bad.failed && bad.texture == 0
     state.textures[0].failed = false
     let first_ok = hud_hires_override_texture(mut state, embedded, 1u32, 0,
-        99u32, 4u32, true, true)
+        99u32, 4u32, HudHiresOverrideTextureFlags { decode_ok: true, config_texture_log: true })
     assert !first_ok.failed && first_ok.texture == 99
 }

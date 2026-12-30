@@ -114,11 +114,17 @@ pub fn row_step(row: i16, direction: i16, setup_shown: bool) -> i16 {
     mut_next
 }
 
-pub fn settings_open(profile_editing: bool, debug_open: bool)
+@derive(Copy)
+pub struct SettingsOpenFlags {
+    profile_editing: bool,
+    debug_open: bool,
+}
+
+pub fn settings_open(flags: SettingsOpenFlags)
     -> (MenuSettingsState, bool, str) {
     let state = menu_settings_empty()
-    let mut_editing = profile_editing
-    if !mut_editing && debug_open { mut_editing = true }
+    let mut_editing = flags.profile_editing
+    if !mut_editing && flags.debug_open { mut_editing = true }
     if !mut_editing {
         return (state, true,
             "menus: SETTINGS with no profile being edited: closed")

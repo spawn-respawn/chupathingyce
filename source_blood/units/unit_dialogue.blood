@@ -132,17 +132,24 @@ pub fn unit_speech_priority_by_name(name: str) -> i16 {
     UNIT_DIALOGUE_SPEECH_NONE
 }
 
+@derive(Copy)
+pub struct UnitTestSpeechFlags {
+    allow_queue: bool,
+    dead: bool,
+    played: bool,
+    has_sound: bool,
+}
+
 // unit_test_speech: decides whether a unit's speech request is refused,
 // queued, immediate or immediate-and-dequeue. Recursive vocalization lookup
 // is resolved by the caller (dialogue_vocalization_resolve).
-pub fn unit_test_speech(priority: i16, allow_queue: bool, dead: bool,
-                        current_priority: i16, queued_priority: i16,
-                        played: bool, sound_timer: i16,
-                        post_delay_timer: i16, has_sound: bool) -> i16 {
+pub fn unit_test_speech(priority: i16, flags: UnitTestSpeechFlags,
+                        current_priority: i16, queued_priority: i16, sound_timer: i16,
+                        post_delay_timer: i16) -> i16 {
     if !(priority >= 0 && priority < UNIT_DIALOGUE_SPEECH_PRIORITY_COUNT) {
         return UNIT_DIALOGUE_PLAY_NONE
     }
-    if !(!dead || priority == UNIT_DIALOGUE_SPEECH_DEATH) || !has_sound {
+    if !(!flags.dead || priority == UNIT_DIALOGUE_SPEECH_DEATH) || !flags.has_sound {
         return UNIT_DIALOGUE_PLAY_NONE
     }
     if current_priority == UNIT_DIALOGUE_SPEECH_NONE {
@@ -154,7 +161,7 @@ pub fn unit_test_speech(priority: i16, allow_queue: bool, dead: bool,
     if priority == UNIT_DIALOGUE_SPEECH_PAIN ||
         priority == UNIT_DIALOGUE_SPEECH_INVOLUNTARY ||
         priority == UNIT_DIALOGUE_SPEECH_DEATH {
-        if played && sound_timer == 0 && priority > mut_highest {
+        if flags.played && sound_timer == 0 && priority > mut_highest {
             mut_current = UNIT_DIALOGUE_SPEECH_NONE
             mut_highest = queued
         }
@@ -168,7 +175,7 @@ pub fn unit_test_speech(priority: i16, allow_queue: bool, dead: bool,
         override_priority >= mut_current {
         return UNIT_DIALOGUE_PLAY_IMMEDIATE
     }
-    if allow_queue {
+    if flags.allow_queue {
         let queue_time = UNIT_DIALOGUE_QUEUE_TIMES[priority_index]
         if queue_time != 0.0 {
             let can_queue = if queue_time == UNIT_DIALOGUE_REAL_MAX {
@@ -239,24 +246,33 @@ pub fn unit_dialogue_variant_pick(variants: [i16],
     0
 }
 
+@derive(Copy)
+pub struct UnitDamageVocalizationFlags {
+    died: bool,
+    died_instantly: bool,
+    severe: bool,
+    took_body_damage: bool,
+    has_body_damage_category: bool,
+}
+
 // unit_make_damage_sound's vocalization selection (excluding the speech
 // priority/play test and speech timers, which are separate helpers).
 pub fn unit_damage_vocalization(
-    died: bool, died_instantly: bool, damage_category: i16,
-    instantaneous_acceleration: f32, severe: bool,
+    flags: UnitDamageVocalizationFlags, damage_category: i16,
+    instantaneous_acceleration: f32,
     recent_body_damage: f32, body_damage: f32,
     damage_major_timer: i16, damage_minor_timer: i16,
-    damage_minor_sounds: i16, took_body_damage: bool,
-    current_priority: i16, random_value: f32,
-    has_body_damage_category: bool)
+    damage_minor_sounds: i16,
+    current_priority: i16, random_value: f32)
     -> UnitDamageVocalization {
+    let severe = flags.severe
     let result = UnitDamageVocalization {
         vocalization_type: -1, involuntary: false,
         effect_type: UNIT_EFFECT_NONE, effect_volume: 0,
     }
-    if died {
+    if flags.died {
         let mut_severe = severe
-        if !has_body_damage_category {
+        if !flags.has_body_damage_category {
             // No actor and recent_body_damage above body+0.2 counts severe.
         }
         let instantaneous = instantaneous_acceleration >= 2.0
@@ -270,7 +286,7 @@ pub fn unit_damage_vocalization(
         } else if !mut_severe {
             mut_type = UNIT_VOCALIZATION_DEATH_QUIET
         } else {
-            mut_type = if died_instantly { UNIT_VOCALIZATION_DEATH_INSTANT }
+            mut_type = if flags.died_instantly { UNIT_VOCALIZATION_DEATH_INSTANT }
             else { UNIT_VOCALIZATION_DEATH_VIOLENT }
         }
         result.vocalization_type = mut_type
@@ -292,7 +308,7 @@ pub fn unit_damage_vocalization(
         } else if damage_minor_timer == 0 && damage_minor_sounds < 3 &&
             (current_priority == UNIT_DIALOGUE_SPEECH_NONE ||
                 random_value < 0.4) {
-            result.vocalization_type = if took_body_damage {
+            result.vocalization_type = if flags.took_body_damage {
                 UNIT_VOCALIZATION_PAIN_BODY
             } else { UNIT_VOCALIZATION_PAIN_SHIELD }
         }
@@ -523,11 +539,16 @@ pub fn unit_dialogue_damage_speech_timers(mut timers: UnitDialogueTimers,
     }
 }
 
+@derive(Copy)
+pub struct UnitDialogueImpulseSpeechFlags {
+    is_dead: bool,
+    matches_sound: bool,
+}
+
 // unit_notify_impulse_sound/unit_speak scripted mark-played flow.
 pub fn unit_dialogue_impulse_speech(state: UnitSpeechState,
-                                    is_dead: bool,
-                                    matches_sound: bool) -> bool {
-    is_dead || matches_sound
+                                    flags: UnitDialogueImpulseSpeechFlags) -> bool {
+    flags.is_dead || flags.matches_sound
 }
 
 test "unit speech priority names round-trip" {
@@ -542,36 +563,76 @@ test "unit speech priority names round-trip" {
 
 test "unit test speech picks immediate, queue and dequeue paths" {
     // Idle unit with no current speech speaks immediately.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_PAIN, false, false, 0, 0,
-        false, 0, 0, true) == UNIT_DIALOGUE_PLAY_IMMEDIATE
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_PAIN, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: false,
+        played: false,
+        has_sound: true,
+    }, 0, 0, 0, 0) == UNIT_DIALOGUE_PLAY_IMMEDIATE
     // Dead units refuse all but death speech.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_PAIN, false, true, 0, 0,
-        false, 0, 0, true) == UNIT_DIALOGUE_PLAY_NONE
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_DEATH, false, true, 0, 0,
-        false, 0, 0, true) == UNIT_DIALOGUE_PLAY_IMMEDIATE
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_PAIN, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: true,
+        played: false,
+        has_sound: true,
+    }, 0, 0, 0, 0) == UNIT_DIALOGUE_PLAY_NONE
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_DEATH, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: true,
+        played: false,
+        has_sound: true,
+    }, 0, 0, 0, 0) == UNIT_DIALOGUE_PLAY_IMMEDIATE
     // No sound refuses.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_DEATH, false, false, 0, 0,
-        false, 0, 0, false) == UNIT_DIALOGUE_PLAY_NONE
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_DEATH, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: false,
+        played: false,
+        has_sound: false,
+    }, 0, 0, 0, 0) == UNIT_DIALOGUE_PLAY_NONE
     // A scripted line overrides lower current talk and dequeues it.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_SCRIPTED, false, false,
-        UNIT_DIALOGUE_SPEECH_TALK, 0, false, 10, 0, true) ==
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_SCRIPTED, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: false,
+        played: false,
+        has_sound: true,
+    },
+        UNIT_DIALOGUE_SPEECH_TALK, 0, 10, 0) ==
         UNIT_DIALOGUE_PLAY_IMMEDIATE_DEQUEUE
     // Involuntary speech interrupts a lower current line but not a higher
     // queued one (current pain, queued shout): immediate, not dequeue.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_INVOLUNTARY, false, false,
-        UNIT_DIALOGUE_SPEECH_PAIN, UNIT_DIALOGUE_SPEECH_SHOUT, false, 10, 0,
-        true) == UNIT_DIALOGUE_PLAY_IMMEDIATE
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_INVOLUNTARY, UnitTestSpeechFlags {
+        allow_queue: false,
+        dead: false,
+        played: false,
+        has_sound: true,
+    },
+        UNIT_DIALOGUE_SPEECH_PAIN, UNIT_DIALOGUE_SPEECH_SHOUT, 10, 0) == UNIT_DIALOGUE_PLAY_IMMEDIATE
     // Queued talk is accepted when timers have room and it outranks current.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_TALK, true, false,
-        UNIT_DIALOGUE_SPEECH_PAIN, 0, false, 10, 0, true) ==
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_TALK, UnitTestSpeechFlags {
+        allow_queue: true,
+        dead: false,
+        played: false,
+        has_sound: true,
+    },
+        UNIT_DIALOGUE_SPEECH_PAIN, 0, 10, 0) ==
         UNIT_DIALOGUE_PLAY_QUEUE
     // Queue refused when post and sound timer already beyond the 1.5s window.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_TALK, true, false,
-        UNIT_DIALOGUE_SPEECH_SHOUT, 0, false, 50, 0, true) ==
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_TALK, UnitTestSpeechFlags {
+        allow_queue: true,
+        dead: false,
+        played: false,
+        has_sound: true,
+    },
+        UNIT_DIALOGUE_SPEECH_SHOUT, 0, 50, 0) ==
         UNIT_DIALOGUE_PLAY_NONE
     // A scripted line can queue behind a higher-priority shout.
-    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_SCRIPTED, true, false,
-        UNIT_DIALOGUE_SPEECH_SHOUT, 0, false, 10, 0, true) ==
+    assert unit_test_speech(UNIT_DIALOGUE_SPEECH_SCRIPTED, UnitTestSpeechFlags {
+        allow_queue: true,
+        dead: false,
+        played: false,
+        has_sound: true,
+    },
+        UNIT_DIALOGUE_SPEECH_SHOUT, 0, 10, 0) ==
         UNIT_DIALOGUE_PLAY_QUEUE
 }
 
@@ -602,52 +663,111 @@ test "unit scream mapping and dialogue variant cycling" {
 }
 
 test "unit damage vocalization follows death and pain tables" {
-    let falling = unit_damage_vocalization(true, false,
-        UNIT_DIALOGUE_DAMAGE_FALLING, 0.0, false, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let falling = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_FALLING, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert falling.vocalization_type == UNIT_VOCALIZATION_DEATH_FALLING
     assert falling.effect_type == UNIT_EFFECT_DEATH_SCREAM &&
         falling.effect_volume == 1
-    let flame = unit_damage_vocalization(true, false,
-        UNIT_DIALOGUE_DAMAGE_FLAME, 0.0, true, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let flame = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: false,
+        severe: true,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_FLAME, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert flame.vocalization_type == UNIT_VOCALIZATION_DEATH_AGONIZING
-    let flying = unit_damage_vocalization(true, false,
-        UNIT_DIALOGUE_DAMAGE_NONE, 2.5, false, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let flying = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_NONE, 2.5, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert flying.vocalization_type == UNIT_VOCALIZATION_DEATH_FLYING
-    let quiet = unit_damage_vocalization(true, false,
-        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, false, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let quiet = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert quiet.vocalization_type == UNIT_VOCALIZATION_DEATH_QUIET
     assert quiet.effect_type == UNIT_EFFECT_NONE && quiet.effect_volume == 0
-    let instant = unit_damage_vocalization(true, true,
-        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, true, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let instant = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: true,
+        severe: true,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert instant.vocalization_type == UNIT_VOCALIZATION_DEATH_INSTANT &&
         instant.effect_volume == 4
-    let violent = unit_damage_vocalization(true, false,
-        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, true, 0.0, 0.0, 0, 0, 0,
-        false, 0, 0.0, true)
+    let violent = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: true,
+        died_instantly: false,
+        severe: true,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert violent.vocalization_type == UNIT_VOCALIZATION_DEATH_VIOLENT
-    let pain_fall = unit_damage_vocalization(false, false,
-        UNIT_DIALOGUE_DAMAGE_FALLING, 0.0, false, 0.0, 0.0, 0, 0, 0,
-        true, 0, 0.0, true)
+    let pain_fall = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: false,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: true,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_FALLING, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0.0)
     assert pain_fall.involuntary &&
         pain_fall.vocalization_type == UNIT_VOCALIZATION_PAIN_FALLING
-    let major = unit_damage_vocalization(false, false, UNIT_DIALOGUE_DAMAGE_NONE,
-        0.0, false, 0.7, 0.0, 0, 0, 0, true, 0, 0.0, true)
+    let major = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: false,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: true,
+        has_body_damage_category: true,
+    }, UNIT_DIALOGUE_DAMAGE_NONE,
+        0.0, 0.7, 0.0, 0, 0, 0, 0, 0.0)
     assert major.vocalization_type == UNIT_VOCALIZATION_PAIN_BODY_MAJOR
-    let minor = unit_damage_vocalization(false, false, UNIT_DIALOGUE_DAMAGE_NONE,
-        0.0, false, 0.2, 0.0, 0, 0, 0, true, 3, 0.1, true)
+    let minor = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: false,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: true,
+        has_body_damage_category: true,
+    }, UNIT_DIALOGUE_DAMAGE_NONE,
+        0.0, 0.2, 0.0, 0, 0, 0, 3, 0.1)
     assert minor.vocalization_type == UNIT_VOCALIZATION_PAIN_BODY
-    let shield_minor = unit_damage_vocalization(false, false,
-        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, false, 0.2, 0.0, 0, 0, 0, false,
-        3, 0.1, true)
+    let shield_minor = unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: false,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: false,
+        has_body_damage_category: true,
+    },
+        UNIT_DIALOGUE_DAMAGE_NONE, 0.0, 0.2, 0.0, 0, 0, 0,
+        3, 0.1)
     assert shield_minor.vocalization_type == UNIT_VOCALIZATION_PAIN_SHIELD
     // Major timer blocks pain vocalizations.
-    assert unit_damage_vocalization(false, false, UNIT_DIALOGUE_DAMAGE_NONE,
-        0.0, false, 0.7, 0.0, 10, 0, 0, true, 0, 0.0, true).vocalization_type
+    assert unit_damage_vocalization(UnitDamageVocalizationFlags {
+        died: false,
+        died_instantly: false,
+        severe: false,
+        took_body_damage: true,
+        has_body_damage_category: true,
+    }, UNIT_DIALOGUE_DAMAGE_NONE,
+        0.0, 0.7, 0.0, 10, 0, 0, 0, 0.0).vocalization_type
         == -1
 }
 
@@ -741,7 +861,12 @@ test "unit dialogue variant fallback and damage timer updates" {
     assert timers.damage_minor_sounds == 1 &&
         timers.damage_minor_timer == 30 &&
         timers.damage_minor_decay_timer == 22
-    assert unit_dialogue_impulse_speech(unit_speech_state_new(), true, false)
-    assert !unit_dialogue_impulse_speech(unit_speech_state_new(), false,
-        false)
+    assert unit_dialogue_impulse_speech(unit_speech_state_new(), UnitDialogueImpulseSpeechFlags {
+        is_dead: true,
+        matches_sound: false,
+    })
+    assert !unit_dialogue_impulse_speech(unit_speech_state_new(), UnitDialogueImpulseSpeechFlags {
+        is_dead: false,
+        matches_sound: false,
+    })
 }

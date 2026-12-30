@@ -1140,18 +1140,23 @@ fn cam_vec_add_point(point: CameraPoint3, vector: CameraVector3) -> CameraPoint3
         z: point.z + vector.k }
 }
 
+@derive(Copy)
+pub struct PhysicsUpdateOldFlags {
+    has_magic_force: bool,
+    has_magic_torque: bool,
+}
+
 pub fn physics_update_old(instance: PhysicsInstance, model: PhysicsModel,
     powered_mass_points: [PoweredMassPointDatum],
     mut mass_points: [MassPointDatum], magic_force: CameraVector3,
-    has_magic_force: bool, magic_torque: CameraVector3,
-    has_magic_torque: bool, mut body: [PhysicsBody; 1],
+    options: PhysicsUpdateOldFlags, magic_torque: CameraVector3, mut body: [PhysicsBody; 1],
     world: CollisionWorld, env: PhysicsEnvironment) {
     let computed = physics_compute_mass_points(instance, model,
         powered_mass_points, mut mass_points, world, env, true)
     let total_force = computed.0
     let total_torque = computed.1
-    if has_magic_force { total_force = cam_vec_add(total_force, magic_force) }
-    if has_magic_torque { total_torque = magic_torque }
+    if options.has_magic_force { total_force = cam_vec_add(total_force, magic_force) }
+    if options.has_magic_torque { total_torque = magic_torque }
     let definition = model.definition
     let mass_count = physics_mass_point_definition_count(model).to_i32()
     let translational_acceleration = cam_zero_vector()
@@ -1219,10 +1224,16 @@ pub fn physics_update_old(instance: PhysicsInstance, model: PhysicsModel,
     body[0].flags = physics_set_flag(body[0].flags, 4, mut_water == mass_count)
 }
 
+@derive(Copy)
+pub struct PhysicsUpdateBodyFlags {
+    has_magic_force: bool,
+    has_magic_torque: bool,
+}
+
 pub fn physics_update_body(mut body: [PhysicsBody; 1], model: PhysicsModel,
     world: CollisionWorld, env: PhysicsEnvironment,
-    magic_force: CameraVector3, has_magic_force: bool,
-    magic_torque: CameraVector3, has_magic_torque: bool) -> bool {
+    magic_force: CameraVector3, flags: PhysicsUpdateBodyFlags,
+    magic_torque: CameraVector3) -> bool {
     let powered = Vec.new<PoweredMassPointDatum>()
     let p: u64 = 0
     while p < body[0].powered_mass_points.len() {
@@ -1248,8 +1259,11 @@ pub fn physics_update_body(mut body: [PhysicsBody; 1], model: PhysicsModel,
         body[0].position, body[0].forward, body[0].up, model)
     if model.definition.radius > 0.0 {
         physics_update_old(instance, model, powered.view_of(),
-            mut mass_points.view_of_mut(), magic_force, has_magic_force,
-            magic_torque, has_magic_torque, mut body, world, env)
+            mut mass_points.view_of_mut(), magic_force, PhysicsUpdateOldFlags {
+            has_magic_force: flags.has_magic_force,
+            has_magic_torque: flags.has_magic_torque,
+        },
+            magic_torque, mut body, world, env)
     } else {
         let computed = physics_compute_new(instance, model, powered.view_of(),
             mut mass_points.view_of_mut(), world, env)
@@ -1259,10 +1273,10 @@ pub fn physics_update_body(mut body: [PhysicsBody; 1], model: PhysicsModel,
             body[0].collision_torque)
         body[0].collision_force = cam_zero_vector()
         body[0].collision_torque = cam_zero_vector()
-        if has_magic_force {
+        if flags.has_magic_force {
             total_force = cam_vec_add(total_force, magic_force)
         }
-        if has_magic_torque {
+        if flags.has_magic_torque {
             total_torque = cam_vec_add(total_torque, magic_torque)
         }
         physics_update_new(instance, model, powered.view_of(),
@@ -1273,11 +1287,16 @@ pub fn physics_update_body(mut body: [PhysicsBody; 1], model: PhysicsModel,
     true
 }
 
+@derive(Copy)
+pub struct PhysicsUpdateWithForcesFlags {
+    has_force: bool,
+    has_torque: bool,
+}
+
 pub fn physics_update_with_forces(mut body: [PhysicsBody; 1],
     model: PhysicsModel, world: CollisionWorld, env: PhysicsEnvironment,
     passive_mass_points: u32, touching_mass_points: u32, hull_friction: f32,
-    force: CameraVector3, has_force: bool, torque: CameraVector3,
-    has_torque: bool) {
+    force: CameraVector3, options: PhysicsUpdateWithForcesFlags, torque: CameraVector3) {
     let mass_points = Vec.new<MassPointDatum>()
     let i: u64 = 0
     while i < body[0].mass_points.len() {
@@ -1339,8 +1358,8 @@ pub fn physics_update_with_forces(mut body: [PhysicsBody; 1],
     total_torque = cam_vec_add(total_torque, body[0].collision_torque)
     body[0].collision_force = cam_zero_vector()
     body[0].collision_torque = cam_zero_vector()
-    if has_force { total_force = cam_vec_add(total_force, force) }
-    if has_torque { total_torque = cam_vec_add(total_torque, torque) }
+    if options.has_force { total_force = cam_vec_add(total_force, force) }
+    if options.has_torque { total_torque = cam_vec_add(total_torque, torque) }
     physics_update_new(instance, model, [], mass_points.view_of(),
         total_force, total_torque, mut body, world)
     body[0].mass_points = mass_points
@@ -1573,7 +1592,10 @@ test "physics mass point force integration and body update" {
         cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), model)
     let body_arr: [PhysicsBody; 1] = [body]
     assert physics_update_body(mut body_arr, model, world, env,
-        cam_zero_vector(), false, cam_zero_vector(), false)
+        cam_zero_vector(), PhysicsUpdateBodyFlags {
+            has_magic_force: false,
+            has_magic_torque: false,
+        }, cam_zero_vector())
     assert body_arr[0].translational_velocity.k < 0.0
     assert body_arr[0].position.z < 2.0
     assert body_arr[0].mass_points.len() == 1

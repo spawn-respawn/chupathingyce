@@ -56,17 +56,23 @@ pub fn xgpu_post_smaa_lookup(width: u64, height: u64, texel_size: f32)
     (width * 2, height * 2)
 }
 
-pub fn program_build(which: i32, compile_ok: bool, link_ok: bool)
+@derive(Copy)
+pub struct ProgramBuildFlags {
+    compile_ok: bool,
+    link_ok: bool,
+}
+
+pub fn program_build(which: i32, flags: ProgramBuildFlags)
     -> PostProgram {
     if which < 0 || which >= XGPU_POST_MAXIMUM_PROGRAMS {
         return PostProgram { built: false, which: which, source: "",
             message: "bad program" }
     }
-    if !compile_ok {
+    if !flags.compile_ok {
         return PostProgram { built: false, which: which, source: "",
             message: "compile failed" }
     }
-    if !link_ok {
+    if !flags.link_ok {
         return PostProgram { built: false, which: which, source: "",
             message: "link failed" }
     }
@@ -108,13 +114,25 @@ pub fn programs_prepare(set_ok: bool, first: i32, last: i32,
         built_count >= last - first + 1
 }
 
-pub fn common_prepare(gl_ok: bool, targets_ok: bool) -> bool {
-    gl_ok && targets_ok
+@derive(Copy)
+pub struct CommonPrepareFlags {
+    gl_ok: bool,
+    targets_ok: bool,
 }
 
-pub fn pass_state(programs_ok: bool, textures_ok: bool,
-                  framebuffer_ok: bool) -> bool {
-    programs_ok && textures_ok && framebuffer_ok
+pub fn common_prepare(flags: CommonPrepareFlags) -> bool {
+    flags.gl_ok && flags.targets_ok
+}
+
+@derive(Copy)
+pub struct PassStateFlags {
+    programs_ok: bool,
+    textures_ok: bool,
+    framebuffer_ok: bool,
+}
+
+pub fn pass_state(flags: PassStateFlags) -> bool {
+    flags.programs_ok && flags.textures_ok && flags.framebuffer_ok
 }
 
 pub fn color_copy(framebuffer: PostFramebuffer) -> bool {
@@ -187,11 +205,11 @@ pub fn xgpu_post_present(texture: PostTexture, width: i32, height: i32)
 }
 
 test "xgpu post sources programs and textures" {
-    let program = program_build(1, true, true)
+    let program = program_build(1, ProgramBuildFlags { compile_ok: true, link_ok: true })
     assert program.built && program.source == "program_1"
-    assert !program_build(1, false, true).built
-    assert !program_build(1, true, false).built
-    assert !program_build(99, true, true).built
+    assert !program_build(1, ProgramBuildFlags { compile_ok: false, link_ok: true }).built
+    assert !program_build(1, ProgramBuildFlags { compile_ok: true, link_ok: false }).built
+    assert !program_build(99, ProgramBuildFlags { compile_ok: true, link_ok: true }).built
     let texture = texture_new(true, "rgba8", 640, 480)
     assert texture.created && textures_fit(texture, 640, 480)
     assert !textures_fit(texture, 320, 240)
@@ -218,6 +236,6 @@ test "xgpu post prepare prepare_hdr and tone map" {
     assert xgpu_post_tone_map(hdr, "aces", 640, 480)
     assert xgpu_post_present(texture, 640, 480)
     assert programs_prepare(true, 0, 2, 3)
-    assert common_prepare(true, true)
-    assert pass_state(true, true, true)
+    assert common_prepare(CommonPrepareFlags { gl_ok: true, targets_ok: true })
+    assert pass_state(PassStateFlags { programs_ok: true, textures_ok: true, framebuffer_ok: true })
 }

@@ -381,12 +381,18 @@ pub fn coop_scripts_arrive_at(
     result
 }
 
+@derive(Copy)
+pub struct CoopScriptsSafeToSaveFlags {
+    game_safe: bool,
+    host: bool,
+}
+
 // HS game_safe_to_save co-op policy: the game's own test, or on a co-op
 // host any one present, alive, grounded, unseen player.
-pub fn coop_scripts_safe_to_save(game_safe: bool, host: bool,
+pub fn coop_scripts_safe_to_save(flags: CoopScriptsSafeToSaveFlags,
                                  players: [CoopScriptsSaveState]) -> bool {
-    if game_safe { return true }
-    if !host { return false }
+    if flags.game_safe { return true }
+    if !flags.host { return false }
     let index: u64 = 0
     while index < players.len() {
         let player = players[index]
@@ -615,18 +621,18 @@ test "coop scripts arrive policy and safe to save" {
         stack_fail.position.x == 0.0
     let _ = far_arrived
 
-    let safe = coop_scripts_safe_to_save(false, true,
+    let safe = coop_scripts_safe_to_save(CoopScriptsSafeToSaveFlags { game_safe: false, host: true },
         [CoopScriptsSaveState {
             present: true, dead: true, airborne: false,
             enemies_can_see: false,
         }])
     assert !safe
-    assert coop_scripts_safe_to_save(true, false,
+    assert coop_scripts_safe_to_save(CoopScriptsSafeToSaveFlags { game_safe: true, host: false },
         [CoopScriptsSaveState {
             present: false, dead: false, airborne: false,
             enemies_can_see: false,
         }])
-    assert coop_scripts_safe_to_save(false, true,
+    assert coop_scripts_safe_to_save(CoopScriptsSafeToSaveFlags { game_safe: false, host: true },
         [CoopScriptsSaveState {
             present: true, dead: true, airborne: false,
             enemies_can_see: false,
@@ -634,7 +640,7 @@ test "coop scripts arrive policy and safe to save" {
             present: true, dead: false, airborne: false,
             enemies_can_see: false,
         }])
-    assert !coop_scripts_safe_to_save(false, true,
+    assert !coop_scripts_safe_to_save(CoopScriptsSafeToSaveFlags { game_safe: false, host: true },
         [CoopScriptsSaveState {
             present: true, dead: false, airborne: true,
             enemies_can_see: false,
@@ -642,7 +648,7 @@ test "coop scripts arrive policy and safe to save" {
             present: true, dead: false, airborne: false,
             enemies_can_see: true,
         }])
-    assert !coop_scripts_safe_to_save(false, false,
+    assert !coop_scripts_safe_to_save(CoopScriptsSafeToSaveFlags { game_safe: false, host: false },
         [CoopScriptsSaveState {
             present: true, dead: false, airborne: false,
             enemies_can_see: false,

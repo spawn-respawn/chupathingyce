@@ -14,8 +14,14 @@ pub const PLATFORM_UNLISTED: u32 = 512
 pub fn config_value_writable(length: i32) -> bool {
     length >= 0 && length <= CONFIG_WRITE_MAXIMUM_VALUE
 }
-pub fn config_default_used(known_key: bool, type_ok: bool) -> bool {
-    !known_key || !type_ok
+@derive(Copy)
+pub struct ConfigDefaultUsedFlags {
+    known_key: bool,
+    type_ok: bool,
+}
+
+pub fn config_default_used(flags: ConfigDefaultUsedFlags) -> bool {
+    !flags.known_key || !flags.type_ok
 }
 pub fn config_version_current(version: i32) -> bool {
     version == CONFIG_VERSION
@@ -38,9 +44,9 @@ pub fn config_setting_listed_in_new_file(platforms: u32) -> bool {
 test "port config bounds versions platforms and fallback" {
     assert config_value_writable(CONFIG_WRITE_MAXIMUM_VALUE)
     assert !config_value_writable(CONFIG_WRITE_MAXIMUM_VALUE + 1)
-    assert config_default_used(false, true)
-    assert config_default_used(true, false)
-    assert !config_default_used(true, true)
+    assert config_default_used(ConfigDefaultUsedFlags { known_key: false, type_ok: true })
+    assert config_default_used(ConfigDefaultUsedFlags { known_key: true, type_ok: false })
+    assert !config_default_used(ConfigDefaultUsedFlags { known_key: true, type_ok: true })
     assert config_version_current(CONFIG_VERSION)
     assert config_needs_update(CONFIG_VERSION - 1)
     assert !config_needs_update(CONFIG_VERSION)

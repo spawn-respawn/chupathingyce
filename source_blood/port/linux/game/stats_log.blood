@@ -36,11 +36,16 @@ pub fn stats_log_state_new() -> StatsLogState {
     }
 }
 
-pub fn stats_log_mode_name(game_in_progress: bool,
-                           game_engine_running: bool,
+@derive(Copy)
+pub struct StatsLogModeNameFlags {
+    game_in_progress: bool,
+    game_engine_running: bool,
+}
+
+pub fn stats_log_mode_name(flags: StatsLogModeNameFlags,
                            engine_index: i32) -> str {
-    if !game_in_progress { return "menus" }
-    if !game_engine_running { return "Campaign" }
+    if !flags.game_in_progress { return "menus" }
+    if !flags.game_engine_running { return "Campaign" }
     match engine_index {
         GAME_ENGINE_CTF => "CTF",
         GAME_ENGINE_SLAYER => "Slayer",
@@ -63,11 +68,16 @@ pub fn stats_log_fps(elapsed_milliseconds: u32, frames: u32) -> f32 {
     }
 }
 
-pub fn stats_log_renderer_choose(renderer_available: bool,
-                                 vendor_available: bool,
+@derive(Copy)
+pub struct StatsLogRendererChooseFlags {
+    renderer_available: bool,
+    vendor_available: bool,
+}
+
+pub fn stats_log_renderer_choose(flags: StatsLogRendererChooseFlags,
                                  renderer: str, vendor: str) -> str {
-    if renderer_available && renderer != "" { renderer.clone() }
-    else if vendor_available && vendor != "" { vendor.clone() }
+    if flags.renderer_available && renderer != "" { renderer.clone() }
+    else if flags.vendor_available && vendor != "" { vendor.clone() }
     else { "?" }
 }
 
@@ -114,21 +124,57 @@ pub fn stats_log_tick(mut state: StatsLogState, enabled: bool,
 }
 
 test "stats log mode names and fps arithmetic" {
-    assert stats_log_mode_name(false, false, 0) == "menus"
-    assert stats_log_mode_name(true, false, 0) == "Campaign"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_CTF) == "CTF"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_SLAYER) == "Slayer"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_ODDBALL) == "Oddball"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_KING) == "King"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_RACE) == "Race"
-    assert stats_log_mode_name(true, true, GAME_ENGINE_BOMB) == "Bomb"
-    assert stats_log_mode_name(true, true, 99) == "Game"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: false,
+        game_engine_running: false,
+    }, 0) == "menus"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: false,
+    }, 0) == "Campaign"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_CTF) == "CTF"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_SLAYER) == "Slayer"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_ODDBALL) == "Oddball"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_KING) == "King"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_RACE) == "Race"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, GAME_ENGINE_BOMB) == "Bomb"
+    assert stats_log_mode_name(StatsLogModeNameFlags {
+        game_in_progress: true,
+        game_engine_running: true,
+    }, 99) == "Game"
     assert stats_log_fps(0, 60) == 0.0
     assert stats_log_fps(1000, 60) == 60.0
     assert stats_log_fps(500, 30) == 60.0
-    assert stats_log_renderer_choose(true, true, "GL", "Vendor") == "GL"
-    assert stats_log_renderer_choose(false, true, "GL", "Vendor") == "Vendor"
-    assert stats_log_renderer_choose(false, false, "", "") == "?"
+    assert stats_log_renderer_choose(StatsLogRendererChooseFlags {
+        renderer_available: true,
+        vendor_available: true,
+    }, "GL", "Vendor") == "GL"
+    assert stats_log_renderer_choose(StatsLogRendererChooseFlags {
+        renderer_available: false,
+        vendor_available: true,
+    }, "GL", "Vendor") == "Vendor"
+    assert stats_log_renderer_choose(StatsLogRendererChooseFlags {
+        renderer_available: false,
+        vendor_available: false,
+    }, "", "") == "?"
 }
 
 test "stats log window emits once per second and counts frames once" {

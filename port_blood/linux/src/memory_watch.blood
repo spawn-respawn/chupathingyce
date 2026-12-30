@@ -113,13 +113,20 @@ pub fn report_crash(si_addr: u64, pc: u64, frame: u64, stack: u64,
     MemoryWatchReport { line: line, debug_lines: debug_lines, frames: copied }
 }
 
-pub fn chain(previous_sigaction_present: bool, previous_sa_siginfo: bool,
-             previous_handler_present: bool, previous_handler_is_terminate: bool,
+@derive(Copy)
+pub struct ChainFlags {
+    previous_sigaction_present: bool,
+    previous_sa_siginfo: bool,
+    previous_handler_present: bool,
+    previous_handler_is_terminate: bool,
+}
+
+pub fn chain(flags: ChainFlags,
              signal_number: i32) -> i32 {
-    if !previous_sigaction_present { return -1 }
-    if previous_sa_siginfo {
-        if previous_handler_present { return signal_number }
-    } else if !previous_handler_is_terminate && previous_handler_present {
+    if !flags.previous_sigaction_present { return -1 }
+    if flags.previous_sa_siginfo {
+        if flags.previous_handler_present { return signal_number }
+    } else if !flags.previous_handler_is_terminate && flags.previous_handler_present {
         return signal_number
     }
     -1

@@ -177,7 +177,7 @@ pub fn multiplayer_parse_address(text: str, default_port: u16) -> NetAddress {
         return net_address_loopback(mut_port)
     }
     let ip = try { std.sys.Ipv4Addr.parse(host)?.bits() } catch {
-        _ => net_ipv4_localhost_bits()
+        std.Malformed { .. } => net_ipv4_localhost_bits()
     }
     net_address_from_ip_port(ip, mut_port)
 }

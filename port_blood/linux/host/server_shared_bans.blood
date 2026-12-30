@@ -64,10 +64,16 @@ pub fn left_text(until: i64, now: u32, duration_text: str) -> str {
     "${duration_text} left"
 }
 
-pub fn server_shared_bans_set(path_present: bool, path_ok: bool)
+@derive(Copy)
+pub struct ServerSharedBansSetFlags {
+    path_present: bool,
+    path_ok: bool,
+}
+
+pub fn server_shared_bans_set(flags: ServerSharedBansSetFlags)
     -> (bool, bool) {
-    if !path_present { return (false, false) }
-    if !path_ok { return (false, false) }
+    if !flags.path_present { return (false, false) }
+    if !flags.path_ok { return (false, false) }
     (true, true)
 }
 
@@ -75,26 +81,42 @@ pub fn server_shared_bans_on(file_on: bool) -> bool {
     file_on
 }
 
-pub fn server_shared_bans_ban_machine(file_on: bool, machine_index: i32,
+@derive(Copy)
+pub struct ServerSharedBansBanMachineFlags {
+    file_on: bool,
+    add_ok: bool,
+}
+
+pub struct SharedBanIdentity {
+    hardware_id: str,
+    identity: str,
+    server: str,
+    id: str,
+}
+
+pub fn server_shared_bans_ban_machine(flags: ServerSharedBansBanMachineFlags, machine_index: i32,
     address: u32, p2p_real: u32, names: str, reason: str, until: u32,
-    hardware_id: str, identity: str, server: str, add_ok: bool, id: str)
+    ban: SharedBanIdentity)
     -> (bool, str) {
-    if !file_on { return (false, "") }
+    if !flags.file_on { return (false, "") }
     let address_text = dotted(address, p2p_real)
     let _ = machine_index
     let _ = until
-    let _ = hardware_id
-    let _ = identity
-    let _ = server
     let _ = reason
     let _ = names
-    let new_id = if add_ok { id.clone() } else { "" }
-    (add_ok, new_id)
+    let new_id = if flags.add_ok { ban.id.clone() } else { "" }
+    (flags.add_ok, new_id)
 }
 
-pub fn server_shared_bans_name_banned(file_on: bool, name_present: bool,
+@derive(Copy)
+pub struct ServerSharedBansNameBannedFlags {
+    file_on: bool,
+    name_present: bool,
+}
+
+pub fn server_shared_bans_name_banned(flags: ServerSharedBansNameBannedFlags,
     count: i32, rules: [str], matches: [bool]) -> Option<str> {
-    if !file_on || !name_present || count <= 0 { return .None }
+    if !flags.file_on || !flags.name_present || count <= 0 { return .None }
     let mut_i: u64 = 0
     while mut_i < rules.len() && mut_i < matches.len() {
         if matches[mut_i] && rules[mut_i] != "" {
@@ -144,14 +166,29 @@ test "server shared bans check dotted duration and unban" {
     assert left_text(0, 100, "") == "forever"
     assert left_text(90, 100, "") == "over"
     assert left_text(200, 100, "1min") == "1min left"
-    assert server_shared_bans_set(false, true) == (false, false)
-    assert server_shared_bans_set(true, true) == (true, true)
+    assert server_shared_bans_set(ServerSharedBansSetFlags {
+        path_present: false,
+        path_ok: true,
+    }) == (false, false)
+    assert server_shared_bans_set(ServerSharedBansSetFlags {
+        path_present: true,
+        path_ok: true,
+    }) == (true, true)
     assert server_shared_bans_on(true)
-    assert server_shared_bans_ban_machine(true, 1, 0x01020304, 0, "Bob",
-        "r", 0, "", "", "srv", true, "ID") == (true, "ID")
-    assert server_shared_bans_name_banned(true, true, 2,
+    assert server_shared_bans_ban_machine(ServerSharedBansBanMachineFlags {
+        file_on: true,
+        add_ok: true,
+    }, 1, 0x01020304, 0, "Bob",
+        "r", 0, SharedBanIdentity { hardware_id: "", identity: "", server: "srv", id: "ID" }) == (true, "ID")
+    assert server_shared_bans_name_banned(ServerSharedBansNameBannedFlags {
+        file_on: true,
+        name_present: true,
+    }, 2,
         ["rule", "other"], [false, true]) is .Some("other")
-    assert server_shared_bans_name_banned(false, true, 2,
+    assert server_shared_bans_name_banned(ServerSharedBansNameBannedFlags {
+        file_on: false,
+        name_present: true,
+    }, 2,
         ["rule"], [true]) is .None
     assert server_shared_bans_list(true, 3).len() == 0
     assert server_shared_bans_unban(false, "G1", 0, "", "").1 ==

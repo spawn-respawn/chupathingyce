@@ -50,13 +50,18 @@ pub fn tag_schema_object_group_type(group: i32) -> i16 {
     else { -1 }
 }
 
+@derive(Copy)
+pub struct TagSchemaObjectNodeCountFlags {
+    has_model: bool,
+    model_valid: bool,
+}
+
 // object_node_count(): NONE (-1) with no model, 0 with missing/negative
 // model nodes, else min(count, MAXIMUM_NODES_PER_MODEL).
-pub fn tag_schema_object_node_count(has_model: bool,
-                                    model_valid: bool,
+pub fn tag_schema_object_node_count(flags: TagSchemaObjectNodeCountFlags,
                                     node_count: i32) -> i32 {
-    if !has_model { return -1 }
-    if !model_valid || node_count < 0 { return 0 }
+    if !flags.has_model { return -1 }
+    if !flags.model_valid || node_count < 0 { return 0 }
     if node_count > MAXIMUM_NODES_PER_MODEL {
         MAXIMUM_NODES_PER_MODEL
     } else { node_count }
@@ -101,11 +106,26 @@ test "tag schema objects types and nodes" {
     let same = tag_schema_object_type_check(OBJECT_TYPE_WEAPON,
         OBJECT_TYPE_WEAPON)
     assert !same.corrected
-    assert tag_schema_object_node_count(false, false, 0) == -1
-    assert tag_schema_object_node_count(true, false, 5) == 0
-    assert tag_schema_object_node_count(true, true, -1) == 0
-    assert tag_schema_object_node_count(true, true, 5) == 5
-    assert tag_schema_object_node_count(true, true, 100) ==
+    assert tag_schema_object_node_count(TagSchemaObjectNodeCountFlags {
+        has_model: false,
+        model_valid: false,
+    }, 0) == -1
+    assert tag_schema_object_node_count(TagSchemaObjectNodeCountFlags {
+        has_model: true,
+        model_valid: false,
+    }, 5) == 0
+    assert tag_schema_object_node_count(TagSchemaObjectNodeCountFlags {
+        has_model: true,
+        model_valid: true,
+    }, -1) == 0
+    assert tag_schema_object_node_count(TagSchemaObjectNodeCountFlags {
+        has_model: true,
+        model_valid: true,
+    }, 5) == 5
+    assert tag_schema_object_node_count(TagSchemaObjectNodeCountFlags {
+        has_model: true,
+        model_valid: true,
+    }, 100) ==
         MAXIMUM_NODES_PER_MODEL
     assert tag_schema_object_node_index_check(-1, 5) == [-1, 0]
     assert tag_schema_object_node_index_check(3, 5) == [3, 0]

@@ -38,10 +38,15 @@ pub fn render_enumerate_new_map(mut s: RenderEnumerateState) {
     s.new_map = true
 }
 
-pub fn render_enumerate_begin(mut s: RenderEnumerateState, setting: bool,
-                              warm_draws: bool, bsp_index: i32) -> bool {
+@derive(Copy)
+pub struct RenderEnumerateBeginFlags {
+    setting: bool,
+    warm_draws: bool,
+}
+
+pub fn render_enumerate_begin(mut s: RenderEnumerateState, flags: RenderEnumerateBeginFlags, bsp_index: i32) -> bool {
     if s.new_map { s.structures_done = 0 }
-    if (!setting && !warm_draws) || bsp_index < 0 ||
+    if (!flags.setting && !flags.warm_draws) || bsp_index < 0 ||
         bsp_index >= MAX_STRUCTURE_BSPS_PER_SCENARIO ||
         (!s.new_map && (s.structures_done & (1u32 << bsp_index.to_u32())) != 0) {
         return false
@@ -85,16 +90,19 @@ pub fn render_environment_surface_added(flags: [u8], surface: i32,
 
 test "render enumerate begin once per structure and fog cycle" {
     let s = render_enumerate_empty()
-    assert render_enumerate_begin(mut s, false, false, 0) == false
-    assert render_enumerate_begin(mut s, true, false, 0)
+    assert render_enumerate_begin(mut s, RenderEnumerateBeginFlags {
+        setting: false,
+        warm_draws: false,
+    }, 0) == false
+    assert render_enumerate_begin(mut s, RenderEnumerateBeginFlags { setting: true, warm_draws: false }, 0)
     assert s.everything && s.active && s.structure_bsp_index == 0
-    assert !render_enumerate_begin(mut s, true, false, 0)
+    assert !render_enumerate_begin(mut s, RenderEnumerateBeginFlags { setting: true, warm_draws: false }, 0)
     let mut_cycles: i32 = 0
     while render_enumerate_next(mut s) { mut_cycles += 1 }
     assert mut_cycles == NUMBER_OF_FOGS - 1 && !s.active && s.fog == FOG_OWN
     render_enumerate_new_map(mut s)
-    assert render_enumerate_begin(mut s, false, true, 1)
-    assert render_enumerate_begin(mut s, true, false, 2)
+    assert render_enumerate_begin(mut s, RenderEnumerateBeginFlags { setting: false, warm_draws: true }, 1)
+    assert render_enumerate_begin(mut s, RenderEnumerateBeginFlags { setting: true, warm_draws: false }, 2)
 }
 
 test "render enumerate fog plan and surface dedup" {

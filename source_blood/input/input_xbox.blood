@@ -97,7 +97,11 @@ pub fn input_empty() -> XboxInput {
         rumble: [VibrateData { left_frequency: 0, right_frequency: 0 }; 4],
         feedback_status: [0; 4], keyboard: input_keyboard_empty(),
         suppressed: false, frame_active: false, update_thread_started: false,
-        update_event_pending: true, event_signaled: false, tape: HATInit(false, false, false, 0) }
+        update_event_pending: true, event_signaled: false, tape: HATInit(HATInitFlags {
+            write_xts: false,
+            read_xts: false,
+            loop_xts: false,
+        }, 0) }
 }
 
 pub fn fix_dead_zone(value: i16, dead_range: i16) -> i16 {
@@ -313,15 +317,22 @@ fn input_feedback_empty() -> InputFeedback {
     InputFeedback { submit: [false; 4], motors: [VibrateData { left_frequency: 0, right_frequency: 0 }; 4] }
 }
 
+@derive(Copy)
+pub struct InputFlushRumbleFlags {
+    console: bool,
+    paused: bool,
+    playing: bool,
+}
+
 // The host writes completion status back to feedback_status after submission.
-pub fn input_flush_rumble(mut input: XboxInput, console: bool, paused: bool, playing: bool) -> InputFeedback {
+pub fn input_flush_rumble(mut input: XboxInput, flags: InputFlushRumbleFlags) -> InputFeedback {
     let result = input_feedback_empty()
     let i: u64 = 0
     while i < 4 {
         if input.connected[i] {
             if input.feedback_status[i] == 0 {
                 result.submit[i] = true
-                if !input.suppressed && !console && !paused && playing { result.motors[i] = input.rumble[i] }
+                if !input.suppressed && !flags.console && !flags.paused && flags.playing { result.motors[i] = input.rumble[i] }
             } else if input.feedback_status[i] != 997 { // ERROR_IO_PENDING
                 input.feedback_status[i] = 0
             }
@@ -336,12 +347,23 @@ pub fn input_vertical_blank_interrupt(mut input: XboxInput) {
     input.update_event_pending = !input.update_event_pending
 }
 
+@derive(Copy)
+pub struct InputKeyboardThreadFlags {
+    console: bool,
+    paused: bool,
+    playing: bool,
+}
+
 // One wake of the auto-reset event. Exclusive access replaces the Xbox's
 // empty acquire/release mutex hooks; repeated signals coalesce until serviced.
-pub fn input_keyboard_thread(mut input: XboxInput, console: bool, paused: bool, playing: bool) -> InputFeedback {
+pub fn input_keyboard_thread(mut input: XboxInput, flags: InputKeyboardThreadFlags) -> InputFeedback {
     if !input.update_thread_started || !input.event_signaled { return input_feedback_empty() }
     input.event_signaled = false
-    input_flush_rumble(mut input, console, paused, playing)
+    input_flush_rumble(mut input, InputFlushRumbleFlags {
+        console: flags.console,
+        paused: flags.paused,
+        playing: flags.playing,
+    })
 }
 
 pub fn input_update(mut input: XboxInput, poll: InputPoll, events: [InputDebugKey], mut bytes: [u8]) {

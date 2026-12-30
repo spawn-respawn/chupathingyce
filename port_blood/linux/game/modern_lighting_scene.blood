@@ -22,16 +22,21 @@ pub fn modern_lighting_scale_or_one(value: f32) -> f32 {
     if value != 0.0 { value } else { 1.0 }
 }
 
+@derive(Copy)
+pub struct ModernLightingSurfaceIsSkyFlags {
+    material_present: bool,
+    material_has_shader: bool,
+}
+
 // surface_is_sky(): no materials list, negative material, or a material
 // with no shader is sky.
-pub fn modern_lighting_surface_is_sky(material_present: bool,
+pub fn modern_lighting_surface_is_sky(flags: ModernLightingSurfaceIsSkyFlags,
                                       material_index: i32,
-                                      material_count: i32,
-                                      material_has_shader: bool) -> bool {
-    if !material_present { return false }
+                                      material_count: i32) -> bool {
+    if !flags.material_present { return false }
     if material_index < 0 { return true }
     if material_index >= material_count { return false }
-    !material_has_shader
+    !flags.material_has_shader
 }
 
 // collision_bsp_triangles(): each visible polygon of count n makes n-2
@@ -110,10 +115,15 @@ pub fn modern_lighting_shader_surface(shader_type: i32,
     one
 }
 
-pub fn modern_lighting_object_shaded(distance: f32, camo: bool,
-                                     level_shaded: bool) -> bool {
-    if camo || distance > ML_OBJECT_DISTANCE { return false }
-    level_shaded
+@derive(Copy)
+pub struct ModernLightingObjectShadedFlags {
+    camo: bool,
+    level_shaded: bool,
+}
+
+pub fn modern_lighting_object_shaded(distance: f32, flags: ModernLightingObjectShadedFlags) -> bool {
+    if flags.camo || distance > ML_OBJECT_DISTANCE { return false }
+    flags.level_shaded
 }
 
 pub fn modern_lighting_scratch_needed(existing: i32,
@@ -124,11 +134,26 @@ pub fn modern_lighting_scratch_needed(existing: i32,
 test "modern lighting scales and sky" {
     assert modern_lighting_scale_or_one(0.0) == 1.0
     assert modern_lighting_scale_or_one(2.5) == 2.5
-    assert !modern_lighting_surface_is_sky(false, 0, 0, true)
-    assert modern_lighting_surface_is_sky(true, -1, 10, true)
-    assert modern_lighting_surface_is_sky(true, 5, 10, false)
-    assert !modern_lighting_surface_is_sky(true, 5, 10, true)
-    assert !modern_lighting_surface_is_sky(true, 12, 10, true)
+    assert !modern_lighting_surface_is_sky(ModernLightingSurfaceIsSkyFlags {
+        material_present: false,
+        material_has_shader: true,
+    }, 0, 0)
+    assert modern_lighting_surface_is_sky(ModernLightingSurfaceIsSkyFlags {
+        material_present: true,
+        material_has_shader: true,
+    }, -1, 10)
+    assert modern_lighting_surface_is_sky(ModernLightingSurfaceIsSkyFlags {
+        material_present: true,
+        material_has_shader: false,
+    }, 5, 10)
+    assert !modern_lighting_surface_is_sky(ModernLightingSurfaceIsSkyFlags {
+        material_present: true,
+        material_has_shader: true,
+    }, 5, 10)
+    assert !modern_lighting_surface_is_sky(ModernLightingSurfaceIsSkyFlags {
+        material_present: true,
+        material_has_shader: true,
+    }, 12, 10)
 }
 
 test "modern lighting triangles and shader modes" {
@@ -154,7 +179,13 @@ test "modern lighting triangles and shader modes" {
         ML_SHADER_TYPE_TRANSPARENT_GENERIC,
         ML_SHADER_TRANSPARENT_ALPHA_TESTED, true, .None, [3.0, 4.0], 5)
     assert transparent.alpha == 5 && transparent.scale == [3.0, 4.0]
-    assert modern_lighting_object_shaded(100.0, false, true)
-    assert !modern_lighting_object_shaded(130.0, false, true)
+    assert modern_lighting_object_shaded(100.0, ModernLightingObjectShadedFlags {
+        camo: false,
+        level_shaded: true,
+    })
+    assert !modern_lighting_object_shaded(130.0, ModernLightingObjectShadedFlags {
+        camo: false,
+        level_shaded: true,
+    })
     assert modern_lighting_scratch_needed(10, 20) == 20
 }

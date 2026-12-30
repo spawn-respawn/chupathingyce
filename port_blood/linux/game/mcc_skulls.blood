@@ -205,10 +205,16 @@ pub fn mcc_skulls_difficulty_scale(state: MccSkullState, tags_loaded: bool,
     mut_scale
 }
 
-pub fn mcc_skulls_perception_scale(state: MccSkullState, tags_loaded: bool,
-                                   team_index: i16, is_enemy: bool) -> f32 {
-    if mcc_skull_active(state, MCC_SKULL_THATS_JUST_WRONG, tags_loaded) &&
-        mcc_skulls_enemy_team(team_index, is_enemy) { 2.0 } else { 1.0 }
+@derive(Copy)
+pub struct MccSkullsPerceptionScaleFlags {
+    tags_loaded: bool,
+    is_enemy: bool,
+}
+
+pub fn mcc_skulls_perception_scale(state: MccSkullState, flags: MccSkullsPerceptionScaleFlags,
+                                   team_index: i16) -> f32 {
+    if mcc_skull_active(state, MCC_SKULL_THATS_JUST_WRONG, flags.tags_loaded) &&
+        mcc_skulls_enemy_team(team_index, flags.is_enemy) { 2.0 } else { 1.0 }
 }
 
 pub fn mcc_skulls_blast_scale(state: MccSkullState, tags_loaded: bool) -> f32 {
@@ -222,19 +228,31 @@ pub fn mcc_skulls_impulse_scale(state: MccSkullState, tags_loaded: bool)
     } else { 1.0 }
 }
 
-pub fn mcc_skulls_actor_grenades(state: MccSkullState, tags_loaded: bool,
-                                 team_index: i16, is_enemy: bool,
+@derive(Copy)
+pub struct MccSkullsActorGrenadesFlags {
+    tags_loaded: bool,
+    is_enemy: bool,
+}
+
+pub fn mcc_skulls_actor_grenades(state: MccSkullState, flags: MccSkullsActorGrenadesFlags,
+                                 team_index: i16,
                                  count: i16) -> i16 {
-    if !mcc_skull_active(state, MCC_SKULL_CATCH, tags_loaded) ||
-        !mcc_skulls_enemy_team(team_index, is_enemy) { return count }
+    if !mcc_skull_active(state, MCC_SKULL_CATCH, flags.tags_loaded) ||
+        !mcc_skulls_enemy_team(team_index, flags.is_enemy) { return count }
     let doubled = count * 2
     if doubled < 2 { 2 } else { doubled }
 }
 
-pub fn mcc_skulls_actor_cloaked(state: MccSkullState, tags_loaded: bool,
-                                team_index: i16, is_enemy: bool) -> bool {
-    mcc_skull_active(state, MCC_SKULL_ASSASSINS, tags_loaded) &&
-        mcc_skulls_enemy_team(team_index, is_enemy)
+@derive(Copy)
+pub struct MccSkullsActorCloakedFlags {
+    tags_loaded: bool,
+    is_enemy: bool,
+}
+
+pub fn mcc_skulls_actor_cloaked(state: MccSkullState, flags: MccSkullsActorCloakedFlags,
+                                team_index: i16) -> bool {
+    mcc_skull_active(state, MCC_SKULL_ASSASSINS, flags.tags_loaded) &&
+        mcc_skulls_enemy_team(team_index, flags.is_enemy)
 }
 
 @derive(Copy)
@@ -249,14 +267,20 @@ pub struct MccSkullWeapon {
     age: f32,
 }
 
-pub fn mcc_skulls_unit_dropping_weapons(unit_present: bool,
-    is_player: bool, active: bool, weapons: [MccSkullWeapon])
+@derive(Copy)
+pub struct MccSkullsUnitDroppingWeaponsFlags {
+    unit_present: bool,
+    is_player: bool,
+    active: bool,
+}
+
+pub fn mcc_skulls_unit_dropping_weapons(flags: MccSkullsUnitDroppingWeaponsFlags, weapons: [MccSkullWeapon])
     -> Vec<MccSkullWeapon> {
     let out = Vec.new<MccSkullWeapon>()
     let mut_w: u64 = 0
     while mut_w < weapons.len() {
         let mut_weapon = weapons[mut_w]
-        if unit_present && !is_player && active {
+        if flags.unit_present && !flags.is_player && flags.active {
             let mut_m: u64 = 0
             while mut_m < 2 {
                 mut_weapon.magazines[mut_m].rounds_total /= 2
@@ -273,13 +297,19 @@ pub fn mcc_skulls_unit_dropping_weapons(unit_present: bool,
     out
 }
 
+@derive(Copy)
+pub struct MccSkullsShieldsRechargeFlags {
+    tags_loaded: bool,
+    object_present: bool,
+    is_player: bool,
+}
+
 pub fn mcc_skulls_shields_recharge(state: MccSkullState,
-                                   tags_loaded: bool, object_present: bool,
-                                   is_player: bool) -> bool {
-    if !mcc_skull_active(state, MCC_SKULL_BLACK_EYE, tags_loaded) {
+                                   flags: MccSkullsShieldsRechargeFlags) -> bool {
+    if !mcc_skull_active(state, MCC_SKULL_BLACK_EYE, flags.tags_loaded) {
         return true
     }
-    !object_present || !is_player
+    !flags.object_present || !flags.is_player
 }
 
 @derive(Copy)
@@ -326,22 +356,32 @@ pub fn mcc_skulls_melee_hit(state: MccSkullState, tags_loaded: bool,
     mut_result
 }
 
-pub fn mcc_skulls_rounds_per_shot(state: MccSkullState, tags_loaded: bool,
-                                  weapon_present: bool,
-                                  belongs_to_player: bool,
+@derive(Copy)
+pub struct MccSkullsRoundsPerShotFlags {
+    tags_loaded: bool,
+    weapon_present: bool,
+    belongs_to_player: bool,
+}
+
+pub fn mcc_skulls_rounds_per_shot(state: MccSkullState, flags: MccSkullsRoundsPerShotFlags,
                                   rounds: i16) -> i16 {
-    if !mcc_skull_active(state, MCC_SKULL_RECESSION, tags_loaded) {
+    if !mcc_skull_active(state, MCC_SKULL_RECESSION, flags.tags_loaded) {
         return rounds
     }
-    if !weapon_present || !belongs_to_player { return rounds }
+    if !flags.weapon_present || !flags.belongs_to_player { return rounds }
     rounds * 2
 }
 
-pub fn mcc_skulls_restart_on_death(state: MccSkullState, tags_loaded: bool,
-                                   connection_local: bool,
-                                   players_all_dead: bool) -> bool {
-    mcc_skull_active(state, MCC_SKULL_IRON, tags_loaded) &&
-        connection_local && players_all_dead
+@derive(Copy)
+pub struct MccSkullsRestartOnDeathFlags {
+    tags_loaded: bool,
+    connection_local: bool,
+    players_all_dead: bool,
+}
+
+pub fn mcc_skulls_restart_on_death(state: MccSkullState, flags: MccSkullsRestartOnDeathFlags) -> bool {
+    mcc_skull_active(state, MCC_SKULL_IRON, flags.tags_loaded) &&
+        flags.connection_local && flags.players_all_dead
 }
 
 test "MCC skulls config snapshot effects and hooks" {
@@ -381,18 +421,53 @@ test "MCC skulls config snapshot effects and hooks" {
         MCC_DIFFICULTY_GRENADE_CHANCE_SCALE) == 3.0
     assert mcc_skulls_difficulty_scale(skills, true,
         MCC_DIFFICULTY_GRENADE_TIMER_SCALE) == 0.5
-    assert mcc_skulls_perception_scale(skills, true, 1, true) == 2.0
-    assert mcc_skulls_perception_scale(skills, true, 1, false) == 1.0
+    assert mcc_skulls_perception_scale(skills, MccSkullsPerceptionScaleFlags {
+        tags_loaded: true,
+        is_enemy: true,
+    }, 1) == 2.0
+    assert mcc_skulls_perception_scale(skills, MccSkullsPerceptionScaleFlags {
+        tags_loaded: true,
+        is_enemy: false,
+    }, 1) == 1.0
     assert mcc_skulls_blast_scale(skills, true) == 2.0
     assert mcc_skulls_impulse_scale(skills, true) == 2.0
-    assert mcc_skulls_actor_grenades(skills, true, 1, true, 1) == 2
-    assert mcc_skulls_actor_cloaked(skills, true, 1, true)
-    assert mcc_skulls_actor_cloaked(skills, true, 1, false) == false
-    assert mcc_skulls_shields_recharge(skills, true, true, true) == false
-    assert mcc_skulls_shields_recharge(skills, true, true, false) == true
-    assert mcc_skulls_rounds_per_shot(skills, true, true, true, 3) == 6
-    assert mcc_skulls_rounds_per_shot(skills, true, true, false, 3) == 3
-    assert mcc_skulls_restart_on_death(skills, true, true, true)
+    assert mcc_skulls_actor_grenades(skills, MccSkullsActorGrenadesFlags {
+        tags_loaded: true,
+        is_enemy: true,
+    }, 1, 1) == 2
+    assert mcc_skulls_actor_cloaked(skills, MccSkullsActorCloakedFlags {
+        tags_loaded: true,
+        is_enemy: true,
+    }, 1)
+    assert mcc_skulls_actor_cloaked(skills, MccSkullsActorCloakedFlags {
+        tags_loaded: true,
+        is_enemy: false,
+    }, 1) == false
+    assert mcc_skulls_shields_recharge(skills, MccSkullsShieldsRechargeFlags {
+        tags_loaded: true,
+        object_present: true,
+        is_player: true,
+    }) == false
+    assert mcc_skulls_shields_recharge(skills, MccSkullsShieldsRechargeFlags {
+        tags_loaded: true,
+        object_present: true,
+        is_player: false,
+    }) == true
+    assert mcc_skulls_rounds_per_shot(skills, MccSkullsRoundsPerShotFlags {
+        tags_loaded: true,
+        weapon_present: true,
+        belongs_to_player: true,
+    }, 3) == 6
+    assert mcc_skulls_rounds_per_shot(skills, MccSkullsRoundsPerShotFlags {
+        tags_loaded: true,
+        weapon_present: true,
+        belongs_to_player: false,
+    }, 3) == 3
+    assert mcc_skulls_restart_on_death(skills, MccSkullsRestartOnDeathFlags {
+        tags_loaded: true,
+        connection_local: true,
+        players_all_dead: true,
+    })
 
     let weapons: [MccSkullWeapon; 1] = [
         MccSkullWeapon { magazines: [
@@ -400,12 +475,20 @@ test "MCC skulls config snapshot effects and hooks" {
             MccSkullMagazine { rounds_total: 5, rounds_loaded: 4 }],
             age: 0.4 },
     ]
-    let dropped = mcc_skulls_unit_dropping_weapons(true, false, true,
+    let dropped = mcc_skulls_unit_dropping_weapons(MccSkullsUnitDroppingWeaponsFlags {
+        unit_present: true,
+        is_player: false,
+        active: true,
+    },
         weapons)
     assert dropped.len() == 1 && dropped[0].magazines[0].rounds_total == 5 &&
         dropped[0].magazines[1].rounds_loaded == 2
     assert std.f32.abs(dropped[0].age - 0.7) < 0.0001
-    let same = mcc_skulls_unit_dropping_weapons(true, true, true, weapons)
+    let same = mcc_skulls_unit_dropping_weapons(MccSkullsUnitDroppingWeaponsFlags {
+        unit_present: true,
+        is_player: true,
+        active: true,
+    }, weapons)
     assert same[0].magazines[0].rounds_total == 10
 
     let melee = mcc_skulls_melee_hit(skills, true, MccSkullsMeleeInput {

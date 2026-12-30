@@ -99,21 +99,25 @@ pub fn bitmap_set_texture(mut bitmap: RasterizerHardwareBitmap, texture: u32) {
     bitmap.hardware_format = texture
 }
 
+@derive(Copy)
+pub struct RasterizerBitmapNewFlags {
+    device_present: bool,
+    create_succeeds: bool,
+}
+
 pub fn rasterizer_bitmap_new(
     mut bitmap: RasterizerHardwareBitmap,
-    device_present: bool,
-    create_succeeds: bool
-) -> (bool, RasterizerHardwareBitmap) {
+    flags: RasterizerBitmapNewFlags) -> (bool, RasterizerHardwareBitmap) {
     let count = xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap)
     bitmap.mipmap_count = count
-    if device_present {
+    if flags.device_present {
         if bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_2D &&
             bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D &&
             bitmap.type != xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP {
             bitmap.hardware_format = 0
             return (false, bitmap)
         }
-        if create_succeeds {
+        if flags.create_succeeds {
             bitmap.hardware_format = if bitmap.type == xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_3D { 2 } else if bitmap.type == xbox_rasterizer_xbox_hardware_bitmaps_RASTERIZER_BITMAP_TYPE_CUBE_MAP { 3 } else { 1 }
             return (true, bitmap)
         }
@@ -181,7 +185,10 @@ test "hardware bitmap mipmap counts and lifecycle plans match source rules" {
         base_address_present: true, hardware_format: 0,
     }
     assert xbox_rasterizer_xbox_hardware_bitmaps_rasterizer_xbox_bitmap_get_max_mipmap_count(compressed) == 4
-    let (ok, created) = rasterizer_bitmap_new(mut bitmap, true, true)
+    let (ok, created) = rasterizer_bitmap_new(mut bitmap, RasterizerBitmapNewFlags {
+        device_present: true,
+        create_succeeds: true,
+    })
     assert ok && created.hardware_format != 0
     let upload = rasterizer_bitmap_changed(created, true)
     assert upload.texture_changed && upload.lock_surface_required

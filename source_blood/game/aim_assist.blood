@@ -72,18 +72,23 @@ pub fn aim_assist_compute_composite_attenuation(
         aim_assist_compute_attenuation(angle, maximum_angle)
 }
 
+@derive(Copy)
+pub struct AimAssistParametersForZoomFlags {
+    zoomed: bool,
+    aim_assists_only_when_zoomed: bool,
+    autoaim_disabled: bool,
+}
+
 // Scales the weapon definition's unscaled aim parameters by the current zoom
 // magnification. The caller supplies whether the weapon aims only when zoomed
 // and whether the local player has the eye-patch restriction active.
 pub fn aim_assist_parameters_for_zoom(
-    base: AimAssistParameters, magnification: f32, zoomed: bool,
-    aim_assists_only_when_zoomed: bool,
-    autoaim_disabled: bool) -> AimAssistParameterResult {
+    base: AimAssistParameters, magnification: f32, flags: AimAssistParametersForZoomFlags) -> AimAssistParameterResult {
     let invalid = AimAssistParameterResult {
         ok: false, parameters: aim_assist_parameters_empty(),
     }
-    if autoaim_disabled { return invalid }
-    if !zoomed && aim_assists_only_when_zoomed { return invalid }
+    if flags.autoaim_disabled { return invalid }
+    if !flags.zoomed && flags.aim_assists_only_when_zoomed { return invalid }
     if !std.f32.is_finite(magnification) || magnification <= 0.0 {
         return invalid
     }
@@ -141,11 +146,16 @@ pub fn aim_assist_compute_autoaim_target(base: CameraPoint3,
     }
 }
 
+@derive(Copy)
+pub struct AimAssistComputeTargetFlags {
+    has_parameters: bool,
+    inconsequential: bool,
+}
+
 pub fn aim_assist_compute_target(
-    parameters: AimAssistParameters, has_parameters: bool, object_index: i32,
+    parameters: AimAssistParameters, flags: AimAssistComputeTargetFlags, object_index: i32,
     base: CameraPoint3, height: CameraVector3, width: f32,
-    position: CameraPoint3, direction: CameraVector3,
-    inconsequential: bool, magnetism_inconsequential_scale: f32)
+    position: CameraPoint3, direction: CameraVector3, magnetism_inconsequential_scale: f32)
     -> AimAssistTargetResult {
     let target_position =
         aim_assist_compute_autoaim_target(base, height, width, position, direction)
@@ -160,14 +170,14 @@ pub fn aim_assist_compute_target(
     target.direction = normalized
     target.distance = distance
     target.angle = angle
-    if has_parameters {
+    if flags.has_parameters {
         target.autoaim_level = aim_assist_compute_composite_attenuation(
             distance, parameters.autoaim_distance, angle,
             parameters.autoaim_angle)
         target.magnetism_level = aim_assist_compute_composite_attenuation(
             distance, parameters.magnetism_distance, angle,
             parameters.magnetism_angle)
-        if target.magnetism_level > 0.0 && inconsequential {
+        if target.magnetism_level > 0.0 && flags.inconsequential {
             target.magnetism_level *= magnetism_inconsequential_scale
         }
     }
@@ -298,27 +308,37 @@ pub fn aim_assist_search_cone(parameters: AimAssistParameters)
     }
 }
 
+@derive(Copy)
+pub struct AimAssistLineOfSightClearFlags {
+    collision_hit: bool,
+    collision_is_object: bool,
+    same_ultimate_parent: bool,
+}
+
 // aim_assist_clear_line_of_sight: a collision result clears the line when it
 // hits nothing or hits an object sharing the target's ultimate parent.
-pub fn aim_assist_line_of_sight_clear(collision_hit: bool,
-                                      collision_is_object: bool,
-                                      same_ultimate_parent: bool) -> bool {
-    !collision_hit || (collision_is_object && same_ultimate_parent)
+pub fn aim_assist_line_of_sight_clear(flags: AimAssistLineOfSightClearFlags) -> bool {
+    !flags.collision_hit || (flags.collision_is_object && flags.same_ultimate_parent)
+}
+
+@derive(Copy)
+pub struct AimAssistTargetCandidateFlags {
+    unit_mask_type: bool,
+    invisible: bool,
+    cone_intersects: bool,
+    is_biped: bool,
+    dead: bool,
+    is_ignored_object: bool,
+    same_team_friendly: bool,
+    ignored_by_autoaiming: bool,
 }
 
 // find_aim_assist_targets_recursive candidate filter before scoring.
-pub fn aim_assist_target_candidate(unit_mask_type: bool,
-                                   invisible: bool,
-                                   active_camouflage: f32,
-                                   cone_intersects: bool,
-                                   is_biped: bool,
-                                   dead: bool,
-                                   is_ignored_object: bool,
-                                   same_team_friendly: bool,
-                                   ignored_by_autoaiming: bool) -> bool {
-    unit_mask_type && !invisible && active_camouflage < 1.0 &&
-        cone_intersects && is_biped && !dead && !is_ignored_object &&
-        !same_team_friendly && !ignored_by_autoaiming
+pub fn aim_assist_target_candidate(flags: AimAssistTargetCandidateFlags,
+                                   active_camouflage: f32) -> bool {
+    flags.unit_mask_type && !flags.invisible && active_camouflage < 1.0 &&
+        flags.cone_intersects && flags.is_biped && !flags.dead && !flags.is_ignored_object &&
+        !flags.same_team_friendly && !flags.ignored_by_autoaiming
 }
 
 // aim_assist target selection: scan the sorted candidate list for the first
@@ -386,11 +406,16 @@ pub fn aim_assist_projectile_direction(position: CameraPoint3,
         direction, deviation_angle)
 }
 
+@derive(Copy)
+pub struct AimAssistLocalPlayerAppliesFlags {
+    first_person: bool,
+    third_person: bool,
+}
+
 // local_player_aim_assist's perspective gate: aim assist runs only in first
 // and third person views.
-pub fn aim_assist_local_player_applies(first_person: bool,
-                                      third_person: bool) -> bool {
-    first_person || third_person
+pub fn aim_assist_local_player_applies(flags: AimAssistLocalPlayerAppliesFlags) -> bool {
+    flags.first_person || flags.third_person
 }
 
 test "aim assist attenuation ramps from full to zero" {
@@ -410,16 +435,36 @@ test "aim assist zoom scales parameters and gates zoom-only weapons" {
         magnetism_angle: 0.4, magnetism_distance: 12.0,
         deviation_angle: 0.1,
     }
-    let zoomed = aim_assist_parameters_for_zoom(base, 2.0, true, true, false)
+    let zoomed = aim_assist_parameters_for_zoom(base, 2.0, AimAssistParametersForZoomFlags {
+        zoomed: true,
+        aim_assists_only_when_zoomed: true,
+        autoaim_disabled: false,
+    })
     assert zoomed.ok
     assert std.f32.abs(zoomed.parameters.autoaim_angle - 0.1) < 0.00001
     assert std.f32.abs(zoomed.parameters.autoaim_distance - 16.0) < 0.00001
     // Deviation is max(deviation, autoaim) scaled, not the raw deviation.
     assert std.f32.abs(zoomed.parameters.deviation_angle - 0.1) < 0.00001
-    assert !aim_assist_parameters_for_zoom(base, 2.0, false, true, false).ok
-    assert aim_assist_parameters_for_zoom(base, 2.0, false, false, false).ok
-    assert !aim_assist_parameters_for_zoom(base, 2.0, true, false, true).ok
-    assert !aim_assist_parameters_for_zoom(base, 0.0, true, false, false).ok
+    assert !aim_assist_parameters_for_zoom(base, 2.0, AimAssistParametersForZoomFlags {
+        zoomed: false,
+        aim_assists_only_when_zoomed: true,
+        autoaim_disabled: false,
+    }).ok
+    assert aim_assist_parameters_for_zoom(base, 2.0, AimAssistParametersForZoomFlags {
+        zoomed: false,
+        aim_assists_only_when_zoomed: false,
+        autoaim_disabled: false,
+    }).ok
+    assert !aim_assist_parameters_for_zoom(base, 2.0, AimAssistParametersForZoomFlags {
+        zoomed: true,
+        aim_assists_only_when_zoomed: false,
+        autoaim_disabled: true,
+    }).ok
+    assert !aim_assist_parameters_for_zoom(base, 0.0, AimAssistParametersForZoomFlags {
+        zoomed: true,
+        aim_assists_only_when_zoomed: false,
+        autoaim_disabled: false,
+    }).ok
 }
 
 test "aim assist pill target geometry follows the aiming line" {
@@ -448,19 +493,24 @@ test "aim assist target scoring, ordering and cone pinning" {
         magnetism_angle: 0.2, magnetism_distance: 40.0,
         deviation_angle: 0.2,
     }
-    let result = aim_assist_compute_target(parameters, true, 7,
+    let result = aim_assist_compute_target(parameters, AimAssistComputeTargetFlags {
+        has_parameters: true,
+        inconsequential: false,
+    }, 7,
         cam_point3(10.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), 0.5,
-        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
-        false, 1.0)
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), 1.0)
     assert result.active
     assert result.target.object_index == 7
     assert result.target.autoaim_level == 1.0
     assert result.target.magnetism_level == 1.0
     assert result.target.angle == 0.0
     // No parameters produce zero levels and inactive result.
-    let bare = aim_assist_compute_target(parameters, false, 7,
+    let bare = aim_assist_compute_target(parameters, AimAssistComputeTargetFlags {
+        has_parameters: false,
+        inconsequential: false,
+    }, 7,
         cam_point3(10.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), 0.5,
-        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), false, 1.0)
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0), 1.0)
     assert !bare.active && bare.target.autoaim_level == 0.0
     // Comparison sorts higher autoaim first, then closer distance.
     let high = result.target
@@ -517,24 +567,96 @@ test "aim assist cone, line of sight and candidate filters" {
     let cone = aim_assist_search_cone(parameters)
     assert cone.valid && cone.distance == 40.0 && cone.angle == 0.2
     assert std.f32.abs(cone.angle_sine - cam_sin(0.2)) < 0.0001
-    assert aim_assist_line_of_sight_clear(false, false, false)
-    assert aim_assist_line_of_sight_clear(true, true, true)
-    assert !aim_assist_line_of_sight_clear(true, true, false)
-    assert !aim_assist_line_of_sight_clear(true, false, true)
-    assert aim_assist_target_candidate(true, false, 0.5, true, true, false,
-        false, false, false)
-    assert !aim_assist_target_candidate(true, true, 0.5, true, true, false,
-        false, false, false)
-    assert !aim_assist_target_candidate(true, false, 1.0, true, true, false,
-        false, false, false)
-    assert !aim_assist_target_candidate(true, false, 0.5, true, true, true,
-        false, false, false)
-    assert !aim_assist_target_candidate(true, false, 0.5, true, true, false,
-        true, false, false)
-    assert !aim_assist_target_candidate(true, false, 0.5, true, true, false,
-        false, true, false)
-    assert !aim_assist_target_candidate(true, false, 0.5, true, true, false,
-        false, false, true)
+    assert aim_assist_line_of_sight_clear(AimAssistLineOfSightClearFlags {
+        collision_hit: false,
+        collision_is_object: false,
+        same_ultimate_parent: false,
+    })
+    assert aim_assist_line_of_sight_clear(AimAssistLineOfSightClearFlags {
+        collision_hit: true,
+        collision_is_object: true,
+        same_ultimate_parent: true,
+    })
+    assert !aim_assist_line_of_sight_clear(AimAssistLineOfSightClearFlags {
+        collision_hit: true,
+        collision_is_object: true,
+        same_ultimate_parent: false,
+    })
+    assert !aim_assist_line_of_sight_clear(AimAssistLineOfSightClearFlags {
+        collision_hit: true,
+        collision_is_object: false,
+        same_ultimate_parent: true,
+    })
+    assert aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: false,
+        same_team_friendly: false,
+        ignored_by_autoaiming: false,
+    }, 0.5)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: true,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: false,
+        same_team_friendly: false,
+        ignored_by_autoaiming: false,
+    }, 0.5)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: false,
+        same_team_friendly: false,
+        ignored_by_autoaiming: false,
+    }, 1.0)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: true,
+        is_ignored_object: false,
+        same_team_friendly: false,
+        ignored_by_autoaiming: false,
+    }, 0.5)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: true,
+        same_team_friendly: false,
+        ignored_by_autoaiming: false,
+    }, 0.5)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: false,
+        same_team_friendly: true,
+        ignored_by_autoaiming: false,
+    }, 0.5)
+    assert !aim_assist_target_candidate(AimAssistTargetCandidateFlags {
+        unit_mask_type: true,
+        invisible: false,
+        cone_intersects: true,
+        is_biped: true,
+        dead: false,
+        is_ignored_object: false,
+        same_team_friendly: false,
+        ignored_by_autoaiming: true,
+    }, 0.5)
 }
 
 test "aim assist target selection, autoaim and projectile direction" {
@@ -574,7 +696,16 @@ test "aim assist target selection, autoaim and projectile direction" {
         direction, 1.0)
     let aimed_norm = std.f32.sqrt(aimed.i * aimed.i + aimed.j * aimed.j)
     assert aimed_norm > 0.0
-    assert aim_assist_local_player_applies(true, false)
-    assert aim_assist_local_player_applies(false, true)
-    assert !aim_assist_local_player_applies(false, false)
+    assert aim_assist_local_player_applies(AimAssistLocalPlayerAppliesFlags {
+        first_person: true,
+        third_person: false,
+    })
+    assert aim_assist_local_player_applies(AimAssistLocalPlayerAppliesFlags {
+        first_person: false,
+        third_person: true,
+    })
+    assert !aim_assist_local_player_applies(AimAssistLocalPlayerAppliesFlags {
+        first_person: false,
+        third_person: false,
+    })
 }

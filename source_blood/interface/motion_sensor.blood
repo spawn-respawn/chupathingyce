@@ -453,8 +453,14 @@ pub fn motion_sensor_blip_color(blip_type: i16) -> [f32; 3] {
     } else { BLIP_COLORS[blip_type.to_u64()] }
 }
 
-pub fn motion_sensor_should_track(unit_exists: bool, dead: bool) -> bool {
-    unit_exists && !dead
+@derive(Copy)
+pub struct MotionSensorShouldTrackFlags {
+    unit_exists: bool,
+    dead: bool,
+}
+
+pub fn motion_sensor_should_track(flags: MotionSensorShouldTrackFlags) -> bool {
+    flags.unit_exists && !flags.dead
 }
 
 pub fn motion_sensor_grenade_throwing(grenade_throw_state: i16) -> bool {
@@ -466,22 +472,27 @@ pub fn motion_sensor_velocity_squared(x: f32, y: f32, z: f32) -> f32 {
     x * x + y * y + z * z
 }
 
+@derive(Copy)
+pub struct MotionSensorShouldDrawFlags {
+    unit_exists: bool,
+    draw_in_sensor: bool,
+    primary_trigger: bool,
+    grenade_throwing: bool,
+    camouflaged: bool,
+    game_running: bool,
+    debug_draw_all: bool,
+}
+
 // should_draw_object: firing, throwing or moving units are drawn; a
 // camouflaged unit is hidden unless the game is running or debug drawing
 // is on.
-pub fn motion_sensor_should_draw(unit_exists: bool,
-                                 draw_in_sensor: bool,
-                                 primary_trigger: bool,
-                                 grenade_throwing: bool,
-                                 camouflaged: bool,
-                                 game_running: bool,
+pub fn motion_sensor_should_draw(flags: MotionSensorShouldDrawFlags,
                                  velocity_squared: f32,
-                                 sensitivity: f32,
-                                 debug_draw_all: bool) -> bool {
-    if !unit_exists || !draw_in_sensor { return false }
-    if primary_trigger || grenade_throwing { return true }
-    let visible = game_running || !camouflaged
-    let moving = velocity_squared >= sensitivity || debug_draw_all
+                                 sensitivity: f32) -> bool {
+    if !flags.unit_exists || !flags.draw_in_sensor { return false }
+    if flags.primary_trigger || flags.grenade_throwing { return true }
+    let visible = flags.game_running || !flags.camouflaged
+    let moving = velocity_squared >= sensitivity || flags.debug_draw_all
     visible && moving
 }
 
@@ -491,15 +502,24 @@ fn motion_sensor_object_drawable(object: MotionSensorObjectInput,
     let velocity_squared = motion_sensor_velocity_squared(
         object.velocity_x, object.velocity_y, object.velocity_z)
     motion_sensor_should_draw(
-        object.unit_exists, draw_in_sensor, object.primary_trigger,
-        motion_sensor_grenade_throwing(object.grenade_throw_state),
-        object.camouflaged, host.game_running, velocity_squared,
-        host.velocity_sensitivity, host.debug_draw_all_units)
+        MotionSensorShouldDrawFlags {
+            unit_exists: object.unit_exists,
+            draw_in_sensor: draw_in_sensor,
+            primary_trigger: object.primary_trigger,
+            grenade_throwing: motion_sensor_grenade_throwing(object.grenade_throw_state),
+            camouflaged: object.camouflaged,
+            game_running: host.game_running,
+            debug_draw_all: host.debug_draw_all_units,
+        }, velocity_squared,
+        host.velocity_sensitivity)
 }
 
 pub fn motion_sensor_object_should_track(object: MotionSensorObjectInput)
     -> bool {
-    motion_sensor_should_track(object.unit_exists, object.dead)
+    motion_sensor_should_track(MotionSensorShouldTrackFlags {
+        unit_exists: object.unit_exists,
+        dead: object.dead,
+    })
 }
 
 pub fn motion_sensor_object_should_draw_scan(object: MotionSensorObjectInput,
@@ -1140,19 +1160,59 @@ test "motion sensor sweep history and render mapping" {
     assert motion_sensor_history_radius(9) > 5.0
     assert motion_sensor_relative_scale(2.0, 20.0) == 0.1
     assert motion_sensor_relative_scale(2.0, 0.0) == 0.0
-    assert motion_sensor_should_track(true, false)
-    assert !motion_sensor_should_track(true, true)
-    assert !motion_sensor_should_track(false, false)
-    assert motion_sensor_should_draw(true, true, true, false, false, false,
-        0.0, 1.0, false)
-    assert !motion_sensor_should_draw(true, true, false, false, true, false,
-        2.0, 1.0, false)
-    assert motion_sensor_should_draw(true, true, false, false, false, false,
-        0.5, 1.0, true)
-    assert !motion_sensor_should_draw(true, true, false, false, true, false,
-        4.0, 1.0, true)
-    assert motion_sensor_should_draw(true, true, false, false, true, true,
-        4.0, 1.0, false)
+    assert motion_sensor_should_track(MotionSensorShouldTrackFlags { unit_exists: true, dead: false })
+    assert !motion_sensor_should_track(MotionSensorShouldTrackFlags { unit_exists: true, dead: true })
+    assert !motion_sensor_should_track(MotionSensorShouldTrackFlags { unit_exists: false, dead: false })
+    assert motion_sensor_should_draw(MotionSensorShouldDrawFlags {
+        unit_exists: true,
+        draw_in_sensor: true,
+        primary_trigger: true,
+        grenade_throwing: false,
+        camouflaged: false,
+        game_running: false,
+        debug_draw_all: false,
+    },
+        0.0, 1.0)
+    assert !motion_sensor_should_draw(MotionSensorShouldDrawFlags {
+        unit_exists: true,
+        draw_in_sensor: true,
+        primary_trigger: false,
+        grenade_throwing: false,
+        camouflaged: true,
+        game_running: false,
+        debug_draw_all: false,
+    },
+        2.0, 1.0)
+    assert motion_sensor_should_draw(MotionSensorShouldDrawFlags {
+        unit_exists: true,
+        draw_in_sensor: true,
+        primary_trigger: false,
+        grenade_throwing: false,
+        camouflaged: false,
+        game_running: false,
+        debug_draw_all: true,
+    },
+        0.5, 1.0)
+    assert !motion_sensor_should_draw(MotionSensorShouldDrawFlags {
+        unit_exists: true,
+        draw_in_sensor: true,
+        primary_trigger: false,
+        grenade_throwing: false,
+        camouflaged: true,
+        game_running: false,
+        debug_draw_all: true,
+    },
+        4.0, 1.0)
+    assert motion_sensor_should_draw(MotionSensorShouldDrawFlags {
+        unit_exists: true,
+        draw_in_sensor: true,
+        primary_trigger: false,
+        grenade_throwing: false,
+        camouflaged: true,
+        game_running: true,
+        debug_draw_all: false,
+    },
+        4.0, 1.0)
     assert motion_sensor_in_range(4.0, 4.0)
     assert !motion_sensor_in_range(4.1, 4.0)
     let straight = motion_sensor_render_point(5.0, 0.0, 0.0, 10.0, 1.0,

@@ -95,30 +95,41 @@ pub struct AiActionChargeSetup {
     move_range: f32,
 }
 
+@derive(Copy)
+pub struct AiActionChargeUpdateLeapFlags {
+    launched_leap: bool,
+    launched_melee_attack: bool,
+    in_midair: bool,
+}
+
 // action_charge_update: increment the leap failure timer while a launched leap
 // has not started its melee attack and is no longer airborne.
-pub fn ai_action_charge_update_leap(goal: i32, launched_leap: bool,
-                                    launched_melee_attack: bool,
-                                    in_midair: bool, leap_failure_timer: i32)
+pub fn ai_action_charge_update_leap(goal: i32, flags: AiActionChargeUpdateLeapFlags, leap_failure_timer: i32)
     -> i32 {
-    if goal == AI_CHARGE_GOAL_MELEE_LEAPING && launched_leap &&
-        !launched_melee_attack && !in_midair {
+    if goal == AI_CHARGE_GOAL_MELEE_LEAPING && flags.launched_leap &&
+        !flags.launched_melee_attack && !flags.in_midair {
         leap_failure_timer + 1
     } else {
         leap_failure_timer
     }
 }
 
+@derive(Copy)
+pub struct AiActionChargeControlLookFlags {
+    alignment_incorrect: bool,
+    moving: bool,
+    has_path: bool,
+}
+
 // action_charge_control look priority and direction.
-pub fn ai_action_charge_control_look(goal: i32, alignment_incorrect: bool,
-                                     moving: bool, has_path: bool,
+pub fn ai_action_charge_control_look(goal: i32, flags: AiActionChargeControlLookFlags,
                                      combat_status: i32)
     -> (i32, i32, i32) {
     // returns (look_priority, direction_type, idle_look_type)
     let mut_priority: i32 = AI_ACTION_CHARGE_LOOK_PRIORITY_AIMING
     if (goal == AI_CHARGE_GOAL_MELEE ||
         goal == AI_CHARGE_GOAL_MELEE_LEAPING) &&
-        alignment_incorrect && !moving && !has_path {
+        flags.alignment_incorrect && !flags.moving && !flags.has_path {
         mut_priority = AI_ACTION_CHARGE_LOOK_PRIORITY_EXACT_FACING
     } else if combat_status >= AI_ACTION_CHARGE_COMBAT_STATUS_CLEAR_LOS &&
         goal != AI_CHARGE_GOAL_STALKING {
@@ -127,22 +138,29 @@ pub fn ai_action_charge_control_look(goal: i32, alignment_incorrect: bool,
     (mut_priority, 2, AI_ACTION_CHARGE_IDLE_LOOK_TYPE)
 }
 
+@derive(Copy)
+pub struct AiActionChargeControlCrouchFlags {
+    stalking_catch_target: bool,
+    panicked: bool,
+    defensive_crouch: bool,
+    defensive_crouch_while_charging: bool,
+    advancing: bool,
+}
+
 // action_charge_control crouch and shooting flags.
-pub fn ai_action_charge_control_crouch(goal: i32, stalking_catch_target: bool,
-                                       panicked: bool, defensive_crouch: bool,
-                                       defensive_crouch_while_charging: bool,
-                                       advancing: bool)
+pub fn ai_action_charge_control_crouch(goal: i32, flags: AiActionChargeControlCrouchFlags)
     -> (bool, bool, bool, bool) {
+    let panicked = flags.panicked
     // returns (stationary_crouch, moving_crouch, panicked, shoot_at_target)
     let mut_crouch = false
     if goal == AI_CHARGE_GOAL_STALKING {
-        mut_crouch = !stalking_catch_target
-    } else if !panicked && defensive_crouch_while_charging {
-        mut_crouch = defensive_crouch
+        mut_crouch = !flags.stalking_catch_target
+    } else if !panicked && flags.defensive_crouch_while_charging {
+        mut_crouch = flags.defensive_crouch
     }
     let mut_panicked = panicked
     if goal == AI_CHARGE_GOAL_MELEE || goal == AI_CHARGE_GOAL_MELEE_LEAPING {
-        mut_panicked = advancing && !mut_crouch
+        mut_panicked = flags.advancing && !mut_crouch
     }
     (mut_crouch, mut_crouch, mut_panicked,
         goal != AI_CHARGE_GOAL_STALKING)
@@ -163,22 +181,28 @@ pub fn ai_action_charge_melee_window(suicidal: bool, start_tick_in: i32,
     (mut_start_tick, end_range - mut_start_range)
 }
 
+@derive(Copy)
+pub struct AiActionChargeSetupFlags {
+    swarm: bool,
+    melee_attack_inhibited: bool,
+    target_prop_present: bool,
+    leap_range_available: bool,
+    prop_flying: bool,
+    stalking_behavior: bool,
+    berserk: bool,
+    has_ranged_weapon: bool,
+    melee_animation_available: bool,
+    move_succeeded: bool,
+    collision_clear: bool,
+}
+
 // action_charge_setup goal resolution and setup success.
-pub fn ai_action_charge_setup(goal_in: i32, swarm: bool,
-                              vehicle_driver_type: i32,
-                              melee_attack_inhibited: bool,
-                              target_prop_present: bool,
-                              leap_range_available: bool,
-                              prop_flying: bool, prop_unreachable_ticks: i32,
+pub fn ai_action_charge_setup(goal_in: i32, flags: AiActionChargeSetupFlags,
+                              vehicle_driver_type: i32, prop_unreachable_ticks: i32,
                               prop_distance: f32, leap_lower_bound: f32,
-                              leap_roll: f32, leap_chance: f32,
-                              stalking_behavior: bool, combat_status: i32,
-                              berserk: bool, has_ranged_weapon: bool,
+                              leap_roll: f32, leap_chance: f32, combat_status: i32,
                               weapon_maximum_range: f32, target_type: i32,
-                              melee_attack_range: f32,
-                              melee_animation_available: bool,
-                              move_succeeded: bool,
-                              collision_clear: bool) -> AiActionChargeSetup {
+                              melee_attack_range: f32) -> AiActionChargeSetup {
     let mut_result = AiActionChargeSetup {
         success: true,
         goal: goal_in,
@@ -196,13 +220,13 @@ pub fn ai_action_charge_setup(goal_in: i32, swarm: bool,
     }
     if goal_in == AI_CHARGE_GOAL_MELEE {
         mut_result.success = false
-        if swarm || melee_attack_inhibited || !target_prop_present {
+        if flags.swarm || flags.melee_attack_inhibited || !flags.target_prop_present {
             return mut_result
         }
         let mut_leap = false
         let mut_leap_possible = false
-        if leap_range_available && leap_chance != 0.0 {
-            if prop_flying || prop_unreachable_ticks > 0 {
+        if flags.leap_range_available && leap_chance != 0.0 {
+            if flags.prop_flying || prop_unreachable_ticks > 0 {
                 mut_leap = true
                 mut_leap_possible = true
             } else {
@@ -215,14 +239,14 @@ pub fn ai_action_charge_setup(goal_in: i32, swarm: bool,
         if mut_leap {
             mut_result.goal = AI_CHARGE_GOAL_MELEE_LEAPING
         }
-        if !melee_animation_available { return mut_result }
+        if !flags.melee_animation_available { return mut_result }
         let mut_state = AiActionChargeState {
             goal: mut_result.goal, melee_target_range: 0.0,
             melee_suicide: false, launched_leap: false,
             leap_start_time: 0, melee_danger_range: 0.0,
         }
         let target_range = ai_action_charge_find_target_range(
-            mut_state, has_ranged_weapon, target_type,
+            mut_state, flags.has_ranged_weapon, target_type,
             weapon_maximum_range, melee_attack_range,
             leap_lower_bound)
         let minimum_move = if mut_result.goal == AI_CHARGE_GOAL_MELEE_LEAPING {
@@ -236,12 +260,12 @@ pub fn ai_action_charge_setup(goal_in: i32, swarm: bool,
         } else {
             minimum_move
         }
-        mut_result.success = move_succeeded && collision_clear
+        mut_result.success = flags.move_succeeded && flags.collision_clear
         return mut_result
     }
-    if goal_in == AI_CHARGE_GOAL_CLOSE_RANGE && stalking_behavior &&
+    if goal_in == AI_CHARGE_GOAL_CLOSE_RANGE && flags.stalking_behavior &&
         combat_status >= AI_ACTION_CHARGE_COMBAT_STATUS_CLEAR_LOS &&
-        !berserk {
+        !flags.berserk {
         mut_result.goal = AI_CHARGE_GOAL_STALKING
     }
     mut_result
@@ -276,48 +300,150 @@ test "action charge goal ranges and leap window" {
 }
 
 test "action charge update control and setup policy" {
-    assert ai_action_charge_update_leap(3, true, false, false, 0) == 1
-    assert ai_action_charge_update_leap(3, true, false, true, 0) == 0
-    assert ai_action_charge_update_leap(3, true, true, false, 0) == 0
-    assert ai_action_charge_update_leap(2, true, false, false, 0) == 0
-    let look = ai_action_charge_control_look(2, true, false, false, 0)
+    assert ai_action_charge_update_leap(3, AiActionChargeUpdateLeapFlags {
+        launched_leap: true,
+        launched_melee_attack: false,
+        in_midair: false,
+    }, 0) == 1
+    assert ai_action_charge_update_leap(3, AiActionChargeUpdateLeapFlags {
+        launched_leap: true,
+        launched_melee_attack: false,
+        in_midair: true,
+    }, 0) == 0
+    assert ai_action_charge_update_leap(3, AiActionChargeUpdateLeapFlags {
+        launched_leap: true,
+        launched_melee_attack: true,
+        in_midair: false,
+    }, 0) == 0
+    assert ai_action_charge_update_leap(2, AiActionChargeUpdateLeapFlags {
+        launched_leap: true,
+        launched_melee_attack: false,
+        in_midair: false,
+    }, 0) == 0
+    let look = ai_action_charge_control_look(2, AiActionChargeControlLookFlags {
+        alignment_incorrect: true,
+        moving: false,
+        has_path: false,
+    }, 0)
     assert look.0 == 4 && look.1 == 2 && look.2 == 4
-    let aiming = ai_action_charge_control_look(2, false, false, false, 5)
+    let aiming = ai_action_charge_control_look(2, AiActionChargeControlLookFlags {
+        alignment_incorrect: false,
+        moving: false,
+        has_path: false,
+    }, 5)
     assert aiming.0 == 7
-    let stalking = ai_action_charge_control_look(1, false, false, false, 7)
+    let stalking = ai_action_charge_control_look(1, AiActionChargeControlLookFlags {
+        alignment_incorrect: false,
+        moving: false,
+        has_path: false,
+    }, 7)
     assert stalking.0 == 5
-    let stalk = ai_action_charge_control_crouch(1, false, false, false, false, false)
+    let stalk = ai_action_charge_control_crouch(1, AiActionChargeControlCrouchFlags {
+        stalking_catch_target: false,
+        panicked: false,
+        defensive_crouch: false,
+        defensive_crouch_while_charging: false,
+        advancing: false,
+    })
     assert stalk.0 && stalk.1 && !stalk.3
-    let catch = ai_action_charge_control_crouch(1, true, false, false, false, false)
+    let catch = ai_action_charge_control_crouch(1, AiActionChargeControlCrouchFlags {
+        stalking_catch_target: true,
+        panicked: false,
+        defensive_crouch: false,
+        defensive_crouch_while_charging: false,
+        advancing: false,
+    })
     assert !catch.0 && !catch.1 && !catch.3
-    let charge = ai_action_charge_control_crouch(2, false, false, true, true, true)
+    let charge = ai_action_charge_control_crouch(2, AiActionChargeControlCrouchFlags {
+        stalking_catch_target: false,
+        panicked: false,
+        defensive_crouch: true,
+        defensive_crouch_while_charging: true,
+        advancing: true,
+    })
     assert charge.0 && charge.1 && !charge.2 && charge.3
-    let charge_uncrouched = ai_action_charge_control_crouch(2, false, false, false, true, true)
+    let charge_uncrouched = ai_action_charge_control_crouch(2, AiActionChargeControlCrouchFlags {
+        stalking_catch_target: false,
+        panicked: false,
+        defensive_crouch: false,
+        defensive_crouch_while_charging: true,
+        advancing: true,
+    })
     assert !charge_uncrouched.0 && !charge_uncrouched.1 && charge_uncrouched.2
     assert ai_action_charge_melee_window(true, 5, 1.0, 10, 2.0) == (10, 0.0)
     assert ai_action_charge_melee_window(false, 0, 0.5, 10, 2.0) == (5, 1.0)
     assert ai_action_charge_melee_window(false, 4, 0.8, 10, 2.0) == (4, 1.2)
-    let vehicle = ai_action_charge_setup(4, false, 1, false, true, false,
-        false, 0, 5.0, 1.0, 0.0, 0.0, false, 0, false, true, 20.0, 7, 1.5,
-        true, true, true)
+    let vehicle = ai_action_charge_setup(4, AiActionChargeSetupFlags {
+        swarm: false,
+        melee_attack_inhibited: false,
+        target_prop_present: true,
+        leap_range_available: false,
+        prop_flying: false,
+        stalking_behavior: false,
+        berserk: false,
+        has_ranged_weapon: true,
+        melee_animation_available: true,
+        move_succeeded: true,
+        collision_clear: true,
+    }, 1, 0, 5.0, 1.0, 0.0, 0.0, 0, 20.0, 7, 1.5)
     assert !vehicle.success
-    let swarm = ai_action_charge_setup(2, true, 0, false, true, true,
-        false, 0, 5.0, 1.0, 0.0, 1.0, false, 0, false, true, 20.0, 7, 1.5,
-        true, true, true)
+    let swarm = ai_action_charge_setup(2, AiActionChargeSetupFlags {
+        swarm: true,
+        melee_attack_inhibited: false,
+        target_prop_present: true,
+        leap_range_available: true,
+        prop_flying: false,
+        stalking_behavior: false,
+        berserk: false,
+        has_ranged_weapon: true,
+        melee_animation_available: true,
+        move_succeeded: true,
+        collision_clear: true,
+    }, 0, 0, 5.0, 1.0, 0.0, 1.0, 0, 20.0, 7, 1.5)
     assert !swarm.success
-    let leap = ai_action_charge_setup(2, false, 0, false, true, true,
-        false, 0, 5.0, 1.0, 0.9, 1.0, false, 0, false, true, 20.0, 7, 1.5,
-        true, true, true)
+    let leap = ai_action_charge_setup(2, AiActionChargeSetupFlags {
+        swarm: false,
+        melee_attack_inhibited: false,
+        target_prop_present: true,
+        leap_range_available: true,
+        prop_flying: false,
+        stalking_behavior: false,
+        berserk: false,
+        has_ranged_weapon: true,
+        melee_animation_available: true,
+        move_succeeded: true,
+        collision_clear: true,
+    }, 0, 0, 5.0, 1.0, 0.9, 1.0, 0, 20.0, 7, 1.5)
     assert leap.success
     assert leap.goal == 3
     assert leap.leap_possible_if_at_range
     assert leap.move_range == 4.0
-    let no_move = ai_action_charge_setup(2, false, 0, false, true, true,
-        false, 0, 5.0, 1.0, 0.1, 1.0, false, 0, false, true, 20.0, 7, 1.5,
-        true, false, true)
+    let no_move = ai_action_charge_setup(2, AiActionChargeSetupFlags {
+        swarm: false,
+        melee_attack_inhibited: false,
+        target_prop_present: true,
+        leap_range_available: true,
+        prop_flying: false,
+        stalking_behavior: false,
+        berserk: false,
+        has_ranged_weapon: true,
+        melee_animation_available: true,
+        move_succeeded: false,
+        collision_clear: true,
+    }, 0, 0, 5.0, 1.0, 0.1, 1.0, 0, 20.0, 7, 1.5)
     assert !no_move.success
-    let stalking = ai_action_charge_setup(0, false, 0, false, true, false,
-        false, 0, 5.0, 1.0, 0.0, 0.0, true, 5, false, true, 20.0, 7, 1.5,
-        true, true, true)
+    let stalking = ai_action_charge_setup(0, AiActionChargeSetupFlags {
+        swarm: false,
+        melee_attack_inhibited: false,
+        target_prop_present: true,
+        leap_range_available: false,
+        prop_flying: false,
+        stalking_behavior: true,
+        berserk: false,
+        has_ranged_weapon: true,
+        melee_animation_available: true,
+        move_succeeded: true,
+        collision_clear: true,
+    }, 0, 0, 5.0, 1.0, 0.0, 0.0, 5, 20.0, 7, 1.5)
     assert stalking.success && stalking.goal == 1
 }

@@ -39,23 +39,28 @@ pub fn workshop_updating(state: i16, total: i64, downloaded: i64,
         downloaded < total && !steam_error_present
 }
 
+@derive(Copy)
+pub struct WorkshopPageStateFlags {
+    steam_error_present: bool,
+    steam_error_not_owned: bool,
+    update_offered: bool,
+}
+
 // page_state: installed/update/updating first, then Steam failures (Not
 // owned is the MCC requirement), stopped, active downloads, else not
 // installed.
 pub fn workshop_page_state(state: i16, total: i64, downloaded: i64,
-                           steam_error_present: bool,
-                           steam_error_not_owned: bool,
-                           update_offered: bool) -> i16 {
+                           flags: WorkshopPageStateFlags) -> i16 {
     if state == WORKSHOP_ITEM_INSTALLED {
         if workshop_updating(state, total, downloaded,
-            steam_error_present) {
+            flags.steam_error_present) {
             return WORKSHOP_PAGE_UPDATING
         }
-        if update_offered { return WORKSHOP_PAGE_UPDATE }
+        if flags.update_offered { return WORKSHOP_PAGE_UPDATE }
         return WORKSHOP_PAGE_INSTALLED
     }
-    if steam_error_present {
-        if steam_error_not_owned { return WORKSHOP_PAGE_NEEDS_MCC }
+    if flags.steam_error_present {
+        if flags.steam_error_not_owned { return WORKSHOP_PAGE_NEEDS_MCC }
         return WORKSHOP_PAGE_FAILED
     }
     if state == WORKSHOP_ITEM_STOPPED { return WORKSHOP_PAGE_STOPPED }
@@ -114,14 +119,19 @@ pub fn workshop_sort_step(current: i16, step: i16) -> i16 {
         WORKSHOP_SORT_COUNT.to_i32()).to_i16()
 }
 
+@derive(Copy)
+pub struct WorkshopPageStepAllowedFlags {
+    searching: bool,
+    next_offered: bool,
+    previous_offered: bool,
+}
+
 // A page step (0 retry, non-zero next/previous page) is allowed only when
 // not searching and the direction is offered.
-pub fn workshop_page_step_allowed(step: i16, searching: bool,
-                                  next_offered: bool,
-                                  previous_offered: bool) -> bool {
+pub fn workshop_page_step_allowed(step: i16, flags: WorkshopPageStepAllowedFlags) -> bool {
     if step == 0 { return true }
-    if searching { return false }
-    if step > 0 { next_offered } else { previous_offered }
+    if flags.searching { return false }
+    if step > 0 { flags.next_offered } else { flags.previous_offered }
 }
 
 // Title fallback: an empty shown title becomes "Workshop item <id>".
@@ -159,22 +169,46 @@ pub fn workshop_title_fallback(shown_title: str, item_id: str,
 test "workshop states words colors and failure wording" {
     assert workshop_updating(WORKSHOP_ITEM_INSTALLED, 100, 50, false)
     assert !workshop_updating(WORKSHOP_ITEM_INSTALLED, 100, 100, false)
-    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 50, false,
-        false, false) == WORKSHOP_PAGE_UPDATING
-    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 100, false,
-        false, true) == WORKSHOP_PAGE_UPDATE
-    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 100, false,
-        false, false) == WORKSHOP_PAGE_INSTALLED
-    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, true,
-        true, false) == WORKSHOP_PAGE_NEEDS_MCC
-    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, true,
-        false, false) == WORKSHOP_PAGE_FAILED
-    assert workshop_page_state(WORKSHOP_ITEM_STOPPED, 0, 0, false, false,
-        false) == WORKSHOP_PAGE_STOPPED
-    assert workshop_page_state(WORKSHOP_ITEM_DOWNLOADING, 0, 0, false,
-        false, false) == WORKSHOP_PAGE_GETTING
-    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, false,
-        false, false) == WORKSHOP_PAGE_NOT_INSTALLED
+    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 50, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_UPDATING
+    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 100, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: true,
+    }) == WORKSHOP_PAGE_UPDATE
+    assert workshop_page_state(WORKSHOP_ITEM_INSTALLED, 100, 100, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_INSTALLED
+    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, WorkshopPageStateFlags {
+        steam_error_present: true,
+        steam_error_not_owned: true,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_NEEDS_MCC
+    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, WorkshopPageStateFlags {
+        steam_error_present: true,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_FAILED
+    assert workshop_page_state(WORKSHOP_ITEM_STOPPED, 0, 0, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_STOPPED
+    assert workshop_page_state(WORKSHOP_ITEM_DOWNLOADING, 0, 0, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_GETTING
+    assert workshop_page_state(WORKSHOP_ITEM_NOT_INSTALLED, 0, 0, WorkshopPageStateFlags {
+        steam_error_present: false,
+        steam_error_not_owned: false,
+        update_offered: false,
+    }) == WORKSHOP_PAGE_NOT_INSTALLED
     assert workshop_state_word(WORKSHOP_PAGE_INSTALLED) == "Installed"
     assert workshop_state_word(99) == "Not installed"
     assert workshop_state_color(WORKSHOP_PAGE_UPDATE) ==
@@ -189,9 +223,21 @@ test "workshop states words colors and failure wording" {
     assert workshop_show_step(4, 1) == 0
     assert workshop_show_step(0, -1) == 4
     assert workshop_sort_step(3, 1) == 0
-    assert workshop_page_step_allowed(1, true, true, true) == false
-    assert workshop_page_step_allowed(1, false, true, false)
-    assert workshop_page_step_allowed(-1, false, true, false) == false
+    assert workshop_page_step_allowed(1, WorkshopPageStepAllowedFlags {
+        searching: true,
+        next_offered: true,
+        previous_offered: true,
+    }) == false
+    assert workshop_page_step_allowed(1, WorkshopPageStepAllowedFlags {
+        searching: false,
+        next_offered: true,
+        previous_offered: false,
+    })
+    assert workshop_page_step_allowed(-1, WorkshopPageStepAllowedFlags {
+        searching: false,
+        next_offered: true,
+        previous_offered: false,
+    }) == false
     let out: [u8; 64] = [0; 64]
     assert workshop_title_fallback("", "123", mut out) == 17
     assert out[0] == 87 && out[8] == 32 && out[14] == 49

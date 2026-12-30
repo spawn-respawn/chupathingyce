@@ -33,11 +33,19 @@ pub fn ce_handshake_sequence(type: i32) -> i32 {
 pub fn ce_early_packet_ok(sequence: i32, expected: i32) -> bool {
     sequence > expected && sequence - expected <= EARLY_WINDOW
 }
-pub fn ce_idle_limit(loading: bool, unacknowledged: bool, refused: bool, held_up: bool) -> i32 {
-    if refused { REFUSED_MILLISECONDS }
-    else if held_up { HOLD_UP_MILLISECONDS }
-    else if loading { LOADING_IDLE_MILLISECONDS }
-    else if unacknowledged { UNACKNOWLEDGED_IDLE_MILLISECONDS }
+@derive(Copy)
+pub struct CeIdleLimitFlags {
+    loading: bool,
+    unacknowledged: bool,
+    refused: bool,
+    held_up: bool,
+}
+
+pub fn ce_idle_limit(flags: CeIdleLimitFlags) -> i32 {
+    if flags.refused { REFUSED_MILLISECONDS }
+    else if flags.held_up { HOLD_UP_MILLISECONDS }
+    else if flags.loading { LOADING_IDLE_MILLISECONDS }
+    else if flags.unacknowledged { UNACKNOWLEDGED_IDLE_MILLISECONDS }
     else { IDLE_MILLISECONDS }
 }
 pub fn ce_queue_accepts(count: i32, capacity: i32) -> bool {
@@ -51,10 +59,35 @@ test "ce transport packet types sequencing and timeouts" {
     assert ce_handshake_sequence(TYPE_CLIENT_RESPONSE) == 1
     assert ce_early_packet_ok(10, 5)
     assert !ce_early_packet_ok(5 + EARLY_WINDOW + 1, 5)
-    assert ce_idle_limit(false, false, false, false) == IDLE_MILLISECONDS
-    assert ce_idle_limit(true, false, false, false) == LOADING_IDLE_MILLISECONDS
-    assert ce_idle_limit(false, true, false, false) == UNACKNOWLEDGED_IDLE_MILLISECONDS
-    assert ce_idle_limit(false, false, true, false) == REFUSED_MILLISECONDS
-    assert ce_idle_limit(false, false, false, true) == HOLD_UP_MILLISECONDS
+    assert ce_idle_limit(CeIdleLimitFlags {
+        loading: false,
+        unacknowledged: false,
+        refused: false,
+        held_up: false,
+    }) == IDLE_MILLISECONDS
+    assert ce_idle_limit(CeIdleLimitFlags {
+        loading: true,
+        unacknowledged: false,
+        refused: false,
+        held_up: false,
+    }) == LOADING_IDLE_MILLISECONDS
+    assert ce_idle_limit(CeIdleLimitFlags {
+        loading: false,
+        unacknowledged: true,
+        refused: false,
+        held_up: false,
+    }) == UNACKNOWLEDGED_IDLE_MILLISECONDS
+    assert ce_idle_limit(CeIdleLimitFlags {
+        loading: false,
+        unacknowledged: false,
+        refused: true,
+        held_up: false,
+    }) == REFUSED_MILLISECONDS
+    assert ce_idle_limit(CeIdleLimitFlags {
+        loading: false,
+        unacknowledged: false,
+        refused: false,
+        held_up: true,
+    }) == HOLD_UP_MILLISECONDS
     assert !ce_queue_accepts(UPDATE_QUEUE, UPDATE_QUEUE)
 }

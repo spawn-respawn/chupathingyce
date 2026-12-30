@@ -338,13 +338,20 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_lightmaps_begin(
     plan
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentRasterizerEnvironmentLightmapBeginFlags {
+    draw_lightmaps: bool,
+    lightmap_present: bool,
+    lightmap_filtering_enabled: bool,
+    ambient_fullbright: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_lightmap_begin(
     mut state: RasterizerEnvState,
-    drawing_mode: i16, draw_lightmaps: bool,
-    lightmap_present: bool, lightmap_filtering_enabled: bool,
-    ambient_fullbright: bool, lightmap_ambient: f32,
+    drawing_mode: i16, flags: XboxRasterizerXboxEnvironmentRasterizerEnvironmentLightmapBeginFlags, lightmap_ambient: f32,
     random_rgb: RasterizerEnvRgb
 ) -> RasterizerEnvLightmapPlan {
+    let lightmap_present = flags.lightmap_present
     let plan = RasterizerEnvLightmapPlan {
         active: false, bind_stage_2: false, clear_stage_2: false,
         lightmap_missing: state.lightmap_missing, address_clamp: false,
@@ -359,16 +366,16 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_lightmap_begin(
         drawing_mode == RASTERIZER_ENV_MODE_SPECULAR_MASK_BUMP_EDGE ||
         drawing_mode == RASTERIZER_ENV_MODE_DIFFUSE_BUMP_COLOR ||
         drawing_mode == RASTERIZER_ENV_MODE_DIFFUSE_BUMP_EDGE
-    if !valid_mode || !draw_lightmaps { return plan }
+    if !valid_mode || !flags.draw_lightmaps { return plan }
     plan.active = true
     plan.bind_stage_2 = lightmap_present
     plan.clear_stage_2 = !lightmap_present
     state.lightmap_missing = !lightmap_present
     plan.lightmap_missing = state.lightmap_missing
     plan.address_clamp = true
-    plan.filter_linear = lightmap_filtering_enabled
-    plan.filter_point = !lightmap_filtering_enabled
-    if ambient_fullbright {
+    plan.filter_linear = flags.lightmap_filtering_enabled
+    plan.filter_point = !flags.lightmap_filtering_enabled
+    if flags.ambient_fullbright {
         state.lightmap_ambient_color = RasterizerEnvRgb {
             red: lightmap_ambient, green: lightmap_ambient, blue: lightmap_ambient,
         }
@@ -423,12 +430,17 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_lights_be
     plan
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseLightBeginFlags {
+    draw_diffuse_lights: bool,
+    scissor_enabled: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_begin(
-    drawing_mode: i16, draw_diffuse_lights: bool,
+    drawing_mode: i16, flags: XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseLightBeginFlags,
     position: RasterizerEnvPoint3, radius: f32, color: RasterizerEnvRgb,
     gel_map_index: i32, gel_forward: RasterizerEnvVector3, gel_up: RasterizerEnvVector3,
-    frustum: RasterizerEnvFrustum, scissor_enabled: bool
-) -> RasterizerEnvLightPlan {
+    frustum: RasterizerEnvFrustum) -> RasterizerEnvLightPlan {
     let plan = RasterizerEnvLightPlan {
         active: false, stage_1_direct: false,
         stage_1_gel_map_index: gel_map_index, stage_1_address_clamp: true,
@@ -436,7 +448,7 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_beg
         vertex_constants: [0.0; 20], scissor_valid: false,
         scissor_rectangle: [0.0; 4],
     }
-    if drawing_mode != RASTERIZER_ENV_MODE_NORMAL || !draw_diffuse_lights || radius <= 0.0 {
+    if drawing_mode != RASTERIZER_ENV_MODE_NORMAL || !flags.draw_diffuse_lights || radius <= 0.0 {
         return plan
     }
     let left = rasterizer_env_normalize(rasterizer_env_cross(gel_forward, gel_up))
@@ -459,7 +471,7 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_beg
     vc[15] = 1.0
     vc[19] = 1.0
     let (scissor_valid, scissor_rectangle) = rasterizer_env_light_scissor(
-        position, radius, frustum, scissor_enabled)
+        position, radius, frustum, flags.scissor_enabled)
     plan.active = true
     plan.stage_1_direct = false
     plan.color_pixel = rasterizer_env_rgb_pixel32(color)
@@ -469,10 +481,14 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_beg
     plan
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseTexturesBeginFlags {
+    draw_textures: bool,
+    environment_specular_mask_enabled: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_textures_begin(
-    drawing_mode: i16, draw_textures: bool,
-    environment_specular_mask_enabled: bool
-) -> RasterizerEnvPassPlan {
+    drawing_mode: i16, flags: XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseTexturesBeginFlags) -> RasterizerEnvPassPlan {
     let plan = rasterizer_env_pass_plan_empty()
     let valid_mode = drawing_mode == RASTERIZER_ENV_MODE_NORMAL ||
         drawing_mode == RASTERIZER_ENV_MODE_OVERDRAW ||
@@ -481,10 +497,10 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_textures_
         drawing_mode == RASTERIZER_ENV_MODE_SPECULAR_MASK_BUMP_EDGE ||
         drawing_mode == RASTERIZER_ENV_MODE_DIFFUSE_BUMP_COLOR ||
         drawing_mode == RASTERIZER_ENV_MODE_DIFFUSE_BUMP_EDGE
-    if !valid_mode || !draw_textures { return plan }
+    if !valid_mode || !flags.draw_textures { return plan }
     plan.active = true
     plan.cull_counterclockwise = true
-    plan.color_write_mask = if environment_specular_mask_enabled { 0xf } else { 0x7 }
+    plan.color_write_mask = if flags.environment_specular_mask_enabled { 0xf } else { 0x7 }
     plan.alpha_blend_enabled = true
     if drawing_mode == RASTERIZER_ENV_MODE_OVERDRAW {
         plan.blend_src_one = true
@@ -547,12 +563,18 @@ pub fn rasterizer_environment_geometry_draw(
         first_triangle_index, triangle_count, statistics_mode, 1)
 }
 
+@derive(Copy)
+pub struct RasterizerEnvironmentGlowBeginFlags {
+    draw_lightmaps: bool,
+    halo2_glow: bool,
+    halo3_glow: bool,
+}
+
 pub fn rasterizer_environment_glow_begin(
-    drawing_mode: i16, draw_lightmaps: bool, halo2_glow: bool, halo3_glow: bool
-) -> RasterizerEnvPassPlan {
+    drawing_mode: i16, flags: RasterizerEnvironmentGlowBeginFlags) -> RasterizerEnvPassPlan {
     let plan = rasterizer_env_pass_plan_empty()
-    if !(halo3_glow || halo2_glow) ||
-        drawing_mode != RASTERIZER_ENV_MODE_NORMAL || !draw_lightmaps {
+    if !(flags.halo3_glow || flags.halo2_glow) ||
+        drawing_mode != RASTERIZER_ENV_MODE_NORMAL || !flags.draw_lightmaps {
         return plan
     }
     plan.active = true
@@ -583,9 +605,15 @@ pub fn rasterizer_environment_glow_lightmap_begin(
     state.lightmap_missing
 }
 
+@derive(Copy)
+pub struct RasterizerEnvironmentGlowDrawFlags {
+    halo2_glow: bool,
+    halo3_glow: bool,
+}
+
 pub fn rasterizer_environment_glow_draw(
     mut state: RasterizerEnvState,
-    halo2_glow: bool, halo3_glow: bool,
+    flags: RasterizerEnvironmentGlowDrawFlags,
     map_index: i32, primary_on_color: RasterizerEnvRgb,
     halo3_color: RasterizerEnvRgb, map_scale: f32,
     bump_scale: RasterizerEnvVector3,
@@ -604,9 +632,9 @@ pub fn rasterizer_environment_glow_draw(
         texture_constants: [0.0; 12], pixel_shader: rasterizer_env_pixel_empty(),
         lightmap_missing: state.lightmap_missing, draw_vertex_buffers: 1,
     }
-    if !halo2_glow && !halo3_glow { return plan }
+    if !flags.halo2_glow && !flags.halo3_glow { return plan }
     if map_index == -1 { return plan }
-    let mut_glow = if halo2_glow {
+    let mut_glow = if flags.halo2_glow {
         RasterizerEnvRgb {
             red: if 2.0 * primary_on_color.red > 1.0 { 1.0 } else { 2.0 * primary_on_color.red },
             green: if 2.0 * primary_on_color.green > 1.0 { 1.0 } else { 2.0 * primary_on_color.green },
@@ -651,16 +679,24 @@ pub fn rasterizer_environment_glow_draw(
     plan
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxEnvironmentRasterizerEnvironmentTransparentGeometrySubmitFlags {
+    draw_enabled: bool,
+    group_slot_available: bool,
+    shader_is_decal: bool,
+    has_plane: bool,
+    water_draw_before_fog: bool,
+}
+
 pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_transparent_geometry_submit(
     mut state: RasterizerEnvState,
-    draw_enabled: bool, group_slot_available: bool,
-    shader_type: i16, shader_is_decal: bool,
+    flags: XboxRasterizerXboxEnvironmentRasterizerEnvironmentTransparentGeometrySubmitFlags,
+    shader_type: i16,
     shader_permutation_index: i16,
     dynamic_triangle_buffer_index: i32, first_triangle_index: i32,
     triangle_count: i32, geometry_flags: u32,
     centroid: RasterizerEnvPoint3, camera_position: RasterizerEnvPoint3,
     camera_forward: RasterizerEnvVector3,
-    has_plane: bool, water_draw_before_fog: bool,
     statistics_mode: i16
 ) -> RasterizerEnvTransparentPlan {
     let plan = RasterizerEnvTransparentPlan {
@@ -676,10 +712,10 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_transparent_geome
         statistics_draw_count_inc: false, statistics_triangle_count: 0,
         largest_dynamic_triangle_count: 0,
     }
-    if !draw_enabled { return plan }
+    if !flags.draw_enabled { return plan }
     let mut_flags = geometry_flags
-    if has_plane { mut_flags |= RASTERIZER_ENV_GEOMETRY_NO_SORT }
-    if shader_is_decal {
+    if flags.has_plane { mut_flags |= RASTERIZER_ENV_GEOMETRY_NO_SORT }
+    if flags.shader_is_decal {
         mut_flags |= RASTERIZER_ENV_GEOMETRY_NO_SORT | RASTERIZER_ENV_GEOMETRY_NO_QUEUE |
             RASTERIZER_ENV_GEOMETRY_NO_FOG
     }
@@ -688,7 +724,7 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_transparent_geome
     plan.no_sort = (mut_flags & RASTERIZER_ENV_GEOMETRY_NO_SORT) != 0
     plan.no_queue = no_queue
     plan.no_fog = (mut_flags & RASTERIZER_ENV_GEOMETRY_NO_FOG) != 0
-    if !no_queue && !group_slot_available {
+    if !no_queue && !flags.group_slot_available {
         if !state.warned_too_many_transparent_groups {
             state.warned_too_many_transparent_groups = true
         }
@@ -701,7 +737,7 @@ pub fn xbox_rasterizer_xbox_environment_rasterizer_environment_transparent_geome
     plan.submit = true
     plan.local_group = no_queue
     plan.water_visibility = shader_type == RASTERIZER_ENV_SHADER_TYPE_TRANSPARENT_WATER
-    let water_before = shader_type == RASTERIZER_ENV_SHADER_TYPE_TRANSPARENT_WATER && water_draw_before_fog
+    let water_before = shader_type == RASTERIZER_ENV_SHADER_TYPE_TRANSPARENT_WATER && flags.water_draw_before_fog
     plan.draw_immediately = no_queue || water_before
     let stats = statistics_mode == RASTERIZER_ENV_STATS_GEOMETRY
     plan.statistics_draw_count_inc = stats
@@ -765,33 +801,57 @@ test "environment screen box light plan and glow policy" {
     let lm = xbox_rasterizer_xbox_environment_rasterizer_environment_lightmaps_begin(RASTERIZER_ENV_MODE_NORMAL, true, 9)
     assert lm.active && lm.cull_counterclockwise && lm.texture_stages[3].texture_index == 9
     let begin = xbox_rasterizer_xbox_environment_rasterizer_environment_lightmap_begin(mut state,
-        RASTERIZER_ENV_MODE_NORMAL, true, true, true, false, 0.0,
+        RASTERIZER_ENV_MODE_NORMAL, XboxRasterizerXboxEnvironmentRasterizerEnvironmentLightmapBeginFlags {
+        draw_lightmaps: true,
+        lightmap_present: true,
+        lightmap_filtering_enabled: true,
+        ambient_fullbright: false,
+    }, 0.0,
         RasterizerEnvRgb { red: 0.5, green: 0.25, blue: 0.125 })
     assert begin.active && begin.bind_stage_2 && !begin.lightmap_missing
     assert begin.ambient_color.red == 0.5
     let lights = xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_lights_begin(RASTERIZER_ENV_MODE_NORMAL, true, 6, 9)
     assert lights.active && lights.texture_stages[2].address_mode == 2
     assert lights.pixel_shader.combiner_count == 4
-    let light = xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_begin(RASTERIZER_ENV_MODE_NORMAL, true,
+    let light = xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_light_begin(RASTERIZER_ENV_MODE_NORMAL, XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseLightBeginFlags {
+        draw_diffuse_lights: true,
+        scissor_enabled: true,
+    },
         RasterizerEnvPoint3 { x: 0.0, y: 0.0, z: 0.0 }, 4.0,
         RasterizerEnvRgb { red: 1.0, green: 0.5, blue: 0.25 }, 12,
         RasterizerEnvVector3 { i: 1.0, j: 0.0, k: 0.0 },
-        RasterizerEnvVector3 { i: 0.0, j: 0.0, k: 1.0 }, frustum, true)
+        RasterizerEnvVector3 { i: 0.0, j: 0.0, k: 1.0 }, frustum)
     assert light.active && light.vertex_constants[3] == 0.125
     assert light.color_pixel == 0xff8040
-    let textures = xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_textures_begin(RASTERIZER_ENV_MODE_NORMAL, true, false)
+    let textures = xbox_rasterizer_xbox_environment_rasterizer_environment_diffuse_textures_begin(RASTERIZER_ENV_MODE_NORMAL, XboxRasterizerXboxEnvironmentRasterizerEnvironmentDiffuseTexturesBeginFlags {
+        draw_textures: true,
+        environment_specular_mask_enabled: false,
+    })
     assert textures.active && textures.color_write_mask == 0x7 && textures.stencil_mode == 5
-    let pass = rasterizer_environment_glow_begin(RASTERIZER_ENV_MODE_NORMAL, true, true, false)
+    let pass = rasterizer_environment_glow_begin(RASTERIZER_ENV_MODE_NORMAL, RasterizerEnvironmentGlowBeginFlags {
+        draw_lightmaps: true,
+        halo2_glow: true,
+        halo3_glow: false,
+    })
     assert pass.active && pass.pixel_shader.final_combiner_inputs_abcd == 0x0c
-    let glow = rasterizer_environment_glow_draw(mut state, true, false, 4,
+    let glow = rasterizer_environment_glow_draw(mut state, RasterizerEnvironmentGlowDrawFlags {
+        halo2_glow: true,
+        halo3_glow: false,
+    }, 4,
         RasterizerEnvRgb { red: 0.75, green: 0.25, blue: 0.1 },
         RasterizerEnvRgb { red: 0.0, green: 0.0, blue: 0.0 }, 1.0,
         RasterizerEnvVector3 { i: 1.0, j: 1.0, k: 0.0 }, 0.0, 0.0, 5, 2, 3, 4, 0, 6)
     assert glow.active && glow.passes == 1 && glow.color.red == 1.0
     let trans = xbox_rasterizer_xbox_environment_rasterizer_environment_transparent_geometry_submit(mut state,
-        true, true, 8, false, 2, 3, 4, 5, 0,
+        XboxRasterizerXboxEnvironmentRasterizerEnvironmentTransparentGeometrySubmitFlags {
+            draw_enabled: true,
+            group_slot_available: true,
+            shader_is_decal: false,
+            has_plane: false,
+            water_draw_before_fog: false,
+        }, 8, 2, 3, 4, 5, 0,
         RasterizerEnvPoint3 { x: 0.0, y: 0.0, z: 0.0 },
         RasterizerEnvPoint3 { x: 0.0, y: 0.0, z: 0.0 },
-        RasterizerEnvVector3 { i: 0.0, j: 0.0, k: 1.0 }, false, false, 2)
+        RasterizerEnvVector3 { i: 0.0, j: 0.0, k: 1.0 }, 2)
     assert trans.submit && trans.z_sort == 0.0 && trans.statistics_triangle_count == 5
 }

@@ -3085,19 +3085,26 @@ pub fn ui_widget_bitmap_draw_default() -> UiWidgetBitmapDraw {
     }
 }
 
+@derive(Copy)
+pub struct UiWidgetDrawBitmapInRectMathFlags {
+    has_bitmap_rect: bool,
+    has_clip: bool,
+    no_plasma: bool,
+}
+
 // draw_bitmap_in_rect: vertex/clip/texel/plasma math. The rasterizer draw is
 // the host's; this returns the deterministic geometry and multitexture state.
 pub fn ui_widget_draw_bitmap_in_rect_math(
     bitmap_tag_index: i32, bitmap_width: i32, bitmap_height: i32,
-    rect: UiWidgetRect, has_bitmap_rect: bool, bitmap_rect: UiWidgetRect,
-    has_clip: bool, clip_rect: UiWidgetRect, argb: u32, texel_x: i32,
-    texel_y: i32, system_milliseconds: i32, no_plasma: bool,
+    rect: UiWidgetRect, flags: UiWidgetDrawBitmapInRectMathFlags, bitmap_rect: UiWidgetRect, clip_rect: UiWidgetRect, argb: u32, texel_x: i32,
+    texel_y: i32, system_milliseconds: i32,
     plasma_bitmap_tag_index: i32, plasma_effect_color: UiWidgetArgbColor)
     -> UiWidgetBitmapDraw {
+    let has_clip = flags.has_clip
     let mut_result = ui_widget_bitmap_draw_default()
     if bitmap_tag_index < 0 { return mut_result }
     let mut_source = bitmap_rect
-    if !has_bitmap_rect {
+    if !flags.has_bitmap_rect {
         mut_source = ui_widget_rect(0, 0, bitmap_width, bitmap_height)
     }
     let rectangle_width = rect.x1 - rect.x0
@@ -3164,7 +3171,7 @@ pub fn ui_widget_draw_bitmap_in_rect_math(
     mut_result.has_clip = has_clip
     mut_result.texture_width = mut_texture_width
     mut_result.texture_height = mut_texture_height
-    if no_plasma {
+    if flags.no_plasma {
         mut_result.map0_bitmap_tag_index = bitmap_tag_index
         mut_result.map0_texture_scale = ui_widget_point2d(1.0, 1.0)
         mut_result.map1_texture_scale = ui_widget_point2d(1.0, 1.0)
@@ -6291,9 +6298,12 @@ pub fn widget_instance_render_spinner_list(mut ctx: UiWidgetContext,
         let draw = ui_widget_draw_bitmap_in_rect_math(header_bitmap,
             ui_widget_host_bitmap_width(host, header_bitmap),
             ui_widget_host_bitmap_height(host, header_bitmap), bounds,
-            false, ui_widget_rect(0, 0, 0, 0), true, clip_rect,
-            bitmap_color, 0, 0, ctx.runtime.current_system_milliseconds,
-            false, host.plasma_bitmap_tag_index,
+            UiWidgetDrawBitmapInRectMathFlags {
+                has_bitmap_rect: false,
+                has_clip: true,
+                no_plasma: false,
+            }, ui_widget_rect(0, 0, 0, 0), clip_rect,
+            bitmap_color, 0, 0, ctx.runtime.current_system_milliseconds, host.plasma_bitmap_tag_index,
             ctx.runtime.plasma_effect_color)
         output.bitmap_draws.push(draw)
         let mut_command = ui_widget_render_command_new(
@@ -6321,9 +6331,12 @@ pub fn widget_instance_render_spinner_list(mut ctx: UiWidgetContext,
         let draw = ui_widget_draw_bitmap_in_rect_math(footer_bitmap,
             ui_widget_host_bitmap_width(host, footer_bitmap),
             ui_widget_host_bitmap_height(host, footer_bitmap), bounds,
-            false, ui_widget_rect(0, 0, 0, 0), true, clip_rect,
-            bitmap_color, 0, 0, ctx.runtime.current_system_milliseconds,
-            false, host.plasma_bitmap_tag_index,
+            UiWidgetDrawBitmapInRectMathFlags {
+                has_bitmap_rect: false,
+                has_clip: true,
+                no_plasma: false,
+            }, ui_widget_rect(0, 0, 0, 0), clip_rect,
+            bitmap_color, 0, 0, ctx.runtime.current_system_milliseconds, host.plasma_bitmap_tag_index,
             ctx.runtime.plasma_effect_color)
         output.bitmap_draws.push(draw)
         let mut_command = ui_widget_render_command_new(
@@ -6437,7 +6450,10 @@ pub fn widget_instance_render_column_list(mut ctx: UiWidgetContext,
         ctx.pool.instances[extended.to_u64()].alpha_modifier =
             widget_instance_get_cumulative_alpha_modifier(ctx, widget)
         widget_instance_render_recursive(mut ctx, host, extended, clip_rect,
-            offset, false, true, mut output)
+            offset, WidgetInstanceRenderRecursiveFlags {
+                focus: false,
+                use_nifty_plasma_fx: true,
+            }, mut output)
     }
     if (host.definitions[def_index.to_u64()].list_flags &
         UI_WIDGET_LIST_FLAG_ITEMS_GENERATED_IN_CODE) != 0 {
@@ -6452,30 +6468,42 @@ pub fn widget_instance_render_column_list(mut ctx: UiWidgetContext,
                 mut_selected = mut_child
             } else {
                 widget_instance_render_recursive(mut ctx, host, mut_child,
-                    clip_rect, offset, focus, false, mut output)
+                    clip_rect, offset, WidgetInstanceRenderRecursiveFlags {
+                        focus: focus,
+                        use_nifty_plasma_fx: false,
+                    }, mut output)
             }
             mut_item_index += 1
             mut_child = ctx.pool.instances[mut_child.to_u64()].next
         }
         if ui_widget_instance_valid(ctx, mut_selected) {
             widget_instance_render_recursive(mut ctx, host, mut_selected,
-                clip_rect, offset, focus, true, mut output)
+                clip_rect, offset, WidgetInstanceRenderRecursiveFlags {
+                    focus: focus,
+                    use_nifty_plasma_fx: true,
+                }, mut output)
         }
     }
     ctx.pool.instances[widget.to_u64()].last_list_tab_direction = 0
 }
 
+@derive(Copy)
+pub struct WidgetInstanceRenderRecursiveFlags {
+    focus: bool,
+    use_nifty_plasma_fx: bool,
+}
+
 pub fn widget_instance_render_recursive(mut ctx: UiWidgetContext,
                                         host: UiWidgetHost, widget: i32,
                                         clip_rect: UiWidgetRect,
-                                        offset: UiWidgetPoint, focus: bool,
-                                        use_nifty_plasma_fx: bool,
+                                        offset: UiWidgetPoint, options: WidgetInstanceRenderRecursiveFlags,
                                         mut output: UiWidgetRenderOutput) {
+    let focus = options.focus
     if !ui_widget_instance_valid(ctx, widget) { return }
     let def_index = ui_widget_definition_for_widget(host, ctx, widget)
     if def_index < 0 { return }
     let mut_alpha = widget_instance_get_cumulative_alpha_modifier(ctx, widget)
-    let mut_nifty = use_nifty_plasma_fx ||
+    let mut_nifty = options.use_nifty_plasma_fx ||
         (host.definitions[def_index.to_u64()].flags &
             UI_WIDGET_FLAG_ALWAYS_RENDER_WITH_NIFTY_FX) != 0
     let mut_offset = ui_widget_widget_render_offset(offset,
@@ -6531,8 +6559,12 @@ pub fn widget_instance_render_recursive(mut ctx: UiWidgetContext,
         let draw = ui_widget_draw_bitmap_in_rect_math(background_bitmap,
             ui_widget_host_bitmap_width(host, background_bitmap),
             ui_widget_host_bitmap_height(host, background_bitmap), mut_bounds,
-            false, ui_widget_rect(0, 0, 0, 0), true, clip_rect, color, 0, 0,
-            ctx.runtime.current_system_milliseconds, false,
+            UiWidgetDrawBitmapInRectMathFlags {
+                has_bitmap_rect: false,
+                has_clip: true,
+                no_plasma: false,
+            }, ui_widget_rect(0, 0, 0, 0), clip_rect, color, 0, 0,
+            ctx.runtime.current_system_milliseconds,
             host.plasma_bitmap_tag_index, mut_plasma_color)
         output.bitmap_draws.push(draw)
         let mut_command =
@@ -6590,7 +6622,10 @@ pub fn widget_instance_render_recursive(mut ctx: UiWidgetContext,
                         ctx.pool.instances[widget.to_u64()].focused_child
                     let child_nifty = child_focus && is_list
                     widget_instance_render_recursive(mut ctx, host, mut_child,
-                        clip_rect, mut_offset, child_focus, child_nifty,
+                        clip_rect, mut_offset, WidgetInstanceRenderRecursiveFlags {
+                        focus: child_focus,
+                        use_nifty_plasma_fx: child_nifty,
+                    },
                         mut output)
                 }
                 mut_child = ctx.pool.instances[mut_child.to_u64()].next
@@ -6656,7 +6691,10 @@ pub fn ui_widget_render_active(mut ctx: UiWidgetContext,
                 (ctx.pool.instances[widget.to_u64()].local_player_index == -1 ||
                  ctx.pool.instances[widget.to_u64()].local_player_index == 0)
             widget_instance_render_recursive(mut ctx, host, widget, bounds,
-                ui_widget_point(0, 0), true, false, mut output)
+                ui_widget_point(0, 0), WidgetInstanceRenderRecursiveFlags {
+                    focus: true,
+                    use_nifty_plasma_fx: false,
+                }, mut output)
             ctx.pointer.noting_targets = false
             mut_any_rendered = true
             if ctx.runtime.debug_show_path {
@@ -6739,7 +6777,10 @@ pub fn render_ui_widgets_postgame(mut ctx: UiWidgetContext,
         if ui_widget_should_render_widget(ctx, mut_render_local, mut_slot,
             widget) {
             widget_instance_render_recursive(mut ctx, host, widget, bounds,
-                offset, true, false, mut output)
+                offset, WidgetInstanceRenderRecursiveFlags {
+                    focus: true,
+                    use_nifty_plasma_fx: false,
+                }, mut output)
         }
         mut_slot += 1
     }
@@ -6755,9 +6796,14 @@ pub fn transition_to_game_in_progress(ctx: UiWidgetContext) -> bool {
         ctx.runtime.fade_to_black >= 0.0
 }
 
+@derive(Copy)
+pub struct DisplayErrorDeferredFlags {
+    modal: bool,
+    pause_game_time: bool,
+}
+
 pub fn display_error_deferred(mut ctx: UiWidgetContext, error_code: i16,
-                              local_player_index: i16, modal: bool,
-                              pause_game_time: bool) {
+                              local_player_index: i16, flags: DisplayErrorDeferredFlags) {
     let mut_index = if local_player_index == -1 { 0 }
         else { local_player_index.to_i32() }
     if mut_index < 0 || mut_index >= UI_WIDGET_MAXIMUM_LOCAL_PLAYERS {
@@ -6767,7 +6813,7 @@ pub fn display_error_deferred(mut ctx: UiWidgetContext, error_code: i16,
         let deferred = UiWidgetDeferredError {
             error_code: error_code,
             local_player_index: local_player_index,
-            modal: modal, pause_game_time: pause_game_time,
+            modal: flags.modal, pause_game_time: flags.pause_game_time,
         }
         ctx.runtime.deferred_errors[mut_index.to_u64()] = deferred
     } else {
@@ -6788,12 +6834,19 @@ pub fn display_error_text_deferred(mut ctx: UiWidgetContext, text: str,
     ctx.runtime.error_pending_text = text.clone()
     display_error_deferred(mut ctx,
         UI_WIDGET_ERROR_CANNOT_CREATE_SAVED_GAME_FILE_WITH_EMPTY_NAME,
-        local_player_index, true, false)
+        local_player_index, DisplayErrorDeferredFlags { modal: true, pause_game_time: false })
+}
+
+@derive(Copy)
+struct UiWidgetErrorWidgetNameFlags {
+    first_local_player: bool,
+    modal: bool,
 }
 
 fn ui_widget_error_widget_name(local_player_count: i32,
-                               first_local_player: bool, modal: bool)
+                               flags: UiWidgetErrorWidgetNameFlags)
     -> str {
+    let modal = flags.modal
     if local_player_count <= 1 {
         if modal { "ui\\shell\\error\\error_modal_fullscreen" }
         else { "ui\\shell\\error\\error_nonmodal_fullscreen" }
@@ -6801,7 +6854,7 @@ fn ui_widget_error_widget_name(local_player_count: i32,
         if modal { "ui\\shell\\error\\error_modal_halfscreen" }
         else { "ui\\shell\\error\\error_nonmodal_halfscreen" }
     } else if local_player_count == 3 {
-        if first_local_player {
+        if flags.first_local_player {
             if modal {
                 "ui\\shell\\error\\error_modal_halfscreen"
             } else {
@@ -6818,9 +6871,16 @@ fn ui_widget_error_widget_name(local_player_count: i32,
     } else { "" }
 }
 
+@derive(Copy)
+pub struct DisplayErrorFlags {
+    modal: bool,
+    pause_game_time: bool,
+}
+
 pub fn display_error(mut ctx: UiWidgetContext, host: UiWidgetHost,
                      error_code: i16, local_player_index: i16,
-                     modal: bool, pause_game_time: bool) {
+                     flags: DisplayErrorFlags) {
+    let pause_game_time = flags.pause_game_time
     if host.cinematic_in_progress {
         let mut_index = if local_player_index == -1 { 0 }
             else { local_player_index.to_i32() }
@@ -6831,7 +6891,7 @@ pub fn display_error(mut ctx: UiWidgetContext, host: UiWidgetHost,
             .error_code == -1 {
             ctx.runtime.deferred_cinematic_errors[mut_index.to_u64()] =
                 UiWidgetDeferredCinematicError {
-                    error_code: error_code, modal: modal,
+                    error_code: error_code, modal: flags.modal,
                     pause_game_time: pause_game_time,
                 }
         } else {
@@ -6883,7 +6943,10 @@ pub fn display_error(mut ctx: UiWidgetContext, host: UiWidgetHost,
         mut_local_player_index = -1
     }
     let mut_widget_name = ui_widget_error_widget_name(
-        mut_local_player_count, mut_first_local_player, modal)
+        mut_local_player_count, UiWidgetErrorWidgetNameFlags {
+        first_local_player: mut_first_local_player,
+        modal: flags.modal,
+    })
     if mut_local_player_count > 4 {
         ui_widget_emit_warning(mut ctx, "invalid local player count")
     }
@@ -7065,8 +7128,10 @@ pub fn display_errors_deferred_until_cinematic_stop(mut ctx: UiWidgetContext,
         if deferred.error_code >= 0 &&
             deferred.error_code < UI_WIDGET_ERROR_NUMBER_OF_CODES.to_i16() {
             display_error(mut ctx, host, deferred.error_code,
-                mut_index.to_i16(), deferred.modal,
-                deferred.pause_game_time)
+                mut_index.to_i16(), DisplayErrorFlags {
+                modal: deferred.modal,
+                pause_game_time: deferred.pause_game_time,
+            })
         }
         ctx.runtime.deferred_cinematic_errors[mut_index.to_u64()]
             .error_code = -1
@@ -7208,7 +7273,7 @@ pub fn main_screen_shell_load(mut ctx: UiWidgetContext, host: UiWidgetHost) {
         }
         if ctx.runtime.main_menu_deferred_error_code != -1 {
             let code = ctx.runtime.main_menu_deferred_error_code
-            display_error(mut ctx, host, code, -1, true, false)
+            display_error(mut ctx, host, code, -1, DisplayErrorFlags { modal: true, pause_game_time: false })
             ctx.runtime.main_menu_deferred_error_code = -1
         }
         if !ctx.runtime.main_menu_music_active {
@@ -7467,8 +7532,10 @@ pub fn process_ui_widgets(mut ctx: UiWidgetContext, host: UiWidgetHost,
                         "waiting for ${DEFERRED_ERROR_DELAY_TICKS} ticks before displaying deferred errors")
                 } else {
                     display_error(mut ctx, host, mut_deferred.error_code,
-                        mut_deferred.local_player_index, mut_deferred.modal,
-                        mut_deferred.pause_game_time)
+                        mut_deferred.local_player_index, DisplayErrorFlags {
+                        modal: mut_deferred.modal,
+                        pause_game_time: mut_deferred.pause_game_time,
+                    })
                     ctx.runtime.deferred_errors[mut_index.to_u64()]
                         .error_code = -1
                 }
@@ -7597,16 +7664,26 @@ pub fn widget_event_function_list_widget_goto_previous_item(
         widget_deleted)
 }
 
+@derive(Copy)
+pub struct DrawBitmapInRectFlags {
+    has_bitmap_rect: bool,
+    has_clip: bool,
+    no_plasma: bool,
+}
+
 pub fn draw_bitmap_in_rect(
     bitmap_tag_index: i32, bitmap_width: i32, bitmap_height: i32,
-    rect: UiWidgetRect, has_bitmap_rect: bool, bitmap_rect: UiWidgetRect,
-    has_clip: bool, clip_rect: UiWidgetRect, argb: u32, texel_x: i32,
-    texel_y: i32, system_milliseconds: i32, no_plasma: bool,
+    rect: UiWidgetRect, flags: DrawBitmapInRectFlags, bitmap_rect: UiWidgetRect, clip_rect: UiWidgetRect, argb: u32, texel_x: i32,
+    texel_y: i32, system_milliseconds: i32,
     plasma_bitmap_tag_index: i32, plasma_effect_color: UiWidgetArgbColor)
     -> UiWidgetBitmapDraw {
     ui_widget_draw_bitmap_in_rect_math(bitmap_tag_index, bitmap_width,
-        bitmap_height, rect, has_bitmap_rect, bitmap_rect, has_clip,
-        clip_rect, argb, texel_x, texel_y, system_milliseconds, no_plasma,
+        bitmap_height, rect, UiWidgetDrawBitmapInRectMathFlags {
+        has_bitmap_rect: flags.has_bitmap_rect,
+        has_clip: flags.has_clip,
+        no_plasma: flags.no_plasma,
+    }, bitmap_rect,
+        clip_rect, argb, texel_x, texel_y, system_milliseconds,
         plasma_bitmap_tag_index, plasma_effect_color)
 }
 
@@ -8001,9 +8078,12 @@ test "ui widget layout bitmap math and string icon text layout" {
     assert std.f32.abs(compute_offset_coordinate(500, 1.0) - 0.5) < 0.0001
     assert std.f32.abs(compute_offset_coordinate(500, -1.0) + 0.5) < 0.0001
 
-    let draw = ui_widget_draw_bitmap_in_rect_math(700, 100, 50, rect, false,
-        ui_widget_rect(0, 0, 0, 0), true, clip, 0xFF112233u32, 5, 7, 1000,
-        true, -1, ui_widget_argb_white())
+    let draw = ui_widget_draw_bitmap_in_rect_math(700, 100, 50, rect, UiWidgetDrawBitmapInRectMathFlags {
+        has_bitmap_rect: false,
+        has_clip: true,
+        no_plasma: true,
+    },
+        ui_widget_rect(0, 0, 0, 0), clip, 0xFF112233u32, 5, 7, 1000, -1, ui_widget_argb_white())
     assert draw.valid && draw.bitmap_tag_index == 700
     assert draw.source_rect.x1 == 100 && draw.source_rect.y1 == 50
     assert std.f32.abs(draw.texture_width - 1.0) < 0.0001
@@ -8022,8 +8102,12 @@ test "ui widget layout bitmap math and string icon text layout" {
     assert draw.map0_bitmap_tag_index == 700
     assert draw.map0_texture_scale.x == 1.0
     let plasma = ui_widget_draw_bitmap_in_rect_math(700, 100, 50, rect,
-        false, ui_widget_rect(0, 0, 0, 0), false,
-        ui_widget_rect(0, 0, 0, 0), 0xFFFFFFFFu32, 0, 0, 1000, false, 99,
+        UiWidgetDrawBitmapInRectMathFlags {
+            has_bitmap_rect: false,
+            has_clip: false,
+            no_plasma: false,
+        }, ui_widget_rect(0, 0, 0, 0),
+        ui_widget_rect(0, 0, 0, 0), 0xFFFFFFFFu32, 0, 0, 1000, 99,
         ui_widget_argb_color(0.5, 0.1, 0.2, 0.3))
     assert plasma.doing_plasma_effect
     assert plasma.map0_bitmap_tag_index == 99
@@ -8037,8 +8121,12 @@ test "ui widget layout bitmap math and string icon text layout" {
     assert std.f32.abs(plasma.map1_offset.x +
         compute_offset_coordinate(1000, 0.035536603) * 201.0) < 0.001
     let invalid_draw = ui_widget_draw_bitmap_in_rect_math(-1, 100, 50,
-        rect, false, ui_widget_rect(0, 0, 0, 0), false,
-        ui_widget_rect(0, 0, 0, 0), 0, 0, 0, 0, true, -1,
+        rect, UiWidgetDrawBitmapInRectMathFlags {
+        has_bitmap_rect: false,
+        has_clip: false,
+        no_plasma: true,
+    }, ui_widget_rect(0, 0, 0, 0),
+        ui_widget_rect(0, 0, 0, 0), 0, 0, 0, 0, -1,
         ui_widget_argb_white())
     assert !invalid_draw.valid
 
@@ -8338,7 +8426,10 @@ test "ui widget pointer hit testing focus clicks and forget" {
     let output = ui_widget_render_output_new()
     ctx.pointer.noting_targets = true
     widget_instance_render_recursive(mut ctx, host, root_widget,
-        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), false, false,
+        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), WidgetInstanceRenderRecursiveFlags {
+            focus: false,
+            use_nifty_plasma_fx: false,
+        },
         mut output)
     ctx.pointer.noting_targets = false
     assert ctx.pointer.target_count == 3
@@ -8367,7 +8458,10 @@ test "ui widget pointer hit testing focus clicks and forget" {
     let output2 = ui_widget_render_output_new()
     ctx.pointer.noting_targets = true
     widget_instance_render_recursive(mut ctx, host, root_widget,
-        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), false, false,
+        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), WidgetInstanceRenderRecursiveFlags {
+            focus: false,
+            use_nifty_plasma_fx: false,
+        },
         mut output2)
     ctx.pointer.noting_targets = false
     let hover_events = Vec.new<UiWidgetEvent>()
@@ -8386,7 +8480,10 @@ test "ui widget pointer hit testing focus clicks and forget" {
     let output3 = ui_widget_render_output_new()
     ctx.pointer.noting_targets = true
     widget_instance_render_recursive(mut ctx, host, root_widget,
-        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), false, false,
+        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), WidgetInstanceRenderRecursiveFlags {
+            focus: false,
+            use_nifty_plasma_fx: false,
+        },
         mut output3)
     ctx.pointer.noting_targets = false
     let button_events = Vec.new<UiWidgetEvent>()
@@ -8406,7 +8503,10 @@ test "ui widget pointer hit testing focus clicks and forget" {
     let output4 = ui_widget_render_output_new()
     ctx.pointer.noting_targets = true
     widget_instance_render_recursive(mut ctx, host, root_widget,
-        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), false, false,
+        ui_widget_rect(0, 0, 640, 480), ui_widget_point(0, 0), WidgetInstanceRenderRecursiveFlags {
+            focus: false,
+            use_nifty_plasma_fx: false,
+        },
         mut output4)
     ctx.pointer.noting_targets = false
     let item_events = Vec.new<UiWidgetEvent>()
@@ -8688,7 +8788,7 @@ test "ui widget errors deferred errors main menu music pause and shell state" {
 
     let ctx = ui_widget_context_new()
     assert ui_widgets_initialize(mut ctx, host)
-    display_error_deferred(mut ctx, 12, 0, true, true)
+    display_error_deferred(mut ctx, 12, 0, DisplayErrorDeferredFlags { modal: true, pause_game_time: true })
     assert ctx.runtime.deferred_errors[0].error_code == 12
     assert ctx.runtime.deferred_errors[0].modal &&
         ctx.runtime.deferred_errors[0].pause_game_time
@@ -8725,7 +8825,7 @@ test "ui widget errors deferred errors main menu music pause and shell state" {
         UI_WIDGET_ERROR_CANNOT_CREATE_SAVED_GAME_FILE_WITH_EMPTY_NAME
     display_error(mut ctx_error, host,
         UI_WIDGET_ERROR_CANNOT_CREATE_SAVED_GAME_FILE_WITH_EMPTY_NAME, 0,
-        true, true)
+        DisplayErrorFlags { modal: true, pause_game_time: true })
     let error_widget = ctx_error.runtime.active_widgets[0]
     assert error_widget >= 0
     assert ctx_error.pool.instances[error_widget.to_u64()]
@@ -8760,8 +8860,10 @@ test "ui widget errors deferred errors main menu music pause and shell state" {
 
     // error code 12 resets auto close timers; code 13 closes with controller
     display_error(mut ctx_error, host,
-        UI_WIDGET_ERROR_CONTROLLER_UNPLUGGED_START_TO_CONTINUE, 0, true,
-        false)
+        UI_WIDGET_ERROR_CONTROLLER_UNPLUGGED_START_TO_CONTINUE, 0, DisplayErrorFlags {
+            modal: true,
+            pause_game_time: false,
+        })
     assert ctx_error.pool.instances[error_widget.to_u64()]
         .milliseconds_to_auto_close == 0
     assert ctx_error.pool.instances[error_widget.to_u64()]

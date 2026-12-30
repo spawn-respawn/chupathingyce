@@ -203,11 +203,17 @@ pub fn lock_rasterizer_text_data() {
 pub fn unlock_rasterizer_text_data() {
 }
 
+@derive(Copy)
+pub struct RasterizerTextCacheInitializeFlags {
+    hardware_bitmap_available: bool,
+    hires_atlas_available: bool,
+}
+
 pub fn rasterizer_text_cache_initialize(
     mut state: RasterizerTextState,
-    hardware_bitmap_available: bool, hires_atlas_available: bool) -> bool {
+    flags: RasterizerTextCacheInitializeFlags) -> bool {
     if state.cache_initialized { return false }
-    if !hardware_bitmap_available { return false }
+    if !flags.hardware_bitmap_available { return false }
     state.cache_initialized = true
     state.cache_bitmap_valid = true
     state.read_index = 0
@@ -216,7 +222,7 @@ pub fn rasterizer_text_cache_initialize(
     state.y0 = 0
     state.maximum_character_height = 0
     state.bitmap_changed_pending = false
-    state.hires_atlas_valid = hires_atlas_available
+    state.hires_atlas_valid = flags.hires_atlas_available
     let index: i32 = 0
     while index < RASTERIZER_TEXT_MAX_HARDWARE_CHARACTERS {
         state.characters[index.to_u64()] = rasterizer_text_hardware_character_empty()
@@ -750,7 +756,10 @@ pub fn h2_text_flush(mut state: RasterizerTextState, drop_shadow: bool) -> i32 {
 
 test "text cache allocates characters and reuses valid mappings" {
     let state = rasterizer_text_state_empty()
-    assert rasterizer_text_cache_initialize(mut state, true, true)
+    assert rasterizer_text_cache_initialize(mut state, RasterizerTextCacheInitializeFlags {
+        hardware_bitmap_available: true,
+        hires_atlas_available: true,
+    })
     let fc = rasterizer_text_font_character_empty()
     fc.character = 65
     fc.bitmap_width = 8
@@ -767,7 +776,10 @@ test "text cache allocates characters and reuses valid mappings" {
 
 test "text character draw produces drop shadow quads and scales positions" {
     let state = rasterizer_text_state_empty()
-    assert rasterizer_text_cache_initialize(mut state, true, true)
+    assert rasterizer_text_cache_initialize(mut state, RasterizerTextCacheInitializeFlags {
+        hardware_bitmap_available: true,
+        hires_atlas_available: true,
+    })
     rasterizer_text_set_scale(mut state, 2.0, 10.0, 20.0)
     rasterizer_text_set_shadow_color(mut state, 0xff000000)
     let fc = rasterizer_text_font_character_empty()
@@ -798,7 +810,10 @@ test "text cache initialization and render request gate on bitmap availability" 
         RasterizerTextRect { x0: 0, y0: 0, x1: 100, y1: 100 },
         RasterizerTextRect { x0: 0, y0: 0, x1: 100, y1: 100 },
         0, [65, 66, 0], -1).active
-    assert rasterizer_text_cache_initialize(mut state, true, true)
+    assert rasterizer_text_cache_initialize(mut state, RasterizerTextCacheInitializeFlags {
+        hardware_bitmap_available: true,
+        hires_atlas_available: true,
+    })
     let request = rasterizer_draw_string(mut state,
         RasterizerTextRect { x0: 0, y0: 0, x1: 100, y1: 100 },
         RasterizerTextRect { x0: 0, y0: 0, x1: 100, y1: 100 },

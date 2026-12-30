@@ -85,12 +85,18 @@ pub fn ascii_name(chars: [u16], length: i32, size: i32) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn player_identity(moderation_capable: bool, account_ok: bool,
+@derive(Copy)
+pub struct PlayerIdentityFlags {
+    moderation_capable: bool,
+    account_ok: bool,
+}
+
+pub fn player_identity(flags: PlayerIdentityFlags,
                        account: [u8; 16], handle: str)
     -> ServerReportPlayer {
-    if !account_ok {
+    if !flags.account_ok {
         return ServerReportPlayer { name: "", handle: "", account: "",
-            delta: moderation_capable }
+            delta: flags.moderation_capable }
     }
     let hex = std.bytes.Bytes.new()
     let mut_i: u64 = 0
@@ -103,7 +109,7 @@ pub fn player_identity(moderation_capable: bool, account_ok: bool,
         name: "",
         handle: report_truncate(handle, SERVER_REPORT_HANDLE_SIZE),
         account: std.text.from_utf8_slice(hex.view_of()) ?? "",
-        delta: moderation_capable,
+        delta: flags.moderation_capable,
     }
 }
 
@@ -261,8 +267,10 @@ pub fn hook_report(input: HookReportInput) -> HookReportResult {
     mut_report.id = input.report_id
     mut_report.time = input.now
     mut_report.reason = input.wire.reason.to_i32()
-    mut_report.target = player_identity(p.target_capable,
-        p.target_account_ok, p.target_account, p.target_handle)
+    mut_report.target = player_identity(PlayerIdentityFlags {
+        moderation_capable: p.target_capable,
+        account_ok: p.target_account_ok,
+    }, p.target_account, p.target_handle)
     mut_report.target.name = ascii_name(p.target_name_chars,
         p.target_name_length, SERVER_REPORT_NAME_SIZE)
     let reporter_name = if p.reporter_command_name_ok {
@@ -270,8 +278,10 @@ pub fn hook_report(input: HookReportInput) -> HookReportResult {
     } else {
         "machine ${input.machine_index}"
     }
-    mut_report.reporter = player_identity(p.reporter_capable,
-        p.reporter_account_ok, p.reporter_account, p.reporter_handle)
+    mut_report.reporter = player_identity(PlayerIdentityFlags {
+        moderation_capable: p.reporter_capable,
+        account_ok: p.reporter_account_ok,
+    }, p.reporter_account, p.reporter_handle)
     mut_report.reporter.name = report_truncate(reporter_name,
         SERVER_REPORT_NAME_SIZE)
     mut_report.target_number = p.target_number
@@ -314,15 +324,21 @@ pub struct ServerReportsUpdate {
     limit_reset: bool,
 }
 
+@derive(Copy)
+pub struct ServerReportsUpdateFlags {
+    registered: bool,
+    was_running: bool,
+    running: bool,
+}
+
 // server_reports_update: register the report host once; start the counts
 // over when a new game starts.
-pub fn server_reports_update(registered: bool, was_running: bool,
-                             running: bool) -> ServerReportsUpdate {
+pub fn server_reports_update(flags: ServerReportsUpdateFlags) -> ServerReportsUpdate {
     ServerReportsUpdate {
         registered: true,
-        was_running: running,
-        register_host: !registered,
-        limit_reset: running && !was_running,
+        was_running: flags.running,
+        register_host: !flags.registered,
+        limit_reset: flags.running && !flags.was_running,
     }
 }
 
@@ -363,10 +379,16 @@ test "server reports player lookups identity and hex values" {
 
     let account: [u8; 16] = [0x00, 0x01, 0x0A, 0x0F, 0x10, 0x20, 0x30, 0x40,
         0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0]
-    let identity = player_identity(true, true, account, "SomeHandleLongerThanThirtyOneCharacters")
+    let identity = player_identity(PlayerIdentityFlags {
+        moderation_capable: true,
+        account_ok: true,
+    }, account, "SomeHandleLongerThanThirtyOneCharacters")
     assert identity.delta && identity.handle.len() == 31
     assert identity.account == "00010a0f102030405060708090a0b0c0"
-    let anonymous = player_identity(false, false, account, "x")
+    let anonymous = player_identity(PlayerIdentityFlags {
+        moderation_capable: false,
+        account_ok: false,
+    }, account, "x")
     assert !anonymous.delta && anonymous.handle == "" &&
         anonymous.account == ""
 
@@ -464,12 +486,24 @@ test "server reports hook validation limits and clip token" {
         report_clip: "", now: 1 }
     assert hook_report(no_add).result == DELTA_REPORT_NOT_TAKEN
 
-    let first = server_reports_update(false, false, false)
+    let first = server_reports_update(ServerReportsUpdateFlags {
+        registered: false,
+        was_running: false,
+        running: false,
+    })
     assert first.registered && first.register_host && !first.limit_reset &&
         !first.was_running
-    let second = server_reports_update(true, false, true)
+    let second = server_reports_update(ServerReportsUpdateFlags {
+        registered: true,
+        was_running: false,
+        running: true,
+    })
     assert second.registered && !second.register_host && second.limit_reset &&
         second.was_running
-    let third = server_reports_update(true, true, true)
+    let third = server_reports_update(ServerReportsUpdateFlags {
+        registered: true,
+        was_running: true,
+        running: true,
+    })
     assert !third.register_host && !third.limit_reset
 }

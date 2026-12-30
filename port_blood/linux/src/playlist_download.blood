@@ -60,20 +60,33 @@ pub fn finish(status: PlaylistStatus, error: str) -> PlaylistStatus {
         message: status.message.clone(), error: error.clone() }
 }
 
-pub fn receive_mirror(file_present: bool, sha_ok: bool, size_ok: bool,
-                      move_ok: bool) -> (bool, str) {
-    if !file_present { return (false, "file missing") }
-    if !sha_ok { return (false, "SHA-256 mismatch") }
-    if !size_ok { return (false, "size mismatch") }
-    if !move_ok { return (false, "could not be put in place") }
+@derive(Copy)
+pub struct ReceiveMirrorFlags {
+    file_present: bool,
+    sha_ok: bool,
+    size_ok: bool,
+    move_ok: bool,
+}
+
+pub fn receive_mirror(flags: ReceiveMirrorFlags) -> (bool, str) {
+    if !flags.file_present { return (false, "file missing") }
+    if !flags.sha_ok { return (false, "SHA-256 mismatch") }
+    if !flags.size_ok { return (false, "size mismatch") }
+    if !flags.move_ok { return (false, "could not be put in place") }
     (true, "")
 }
 
-pub fn receive_repositories(available: bool, sha_ok: bool,
-                            size_ok: bool) -> (bool, str) {
-    if !available { return (false, "no repository") }
-    if !sha_ok { return (false, "SHA-256 mismatch") }
-    if !size_ok { return (false, "size mismatch") }
+@derive(Copy)
+pub struct ReceiveRepositoriesFlags {
+    available: bool,
+    sha_ok: bool,
+    size_ok: bool,
+}
+
+pub fn receive_repositories(flags: ReceiveRepositoriesFlags) -> (bool, str) {
+    if !flags.available { return (false, "no repository") }
+    if !flags.sha_ok { return (false, "SHA-256 mismatch") }
+    if !flags.size_ok { return (false, "size mismatch") }
     (true, "")
 }
 
@@ -92,16 +105,34 @@ pub fn playlist_download_set_setting(setting: i32) -> i32 {
     else { PLAYLIST_DOWNLOAD_OFF }
 }
 
-pub fn playlist_download_possible(online: bool, configured: bool) -> bool {
-    online && configured
+@derive(Copy)
+pub struct PlaylistDownloadPossibleFlags {
+    online: bool,
+    configured: bool,
 }
 
-pub fn playlist_check_start(possible: bool, id_present: bool) -> bool {
-    possible && id_present
+pub fn playlist_download_possible(flags: PlaylistDownloadPossibleFlags) -> bool {
+    flags.online && flags.configured
 }
 
-pub fn playlist_download_start(possible: bool, automation: bool) -> bool {
-    possible && automation
+@derive(Copy)
+pub struct PlaylistCheckStartFlags {
+    possible: bool,
+    id_present: bool,
+}
+
+pub fn playlist_check_start(flags: PlaylistCheckStartFlags) -> bool {
+    flags.possible && flags.id_present
+}
+
+@derive(Copy)
+pub struct PlaylistDownloadStartFlags {
+    possible: bool,
+    automation: bool,
+}
+
+pub fn playlist_download_start(flags: PlaylistDownloadStartFlags) -> bool {
+    flags.possible && flags.automation
 }
 
 pub fn playlist_download_cancel(status: PlaylistStatus) -> PlaylistStatus {
@@ -125,8 +156,18 @@ test "playlist download paths and checks" {
     assert !file_sha256(hash, "x")
     assert pack_name("p", "f") is .Some("p-f")
     assert missing_line("a") == "a is missing"
-    assert receive_mirror(true, true, true, true).0
-    assert !receive_mirror(true, false, true, true).0
+    assert receive_mirror(ReceiveMirrorFlags {
+        file_present: true,
+        sha_ok: true,
+        size_ok: true,
+        move_ok: true,
+    }).0
+    assert !receive_mirror(ReceiveMirrorFlags {
+        file_present: true,
+        sha_ok: false,
+        size_ok: true,
+        move_ok: true,
+    }).0
 }
 
 test "playlist download status settings and mirror" {
@@ -135,13 +176,17 @@ test "playlist download status settings and mirror" {
     assert progress.message == "x: 50%"
     assert playlist_download_setting() == 0
     assert playlist_download_set_setting(1) == 1
-    assert playlist_download_possible(true, true)
-    assert playlist_check_start(true, true)
-    assert playlist_download_start(true, true)
+    assert playlist_download_possible(PlaylistDownloadPossibleFlags { online: true, configured: true })
+    assert playlist_check_start(PlaylistCheckStartFlags { possible: true, id_present: true })
+    assert playlist_download_start(PlaylistDownloadStartFlags { possible: true, automation: true })
     assert playlist_download_cancel(status).error == "cancelled"
     assert finish(status, "x").error == "x"
-    assert receive_repositories(true, true, true).0
-    assert !receive_repositories(false, true, true).0
+    assert receive_repositories(ReceiveRepositoriesFlags { available: true, sha_ok: true, size_ok: true }).0
+    assert !receive_repositories(ReceiveRepositoriesFlags {
+        available: false,
+        sha_ok: true,
+        size_ok: true,
+    }).0
     assert playlist_reset().active == false
     assert playlist_get(status).done == 0
 }

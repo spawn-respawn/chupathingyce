@@ -111,13 +111,19 @@ pub fn invite_prompt_open_ready(opened_time: u32, now_ms: u32) -> bool {
     now_ms.wrapping_sub(opened_time) >= INVITE_PROMPT_OPEN_SETTLE
 }
 
+@derive(Copy)
+pub struct InvitePromptAnswerActionFlags {
+    asking: bool,
+    join: bool,
+}
+
 // answer(): asking dialogs route to the ask callback; otherwise Join joins
 // and decline records the invite.
-pub fn invite_prompt_answer_action(asking: bool, join: bool) -> i32 {
-    if asking {
-        if join { INVITE_PROMPT_ANSWER_ASK_YES }
+pub fn invite_prompt_answer_action(flags: InvitePromptAnswerActionFlags) -> i32 {
+    if flags.asking {
+        if flags.join { INVITE_PROMPT_ANSWER_ASK_YES }
         else { INVITE_PROMPT_ANSWER_ASK_NO }
-    } else if join { INVITE_PROMPT_ANSWER_JOIN }
+    } else if flags.join { INVITE_PROMPT_ANSWER_JOIN }
     else { INVITE_PROMPT_ANSWER_DECLINE }
 }
 
@@ -146,12 +152,18 @@ pub fn invite_password_stars_length(length: i32) -> i32 {
     } else { length }
 }
 
+@derive(Copy)
+pub struct InvitePasswordAnswerResultFlags {
+    join: bool,
+    unlock_ok: bool,
+}
+
 // password_answer: wrong passwords stay open and clear the typing.
-pub fn invite_password_answer_result(join: bool, unlock_ok: bool)
+pub fn invite_password_answer_result(flags: InvitePasswordAnswerResultFlags)
     -> i32 {
     // 0 = cancel/close, 1 = joined/close, 2 = wrong/stay open
-    if !join { 0 }
-    else if unlock_ok { 1 }
+    if !flags.join { 0 }
+    else if flags.unlock_ok { 1 }
     else { 2 }
 }
 
@@ -177,13 +189,13 @@ test "invite code extraction and declined ring" {
 test "invite prompt settle passwords and answers" {
     assert !invite_prompt_open_ready(1000, 1399)
     assert invite_prompt_open_ready(1000, 1400)
-    assert invite_prompt_answer_action(false, true) ==
+    assert invite_prompt_answer_action(InvitePromptAnswerActionFlags { asking: false, join: true }) ==
         INVITE_PROMPT_ANSWER_JOIN
-    assert invite_prompt_answer_action(false, false) ==
+    assert invite_prompt_answer_action(InvitePromptAnswerActionFlags { asking: false, join: false }) ==
         INVITE_PROMPT_ANSWER_DECLINE
-    assert invite_prompt_answer_action(true, true) ==
+    assert invite_prompt_answer_action(InvitePromptAnswerActionFlags { asking: true, join: true }) ==
         INVITE_PROMPT_ANSWER_ASK_YES
-    assert invite_prompt_answer_action(true, false) ==
+    assert invite_prompt_answer_action(InvitePromptAnswerActionFlags { asking: true, join: false }) ==
         INVITE_PROMPT_ANSWER_ASK_NO
     let typed: [u8; 33] = [0; 33]
     let added = invite_password_key(typed, 0, 65, 65, false)
@@ -195,9 +207,18 @@ test "invite prompt settle passwords and answers" {
     assert !invite_password_key(typed, 3, 1, 1, false).1
     assert invite_password_key(typed, 32, 65, 65, false).0 == 32
     assert invite_password_stars_length(200) == 32
-    assert invite_password_answer_result(false, true) == 0
-    assert invite_password_answer_result(true, true) == 1
-    assert invite_password_answer_result(true, false) == 2
+    assert invite_password_answer_result(InvitePasswordAnswerResultFlags {
+        join: false,
+        unlock_ok: true,
+    }) == 0
+    assert invite_password_answer_result(InvitePasswordAnswerResultFlags {
+        join: true,
+        unlock_ok: true,
+    }) == 1
+    assert invite_password_answer_result(InvitePasswordAnswerResultFlags {
+        join: true,
+        unlock_ok: false,
+    }) == 2
     let ring = invite_declined_ring_new()
     let h1: [u8; 65] = [49; 65]
     h1[64] = 0

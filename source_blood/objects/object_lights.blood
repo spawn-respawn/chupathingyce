@@ -57,9 +57,14 @@ pub fn light_sphere_empty() -> LightSphere {
     LightSphere { position: cam_zero_point(), radius: 0.0 }
 }
 
-pub fn lights_should_render(render_lights: bool,
-                            allow_dynamic_lighting: bool) -> bool {
-    render_lights && allow_dynamic_lighting
+@derive(Copy)
+pub struct LightsShouldRenderFlags {
+    render_lights: bool,
+    allow_dynamic_lighting: bool,
+}
+
+pub fn lights_should_render(flags: LightsShouldRenderFlags) -> bool {
+    flags.render_lights && flags.allow_dynamic_lighting
 }
 
 pub fn light_drawn_axes_valid(forward: CameraVector3,
@@ -183,6 +188,13 @@ pub fn light_function_reads_integrated_light(
     false
 }
 
+@derive(Copy)
+pub struct LightComputeBoundingSphereFlags {
+    maximum: bool,
+    specular: bool,
+    lens_flare_only: bool,
+}
+
 // light_compute_bounding_sphere: computes the light's bounding sphere for
 // diffuse/specular/lens-flare passes. `effect_radius` is 0 when no Light
 // effect override applies; otherwise it replaces the maximum radius.
@@ -193,8 +205,9 @@ pub fn light_compute_bounding_sphere(
     radius_modifier_upper_bound: f32, specular_radius_multiplier: f32,
     lens_flare_radius: f32, cutoff_angle: f32,
     runtime_cosine_cutoff_angle: f32, runtime_sine_cutoff_angle: f32,
-    maximum: bool, specular: bool, lens_flare_only: bool,
+    flags: LightComputeBoundingSphereFlags,
     effect_radius: f32) -> LightSphere {
+    let maximum = flags.maximum
     let mut_radius = if maximum {
         radius_modifier_upper_bound * definition_radius
     } else { light_radius }
@@ -206,11 +219,11 @@ pub fn light_compute_bounding_sphere(
         mut_radius = effect_radius
     }
     if (definition_flags & LIGHT_DEF_NO_SPECULAR) == 0 &&
-        (specular || maximum) {
+        (flags.specular || maximum) {
         mut_radius *= specular_radius_multiplier
     }
     let result = light_sphere_empty()
-    if lens_flare_only && mut_radius < lens_flare_radius {
+    if flags.lens_flare_only && mut_radius < lens_flare_radius {
         result.position = light_position
         result.radius = lens_flare_radius
     } else if cutoff_angle < LIGHTS_PI * 0.5 {
@@ -285,19 +298,30 @@ pub fn light_hidden_by_match_rule(flashlight_beams_hidden: bool,
     flashlight_beams_hidden && light_is_flashlight(definition_flags)
 }
 
+@derive(Copy)
+pub struct LightAttachmentValidFlags {
+    light_exists: bool,
+    same_object: bool,
+    parent_light_is_none: bool,
+    object_exists: bool,
+}
+
 // light_port_attachment_get: attachment must exist, belong to this object,
 // have no parent light, and the object must be alive.
-pub fn light_attachment_valid(light_exists: bool, same_object: bool,
-                              parent_light_is_none: bool,
-                              object_exists: bool) -> bool {
-    light_exists && same_object && parent_light_is_none && object_exists
+pub fn light_attachment_valid(flags: LightAttachmentValidFlags) -> bool {
+    flags.light_exists && flags.same_object && flags.parent_light_is_none && flags.object_exists
+}
+
+@derive(Copy)
+pub struct LightGlowMoveAllowedFlags {
+    light_exists: bool,
+    has_object: bool,
 }
 
 // light_port_glow_move: only unattached glow lights move; connected ones
 // are disconnected and reconnected around the move.
-pub fn light_glow_move_allowed(light_exists: bool,
-                               has_object: bool) -> (bool, bool) {
-    if !light_exists || has_object { return (false, false) }
+pub fn light_glow_move_allowed(flags: LightGlowMoveAllowedFlags) -> (bool, bool) {
+    if !flags.light_exists || flags.has_object { return (false, false) }
     (true, true)
 }
 
@@ -312,15 +336,23 @@ pub fn light_specular_radius_scale(rasterizer_index: i32,
     else { 1.0 }
 }
 
+@derive(Copy)
+pub struct LightConnectLitActionFlags {
+    connects_to_map: bool,
+    connected_to_map: bool,
+    light_was_dark: bool,
+    is_dark: bool,
+    smooth_functions_supported: bool,
+}
+
 // light_port_connect_lit: dark lights stay disconnected when smoothing is on
 // (second consecutive dark tick) and reconnect when lit.
 pub fn light_connect_lit_action(
-    connects_to_map: bool, connected_to_map: bool,
-    light_was_dark: bool, is_dark: bool,
-    smooth_functions_supported: bool) -> (bool, bool, bool) {
-    let disconnect = connects_to_map && !connected_to_map
-    let leave_out = if smooth_functions_supported {
-        is_dark && light_was_dark
+    flags: LightConnectLitActionFlags) -> (bool, bool, bool) {
+    let is_dark = flags.is_dark
+    let disconnect = flags.connects_to_map && !flags.connected_to_map
+    let leave_out = if flags.smooth_functions_supported {
+        is_dark && flags.light_was_dark
     } else { is_dark }
     let dark_flag = is_dark
     (disconnect, leave_out, dark_flag)
@@ -331,17 +363,31 @@ pub fn light_new_definition_valid(definition_index: i32) -> bool {
     definition_index != -1
 }
 
+@derive(Copy)
+pub struct LightsEnabledFlags {
+    current_render_lights: bool,
+    enabled: bool,
+}
+
 // lights_enable state.
-pub fn lights_enabled(current_render_lights: bool,
-                      enabled: bool) -> bool {
-    let _ = current_render_lights
-    enabled
+pub fn lights_enabled(flags: LightsEnabledFlags) -> bool {
+    let _ = flags.current_render_lights
+    flags.enabled
 }
 
 test "light response gates, axes and attenuation" {
-    assert lights_should_render(true, true)
-    assert !lights_should_render(false, true)
-    assert !lights_should_render(true, false)
+    assert lights_should_render(LightsShouldRenderFlags {
+        render_lights: true,
+        allow_dynamic_lighting: true,
+    })
+    assert !lights_should_render(LightsShouldRenderFlags {
+        render_lights: false,
+        allow_dynamic_lighting: true,
+    })
+    assert !lights_should_render(LightsShouldRenderFlags {
+        render_lights: true,
+        allow_dynamic_lighting: false,
+    })
     assert light_drawn_axes_valid(cam_vector3(1.0, 0.0, 0.0),
         cam_vector3(0.0, 0.0, 1.0))
     assert !light_drawn_axes_valid(cam_vector3(1.0, 0.0, 0.0),
@@ -469,35 +515,63 @@ test "light bounding sphere handles spot, lens flare and specular scaling" {
     let forward = cam_vector3(0.0, 1.0, 0.0)
     // Wide cone (>= pi/2): sphere at light position.
     let wide = light_compute_bounding_sphere(position, forward, 5.0, 0, 2.0,
-        0, 4.0, 2.0, 1.5, 0.5, 2.0, 0.0, 0.0, true, false, false, 0.0)
+        0, 4.0, 2.0, 1.5, 0.5, 2.0, 0.0, 0.0, LightComputeBoundingSphereFlags {
+        maximum: true,
+        specular: false,
+        lens_flare_only: false,
+    }, 0.0)
     assert std.f32.abs(wide.radius - 12.0) < 0.0001
     assert wide.position.z == 3.0
     // Specular radius multiplied when requested; no_specular skips it.
     let no_spec = light_compute_bounding_sphere(position, forward, 5.0, 0,
         2.0, LIGHT_DEF_NO_SPECULAR, 4.0, 2.0, 1.5, 0.5, 2.0, 0.0, 0.0,
-        true, true, false, 0.0)
+        LightComputeBoundingSphereFlags {
+            maximum: true,
+            specular: true,
+            lens_flare_only: false,
+        }, 0.0)
     assert std.f32.abs(no_spec.radius - 8.0) < 0.0001
     // Narrow cone (< pi/4) offsets by radius / cosine.
     let narrow = light_compute_bounding_sphere(position, forward, 5.0, 0,
-        2.0, 0, 4.0, 2.0, 1.0, 0.5, 0.5, 0.8, 0.6, true, false, false, 0.0)
+        2.0, 0, 4.0, 2.0, 1.0, 0.5, 0.5, 0.8, 0.6, LightComputeBoundingSphereFlags {
+        maximum: true,
+        specular: false,
+        lens_flare_only: false,
+    }, 0.0)
     assert std.f32.abs(narrow.radius - 10.0) < 0.0001
     assert std.f32.abs(narrow.position.y - 12.0) < 0.0001
     // Mid cone scales radius by sine and offset by cosine.
     let mid = light_compute_bounding_sphere(position, forward, 5.0, 0, 2.0,
-        0, 4.0, 2.0, 1.0, 0.5, 1.0, 0.8, 0.6, true, false, false, 0.0)
+        0, 4.0, 2.0, 1.0, 0.5, 1.0, 0.8, 0.6, LightComputeBoundingSphereFlags {
+        maximum: true,
+        specular: false,
+        lens_flare_only: false,
+    }, 0.0)
     assert std.f32.abs(mid.radius - 4.8) < 0.0001
     assert std.f32.abs(mid.position.y - 8.4) < 0.0001
     // Lens flare only preserves at least the lens flare radius.
     let flare = light_compute_bounding_sphere(position, forward, 5.0, 0,
-        2.0, 0, 4.0, 2.0, 1.0, 10.0, 2.0, 0.8, 0.6, true, false, true, 0.0)
+        2.0, 0, 4.0, 2.0, 1.0, 10.0, 2.0, 0.8, 0.6, LightComputeBoundingSphereFlags {
+        maximum: true,
+        specular: false,
+        lens_flare_only: true,
+    }, 0.0)
     assert flare.radius == 10.0 && flare.position.y == 2.0
     // Port glow maxes radius with intensity scale and effect override.
     let glow = light_compute_bounding_sphere(position, forward, 5.0,
         POINT_LIGHT_PORT_GLOW, 20.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0,
-        true, false, false, 0.0)
+        LightComputeBoundingSphereFlags {
+            maximum: true,
+            specular: false,
+            lens_flare_only: false,
+        }, 0.0)
     assert glow.radius == 20.0
     let effect = light_compute_bounding_sphere(position, forward, 5.0,
-        0, 2.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0, true, false, false, 7.0)
+        0, 2.0, 0, 4.0, 2.0, 1.0, 0.5, 2.0, 0.0, 0.0, LightComputeBoundingSphereFlags {
+        maximum: true,
+        specular: false,
+        lens_flare_only: false,
+    }, 7.0)
     assert effect.radius == 7.0
 }
 
@@ -517,28 +591,86 @@ test "light markers, flashlight gating and connection policy" {
         LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
     assert !light_hidden_by_match_rule(false,
         LIGHT_DEF_IS_FIRST_PERSON_FLASHLIGHT)
-    assert light_attachment_valid(true, true, true, true)
-    assert !light_attachment_valid(false, true, true, true)
-    assert !light_attachment_valid(true, false, true, true)
-    assert !light_attachment_valid(true, true, false, true)
-    assert !light_attachment_valid(true, true, true, false)
-    assert light_glow_move_allowed(true, false) == (true, true)
-    assert light_glow_move_allowed(true, true) == (false, false)
-    assert light_glow_move_allowed(false, false) == (false, false)
+    assert light_attachment_valid(LightAttachmentValidFlags {
+        light_exists: true,
+        same_object: true,
+        parent_light_is_none: true,
+        object_exists: true,
+    })
+    assert !light_attachment_valid(LightAttachmentValidFlags {
+        light_exists: false,
+        same_object: true,
+        parent_light_is_none: true,
+        object_exists: true,
+    })
+    assert !light_attachment_valid(LightAttachmentValidFlags {
+        light_exists: true,
+        same_object: false,
+        parent_light_is_none: true,
+        object_exists: true,
+    })
+    assert !light_attachment_valid(LightAttachmentValidFlags {
+        light_exists: true,
+        same_object: true,
+        parent_light_is_none: false,
+        object_exists: true,
+    })
+    assert !light_attachment_valid(LightAttachmentValidFlags {
+        light_exists: true,
+        same_object: true,
+        parent_light_is_none: true,
+        object_exists: false,
+    })
+    assert light_glow_move_allowed(LightGlowMoveAllowedFlags {
+        light_exists: true,
+        has_object: false,
+    }) == (true, true)
+    assert light_glow_move_allowed(LightGlowMoveAllowedFlags {
+        light_exists: true,
+        has_object: true,
+    }) == (false, false)
+    assert light_glow_move_allowed(LightGlowMoveAllowedFlags {
+        light_exists: false,
+        has_object: false,
+    }) == (false, false)
     assert light_specular_radius_scale(0, 1, 2.0) == 2.0
     assert light_specular_radius_scale(1, 1, 2.0) == 1.0
     assert light_specular_radius_scale(-1, 1, 2.0) == 1.0
     assert light_specular_radius_scale(0, 1, 0.0) == 1.0
-    assert light_connect_lit_action(true, false, false, false, true) ==
+    assert light_connect_lit_action(LightConnectLitActionFlags {
+        connects_to_map: true,
+        connected_to_map: false,
+        light_was_dark: false,
+        is_dark: false,
+        smooth_functions_supported: true,
+    }) ==
         (true, false, false)
-    assert light_connect_lit_action(true, false, true, true, true) ==
+    assert light_connect_lit_action(LightConnectLitActionFlags {
+        connects_to_map: true,
+        connected_to_map: false,
+        light_was_dark: true,
+        is_dark: true,
+        smooth_functions_supported: true,
+    }) ==
         (true, true, true)
-    assert light_connect_lit_action(true, false, false, true, true) ==
+    assert light_connect_lit_action(LightConnectLitActionFlags {
+        connects_to_map: true,
+        connected_to_map: false,
+        light_was_dark: false,
+        is_dark: true,
+        smooth_functions_supported: true,
+    }) ==
         (true, false, true)
-    assert light_connect_lit_action(true, false, false, true, false) ==
+    assert light_connect_lit_action(LightConnectLitActionFlags {
+        connects_to_map: true,
+        connected_to_map: false,
+        light_was_dark: false,
+        is_dark: true,
+        smooth_functions_supported: false,
+    }) ==
         (true, true, true)
     assert light_new_definition_valid(3)
     assert !light_new_definition_valid(-1)
-    assert lights_enabled(false, true)
-    assert !lights_enabled(true, false)
+    assert lights_enabled(LightsEnabledFlags { current_render_lights: false, enabled: true })
+    assert !lights_enabled(LightsEnabledFlags { current_render_lights: true, enabled: false })
 }

@@ -41,8 +41,14 @@ pub struct AiActionWaitResult {
     shoot_at_target: bool,
 }
 
-pub fn ai_action_wait_setup(vehicle_passenger: bool, coordinator: bool,
-                            was_actively_searching: bool, game_time: i32,
+@derive(Copy)
+pub struct AiActionWaitSetupFlags {
+    vehicle_passenger: bool,
+    coordinator: bool,
+    was_actively_searching: bool,
+}
+
+pub fn ai_action_wait_setup(flags: AiActionWaitSetupFlags, game_time: i32,
                             query_timer: i32) -> AiActionWaitSetup {
     let state = AiActionWaitState {
         waiting_as_coordinator: false,
@@ -55,14 +61,14 @@ pub fn ai_action_wait_setup(vehicle_passenger: bool, coordinator: bool,
         look_timer: 0,
         query_timer: 0,
     }
-    if vehicle_passenger {
+    if flags.vehicle_passenger {
         return AiActionWaitSetup { ok: false, state: state }
     }
     AiActionWaitSetup {
         ok: true,
         state: AiActionWaitState {
-            waiting_as_coordinator: coordinator,
-            was_actively_searching: was_actively_searching,
+            waiting_as_coordinator: flags.coordinator,
+            was_actively_searching: flags.was_actively_searching,
             wait_done: false,
             desire_move: true,
             move_failed: false,
@@ -130,12 +136,18 @@ pub fn ai_action_wait_perform(state_in: AiActionWaitState,
     state
 }
 
-pub fn ai_action_wait_control(moving: bool, coordinator: bool,
-                              has_group_prop: bool, look_timer: i32)
+@derive(Copy)
+pub struct AiActionWaitControlFlags {
+    moving: bool,
+    coordinator: bool,
+    has_group_prop: bool,
+}
+
+pub fn ai_action_wait_control(flags: AiActionWaitControlFlags, look_timer: i32)
     -> (i32, bool, i32) {
     // returns (look priority, looks at prop, idle look type)
-    if moving { (AI_ACTION_WAIT_LOOK_PRIORITY_MOVING, false, 3) }
-    else if !coordinator && has_group_prop && look_timer > 0 {
+    if flags.moving { (AI_ACTION_WAIT_LOOK_PRIORITY_MOVING, false, 3) }
+    else if !flags.coordinator && flags.has_group_prop && look_timer > 0 {
         (AI_ACTION_WAIT_LOOK_PRIORITY_PROP, true, 3)
     } else { (AI_ACTION_WAIT_LOOK_PRIORITY_IDLE, false, 3) }
 }
@@ -154,15 +166,25 @@ pub struct AiActionWaitOrders {
     emerge_from_cover: bool,
 }
 
-pub fn ai_action_wait_control_orders(moving: bool, coordinator: bool,
-                                     has_group_prop: bool,
+@derive(Copy)
+pub struct AiActionWaitControlOrdersFlags {
+    moving: bool,
+    coordinator: bool,
+    has_group_prop: bool,
+}
+
+pub fn ai_action_wait_control_orders(flags: AiActionWaitControlOrdersFlags,
                                      group_prop_index: i32,
                                      look_timer: i32) -> AiActionWaitOrders {
     let control = ai_action_wait_control(
-        moving, coordinator, has_group_prop, look_timer)
+        AiActionWaitControlFlags {
+            moving: flags.moving,
+            coordinator: flags.coordinator,
+            has_group_prop: flags.has_group_prop,
+        }, look_timer)
     AiActionWaitOrders {
         look_priority: control.0,
-        look_direction_type: if control.1 { 2 } else if moving { 1 } else { 0 },
+        look_direction_type: if control.1 { 2 } else if flags.moving { 1 } else { 0 },
         look_prop_index: if control.1 { group_prop_index } else { -1 },
         shoot_at_target: false,
         stationary_crouch: false,
@@ -174,12 +196,20 @@ pub fn ai_action_wait_control_orders(moving: bool, coordinator: bool,
 }
 
 test "action wait setup and timers" {
-    let setup = ai_action_wait_setup(false, true, false, 1000, 450)
+    let setup = ai_action_wait_setup(AiActionWaitSetupFlags {
+        vehicle_passenger: false,
+        coordinator: true,
+        was_actively_searching: false,
+    }, 1000, 450)
     assert setup.ok
     assert setup.state.entry_time == 1000
     assert setup.state.look_timer == 120
     assert setup.state.desire_move
-    assert !ai_action_wait_setup(true, false, false, 0, 300).ok
+    assert !ai_action_wait_setup(AiActionWaitSetupFlags {
+        vehicle_passenger: true,
+        coordinator: false,
+        was_actively_searching: false,
+    }, 0, 300).ok
     let ticked = ai_action_wait_update(setup.state, 500)
     assert ticked.query_timer == 449
     let finished = ai_action_wait_update(
@@ -212,22 +242,46 @@ test "action wait setup and timers" {
         }, true, 1000, 0, 10.0)
     assert failed.wait_done
     assert !failed.desire_move
-    let control = ai_action_wait_control(false, false, true, 10)
+    let control = ai_action_wait_control(AiActionWaitControlFlags {
+        moving: false,
+        coordinator: false,
+        has_group_prop: true,
+    }, 10)
     assert control.0 == 5 && control.1 && control.2 == 3
-    let idle = ai_action_wait_control(false, true, true, 10)
+    let idle = ai_action_wait_control(AiActionWaitControlFlags {
+        moving: false,
+        coordinator: true,
+        has_group_prop: true,
+    }, 10)
     assert idle.0 == 1 && !idle.1
-    let moving = ai_action_wait_control(true, false, true, 10)
+    let moving = ai_action_wait_control(AiActionWaitControlFlags {
+        moving: true,
+        coordinator: false,
+        has_group_prop: true,
+    }, 10)
     assert moving.0 == 3
-    let prop_orders = ai_action_wait_control_orders(false, false, true, 7, 10)
+    let prop_orders = ai_action_wait_control_orders(AiActionWaitControlOrdersFlags {
+        moving: false,
+        coordinator: false,
+        has_group_prop: true,
+    }, 7, 10)
     assert prop_orders.look_priority == 5
     assert prop_orders.look_direction_type == 2
     assert prop_orders.look_prop_index == 7
     assert !prop_orders.shoot_at_target && !prop_orders.panicked
-    let move_orders = ai_action_wait_control_orders(true, false, true, 7, 10)
+    let move_orders = ai_action_wait_control_orders(AiActionWaitControlOrdersFlags {
+        moving: true,
+        coordinator: false,
+        has_group_prop: true,
+    }, 7, 10)
     assert move_orders.look_priority == 3
     assert move_orders.look_direction_type == 1
     assert move_orders.look_prop_index == -1
-    let idle_orders = ai_action_wait_control_orders(false, true, true, 7, 10)
+    let idle_orders = ai_action_wait_control_orders(AiActionWaitControlOrdersFlags {
+        moving: false,
+        coordinator: true,
+        has_group_prop: true,
+    }, 7, 10)
     assert idle_orders.look_priority == 1
     assert idle_orders.look_direction_type == 0
 }

@@ -64,13 +64,18 @@ pub fn slayer_target_is_eligible(player_index: i32, player_team: i32,
         candidate_team != player_team && candidate_has_unit
 }
 
+@derive(Copy)
+pub struct SlayerUpdateSpeedForScoreFlags {
+    no_kill_penalty: bool,
+    no_death_bonus: bool,
+}
+
 // update_speed_for_score: kill-in-order's speed penalty and death bonus.
 pub fn slayer_update_speed_for_score(killing_speed: f32, dead_speed: f32,
-                                     no_kill_penalty: bool,
-                                     no_death_bonus: bool) -> (f32, f32) {
+                                     flags: SlayerUpdateSpeedForScoreFlags) -> (f32, f32) {
     let mut_killer = killing_speed
     let mut_dead = dead_speed
-    if !no_kill_penalty {
+    if !flags.no_kill_penalty {
         mut_killer -= SLAYER_SPEED_KILL_PENALTY
         if mut_killer >= 1.0 {
             mut_killer -= SLAYER_SPEED_HIGH_DECAY
@@ -80,7 +85,7 @@ pub fn slayer_update_speed_for_score(killing_speed: f32, dead_speed: f32,
             mut_killer = SLAYER_SPEED_KILL_MINIMUM
         }
     }
-    if !no_death_bonus {
+    if !flags.no_death_bonus {
         mut_dead += SLAYER_SPEED_DEATH_BONUS
         if mut_dead <= 1.0 {
             mut_dead += SLAYER_SPEED_DEATH_BONUS
@@ -93,16 +98,21 @@ pub fn slayer_update_speed_for_score(killing_speed: f32, dead_speed: f32,
     (mut_killer, mut_dead)
 }
 
+@derive(Copy)
+pub struct SlayerPlayerUpdateSpeedFlags {
+    no_kill_penalty: bool,
+    no_death_bonus: bool,
+}
+
 // slayer_player_update: per-tick drift back to 1.0 when the variant disables
 // the penalty/bonus.
-pub fn slayer_player_update_speed(speed: f32, no_kill_penalty: bool,
-                                  no_death_bonus: bool) -> f32 {
+pub fn slayer_player_update_speed(speed: f32, flags: SlayerPlayerUpdateSpeedFlags) -> f32 {
     let mut_speed = speed
-    if no_kill_penalty && mut_speed > 1.0 {
+    if flags.no_kill_penalty && mut_speed > 1.0 {
         mut_speed -= SLAYER_SPEED_KILL_REGEN
         if mut_speed < 1.0 { mut_speed = 1.0 }
     }
-    if no_death_bonus && mut_speed < 1.0 {
+    if flags.no_death_bonus && mut_speed < 1.0 {
         mut_speed += SLAYER_SPEED_DEATH_REGEN
         if mut_speed > 1.0 { mut_speed = 1.0 }
     }
@@ -167,16 +177,31 @@ test "slayer score and speed policy" {
     slayer_player_added(mut globals, 2, false)
     assert slayer_get_score(globals, 2, 1, false) == 0
     assert slayer_get_score(globals, 0, 2, true) == 0
-    let (killer, dead) = slayer_update_speed_for_score(1.1, 0.9, false, false)
+    let (killer, dead) = slayer_update_speed_for_score(1.1, 0.9, SlayerUpdateSpeedForScoreFlags {
+        no_kill_penalty: false,
+        no_death_bonus: false,
+    })
     assert killer == 1.0
     assert dead > 0.9 && dead <= SLAYER_SPEED_DEATH_MAXIMUM
-    let (same_k, same_d) = slayer_update_speed_for_score(1.1, 0.9, true, true)
+    let (same_k, same_d) = slayer_update_speed_for_score(1.1, 0.9, SlayerUpdateSpeedForScoreFlags {
+        no_kill_penalty: true,
+        no_death_bonus: true,
+    })
     assert same_k == 1.1 && same_d == 0.9
-    let (low_k, high_d) = slayer_update_speed_for_score(0.8, 1.2, false, false)
+    let (low_k, high_d) = slayer_update_speed_for_score(0.8, 1.2, SlayerUpdateSpeedForScoreFlags {
+        no_kill_penalty: false,
+        no_death_bonus: false,
+    })
     assert low_k == SLAYER_SPEED_KILL_MINIMUM
     assert high_d > 1.2 && high_d <= SLAYER_SPEED_DEATH_MAXIMUM
-    assert slayer_player_update_speed(1.04, true, false) < 1.04
-    assert slayer_player_update_speed(0.95, false, true) > 0.95
+    assert slayer_player_update_speed(1.04, SlayerPlayerUpdateSpeedFlags {
+        no_kill_penalty: true,
+        no_death_bonus: false,
+    }) < 1.04
+    assert slayer_player_update_speed(0.95, SlayerPlayerUpdateSpeedFlags {
+        no_kill_penalty: false,
+        no_death_bonus: true,
+    }) > 0.95
 }
 
 test "slayer target eligibility order and packing" {

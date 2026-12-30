@@ -210,49 +210,67 @@ pub fn ai_type_infection_swarm_movement(
     mut_result
 }
 
+@derive(Copy)
+pub struct AiTypeInfectionSwarmDetachFlags {
+    parent_dead: bool,
+    target_prop_is_parent_unit: bool,
+    target_prop_valid: bool,
+    parent_biped: bool,
+    parent_inhibits_attach: bool,
+}
+
 // Parent unit detach decision from infection_swarm_control. A parent that is
 // not a biped, or a biped whose definition forbids melee attackers attaching,
 // drops its swarm members after 45 ticks; a dead parent keeps them until 75
 // ticks after death only if a valid different target prop exists.
-pub fn ai_type_infection_swarm_detach(parent_dead: bool, parent_time_of_death: i32,
+pub fn ai_type_infection_swarm_detach(flags: AiTypeInfectionSwarmDetachFlags, parent_time_of_death: i32,
                                       now: i32, target_prop_index: i32,
                                       parent_object_index: i32,
-                                      target_prop_is_parent_unit: bool,
-                                      target_prop_valid: bool,
-                                      parent_biped: bool,
-                                      parent_inhibits_attach: bool,
                                       attached_ticks: i32) -> bool {
-    if parent_dead {
+    if flags.parent_dead {
         parent_time_of_death != -1 &&
             parent_time_of_death + AI_INFECTION_PARENT_DEAD_DETACH_TICKS < now &&
-            target_prop_index != -1 && !target_prop_is_parent_unit &&
-            target_prop_valid
+            target_prop_index != -1 && !flags.target_prop_is_parent_unit &&
+            flags.target_prop_valid
     } else {
-        (!parent_biped || parent_inhibits_attach) &&
+        (!flags.parent_biped || flags.parent_inhibits_attach) &&
             attached_ticks > AI_INFECTION_ATTACK_DELAY_TICKS
     }
 }
 
+@derive(Copy)
+pub struct AiTypeInfectionShouldJumpFlags {
+    obey_desire_jump: bool,
+    has_direction: bool,
+    is_intermittent_member: bool,
+    target_in_melee_range: bool,
+    facing_target: bool,
+}
+
 // Jump decision at the end of infection_swarm_control.
-pub fn ai_type_infection_should_jump(obey_desire_jump: bool, has_direction: bool,
-                                     ground_ticks: i32, is_intermittent_member: bool,
-                                     target_in_melee_range: bool,
-                                     facing_target: bool) -> bool {
-    if obey_desire_jump { return true }
-    if has_direction && ground_ticks >= AI_INFECTION_GROUND_TICKS_JUMP {
-        is_intermittent_member || target_in_melee_range || facing_target
+pub fn ai_type_infection_should_jump(flags: AiTypeInfectionShouldJumpFlags,
+                                     ground_ticks: i32) -> bool {
+    if flags.obey_desire_jump { return true }
+    if flags.has_direction && ground_ticks >= AI_INFECTION_GROUND_TICKS_JUMP {
+        flags.is_intermittent_member || flags.target_in_melee_range || flags.facing_target
     } else {
         false
     }
 }
 
+@derive(Copy)
+pub struct AiTypeInfectionMeleeStateFlags {
+    attached_to_unit: bool,
+    attacking_melee: bool,
+    target_in_melee_range: bool,
+}
+
 // Melee attack state selection from attached/attempt states.
-pub fn ai_type_infection_melee_state(attached_to_unit: bool, attacking_melee: bool,
-                                     target_in_melee_range: bool,
+pub fn ai_type_infection_melee_state(flags: AiTypeInfectionMeleeStateFlags,
                                      attack_delay_ticks: i32) -> i32 {
-    if attached_to_unit {
-        if attacking_melee { AI_INFECTION_MELEE_CONTINUOUS } else { AI_INFECTION_MELEE_NONE }
-    } else if target_in_melee_range && attack_delay_ticks == 0 {
+    if flags.attached_to_unit {
+        if flags.attacking_melee { AI_INFECTION_MELEE_CONTINUOUS } else { AI_INFECTION_MELEE_NONE }
+    } else if flags.target_in_melee_range && attack_delay_ticks == 0 {
         AI_INFECTION_MELEE_IMPACT
     } else {
         AI_INFECTION_MELEE_NONE
@@ -337,18 +355,84 @@ test "infection swarm movement attach and jump policy" {
     assert retreat.movement_type == AI_INFECTION_MOVEMENT_AWAY_FROM_PROP
     let obey = ai_type_infection_swarm_movement(11, 0, -1, -1, -1, 4, 0, true)
     assert obey.movement_type == AI_INFECTION_MOVEMENT_OBEY
-    assert !ai_type_infection_swarm_detach(false, 0, 100, -1, 2, false, false, true, false, 46)
-    assert ai_type_infection_swarm_detach(false, 0, 100, -1, 2, false, false, true, true, 46)
-    assert ai_type_infection_swarm_detach(false, 0, 100, -1, 2, false, false, false, false, 46)
-    assert !ai_type_infection_swarm_detach(false, 0, 100, -1, 2, false, false, false, false, 45)
-    assert ai_type_infection_swarm_detach(true, 10, 86, 3, 2, false, true, true, false, 1)
-    assert !ai_type_infection_swarm_detach(true, 10, 85, 3, 2, false, true, true, false, 1)
-    assert ai_type_infection_should_jump(true, false, 0, false, false, false)
-    assert ai_type_infection_should_jump(false, true, 45, true, false, false)
-    assert !ai_type_infection_should_jump(false, true, 44, true, true, true)
-    assert ai_type_infection_melee_state(true, true, false, 0) == AI_INFECTION_MELEE_CONTINUOUS
-    assert ai_type_infection_melee_state(false, false, true, 0) == AI_INFECTION_MELEE_IMPACT
-    assert ai_type_infection_melee_state(false, false, true, 1) == AI_INFECTION_MELEE_NONE
+    assert !ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: false,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: false,
+        parent_biped: true,
+        parent_inhibits_attach: false,
+    }, 0, 100, -1, 2, 46)
+    assert ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: false,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: false,
+        parent_biped: true,
+        parent_inhibits_attach: true,
+    }, 0, 100, -1, 2, 46)
+    assert ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: false,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: false,
+        parent_biped: false,
+        parent_inhibits_attach: false,
+    }, 0, 100, -1, 2, 46)
+    assert !ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: false,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: false,
+        parent_biped: false,
+        parent_inhibits_attach: false,
+    }, 0, 100, -1, 2, 45)
+    assert ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: true,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: true,
+        parent_biped: true,
+        parent_inhibits_attach: false,
+    }, 10, 86, 3, 2, 1)
+    assert !ai_type_infection_swarm_detach(AiTypeInfectionSwarmDetachFlags {
+        parent_dead: true,
+        target_prop_is_parent_unit: false,
+        target_prop_valid: true,
+        parent_biped: true,
+        parent_inhibits_attach: false,
+    }, 10, 85, 3, 2, 1)
+    assert ai_type_infection_should_jump(AiTypeInfectionShouldJumpFlags {
+        obey_desire_jump: true,
+        has_direction: false,
+        is_intermittent_member: false,
+        target_in_melee_range: false,
+        facing_target: false,
+    }, 0)
+    assert ai_type_infection_should_jump(AiTypeInfectionShouldJumpFlags {
+        obey_desire_jump: false,
+        has_direction: true,
+        is_intermittent_member: true,
+        target_in_melee_range: false,
+        facing_target: false,
+    }, 45)
+    assert !ai_type_infection_should_jump(AiTypeInfectionShouldJumpFlags {
+        obey_desire_jump: false,
+        has_direction: true,
+        is_intermittent_member: true,
+        target_in_melee_range: true,
+        facing_target: true,
+    }, 44)
+    assert ai_type_infection_melee_state(AiTypeInfectionMeleeStateFlags {
+        attached_to_unit: true,
+        attacking_melee: true,
+        target_in_melee_range: false,
+    }, 0) == AI_INFECTION_MELEE_CONTINUOUS
+    assert ai_type_infection_melee_state(AiTypeInfectionMeleeStateFlags {
+        attached_to_unit: false,
+        attacking_melee: false,
+        target_in_melee_range: true,
+    }, 0) == AI_INFECTION_MELEE_IMPACT
+    assert ai_type_infection_melee_state(AiTypeInfectionMeleeStateFlags {
+        attached_to_unit: false,
+        attacking_melee: false,
+        target_in_melee_range: true,
+    }, 1) == AI_INFECTION_MELEE_NONE
     let jump = ai_type_infection_clamped_jump_velocity(1.0, 0.0, 0.2, 0.01, false, 0.5)
     assert std.f32.abs(jump.0 - 0.01) < 0.001 && std.f32.abs(jump.1) < 0.001
     assert std.f32.abs(jump.2 - 0.075) < 0.001

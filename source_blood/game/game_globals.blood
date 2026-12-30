@@ -167,16 +167,22 @@ pub fn game_globals_material_get_name(material_type: i16) -> str {
     "NONE"
 }
 
+@derive(Copy)
+pub struct GameGlobalsDifficultyValueByDifficultyFlags {
+    information_present: bool,
+    dynamic_active: bool,
+}
+
 // game_difficulty_get_value_by_difficulty: reads the caller-supplied matg
 // difficulty table at the clamped level and applies Shadowrun's dynamic
 // ratio when active (values growing with difficulty scale by ratio; shrinking
 // values by two less the ratio).
 pub fn game_globals_difficulty_value_by_difficulty(
-    values: [[f32; 4]; 35], information_present: bool,
-    value_type: i16, difficulty: i16, dynamic_active: bool,
+    values: [[f32; 4]; 35], flags: GameGlobalsDifficultyValueByDifficultyFlags,
+    value_type: i16, difficulty: i16,
     dynamic_ratio: f32) -> f32 {
     let result: f32 = 1.0
-    if information_present && value_type >= 0 &&
+    if flags.information_present && value_type >= 0 &&
         value_type < GAME_GLOBALS_NUMBER_OF_DIFFICULTY_VALUES.to_i16() {
         let level = if difficulty < 0 { 0 }
             else if difficulty >= GAME_GLOBALS_DIFFICULTY_LEVEL_COUNT {
@@ -187,7 +193,7 @@ pub fn game_globals_difficulty_value_by_difficulty(
         let lower = row[if level > 0 { level - 1 } else { 0 }.to_u64()]
         let upper = row[if level > 0 { level } else { 1 }.to_u64()]
         result = value
-        if dynamic_active {
+        if flags.dynamic_active {
             if lower < upper {
                 result = value * dynamic_ratio
             } else {
@@ -198,24 +204,40 @@ pub fn game_globals_difficulty_value_by_difficulty(
     result
 }
 
+@derive(Copy)
+pub struct GameGlobalsDifficultyGetValueFlags {
+    information_present: bool,
+    dynamic_active: bool,
+}
+
 pub fn game_globals_difficulty_get_value(
-    values: [[f32; 4]; 35], information_present: bool,
-    value_type: i16, difficulty_level: i16, dynamic_active: bool,
+    values: [[f32; 4]; 35], flags: GameGlobalsDifficultyGetValueFlags,
+    value_type: i16, difficulty_level: i16,
     dynamic_ratio: f32) -> f32 {
-    game_globals_difficulty_value_by_difficulty(values, information_present,
-        value_type, difficulty_level, dynamic_active, dynamic_ratio)
+    game_globals_difficulty_value_by_difficulty(values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: flags.information_present,
+        dynamic_active: flags.dynamic_active,
+    },
+        value_type, difficulty_level, dynamic_ratio)
+}
+
+@derive(Copy)
+pub struct GameGlobalsDifficultyGetTeamValueFlags {
+    information_present: bool,
+    game_engine_running: bool,
+    team_is_enemy: bool,
+    dynamic_active: bool,
 }
 
 // game_difficulty_get_team_value: multiplayer forces normal difficulty;
 // campaign friends remap through the friend setting table (falling back to
 // normal when none), enemies on non-engine maps apply the MCC skull scale.
 pub fn game_globals_difficulty_get_team_value(
-    values: [[f32; 4]; 35], information_present: bool,
+    values: [[f32; 4]; 35], flags: GameGlobalsDifficultyGetTeamValueFlags,
     value_type: i16, difficulty_level: i16,
-    game_engine_running: bool, team_is_enemy: bool,
-    mcc_difficulty_scale: f32, dynamic_active: bool,
+    mcc_difficulty_scale: f32,
     dynamic_ratio: f32) -> f32 {
-    if !game_engine_running && !team_is_enemy {
+    if !flags.game_engine_running && !flags.team_is_enemy {
         if value_type < 0 ||
             value_type >= GAME_GLOBALS_NUMBER_OF_DIFFICULTY_VALUES.to_i16() {
             return 1.0
@@ -224,20 +246,26 @@ pub fn game_globals_difficulty_get_team_value(
             GAME_GLOBALS_FRIEND_SETTINGS[value_type.to_u64()]
         if friend_type == GAME_GLOBALS_NO_FRIEND_SETTING {
             return game_globals_difficulty_value_by_difficulty(values,
-                information_present, value_type, GAME_DIFFICULTY_NORMAL,
-                dynamic_active, dynamic_ratio)
+                GameGlobalsDifficultyValueByDifficultyFlags {
+                    information_present: flags.information_present,
+                    dynamic_active: flags.dynamic_active,
+                }, value_type, GAME_DIFFICULTY_NORMAL, dynamic_ratio)
         }
         return game_globals_difficulty_value_by_difficulty(values,
-            information_present, friend_type, difficulty_level,
-            dynamic_active, dynamic_ratio)
+            GameGlobalsDifficultyValueByDifficultyFlags {
+                information_present: flags.information_present,
+                dynamic_active: flags.dynamic_active,
+            }, friend_type, difficulty_level, dynamic_ratio)
     }
-    let effective_difficulty = if game_engine_running {
+    let effective_difficulty = if flags.game_engine_running {
         GAME_DIFFICULTY_NORMAL
     } else { difficulty_level }
     let result = game_globals_difficulty_value_by_difficulty(values,
-        information_present, value_type, effective_difficulty,
-        dynamic_active, dynamic_ratio)
-    if !game_engine_running {
+        GameGlobalsDifficultyValueByDifficultyFlags {
+            information_present: flags.information_present,
+            dynamic_active: flags.dynamic_active,
+        }, value_type, effective_difficulty, dynamic_ratio)
+    if !flags.game_engine_running {
         result * mcc_difficulty_scale
     } else { result }
 }
@@ -256,21 +284,33 @@ test "difficulty table lookup and dynamic ratio" {
     let info = game_globals_difficulty_information_empty()
     info.values[GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE.to_u64()] =
         [0.5, 1.0, 1.5, 2.0]
-    assert game_globals_difficulty_value_by_difficulty(info.values, false,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD,
-        false, 1.0) == 1.0
-    assert game_globals_difficulty_value_by_difficulty(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, -3, false, 1.0) == 0.5
-    assert game_globals_difficulty_value_by_difficulty(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, 99, false, 1.0) == 2.0
-    assert game_globals_difficulty_value_by_difficulty(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD,
-        true, 1.5) == 2.25
+    assert game_globals_difficulty_value_by_difficulty(info.values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: false,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD, 1.0) == 1.0
+    assert game_globals_difficulty_value_by_difficulty(info.values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: true,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, -3, 1.0) == 0.5
+    assert game_globals_difficulty_value_by_difficulty(info.values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: true,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, 99, 1.0) == 2.0
+    assert game_globals_difficulty_value_by_difficulty(info.values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: true,
+        dynamic_active: true,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD, 1.5) == 2.25
     info.values[GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_VITALITY.to_u64()] =
         [2.0, 1.0, 0.5, 0.25]
-    assert game_globals_difficulty_value_by_difficulty(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_VITALITY, GAME_DIFFICULTY_HARD,
-        true, 1.5) == 0.25
+    assert game_globals_difficulty_value_by_difficulty(info.values, GameGlobalsDifficultyValueByDifficultyFlags {
+        information_present: true,
+        dynamic_active: true,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_VITALITY, GAME_DIFFICULTY_HARD, 1.5) == 0.25
 }
 
 test "team difficulty friend remap, engine override and skull scale" {
@@ -282,19 +322,36 @@ test "team difficulty friend remap, engine override and skull scale" {
     info.values[GAME_GLOBALS_DIFFICULTY_VALUE_PROJECTILE_ERROR.to_u64()] =
         [1.0, 1.25, 1.5, 2.0]
     // Friendly team maps enemy damage to friend damage.
-    assert game_globals_difficulty_get_team_value(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD,
-        false, false, 2.0, false, 1.0) == 0.6
+    assert game_globals_difficulty_get_team_value(info.values, GameGlobalsDifficultyGetTeamValueFlags {
+        information_present: true,
+        game_engine_running: false,
+        team_is_enemy: false,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD, 2.0, 1.0) == 0.6
     // Friendly value with no friend mapping uses normal enemy value.
-    assert game_globals_difficulty_get_team_value(info.values, true,
+    assert game_globals_difficulty_get_team_value(info.values, GameGlobalsDifficultyGetTeamValueFlags {
+        information_present: true,
+        game_engine_running: false,
+        team_is_enemy: false,
+        dynamic_active: false,
+    },
         GAME_GLOBALS_DIFFICULTY_VALUE_PROJECTILE_ERROR,
-        GAME_DIFFICULTY_HARD, false, false, 2.0, false, 1.0) == 1.25
+        GAME_DIFFICULTY_HARD, 2.0, 1.0) == 1.25
     // Enemy in campaign applies the MCC difficulty multiplier.
-    assert game_globals_difficulty_get_team_value(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD,
-        false, true, 1.5, false, 1.0) == 4.5
+    assert game_globals_difficulty_get_team_value(info.values, GameGlobalsDifficultyGetTeamValueFlags {
+        information_present: true,
+        game_engine_running: false,
+        team_is_enemy: true,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD, 1.5, 1.0) == 4.5
     // Multiplayer engine running forces normal difficulty and skips skulls.
-    assert game_globals_difficulty_get_team_value(info.values, true,
-        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD,
-        true, false, 3.0, false, 1.0) == 2.0
+    assert game_globals_difficulty_get_team_value(info.values, GameGlobalsDifficultyGetTeamValueFlags {
+        information_present: true,
+        game_engine_running: true,
+        team_is_enemy: false,
+        dynamic_active: false,
+    },
+        GAME_GLOBALS_DIFFICULTY_VALUE_ENEMY_DAMAGE, GAME_DIFFICULTY_HARD, 3.0, 1.0) == 2.0
 }

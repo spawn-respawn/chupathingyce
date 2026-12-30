@@ -88,8 +88,14 @@ pub fn engine_type(has_engine: bool, r#type: i32) -> i32 {
     if has_engine { r#type } else { NONE }
 }
 
+@derive(Copy)
+pub struct GameTypeStateFlags {
+    have_team: bool,
+    have_scores: bool,
+}
+
 pub fn game_type_state(state: CeGameState, kind: i32, engine: i32,
-                       have_team: bool, have_scores: bool)
+                       flags: GameTypeStateFlags)
     -> (CeGameState, bool) {
     let expected = if kind == CE_GAME_STATE_SLAYER { GAME_ENGINE_SLAYER }
         else if kind == CE_GAME_STATE_CTF { GAME_ENGINE_CTF }
@@ -98,12 +104,12 @@ pub fn game_type_state(state: CeGameState, kind: i32, engine: i32,
         else if kind == CE_GAME_STATE_RACE { GAME_ENGINE_RACE }
         else { NONE }
     if expected == NONE || engine != expected ||
-        (kind == CE_GAME_STATE_KING && !have_team) {
+        (kind == CE_GAME_STATE_KING && !flags.have_team) {
         return (ce_game_copy(state), false)
     }
     let mut_state = ce_game_copy(state)
     mut_state.states += 1
-    if kind == CE_GAME_STATE_KING && have_scores {
+    if kind == CE_GAME_STATE_KING && flags.have_scores {
         mut_state.have_hill = true
         mut_state.hill = 1
     }
@@ -114,17 +120,22 @@ pub fn count_short(count: i32) -> i16 {
     if count < 0 { 0 } else if count > 32767 { 32767 } else { count.to_i16() }
 }
 
-pub fn statistics(state: CeGameState, player_exists: bool,
-                  oddball_or_king: bool, game_specific: i32)
+@derive(Copy)
+pub struct StatisticsFlags {
+    player_exists: bool,
+    oddball_or_king: bool,
+}
+
+pub fn statistics(state: CeGameState, flags: StatisticsFlags, game_specific: i32)
     -> (CeGameState, [i32; 4], i32) {
-    if !player_exists {
+    if !flags.player_exists {
         let mut_s = ce_game_copy(state)
         mut_s.refused += 1
         return (mut_s, [0; 4], 0)
     }
     let mut_specific: [i32; 4] = [0; 4]
     mut_specific[0] = count_short(game_specific).to_i32()
-    if oddball_or_king {
+    if flags.oddball_or_king {
         let converted = game_specific * TICKS_PER_SECOND
         mut_specific[0] = count_short(converted).to_i32()
     }
@@ -133,34 +144,45 @@ pub fn statistics(state: CeGameState, player_exists: bool,
     (mut_state, mut_specific, count_short(game_specific).to_i32())
 }
 
-pub fn unit_killed(state: CeGameState, unit_valid: bool,
-                   player_told: bool, dead: bool, now: i32)
+@derive(Copy)
+pub struct UnitKilledFlags {
+    unit_valid: bool,
+    player_told: bool,
+    dead: bool,
+}
+
+pub fn unit_killed(state: CeGameState, flags: UnitKilledFlags, now: i32)
     -> (CeGameState, bool, bool) {
-    if !unit_valid {
+    if !flags.unit_valid {
         let mut_s = ce_game_copy(state)
         mut_s.refused += 1
         return (mut_s, false, false)
     }
     let mut_state = ce_game_copy(state)
     mut_state.kills += 1
-    let tell = if dead {
+    let tell = if flags.dead {
         false
     } else {
-        let old = if player_told { state.death_told_time[0] } else { -1 }
+        let old = if flags.player_told { state.death_told_time[0] } else { -1 }
         old == NONE || now - old > DEATH_TOLD_TICKS
     }
-    if player_told {
+    if flags.player_told {
         mut_state.death_told_time[0] = NONE
     }
     (mut_state, true, tell)
 }
 
-pub fn hud_message(state: CeGameState, player_exists: bool, kind: i32,
-                   dead_exists: bool, now: i32)
+@derive(Copy)
+pub struct HudMessageFlags {
+    player_exists: bool,
+    dead_exists: bool,
+}
+
+pub fn hud_message(state: CeGameState, flags: HudMessageFlags, kind: i32, now: i32)
     -> (CeGameState, bool, CeHudDeath) {
     let empty = CeHudDeath { dead: NONE, killer: NONE,
         friendly_fire: false, by_vehicle: false }
-    if !player_exists || !dead_exists {
+    if !flags.player_exists || !flags.dead_exists {
         let mut_s = ce_game_copy(state)
         mut_s.refused += 1
         return (mut_s, false, empty)
@@ -187,22 +209,29 @@ pub fn weapon_slot(weapon_indices: [i32], weapon_index: i32) -> i16 {
     NONE.to_i16()
 }
 
-pub fn action_result(state: CeGameState, player_exists: bool,
-                     unit_valid: bool, result: i32, object_valid: bool,
-                     dropped_valid: bool) -> (CeGameState, bool, i32) {
-    if !player_exists {
+@derive(Copy)
+pub struct ActionResultFlags {
+    player_exists: bool,
+    unit_valid: bool,
+    object_valid: bool,
+    dropped_valid: bool,
+}
+
+pub fn action_result(state: CeGameState, flags: ActionResultFlags, result: i32) -> (CeGameState, bool, i32) {
+    let dropped_valid = flags.dropped_valid
+    if !flags.player_exists {
         let mut_s = ce_game_copy(state)
         mut_s.refused += 1
         return (mut_s, false, NONE)
     }
-    if !unit_valid { return (ce_game_copy(state), false, NONE) }
+    if !flags.unit_valid { return (ce_game_copy(state), false, NONE) }
     let mut_state = ce_game_copy(state)
     mut_state.results += 1
     let mut_outcome: i32 = 0
     if result >= 0 && result <= 2 {
-        if object_valid { mut_outcome = 1 }
+        if flags.object_valid { mut_outcome = 1 }
     } else if result == 3 {
-        if object_valid { mut_outcome = 2 }
+        if flags.object_valid { mut_outcome = 2 }
     } else if result == 4 || result == 5 { mut_outcome = 3 }
     let _ = dropped_valid
     (mut_state, true, mut_outcome)
@@ -290,11 +319,11 @@ test "ce game counts statistics and summary" {
     assert count_short(40000) == 32767
     assert count_short(12) == 12
     let state = ce_game_begin()
-    let stat = statistics(state, true, false, 4)
+    let stat = statistics(state, StatisticsFlags { player_exists: true, oddball_or_king: false }, 4)
     assert stat.0.statistics == 1 && stat.1[0] == 4
-    let odd = statistics(state, true, true, 2)
+    let odd = statistics(state, StatisticsFlags { player_exists: true, oddball_or_king: true }, 2)
     assert odd.1[0] == 60
-    let refused = statistics(state, false, false, 1)
+    let refused = statistics(state, StatisticsFlags { player_exists: false, oddball_or_king: false }, 1)
     assert refused.0.refused == 1
     let summary = ce_game_summary(stat.0)
     assert summary.text.contains("1 statistics")
@@ -305,11 +334,23 @@ test "ce game deaths hud actions and dispatch" {
     let state = ce_game_begin()
     assert weapon_slot([1, 2, 3], 2) == 1
     assert weapon_slot([1, 2, 3], 9) == -1
-    let killed = unit_killed(state, true, true, false, 100)
+    let killed = unit_killed(state, UnitKilledFlags {
+        unit_valid: true,
+        player_told: true,
+        dead: false,
+    }, 100)
     assert killed.0.kills == 1 && killed.1 && killed.2
-    let hud = hud_message(state, true, HUD_DEATH_SELF, true, 110)
+    let hud = hud_message(state, HudMessageFlags {
+        player_exists: true,
+        dead_exists: true,
+    }, HUD_DEATH_SELF, 110)
     assert hud.0.deaths_told == 1 && hud.2.dead == 0 && hud.2.killer == 0
-    let action = action_result(state, true, true, 0, true, false)
+    let action = action_result(state, ActionResultFlags {
+        player_exists: true,
+        unit_valid: true,
+        object_valid: true,
+        dropped_valid: false,
+    }, 0)
     assert action.0.results == 1 && action.2 == 1
     let reloaded = reload(state, true, CE_GAME_STATE_RELOAD_PICKUP)
     assert reloaded.0.reloads == 1 && reloaded.2 == 1

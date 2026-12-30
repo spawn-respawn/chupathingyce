@@ -40,9 +40,15 @@ pub fn glb_host_decode_limits(width: u64, height: u64) -> bool {
     width <= GLB_HOST_MAX_DIMENSION && height <= GLB_HOST_MAX_DIMENSION
 }
 
-pub fn glb_host_decode_request(bytes_present: bool, dest_present: bool,
+@derive(Copy)
+pub struct GlbHostDecodeRequestFlags {
+    bytes_present: bool,
+    dest_present: bool,
+}
+
+pub fn glb_host_decode_request(flags: GlbHostDecodeRequestFlags,
                                width: u64, height: u64) -> bool {
-    bytes_present && dest_present && glb_host_decode_limits(width, height)
+    flags.bytes_present && flags.dest_present && glb_host_decode_limits(width, height)
 }
 
 pub fn glb_host_decode_matches(width: u64, height: u64,
@@ -73,11 +79,26 @@ test "glb host measure and decode admission match bridge bounds" {
     assert !glb_host_measure_request(false, 2, 4, 4, 16)
     assert !glb_host_measure_request(true, 1, 4, 4, 16)
 
-    assert glb_host_decode_request(true, true, 8192, 8192)
-    assert !glb_host_decode_request(true, true, 8193, 1)
-    assert !glb_host_decode_request(true, true, 1, 8193)
-    assert !glb_host_decode_request(false, true, 4, 4)
-    assert !glb_host_decode_request(true, false, 4, 4)
+    assert glb_host_decode_request(GlbHostDecodeRequestFlags {
+        bytes_present: true,
+        dest_present: true,
+    }, 8192, 8192)
+    assert !glb_host_decode_request(GlbHostDecodeRequestFlags {
+        bytes_present: true,
+        dest_present: true,
+    }, 8193, 1)
+    assert !glb_host_decode_request(GlbHostDecodeRequestFlags {
+        bytes_present: true,
+        dest_present: true,
+    }, 1, 8193)
+    assert !glb_host_decode_request(GlbHostDecodeRequestFlags {
+        bytes_present: false,
+        dest_present: true,
+    }, 4, 4)
+    assert !glb_host_decode_request(GlbHostDecodeRequestFlags {
+        bytes_present: true,
+        dest_present: false,
+    }, 4, 4)
     assert glb_host_decode_matches(4, 4, 4, 4)
     assert !glb_host_decode_matches(4, 4, 4, 3)
     assert !glb_host_decode_matches(0, 4, 0, 4)

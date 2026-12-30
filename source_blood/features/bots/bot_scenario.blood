@@ -548,10 +548,16 @@ pub fn bot_scenario_test_point(boxes: [BotScenarioBox],
     false
 }
 
+@derive(Copy)
+pub struct BotScenarioBoxRayFlags {
+    front: bool,
+    back: bool,
+}
+
 // bot_scenario_box_ray: slab intersection returning the entry/exit fraction
 // and face (+z 0, -z 1, +x 2, -x 3, +y 4, -y 5).
 pub fn bot_scenario_box_ray(box: BotScenarioBox, point: [f32; 3],
-                            vector: [f32; 3], front: bool, back: bool,
+                            vector: [f32; 3], flags: BotScenarioBoxRayFlags,
                             initial_t: f32) -> BotScenarioRayHit {
     let miss = BotScenarioRayHit {
         hit: false, t: initial_t, face: -1, leaving: false,
@@ -591,13 +597,13 @@ pub fn bot_scenario_box_ray(box: BotScenarioBox, point: [f32; 3],
         }
         axis += 1
     }
-    if front && enter >= 0.0 && enter <= 1.0 && enter_face != -1 &&
+    if flags.front && enter >= 0.0 && enter <= 1.0 && enter_face != -1 &&
         enter < initial_t {
         return BotScenarioRayHit {
             hit: true, t: enter, face: enter_face, leaving: false,
         }
     }
-    if back && enter < 0.0 && leave >= 0.0 && leave <= 1.0 &&
+    if flags.back && enter < 0.0 && leave >= 0.0 && leave <= 1.0 &&
         leave_face != -1 && leave < initial_t {
         return BotScenarioRayHit {
             hit: true, t: leave, face: leave_face, leaving: true,
@@ -606,22 +612,29 @@ pub fn bot_scenario_box_ray(box: BotScenarioBox, point: [f32; 3],
     miss
 }
 
+@derive(Copy)
+pub struct BotScenarioTestVectorFlags {
+    front_flag: bool,
+    back_flag: bool,
+}
+
 // bot_scenario_test_vector (zero radius): nearest front/back face across the
 // arena boxes. With neither flag set both directions are tested.
 pub fn bot_scenario_test_vector(boxes: [BotScenarioBox], point: [f32; 3],
-                                vector: [f32; 3], front_flag: bool,
-                                back_flag: bool, initial_t: f32)
+                                vector: [f32; 3], flags: BotScenarioTestVectorFlags, initial_t: f32)
     -> BotScenarioRayResult {
     let mut_t = initial_t
     let hit_box: i16 = -1
     let hit_face: i16 = -1
     let hit_leaving = false
-    let front = front_flag || !back_flag
-    let back = back_flag || !front_flag
+    let front = flags.front_flag || !flags.back_flag
+    let back = flags.back_flag || !flags.front_flag
     let index: u64 = 0
     while index < boxes.len() {
-        let hit = bot_scenario_box_ray(boxes[index], point, vector, front,
-            back, mut_t)
+        let hit = bot_scenario_box_ray(boxes[index], point, vector, BotScenarioBoxRayFlags {
+            front: front,
+            back: back,
+        }, mut_t)
         if hit.hit {
             mut_t = hit.t
             hit_box = index.to_i16()
@@ -709,10 +722,16 @@ pub fn bot_scenario_team(slot: i16) -> i16 {
     slot & 1
 }
 
-pub fn bot_scenario_ignores_player(enabled: bool, slot: i16,
-                                   role_count: i32, role_used: bool) -> bool {
-    if !enabled { return false }
-    slot < 0 || slot.to_i32() >= role_count || !role_used
+@derive(Copy)
+pub struct BotScenarioIgnoresPlayerFlags {
+    enabled: bool,
+    role_used: bool,
+}
+
+pub fn bot_scenario_ignores_player(flags: BotScenarioIgnoresPlayerFlags, slot: i16,
+                                   role_count: i32) -> bool {
+    if !flags.enabled { return false }
+    slot < 0 || slot.to_i32() >= role_count || !flags.role_used
 }
 
 pub fn bot_scenario_ticks(seconds: f32) -> i32 {
@@ -827,19 +846,27 @@ pub fn bot_scenario_end_reason(end: u32) -> [u8] {
     }
 }
 
+@derive(Copy)
+pub struct BotScenarioControlDecisionFlags {
+    enabled: bool,
+    role_used: bool,
+    hold_until_hurt: bool,
+    hurt: bool,
+    puppet: bool,
+    goal_valid: bool,
+}
+
 // The parsed settings control action policy for a slot in the current phase.
-pub fn bot_scenario_control_decision(enabled: bool, phase: i16, slot: i16,
-                                     role_count: i32, role_used: bool,
-                                     hold_until_hurt: bool, hurt: bool,
-                                     puppet: bool, goal_valid: bool) -> i16 {
-    if !enabled { return BOT_SCENARIO_CONTROL_AI }
+pub fn bot_scenario_control_decision(flags: BotScenarioControlDecisionFlags, phase: i16, slot: i16,
+                                     role_count: i32) -> i16 {
+    if !flags.enabled { return BOT_SCENARIO_CONTROL_AI }
     if phase != BOT_SCENARIO_PHASE_RUN || slot < 0 ||
-        slot.to_i32() >= role_count || !role_used {
+        slot.to_i32() >= role_count || !flags.role_used {
         return BOT_SCENARIO_CONTROL_ACTION
     }
-    if hold_until_hurt && !hurt { return BOT_SCENARIO_CONTROL_ACTION }
-    if puppet { return BOT_SCENARIO_CONTROL_ACTION }
-    if goal_valid { return BOT_SCENARIO_CONTROL_GOAL }
+    if flags.hold_until_hurt && !flags.hurt { return BOT_SCENARIO_CONTROL_ACTION }
+    if flags.puppet { return BOT_SCENARIO_CONTROL_ACTION }
+    if flags.goal_valid { return BOT_SCENARIO_CONTROL_GOAL }
     BOT_SCENARIO_CONTROL_AI
 }
 
@@ -1264,17 +1291,23 @@ fn bot_scenario_metrics_distance3d(a: [f32; 3], b: [f32; 3]) -> f32 {
     std.f32.sqrt(x * x + y * y + z * z)
 }
 
+@derive(Copy)
+pub struct BotScenarioObserveMetricsFlags {
+    have_unit: bool,
+    have_truth: bool,
+    goal_valid: bool,
+}
+
 // bot_scenario_observe: one subject's tick of trial metrics and aim error.
 // Returns the aim error in degrees, or -1 when no visible truth was available.
 pub fn bot_scenario_observe_metrics(mut metrics: BotScenarioMetrics,
                                     observation: BotScenarioObservation,
                                     origin: [f32; 3], eye: [f32; 3],
-                                    have_unit: bool, have_truth: bool,
-                                    truth: [f32; 3], elapsed: i32,
-                                    goal_valid: bool) -> f32 {
-    if !have_unit { return -1.0 }
+                                    flags: BotScenarioObserveMetricsFlags,
+                                    truth: [f32; 3], elapsed: i32) -> f32 {
+    if !flags.have_unit { return -1.0 }
     let mut_aim_error: f32 = -1.0
-    if have_truth && observation.target_visible {
+    if flags.have_truth && observation.target_visible {
         let cos_pitch = std.f32.cos(observation.facing[1])
         let fx = std.f32.cos(observation.facing[0]) * cos_pitch
         let fy = std.f32.sin(observation.facing[0]) * cos_pitch
@@ -1368,7 +1401,7 @@ pub fn bot_scenario_observe_metrics(mut metrics: BotScenarioMetrics,
             }
         }
     }
-    if have_truth && !observation.target_visible &&
+    if flags.have_truth && !observation.target_visible &&
         observation.target_source == BOT_SCENARIO_SOURCE_ATTACKER &&
         bot_scenario_metrics_distance3d(observation.target_belief, truth) < 0.05 {
         metrics.unseen_exact_ticks += 1
@@ -1376,7 +1409,7 @@ pub fn bot_scenario_observe_metrics(mut metrics: BotScenarioMetrics,
     if observation.route_following || observation.route_searching {
         metrics.route_ticks += 1
     }
-    if goal_valid && metrics.arrived == -1 &&
+    if flags.goal_valid && metrics.arrived == -1 &&
         observation.navigation_result == BOT_NAVIGATION_RESULT_ARRIVED.to_i16() {
         metrics.arrived = elapsed
     }
@@ -1417,12 +1450,18 @@ pub fn bot_scenario_record_tick(mut timing: BotScenarioTiming,
     true
 }
 
+@derive(Copy)
+pub struct BotScenarioCameraGoalFlags {
+    subject_valid: bool,
+    other_valid: bool,
+    observed: bool,
+}
+
 // bot_scenario_camera_goal: first-person, follow or overview placement.
 pub fn bot_scenario_camera_goal(setup: BotScenarioSetup, phase: i16,
                                 center: [f32; 3], subject_origin: [f32; 3],
-                                subject_eye: [f32; 3], subject_valid: bool,
-                                other_origin: [f32; 3], other_valid: bool,
-                                observed: bool,
+                                subject_eye: [f32; 3], flags: BotScenarioCameraGoalFlags,
+                                other_origin: [f32; 3],
                                 observed_facing: [f32; 2])
     -> BotScenarioCameraGoal {
     let camera = if phase == BOT_SCENARIO_PHASE_ARENA ||
@@ -1432,13 +1471,13 @@ pub fn bot_scenario_camera_goal(setup: BotScenarioSetup, phase: i16,
     let goal = BotScenarioCameraGoal {
         position: [0.0, 0.0, 0.0], focus: [0.0, 0.0, 0.0], snap: false,
     }
-    if camera != BOT_SCENARIO_CAMERA_OVERVIEW && subject_valid &&
+    if camera != BOT_SCENARIO_CAMERA_OVERVIEW && flags.subject_valid &&
         setup.roles[0].used && !setup.roles[0].puppet {
         if camera == BOT_SCENARIO_CAMERA_FIRST_PERSON {
-            let yaw = if observed {
+            let yaw = if flags.observed {
                 observed_facing[0]
             } else { setup.roles[0].yaw }
-            let pitch = if observed { observed_facing[1] } else { 0.0 }
+            let pitch = if flags.observed { observed_facing[1] } else { 0.0 }
             let cos_pitch = std.f32.cos(pitch)
             let fx = std.f32.cos(yaw) * cos_pitch
             let fy = std.f32.sin(yaw) * cos_pitch
@@ -1462,7 +1501,7 @@ pub fn bot_scenario_camera_goal(setup: BotScenarioSetup, phase: i16,
             mut_other = bot_scenario_world_point(center, setup.goal_x,
                 setup.goal_y)
             mut_have_other = true
-        } else if setup.role_count > 1 && other_valid {
+        } else if setup.role_count > 1 && flags.other_valid {
             mut_other = other_origin
             mut_have_other = true
         }
@@ -1615,26 +1654,26 @@ test "scenario tables, arena boxes and ray slabs" {
     assert corner[0] == 1.0 && corner[1] == 0.5 && corner[2] == 1.0
     // A ray from x=-3 along +x enters the -x face (3) at t=2/6 = 1/3.
     let hit = bot_scenario_box_ray(wall, [-3.0, 0.0, 0.5],
-        [6.0, 0.0, 0.0], true, false, 2.0)
+        [6.0, 0.0, 0.0], BotScenarioBoxRayFlags { front: true, back: false }, 2.0)
     assert hit.hit && hit.face == 3 && !hit.leaving
     assert std.f32.abs(hit.t - 0.3333333) < 0.001
     // A zero component inside the slab leaves the other axes to intersect.
     let miss = bot_scenario_box_ray(wall, [-3.0, 1.0, 0.5],
-        [6.0, 0.0, 0.0], true, false, 2.0)
+        [6.0, 0.0, 0.0], BotScenarioBoxRayFlags { front: true, back: false }, 2.0)
     assert !miss.hit
     // From inside the box, back-facing leaves through +x (face 2) at t=4/6.
     let leaving = bot_scenario_box_ray(wall, [0.0, 0.0, 0.5],
-        [6.0, 0.0, 0.0], false, true, 2.0)
+        [6.0, 0.0, 0.0], BotScenarioBoxRayFlags { front: false, back: true }, 2.0)
     assert leaving.hit && leaving.leaving && leaving.face == 2
     assert std.f32.abs(leaving.t - 0.1666667) < 0.001
     let boxes2: [BotScenarioBox; 2] = [wall, BotScenarioBox {
         kind: 1, minimum: [2.0, -1.0, 0.0], maximum: [4.0, 1.0, 1.0],
     }]
     let nearest = bot_scenario_test_vector(boxes2, [-3.0, 0.0, 0.5],
-        [10.0, 0.0, 0.0], true, false, 2.0)
+        [10.0, 0.0, 0.0], BotScenarioTestVectorFlags { front_flag: true, back_flag: false }, 2.0)
     assert nearest.hit && nearest.box_index == 0 && nearest.face == 3
     assert !bot_scenario_test_vector(boxes2, [-3.0, 3.0, 0.5],
-        [10.0, 0.0, 0.0], true, false, 2.0).hit
+        [10.0, 0.0, 0.0], BotScenarioTestVectorFlags { front_flag: true, back_flag: false }, 2.0).hit
 }
 
 test "scenario target selection and role counts" {
@@ -1675,10 +1714,22 @@ test "scenario target selection and role counts" {
     assert bot_scenario_role_count(7, 6) == 0
     assert bot_scenario_role_count(0, 6) == 2
     assert bot_scenario_team(3) == 1 && bot_scenario_team(4) == 0
-    assert !bot_scenario_ignores_player(true, 0, 2, true)
-    assert !bot_scenario_ignores_player(false, 0, 2, true)
-    assert bot_scenario_ignores_player(true, 2, 2, true)
-    assert bot_scenario_ignores_player(true, 0, 2, false)
+    assert !bot_scenario_ignores_player(BotScenarioIgnoresPlayerFlags {
+        enabled: true,
+        role_used: true,
+    }, 0, 2)
+    assert !bot_scenario_ignores_player(BotScenarioIgnoresPlayerFlags {
+        enabled: false,
+        role_used: true,
+    }, 0, 2)
+    assert bot_scenario_ignores_player(BotScenarioIgnoresPlayerFlags {
+        enabled: true,
+        role_used: true,
+    }, 2, 2)
+    assert bot_scenario_ignores_player(BotScenarioIgnoresPlayerFlags {
+        enabled: true,
+        role_used: false,
+    }, 0, 2)
 }
 
 test "scenario rng, cursor, parsing and end conditions" {
@@ -1758,12 +1809,30 @@ test "scenario rng, cursor, parsing and end conditions" {
     pickup.pickup_weapon_index = 7
     pickup.subject_has_pickup_weapon = true
     assert bot_scenario_end_condition(pickup) == BOT_SCENARIO_END_PICKED_UP
-    assert bot_scenario_control_decision(true, 4, 0, 2, true, true, false,
-        true, false) == BOT_SCENARIO_CONTROL_ACTION
-    assert bot_scenario_control_decision(true, 4, 0, 2, true, false, true,
-        false, true) == BOT_SCENARIO_CONTROL_GOAL
-    assert bot_scenario_control_decision(false, 4, 0, 2, true, false, false,
-        false, true) == BOT_SCENARIO_CONTROL_AI
+    assert bot_scenario_control_decision(BotScenarioControlDecisionFlags {
+        enabled: true,
+        role_used: true,
+        hold_until_hurt: true,
+        hurt: false,
+        puppet: true,
+        goal_valid: false,
+    }, 4, 0, 2) == BOT_SCENARIO_CONTROL_ACTION
+    assert bot_scenario_control_decision(BotScenarioControlDecisionFlags {
+        enabled: true,
+        role_used: true,
+        hold_until_hurt: false,
+        hurt: true,
+        puppet: false,
+        goal_valid: true,
+    }, 4, 0, 2) == BOT_SCENARIO_CONTROL_GOAL
+    assert bot_scenario_control_decision(BotScenarioControlDecisionFlags {
+        enabled: false,
+        role_used: true,
+        hold_until_hurt: false,
+        hurt: false,
+        puppet: false,
+        goal_valid: true,
+    }, 4, 0, 2) == BOT_SCENARIO_CONTROL_AI
 }
 
 test "scenario setup tables cover variants and roles" {
@@ -1843,8 +1912,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
         route_waypoint: 0, route_count: 0, navigation_result: 3,
     }
     let aim = bot_scenario_observe_metrics(mut metrics, observation,
-        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], true, true, [10.0, 0.0, 0.0], 30,
-        true)
+        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: true,
+        have_truth: true,
+        goal_valid: true,
+    }, [10.0, 0.0, 0.0], 30)
     assert aim >= 0.0 && aim < 0.001
     assert metrics.aim_samples == 1 && metrics.first_on_target == 30
     assert metrics.first_visible == 30 && metrics.visible_ticks == 1
@@ -1853,8 +1925,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
     assert metrics.arrived == 30 && metrics.have_last
     assert metrics.last_target == 5 && metrics.belief_valid
     assert bot_scenario_observe_metrics(mut metrics, observation,
-        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], false, true, [10.0, 0.0, 0.0], 31,
-        true) < 0.0
+        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: false,
+        have_truth: true,
+        goal_valid: true,
+    }, [10.0, 0.0, 0.0], 31) < 0.0
     let retreat = BotScenarioObservation {
         slot: 0, leaf_name: b"retreat", scores: [0.7, 0.0, 0.0, 0.0, 0.0, 0.0],
         confidence: 0.8, target_player_index: 5,
@@ -1866,8 +1941,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
         route_count: 2, navigation_result: 2,
     }
     let aim2 = bot_scenario_observe_metrics(mut metrics, retreat,
-        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], true, true, [10.0, 0.0, 0.0], 31,
-        true)
+        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: true,
+        have_truth: true,
+        goal_valid: true,
+    }, [10.0, 0.0, 0.0], 31)
     assert aim2 < 0.0
     assert metrics.retreat_ticks == 1 && metrics.first_retreat == 31
     assert metrics.max_retreat_score == 0.7
@@ -1877,8 +1955,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
     assert metrics.unseen_since == 31 && metrics.lost_sight == -1
     assert metrics.distance == 0.5
     let lost = bot_scenario_observe_metrics(mut metrics, retreat,
-        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], true, true, [6.02, 0.0, 0.0], 62,
-        true)
+        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: true,
+        have_truth: true,
+        goal_valid: true,
+    }, [6.02, 0.0, 0.0], 62)
     assert lost < 0.0
     assert metrics.stalled_ticks == 1 && metrics.distance == 0.5
     assert metrics.lost_sight == 31
@@ -1894,8 +1975,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
         navigation_result: 0,
     }
     let _ = bot_scenario_observe_metrics(mut metrics, shared,
-        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], true, true, [10.0, 0.0, 0.0], 70,
-        true)
+        [0.5, 0.0, 0.0], [0.5, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: true,
+        have_truth: true,
+        goal_valid: true,
+    }, [10.0, 0.0, 0.0], 70)
     assert metrics.reacquired == 70 && metrics.first_shared == 70
     assert metrics.unseen_since == -1 && metrics.strafe_changes == 1
     // A yaw of pi/2 faces +y, agreeing with vector3d_from_euler_angles2d.
@@ -1911,8 +1995,11 @@ test "scenario metrics track sight, aim, retreat and stalls" {
     }
     let fresh = bot_scenario_metrics_new()
     let side_aim = bot_scenario_observe_metrics(mut fresh, side,
-        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], true, true, [0.0, 10.0, 0.0], 10,
-        false)
+        [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], BotScenarioObserveMetricsFlags {
+        have_unit: true,
+        have_truth: true,
+        goal_valid: false,
+    }, [0.0, 10.0, 0.0], 10)
     assert side_aim >= 0.0 && side_aim < 0.01
 }
 
@@ -1928,8 +2015,11 @@ test "scenario timing, camera goals, floor cells and feature budget" {
         BOT_SCENARIO_CAMERA_FOLLOW)
     let center: [f32; 3] = [10.0, 20.0, 5.0]
     let follow = bot_scenario_camera_goal(setup, BOT_SCENARIO_PHASE_RUN,
-        center, [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], true, [0.0, 0.0, 0.0],
-        false, false, [0.0, 0.0])
+        center, [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], BotScenarioCameraGoalFlags {
+        subject_valid: true,
+        other_valid: false,
+        observed: false,
+    }, [0.0, 0.0, 0.0], [0.0, 0.0])
     assert !follow.snap
     assert follow.position[0] == -6.0 && follow.position[1] == -2.5 &&
         follow.position[2] == 5.5
@@ -1938,13 +2028,20 @@ test "scenario timing, camera goals, floor cells and feature budget" {
     let first = bot_scenario_set_up(BOT_SCENARIO_OPEN_FIELD.to_i16(), 0, 4,
         BOT_SCENARIO_CAMERA_FIRST_PERSON)
     let fp = bot_scenario_camera_goal(first, BOT_SCENARIO_PHASE_RUN, center,
-        [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], true, [0.0, 0.0, 0.0], false, true,
+        [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], BotScenarioCameraGoalFlags {
+        subject_valid: true,
+        other_valid: false,
+        observed: true,
+    }, [0.0, 0.0, 0.0],
         [0.0, 0.0])
     assert fp.snap && fp.position[0] == 0.3 && fp.position[2] == 1.5
     assert fp.focus[0] == 10.3 && fp.focus[2] == 1.5
     let overview = bot_scenario_camera_goal(setup, BOT_SCENARIO_PHASE_ARENA,
-        center, [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], true, [0.0, 0.0, 0.0],
-        false, false, [0.0, 0.0])
+        center, [0.0, 0.0, 1.0], [0.0, 0.0, 1.5], BotScenarioCameraGoalFlags {
+        subject_valid: true,
+        other_valid: false,
+        observed: false,
+    }, [0.0, 0.0, 0.0], [0.0, 0.0])
     assert overview.position[0] == 10.0 && overview.position[1] == -5.0 &&
         overview.position[2] == 25.0
     assert overview.focus[0] == 10.0 && overview.focus[1] == 21.0 &&

@@ -60,9 +60,15 @@ pub fn program_folder(folder_present: bool) -> Option<str> {
     else { .None }
 }
 
-pub fn server_windows_service_start(service_ok: bool, callback_ok: bool)
+@derive(Copy)
+pub struct ServerWindowsServiceStartFlags {
+    service_ok: bool,
+    callback_ok: bool,
+}
+
+pub fn server_windows_service_start(flags: ServerWindowsServiceStartFlags)
     -> i32 {
-    if service_ok && callback_ok { 0 } else { -1 }
+    if flags.service_ok && flags.callback_ok { 0 } else { -1 }
 }
 
 pub fn print_error(what: str, error: u32) -> str {
@@ -82,18 +88,28 @@ pub fn grant_folder(folder: str, account: str, grant_ok: bool)
     } else { (false, "") }
 }
 
-pub fn server_windows_install_service(given: str, admin: bool,
-                                      service_created: bool) -> i32 {
-    if !admin { return 5 }
-    if service_name(given) is .None { return 87 }
-    if service_created { 0 } else { 2 }
+@derive(Copy)
+pub struct ServerWindowsInstallServiceFlags {
+    admin: bool,
+    service_created: bool,
 }
 
-pub fn server_windows_uninstall_service(given: str, admin: bool,
-                                        service_exists: bool) -> i32 {
-    if !admin { return 5 }
+pub fn server_windows_install_service(given: str, flags: ServerWindowsInstallServiceFlags) -> i32 {
+    if !flags.admin { return 5 }
     if service_name(given) is .None { return 87 }
-    if service_exists { 0 } else { 1060 }
+    if flags.service_created { 0 } else { 2 }
+}
+
+@derive(Copy)
+pub struct ServerWindowsUninstallServiceFlags {
+    admin: bool,
+    service_exists: bool,
+}
+
+pub fn server_windows_uninstall_service(given: str, flags: ServerWindowsUninstallServiceFlags) -> i32 {
+    if !flags.admin { return 5 }
+    if service_name(given) is .None { return 87 }
+    if flags.service_exists { 0 } else { 1060 }
 }
 
 test "server windows service names and lifecycle" {
@@ -107,9 +123,21 @@ test "server windows service names and lifecycle" {
     assert console_handler(2, false) == 0
     assert service_environment("/data") == "CHUPATHINGY_DATA=/data;"
     assert grant_folder("/d", "users", true).0
-    assert server_windows_install_service("ok", true, true) == 0
-    assert server_windows_install_service("ok", false, true) == 5
-    assert server_windows_uninstall_service("ok", true, false) == 1060
-    assert server_windows_service_start(true, true) == 0
+    assert server_windows_install_service("ok", ServerWindowsInstallServiceFlags {
+        admin: true,
+        service_created: true,
+    }) == 0
+    assert server_windows_install_service("ok", ServerWindowsInstallServiceFlags {
+        admin: false,
+        service_created: true,
+    }) == 5
+    assert server_windows_uninstall_service("ok", ServerWindowsUninstallServiceFlags {
+        admin: true,
+        service_exists: false,
+    }) == 1060
+    assert server_windows_service_start(ServerWindowsServiceStartFlags {
+        service_ok: true,
+        callback_ok: true,
+    }) == 0
     assert print_error("start", 5) == "start: error 5"
 }

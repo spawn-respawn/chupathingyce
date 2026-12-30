@@ -831,18 +831,31 @@ fn cache_files_test_header() -> CacheFilesHeader {
 
 // ---- CE, swap cache and map admission policy ----
 
+@derive(Copy)
+pub struct CacheFilesTagsAreCeFlags {
+    tags_loaded: bool,
+    map_kind_halo_pc: bool,
+}
+
 // cache_file_tags_are_ce / cache_file_ce_own_tag_count: only a loaded Halo PC
 // (Custom Edition/HaloMD) map is CE-laid-out; its own tag count is reported
 // otherwise zero.
-pub fn cache_files_tags_are_ce(tags_loaded: bool,
-                               map_kind_halo_pc: bool) -> bool {
-    tags_loaded && map_kind_halo_pc
+pub fn cache_files_tags_are_ce(flags: CacheFilesTagsAreCeFlags) -> bool {
+    flags.tags_loaded && flags.map_kind_halo_pc
 }
 
-pub fn cache_files_ce_own_tag_count(tags_loaded: bool,
-                                    map_kind_halo_pc: bool,
+@derive(Copy)
+pub struct CacheFilesCeOwnTagCountFlags {
+    tags_loaded: bool,
+    map_kind_halo_pc: bool,
+}
+
+pub fn cache_files_ce_own_tag_count(flags: CacheFilesCeOwnTagCountFlags,
                                     own_tag_count: i32) -> i32 {
-    if cache_files_tags_are_ce(tags_loaded, map_kind_halo_pc) {
+    if cache_files_tags_are_ce(CacheFilesTagsAreCeFlags {
+        tags_loaded: flags.tags_loaded,
+        map_kind_halo_pc: flags.map_kind_halo_pc,
+    }) {
         own_tag_count
     } else {
         0
@@ -929,15 +942,21 @@ pub fn cache_files_map_needs_delta(is_pack: bool, build: [u8]) -> bool {
     is_pack && cache_files_build_region(build) == CACHE_FILES_REGION_NONE
 }
 
+@derive(Copy)
+pub struct CacheFilesMapVersionFlags {
+    is_pack: bool,
+    is_xbox: bool,
+}
+
 // cache_files_map_version: the host's version stamp for a network game: a
 // pack's fingerprint, zero for an Xbox map (and 0 for an unreadable/non-pack),
 // or a Halo PC/CE/HaloMD header checksum. MCC/Halo 2 identities are host
 // module inputs (compatibility/halo2_mode and mcc cache).
-pub fn cache_files_map_version(is_pack: bool, is_xbox: bool,
+pub fn cache_files_map_version(flags: CacheFilesMapVersionFlags,
                                header_checksum: u32,
                                pack_fingerprint: u32) -> u32 {
-    if is_pack { return pack_fingerprint }
-    if is_xbox { return 0 }
+    if flags.is_pack { return pack_fingerprint }
+    if flags.is_xbox { return 0 }
     header_checksum
 }
 
@@ -952,19 +971,29 @@ pub fn cache_files_map_pack_present(mine_fingerprint: u32,
         header_verified
 }
 
+@derive(Copy)
+pub struct CacheFilesMapPresentXboxFlags {
+    precache_loaded: bool,
+    file_exists: bool,
+    header_verified: bool,
+}
+
 // cache_files_map_present for an Xbox map: loaded already, or the file exists
 // (with its header verified where the console requires it).
-pub fn cache_files_map_present_xbox(precache_loaded: bool,
-                                    file_exists: bool,
-                                    header_verified: bool) -> bool {
-    precache_loaded || (file_exists && header_verified)
+pub fn cache_files_map_present_xbox(flags: CacheFilesMapPresentXboxFlags) -> bool {
+    flags.precache_loaded || (flags.file_exists && flags.header_verified)
+}
+
+@derive(Copy)
+pub struct CacheFilesMapInstalledXboxFlags {
+    precache_loaded: bool,
+    file_exists: bool,
 }
 
 // cache_files_map_installed for an Xbox map: loaded already, or its file is
 // present (the host checks no header for installation).
-pub fn cache_files_map_installed_xbox(precache_loaded: bool,
-                                      file_exists: bool) -> bool {
-    precache_loaded || file_exists
+pub fn cache_files_map_installed_xbox(flags: CacheFilesMapInstalledXboxFlags) -> bool {
+    flags.precache_loaded || flags.file_exists
 }
 
 test "cache file header layout encode decode round trip" {
@@ -1281,11 +1310,17 @@ test "structure bsp header layout decode" {
 }
 
 test "cache files CE swap and map admission policies" {
-    assert cache_files_tags_are_ce(true, true)
-    assert !cache_files_tags_are_ce(false, true)
-    assert !cache_files_tags_are_ce(true, false)
-    assert cache_files_ce_own_tag_count(true, true, 42) == 42
-    assert cache_files_ce_own_tag_count(true, false, 42) == 0
+    assert cache_files_tags_are_ce(CacheFilesTagsAreCeFlags { tags_loaded: true, map_kind_halo_pc: true })
+    assert !cache_files_tags_are_ce(CacheFilesTagsAreCeFlags { tags_loaded: false, map_kind_halo_pc: true })
+    assert !cache_files_tags_are_ce(CacheFilesTagsAreCeFlags { tags_loaded: true, map_kind_halo_pc: false })
+    assert cache_files_ce_own_tag_count(CacheFilesCeOwnTagCountFlags {
+        tags_loaded: true,
+        map_kind_halo_pc: true,
+    }, 42) == 42
+    assert cache_files_ce_own_tag_count(CacheFilesCeOwnTagCountFlags {
+        tags_loaded: true,
+        map_kind_halo_pc: false,
+    }, 42) == 0
     assert cache_files_tag_cache_maximum_size(
         CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE, false, 0) ==
         CACHE_FILES_TAG_CACHE_MAXIMUM_SIZE
@@ -1315,20 +1350,50 @@ test "cache files CE swap and map admission policies" {
     assert cache_files_map_needs_delta(true, b"400")
     assert !cache_files_map_needs_delta(false, b"400")
     assert !cache_files_map_needs_delta(true, b"01.10.12.2276")
-    assert cache_files_map_version(true, false, 0x1234, 0x9999) == 0x9999
-    assert cache_files_map_version(false, true, 0x1234, 0x9999) == 0
-    assert cache_files_map_version(false, false, 0x1234, 0x9999) == 0x1234
+    assert cache_files_map_version(CacheFilesMapVersionFlags {
+        is_pack: true,
+        is_xbox: false,
+    }, 0x1234, 0x9999) == 0x9999
+    assert cache_files_map_version(CacheFilesMapVersionFlags {
+        is_pack: false,
+        is_xbox: true,
+    }, 0x1234, 0x9999) == 0
+    assert cache_files_map_version(CacheFilesMapVersionFlags {
+        is_pack: false,
+        is_xbox: false,
+    }, 0x1234, 0x9999) == 0x1234
     assert !cache_files_map_pack_present(0, 0x1234, true)
     assert cache_files_map_pack_present(0x1234, 0, true)
     assert cache_files_map_pack_present(0x1234, 0x1234, true)
     assert !cache_files_map_pack_present(0x1234, 0x1234, false)
     assert !cache_files_map_pack_present(0x1234, 0x1235, true)
-    assert cache_files_map_present_xbox(true, false, false)
-    assert cache_files_map_present_xbox(false, true, true)
-    assert !cache_files_map_present_xbox(false, true, false)
-    assert cache_files_map_installed_xbox(true, false)
-    assert cache_files_map_installed_xbox(false, true)
-    assert !cache_files_map_installed_xbox(false, false)
+    assert cache_files_map_present_xbox(CacheFilesMapPresentXboxFlags {
+        precache_loaded: true,
+        file_exists: false,
+        header_verified: false,
+    })
+    assert cache_files_map_present_xbox(CacheFilesMapPresentXboxFlags {
+        precache_loaded: false,
+        file_exists: true,
+        header_verified: true,
+    })
+    assert !cache_files_map_present_xbox(CacheFilesMapPresentXboxFlags {
+        precache_loaded: false,
+        file_exists: true,
+        header_verified: false,
+    })
+    assert cache_files_map_installed_xbox(CacheFilesMapInstalledXboxFlags {
+        precache_loaded: true,
+        file_exists: false,
+    })
+    assert cache_files_map_installed_xbox(CacheFilesMapInstalledXboxFlags {
+        precache_loaded: false,
+        file_exists: true,
+    })
+    assert !cache_files_map_installed_xbox(CacheFilesMapInstalledXboxFlags {
+        precache_loaded: false,
+        file_exists: false,
+    })
 }
 
 test "map directory selection and multiplayer regions" {

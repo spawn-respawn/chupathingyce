@@ -241,11 +241,16 @@ pub fn offset_vector4d(base: RasterizerTgVector4, vector: RasterizerTgVector4, s
     }
 }
 
+@derive(Copy)
+pub struct ShaderTransparentGenericMapIsVideoFlags {
+    stubbs_mode_active: bool,
+    video_enabled: bool,
+}
+
 pub fn shader_transparent_generic_map_is_video(
-    flags: u16, stubbs_mode_active: bool, video_enabled: bool
-) -> bool {
+    flags: u16, options: ShaderTransparentGenericMapIsVideoFlags) -> bool {
     (flags & RASTERIZER_TG_MAP_FLAG_STUBBS_VIDEO) != 0 &&
-        stubbs_mode_active && video_enabled
+        options.stubbs_mode_active && options.video_enabled
 }
 
 pub fn rasterizer_tg_globals_empty() -> RasterizerTgGlobals {
@@ -258,13 +263,19 @@ pub fn rasterizer_tg_globals_empty() -> RasterizerTgGlobals {
     }
 }
 
+@derive(Copy)
+pub struct RasterizerTransparentGeometryInitializeAuxBufferFlags {
+    device_present: bool,
+    create_succeeds: bool,
+    lock_succeeds: bool,
+    data_present: bool,
+}
+
 pub fn rasterizer_transparent_geometry_initialize_aux_buffer(
-    mut globals: RasterizerTgGlobals, device_present: bool,
-    create_succeeds: bool, lock_succeeds: bool, data_present: bool
-) -> bool {
-    if !device_present || !create_succeeds { return false }
+    mut globals: RasterizerTgGlobals, flags: RasterizerTransparentGeometryInitializeAuxBufferFlags) -> bool {
+    if !flags.device_present || !flags.create_succeeds { return false }
     globals.aux_buffer_id = 1
-    if !lock_succeeds || !data_present {
+    if !flags.lock_succeeds || !flags.data_present {
         globals.aux_buffer_initialized = false
         return false
     }
@@ -281,27 +292,40 @@ pub fn rasterizer_transparent_geometry_dispose_aux_buffer(mut globals: Rasterize
     false
 }
 
+@derive(Copy)
+pub struct RasterizerTransparentGeometryGroupsBeginFlags {
+    pixel_counter_active: bool,
+    pixel_counter: bool,
+    window_valid: bool,
+}
+
 pub fn rasterizer_transparent_geometry_groups_begin(
     mut globals: RasterizerTgGlobals,
-    pixel_counter_active: bool, pixel_counter: bool, window_valid: bool
-) -> bool {
+    flags: RasterizerTransparentGeometryGroupsBeginFlags) -> bool {
     globals.last_source_object_index = 0
     globals.test_no_more_active_camo = false
-    globals.visibility_test_active = pixel_counter_active && pixel_counter && window_valid
+    globals.visibility_test_active = flags.pixel_counter_active && flags.pixel_counter && flags.window_valid
     globals.visibility_test_index = RASTERIZER_TG_VISIBILITY_TEST_INDEX
     globals.visibility_test_active
 }
 
+@derive(Copy)
+pub struct RasterizerTransparentGeometryGroupsEndFlags {
+    pixel_counter_active: bool,
+    pixel_counter: bool,
+    end_result_ok: bool,
+    poll_result_ok: bool,
+}
+
 pub fn rasterizer_transparent_geometry_groups_end(
     mut globals: RasterizerTgGlobals,
-    pixel_counter_active: bool, pixel_counter: bool,
-    window_index: i32, window_count: i32,
-    end_result_ok: bool, poll_result_ok: bool, pixel_count: i32
+    flags: RasterizerTransparentGeometryGroupsEndFlags,
+    window_index: i32, window_count: i32, pixel_count: i32
 ) -> (bool, i32, bool) {
-    if !pixel_counter_active || !pixel_counter { return (globals.visibility_test_active, globals.transparent_pixel_count, false) }
+    if !flags.pixel_counter_active || !flags.pixel_counter { return (globals.visibility_test_active, globals.transparent_pixel_count, false) }
     globals.visibility_test_active = false
     if window_index == 0 { globals.transparent_pixel_count = 0 }
-    if end_result_ok && poll_result_ok {
+    if flags.end_result_ok && flags.poll_result_ok {
         globals.visibility_test_active = false
         globals.transparent_pixel_count += pixel_count
         return (true, globals.transparent_pixel_count, window_index == window_count - 1)
@@ -447,13 +471,19 @@ fn rasterizer_tg_argb_pixel32(color: RasterizerTgArgb) -> u32 {
         (rasterizer_tg_clamp8(color.alpha) << 24)
 }
 
+@derive(Copy)
+pub struct TransparentGenericConstantColor0Flags {
+    animation_present: bool,
+    external_color_present: bool,
+}
+
 pub fn transparent_generic_constant_color0(
     stage: RasterizerTgGenericStage,
-    animation_present: bool, animation_value: f32,
-    game_time: f32, external_color_present: bool,
+    options: TransparentGenericConstantColor0Flags, animation_value: f32,
+    game_time: f32,
     external_color: RasterizerTgRgb
 ) -> u32 {
-    let function_value = if animation_present && (stage.flags & RASTERIZER_TG_GENERIC_FLAG_A_OUT_CONTROLS_COLOR0) != 0 {
+    let function_value = if options.animation_present && (stage.flags & RASTERIZER_TG_GENERIC_FLAG_A_OUT_CONTROLS_COLOR0) != 0 {
         animation_value
     } else if stage.constant_color0_animation_period == 0.0 {
         0.0
@@ -468,7 +498,7 @@ pub fn transparent_generic_constant_color0(
         blue: (stage.constant_color1.blue - stage.constant_color0.blue) * function_value + stage.constant_color0.blue,
     }
     let out = if stage.constant_color0_animation_source > 0 &&
-        stage.constant_color0_animation_source < 8 && external_color_present {
+        stage.constant_color0_animation_source < 8 && options.external_color_present {
         RasterizerTgArgb {
             alpha: c.alpha,
             red: c.red * external_color.red,
@@ -513,9 +543,15 @@ pub fn transparent_additive_recipe(
     true
 }
 
+@derive(Copy)
+pub struct TransparentDrawNativeAdditiveFlags {
+    dirty: bool,
+    enabled: bool,
+}
+
 pub fn transparent_draw_native_additive(
     group: RasterizerTgGroup, generic: RasterizerTgGeneric, recipe: RasterizerTgRecipe,
-    vertex_permutation: i16, dirty: bool, enabled: bool,
+    vertex_permutation: i16, flags: TransparentDrawNativeAdditiveFlags,
     map_bitmaps: [i32; 4], map_flags: [u16; 4], map_uv: [f32; 16],
     stage0_color: u32, stage6_color: u32, fade_value: f32,
     decal_zbias: f32
@@ -530,7 +566,7 @@ pub fn transparent_draw_native_additive(
     }
     let allowed_geometry = RASTERIZER_TG_FLAG_NO_SORT | RASTERIZER_TG_FLAG_NO_QUEUE |
         RASTERIZER_TG_FLAG_NO_FOG
-    if !enabled || dirty || !group.vertex_buffer_present || group.triangle_buffer_present ||
+    if !flags.enabled || flags.dirty || !group.vertex_buffer_present || group.triangle_buffer_present ||
         group.object_index != 0 || group.effect_type != 0 ||
         group.node_matrix_count != 0 || (group.geometry_flags & ~allowed_geometry) != 0 ||
         vertex_permutation != 0 || !transparent_additive_recipe(generic, recipe) ||
@@ -553,18 +589,23 @@ pub fn transparent_draw_native_additive(
     plan
 }
 
+@derive(Copy)
+pub struct RasterizerTransparentGeometryIsEnclosureFlags {
+    glass_decal: bool,
+    geometry_encloses: bool,
+}
+
 pub fn rasterizer_transparent_geometry_is_enclosure(
     glass_type: i16, glass_flags: u16, glass_reflection_type: i16,
-    glass_decal: bool, energy_type: i16,
+    flags: RasterizerTransparentGeometryIsEnclosureFlags, energy_type: i16,
     core_flags: u16, core_radiosity_flags: u32, core_blend_function: i16,
     core_fade_mode: i16, extra_layers_count: i32, lens_flare_index: i32,
     outer: RasterizerTgBuffer, inner: RasterizerTgBuffer,
-    triangles: RasterizerTgBuffer, geometry_encloses: bool
-) -> bool {
+    triangles: RasterizerTgBuffer) -> bool {
     let shell_two_sided = (glass_flags & RASTERIZER_TG_GLASS_FLAG_TWO_SIDED) != 0
     if glass_type != RASTERIZER_TG_SHADER_TYPE_GLASS ||
         energy_type != RASTERIZER_TG_SHADER_TYPE_GENERIC ||
-        !shell_two_sided || glass_decal ||
+        !shell_two_sided || flags.glass_decal ||
         glass_reflection_type == RASTERIZER_TG_GLASS_REFLECTION_DYNAMIC_MIRROR ||
         core_flags != RASTERIZER_TG_TRANSPARENT_FLAG_TWO_SIDED ||
         (core_radiosity_flags & RASTERIZER_TG_RADIOSITY_TRANSPARENT_LIT_BIT) != 0 ||
@@ -578,7 +619,7 @@ pub fn rasterizer_transparent_geometry_is_enclosure(
         (triangles.r#type != 0 && triangles.r#type != 1) {
         return false
     }
-    geometry_encloses
+    flags.geometry_encloses
 }
 
 pub fn transparent_planar_glass(
@@ -711,7 +752,12 @@ pub fn rasterizer_transparent_geometry_order_models(
 
 test "transparent geometry draw dispatch and camouflage policy" {
     let globals = rasterizer_tg_globals_empty()
-    assert rasterizer_transparent_geometry_initialize_aux_buffer(mut globals, true, true, true, true)
+    assert rasterizer_transparent_geometry_initialize_aux_buffer(mut globals, RasterizerTransparentGeometryInitializeAuxBufferFlags {
+        device_present: true,
+        create_succeeds: true,
+        lock_succeeds: true,
+        data_present: true,
+    })
     assert rasterizer_transparent_geometry_dispose_aux_buffer(mut globals)
     let group = RasterizerTgGroup {
         geometry_flags: RASTERIZER_TG_FLAG_NO_SORT, object_index: 0,
@@ -739,7 +785,10 @@ test "transparent geometry draw dispatch and camouflage policy" {
         constant_color0_animation_period: 2.0, constant_color0_animation_source: 0,
         constant_color0_animation_function: 0,
     }
-    assert transparent_generic_constant_color0(stage, true, 0.5, 0.0, false,
+    assert transparent_generic_constant_color0(stage, TransparentGenericConstantColor0Flags {
+        animation_present: true,
+        external_color_present: false,
+    }, 0.5, 0.0,
         RasterizerTgRgb { red: 1.0, green: 1.0, blue: 1.0 }) == 0xff808000
     let generic = RasterizerTgGeneric {
         flags: 0, shader_flags: 0, type_index: 0, map_count: 1, stage_count: 1,
@@ -756,7 +805,10 @@ test "transparent geometry draw dispatch and camouflage policy" {
         alpha_outputs: [0xc0, 0, 0, 0, 0, 0, 0],
     }
     assert transparent_additive_recipe(generic, recipe)
-    let additive = transparent_draw_native_additive(group, generic, recipe, 0, false, true,
+    let additive = transparent_draw_native_additive(group, generic, recipe, 0, TransparentDrawNativeAdditiveFlags {
+        dirty: false,
+        enabled: true,
+    },
         [1, 2, 3, 4], [0, 0, 0, 0], [0.0; 16], 0xffffffff, 0xffffffff, 1.0, 0.0)
     assert additive.draw && additive.map_count == 1
     let bounds = RasterizerTgBounds {

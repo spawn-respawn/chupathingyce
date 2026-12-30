@@ -24,10 +24,16 @@ pub fn map_share_piece_hash(data: [u8], size: u32, hash_ok: bool,
     .Some(hash)
 }
 
-pub fn map_share_file_hash(size: u32, pieces_ok: bool,
-                           pieces: [[u8; 32]], hash_ok: bool,
+@derive(Copy)
+pub struct MapShareFileHashFlags {
+    pieces_ok: bool,
+    hash_ok: bool,
+}
+
+pub fn map_share_file_hash(size: u32, flags: MapShareFileHashFlags,
+                           pieces: [[u8; 32]],
                            hash: [u8; 32]) -> Option<[u8; 32]> {
-    if !pieces_ok || !hash_ok ||
+    if !flags.pieces_ok || !flags.hash_ok ||
         pieces.len().to_u32() != map_share_piece_count(size) { return .None }
     .Some(hash)
 }
@@ -54,12 +60,18 @@ pub fn map_share_catalog_empty() -> MapShareCatalog {
         pieces: Vec.new<[u8; 32]>() }
 }
 
+@derive(Copy)
+pub struct MapShareCatalogFileFlags {
+    file_ok: bool,
+    job_alloc_ok: bool,
+    thread_ok: bool,
+}
+
 // catalog_file: 1 hashed, 0 hashing, -1 unavailable.
 pub fn map_share_catalog_file(mut catalog: MapShareCatalog, path: str,
-    file_size: u32, time_low: u32, time_high: u32, file_ok: bool,
-    job_alloc_ok: bool, thread_ok: bool) -> i32 {
+    file_size: u32, time_low: u32, time_high: u32, flags: MapShareCatalogFileFlags) -> i32 {
     if path == "" || path.len() >= CATALOG_PATH_SIZE.to_u64() ||
-        !file_ok || file_size == 0 || file_size > CATALOG_MAXIMUM_SIZE {
+        !flags.file_ok || file_size == 0 || file_size > CATALOG_MAXIMUM_SIZE {
         return -1
     }
     if catalog.state == CATALOG_EMPTY || catalog.path != path ||
@@ -72,7 +84,7 @@ pub fn map_share_catalog_file(mut catalog: MapShareCatalog, path: str,
         catalog.generation += 1
         catalog.state = CATALOG_HASHING
         catalog.pieces = Vec.new<[u8; 32]>()
-        if !job_alloc_ok || !thread_ok { catalog.state = CATALOG_FAILED }
+        if !flags.job_alloc_ok || !flags.thread_ok { catalog.state = CATALOG_FAILED }
     }
     if catalog.state == CATALOG_HASHED { 1 } else if
         catalog.state == CATALOG_HASHING { 0 } else { -1 }
@@ -92,10 +104,16 @@ pub fn map_share_catalog_piece_hashes(catalog: MapShareCatalog,
     .Some(out)
 }
 
+@derive(Copy)
+pub struct MapShareCatalogReadFlags {
+    file_open: bool,
+    read_ok: bool,
+}
+
 pub fn map_share_catalog_read(catalog: MapShareCatalog, offset: u32,
-    size: u32, file_open: bool, read_ok: bool) -> bool {
+    size: u32, flags: MapShareCatalogReadFlags) -> bool {
     catalog.state == CATALOG_HASHED && offset <= catalog.size &&
-        size <= catalog.size - offset && file_open && read_ok
+        size <= catalog.size - offset && flags.file_open && flags.read_ok
 }
 
 pub fn map_share_catalog_clear(mut catalog: MapShareCatalog) {
@@ -108,20 +126,43 @@ pub fn map_share_catalog_clear(mut catalog: MapShareCatalog) {
 pub fn map_share_part_open(path: str, opened: bool) -> bool {
     path != "" && opened
 }
-pub fn map_share_part_write(opened: bool, write_ok: bool) -> bool {
-    opened && write_ok
+@derive(Copy)
+pub struct MapSharePartWriteFlags {
+    opened: bool,
+    write_ok: bool,
 }
-pub fn map_share_part_close(opened: bool, close_ok: bool,
-                            final_ok: bool, keep: bool) -> bool {
-    opened && close_ok && (keep || final_ok)
+
+pub fn map_share_part_write(flags: MapSharePartWriteFlags) -> bool {
+    flags.opened && flags.write_ok
 }
-pub fn map_share_append_line(path: str, line: str, opened: bool,
-                             write_ok: bool) -> bool {
-    path != "" && line != "" && opened && write_ok
+@derive(Copy)
+pub struct MapSharePartCloseFlags {
+    opened: bool,
+    close_ok: bool,
+    final_ok: bool,
+    keep: bool,
 }
-pub fn map_share_write_text(path: str, text: str, opened: bool,
-                            write_ok: bool) -> bool {
-    path != "" && opened && write_ok && text.len() >= 0
+
+pub fn map_share_part_close(flags: MapSharePartCloseFlags) -> bool {
+    flags.opened && flags.close_ok && (flags.keep || flags.final_ok)
+}
+@derive(Copy)
+pub struct MapShareAppendLineFlags {
+    opened: bool,
+    write_ok: bool,
+}
+
+pub fn map_share_append_line(path: str, line: str, flags: MapShareAppendLineFlags) -> bool {
+    path != "" && line != "" && flags.opened && flags.write_ok
+}
+@derive(Copy)
+pub struct MapShareWriteTextFlags {
+    opened: bool,
+    write_ok: bool,
+}
+
+pub fn map_share_write_text(path: str, text: str, flags: MapShareWriteTextFlags) -> bool {
+    path != "" && flags.opened && flags.write_ok && text.len() >= 0
 }
 pub fn map_share_file_exists(path: str, exists: bool) -> bool {
     path != "" && exists
@@ -136,11 +177,13 @@ test "map share piece counts catalog and part policy" {
     assert map_share_piece_hash([1, 2], 2, true, hash) is .Some
     assert map_share_piece_hash([1], 2, true, hash) is .None
     let pieces = [[1u8; 32], [2u8; 32]]
-    assert map_share_file_hash(MAP_SHARE_PIECE_SIZE + 1, true, pieces,
-        true, hash) is .Some
+    assert map_share_file_hash(MAP_SHARE_PIECE_SIZE + 1, MapShareFileHashFlags {
+        pieces_ok: true,
+        hash_ok: true,
+    }, pieces, hash) is .Some
     let catalog = map_share_catalog_empty()
     let started = map_share_catalog_file(mut catalog, "/a.map", 100,
-        5, 6, true, true, true)
+        5, 6, MapShareCatalogFileFlags { file_ok: true, job_alloc_ok: true, thread_ok: true })
     assert started == 0 && catalog.state == CATALOG_HASHING &&
         catalog.generation == 1
     let mut_pieces = Vec.new<[u8; 32]>()
@@ -149,8 +192,14 @@ test "map share piece counts catalog and part policy" {
         time_low: 5, time_high: 6, state: CATALOG_HASHED,
         generation: 1, hash: hash, pieces: mut_pieces }
     assert map_share_catalog_piece_hashes(hashed, 0, 1) is .Some
-    assert map_share_catalog_read(hashed, 90, 10, true, true)
-    assert !map_share_catalog_read(hashed, 91, 10, true, true)
+    assert map_share_catalog_read(hashed, 90, 10, MapShareCatalogReadFlags {
+        file_open: true,
+        read_ok: true,
+    })
+    assert !map_share_catalog_read(hashed, 91, 10, MapShareCatalogReadFlags {
+        file_open: true,
+        read_ok: true,
+    })
     assert file_read(0, 10, 10, true) && !file_read(1, 10, 10, true)
     assert map_share_part_open("/tmp/p", true)
     assert map_share_file_exists("/tmp/p", true)

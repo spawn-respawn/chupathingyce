@@ -122,7 +122,7 @@ pub fn refuse(error: str, error_size: i32) -> (i32, str) {
     }
     let limit = (error_size - 1).to_u64()
     if error.len() > limit {
-        (0, error[0..limit].clone())
+        (0, error[0..std.text.floor_char_boundary(error, limit)].clone())
     } else {
         (0, error.clone())
     }
@@ -462,18 +462,24 @@ pub fn map_quick_check(input: MapQuickCheckInput)
 }
 
 
+@derive(Copy)
+pub struct MapQuickCheckRunFlags {
+    header_read_ok: bool,
+    tag_read_ok: bool,
+}
+
 pub fn map_quick_check_run(header: Vec<u8>, file_size: u32, name: str,
-                           limit: u32, header_read_ok: bool,
-                           tags: Vec<u8>, tag_read_ok: bool)
+                           limit: u32, flags: MapQuickCheckRunFlags,
+                           tags: Vec<u8>)
     -> MapQuickCheckResult {
     map_quick_check(MapQuickCheckInput {
         header: header.clone(),
         file_size: file_size,
         name: name.clone(),
         limit: limit,
-        header_read_ok: header_read_ok,
+        header_read_ok: flags.header_read_ok,
         tags: tags.clone(),
-        tag_read_ok: tag_read_ok,
+        tag_read_ok: flags.tag_read_ok,
     })
 }
 

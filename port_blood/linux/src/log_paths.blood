@@ -34,8 +34,14 @@ pub fn windows_path(path: str) -> bool {
         data[1] == 58 || (data[0] == 92 && data[1] == 92)
 }
 
-pub fn any_case(windows: bool, platform_case_sensitive: bool) -> bool {
-    !platform_case_sensitive || windows
+@derive(Copy)
+pub struct AnyCaseFlags {
+    windows: bool,
+    platform_case_sensitive: bool,
+}
+
+pub fn any_case(flags: AnyCaseFlags) -> bool {
+    !flags.platform_case_sensitive || flags.windows
 }
 
 pub struct LogHome {
@@ -152,27 +158,42 @@ pub fn log_paths_redact(homes: [LogHome], text: str, length: u64,
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn log_paths_whole(debug_log_full_paths: bool, config_loaded: bool)
+@derive(Copy)
+pub struct LogPathsWholeFlags {
+    debug_log_full_paths: bool,
+    config_loaded: bool,
+}
+
+pub fn log_paths_whole(flags: LogPathsWholeFlags)
     -> (i32, str) {
-    if !config_loaded { return (0, "") }
-    if !debug_log_full_paths { return (0, "") }
+    if !flags.config_loaded { return (0, "") }
+    if !flags.debug_log_full_paths { return (0, "") }
     (1, "Log: debug.log_full_paths is on (or HALO_LOG_FULL_PATHS is set): folder paths are written whole, with this computer's account name; do not post this log")
 }
 
+@derive(Copy)
+pub struct LogPathsRedactLineFlags {
+    debug_log_full_paths: bool,
+    config_loaded: bool,
+    fold_case: bool,
+}
+
 pub fn log_paths_redact_line(homes: [LogHome], line: str,
-                             size: u64, debug_log_full_paths: bool,
-                             config_loaded: bool, fold_case: bool) -> str {
+                             size: u64, flags: LogPathsRedactLineFlags) -> str {
     if size == 0 { return "" }
-    if log_paths_whole(debug_log_full_paths, config_loaded).0 != 0 {
+    if log_paths_whole(LogPathsWholeFlags {
+        debug_log_full_paths: flags.debug_log_full_paths,
+        config_loaded: flags.config_loaded,
+    }).0 != 0 {
         return line.clone()
     }
     let length = line.len()
     if length < LOG_PATHS_LINE_SIZE.to_u64() {
         log_paths_redact(homes, line, length,
             if size < LOG_PATHS_LINE_SIZE.to_u64() { size } else {
-                LOG_PATHS_LINE_SIZE.to_u64() }, fold_case)
+                LOG_PATHS_LINE_SIZE.to_u64() }, flags.fold_case)
     } else {
-        log_paths_mask(homes, line, fold_case)
+        log_paths_mask(homes, line, flags.fold_case)
     }
 }
 
@@ -190,9 +211,9 @@ test "log paths separators homes matching redaction and whole mode" {
     assert windows_path("C:\\Users")
     assert windows_path("\\\\server\\share")
     assert !windows_path("/home")
-    assert any_case(true, true)
-    assert any_case(true, false)
-    assert !any_case(false, true)
+    assert any_case(AnyCaseFlags { windows: true, platform_case_sensitive: true })
+    assert any_case(AnyCaseFlags { windows: true, platform_case_sensitive: false })
+    assert !any_case(AnyCaseFlags { windows: false, platform_case_sensitive: true })
 
     let homes: [LogHome; 0] = []
     let home = add_home(homes, "/home/alice") ?? LogHome { path: "", windows: false }
@@ -208,7 +229,7 @@ test "log paths separators homes matching redaction and whole mode" {
         is .None
     assert log_paths_redact(one, "in /home/alice/map", 18, 64, false) ==
         "in ~/map"
-    assert log_paths_whole(false, true).0 == 0
-    assert log_paths_whole(true, false).0 == 0
-    assert log_paths_whole(true, true).0 == 1
+    assert log_paths_whole(LogPathsWholeFlags { debug_log_full_paths: false, config_loaded: true }).0 == 0
+    assert log_paths_whole(LogPathsWholeFlags { debug_log_full_paths: true, config_loaded: false }).0 == 0
+    assert log_paths_whole(LogPathsWholeFlags { debug_log_full_paths: true, config_loaded: true }).0 == 1
 }

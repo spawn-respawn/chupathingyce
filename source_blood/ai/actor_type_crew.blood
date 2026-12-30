@@ -29,9 +29,15 @@ pub const AI_TYPE_CREW_PANIC_TRANSITION: i32 = 9
 // crew_decide_action does not enter bertsek transitions; it runs panic,
 // combat, danger avoidance, and services the vehicle action case.
 pub fn ai_type_crew_berserk_handled() -> bool { false }
+@derive(Copy)
+pub struct AiTypeCrewVehicleCaseEndCompletesFlags {
+    vehicle_entry_done: bool,
+    vehicle_entry_failed: bool,
+}
+
 pub fn ai_type_crew_vehicle_case_end_completes(
-    vehicle_entry_done: bool, vehicle_entry_failed: bool) -> bool {
-    vehicle_entry_done || vehicle_entry_failed
+    flags: AiTypeCrewVehicleCaseEndCompletesFlags) -> bool {
+    flags.vehicle_entry_done || flags.vehicle_entry_failed
 }
 
 test "actor type crew decision plan" {
@@ -47,7 +53,16 @@ test "actor type crew decision plan" {
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
     assert !ai_type_crew_berserk_handled()
-    assert ai_type_crew_vehicle_case_end_completes(true, false)
-    assert ai_type_crew_vehicle_case_end_completes(false, true)
-    assert !ai_type_crew_vehicle_case_end_completes(false, false)
+    assert ai_type_crew_vehicle_case_end_completes(AiTypeCrewVehicleCaseEndCompletesFlags {
+        vehicle_entry_done: true,
+        vehicle_entry_failed: false,
+    })
+    assert ai_type_crew_vehicle_case_end_completes(AiTypeCrewVehicleCaseEndCompletesFlags {
+        vehicle_entry_done: false,
+        vehicle_entry_failed: true,
+    })
+    assert !ai_type_crew_vehicle_case_end_completes(AiTypeCrewVehicleCaseEndCompletesFlags {
+        vehicle_entry_done: false,
+        vehicle_entry_failed: false,
+    })
 }

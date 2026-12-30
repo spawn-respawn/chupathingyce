@@ -276,18 +276,25 @@ pub fn nav_world_publication_stats(components: [u32],
     }
 }
 
+@derive(Copy)
+pub struct NavWorldUpdateGateFlags {
+    debug_probe: bool,
+    dump_path_present: bool,
+    navigation_requested: bool,
+    distributed_client: bool,
+}
+
 // navigation_world_update_for_players' activation gate: dormant unless the
 // probe, diagnostic dump, bots.count or lobby navigation demand it; never on
 // distributed clients or non-local/non-server connections.
-pub fn nav_world_update_gate(debug_probe: bool, dump_path_present: bool,
-                             bots_count: i32, navigation_requested: bool,
-                             distributed_client: bool,
+pub fn nav_world_update_gate(flags: NavWorldUpdateGateFlags,
+                             bots_count: i32,
                              connection: u32) -> bool {
-    if !debug_probe && !dump_path_present && bots_count <= 0 &&
-        !navigation_requested {
+    if !flags.debug_probe && !flags.dump_path_present && bots_count <= 0 &&
+        !flags.navigation_requested {
         return false
     }
-    !(distributed_client ||
+    !(flags.distributed_client ||
         (connection != NAV_WORLD_CONNECTION_LOCAL &&
          connection != NAV_WORLD_CONNECTION_NETWORK_SERVER))
 }
@@ -505,13 +512,19 @@ pub fn nav_world_blocked_pair(table: NavWorldBlocks, a: u32, b: u32) -> bool {
     false
 }
 
+@derive(Copy)
+pub struct NavWorldBlockedPairSearchFlags {
+    a_is_center: bool,
+    b_is_center: bool,
+}
+
 // Same-call helper for layer_search_clear's escape exception: a segment from
 // a bot's own off-center start point to a polygon portal ignores a block.
 pub fn nav_world_blocked_pair_search(table: NavWorldBlocks, a: u32, b: u32,
-                                     a_is_center: bool, b_is_center: bool,
+                                     flags: NavWorldBlockedPairSearchFlags,
                                      portal_edge_for_b: u32, portal_edge_for_a: u32)
     -> bool {
-    if a == b && !a_is_center && portal_edge_for_b < NAV_WORLD_VERTEX_NONE &&
+    if a == b && !flags.a_is_center && portal_edge_for_b < NAV_WORLD_VERTEX_NONE &&
         portal_edge_for_a >= NAV_WORLD_VERTEX_NONE {
         return false
     }
@@ -526,15 +539,20 @@ pub fn nav_world_key_equal(a: NavWorldKey, b: NavWorldKey) -> bool {
         a.format_version == b.format_version
 }
 
+@derive(Copy)
+pub struct NavWorldLayerResourceReadyFlags {
+    requested_valid: bool,
+    resource_ready: bool,
+}
+
 // layer_resource: requested, active, ready, matching key and current world
 // edit revision.
-pub fn nav_world_layer_resource_ready(requested_valid: bool, active: i32,
-                                      resource_ready: bool,
+pub fn nav_world_layer_resource_ready(flags: NavWorldLayerResourceReadyFlags, active: i32,
                                       resource_key: NavWorldKey,
                                       requested_key: NavWorldKey,
                                       overlay_revision: u64,
                                       edit_revision: u64) -> bool {
-    requested_valid && active >= 0 && resource_ready &&
+    flags.requested_valid && active >= 0 && flags.resource_ready &&
         nav_world_key_equal(resource_key, requested_key) &&
         resource_key.overlay_revision == edit_revision
 }
@@ -746,8 +764,14 @@ test "navigation world block table learns strikes and expires" {
     // that polygon; all other blocked pairs still reject.
     let blocked = nav_world_blocks_new()
     assert nav_world_block_add(mut blocked, true, 0, 10, 100).accepted
-    assert nav_world_blocked_pair_search(blocked, 0, 0, false, false, 2, 8) == false
-    assert nav_world_blocked_pair_search(blocked, 0, 0, false, false, 8, 2)
+    assert nav_world_blocked_pair_search(blocked, 0, 0, NavWorldBlockedPairSearchFlags {
+        a_is_center: false,
+        b_is_center: false,
+    }, 2, 8) == false
+    assert nav_world_blocked_pair_search(blocked, 0, 0, NavWorldBlockedPairSearchFlags {
+        a_is_center: false,
+        b_is_center: false,
+    }, 8, 2)
 }
 
 test "navigation world identity hashes and layer key checks" {
@@ -765,10 +789,22 @@ test "navigation world identity hashes and layer key checks" {
     other.checksum = 10
     assert nav_world_key_equal(key, key)
     assert !nav_world_key_equal(key, other)
-    assert nav_world_layer_resource_ready(true, 0, true, key, key, 7, 7)
-    assert !nav_world_layer_resource_ready(true, 0, true, key, key, 7, 8)
-    assert !nav_world_layer_resource_ready(false, 0, true, key, key, 7, 7)
-    assert !nav_world_layer_resource_ready(true, -1, true, key, key, 7, 7)
+    assert nav_world_layer_resource_ready(NavWorldLayerResourceReadyFlags {
+        requested_valid: true,
+        resource_ready: true,
+    }, 0, key, key, 7, 7)
+    assert !nav_world_layer_resource_ready(NavWorldLayerResourceReadyFlags {
+        requested_valid: true,
+        resource_ready: true,
+    }, 0, key, key, 7, 8)
+    assert !nav_world_layer_resource_ready(NavWorldLayerResourceReadyFlags {
+        requested_valid: false,
+        resource_ready: true,
+    }, 0, key, key, 7, 7)
+    assert !nav_world_layer_resource_ready(NavWorldLayerResourceReadyFlags {
+        requested_valid: true,
+        resource_ready: true,
+    }, -1, key, key, 7, 7)
 }
 
 test "navigation world vehicle body, open sky and portal edges" {
@@ -883,14 +919,54 @@ test "navigation world source validation, totals and layer reset" {
 }
 
 test "navigation world update gate, tick decision and foot parameters" {
-    assert !nav_world_update_gate(false, false, 0, false, false, 0)
-    assert nav_world_update_gate(true, false, 0, false, false, 0)
-    assert nav_world_update_gate(false, true, 0, false, false, 0)
-    assert nav_world_update_gate(false, false, 1, false, false, 0)
-    assert nav_world_update_gate(false, false, 0, true, false, 0)
-    assert !nav_world_update_gate(true, false, 1, true, true, 0)
-    assert !nav_world_update_gate(true, false, 1, true, false, 2)
-    assert nav_world_update_gate(true, false, 1, true, false, 1)
+    assert !nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: false,
+        dump_path_present: false,
+        navigation_requested: false,
+        distributed_client: false,
+    }, 0, 0)
+    assert nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: true,
+        dump_path_present: false,
+        navigation_requested: false,
+        distributed_client: false,
+    }, 0, 0)
+    assert nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: false,
+        dump_path_present: true,
+        navigation_requested: false,
+        distributed_client: false,
+    }, 0, 0)
+    assert nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: false,
+        dump_path_present: false,
+        navigation_requested: false,
+        distributed_client: false,
+    }, 1, 0)
+    assert nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: false,
+        dump_path_present: false,
+        navigation_requested: true,
+        distributed_client: false,
+    }, 0, 0)
+    assert !nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: true,
+        dump_path_present: false,
+        navigation_requested: true,
+        distributed_client: true,
+    }, 1, 0)
+    assert !nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: true,
+        dump_path_present: false,
+        navigation_requested: true,
+        distributed_client: false,
+    }, 1, 2)
+    assert nav_world_update_gate(NavWorldUpdateGateFlags {
+        debug_probe: true,
+        dump_path_present: false,
+        navigation_requested: true,
+        distributed_client: false,
+    }, 1, 1)
     let idle = nav_world_tick_decision(100, 100)
     assert !idle.run && !idle.reset
     let first = nav_world_tick_decision(NAV_WORLD_TICK_NONE, 100)

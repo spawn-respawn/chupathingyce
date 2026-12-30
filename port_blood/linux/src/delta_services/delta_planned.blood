@@ -157,16 +157,21 @@ pub fn delta_inbox_messages(title: i32, rows_present: bool, most: i32)
     DELTA_SERVICE_NOT_YET
 }
 
+@derive(Copy)
+pub struct DeltaInboxClanFlags {
+    clan_present: bool,
+    level_present: bool,
+}
+
 // delta_inbox_clan: NOT_YET; clan is left empty and level 0 where their
 // outputs are there.
-pub fn delta_inbox_clan(title: i32, clan_present: bool, size: i32,
-                        level_present: bool) -> DeltaInboxClanResult {
-    let clan_written = clan_present && size > 0
+pub fn delta_inbox_clan(title: i32, flags: DeltaInboxClanFlags, size: i32) -> DeltaInboxClanResult {
+    let clan_written = flags.clan_present && size > 0
     DeltaInboxClanResult {
         status: DELTA_SERVICE_NOT_YET,
         clan_written: clan_written,
         clan: "",
-        level_written: level_present,
+        level_written: flags.level_present,
         level: 0,
     }
 }
@@ -235,13 +240,22 @@ test "ratings bans file share and inbox outputs stay empty" {
     assert share.share.slots == 0 && share.share.used == 0 &&
         share.share.quota_bytes == 0
 
-    let clan = delta_inbox_clan(TITLE_HALO2, true, 32, true)
+    let clan = delta_inbox_clan(TITLE_HALO2, DeltaInboxClanFlags {
+        clan_present: true,
+        level_present: true,
+    }, 32)
     assert clan.status == DELTA_SERVICE_NOT_YET && clan.clan_written &&
         clan.clan == ""
     assert clan.level_written && clan.level == 0
-    let no_clan_room = delta_inbox_clan(TITLE_HALO2, true, 0, false)
+    let no_clan_room = delta_inbox_clan(TITLE_HALO2, DeltaInboxClanFlags {
+        clan_present: true,
+        level_present: false,
+    }, 0)
     assert !no_clan_room.clan_written && !no_clan_room.level_written
-    let no_clan = delta_inbox_clan(TITLE_HALO2, false, 32, true)
+    let no_clan = delta_inbox_clan(TITLE_HALO2, DeltaInboxClanFlags {
+        clan_present: false,
+        level_present: true,
+    }, 32)
     assert !no_clan.clan_written && no_clan.level_written
 
     assert delta_inbox_messages(TITLE_HALO1, true, 16) ==

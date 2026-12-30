@@ -31,8 +31,14 @@ pub fn combat_log_same_burst(previous_tick: i32, tick: i32) -> bool {
 pub fn combat_log_weapon_recent(shot_tick: i32, tick: i32) -> bool {
     tick - shot_tick <= WEAPON_TICKS
 }
-pub fn combat_log_suspect_allowed(present: bool, is_bot: bool, last_flagged: i32, now: i32) -> bool {
-    present && !is_bot && (last_flagged == 0 || now - last_flagged >= SUSPECT_SECONDS)
+@derive(Copy)
+pub struct CombatLogSuspectAllowedFlags {
+    present: bool,
+    is_bot: bool,
+}
+
+pub fn combat_log_suspect_allowed(flags: CombatLogSuspectAllowedFlags, last_flagged: i32, now: i32) -> bool {
+    flags.present && !flags.is_bot && (last_flagged == 0 || now - last_flagged >= SUSPECT_SECONDS)
 }
 pub fn combat_log_refused_share_enough(refused: i32, reports: i32) -> bool {
     refused >= REFUSED_LEAST && refused * 5 >= reports
@@ -43,10 +49,16 @@ test "combat log windows cooldowns and refusals" {
     assert combat_log_same_burst(100, 100 + BURST_GAP_TICKS)
     assert !combat_log_same_burst(100, 100 + BURST_GAP_TICKS + 1)
     assert combat_log_weapon_recent(100, 100 + WEAPON_TICKS)
-    assert combat_log_suspect_allowed(true, false, 0, 100)
-    assert !combat_log_suspect_allowed(true, false, 100, 105)
-    assert combat_log_suspect_allowed(true, false, 100, 110)
-    assert !combat_log_suspect_allowed(true, true, 0, 100)
+    assert combat_log_suspect_allowed(CombatLogSuspectAllowedFlags { present: true, is_bot: false }, 0, 100)
+    assert !combat_log_suspect_allowed(CombatLogSuspectAllowedFlags {
+        present: true,
+        is_bot: false,
+    }, 100, 105)
+    assert combat_log_suspect_allowed(CombatLogSuspectAllowedFlags {
+        present: true,
+        is_bot: false,
+    }, 100, 110)
+    assert !combat_log_suspect_allowed(CombatLogSuspectAllowedFlags { present: true, is_bot: true }, 0, 100)
     assert !combat_log_refused_share_enough(9, 100)
     assert !combat_log_refused_share_enough(10, 100)
     assert combat_log_refused_share_enough(20, 100)

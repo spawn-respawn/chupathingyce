@@ -312,10 +312,15 @@ pub fn _rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(
     base
 }
 
+@derive(Copy)
+struct DynamicApplyScreenBlendFlags {
+    is_second: bool,
+    doing_plasma_effect: bool,
+}
+
 fn dynamic_apply_screen_blend(mut pixel_shader: DynamicScreenPixelShader,
-    blend_function: i16, combiner_index: i32, is_second: bool,
-    doing_plasma_effect: bool) -> i32 {
-    if !is_second {
+    blend_function: i16, combiner_index: i32, flags: DynamicApplyScreenBlendFlags) -> i32 {
+    if !flags.is_second {
         if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND {
             pixel_shader.rgb_inputs[combiner_index.to_u64()] = 0x0C200920
             pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C201920
@@ -353,7 +358,7 @@ fn dynamic_apply_screen_blend(mut pixel_shader: DynamicScreenPixelShader,
         return combiner_index + 1
     }
     if blend_function == SHADER_FRAMEBUFFER_BLEND_FUNCTION_ALPHA_BLEND {
-        pixel_shader.rgb_inputs[combiner_index.to_u64()] = if doing_plasma_effect { 0x0C010A04 } else { 0x0C010A20 }
+        pixel_shader.rgb_inputs[combiner_index.to_u64()] = if flags.doing_plasma_effect { 0x0C010A04 } else { 0x0C010A20 }
         pixel_shader.rgb_outputs[combiner_index.to_u64()] = 0x00000C00
         pixel_shader.alpha_inputs[combiner_index.to_u64()] = 0x1C201A20
         pixel_shader.alpha_outputs[combiner_index.to_u64()] = 0x00000C00
@@ -398,12 +403,17 @@ fn dynamic_apply_screen_blend(mut pixel_shader: DynamicScreenPixelShader,
     combiner_index + 1
 }
 
+@derive(Copy)
+pub struct RasterizerPsuedoDynamicScreenQuadDrawFlags {
+    draw_dynamic_screen_geometry: bool,
+    target_is_primary: bool,
+}
+
 pub fn _rasterizer_psuedo_dynamic_screen_quad_draw(
     parameters: DynamicScreenGeometryParameters,
     viewport: DynamicScreenViewport,
     vertices: [DynamicScreenVertex; 4],
-    draw_dynamic_screen_geometry: bool,
-    target_is_primary: bool) -> DynamicScreenGeometryEffect {
+    flags: RasterizerPsuedoDynamicScreenQuadDrawFlags) -> DynamicScreenGeometryEffect {
     let mut_effect = DynamicScreenGeometryEffect {
         valid: false,
         framebuffer_blend_function: parameters.framebuffer_blend_function,
@@ -423,7 +433,7 @@ pub fn _rasterizer_psuedo_dynamic_screen_quad_draw(
         draw_vertices: vertices,
         draw_attributes: screen_geometry_draw_quad(vertices),
     }
-    if !draw_dynamic_screen_geometry || !target_is_primary { return mut_effect }
+    if !flags.draw_dynamic_screen_geometry || !flags.target_is_primary { return mut_effect }
     let width_f: f32 = (viewport.x1.to_i32() - viewport.x0.to_i32()).to_f32()
     let height_f: f32 = (viewport.y1.to_i32() - viewport.y0.to_i32()).to_f32()
     let offset_i: f32 = if parameters.has_offset { parameters.offset.i } else { 0.0 }
@@ -585,12 +595,18 @@ pub fn _rasterizer_psuedo_dynamic_screen_quad_draw(
         if parameters.map_present[1] {
             mut_combiner_index = dynamic_apply_screen_blend(mut mut_pixel,
                 parameters.map0_to_1_blend_function, mut_combiner_index,
-                false, parameters.doing_plasma_effect)
+                DynamicApplyScreenBlendFlags {
+                    is_second: false,
+                    doing_plasma_effect: parameters.doing_plasma_effect,
+                })
         }
         if parameters.map_present[2] {
             mut_combiner_index = dynamic_apply_screen_blend(mut mut_pixel,
                 parameters.map1_to_2_blend_function, mut_combiner_index,
-                true, parameters.doing_plasma_effect)
+                DynamicApplyScreenBlendFlags {
+                    is_second: true,
+                    doing_plasma_effect: parameters.doing_plasma_effect,
+                })
         }
         mut_pixel.combiner_count = (mut_combiner_index | 0x00011100).to_u32()
         mut_pixel.final_combiner_inputs_abcd = 0x0000000C
@@ -704,7 +720,10 @@ test "screen geometry parameters project viewport constants" {
         position: DynamicPoint2 { x: 0.0, y: 0.0 },
         texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
     let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
-        mut_viewport, vertices, true, true)
+        mut_viewport, vertices, RasterizerPsuedoDynamicScreenQuadDrawFlags {
+        draw_dynamic_screen_geometry: true,
+        target_is_primary: true,
+    })
     assert effect.valid && effect.vertex_constants[0] == 2.0 / 640.0
     assert effect.vertex_constants[5] == -2.0 / 480.0
     assert effect.draw_attributes.vertex_count == 4
@@ -727,7 +746,10 @@ test "screen geometry map blend uses combiner tables" {
         position: DynamicPoint2 { x: 0.0, y: 0.0 },
         texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
     let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
-        viewport, vertices, true, true)
+        viewport, vertices, RasterizerPsuedoDynamicScreenQuadDrawFlags {
+        draw_dynamic_screen_geometry: true,
+        target_is_primary: true,
+    })
     assert effect.map_stage_count == 3 && effect.map_stage_ids[2] == 13
     assert effect.samplers[0].address_u == 3
     assert effect.pixel_shader.rgb_inputs[2] == 0x0C200920
@@ -749,7 +771,10 @@ test "screen meter enables alpha kill and hdr glow" {
         position: DynamicPoint2 { x: 0.0, y: 0.0 },
         texture_coordinates: DynamicPoint2 { x: 0.0, y: 0.0 }, color: 0 }; 4]
     let effect = _rasterizer_psuedo_dynamic_screen_quad_draw(parameters,
-        viewport, vertices, true, true)
+        viewport, vertices, RasterizerPsuedoDynamicScreenQuadDrawFlags {
+        draw_dynamic_screen_geometry: true,
+        target_is_primary: true,
+    })
     assert effect.valid && effect.alpha_kill == SCREEN_GEOMETRY_ALPHA_KILL_ENABLE
     assert effect.hdr_draw_kind == 1
     assert effect.pixel_shader.combiner_count == 0x00011106

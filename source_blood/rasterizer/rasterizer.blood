@@ -1128,20 +1128,27 @@ pub fn rasterizer_environment_transparent_geometry_begin(mut state: RasterizerCo
     state.environment_transparent_geometry_active = true
 }
 
+@derive(Copy)
+pub struct RasterizerEnvironmentTransparentGeometrySubmitFlags {
+    lightmap_present: bool,
+    vertex_buffers_present: bool,
+    lighting_present: bool,
+}
+
 pub fn rasterizer_environment_transparent_geometry_submit(
     mut state: RasterizerCoreState, shader_index: i32,
-    shader_permutation_index: i16, lightmap_present: bool,
+    shader_permutation_index: i16, flags: RasterizerEnvironmentTransparentGeometrySubmitFlags,
     dynamic_triangle_buffer_index: i32, first_triangle_index: i32,
-    triangle_count: i32, vertex_buffers_present: bool,
+    triangle_count: i32,
     centroid: RasterizerCorePoint3, plane_normal: RasterizerCoreVector3,
-    offset: f32, lighting_present: bool, geometry_flags: u32) {
+    offset: f32, geometry_flags: u32) {
     let _perm = shader_permutation_index
-    let _lightmap = lightmap_present
+    let _lightmap = flags.lightmap_present
     let _centroid = centroid
     let _plane = plane_normal
     let _offset = offset
-    let _lighting = lighting_present
-    let _vb = vertex_buffers_present
+    let _lighting = flags.lighting_present
+    let _vb = flags.vertex_buffers_present
     if state.environment_transparent_geometry_active {
         state.transparent_geometry_submit_count += 1
         rasterizer_core_record_draw(mut state, RASTERIZER_CORE_DRAW_DYNAMIC_SCREEN,
@@ -1252,13 +1259,18 @@ pub fn rasterizer_dynamic_lit_geometry_draw(
     }
 }
 
+@derive(Copy)
+pub struct RasterizerDynamicUnlitGeometryDrawFlags {
+    bitmap_present: bool,
+    animation_present: bool,
+}
+
 pub fn rasterizer_dynamic_unlit_geometry_draw(
-    mut state: RasterizerCoreState, shader_index: i32, bitmap_present: bool,
-    animation_present: bool, dynamic_triangle_buffer_index: i32,
+    mut state: RasterizerCoreState, shader_index: i32, flags: RasterizerDynamicUnlitGeometryDrawFlags, dynamic_triangle_buffer_index: i32,
     dynamic_vertex_buffer_index: i32, vertex_count: i32,
     centroid: RasterizerCorePoint3, geometry_flags: u32) {
-    let _bitmap = bitmap_present
-    let _animation = animation_present
+    let _bitmap = flags.bitmap_present
+    let _animation = flags.animation_present
     state.last_dynamic_unlit_centroid = centroid
     state.last_dynamic_unlit_vertex_count = vertex_count
     state.last_dynamic_unlit_geometry_flags = geometry_flags
@@ -1411,13 +1423,19 @@ pub fn rasterizer_windows_end(mut state: RasterizerCoreState) {
     state.window_index = 0
 }
 
+@derive(Copy)
+pub struct RasterizerModelsBeginFlags {
+    skip_obscurer_test: bool,
+    debug_model_vertices_enabled: bool,
+    collision_hit: bool,
+}
+
 pub fn rasterizer_models_begin(
-    mut state: RasterizerCoreState, skip_obscurer_test: bool,
-    debug_model_vertices_enabled: bool, collision_hit: bool,
+    mut state: RasterizerCoreState, flags: RasterizerModelsBeginFlags,
     collision_object_index: i32) {
-    if !skip_obscurer_test && debug_model_vertices_enabled {
+    if !flags.skip_obscurer_test && flags.debug_model_vertices_enabled {
         state.collision_user_depth += 1
-        if collision_hit { state.model_obscurer_object_index = collision_object_index }
+        if flags.collision_hit { state.model_obscurer_object_index = collision_object_index }
         if state.collision_user_depth > 1 { state.collision_user_depth -= 1 }
     } else {
         state.model_obscurer_object_index = -1

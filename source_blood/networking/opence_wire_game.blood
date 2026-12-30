@@ -227,11 +227,20 @@ fn opence_wire_game_same_target(a: OpenceWirePreviewTarget,
     true
 }
 
+@derive(Copy)
+pub struct OpenceWireHostConfigureFlags {
+    hosts_rules: bool,
+    override_enabled: bool,
+    value: bool,
+}
+
 pub fn opence_wire_host_configure(mut state: OpenceWireGameState,
-    hosts_rules: bool, override_enabled: bool, value: bool) -> () {
+    flags: OpenceWireHostConfigureFlags) -> () {
+    let hosts_rules = flags.hosts_rules
+    let override_enabled = flags.override_enabled
     state.host.hosts_rules = hosts_rules
     state.host.override_enabled = override_enabled
-    state.host.override_value = value
+    state.host.override_value = flags.value
 }
 
 pub fn opence_wire_host_overrides(state: OpenceWireGameState) -> bool {
@@ -662,11 +671,16 @@ pub fn opence_wire_preview_next_page(mut state: OpenceWireGameState,
     next
 }
 
+@derive(Copy)
+pub struct OpenceWirePreviewUpdateFlags {
+    client_connected: bool,
+    roster_available: bool,
+}
+
 pub fn opence_wire_preview_update(mut state: OpenceWireGameState,
-    client_connected: bool, target: OpenceWirePreviewTarget,
-    roster_available: bool, now: u32, challenge: [u8; 8]) -> (bool, OpenceWireGameEffect, OpenceWirePreviewRoster) {
+    flags: OpenceWirePreviewUpdateFlags, target: OpenceWirePreviewTarget, now: u32, challenge: [u8; 8]) -> (bool, OpenceWireGameEffect, OpenceWirePreviewRoster) {
     let mut_effect = opence_wire_game_effect_empty()
-    if !client_connected || target.address == 0 || target.maximum < 1 || target.maximum.to_i32() > OPENCE_WIRE_PREVIEW_PLAYERS {
+    if !flags.client_connected || target.address == 0 || target.maximum < 1 || target.maximum.to_i32() > OPENCE_WIRE_PREVIEW_PLAYERS {
         if state.preview.requested { state.preview = opence_wire_preview_client_empty() }
         return (false, mut_effect, opence_wire_preview_roster_empty())
     }
@@ -682,7 +696,7 @@ pub fn opence_wire_preview_update(mut state: OpenceWireGameState,
     if !state.preview.ready || now - state.preview.received >= OPENCE_WIRE_PREVIEW_TIMEOUT {
         return (false, mut_effect, opence_wire_preview_roster_empty())
     }
-    (true, mut_effect, if roster_available { state.preview.roster } else { opence_wire_preview_roster_empty() })
+    (true, mut_effect, if flags.roster_available { state.preview.roster } else { opence_wire_preview_roster_empty() })
 }
 
 pub fn opence_wire_preview_receive(mut state: OpenceWireGameState,
@@ -767,7 +781,11 @@ pub fn opence_wire_shield_look_allowed(state: OpenceWireGameState,
 
 test "OpenCE host join admission is caller-owned and resets pending features" {
     let mut_state = opence_wire_game_state_empty()
-    opence_wire_host_configure(mut mut_state, true, false, false)
+    opence_wire_host_configure(mut mut_state, OpenceWireHostConfigureFlags {
+        hosts_rules: true,
+        override_enabled: false,
+        value: false,
+    })
     let view = OpenceWireGameView { server_present: true, server_state: 1,
         loading: false, game_present: true, playing: true,
         accepts_remote_connections: true, accepts_late_joins: true,
@@ -785,7 +803,11 @@ test "OpenCE host join admission is caller-owned and resets pending features" {
 
 test "OpenCE lobby host frame emits bounded status and selected recipients" {
     let mut_state = opence_wire_game_state_empty()
-    opence_wire_host_configure(mut mut_state, true, false, false)
+    opence_wire_host_configure(mut mut_state, OpenceWireHostConfigureFlags {
+        hosts_rules: true,
+        override_enabled: false,
+        value: false,
+    })
     mut_state.host.machine_features[4] = HALO_PORT_JOIN_LOBBY
     let mut_view = OpenceWireGameView { server_present: true, server_state: OPENCE_WIRE_GAME_PREGAME,
         loading: false, game_present: true, playing: false, accepts_remote_connections: true,

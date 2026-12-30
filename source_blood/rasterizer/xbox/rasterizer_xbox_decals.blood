@@ -217,18 +217,24 @@ fn rasterizer_decal_pixel_shader_begin(fog_hack: bool) -> RasterizerDecalBeginPl
     }
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxDecalsRasterizerDecalsBeginFlags {
+    drawing_mode_normal: bool,
+    draw_environment_decals: bool,
+    filthy_decal_fog_hack_enabled: bool,
+}
+
 pub fn xbox_rasterizer_xbox_decals_rasterizer_decals_begin(
     mut state: RasterizerDecalState,
     layer: i16,
-    drawing_mode_normal: bool,
-    draw_environment_decals: bool,
+    flags: XboxRasterizerXboxDecalsRasterizerDecalsBeginFlags,
     zbias: f32,
-    filthy_decal_fog_hack_enabled: bool,
     fog_atmospheric_maximum_density: f32
 ) -> RasterizerDecalBeginPlan {
+    let filthy_decal_fog_hack_enabled = flags.filthy_decal_fog_hack_enabled
     state.local_layer = layer
     let plan = rasterizer_decal_pixel_shader_begin(false)
-    if !drawing_mode_normal || !draw_environment_decals || layer < 0 || layer >= RASTERIZER_DECAL_LAYERS {
+    if !flags.drawing_mode_normal || !flags.draw_environment_decals || layer < 0 || layer >= RASTERIZER_DECAL_LAYERS {
         return RasterizerDecalBeginPlan {
             initialized: false, draw_enabled: false, layer: layer,
             clear_texture_cache: false, address_clamp_linear: false,
@@ -336,7 +342,11 @@ pub fn rasterizer_decals_process_decal(
 test "decal policy builds begin and per-decal draw plans" {
     let state = rasterizer_decals_state_empty()
     let begin = xbox_rasterizer_xbox_decals_rasterizer_decals_begin(mut state, RASTERIZER_DECAL_LAYER_ALPHA_TESTED,
-        true, true, 0.5, false, 0.0)
+        XboxRasterizerXboxDecalsRasterizerDecalsBeginFlags {
+            drawing_mode_normal: true,
+            draw_environment_decals: true,
+            filthy_decal_fog_hack_enabled: false,
+        }, 0.5, 0.0)
     assert begin.initialized && begin.layer == 3
     assert begin.stencil_write_alpha_tested && begin.alpha_test_reference == 0x7f
     assert xbox_rasterizer_xbox_decals_rasterizer_decals_end(state)

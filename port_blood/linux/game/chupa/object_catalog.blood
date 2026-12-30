@@ -14,10 +14,16 @@ pub fn object_catalog_empty() -> ObjectCatalogState {
     ObjectCatalogState { open: false, objects: 0, bytes: 0 }
 }
 
-pub fn object_catalog_open_policy(already_open: bool, data_present: bool,
-                                  required: u64, max_size: u64,
-                                  validate_ok: bool) -> bool {
-    !already_open && data_present && required >= 16 && required <= max_size && validate_ok
+@derive(Copy)
+pub struct ObjectCatalogOpenPolicyFlags {
+    already_open: bool,
+    data_present: bool,
+    validate_ok: bool,
+}
+
+pub fn object_catalog_open_policy(flags: ObjectCatalogOpenPolicyFlags,
+                                  required: u64, max_size: u64) -> bool {
+    !flags.already_open && flags.data_present && required >= 16 && required <= max_size && flags.validate_ok
 }
 
 pub fn object_catalog_close(mut s: ObjectCatalogState) {
@@ -26,19 +32,45 @@ pub fn object_catalog_close(mut s: ObjectCatalogState) {
     s.bytes = 0
 }
 
-pub fn object_catalog_query_ok(open: bool, out_present: bool) -> bool {
-    open && out_present
+@derive(Copy)
+pub struct ObjectCatalogQueryOkFlags {
+    open: bool,
+    out_present: bool,
+}
+
+pub fn object_catalog_query_ok(flags: ObjectCatalogQueryOkFlags) -> bool {
+    flags.open && flags.out_present
 }
 
 test "object catalog open and close state" {
-    assert object_catalog_open_policy(false, true, 16, 1024, true)
-    assert !object_catalog_open_policy(true, true, 16, 1024, true)
-    assert !object_catalog_open_policy(false, false, 16, 1024, true)
-    assert !object_catalog_open_policy(false, true, 8, 1024, true)
-    assert !object_catalog_open_policy(false, true, 16, 1024, false)
+    assert object_catalog_open_policy(ObjectCatalogOpenPolicyFlags {
+        already_open: false,
+        data_present: true,
+        validate_ok: true,
+    }, 16, 1024)
+    assert !object_catalog_open_policy(ObjectCatalogOpenPolicyFlags {
+        already_open: true,
+        data_present: true,
+        validate_ok: true,
+    }, 16, 1024)
+    assert !object_catalog_open_policy(ObjectCatalogOpenPolicyFlags {
+        already_open: false,
+        data_present: false,
+        validate_ok: true,
+    }, 16, 1024)
+    assert !object_catalog_open_policy(ObjectCatalogOpenPolicyFlags {
+        already_open: false,
+        data_present: true,
+        validate_ok: true,
+    }, 8, 1024)
+    assert !object_catalog_open_policy(ObjectCatalogOpenPolicyFlags {
+        already_open: false,
+        data_present: true,
+        validate_ok: false,
+    }, 16, 1024)
     let s = object_catalog_empty()
     object_catalog_close(mut s)
     assert !s.open && s.objects == 0
-    assert object_catalog_query_ok(true, true)
-    assert !object_catalog_query_ok(false, true)
+    assert object_catalog_query_ok(ObjectCatalogQueryOkFlags { open: true, out_present: true })
+    assert !object_catalog_query_ok(ObjectCatalogQueryOkFlags { open: false, out_present: true })
 }

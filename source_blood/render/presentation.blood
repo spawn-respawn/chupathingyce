@@ -336,8 +336,10 @@ fn update_preview_poses(mut poses: [chupa.render.SubDrawPose], scene: chupa.plat
     let encounter = state.encounter
     let preview = encounter.active
     let nearest = nearby_rifle(gear, state.player.walker.center)
-    let snapshot = chupa.simulation.sim_pose(preview || gear.equipped,
-        if preview { encounter.equipped } else { gear.equipped }, encounter.health,
+    let snapshot = chupa.simulation.sim_pose(chupa.simulation.SimPoseFlags {
+        active: preview || gear.equipped,
+        equipped: if preview { encounter.equipped } else { gear.equipped },
+    }, encounter.health,
         if preview { encounter.delay } else { gear.delay },
         if preview { encounter.interval } else { gear.interval },
         cam.yaw, cam.pitch, cam.eye_x, cam.eye_y, cam.eye_z)

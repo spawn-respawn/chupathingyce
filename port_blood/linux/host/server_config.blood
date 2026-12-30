@@ -110,11 +110,17 @@ pub fn server_config_field_valid(check: ServerFieldCheck) -> bool {
     false
 }
 
-pub fn server_playlist_entry_ok(count: i32, strict: bool, map_ok: bool,
-                                type_ok: bool) -> bool {
+@derive(Copy)
+pub struct ServerPlaylistEntryOkFlags {
+    strict: bool,
+    map_ok: bool,
+    type_ok: bool,
+}
+
+pub fn server_playlist_entry_ok(count: i32, flags: ServerPlaylistEntryOkFlags) -> bool {
     if count < 0 || count >= SERVER_PLAYLIST_ENTRIES { return false }
-    if !strict { return true }
-    map_ok && type_ok
+    if !flags.strict { return true }
+    flags.map_ok && flags.type_ok
 }
 
 pub fn server_playlist_map_quoted(map_name: str) -> bool {
@@ -147,11 +153,26 @@ test "server config names engines and field policy" {
     let bool_ok = ServerFieldCheck { kind: SERVER_FIELD_BOOLEAN, value: 1,
         minimum: 0, maximum: 1, choice_valid: false }
     assert server_config_field_valid(bool_ok)
-    assert server_playlist_entry_ok(0, true, true, true)
-    assert !server_playlist_entry_ok(SERVER_PLAYLIST_ENTRIES, true, true,
-        true)
-    assert !server_playlist_entry_ok(0, true, false, true)
-    assert server_playlist_entry_ok(0, false, false, false)
+    assert server_playlist_entry_ok(0, ServerPlaylistEntryOkFlags {
+        strict: true,
+        map_ok: true,
+        type_ok: true,
+    })
+    assert !server_playlist_entry_ok(SERVER_PLAYLIST_ENTRIES, ServerPlaylistEntryOkFlags {
+        strict: true,
+        map_ok: true,
+        type_ok: true,
+    })
+    assert !server_playlist_entry_ok(0, ServerPlaylistEntryOkFlags {
+        strict: true,
+        map_ok: false,
+        type_ok: true,
+    })
+    assert server_playlist_entry_ok(0, ServerPlaylistEntryOkFlags {
+        strict: false,
+        map_ok: false,
+        type_ok: false,
+    })
     assert server_playlist_map_quoted("skedar v2")
     assert !server_playlist_map_quoted("bloodgulch")
 }

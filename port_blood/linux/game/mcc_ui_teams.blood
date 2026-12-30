@@ -15,46 +15,87 @@ pub fn mcc_ui_team_balance_allows(auto_balance: bool, team: i32,
         (old_team >= 0 && old_team < 2 && counts[team.to_u64()] < counts[(1 - team).to_u64()])
 }
 
-pub fn mcc_ui_team_request_valid(tags_loaded: bool, server_valid: bool,
-                                 server_state: i32, mcc_map: bool,
-                                 scenario_type: i32, teams: bool,
-                                 message_valid: bool, size_ok: bool,
-                                 request_team: i32, current_team: i32,
-                                 machine_match: bool, controller_valid: bool,
-                                 slot_valid: bool, identity_unchanged: bool) -> bool {
-    if !tags_loaded || !server_valid || server_state != 1 || !mcc_map ||
-        scenario_type != 1 || !teams || !message_valid || !size_ok ||
-        !machine_match || !controller_valid || !slot_valid || !identity_unchanged {
+@derive(Copy)
+pub struct MccUiTeamRequestValidFlags {
+    tags_loaded: bool,
+    server_valid: bool,
+    mcc_map: bool,
+    teams: bool,
+    message_valid: bool,
+    size_ok: bool,
+    machine_match: bool,
+    controller_valid: bool,
+    slot_valid: bool,
+    identity_unchanged: bool,
+}
+
+pub fn mcc_ui_team_request_valid(flags: MccUiTeamRequestValidFlags,
+                                 server_state: i32,
+                                 scenario_type: i32,
+                                 request_team: i32, current_team: i32) -> bool {
+    if !flags.tags_loaded || !flags.server_valid || server_state != 1 || !flags.mcc_map ||
+        scenario_type != 1 || !flags.teams || !flags.message_valid || !flags.size_ok ||
+        !flags.machine_match || !flags.controller_valid || !flags.slot_valid || !flags.identity_unchanged {
         return false
     }
     request_team >= 0 && request_team < 2 && request_team != current_team
 }
 
-pub fn mcc_ui_team_request_change_allowed(valid: bool, balance_ok: bool,
-                                          player_matches_slot: bool) -> bool {
-    valid && balance_ok && player_matches_slot
+@derive(Copy)
+pub struct MccUiTeamRequestChangeAllowedFlags {
+    valid: bool,
+    balance_ok: bool,
+    player_matches_slot: bool,
 }
 
-pub fn mcc_ui_team_respawn_damage_applies(tags_loaded: bool, active: bool,
-                                          player_match: bool, unit_match: bool,
-                                          active_flag: bool) -> bool {
-    tags_loaded && active && player_match && unit_match && active_flag
+pub fn mcc_ui_team_request_change_allowed(flags: MccUiTeamRequestChangeAllowedFlags) -> bool {
+    flags.valid && flags.balance_ok && flags.player_matches_slot
 }
 
-pub fn mcc_ui_team_respawn_death_consumes(active: bool, no_statistics: bool) -> bool {
-    active && no_statistics
+@derive(Copy)
+pub struct MccUiTeamRespawnDamageAppliesFlags {
+    tags_loaded: bool,
+    active: bool,
+    player_match: bool,
+    unit_match: bool,
+    active_flag: bool,
 }
 
-pub fn mcc_ui_team_kill_no_statistics(tags_loaded: bool, active: bool,
-                                      no_statistics: bool, player_match: bool,
-                                      unit_match: bool, server: bool,
-                                      scenario_multiplayer: bool,
-                                      killer_self: bool, object_match: bool,
-                                      friendly: bool, player_unit_matches: bool,
-                                      unit_valid: bool, god_no_stats: bool) -> bool {
-    tags_loaded && active && no_statistics && player_match && unit_match &&
-        server && scenario_multiplayer && killer_self && object_match &&
-        friendly && player_unit_matches && unit_valid && god_no_stats
+pub fn mcc_ui_team_respawn_damage_applies(flags: MccUiTeamRespawnDamageAppliesFlags) -> bool {
+    flags.tags_loaded && flags.active && flags.player_match && flags.unit_match && flags.active_flag
+}
+
+@derive(Copy)
+pub struct MccUiTeamRespawnDeathConsumesFlags {
+    active: bool,
+    no_statistics: bool,
+}
+
+pub fn mcc_ui_team_respawn_death_consumes(flags: MccUiTeamRespawnDeathConsumesFlags) -> bool {
+    flags.active && flags.no_statistics
+}
+
+@derive(Copy)
+pub struct MccUiTeamKillNoStatisticsFlags {
+    tags_loaded: bool,
+    active: bool,
+    no_statistics: bool,
+    player_match: bool,
+    unit_match: bool,
+    server: bool,
+    scenario_multiplayer: bool,
+    killer_self: bool,
+    object_match: bool,
+    friendly: bool,
+    player_unit_matches: bool,
+    unit_valid: bool,
+    god_no_stats: bool,
+}
+
+pub fn mcc_ui_team_kill_no_statistics(flags: MccUiTeamKillNoStatisticsFlags) -> bool {
+    flags.tags_loaded && flags.active && flags.no_statistics && flags.player_match && flags.unit_match &&
+        flags.server && flags.scenario_multiplayer && flags.killer_self && flags.object_match &&
+        flags.friendly && flags.player_unit_matches && flags.unit_valid && flags.god_no_stats
 }
 
 test "MCC UI team balance and request validation" {
@@ -63,23 +104,108 @@ test "MCC UI team balance and request validation" {
     assert !mcc_ui_team_balance_allows(true, 0, [2, 1], 1)
     assert !mcc_ui_team_balance_allows(true, 2, [0, 0], 0)
     assert mcc_ui_team_balance_allows(false, 1, [9, 0], 0)
-    assert mcc_ui_team_request_valid(true, true, 1, true, 1, true, true, true,
-        1, 0, true, true, true, true)
-    assert !mcc_ui_team_request_valid(true, true, 1, true, 1, true, true, true,
-        0, 0, true, true, true, true)
-    assert !mcc_ui_team_request_valid(true, true, 2, true, 1, true, true, true,
-        1, 0, true, true, true, true)
+    assert mcc_ui_team_request_valid(MccUiTeamRequestValidFlags {
+        tags_loaded: true,
+        server_valid: true,
+        mcc_map: true,
+        teams: true,
+        message_valid: true,
+        size_ok: true,
+        machine_match: true,
+        controller_valid: true,
+        slot_valid: true,
+        identity_unchanged: true,
+    }, 1, 1,
+        1, 0)
+    assert !mcc_ui_team_request_valid(MccUiTeamRequestValidFlags {
+        tags_loaded: true,
+        server_valid: true,
+        mcc_map: true,
+        teams: true,
+        message_valid: true,
+        size_ok: true,
+        machine_match: true,
+        controller_valid: true,
+        slot_valid: true,
+        identity_unchanged: true,
+    }, 1, 1,
+        0, 0)
+    assert !mcc_ui_team_request_valid(MccUiTeamRequestValidFlags {
+        tags_loaded: true,
+        server_valid: true,
+        mcc_map: true,
+        teams: true,
+        message_valid: true,
+        size_ok: true,
+        machine_match: true,
+        controller_valid: true,
+        slot_valid: true,
+        identity_unchanged: true,
+    }, 2, 1,
+        1, 0)
 }
 
 test "MCC UI team respawn no-statistics death gate" {
-    assert mcc_ui_team_respawn_damage_applies(true, true, true, true, true)
-    assert !mcc_ui_team_respawn_damage_applies(false, true, true, true, true)
-    assert mcc_ui_team_respawn_death_consumes(true, true)
-    assert !mcc_ui_team_respawn_death_consumes(true, false)
-    assert mcc_ui_team_kill_no_statistics(true, true, true, true, true, true,
-        true, true, true, true, true, true, true)
-    assert !mcc_ui_team_kill_no_statistics(true, true, true, true, true, true,
-        true, true, true, false, true, true, true)
-    assert mcc_ui_team_request_change_allowed(true, true, true)
-    assert !mcc_ui_team_request_change_allowed(true, false, true)
+    assert mcc_ui_team_respawn_damage_applies(MccUiTeamRespawnDamageAppliesFlags {
+        tags_loaded: true,
+        active: true,
+        player_match: true,
+        unit_match: true,
+        active_flag: true,
+    })
+    assert !mcc_ui_team_respawn_damage_applies(MccUiTeamRespawnDamageAppliesFlags {
+        tags_loaded: false,
+        active: true,
+        player_match: true,
+        unit_match: true,
+        active_flag: true,
+    })
+    assert mcc_ui_team_respawn_death_consumes(MccUiTeamRespawnDeathConsumesFlags {
+        active: true,
+        no_statistics: true,
+    })
+    assert !mcc_ui_team_respawn_death_consumes(MccUiTeamRespawnDeathConsumesFlags {
+        active: true,
+        no_statistics: false,
+    })
+    assert mcc_ui_team_kill_no_statistics(MccUiTeamKillNoStatisticsFlags {
+        tags_loaded: true,
+        active: true,
+        no_statistics: true,
+        player_match: true,
+        unit_match: true,
+        server: true,
+        scenario_multiplayer: true,
+        killer_self: true,
+        object_match: true,
+        friendly: true,
+        player_unit_matches: true,
+        unit_valid: true,
+        god_no_stats: true,
+    })
+    assert !mcc_ui_team_kill_no_statistics(MccUiTeamKillNoStatisticsFlags {
+        tags_loaded: true,
+        active: true,
+        no_statistics: true,
+        player_match: true,
+        unit_match: true,
+        server: true,
+        scenario_multiplayer: true,
+        killer_self: true,
+        object_match: true,
+        friendly: false,
+        player_unit_matches: true,
+        unit_valid: true,
+        god_no_stats: true,
+    })
+    assert mcc_ui_team_request_change_allowed(MccUiTeamRequestChangeAllowedFlags {
+        valid: true,
+        balance_ok: true,
+        player_matches_slot: true,
+    })
+    assert !mcc_ui_team_request_change_allowed(MccUiTeamRequestChangeAllowedFlags {
+        valid: true,
+        balance_ok: false,
+        player_matches_slot: true,
+    })
 }

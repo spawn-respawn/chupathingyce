@@ -114,12 +114,18 @@ pub fn render_bitmap_mipmaps_ok(mipmaps: i32, width: i32, height: i32,
     mipmaps >= 0 && mipmaps <= render_bitmap_mipmap_max(width, height, depth)
 }
 
+@derive(Copy)
+pub struct RenderBitmapPitchOkFlags {
+    packed_rows: bool,
+    compressed: bool,
+}
+
 pub fn render_bitmap_pitch_ok(width: i32, bits_per_pixel: i32,
-                              packed_rows: bool, compressed: bool) -> bool {
-    if compressed || width <= 0 || bits_per_pixel <= 0 { return false }
+                              flags: RenderBitmapPitchOkFlags) -> bool {
+    if flags.compressed || width <= 0 || bits_per_pixel <= 0 { return false }
     let pitch = width * bits_per_pixel / 8
     pitch <= MAXIMUM_BITMAP_PITCH &&
-        (packed_rows || pitch % BITMAP_PITCH_ALIGNMENT == 0)
+        (flags.packed_rows || pitch % BITMAP_PITCH_ALIGNMENT == 0)
 }
 
 pub fn render_bitmap_sequence_ok(first: i32, count: i32,
@@ -200,10 +206,13 @@ test "render bitmap log2 sizes and pixel byte counts" {
 }
 
 test "render ranges pitch shader effects and geometry limits" {
-    assert render_bitmap_pitch_ok(16, 32, false, false)
-    assert !render_bitmap_pitch_ok(15, 32, false, false)
-    assert render_bitmap_pitch_ok(15, 32, true, false)
-    assert !render_bitmap_pitch_ok(16, 32, true, true)
+    assert render_bitmap_pitch_ok(16, 32, RenderBitmapPitchOkFlags { packed_rows: false, compressed: false })
+    assert !render_bitmap_pitch_ok(15, 32, RenderBitmapPitchOkFlags {
+        packed_rows: false,
+        compressed: false,
+    })
+    assert render_bitmap_pitch_ok(15, 32, RenderBitmapPitchOkFlags { packed_rows: true, compressed: false })
+    assert !render_bitmap_pitch_ok(16, 32, RenderBitmapPitchOkFlags { packed_rows: true, compressed: true })
     assert render_bitmap_sequence_ok(0, 4, 4)
     assert !render_bitmap_sequence_ok(1, 4, 4)
     assert render_bitmap_sequence_ok(4, 0, 4)

@@ -153,23 +153,29 @@ pub fn network_game_server_player_name_taken(
     false
 }
 
-pub fn network_game_server_advertisement_flags(open: bool, has_teams: bool,
-                                               oddball_variant: bool,
-                                               shadowrun_assault: bool,
-                                               shadowrun_reversed: bool)
+@derive(Copy)
+pub struct NetworkGameServerAdvertisementFlagInputs {
+    open: bool,
+    has_teams: bool,
+    oddball_variant: bool,
+    shadowrun_assault: bool,
+    shadowrun_reversed: bool,
+}
+
+pub fn network_game_server_advertisement_flags(flags: NetworkGameServerAdvertisementFlagInputs)
     -> u32 {
     let mut_flags: u32 = 0
-    if open { mut_flags |= 1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32() }
-    if has_teams {
+    if flags.open { mut_flags |= 1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32() }
+    if flags.has_teams {
         mut_flags |= 1u32 << GAME_ADVERTISEMENT_HAS_TEAMS_BIT.to_u32()
     }
-    if oddball_variant {
+    if flags.oddball_variant {
         mut_flags |= 1u32 << GAME_ADVERTISEMENT_ODDBALL_VARIANT_BIT.to_u32()
     }
-    if shadowrun_assault {
+    if flags.shadowrun_assault {
         mut_flags |= 1u32 << GAME_ADVERTISEMENT_SHADOWRUN_ASSAULT_BIT.to_u32()
     }
-    if shadowrun_reversed {
+    if flags.shadowrun_reversed {
         mut_flags |= 1u32 << GAME_ADVERTISEMENT_SHADOWRUN_REVERSED_BIT.to_u32()
     }
     mut_flags
@@ -256,8 +262,13 @@ test "server message advertisement logs and join word" {
     assert !network_game_server_join_word_dropped(state)
     state.refused = false
     assert !network_game_server_join_word_dropped(state)
-    let flags = network_game_server_advertisement_flags(true, true, false,
-        true, false)
+    let flags = network_game_server_advertisement_flags(NetworkGameServerAdvertisementFlagInputs {
+        open: true,
+        has_teams: true,
+        oddball_variant: false,
+        shadowrun_assault: true,
+        shadowrun_reversed: false,
+    })
     assert (flags & (1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32())) != 0
     assert (flags & (1u32 << GAME_ADVERTISEMENT_HAS_TEAMS_BIT.to_u32())) != 0
     assert (flags & (1u32 << GAME_ADVERTISEMENT_ODDBALL_VARIANT_BIT.to_u32()))

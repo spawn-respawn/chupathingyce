@@ -38,15 +38,23 @@ pub fn chupa_load_path(root: str, name: str, resource: str) -> Option<str> {
     .Some(path)
 }
 
+@derive(Copy)
+pub struct LoadFlags {
+    file_opened: bool,
+    read_ok: bool,
+    at_eof: bool,
+    read_error: bool,
+    close_ok: bool,
+}
+
 // load(): path fits, file opens, source length matches, read reaches EOF
 // cleanly and close succeeds.
-pub fn load(root: str, name: str, resource: str, file_opened: bool,
-            file_bytes: u32, expected_size: u32, read_ok: bool,
-            at_eof: bool, read_error: bool, close_ok: bool) -> bool {
+pub fn load(root: str, name: str, resource: str, flags: LoadFlags,
+            file_bytes: u32, expected_size: u32) -> bool {
     if chupa_load_path(root, name, resource) is .None { return false }
-    if !file_opened { return false }
-    file_bytes == expected_size && read_ok && at_eof && !read_error &&
-        close_ok
+    if !flags.file_opened { return false }
+    file_bytes == expected_size && flags.read_ok && flags.at_eof && !flags.read_error &&
+        flags.close_ok
 }
 
 pub struct ChupaLevel {
@@ -505,9 +513,27 @@ test "Chupa bank names paths and index describe" {
     assert !chupa_bank_name_valid("UI")
     assert !chupa_bank_name_valid("a/b")
     assert chupa_load_path("/res", "ui", "tags") is .Some("/res/ui/tags")
-    assert load("/res", "ui", "tags", true, 12, 12, true, true, false, true)
-    assert !load("/res", "ui", "tags", true, 11, 12, true, true, false, true)
-    assert !load("/res", "ui", "tags", true, 12, 12, true, false, false, true)
+    assert load("/res", "ui", "tags", LoadFlags {
+        file_opened: true,
+        read_ok: true,
+        at_eof: true,
+        read_error: false,
+        close_ok: true,
+    }, 12, 12)
+    assert !load("/res", "ui", "tags", LoadFlags {
+        file_opened: true,
+        read_ok: true,
+        at_eof: true,
+        read_error: false,
+        close_ok: true,
+    }, 11, 12)
+    assert !load("/res", "ui", "tags", LoadFlags {
+        file_opened: true,
+        read_ok: true,
+        at_eof: false,
+        read_error: false,
+        close_ok: true,
+    }, 12, 12)
 
     let encoded = chupa_encoded_index("ui", 2, [10, 20, 30, 40])
     let level = describe("ui", true, encoded) ?? chupa_level_empty()

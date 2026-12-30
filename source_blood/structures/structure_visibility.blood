@@ -432,12 +432,18 @@ pub fn structure_visibility_portal_hull_from_points(
     }
 }
 
+@derive(Copy)
+pub struct StructureVisibilityPortalHullFromPortalFlags {
+    plane_valid: bool,
+    view_mirrored: bool,
+    direction: bool,
+}
+
 pub fn structure_visibility_portal_hull_from_portal(
-    portal: StructureVisibilityPortal, plane: LeafMapPlane, plane_valid: bool,
-    vertices: [CameraPoint3], camera_position: CameraPoint3,
-    view_mirrored: bool, world_to_view: CameraMatrix4x3, direction: bool,
+    portal: StructureVisibilityPortal, plane: LeafMapPlane, flags: StructureVisibilityPortalHullFromPortalFlags,
+    vertices: [CameraPoint3], camera_position: CameraPoint3, world_to_view: CameraMatrix4x3,
     mut result: StructureVisibilityHull) -> i32 {
-    if !plane_valid {
+    if !flags.plane_valid {
         result.vertex_count = 0
         return STRUCTURE_VISIBILITY_HULL_DISCARDED
     }
@@ -448,9 +454,9 @@ pub fn structure_visibility_portal_hull_from_portal(
         result.vertex_count = 0
         return STRUCTURE_VISIBILITY_HULL_DISCARDED
     }
-    let winding = if direction { -1 } else { 1 }
+    let winding = if flags.direction { -1 } else { 1 }
     structure_visibility_portal_hull_from_points(camera_position,
-        view_mirrored, world_to_view, plane, portal.vertex_count,
+        flags.view_mirrored, world_to_view, plane, portal.vertex_count,
         vertices[portal.vertices_start.to_u64()..], winding, mut result)
 }
 
@@ -1248,22 +1254,27 @@ pub fn structure_visibility_build_surfaces_traverse_node(
     found_count
 }
 
+@derive(Copy)
+pub struct StructureVisibilityBuildSurfacesFromNodeFlags {
+    structure_bsp_valid: bool,
+    has_bounding_box: bool,
+}
+
 // structure_visibility_build_surfaces node path (no cluster indices).
 pub fn structure_visibility_build_surfaces_from_node(
-    structure_bsp_valid: bool, world_bounds: StructureVisibilityBounds,
+    flags: StructureVisibilityBuildSurfacesFromNodeFlags, world_bounds: StructureVisibilityBounds,
     surface_count: i32, mut surface_flags: [u32],
     mut surface_indices: [i32], maximum_count: i32,
-    bounding_sphere_center: CameraPoint3, bounding_sphere_radius: f32,
-    has_bounding_box: bool, bounding_box: StructureVisibilityBounds,
+    bounding_sphere_center: CameraPoint3, bounding_sphere_radius: f32, bounding_box: StructureVisibilityBounds,
     bounding_surfaces: [LeafMapPlane],
     node_bounds: [StructureVisibilityByteBounds],
     bsp_nodes: [StructureVisibilityBspNode],
     bsp_planes: [LeafMapPlane], leaves: [StructureVisibilityLeaf],
     visible_surface_flags: [u32],
     surface_references: [StructureVisibilitySurfaceReference]) -> i32 {
-    if !structure_bsp_valid { return 0 }
+    if !flags.structure_bsp_valid { return 0 }
     structure_visibility_clear_bit_vector(mut surface_flags, surface_count)
-    let box_bounds = if has_bounding_box {
+    let box_bounds = if flags.has_bounding_box {
         bounding_box
     } else {
         StructureVisibilityBounds {
@@ -1292,15 +1303,20 @@ pub fn structure_visibility_build_surfaces_from_node(
         surface_references, surface_count)
 }
 
+@derive(Copy)
+pub struct StructureVisibilityBuildSurfacesPathFlags {
+    structure_bsp_valid: bool,
+    has_cluster_indices: bool,
+}
+
 // structure_visibility_build_surfaces path decision (node vs clusters).
 pub fn structure_visibility_build_surfaces_path(
-    structure_bsp_valid: bool, bounding_sphere_radius: f32,
-    has_cluster_indices: bool, center_cluster_index: i16) -> i32 {
-    if !structure_bsp_valid { return 0 }
+    flags: StructureVisibilityBuildSurfacesPathFlags, bounding_sphere_radius: f32, center_cluster_index: i16) -> i32 {
+    if !flags.structure_bsp_valid { return 0 }
     if bounding_sphere_radius < STRUCTURE_VISIBILITY_SPHERE_THRESHOLD {
         return 1 // node path
     }
-    if has_cluster_indices || center_cluster_index != STRUCTURE_VISIBILITY_NONE.to_i16() {
+    if flags.has_cluster_indices || center_cluster_index != STRUCTURE_VISIBILITY_NONE.to_i16() {
         return 2 // cluster path
     }
     1
@@ -1495,19 +1511,26 @@ pub fn structure_visibility_traverse_surface_lists(
     count
 }
 
+@derive(Copy)
+pub struct StructureVisibilityTraverseClusterFromCameraFlags {
+    camera_mirrored: bool,
+    visible_sky_model: bool,
+}
+
 // structure_visibility_traverse_cluster (real camera/portal version; the
 // existing precomputed-hull wrapper remains for tests/hosts).
 pub fn structure_visibility_traverse_cluster_from_camera(
     cluster_index: i16, visible_region: StructureVisibilityHull,
     camera_position: CameraPoint3, camera_forward: CameraVector3,
-    camera_mirrored: bool, camera_z_far: f32,
-    world_to_view: CameraMatrix4x3, cluster_pvs: [u32],
-    visible_sky_model: bool, clusters: [StructureVisibilityCluster],
+    flags: StructureVisibilityTraverseClusterFromCameraFlags, camera_z_far: f32,
+    world_to_view: CameraMatrix4x3, cluster_pvs: [u32], clusters: [StructureVisibilityCluster],
     cluster_edges: [StructureVisibilityClusterEdge],
     portals: [StructureVisibilityPortal],
     portal_vertices: [CameraPoint3],
     collision_planes: [LeafMapPlane],
     mut state: StructureVisibilityRenderState) -> i32 {
+    let camera_mirrored = flags.camera_mirrored
+    let visible_sky_model = flags.visible_sky_model
     if cluster_index < 0 ||
         cluster_index.to_u64() >= clusters.len() { return 0 }
     let cluster = clusters[cluster_index.to_u64()]
@@ -1581,14 +1604,20 @@ pub fn structure_visibility_traverse_cluster_from_camera(
                 let portal_hull = structure_visibility_hull_empty()
                 let hull_result =
                     structure_visibility_portal_hull_from_portal(
-                        portal, plane, plane_valid, portal_vertices,
-                        camera_position, camera_mirrored, world_to_view,
-                        direction, mut portal_hull)
+                        portal, plane, StructureVisibilityPortalHullFromPortalFlags {
+                        plane_valid: plane_valid,
+                        view_mirrored: camera_mirrored,
+                        direction: direction,
+                    }, portal_vertices,
+                        camera_position, world_to_view, mut portal_hull)
                 if hull_result == STRUCTURE_VISIBILITY_HULL_DEGENERATE {
                     structure_visibility_traverse_cluster_from_camera(
                         neighbor.to_i16(), visible_region, camera_position,
-                        camera_forward, camera_mirrored, camera_z_far,
-                        world_to_view, cluster_pvs, visible_sky_model,
+                        camera_forward, StructureVisibilityTraverseClusterFromCameraFlags {
+                        camera_mirrored: camera_mirrored,
+                        visible_sky_model: visible_sky_model,
+                    }, camera_z_far,
+                        world_to_view, cluster_pvs,
                         clusters, cluster_edges, portals, portal_vertices,
                         collision_planes, mut state)
                 } else if hull_result ==
@@ -1611,17 +1640,22 @@ pub fn structure_visibility_traverse_cluster_from_camera(
                         if clipped_count > 0 {
                             structure_visibility_traverse_cluster_from_camera(
                                 neighbor.to_i16(), clipped, camera_position,
-                                camera_forward, camera_mirrored, camera_z_far,
-                                world_to_view, cluster_pvs,
-                                visible_sky_model, clusters, cluster_edges,
+                                camera_forward, StructureVisibilityTraverseClusterFromCameraFlags {
+                                camera_mirrored: camera_mirrored,
+                                visible_sky_model: visible_sky_model,
+                            }, camera_z_far,
+                                world_to_view, cluster_pvs, clusters, cluster_edges,
                                 portals, portal_vertices, collision_planes,
                                 mut state)
                         } else if clipped_count < 0 {
                             structure_visibility_traverse_cluster_from_camera(
                                 neighbor.to_i16(), visible_region,
                                 camera_position, camera_forward,
-                                camera_mirrored, camera_z_far, world_to_view,
-                                cluster_pvs, visible_sky_model, clusters,
+                                StructureVisibilityTraverseClusterFromCameraFlags {
+                                    camera_mirrored: camera_mirrored,
+                                    visible_sky_model: visible_sky_model,
+                                }, camera_z_far, world_to_view,
+                                cluster_pvs, clusters,
                                 cluster_edges, portals, portal_vertices,
                                 collision_planes, mut state)
                         }
@@ -1661,8 +1695,11 @@ pub fn structure_visibility_find_clusters(
     state.rendered_clusters = [-1; 128]
     structure_visibility_traverse_cluster_from_camera(
         cluster_index.to_i16(), screen_hull, camera.position, camera.forward,
-        camera.mirrored != 0, frustum.z_far, frustum.world_to_view,
-        cluster_pvs, visible_sky_model, clusters, cluster_edges, portals,
+        StructureVisibilityTraverseClusterFromCameraFlags {
+            camera_mirrored: camera.mirrored != 0,
+            visible_sky_model: visible_sky_model,
+        }, frustum.z_far, frustum.world_to_view,
+        cluster_pvs, clusters, cluster_edges, portals,
         portal_vertices, collision_planes, mut state)
     let slot: i32 = 0
     while slot < state.rendered_cluster_count {
@@ -1680,14 +1717,20 @@ pub fn structure_visibility_find_clusters(
     state.rendered_cluster_count
 }
 
+@derive(Copy)
+pub struct StructureVisibilityH2SeaClusterFlags {
+    halo2_mode_active: bool,
+    structures_use_pvs_for_vs: bool,
+}
+
 // structure_visibility_h2_sea_cluster: Halo 2 mode marks a cluster 'h2wa'
 // in unused[0]; add it through the whole view if it is not visible.
 pub fn structure_visibility_h2_sea_cluster(
-    halo2_mode_active: bool, structures_use_pvs_for_vs: bool,
+    flags: StructureVisibilityH2SeaClusterFlags,
     cluster_index: i32, cluster_markers: [u32],
     mut state: StructureVisibilityRenderState) -> i32 {
-    if !halo2_mode_active || cluster_index == STRUCTURE_VISIBILITY_NONE ||
-        structures_use_pvs_for_vs {
+    if !flags.halo2_mode_active || cluster_index == STRUCTURE_VISIBILITY_NONE ||
+        flags.structures_use_pvs_for_vs {
         return state.rendered_cluster_count
     }
     let index: i32 = 0
@@ -1711,13 +1754,19 @@ pub fn structure_visibility_h2_sea_cluster(
     state.rendered_cluster_count
 }
 
+@derive(Copy)
+pub struct StructureVisibilityComputeFlags {
+    structure_bsp_valid: bool,
+    structures_use_pvs_for_vs: bool,
+    visible_sky_model: bool,
+    halo2_mode_active: bool,
+}
+
 // structure_visibility_compute: the PVS/portal visibility compute. `frustum`
 // is the camera frustum; the host may supply structure_culling_traverse as an
 // acceleration but this policy runs the full traversal.
 pub fn structure_visibility_compute(
-    structure_bsp_valid: bool, cluster_index: i32,
-    structures_use_pvs_for_vs: bool, visible_sky_model: bool,
-    halo2_mode_active: bool, camera: RenderCamera, frustum: RenderFrustum,
+    flags: StructureVisibilityComputeFlags, cluster_index: i32, camera: RenderCamera, frustum: RenderFrustum,
     clusters: [StructureVisibilityCluster],
     cluster_edges: [StructureVisibilityClusterEdge],
     portals: [StructureVisibilityPortal],
@@ -1735,7 +1784,7 @@ pub fn structure_visibility_compute(
     mut state: StructureVisibilityRenderState,
     mut environment_surface_flags: [u32],
     mut frustums: [RenderFrustum]) -> i32 {
-    if !structure_bsp_valid {
+    if !flags.structure_bsp_valid {
         state.visible_cluster_flags = [0; 16]
         state.environment_surface_count = 0
         state.rendered_cluster_count = 0
@@ -1753,12 +1802,15 @@ pub fn structure_visibility_compute(
         surface_count)
     state.rendered_cluster_count = 0
     structure_visibility_find_clusters(camera, frustum, cluster_index,
-        cluster_pvs, visible_sky_model, clusters, cluster_edges, portals,
+        cluster_pvs, flags.visible_sky_model, clusters, cluster_edges, portals,
         portal_vertices, collision_planes, mut state, mut frustums)
     state.rendered_cluster_count = structure_visibility_h2_sea_cluster(
-        halo2_mode_active, structures_use_pvs_for_vs, cluster_index,
+        StructureVisibilityH2SeaClusterFlags {
+            halo2_mode_active: flags.halo2_mode_active,
+            structures_use_pvs_for_vs: flags.structures_use_pvs_for_vs,
+        }, cluster_index,
         cluster_markers, mut state)
-    if structures_use_pvs_for_vs {
+    if flags.structures_use_pvs_for_vs {
         state.rendered_cluster_count = 0
         let word_index: u64 = 0
         while word_index < state.visible_cluster_flags.len() {
@@ -1787,7 +1839,7 @@ pub fn structure_visibility_compute(
             i += 1
         }
     }
-    let use_common_frustum = structures_use_pvs_for_vs ||
+    let use_common_frustum = flags.structures_use_pvs_for_vs ||
         cluster_index == STRUCTURE_VISIBILITY_NONE
     let count = 0
     if clusters.len() > 0 && clusters[0].subcluster_count != 0 {
@@ -1915,7 +1967,12 @@ test "structure visibility compute clears invalid bsp and handles portal graph" 
     let state = structure_visibility_render_state_empty()
     let env_flags: [u32; 4] = [0xffffffff; 4]
     let frustums: [RenderFrustum; 2] = [render_frustum_empty(); 2]
-    let count = structure_visibility_compute(false, -1, false, false, false,
+    let count = structure_visibility_compute(StructureVisibilityComputeFlags {
+        structure_bsp_valid: false,
+        structures_use_pvs_for_vs: false,
+        visible_sky_model: false,
+        halo2_mode_active: false,
+    }, -1,
         render_camera_empty(), render_frustum_empty(), [], [], [], [], [],
         [], [], [], [], [], [], [], [], [], 8, [], mut state,
         mut env_flags, mut frustums)

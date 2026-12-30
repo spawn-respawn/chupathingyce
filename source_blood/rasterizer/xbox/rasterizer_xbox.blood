@@ -809,21 +809,34 @@ pub fn _rasterizer_window_get_fog(state: RasterizerXboxState) -> RasterizerFog {
     state.window.fog
 }
 
+@derive(Copy)
+pub struct RasterizerWindowSetFogFlags {
+    fog_atmospheric_enabled: bool,
+    fog_planar_enabled: bool,
+}
+
 pub fn _rasterizer_window_set_fog(mut state: RasterizerXboxState,
-    fog: RasterizerFog, fog_atmospheric_enabled: bool,
-    fog_planar_enabled: bool) -> (RasterizerXboxState, RasterizerFogEffect) {
+    fog: RasterizerFog, flags: RasterizerWindowSetFogFlags) -> (RasterizerXboxState, RasterizerFogEffect) {
     state.window.fog = fog
-    load_fog_defaults(mut state, fog_atmospheric_enabled, fog_planar_enabled)
+    load_fog_defaults(mut state, LoadFogDefaultsFlags {
+        fog_atmospheric_enabled: flags.fog_atmospheric_enabled,
+        fog_planar_enabled: flags.fog_planar_enabled,
+    })
     let fog_effect = build_fog_effect(state.window.fog, state.window.camera)
     (state, fog_effect)
 }
 
-fn load_fog_defaults(mut state: RasterizerXboxState, fog_atmospheric_enabled: bool,
-    fog_planar_enabled: bool) -> () {
+@derive(Copy)
+struct LoadFogDefaultsFlags {
+    fog_atmospheric_enabled: bool,
+    fog_planar_enabled: bool,
+}
+
+fn load_fog_defaults(mut state: RasterizerXboxState, flags: LoadFogDefaultsFlags) -> () {
     if state.window.fog.atmospheric_maximum_density <= 0.0 {
         state.window.fog.atmospheric_maximum_density = 1.0
     }
-    if state.window.fog.atmospheric_maximum_distance == 0.0 || !fog_atmospheric_enabled {
+    if state.window.fog.atmospheric_maximum_distance == 0.0 || !flags.fog_atmospheric_enabled {
         state.window.fog.atmospheric_maximum_density = 0.0
         state.window.fog.atmospheric_minimum_distance = state.window.camera.z_far
         state.window.fog.atmospheric_maximum_distance = state.window.camera.z_far * 2.0
@@ -833,7 +846,7 @@ fn load_fog_defaults(mut state: RasterizerXboxState, fog_atmospheric_enabled: bo
     }
     if state.window.fog.planar_mode != RASTERIZER_FOG_MODE_OFF &&
         (state.window.fog.fog_definition_flags & RASTERIZER_FOG_FLAG_SCREEN_EFFECT_ONLY) == 0 &&
-        fog_planar_enabled {
+        flags.fog_planar_enabled {
         if state.window.fog.planar_mode == RASTERIZER_FOG_MODE_FULLY_FOGGED {
             state.window.fog.planar_maximum_depth = 1.0
             let plane = plane_from_point_and_normal(state.window.camera.position,
@@ -1047,12 +1060,18 @@ pub fn rasterizer_set_model_skinning(skinning: RasterizerSkinning,
         reflected_skinning_requested: count > 0 }
 }
 
-pub fn rasterizer_set_texture_bitmap_data(stage: i16, bitmap_present: bool,
-    hardware_format_available: bool, hardware_format_id: u32) -> (bool, RasterizerTextureBindEffect) {
+@derive(Copy)
+pub struct RasterizerSetTextureBitmapDataFlags {
+    bitmap_present: bool,
+    hardware_format_available: bool,
+}
+
+pub fn rasterizer_set_texture_bitmap_data(stage: i16, flags: RasterizerSetTextureBitmapDataFlags, hardware_format_id: u32) -> (bool, RasterizerTextureBindEffect) {
+    let bitmap_present = flags.bitmap_present
     let mut_effect = rasterizer_texture_bind_effect_empty()
     mut_effect.stage = stage
     mut_effect.bitmap_present = bitmap_present
-    if bitmap_present && hardware_format_available {
+    if bitmap_present && flags.hardware_format_available {
         mut_effect.bound = true
         mut_effect.hardware_format_id = hardware_format_id
         mut_effect.profile_start = true
@@ -1077,8 +1096,10 @@ pub fn rasterizer_set_texture_direct(stage: i16, bitmap_group_index: i32,
         display_assert: false,
     }
     if bitmap_group_index != -1 && lookup.bitmap_count > 0 && lookup.bitmap_present {
-        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-            lookup.hardware_format_available, lookup.hardware_format_id)
+        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+            bitmap_present: true,
+            hardware_format_available: lookup.hardware_format_available,
+        }, lookup.hardware_format_id)
         mut_effect.bind = bind
         mut_effect.success = bound
     } else {
@@ -1106,8 +1127,10 @@ pub fn rasterizer_set_texture_direct_non_blocking(stage: i16,
     }
     let _ = bitmap_index
     if lookup.hardware_format_available {
-        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-            lookup.hardware_format_available, lookup.hardware_format_id)
+        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+            bitmap_present: true,
+            hardware_format_available: lookup.hardware_format_available,
+        }, lookup.hardware_format_id)
         mut_effect.bind = bind
         mut_effect.success = bound
     } else {
@@ -1134,8 +1157,10 @@ pub fn rasterizer_set_texture(stage: i16, r#type: i16, usage: i16,
     if (bump_mapping_enabled || usage != RASTERIZER_BITMAP_USAGE_BUMP_MAP) &&
         bitmap_definition_index != -1 && lookup.bitmap_count > 0 && lookup.bitmap_present {
         if lookup.bitmap_type == r#type {
-            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-                lookup.hardware_format_available, lookup.hardware_format_id)
+            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+                bitmap_present: true,
+                hardware_format_available: lookup.hardware_format_available,
+            }, lookup.hardware_format_id)
             mut_effect.bind = bind
             if bound {
                 mut_success = true
@@ -1149,8 +1174,10 @@ pub fn rasterizer_set_texture(stage: i16, r#type: i16, usage: i16,
     }
     if !mut_success {
         if default_texture.index != -1 && default_texture.bitmap_present {
-            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-                default_texture.hardware_format_available,
+            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+                bitmap_present: true,
+                hardware_format_available: default_texture.hardware_format_available,
+            },
                 default_texture.hardware_format_id)
             mut_effect.bind = bind
             if bound {
@@ -1174,23 +1201,37 @@ pub fn rasterizer_set_texture(stage: i16, r#type: i16, usage: i16,
         j: mut_height.to_f32() }, mut_effect)
 }
 
-pub fn rasterizer_native_bsp_mirror_target(texture_present: bool,
-    target_present: bool, written: bool, sample_count: i32,
-    foveated_eye: bool, width: i32, height: i32, texture_id: u32) -> u32 {
-    if !texture_present || !target_present || !written || sample_count > 1 ||
-        foveated_eye || width != RASTERIZER_TARGET_RENDER_SECONDARY_WIDTH.to_i32() ||
+@derive(Copy)
+pub struct RasterizerNativeBspMirrorTargetFlags {
+    texture_present: bool,
+    target_present: bool,
+    written: bool,
+    foveated_eye: bool,
+}
+
+pub fn rasterizer_native_bsp_mirror_target(flags: RasterizerNativeBspMirrorTargetFlags, sample_count: i32, width: i32, height: i32, texture_id: u32) -> u32 {
+    if !flags.texture_present || !flags.target_present || !flags.written || sample_count > 1 ||
+        flags.foveated_eye || width != RASTERIZER_TARGET_RENDER_SECONDARY_WIDTH.to_i32() ||
         height != RASTERIZER_TARGET_RENDER_SECONDARY_HEIGHT.to_i32() {
         return 0
     }
     texture_id
 }
 
-pub fn rasterizer_native_bsp_shadow_target(convolved: bool,
-    texture_present: bool, target_present: bool, written: bool,
-    sample_count: i32, foveated_eye: bool, texture_id: u32) -> u32 {
-    let _ = convolved
-    if !texture_present || !target_present || !written || sample_count > 1 ||
-        foveated_eye { 0 } else { texture_id }
+@derive(Copy)
+pub struct RasterizerNativeBspShadowTargetFlags {
+    convolved: bool,
+    texture_present: bool,
+    target_present: bool,
+    written: bool,
+    foveated_eye: bool,
+}
+
+pub fn rasterizer_native_bsp_shadow_target(flags: RasterizerNativeBspShadowTargetFlags,
+    sample_count: i32, texture_id: u32) -> u32 {
+    let _ = flags.convolved
+    if !flags.texture_present || !flags.target_present || !flags.written || sample_count > 1 ||
+        flags.foveated_eye { 0 } else { texture_id }
 }
 
 pub fn rasterizer_native_bsp_water_ripples(levels: i16,
@@ -1229,16 +1270,24 @@ pub fn rasterizer_set_target_as_texture(stage: i16, target: i16,
     mut_effect
 }
 
+@derive(Copy)
+pub struct RasterizerSetTargetFlags {
+    clear: bool,
+    zbuffer: bool,
+    surface_present: bool,
+    depth_surface_present: bool,
+}
+
 pub fn rasterizer_set_target(mut state: RasterizerXboxState, target: i16,
-    mipmap_index: i16, clear_color: u32, clear: bool, zbuffer: bool,
-    surface_present: bool, depth_surface_present: bool)
+    mipmap_index: i16, clear_color: u32, flags: RasterizerSetTargetFlags)
     -> (RasterizerXboxState, RasterizerTargetEffect) {
+    let zbuffer = flags.zbuffer
     let mut_effect = RasterizerTargetEffect {
-        target: target, mipmap_index: mipmap_index, has_surface: surface_present,
-        has_depth_surface: depth_surface_present, set_render_target: true,
+        target: target, mipmap_index: mipmap_index, has_surface: flags.surface_present,
+        has_depth_surface: flags.depth_surface_present, set_render_target: true,
         viewport: RasterizerViewport { x: 0, y: 0, width: 640, height: 480,
             min_z: 0.0, max_z: 1.0 },
-        reset_depth_range: true, clear: clear, clear_flags: 0, clear_color: 0,
+        reset_depth_range: true, clear: flags.clear, clear_flags: 0, clear_color: 0,
         unsupported_target: false,
     }
     let valid_target = target >= 0 && target < RASTERIZER_TARGET_COUNT
@@ -1283,7 +1332,7 @@ pub fn rasterizer_set_target(mut state: RasterizerXboxState, target: i16,
     mut_effect.viewport = viewport
     state.target_viewport = viewport
     state.depth_range = [0.0, 1.0]
-    if clear {
+    if flags.clear {
         let mut_flags: u32 = 1
         if target == RASTERIZER_TARGET_RENDER_PRIMARY || target == RASTERIZER_TARGET_RENDER_SECONDARY {
             mut_flags = 1 | 2 | 4
@@ -1293,8 +1342,8 @@ pub fn rasterizer_set_target(mut state: RasterizerXboxState, target: i16,
     }
     let _ = state
     let _ = mipmap_index
-    let _ = surface_present
-    let _ = depth_surface_present
+    let _ = flags.surface_present
+    let _ = flags.depth_surface_present
     let _ = zbuffer
     (state, mut_effect)
 }
@@ -1323,10 +1372,16 @@ pub fn rasterizer_get_target(target: i16, mipmap_index: i16,
     (surfaces[target.to_u64()] != 0, surfaces[target.to_u64()])
 }
 
+@derive(Copy)
+pub struct RasterizerWindowBeginFlags {
+    fog_atmospheric_enabled: bool,
+    fog_planar_enabled: bool,
+    wireframe_enabled: bool,
+}
+
 pub fn _rasterizer_window_begin(mut state: RasterizerXboxState,
     parameters: RasterizerWindowParameters, drawing_mode: i32,
-    fog_atmospheric_enabled: bool, fog_planar_enabled: bool,
-    wireframe_enabled: bool) -> (RasterizerXboxState, RasterizerWindowBeginEffect) {
+    flags: RasterizerWindowBeginFlags) -> (RasterizerXboxState, RasterizerWindowBeginEffect) {
     let mut_effect = RasterizerWindowBeginEffect {
         valid: true, suppress_window_begin_end: false,
         memory_pool_begin: false, dynamic_geometry_begin: false,
@@ -1361,10 +1416,17 @@ pub fn _rasterizer_window_begin(mut state: RasterizerXboxState,
 
 pub fn rasterizer_sky_depth_clear(device_present: bool) -> bool { device_present }
 
+@derive(Copy)
+pub struct RasterizerWindowEndFlags {
+    pad3: bool,
+    fog_atmospheric_enabled: bool,
+    fog_planar_enabled: bool,
+}
+
 pub fn _rasterizer_window_end(mut state: RasterizerXboxState,
-    window_count: i32, pad3: bool, drawing_mode: i32,
-    fog_atmospheric_enabled: bool, fog_planar_enabled: bool)
+    window_count: i32, flags: RasterizerWindowEndFlags, drawing_mode: i32)
     -> (RasterizerXboxState, RasterizerWindowEndEffect) {
+    let fog_planar_enabled = flags.fog_planar_enabled
     let mut_effect = RasterizerWindowEndEffect {
         valid: true, clear_target_if_multi_window: false,
         secondary_render_target_debug: false,
@@ -1375,7 +1437,7 @@ pub fn _rasterizer_window_end(mut state: RasterizerXboxState,
         lights_end: false, debug_end: false, debug_begin: false,
         profile_window_end: false,
     }
-    if window_count > 1 && !pad3 { mut_effect.clear_target_if_multi_window = true }
+    if window_count > 1 && !flags.pad3 { mut_effect.clear_target_if_multi_window = true }
     if state.window.has_mirror { mut_effect.secondary_render_target_debug = true }
     if state.window.window_index == RASTERIZER_NONE {
         mut_effect.frame_statistics_draw = true
@@ -1392,16 +1454,22 @@ pub fn _rasterizer_window_end(mut state: RasterizerXboxState,
     }
     mut_effect.profile_window_end = true
     let _ = drawing_mode
-    let _ = fog_atmospheric_enabled
+    let _ = flags.fog_atmospheric_enabled
     let _ = fog_planar_enabled
     (state, mut_effect)
 }
 
+@derive(Copy)
+pub struct RasterizerPreinitializeFillYouUpWithTheDevilsCockFlags {
+    d3d_created: bool,
+    device_created: bool,
+}
+
 pub fn rasterizer_preinitialize__fill_you_up_with_the_devils_cock(
-    d3d_created: bool, device_create_result: i32, device_created: bool)
+    flags: RasterizerPreinitializeFillYouUpWithTheDevilsCockFlags, device_create_result: i32)
     -> (bool, RasterizerInitEffect) {
     let mut_effect = RasterizerInitEffect {
-        success: false, d3d_created: d3d_created, device_created: device_created,
+        success: false, d3d_created: flags.d3d_created, device_created: flags.device_created,
         device_creation_result: device_create_result, palette_created: false,
         palette_locked: false, palette_unlocked: false, palette_set: false,
         primary_surface_created: false, depth_surface_created: false,
@@ -1415,7 +1483,7 @@ pub fn rasterizer_preinitialize__fill_you_up_with_the_devils_cock(
         kick_off_bytes: 0, present_interval: 0, frame_rate_throttle: false,
         adaptive_present: false, error: false,
     }
-    let success = d3d_created && device_create_result >= 0 && device_created
+    let success = flags.d3d_created && device_create_result >= 0 && flags.device_created
     mut_effect.success = success
     if !success { mut_effect.error = true }
     (false, mut_effect)
@@ -1487,8 +1555,10 @@ pub fn rasterizer_set_texture_non_blocking(stage: i16, r#type: i16,
     }
     if !mut_bitmap_found && !mut_pending {
         if default_texture.index != -1 && default_texture.bitmap_present {
-            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-                default_texture.hardware_format_available,
+            let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+                bitmap_present: true,
+                hardware_format_available: default_texture.hardware_format_available,
+            },
                 default_texture.hardware_format_id)
             mut_effect.bind = bind
             mut_effect.used_default = true
@@ -1501,8 +1571,10 @@ pub fn rasterizer_set_texture_non_blocking(stage: i16, r#type: i16,
             mut_effect.error_missing_default = true
         }
     } else if mut_bitmap_found {
-        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, true,
-            lookup.hardware_format_available, lookup.hardware_format_id)
+        let (bound, bind) = rasterizer_set_texture_bitmap_data(stage, RasterizerSetTextureBitmapDataFlags {
+            bitmap_present: true,
+            hardware_format_available: lookup.hardware_format_available,
+        }, lookup.hardware_format_id)
         mut_effect.bind = bind
         mut_effect.bitmap_present = true
         mut_effect.width = lookup.width
@@ -1514,12 +1586,18 @@ pub fn rasterizer_set_texture_non_blocking(stage: i16, r#type: i16,
     (mut_pending, mut_effect)
 }
 
-pub fn _rasterizer_dispose(device_present: bool, d3d_present: bool)
+@derive(Copy)
+pub struct RasterizerDisposeFlags {
+    device_present: bool,
+    d3d_present: bool,
+}
+
+pub fn _rasterizer_dispose(flags: RasterizerDisposeFlags)
     -> RasterizerDisposeEffect {
     RasterizerDisposeEffect {
         modules_disposed: [true; 11],
-        device_released: device_present,
-        d3d_released: d3d_present,
+        device_released: flags.device_present,
+        d3d_released: flags.d3d_present,
     }
 }
 
@@ -1675,16 +1753,22 @@ pub fn rasterizer_get_stencil_mode(state: RasterizerXboxState) -> i16 {
     state.hardware_state.stencil_mode.to_i16()
 }
 
+@derive(Copy)
+pub struct RasterizerSetStencilModeFlags {
+    stencil_mask_enabled: bool,
+    device_present: bool,
+}
+
 pub fn rasterizer_set_stencil_mode(mut state: RasterizerXboxState,
-    stencil_mode: i32, stencil_mask_enabled: bool, device_present: bool)
+    stencil_mode: i32, flags: RasterizerSetStencilModeFlags)
     -> (RasterizerXboxState, RasterizerStencilEffect) {
     let mut_effect = RasterizerStencilEffect {
-        valid: device_present, mode: stencil_mode, changed: false,
+        valid: flags.device_present, mode: stencil_mode, changed: false,
         render_states: [0; 8], display_assert: false,
     }
-    if !device_present { return (state, mut_effect) }
+    if !flags.device_present { return (state, mut_effect) }
     let mut_mode = stencil_mode
-    if !stencil_mask_enabled { mut_mode = RASTERIZER_STENCIL_MODE_NONE }
+    if !flags.stencil_mask_enabled { mut_mode = RASTERIZER_STENCIL_MODE_NONE }
     if mut_mode == state.hardware_state.stencil_mode {
         mut_effect.mode = mut_mode
         return (state, mut_effect)
@@ -1798,14 +1882,25 @@ pub fn rasterizer_set_vertex_shader(mut state: RasterizerXboxState,
     (state, mut_effect)
 }
 
+@derive(Copy)
+pub struct RasterizerInitializeFlags {
+    d3d_created: bool,
+    device_created: bool,
+    palette_ok: bool,
+    surfaces_ok: bool,
+    module_init_ok: bool,
+    texture_cache_ok: bool,
+    config_adaptive: bool,
+}
+
 pub fn _rasterizer_initialize(mut state: RasterizerXboxState,
-    d3d_created: bool, device_create_result: i32, device_created: bool,
-    palette_ok: bool, surfaces_ok: bool, module_init_ok: bool,
-    texture_cache_ok: bool, screen_width: i16, console_frame_rate: i32,
-    console_refresh_rate: i32, config_adaptive: bool,
+    flags: RasterizerInitializeFlags, device_create_result: i32, screen_width: i16, console_frame_rate: i32,
+    console_refresh_rate: i32,
     halo_screen_present_flags: u32) -> (bool, RasterizerXboxState, RasterizerInitEffect) {
+    let palette_ok = flags.palette_ok
+    let surfaces_ok = flags.surfaces_ok
     let mut_effect = RasterizerInitEffect {
-        success: false, d3d_created: d3d_created, device_created: device_created,
+        success: false, d3d_created: flags.d3d_created, device_created: flags.device_created,
         device_creation_result: device_create_result, palette_created: palette_ok,
         palette_locked: palette_ok, palette_unlocked: palette_ok,
         palette_set: palette_ok, primary_surface_created: surfaces_ok,
@@ -1814,8 +1909,8 @@ pub fn _rasterizer_initialize(mut state: RasterizerXboxState,
         water_texture_created: surfaces_ok, water_surfaces_created: surfaces_ok,
         shadow_textures_created: surfaces_ok, sun_glow_textures_created: surfaces_ok,
         offscreen_surfaces_created: surfaces_ok,
-        module_initialization_success: module_init_ok,
-        texture_cache_created: texture_cache_ok, debug_begin: true,
+        module_initialization_success: flags.module_init_ok,
+        texture_cache_created: flags.texture_cache_ok, debug_begin: true,
         screen_bounds: rasterizer_rect_empty(), frame_bounds: rasterizer_rect_empty(),
         push_buffer_bytes: 0, kick_off_bytes: 0, present_interval: 0,
         frame_rate_throttle: false, adaptive_present: false, error: false,
@@ -1851,15 +1946,15 @@ pub fn _rasterizer_initialize(mut state: RasterizerXboxState,
         mut_interval = 1
     }
     if console_refresh_rate != 60 && mut_interval == 2 { mut_interval = 1 }
-    if config_adaptive {
+    if flags.config_adaptive {
         if mut_interval == 0 || mut_interval == 1 { mut_interval = 3 }
         else if mut_interval == 2 { mut_interval = 4 }
         mut_effect.adaptive_present = true
     }
     mut_effect.present_interval = mut_interval
     mut_effect.frame_rate_throttle = state.globals.framerate_throttle_target != 0
-    let success = d3d_created && device_create_result >= 0 && device_created &&
-        palette_ok && surfaces_ok && module_init_ok && texture_cache_ok
+    let success = flags.d3d_created && device_create_result >= 0 && flags.device_created &&
+        palette_ok && surfaces_ok && flags.module_init_ok && flags.texture_cache_ok
     mut_effect.success = success
     mut_effect.error = !success
     state.globals.initialized = success
@@ -1893,25 +1988,34 @@ pub fn rasterizer_get_bitmap_default_hardware_format(bitmap_type: i16,
     }
 }
 
+@derive(Copy)
+pub struct RasterizerFilthyBitmapDefaultsInitializeFlags {
+    device_present: bool,
+    create_2d: bool,
+    create_3d: bool,
+    create_cm: bool,
+    lock_2d: bool,
+    lock_3d: bool,
+}
+
 pub fn rasterizer_filthy_bitmap_defaults_initialize(mut state: RasterizerXboxState,
-    device_present: bool, create_2d: bool, create_3d: bool, create_cm: bool,
-    lock_2d: bool, lock_3d: bool, lock_cm_faces: [bool; 6])
+    flags: RasterizerFilthyBitmapDefaultsInitializeFlags, lock_cm_faces: [bool; 6])
     -> (RasterizerXboxState, RasterizerDefaultBitmapEffect) {
     let mut_effect = RasterizerDefaultBitmapEffect {
-        success: false, create_2d: create_2d, create_3d: create_3d,
-        create_cm: create_cm, locked_2d: lock_2d, locked_3d: lock_3d,
+        success: false, create_2d: flags.create_2d, create_3d: flags.create_3d,
+        create_cm: flags.create_cm, locked_2d: flags.lock_2d, locked_3d: flags.lock_3d,
         locked_cm_faces: lock_cm_faces, pixels: [RASTERIZER_DEFAULT_BITMAP_PIXEL0,
             RASTERIZER_DEFAULT_BITMAP_PIXEL1], display_error: false,
         formats: RasterizerDefaultBitmapFormats {
-            default_2d: if create_2d { 1 } else { 0 },
-            default_3d: if create_3d { 2 } else { 0 },
-            default_cm: if create_cm { 3 } else { 0 },
+            default_2d: if flags.create_2d { 1 } else { 0 },
+            default_3d: if flags.create_3d { 2 } else { 0 },
+            default_cm: if flags.create_cm { 3 } else { 0 },
         },
     }
     mut_effect.pixels[0] = (mut_effect.pixels[0] << 8) | (mut_effect.pixels[0] >> 8)
     mut_effect.pixels[1] = (mut_effect.pixels[1] << 8) | (mut_effect.pixels[1] >> 8)
-    let mut_success = device_present && create_2d && create_3d && create_cm &&
-        lock_2d && lock_3d && lock_cm_faces[0] && lock_cm_faces[1] &&
+    let mut_success = flags.device_present && flags.create_2d && flags.create_3d && flags.create_cm &&
+        flags.lock_2d && flags.lock_3d && lock_cm_faces[0] && lock_cm_faces[1] &&
         lock_cm_faces[2] && lock_cm_faces[3] && lock_cm_faces[4] && lock_cm_faces[5]
     mut_effect.success = mut_success
     mut_effect.display_error = !mut_success
@@ -1951,7 +2055,10 @@ test "rasterizer fog defaults and constants" {
     mut_fog.planar_maximum_depth = 10.0
     mut_fog.planar_maximum_density = 0.25
     mut_fog.atmospheric_color = RasterizerRgb { red: 1.0, green: 0.5, blue: 0.25 }
-    let (after, effect) = _rasterizer_window_set_fog(mut state, mut_fog, true, true)
+    let (after, effect) = _rasterizer_window_set_fog(mut state, mut_fog, RasterizerWindowSetFogFlags {
+        fog_atmospheric_enabled: true,
+        fog_planar_enabled: true,
+    })
     assert after.window.fog.planar_mode == RASTERIZER_FOG_MODE_NORMAL
     assert effect.set_constant_base == -88 && effect.constant_count == 4
     assert effect.fog_color == 0x004080FF
@@ -2029,7 +2136,12 @@ test "rasterizer texture and target policies" {
     assert target.success && target.texture_id == 123
     let state = rasterizer_xbox_state_empty()
     let (state2, target_effect) = rasterizer_set_target(mut state,
-        RASTERIZER_TARGET_WATER_BUMPMAP, 1, 0, true, false, true, false)
+        RASTERIZER_TARGET_WATER_BUMPMAP, 1, 0, RasterizerSetTargetFlags {
+        clear: true,
+        zbuffer: false,
+        surface_present: true,
+        depth_surface_present: false,
+    })
     assert target_effect.set_render_target
     assert target_effect.viewport.width == 64 && target_effect.clear_flags == 1
     let state3 = rasterizer_screen_width_update(mut state2, 1280)
@@ -2042,15 +2154,22 @@ test "rasterizer window frame and presentation state" {
     let window = rasterizer_window_parameters_empty()
     window.window_index = 0
     let (after_window, begin) = _rasterizer_window_begin(mut state, window, 0,
-        true, true, false)
+        RasterizerWindowBeginFlags {
+            fog_atmospheric_enabled: true,
+            fog_planar_enabled: true,
+            wireframe_enabled: false,
+        })
     assert begin.valid && begin.memory_pool_begin && begin.transparent_geometry_begin
     assert after_window.window.window_index == 0
     let (after_frame, frame) = _rasterizer_frame_begin(mut after_window, 2.5,
         1, true, 0.25)
     assert frame.stubbs_vector_palette && frame.game_time_sec == 2.5
     assert after_frame.globals.near_clip_distance == 0.25
-    let (after_end, end) = _rasterizer_window_end(mut after_frame, 1, false, 0,
-        true, true)
+    let (after_end, end) = _rasterizer_window_end(mut after_frame, 1, RasterizerWindowEndFlags {
+        pad3: false,
+        fog_atmospheric_enabled: true,
+        fog_planar_enabled: true,
+    }, 0)
     assert end.valid && end.transparent_geometry_end && end.profile_window_end
     let shot = RasterizerScreenshotBitmap { present: false, format: 10,
         mipmap_count: 0, width: 640, height: 480, base_address: 0 }
@@ -2066,7 +2185,10 @@ test "rasterizer window frame and presentation state" {
 test "rasterizer stencil frustum and vertex shader state" {
     let state = rasterizer_xbox_state_empty()
     let (after, effect) = rasterizer_set_stencil_mode(mut state,
-        RASTERIZER_STENCIL_MODE_WRITE, true, true)
+        RASTERIZER_STENCIL_MODE_WRITE, RasterizerSetStencilModeFlags {
+        stencil_mask_enabled: true,
+        device_present: true,
+    })
     assert effect.changed && effect.mode == RASTERIZER_STENCIL_MODE_WRITE
     assert rasterizer_get_stencil_mode(after).to_i32() == RASTERIZER_STENCIL_MODE_WRITE
     let (after2, frustum) = rasterizer_set_frustum_z(mut after, 0.1, 100.0, 1.0)
@@ -2088,15 +2210,29 @@ test "rasterizer stencil frustum and vertex shader state" {
 
 test "rasterizer initialization and default bitmap generation" {
     let state = rasterizer_xbox_state_empty()
-    let (ok, after, init) = _rasterizer_initialize(mut state, true, 0, true, true,
-        true, true, true, 1280, 60, 60, true, 0)
+    let (ok, after, init) = _rasterizer_initialize(mut state, RasterizerInitializeFlags {
+        d3d_created: true,
+        device_created: true,
+        palette_ok: true,
+        surfaces_ok: true,
+        module_init_ok: true,
+        texture_cache_ok: true,
+        config_adaptive: true,
+    }, 0, 1280, 60, 60, 0)
     assert ok && after.globals.initialized && init.success
     assert init.push_buffer_bytes == 512 * 1024
     assert init.kick_off_bytes == 32 * 1024
     assert init.present_interval == 3
     assert init.screen_bounds.x1 == 1280
     let (after2, bitmap) = rasterizer_filthy_bitmap_defaults_initialize(mut after,
-        true, true, true, true, true, true, [true; 6])
+        RasterizerFilthyBitmapDefaultsInitializeFlags {
+            device_present: true,
+            create_2d: true,
+            create_3d: true,
+            create_cm: true,
+            lock_2d: true,
+            lock_3d: true,
+        }, [true; 6])
     assert bitmap.success && bitmap.pixels[0] == 0x000F
     assert after2.globals.default_2d_hardware_format == 1
     let def = rasterizer_get_bitmap_default_hardware_format(2, after2.globals)

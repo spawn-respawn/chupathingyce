@@ -78,10 +78,16 @@ pub fn network_game_client_unsupported_game_type_name(
     network_rules_modes_unplayed(needed)
 }
 
+@derive(Copy)
+pub struct NetworkGameClientShouldLeaveUnsupportedGameTypeFlags {
+    teams: bool,
+    has_fork: bool,
+}
+
 pub fn network_game_client_should_leave_unsupported_game_type(
-    options: [u8; 16], engine: i32, teams: bool, has_fork: bool) -> bool {
-    if has_fork { return false }
-    network_game_client_unsupported_game_type_name(options, engine, teams) !=
+    options: [u8; 16], engine: i32, flags: NetworkGameClientShouldLeaveUnsupportedGameTypeFlags) -> bool {
+    if flags.has_fork { return false }
+    network_game_client_unsupported_game_type_name(options, engine, flags.teams) !=
         ""
 }
 
@@ -219,13 +225,22 @@ test "client handler message type eligibility and unsupported modes" {
     assert network_game_client_unsupported_game_type_name(options,
         NETWORK_RULES_ENGINE_SLAYER, true) == "Infection"
     assert network_game_client_should_leave_unsupported_game_type(options,
-        NETWORK_RULES_ENGINE_SLAYER, true, false)
+        NETWORK_RULES_ENGINE_SLAYER, NetworkGameClientShouldLeaveUnsupportedGameTypeFlags {
+        teams: true,
+        has_fork: false,
+    })
     assert !network_game_client_should_leave_unsupported_game_type(options,
-        NETWORK_RULES_ENGINE_SLAYER, true, true)
+        NETWORK_RULES_ENGINE_SLAYER, NetworkGameClientShouldLeaveUnsupportedGameTypeFlags {
+        teams: true,
+        has_fork: true,
+    })
     let swat = network_rules_mode_options_builtin(NETWORK_RULES_MODE_SWAT,
         false)
     assert !network_game_client_should_leave_unsupported_game_type(swat,
-        NETWORK_RULES_ENGINE_SLAYER, false, false)
+        NETWORK_RULES_ENGINE_SLAYER, NetworkGameClientShouldLeaveUnsupportedGameTypeFlags {
+        teams: false,
+        has_fork: false,
+    })
     assert network_game_client_pregame_keepalive_valid(0x04)
     assert !network_game_client_pregame_keepalive_valid(0x02)
     assert network_game_client_postgame_keepalive_valid(0x02)

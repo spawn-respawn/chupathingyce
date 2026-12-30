@@ -75,13 +75,19 @@ fn server_badge_bytes_str(bytes: [u8], length: i32) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
+@derive(Copy)
+pub struct VerifyFlags {
+    key_valid: bool,
+    signature_valid: bool,
+}
+
 // verify: never true for an all-zero key; the X25519 small-order and
 // Ed25519 signature checks are explicit inputs.
 pub fn verify(key: [u8; 32], message: [u8], signature: [u8; 64],
-             key_valid: bool, signature_valid: bool) -> bool {
+             flags: VerifyFlags) -> bool {
     let mut_i: u64 = 0
     while mut_i < 32 {
-        if key[mut_i] != 0 { return key_valid && signature_valid }
+        if key[mut_i] != 0 { return flags.key_valid && flags.signature_valid }
         mut_i += 1
     }
     false
@@ -167,7 +173,10 @@ pub fn server_badge_signed(certificate: [u8], size: i32,
     while mut_c < checks.len() {
         let check = checks[mut_c]
         if verify(check.key, message.view_of(), mut_signature,
-            check.key_valid, check.signature_valid) { return true }
+            VerifyFlags {
+                key_valid: check.key_valid,
+                signature_valid: check.signature_valid,
+            }) { return true }
         mut_c += 1
     }
     false
@@ -309,10 +318,18 @@ pub fn server_badge_announce_message(invite: str, time: u64)
     .Some(mut_message)
 }
 
+@derive(Copy)
+pub struct ServerBadgeSignatureValidFlags {
+    key_valid: bool,
+    signature_valid: bool,
+}
+
 pub fn server_badge_signature_valid(badge: ServerBadge, message: [u8],
-                                    signature: [u8; 64], key_valid: bool,
-                                    signature_valid: bool) -> bool {
-    verify(badge.server_key, message, signature, key_valid, signature_valid)
+                                    signature: [u8; 64], flags: ServerBadgeSignatureValidFlags) -> bool {
+    verify(badge.server_key, message, signature, VerifyFlags {
+        key_valid: flags.key_valid,
+        signature_valid: flags.signature_valid,
+    })
 }
 
 pub fn server_badge_tier_name(tier: i32) -> str {
@@ -582,9 +599,9 @@ test "server badge signatures verdicts and joined hosts" {
     let badge = good.badge
     let sig: [u8; 64] = [0; 64]
     assert server_badge_signature_valid(badge, message.view_of(), sig,
-        true, true)
+        ServerBadgeSignatureValidFlags { key_valid: true, signature_valid: true })
     assert !server_badge_signature_valid(server_badge_empty(),
-        message.view_of(), sig, true, true)
+        message.view_of(), sig, ServerBadgeSignatureValidFlags { key_valid: true, signature_valid: true })
 
     let set = server_badge_joined_set_empty()
     assert find_joined(set, "abc") == -1

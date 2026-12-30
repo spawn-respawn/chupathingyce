@@ -34,18 +34,23 @@ pub fn server_combat_slot_of_player(player_index: i32,
     datum_absolute
 }
 
+@derive(Copy)
+pub struct ServerCombatPlayerOfObjectFlags {
+    object_present: bool,
+    unit_present: bool,
+    gunner_present: bool,
+    driver_present: bool,
+}
+
 // player_of_object(): unit's player, else gunner's, else driver's, else -1.
-pub fn server_combat_player_of_object(object_present: bool,
-                                      unit_present: bool,
+pub fn server_combat_player_of_object(flags: ServerCombatPlayerOfObjectFlags,
                                       unit_player: i32,
-                                      gunner_present: bool,
                                       gunner_player: i32,
-                                      driver_present: bool,
                                       driver_player: i32) -> i32 {
-    if !object_present || !unit_present { return -1 }
+    if !flags.object_present || !flags.unit_present { return -1 }
     if unit_player != -1 { return unit_player }
-    if gunner_present && gunner_player != -1 { return gunner_player }
-    if driver_present { return driver_player }
+    if flags.gunner_present && gunner_player != -1 { return gunner_player }
+    if flags.driver_present { return driver_player }
     -1
 }
 
@@ -61,14 +66,21 @@ pub fn server_combat_player_name(name: str, size: i32) -> str {
     name[0..mut_index].clone()
 }
 
+@derive(Copy)
+pub struct ServerCombatClientOfFlags {
+    cheater: bool,
+    bot: bool,
+    ce_player: bool,
+    forge_bot: bool,
+}
+
 // client_of() by its tests in order.
-pub fn server_combat_client_of(cheater: bool, bot: bool,
-                               ce_player: bool, forge_bot: bool,
+pub fn server_combat_client_of(flags: ServerCombatClientOfFlags,
                                delta_session: i32) -> i32 {
-    if cheater { return COMBAT_LOG_CLIENT_LEGACY }
-    if bot { return COMBAT_LOG_CLIENT_BOT }
-    if ce_player { return COMBAT_LOG_CLIENT_CUSTOM_EDITION }
-    if forge_bot { return COMBAT_LOG_CLIENT_BOT }
+    if flags.cheater { return COMBAT_LOG_CLIENT_LEGACY }
+    if flags.bot { return COMBAT_LOG_CLIENT_BOT }
+    if flags.ce_player { return COMBAT_LOG_CLIENT_CUSTOM_EDITION }
+    if flags.forge_bot { return COMBAT_LOG_CLIENT_BOT }
     if delta_session > 0 { COMBAT_LOG_CLIENT_DELTA }
     else if delta_session == 0 { COMBAT_LOG_CLIENT_LEGACY }
     else { COMBAT_LOG_CLIENT_UNKNOWN }
@@ -106,10 +118,15 @@ pub fn server_combat_most_of_hit(damage_minimum: f32,
     mut_points * (if mut_modifier > mut_body { mut_modifier } else { mut_body })
 }
 
-pub fn server_combat_machine_identity_kept(address_same: bool,
-                                           hardware_same: bool,
+@derive(Copy)
+pub struct ServerCombatMachineIdentityKeptFlags {
+    address_same: bool,
+    hardware_same: bool,
+}
+
+pub fn server_combat_machine_identity_kept(flags: ServerCombatMachineIdentityKeptFlags,
                                            elapsed_seconds: i64) -> bool {
-    address_same && hardware_same &&
+    flags.address_same && flags.hardware_same &&
         elapsed_seconds <= MACHINE_GONE_SECONDS
 }
 
@@ -121,26 +138,76 @@ test "server combat slots objects and clients" {
     assert server_combat_slot_of_player(-1, 0) == -1
     assert server_combat_slot_of_player(100, 2) == 2
     assert server_combat_slot_of_player(100, 16) == -1
-    assert server_combat_player_of_object(false, true, 1, false, -1, false,
+    assert server_combat_player_of_object(ServerCombatPlayerOfObjectFlags {
+        object_present: false,
+        unit_present: true,
+        gunner_present: false,
+        driver_present: false,
+    }, 1, -1,
         -1) == -1
-    assert server_combat_player_of_object(true, true, 1, true, 2, true, 3) == 1
-    assert server_combat_player_of_object(true, true, -1, true, 2, true,
+    assert server_combat_player_of_object(ServerCombatPlayerOfObjectFlags {
+        object_present: true,
+        unit_present: true,
+        gunner_present: true,
+        driver_present: true,
+    }, 1, 2, 3) == 1
+    assert server_combat_player_of_object(ServerCombatPlayerOfObjectFlags {
+        object_present: true,
+        unit_present: true,
+        gunner_present: true,
+        driver_present: true,
+    }, -1, 2,
         3) == 2
-    assert server_combat_player_of_object(true, true, -1, false, -1, true,
+    assert server_combat_player_of_object(ServerCombatPlayerOfObjectFlags {
+        object_present: true,
+        unit_present: true,
+        gunner_present: false,
+        driver_present: true,
+    }, -1, -1,
         3) == 3
     assert server_combat_player_name("Alice", 10) == "Alice"
     assert server_combat_player_name("Alice", 4) == "Ali"
-    assert server_combat_client_of(false, true, true, false, 1) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: true,
+        ce_player: true,
+        forge_bot: false,
+    }, 1) ==
         COMBAT_LOG_CLIENT_BOT
-    assert server_combat_client_of(false, false, true, false, -1) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: false,
+        ce_player: true,
+        forge_bot: false,
+    }, -1) ==
         COMBAT_LOG_CLIENT_CUSTOM_EDITION
-    assert server_combat_client_of(false, false, false, true, -1) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: false,
+        ce_player: false,
+        forge_bot: true,
+    }, -1) ==
         COMBAT_LOG_CLIENT_BOT
-    assert server_combat_client_of(false, false, false, false, 1) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: false,
+        ce_player: false,
+        forge_bot: false,
+    }, 1) ==
         COMBAT_LOG_CLIENT_DELTA
-    assert server_combat_client_of(false, false, false, false, 0) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: false,
+        ce_player: false,
+        forge_bot: false,
+    }, 0) ==
         COMBAT_LOG_CLIENT_LEGACY
-    assert server_combat_client_of(false, false, false, false, -1) ==
+    assert server_combat_client_of(ServerCombatClientOfFlags {
+        cheater: false,
+        bot: false,
+        ce_player: false,
+        forge_bot: false,
+    }, -1) ==
         COMBAT_LOG_CLIENT_UNKNOWN
 }
 
@@ -159,8 +226,14 @@ test "server combat kinds and damage bounds" {
         COMBAT_LOG_KIND_EXPLOSION, true) == -1.0
     assert server_combat_most_of_hit(10.0, 20.0, 1.0, 1.0, 1.0,
         COMBAT_LOG_KIND_BULLET, false) == -1.0
-    assert server_combat_machine_identity_kept(true, true, 299)
-    assert !server_combat_machine_identity_kept(true, true, 301)
+    assert server_combat_machine_identity_kept(ServerCombatMachineIdentityKeptFlags {
+        address_same: true,
+        hardware_same: true,
+    }, 299)
+    assert !server_combat_machine_identity_kept(ServerCombatMachineIdentityKeptFlags {
+        address_same: true,
+        hardware_same: true,
+    }, 301)
     assert server_combat_action_retry_due(50, 100)
     assert !server_combat_action_retry_due(100, 50)
 }

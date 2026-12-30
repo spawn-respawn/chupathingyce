@@ -54,16 +54,21 @@ pub fn hud_hires_mcc_unit_sheet(tag: str) -> bool {
         hud_hires_str_equal(tag, HUD_HIRES_UNIT_SHEET_METERS)
 }
 
+@derive(Copy)
+pub struct HudHiresMccPanelMixedFlags {
+    background_present: bool,
+    background_stock: bool,
+    meter_present: bool,
+    meter_stock: bool,
+}
+
 // hud_hires_mcc_panel_mixed: a panel mixing a stock unit sheet with the
 // map's own bitmap; returns which one is the map's own.
-pub fn hud_hires_mcc_panel_mixed(background_present: bool,
-                                 background_stock: bool,
-                                 meter_present: bool,
-                                 meter_stock: bool)
+pub fn hud_hires_mcc_panel_mixed(flags: HudHiresMccPanelMixedFlags)
     -> HudHiresMixedPanel {
-    if !background_present || !meter_present || background_stock == meter_stock {
+    if !flags.background_present || !flags.meter_present || flags.background_stock == flags.meter_stock {
         HudHiresMixedPanel { mixed: false, own_is_background: false }
-    } else if background_stock {
+    } else if flags.background_stock {
         HudHiresMixedPanel { mixed: true, own_is_background: false }
     } else {
         HudHiresMixedPanel { mixed: true, own_is_background: true }
@@ -227,13 +232,38 @@ test "hud hires unit sheets and mixed panels" {
     assert hud_hires_mcc_unit_sheet(HUD_HIRES_UNIT_SHEET_BACKGROUNDS)
     assert hud_hires_mcc_unit_sheet(HUD_HIRES_UNIT_SHEET_METERS)
     assert !hud_hires_mcc_unit_sheet("ui\\hud\\other")
-    let stock_bg = hud_hires_mcc_panel_mixed(true, true, true, false)
+    let stock_bg = hud_hires_mcc_panel_mixed(HudHiresMccPanelMixedFlags {
+        background_present: true,
+        background_stock: true,
+        meter_present: true,
+        meter_stock: false,
+    })
     assert stock_bg.mixed && !stock_bg.own_is_background
-    let stock_meter = hud_hires_mcc_panel_mixed(true, false, true, true)
+    let stock_meter = hud_hires_mcc_panel_mixed(HudHiresMccPanelMixedFlags {
+        background_present: true,
+        background_stock: false,
+        meter_present: true,
+        meter_stock: true,
+    })
     assert stock_meter.mixed && stock_meter.own_is_background
-    assert !hud_hires_mcc_panel_mixed(true, true, true, true).mixed
-    assert !hud_hires_mcc_panel_mixed(true, false, false, false).mixed
-    assert !hud_hires_mcc_panel_mixed(false, false, true, true).mixed
+    assert !hud_hires_mcc_panel_mixed(HudHiresMccPanelMixedFlags {
+        background_present: true,
+        background_stock: true,
+        meter_present: true,
+        meter_stock: true,
+    }).mixed
+    assert !hud_hires_mcc_panel_mixed(HudHiresMccPanelMixedFlags {
+        background_present: true,
+        background_stock: false,
+        meter_present: false,
+        meter_stock: false,
+    }).mixed
+    assert !hud_hires_mcc_panel_mixed(HudHiresMccPanelMixedFlags {
+        background_present: false,
+        background_stock: false,
+        meter_present: true,
+        meter_stock: true,
+    }).mixed
 }
 
 test "hud hires embedded match and fit" {

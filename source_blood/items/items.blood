@@ -46,16 +46,21 @@ pub fn item_set_rested_surface_index(surface_index: i32) -> i16 {
     else { surface_index.to_i16() }
 }
 
+@derive(Copy)
+pub struct ItemPositionEvenIfInInventoryFlags {
+    attached: bool,
+    owner_player_present: bool,
+    player_unit_present: bool,
+}
+
 // item_get_position_even_if_in_inventory: attached items report their owning
 // player's unit bounding-sphere center; all missing lookups yield the origin.
-pub fn item_position_even_if_in_inventory(attached: bool,
-                                          owner_player_present: bool,
-                                          player_unit_present: bool,
+pub fn item_position_even_if_in_inventory(flags: ItemPositionEvenIfInInventoryFlags,
                                           item_center: CameraPoint3,
                                           unit_center: CameraPoint3)
     -> CameraPoint3 {
-    if attached {
-        if !owner_player_present || !player_unit_present {
+    if flags.attached {
+        if !flags.owner_player_present || !flags.player_unit_present {
             return cam_zero_point()
         }
         return unit_center
@@ -336,17 +341,23 @@ pub fn item_align_forward(marker_forward: CameraVector3,
     normalized
 }
 
+@derive(Copy)
+pub struct ItemContactResponseFlags {
+    collision_is_structure: bool,
+    collision_is_object: bool,
+    object_is_scenery_or_device: bool,
+    game_engine_running: bool,
+    owner_player_present: bool,
+}
+
 // item_update's collision response decision: low-speed ground contact on
 // structure or scenery/device rests the item; otherwise the velocity
 // reflects with -1.4 normal scale (capped at 1.5 for non-structure hits).
 pub fn item_contact_response(normal: CameraVector3,
                              new_velocity: CameraVector3,
-                             collision_is_structure: bool,
-                             collision_is_object: bool,
-                             object_is_scenery_or_device: bool,
-                             game_engine_running: bool,
-                             owner_player_present: bool)
+                             flags: ItemContactResponseFlags)
     -> ItemContactResponse {
+    let collision_is_structure = flags.collision_is_structure
     let normal_dot = cam_vec_dot(normal, new_velocity)
     let result = ItemContactResponse {
         rest: false, bounce_reflection: 0.0,
@@ -355,15 +366,15 @@ pub fn item_contact_response(normal: CameraVector3,
         set_on_object: false, set_garbage_true: false,
     }
     if (collision_is_structure ||
-            (collision_is_object && object_is_scenery_or_device)) &&
+            (flags.collision_is_object && flags.object_is_scenery_or_device)) &&
         normal.k > 0.7071 && -normal_dot < 0.05 {
         result.rest = true
         result.set_at_rest = true
         result.set_on_structure = collision_is_structure
         result.set_on_object = !collision_is_structure
         result.zero_velocity = true
-        result.set_garbage_true = !game_engine_running &&
-            !owner_player_present
+        result.set_garbage_true = !flags.game_engine_running &&
+            !flags.owner_player_present
         return result
     }
     let mut_reflection = -1.4 * normal_dot
@@ -412,14 +423,19 @@ pub fn item_maintain_z_up_basis(forward: CameraVector3,
     }
 }
 
+@derive(Copy)
+pub struct ItemRestSupportStateFlags {
+    surface_present: bool,
+    breakable: bool,
+    breakable_extant: bool,
+    bsp_matches: bool,
+}
+
 // item_update's rest-support validity: 0 keep, 1 missing surface (clear
 // on_structure), 2 broken breakable surface (fall).
-pub fn item_rest_support_state(surface_present: bool,
-                               breakable: bool,
-                               breakable_extant: bool,
-                               bsp_matches: bool) -> i32 {
-    if !surface_present { 1 }
-    else if bsp_matches && breakable && !breakable_extant { 2 }
+pub fn item_rest_support_state(flags: ItemRestSupportStateFlags) -> i32 {
+    if !flags.surface_present { 1 }
+    else if flags.bsp_matches && flags.breakable && !flags.breakable_extant { 2 }
     else { 0 }
 }
 
@@ -439,13 +455,25 @@ test "item rested surface index sign and bounds conversion" {
 test "item position and rotation adjustment" {
     let item_center = cam_point3(1.0, 2.0, 3.0)
     let unit_center = cam_point3(10.0, 20.0, 30.0)
-    let free = item_position_even_if_in_inventory(false, false, false,
+    let free = item_position_even_if_in_inventory(ItemPositionEvenIfInInventoryFlags {
+        attached: false,
+        owner_player_present: false,
+        player_unit_present: false,
+    },
         item_center, unit_center)
     assert free.x == 1.0
-    let held = item_position_even_if_in_inventory(true, true, true,
+    let held = item_position_even_if_in_inventory(ItemPositionEvenIfInInventoryFlags {
+        attached: true,
+        owner_player_present: true,
+        player_unit_present: true,
+    },
         item_center, unit_center)
     assert held.x == 10.0
-    let lost = item_position_even_if_in_inventory(true, false, true,
+    let lost = item_position_even_if_in_inventory(ItemPositionEvenIfInInventoryFlags {
+        attached: true,
+        owner_player_present: false,
+        player_unit_present: true,
+    },
         item_center, unit_center)
     assert lost.x == 0.0
     let up = cam_vector3(0.0, 0.0, 1.0)
@@ -552,11 +580,23 @@ test "item accelerate, contact, alignment and rest policy" {
     assert explosive.detonate
     // Low-speed ground hit rests the item.
     let rest = item_contact_response(up, cam_vector3(0.0, 0.0, -0.01),
-        true, false, false, false, false)
+        ItemContactResponseFlags {
+            collision_is_structure: true,
+            collision_is_object: false,
+            object_is_scenery_or_device: false,
+            game_engine_running: false,
+            owner_player_present: false,
+        })
     assert rest.rest && rest.set_at_rest && rest.zero_velocity &&
         rest.set_garbage_true
     let bounce = item_contact_response(cam_vector3(1.0, 0.0, 0.0),
-        cam_vector3(-1.0, 0.0, 0.0), true, false, false, false, false)
+        cam_vector3(-1.0, 0.0, 0.0), ItemContactResponseFlags {
+        collision_is_structure: true,
+        collision_is_object: false,
+        object_is_scenery_or_device: false,
+        game_engine_running: false,
+        owner_player_present: false,
+    })
     assert !bounce.rest && std.f32.abs(bounce.bounce_reflection - 1.4) < 0.001
     // Alignment rotates forward from up to normal.
     let forward = item_align_forward(cam_vector3(0.0, 1.0, 0.0),
@@ -581,8 +621,28 @@ test "item accelerate, contact, alignment and rest policy" {
         cam_vector3(1.0, 0.0, 0.0))
     assert std.f32.abs(basis.forward.i - 1.0) < 0.001 &&
         basis.up.k == 1.0
-    assert item_rest_support_state(true, false, false, true) == 0
-    assert item_rest_support_state(false, false, true, true) == 1
-    assert item_rest_support_state(true, true, false, true) == 2
-    assert item_rest_support_state(true, true, false, false) == 0
+    assert item_rest_support_state(ItemRestSupportStateFlags {
+        surface_present: true,
+        breakable: false,
+        breakable_extant: false,
+        bsp_matches: true,
+    }) == 0
+    assert item_rest_support_state(ItemRestSupportStateFlags {
+        surface_present: false,
+        breakable: false,
+        breakable_extant: true,
+        bsp_matches: true,
+    }) == 1
+    assert item_rest_support_state(ItemRestSupportStateFlags {
+        surface_present: true,
+        breakable: true,
+        breakable_extant: false,
+        bsp_matches: true,
+    }) == 2
+    assert item_rest_support_state(ItemRestSupportStateFlags {
+        surface_present: true,
+        breakable: true,
+        breakable_extant: false,
+        bsp_matches: false,
+    }) == 0
 }

@@ -456,12 +456,15 @@ pub fn devices_runtime_tick(mut rt: DeviceRuntime, objects: ObjectMap,
                 DEVICE_DEFINITION_POSITION_LOOPS) != 0
             let step = device_position_step(mut_entry.position,
                 mut_entry.position_velocity, mut_entry.delay_ticks,
-                mut_entry.power, group.actual_value, true,
+                mut_entry.power, group.actual_value, DevicePositionStepFlags {
+                    has_position_group: true,
+                    loops: loops,
+                },
                 def.device.runtime_maximum_depowered_position_acceleration,
                 def.device.runtime_maximum_powered_position_acceleration,
                 def.device.runtime_maximum_depowered_position_velocity,
                 def.device.runtime_maximum_powered_position_velocity,
-                def.device.runtime_delay_ticks, loops)
+                def.device.runtime_delay_ticks)
             mut_entry.position = step.position
             mut_entry.position_velocity = step.position_velocity
             mut_entry.delay_ticks = step.delay_ticks

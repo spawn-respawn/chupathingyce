@@ -96,28 +96,40 @@ pub fn medal_lines_find(lines: MedalLines, time: i32, number: i16) -> i32 {
     MEDAL_HUD_NONE
 }
 
+@derive(Copy)
+pub struct MedalHudOnFlags {
+    display_medals: bool,
+    icons_available: bool,
+    h2_rules_level: bool,
+    h3_medals_level: bool,
+}
+
 // medal_hud_on: display.medals and available icons; Halo 2/3 levels use
 // their own medals.
-pub fn medal_hud_on(display_medals: bool, icons_available: bool,
-                    h2_rules_level: bool, h3_medals_level: bool) -> bool {
-    display_medals && icons_available && !h2_rules_level && !h3_medals_level
+pub fn medal_hud_on(flags: MedalHudOnFlags) -> bool {
+    flags.display_medals && flags.icons_available && !flags.h2_rules_level && !flags.h3_medals_level
+}
+
+@derive(Copy)
+pub struct MedalHudFeedCoveredFlags {
+    widgets_active_for_player: bool,
+    hud_draw_messages: bool,
+    showing_postgame: bool,
+    postgame_mode_nonzero: bool,
+    browser_screen: bool,
+    moderation_screen: bool,
+    invite_prompt: bool,
+    controls_screen: bool,
+    profile_screen: bool,
+    guide_active: bool,
 }
 
 // feed_covered: anything over the player's view hides the medal feed.
-pub fn medal_hud_feed_covered(widgets_active_for_player: bool,
-                              hud_draw_messages: bool,
-                              showing_postgame: bool,
-                              postgame_mode_nonzero: bool,
-                              browser_screen: bool,
-                              moderation_screen: bool,
-                              invite_prompt: bool,
-                              controls_screen: bool,
-                              profile_screen: bool,
-                              guide_active: bool) -> bool {
-    widgets_active_for_player || !hud_draw_messages ||
-        showing_postgame || postgame_mode_nonzero || browser_screen ||
-        moderation_screen || invite_prompt || controls_screen ||
-        profile_screen || guide_active
+pub fn medal_hud_feed_covered(flags: MedalHudFeedCoveredFlags) -> bool {
+    flags.widgets_active_for_player || !flags.hud_draw_messages ||
+        flags.showing_postgame || flags.postgame_mode_nonzero || flags.browser_screen ||
+        flags.moderation_screen || flags.invite_prompt || flags.controls_screen ||
+        flags.profile_screen || flags.guide_active
 }
 
 // medal_hud_earned guard: player and icon valid, medals on, and leftover
@@ -134,9 +146,14 @@ pub fn medal_hud_test_due(player: i32, value_nonempty: bool,
             MEDAL_HUD_TEST_INTERVAL)
 }
 
+@derive(Copy)
+pub struct MedalHudDrawLayoutFlags {
+    on: bool,
+    covered: bool,
+}
+
 // medal_hud_draw_line's placement and shade; `slot` is -1 when absent.
-pub fn medal_hud_draw_layout(player: i32, slot: i32, on: bool,
-                             covered: bool, screen_width: f32,
+pub fn medal_hud_draw_layout(player: i32, slot: i32, flags: MedalHudDrawLayoutFlags, screen_width: f32,
                              screen_height: f32, alpha: f32,
                              viewport_x0: i32, viewport_y0: i32,
                              x: f32, top: f32, size: f32, gap: f32)
@@ -147,7 +164,7 @@ pub fn medal_hud_draw_layout(player: i32, slot: i32, on: bool,
     }
     if player < 0 || player >= MEDAL_HUD_MAXIMUM_PLAYERS ||
         screen_width <= 0.0 || screen_height <= 0.0 || alpha <= 0.0 ||
-        !on || covered || slot < 0 {
+        !flags.on || flags.covered || slot < 0 {
         return none
     }
     let scale = 480.0 / screen_height
@@ -207,18 +224,73 @@ test "medal lines earn print find and leftovers" {
 }
 
 test "medal hud gating and draw layout" {
-    assert medal_hud_on(true, true, false, false)
-    assert !medal_hud_on(false, true, false, false)
-    assert !medal_hud_on(true, false, false, false)
-    assert !medal_hud_on(true, true, true, false)
-    assert !medal_hud_on(true, true, false, true)
-    assert medal_hud_feed_covered(false, true, false, false, false, false,
-        false, false, false, false) == false
-    let covered = medal_hud_feed_covered(false, true, false, false, false,
-        false, false, false, false, true)
+    assert medal_hud_on(MedalHudOnFlags {
+        display_medals: true,
+        icons_available: true,
+        h2_rules_level: false,
+        h3_medals_level: false,
+    })
+    assert !medal_hud_on(MedalHudOnFlags {
+        display_medals: false,
+        icons_available: true,
+        h2_rules_level: false,
+        h3_medals_level: false,
+    })
+    assert !medal_hud_on(MedalHudOnFlags {
+        display_medals: true,
+        icons_available: false,
+        h2_rules_level: false,
+        h3_medals_level: false,
+    })
+    assert !medal_hud_on(MedalHudOnFlags {
+        display_medals: true,
+        icons_available: true,
+        h2_rules_level: true,
+        h3_medals_level: false,
+    })
+    assert !medal_hud_on(MedalHudOnFlags {
+        display_medals: true,
+        icons_available: true,
+        h2_rules_level: false,
+        h3_medals_level: true,
+    })
+    assert medal_hud_feed_covered(MedalHudFeedCoveredFlags {
+        widgets_active_for_player: false,
+        hud_draw_messages: true,
+        showing_postgame: false,
+        postgame_mode_nonzero: false,
+        browser_screen: false,
+        moderation_screen: false,
+        invite_prompt: false,
+        controls_screen: false,
+        profile_screen: false,
+        guide_active: false,
+    }) == false
+    let covered = medal_hud_feed_covered(MedalHudFeedCoveredFlags {
+        widgets_active_for_player: false,
+        hud_draw_messages: true,
+        showing_postgame: false,
+        postgame_mode_nonzero: false,
+        browser_screen: false,
+        moderation_screen: false,
+        invite_prompt: false,
+        controls_screen: false,
+        profile_screen: false,
+        guide_active: true,
+    })
     assert covered
-    assert medal_hud_feed_covered(true, true, false, false, false, false,
-        false, false, false, false)
+    assert medal_hud_feed_covered(MedalHudFeedCoveredFlags {
+        widgets_active_for_player: true,
+        hud_draw_messages: true,
+        showing_postgame: false,
+        postgame_mode_nonzero: false,
+        browser_screen: false,
+        moderation_screen: false,
+        invite_prompt: false,
+        controls_screen: false,
+        profile_screen: false,
+        guide_active: false,
+    })
     assert medal_hud_earned_due(0, 2, true)
     assert !medal_hud_earned_due(4, 2, true)
     assert !medal_hud_earned_due(0, -1, true)
@@ -227,14 +299,26 @@ test "medal hud gating and draw layout" {
     assert !medal_hud_test_due(1, true, 0, 100)
     assert !medal_hud_test_due(0, true, 1000, 4999)
     assert medal_hud_test_due(0, true, 1000, 5000)
-    let layout = medal_hud_draw_layout(0, 0, true, false, 1280.0, 720.0,
+    let layout = medal_hud_draw_layout(0, 0, MedalHudDrawLayoutFlags {
+        on: true,
+        covered: false,
+    }, 1280.0, 720.0,
         1.0, 64, 32, 10.0, 20.0, 16.0, 4.0)
     assert layout.draw && layout.layout_size > 10.0
     assert layout.color_alpha == 255
-    assert !medal_hud_draw_layout(0, -1, true, false, 1280.0, 720.0, 1.0,
+    assert !medal_hud_draw_layout(0, -1, MedalHudDrawLayoutFlags {
+        on: true,
+        covered: false,
+    }, 1280.0, 720.0, 1.0,
         0, 0, 0.0, 0.0, 16.0, 4.0).draw
-    assert !medal_hud_draw_layout(0, 0, true, true, 1280.0, 720.0, 1.0,
+    assert !medal_hud_draw_layout(0, 0, MedalHudDrawLayoutFlags {
+        on: true,
+        covered: true,
+    }, 1280.0, 720.0, 1.0,
         0, 0, 0.0, 0.0, 16.0, 4.0).draw
-    assert !medal_hud_draw_layout(0, 0, true, false, 0.0, 720.0, 1.0,
+    assert !medal_hud_draw_layout(0, 0, MedalHudDrawLayoutFlags {
+        on: true,
+        covered: false,
+    }, 0.0, 720.0, 1.0,
         0, 0, 0.0, 0.0, 16.0, 4.0).draw
 }

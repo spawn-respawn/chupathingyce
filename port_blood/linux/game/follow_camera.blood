@@ -25,14 +25,21 @@ pub fn should_follow(mode: i32, ticks_dead: i32, wait_is_long: bool) -> bool {
     return wait_is_long
 }
 
-pub fn choose_target(is_team_game: bool, killer_valid: bool, leader_valid: bool,
-    teammate_valid: bool) -> i32 {
-    if is_team_game {
-        if teammate_valid { return 2 }
+@derive(Copy)
+pub struct ChooseTargetFlags {
+    is_team_game: bool,
+    killer_valid: bool,
+    leader_valid: bool,
+    teammate_valid: bool,
+}
+
+pub fn choose_target(flags: ChooseTargetFlags) -> i32 {
+    if flags.is_team_game {
+        if flags.teammate_valid { return 2 }
     return -1
     }
-    if killer_valid { return 1 }
-    if leader_valid { return 0 }
+    if flags.killer_valid { return 1 }
+    if flags.leader_valid { return 0 }
     return -1
 }
 
@@ -46,8 +53,28 @@ test "follow camera modes timing and target" {
     assert should_follow(MODE_ALWAYS, DEATH_TICKS, false)
     assert !should_follow(MODE_LONG_WAITS, DEATH_TICKS, false)
     assert should_follow(MODE_LONG_WAITS, DEATH_TICKS, true)
-    assert choose_target(true, true, true, true) == 2
-    assert choose_target(false, true, true, false) == 1
-    assert choose_target(false, false, true, false) == 0
-    assert choose_target(false, false, false, false) == -1
+    assert choose_target(ChooseTargetFlags {
+        is_team_game: true,
+        killer_valid: true,
+        leader_valid: true,
+        teammate_valid: true,
+    }) == 2
+    assert choose_target(ChooseTargetFlags {
+        is_team_game: false,
+        killer_valid: true,
+        leader_valid: true,
+        teammate_valid: false,
+    }) == 1
+    assert choose_target(ChooseTargetFlags {
+        is_team_game: false,
+        killer_valid: false,
+        leader_valid: true,
+        teammate_valid: false,
+    }) == 0
+    assert choose_target(ChooseTargetFlags {
+        is_team_game: false,
+        killer_valid: false,
+        leader_valid: false,
+        teammate_valid: false,
+    }) == -1
 }

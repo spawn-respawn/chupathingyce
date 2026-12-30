@@ -257,14 +257,21 @@ pub fn expand_tag_data(stream: [u8], tag_data_offset: u32,
     .Some(out)
 }
 
-pub fn read_facts(header_ok: bool, multiplayer: bool, family_xbox: bool,
+@derive(Copy)
+pub struct ReadFactsFlags {
+    header_ok: bool,
+    multiplayer: bool,
+    family_xbox: bool,
+}
+
+pub fn read_facts(flags: ReadFactsFlags,
                   tag_base: u32, tag_data_size: u32,
                   tag_bytes: [u8]) -> MapFacts {
-    if !header_ok || !multiplayer ||
+    if !flags.header_ok || !flags.multiplayer ||
         tag_data_size < 16 || tag_data_size.to_u64() > MAXIMUM_TAG_DATA {
         return map_facts_empty()
     }
-    let parsed = parse_tags(tag_bytes, tag_base, family_xbox)
+    let parsed = parse_tags(tag_bytes, tag_base, flags.family_xbox)
     if parsed.0 {
         let mut_facts = parsed.1
         mut_facts.state = MAP_FACTS_READY

@@ -37,8 +37,14 @@ pub fn delta_peer_capability_known(enabled: u32, bit: i32, retired: bool) -> boo
     let mask: u32 = (1 << bit).to_u32()
     !retired && (enabled & mask) != 0
 }
-pub fn delta_peer_bomb_pair(bomb: bool, traits: bool) -> bool {
-    bomb && traits
+@derive(Copy)
+pub struct DeltaPeerBombPairFlags {
+    bomb: bool,
+    traits: bool,
+}
+
+pub fn delta_peer_bomb_pair(flags: DeltaPeerBombPairFlags) -> bool {
+    flags.bomb && flags.traits
 }
 test "delta peer limits timings capabilities and rates" {
     assert delta_peer_machine_valid(0)
@@ -53,7 +59,7 @@ test "delta peer limits timings capabilities and rates" {
     assert !delta_peer_rate_allowed(DELTA_PEER_HOST_BURST, 0, true)
     assert delta_peer_capability_known(4, 2, false)
     assert !delta_peer_capability_known(4, 2, true)
-    assert delta_peer_bomb_pair(true, true)
-    assert !delta_peer_bomb_pair(true, false)
+    assert delta_peer_bomb_pair(DeltaPeerBombPairFlags { bomb: true, traits: true })
+    assert !delta_peer_bomb_pair(DeltaPeerBombPairFlags { bomb: true, traits: false })
     assert DELTA_PEER_FRAME_DATAGRAMS == 64
 }

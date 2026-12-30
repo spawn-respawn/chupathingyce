@@ -116,9 +116,9 @@ pub fn va_status_call(mut state: VaLoaderState, host: VaLoaderHost,
 pub fn va_other_int_call(mut state: VaLoaderState, host: VaLoaderHost,
                          symbol: u32, value: i32, missing: i32) -> i32 {
     if va_loader_loaded(mut state, host) && va_loader_has(state, symbol) {
-        value.clone()
+        value
     } else {
-        missing.clone()
+        missing
     }
 }
 

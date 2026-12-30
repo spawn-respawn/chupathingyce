@@ -301,15 +301,20 @@ fn camouflage_screen_quad(viewport: CamouflageViewport) -> [[i16; 4]; 4] {
     ]
 }
 
+@derive(Copy)
+pub struct RasterizerActiveCamouflageCachePrimaryRenderTargetFlags {
+    target_is_primary: bool,
+    has_device: bool,
+}
+
 pub fn rasterizer_active_camouflage_cache_primary_render_target(
     mut state: CamouflageState, options: CamouflageOptions,
-    viewport: CamouflageViewport, target_is_primary: bool,
-    has_device: bool, depth_range_min: f32, depth_range_max: f32)
+    viewport: CamouflageViewport, flags: RasterizerActiveCamouflageCachePrimaryRenderTargetFlags, depth_range_min: f32, depth_range_max: f32)
     -> (CamouflageState, CamouflageCacheEffect) {
     let mut_effect = CamouflageCacheEffect {
         copied: false,
-        has_device: has_device,
-        target_is_primary: target_is_primary,
+        has_device: flags.has_device,
+        target_is_primary: flags.target_is_primary,
         enabled: options.enabled,
         project_as_texture_stage: 0,
         source_target: CAMO_TARGET_RENDER_PRIMARY,
@@ -343,7 +348,7 @@ pub fn rasterizer_active_camouflage_cache_primary_render_target(
         debug_bounds_present: false,
         visibility_cleared: false,
     }
-    if !options.enabled || !state.visibility_flag || !target_is_primary || !has_device {
+    if !options.enabled || !state.visibility_flag || !flags.target_is_primary || !flags.has_device {
         return (state, mut_effect)
     }
     let mut_shader = camouflage_pixel_shader_empty()
@@ -378,9 +383,15 @@ fn camouflage_texture_animation_offsets(animation: CamouflageTextureAnimation,
     [1.0, 0.0, u, v]
 }
 
+@derive(Copy)
+pub struct RasterizerActiveCamouflageDrawFlags {
+    target_is_primary: bool,
+    has_device: bool,
+}
+
 pub fn rasterizer_active_camouflage_draw(group: CamouflageGroup,
     options: CamouflageOptions, globals: CamouflageGlobals,
-    state: CamouflageState, target_is_primary: bool, has_device: bool,
+    state: CamouflageState, draw_flags: RasterizerActiveCamouflageDrawFlags,
     game_time_sec: f32) -> CamouflageDrawEffect {
     let mut_effect = CamouflageDrawEffect {
         draw: false,
@@ -410,7 +421,7 @@ pub fn rasterizer_active_camouflage_draw(group: CamouflageGroup,
         first_person: (group.geometry_flags & RASTERIZER_GEOMETRY_FIRST_PERSON_BIT) != 0,
         restore_frustum_z: false,
     }
-    if !options.enabled || !target_is_primary || !has_device { return mut_effect }
+    if !options.enabled || !draw_flags.target_is_primary || !draw_flags.has_device { return mut_effect }
     if group.effect_type != xbox_rasterizer_xbox_active_camouflage_RENDER_MODEL_EFFECT_TYPE_ACTIVE_CAMOUFLAGE ||
         group.effect_intensity <= 0.0 || group.effect_intensity > 1.0 ||
         group.shader_type != xbox_rasterizer_xbox_active_camouflage_SHADER_TYPE_MODEL ||
@@ -519,9 +530,14 @@ pub fn rasterizer_halo2_copy_screen(viewport: CamouflageViewport,
     mut_effect
 }
 
-pub fn rasterizer_distortion_available(fragment_program_present: bool,
-    target_is_primary: bool) -> bool {
-    fragment_program_present && target_is_primary
+@derive(Copy)
+pub struct RasterizerDistortionAvailableFlags {
+    fragment_program_present: bool,
+    target_is_primary: bool,
+}
+
+pub fn rasterizer_distortion_available(flags: RasterizerDistortionAvailableFlags) -> bool {
+    flags.fragment_program_present && flags.target_is_primary
 }
 
 pub fn rasterizer_halo2_scene_texture(stage: i16) -> CamouflageSceneTextureEffect {
@@ -551,7 +567,10 @@ test "camouflage cache copies primary target with projection" {
     let options = CamouflageOptions { enabled: true, multipass_enabled: false }
     let viewport = CamouflageViewport { x0: 0, x1: 640, y0: 0, y1: 480 }
     let (after, effect) = rasterizer_active_camouflage_cache_primary_render_target(
-        mut state, options, viewport, true, true, 0.0, 1.0)
+        mut state, options, viewport, RasterizerActiveCamouflageCachePrimaryRenderTargetFlags {
+        target_is_primary: true,
+        has_device: true,
+    }, 0.0, 1.0)
     assert effect.copied && effect.corners[0][0] == 0 && effect.corners[2][2] == 320
     assert effect.screen_projection[0][0] == 2.0 / 320.0
     assert after.debug_cache_count == 1 && after.debug_cached_flag
@@ -586,7 +605,10 @@ test "full cloak uses model shader path and partial cloak uses distortion" {
         triangle_count: 4, dynamic_triangle_buffer_index: 0,
         dynamic_vertex_buffer_index: 0 }
     let effect = rasterizer_active_camouflage_draw(group, options, globals,
-        state, true, true, 1.0)
+        state, RasterizerActiveCamouflageDrawFlags {
+        target_is_primary: true,
+        has_device: true,
+    }, 1.0)
     assert effect.draw && effect.full_cloak && effect.color_write_mask == 0
     assert effect.vertex_constants[0][0] == 2.0
     assert effect.cull_none
@@ -596,6 +618,12 @@ test "halo2 scene texture uses clamp linear filters" {
     let effect = rasterizer_halo2_scene_texture(2)
     assert effect.stage == 2 && effect.target_source == CAMO_TARGET_RENDER_SECONDARY
     assert effect.address_u_clamp && effect.mag_filter_linear && effect.mip_filter_point
-    assert rasterizer_distortion_available(true, true)
-    assert !rasterizer_distortion_available(true, false)
+    assert rasterizer_distortion_available(RasterizerDistortionAvailableFlags {
+        fragment_program_present: true,
+        target_is_primary: true,
+    })
+    assert !rasterizer_distortion_available(RasterizerDistortionAvailableFlags {
+        fragment_program_present: true,
+        target_is_primary: false,
+    })
 }

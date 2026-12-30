@@ -298,13 +298,13 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 }
 
 fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
-    needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
+    needs { chupa.halo_banks.ScnHost } {
     load_raw_world_assets_for_bsp(bank, map_path, -1)
 }
 
 fn load_raw_world_assets_for_bsp(bank: chupa.halo.SoundBank,
     map_path: str, wanted_bsp: i32) -> RawWorldAssets
-    needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
+    needs { chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { tags: Vec.new<u8>(), pixels: Vec.new<u8>(),
         structures: Vec.new<u8>(), geometry: Vec.new<u8>(),
         environment: Vec.new<u8>(), collision: Vec.new<u8>(),

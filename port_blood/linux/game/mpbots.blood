@@ -117,16 +117,29 @@ pub fn mpbots_machine_matches(bot_machine: i32, machine: i32) -> bool {
     machine != -1 && bot_machine == machine
 }
 
-pub fn mpbots_is_enemy(same_player: bool, other_has_unit: bool,
-                       teams: bool, same_team: bool) -> bool {
-    !same_player && other_has_unit && !(teams && same_team)
+@derive(Copy)
+pub struct MpbotsIsEnemyFlags {
+    same_player: bool,
+    other_has_unit: bool,
+    teams: bool,
+    same_team: bool,
 }
 
-pub fn mpbots_damage_scale(damage: f32, owner_bot: bool, victim_bot: bool,
+pub fn mpbots_is_enemy(flags: MpbotsIsEnemyFlags) -> bool {
+    !flags.same_player && flags.other_has_unit && !(flags.teams && flags.same_team)
+}
+
+@derive(Copy)
+pub struct MpbotsDamageScaleFlags {
+    owner_bot: bool,
+    victim_bot: bool,
+}
+
+pub fn mpbots_damage_scale(damage: f32, flags: MpbotsDamageScaleFlags,
                            damage_to_players: f32,
                            vitality: f32) -> f32 {
-    if owner_bot == victim_bot { return damage }
-    if owner_bot { damage * damage_to_players }
+    if flags.owner_bot == flags.victim_bot { return damage }
+    if flags.owner_bot { damage * damage_to_players }
     else if vitality > 0.0 { damage / vitality }
     else { damage }
 }
@@ -250,17 +263,51 @@ test "mpbots counts skills teams and enemies" {
     assert !mpbots_bot_index_valid(15)
     assert mpbots_machine_matches(3, 3)
     assert !mpbots_machine_matches(3, -1)
-    assert mpbots_is_enemy(false, true, true, false)
-    assert !mpbots_is_enemy(false, true, true, true)
-    assert !mpbots_is_enemy(false, false, false, false)
-    assert !mpbots_is_enemy(true, true, false, false)
-    assert mpbots_is_enemy(false, true, false, true)
+    assert mpbots_is_enemy(MpbotsIsEnemyFlags {
+        same_player: false,
+        other_has_unit: true,
+        teams: true,
+        same_team: false,
+    })
+    assert !mpbots_is_enemy(MpbotsIsEnemyFlags {
+        same_player: false,
+        other_has_unit: true,
+        teams: true,
+        same_team: true,
+    })
+    assert !mpbots_is_enemy(MpbotsIsEnemyFlags {
+        same_player: false,
+        other_has_unit: false,
+        teams: false,
+        same_team: false,
+    })
+    assert !mpbots_is_enemy(MpbotsIsEnemyFlags {
+        same_player: true,
+        other_has_unit: true,
+        teams: false,
+        same_team: false,
+    })
+    assert mpbots_is_enemy(MpbotsIsEnemyFlags {
+        same_player: false,
+        other_has_unit: true,
+        teams: false,
+        same_team: true,
+    })
 }
 
 test "mpbots damage random angles and vehicles" {
-    assert mpbots_damage_scale(10.0, true, true, 2.0, 0.5) == 10.0
-    assert mpbots_damage_scale(10.0, true, false, 2.0, 0.5) == 20.0
-    assert mpbots_damage_scale(10.0, false, true, 2.0, 0.5) == 20.0
+    assert mpbots_damage_scale(10.0, MpbotsDamageScaleFlags {
+        owner_bot: true,
+        victim_bot: true,
+    }, 2.0, 0.5) == 10.0
+    assert mpbots_damage_scale(10.0, MpbotsDamageScaleFlags {
+        owner_bot: true,
+        victim_bot: false,
+    }, 2.0, 0.5) == 20.0
+    assert mpbots_damage_scale(10.0, MpbotsDamageScaleFlags {
+        owner_bot: false,
+        victim_bot: true,
+    }, 2.0, 0.5) == 20.0
     assert mpbots_skill_damage_stock(SKILL_EASY) == 0.3
     assert mpbots_skill_damage_stock(SKILL_LEGENDARY) == 1.8
     assert mpbots_skill_vitality_stock(SKILL_EASY) == 0.6

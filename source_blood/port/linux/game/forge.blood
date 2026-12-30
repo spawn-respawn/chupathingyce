@@ -1708,10 +1708,16 @@ pub fn forge_core_tag_category(input: ForgeTagCategoryInput) -> i32 {
     FORGE_CORE_NONE
 }
 
-pub fn forge_core_ai_tags_import_allowed(full_list: bool, game_active: bool,
-                                         game_requested: bool,
-                                         connection_local: bool) -> bool {
-    full_list && (game_active || game_requested) && connection_local
+@derive(Copy)
+pub struct ForgeCoreAiTagsImportAllowedFlags {
+    full_list: bool,
+    game_active: bool,
+    game_requested: bool,
+    connection_local: bool,
+}
+
+pub fn forge_core_ai_tags_import_allowed(flags: ForgeCoreAiTagsImportAllowedFlags) -> bool {
+    flags.full_list && (flags.game_active || flags.game_requested) && flags.connection_local
 }
 
 pub fn forge_core_ai_tags_catalog_offers(group_tag: u32,
@@ -1934,16 +1940,22 @@ pub fn forge_core_map_short_name(scenario: [u8], mut out: [u8]) -> bool {
     forge_file_map_name_valid(temp)
 }
 
+@derive(Copy)
+pub struct ForgeCoreAiTagsWantedFlags {
+    forge_enabled: bool,
+    game_requested: bool,
+    connection_local: bool,
+    halo3_mode: bool,
+}
+
 pub fn forge_core_ai_tags_wanted(scenario_name: [u8], game_map: [u8],
-                                 forge_enabled: bool, game_requested: bool,
-                                 connection_local: bool,
-                                 halo3_mode: bool) -> bool {
-    if !forge_enabled || !game_requested || !connection_local ||
+                                 flags: ForgeCoreAiTagsWantedFlags) -> bool {
+    if !flags.forge_enabled || !flags.game_requested || !flags.connection_local ||
         scenario_name.len() == 0 ||
-        !forge_core_level_same(scenario_name, game_map, halo3_mode) {
+        !forge_core_level_same(scenario_name, game_map, flags.halo3_mode) {
         return false
     }
-    let map_index = forge_core_map_of_level(scenario_name, halo3_mode)
+    let map_index = forge_core_map_of_level(scenario_name, flags.halo3_mode)
     map_index != FORGE_CORE_NONE && !forge_core_map_campaign(map_index) &&
         !forge_core_map_is_halo3(map_index)
 }
@@ -1989,20 +2001,26 @@ pub fn forge_core_objects_counted(placed_count: i32, ai_dead_count: i32,
     placed_count - ai_dead_count + spawn_count
 }
 
+@derive(Copy)
+pub struct ForgeCorePlaceCheckFlags {
+    halo3_room: bool,
+    is_actor_variant: bool,
+    actor_has_unit: bool,
+}
+
 pub fn forge_core_place_check(objects_counted: i32, objects_budget: i32,
-                              placed_count: i32, halo3_room: bool,
-                              is_actor_variant: bool, ai_alive: i32,
-                              ai_maximum: i32, actor_has_unit: bool)
+                              placed_count: i32, flags: ForgeCorePlaceCheckFlags, ai_alive: i32,
+                              ai_maximum: i32)
     -> ForgePlaceCheck {
     let refusal = FORGE_CORE_PLACE_OK
-    if !halo3_room {
+    if !flags.halo3_room {
         refusal = FORGE_CORE_PLACE_BUDGET
     } else if objects_counted >= objects_budget ||
         placed_count >= FORGE_CORE_MAXIMUM_OBJECTS {
         refusal = FORGE_CORE_PLACE_BUDGET
-    } else if is_actor_variant && ai_alive >= ai_maximum {
+    } else if flags.is_actor_variant && ai_alive >= ai_maximum {
         refusal = FORGE_CORE_PLACE_AI_BUDGET
-    } else if is_actor_variant && !actor_has_unit {
+    } else if flags.is_actor_variant && !flags.actor_has_unit {
         refusal = FORGE_CORE_PLACE_REFUSED
     }
     ForgePlaceCheck { refusal: refusal }
@@ -2216,15 +2234,21 @@ pub fn forge_core_physics_apply(placed_flags: u32, alive: bool,
     result
 }
 
+@derive(Copy)
+pub struct ForgeCorePhysicsFixedRestoreNeededFlags {
+    has_home: bool,
+    alive: bool,
+    held: bool,
+    dead: bool,
+}
+
 pub fn forge_core_physics_fixed_restore_needed(placed_flags: u32,
-                                               has_home: bool, alive: bool,
-                                               held: bool, parent_object: i32,
-                                               dead: bool, distance_sq: f32,
+                                               flags: ForgeCorePhysicsFixedRestoreNeededFlags, parent_object: i32, distance_sq: f32,
                                                translation_vel_sq: f32,
                                                angular_vel_sq: f32) -> bool {
     if (placed_flags & FORGE_FILES_RECORD_PHYSICS_FIXED) == 0 ||
-        !has_home || !alive || held || parent_object != FORGE_CORE_NONE ||
-        dead {
+        !flags.has_home || !flags.alive || flags.held || parent_object != FORGE_CORE_NONE ||
+        flags.dead {
         return false
     }
     distance_sq > FORGE_CORE_PHYSICS_FIXED_TOLERANCE *
@@ -2893,21 +2917,26 @@ pub fn forge_core_object_under_crosshair(origin: ForgePoint,
     ForgeCrosshairResult { object_index: mut_nearest_index, distance: mut_nearest }
 }
 
+@derive(Copy)
+pub struct ForgeCorePropertiesHoveredPickFlags {
+    object_is_placed: bool,
+    marker_exists: bool,
+    holding: bool,
+}
+
 pub fn forge_core_properties_hovered_pick(object_distance: f32,
                                           object_index: i32,
-                                          object_is_placed: bool,
+                                          flags: ForgeCorePropertiesHoveredPickFlags,
                                           marker_distance: f32,
-                                          marker_id: i32,
-                                          marker_exists: bool,
-                                          holding: bool)
+                                          marker_id: i32)
     -> (bool, i32, i32) {
-    if holding { return (false, FORGE_CORE_NONE, 0) }
+    if flags.holding { return (false, FORGE_CORE_NONE, 0) }
     if marker_id != FORGE_CORE_NONE &&
         marker_distance <= object_distance + FORGE_CORE_MARKER_PICK_RADIUS &&
-        marker_exists {
+        flags.marker_exists {
         return (true, FORGE_CORE_NONE, marker_id)
     }
-    if object_index != FORGE_CORE_NONE && object_is_placed {
+    if object_index != FORGE_CORE_NONE && flags.object_is_placed {
         return (true, object_index, 0)
     }
     (false, FORGE_CORE_NONE, 0)
@@ -3439,17 +3468,23 @@ pub fn forge_core_delete_mode_name(name: str) -> i32 {
     }
 }
 
+@derive(Copy)
+pub struct ForgeCoreDeleteAskedFlags {
+    button_down: bool,
+    delete_key: bool,
+}
+
 // forge_delete_asked: a press fires on the rising edge; a hold fires once
 // after 500 ms and exposes progress through hold_fraction until released.
 pub fn forge_core_delete_asked(mut state: ForgeDeleteState, mode: i32,
-                               button_down: bool, delete_key: bool,
+                               flags: ForgeCoreDeleteAskedFlags,
                                now_ms: u32) -> bool {
-    let button = button_down
+    let button = flags.button_down
     let held = (mode != FORGE_CORE_DELETE_MODE_PRESS && button) ||
-        (mode == FORGE_CORE_DELETE_MODE_HOLD_ALL && delete_key)
+        (mode == FORGE_CORE_DELETE_MODE_HOLD_ALL && flags.delete_key)
     let press = (mode == FORGE_CORE_DELETE_MODE_PRESS &&
-            (button || delete_key)) ||
-        (mode == FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER && delete_key)
+            (button || flags.delete_key)) ||
+        (mode == FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER && flags.delete_key)
     let pressed = press && !state.press_was_down
     state.press_was_down = press
     state.hold_fraction = 0.0
@@ -3482,11 +3517,16 @@ pub fn forge_core_delete_hold_reset(mut state: ForgeDeleteState) {
     state.press_was_down = true
 }
 
+@derive(Copy)
+pub struct ForgeCoreDeleteWordFlags {
+    keyboard: bool,
+    game_browser: bool,
+}
+
 // forge_delete_word: the prompt says HOLD DELETE when the active device
 // deletes on hold.
-pub fn forge_core_delete_word(mode: i32, keyboard: bool,
-                              game_browser: bool) -> str {
-    let keyboard_device = game_browser && keyboard
+pub fn forge_core_delete_word(mode: i32, flags: ForgeCoreDeleteWordFlags) -> str {
+    let keyboard_device = flags.game_browser && flags.keyboard
     if mode == FORGE_CORE_DELETE_MODE_HOLD_ALL ||
         (mode == FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER && !keyboard_device) {
         "HOLD DELETE"
@@ -3495,16 +3535,21 @@ pub fn forge_core_delete_word(mode: i32, keyboard: bool,
     }
 }
 
+@derive(Copy)
+pub struct ForgeCoreDpadToggleFlags {
+    down: bool,
+    menu_game_open: bool,
+    guide_active: bool,
+}
+
 // forge_dpad_toggle: dpad-up flips the monitor, except while the Forge menu
 // (or Guide) owns it; the press does not flip once they close.
-pub fn forge_core_dpad_toggle(mut theirs: bool, down: bool,
-                              menu_game_open: bool,
-                              guide_active: bool) -> bool {
-    if !down {
+pub fn forge_core_dpad_toggle(mut theirs: bool, flags: ForgeCoreDpadToggleFlags) -> bool {
+    if !flags.down {
         theirs = false
         return false
     }
-    if menu_game_open || guide_active { theirs = true }
+    if flags.menu_game_open || flags.guide_active { theirs = true }
     !theirs
 }
 
@@ -3660,17 +3705,24 @@ pub fn forge_core_undo_object(entry: ForgeUndo, placed: [ForgePlaced],
     FORGE_CORE_NONE
 }
 
+@derive(Copy)
+pub struct ForgeCoreUndoFillFlags {
+    object_exists: bool,
+    placed_present: bool,
+}
+
 // forge_undo_fill: a new history entry from the object and its optional
 // placed entry (defaults otherwise), with from = to = current transform.
-pub fn forge_core_undo_fill(kind: i32, object_exists: bool,
-                            object_index: i32, placed_present: bool,
+pub fn forge_core_undo_fill(kind: i32, options: ForgeCoreUndoFillFlags,
+                            object_index: i32,
                             placed: ForgePlaced,
                             object_definition_index: i32,
                             transform: ForgeTransform) -> ForgeUndoFillResult {
+    let placed_present = options.placed_present
     let invalid = ForgeUndoFillResult {
         valid: false, entry: forge_core_undo_default(),
     }
-    if !object_exists { return invalid }
+    if !options.object_exists { return invalid }
     let entry = forge_core_undo_default()
     entry.kind = kind
     entry.id = if placed_present { placed.id } else { FORGE_CORE_NONE }
@@ -3712,12 +3764,18 @@ pub fn forge_core_undo_describe(kind: i32, name: [u8], mut out: [u8]) -> i32 {
     total.to_i32()
 }
 
+@derive(Copy)
+pub struct ForgeCoreUndoPlanFlags {
+    redo: bool,
+    object_present: bool,
+}
+
 // forge_undo_step_result's pure plan: cursor moves once per step; place and
 // delete bring back or remove, move restores a transform when the object is
 // alive (else reports GONE), and an empty stack reports NOTHING.
-pub fn forge_core_undo_plan(redo: bool, mut state: ForgeUndoState,
-                            entries: [ForgeUndo],
-                            object_present: bool) -> ForgeUndoPlan {
+pub fn forge_core_undo_plan(flags: ForgeCoreUndoPlanFlags, mut state: ForgeUndoState,
+                            entries: [ForgeUndo]) -> ForgeUndoPlan {
+    let redo = flags.redo
     let nothing = ForgeUndoPlan {
         result: FORGE_CORE_UNDO_RESULT_NOTHING,
         action: FORGE_CORE_UNDO_ACTION_NONE, cursor: state.cursor,
@@ -3744,7 +3802,7 @@ pub fn forge_core_undo_plan(redo: bool, mut state: ForgeUndoState,
         entry.kind == FORGE_CORE_UNDO_DELETE {
         let bringing_back = (entry.kind == FORGE_CORE_UNDO_PLACE) == redo
         if bringing_back {
-            if object_present {
+            if flags.object_present {
                 return plan
             }
             plan.action = FORGE_CORE_UNDO_ACTION_BRING_BACK
@@ -3757,7 +3815,7 @@ pub fn forge_core_undo_plan(redo: bool, mut state: ForgeUndoState,
         return plan
     }
     if entry.kind == FORGE_CORE_UNDO_MOVE {
-        if !object_present {
+        if !flags.object_present {
             plan.result = FORGE_CORE_UNDO_RESULT_GONE
             return plan
         }
@@ -3859,20 +3917,31 @@ pub fn forge_core_rotate_update(mut state: ForgeRotateState,
     state
 }
 
+@derive(Copy)
+pub struct ForgeCoreObjectAliveFlags {
+    has_object: bool,
+    being_deleted: bool,
+}
+
 // forge_object_alive: an object exists and is not marked being deleted.
-pub fn forge_core_object_alive(has_object: bool, being_deleted: bool) -> bool {
-    has_object && !being_deleted
+pub fn forge_core_object_alive(flags: ForgeCoreObjectAliveFlags) -> bool {
+    flags.has_object && !flags.being_deleted
+}
+
+@derive(Copy)
+pub struct ForgeCorePropertiesTargetFlags {
+    held_object_valid: bool,
+    picked_object_valid: bool,
 }
 
 // forge_properties_target: the held object wins; a held marker has no
 // object target; otherwise the picked object when it still exists.
-pub fn forge_core_properties_target(held_object_valid: bool,
+pub fn forge_core_properties_target(flags: ForgeCorePropertiesTargetFlags,
                                     held_object_index: i32,
                                     held_marker_id: i32,
-                                    picked_object_valid: bool,
                                     picked_object_index: i32)
     -> ForgePropertiesTarget {
-    if held_object_valid {
+    if flags.held_object_valid {
         return ForgePropertiesTarget { has_object: true,
             object_index: held_object_index }
     }
@@ -3880,7 +3949,7 @@ pub fn forge_core_properties_target(held_object_valid: bool,
         return ForgePropertiesTarget { has_object: false,
             object_index: FORGE_CORE_NONE }
     }
-    if picked_object_valid && picked_object_index != FORGE_CORE_NONE {
+    if flags.picked_object_valid && picked_object_index != FORGE_CORE_NONE {
         return ForgePropertiesTarget { has_object: true,
             object_index: picked_object_index }
     }
@@ -3897,26 +3966,31 @@ pub fn forge_core_properties_spawn_target(held_object_valid: bool,
     else { picked_marker_id }
 }
 
+@derive(Copy)
+pub struct ForgeCorePropertiesHoveredFlags {
+    held_any: bool,
+    object_placed: bool,
+    marker_exists: bool,
+}
+
 // forge_properties_hovered: with nothing held, the nearer of the layout's
 // marker (within 0.45 of the object distance, when it exists) or object.
-pub fn forge_core_properties_hovered(held_any: bool, object_index: i32,
+pub fn forge_core_properties_hovered(flags: ForgeCorePropertiesHoveredFlags, object_index: i32,
                                      object_distance: f32,
-                                     object_placed: bool,
-                                     marker_id: i32, marker_distance: f32,
-                                     marker_exists: bool)
+                                     marker_id: i32, marker_distance: f32)
     -> ForgePropertiesHovered {
     let miss = ForgePropertiesHovered {
         found: false, object_index: FORGE_CORE_NONE, marker_id: 0,
     }
-    if held_any { return miss }
+    if flags.held_any { return miss }
     if marker_id != FORGE_CORE_NONE &&
         marker_distance <= object_distance + FORGE_CORE_MARKER_PICK_RADIUS &&
-        marker_exists {
+        flags.marker_exists {
         return ForgePropertiesHovered {
             found: true, object_index: FORGE_CORE_NONE, marker_id: marker_id,
         }
     }
-    if object_index != FORGE_CORE_NONE && object_placed {
+    if object_index != FORGE_CORE_NONE && flags.object_placed {
         return ForgePropertiesHovered {
             found: true, object_index: object_index, marker_id: 0,
         }
@@ -3924,20 +3998,32 @@ pub fn forge_core_properties_hovered(held_any: bool, object_index: i32,
     miss
 }
 
+@derive(Copy)
+pub struct ForgeCoreOtherMapsCountFlags {
+    full_list: bool,
+    game_active: bool,
+    playing: bool,
+    map_open: bool,
+}
+
 // forge_other_maps_count: only the full list during an active, unplayed
 // game; inside a chosen map, that map's item count.
-pub fn forge_core_other_maps_count(full_list: bool, game_active: bool,
-                                   playing: bool, map_open: bool,
+pub fn forge_core_other_maps_count(flags: ForgeCoreOtherMapsCountFlags,
                                    item_count: i32, map_count: i32) -> i32 {
-    if !full_list || !game_active || playing { return 0 }
-    if map_open { item_count } else { map_count }
+    if !flags.full_list || !flags.game_active || flags.playing { return 0 }
+    if flags.map_open { item_count } else { map_count }
+}
+
+@derive(Copy)
+pub struct ForgeCoreOtherMapsItemIncludedFlags {
+    has_tag: bool,
+    imported: bool,
 }
 
 // forge_other_maps_items' admission: a catalog entry the map lacks, or one
 // already imported from another map.
-pub fn forge_core_other_maps_item_included(has_tag: bool,
-                                           imported: bool) -> bool {
-    !has_tag || imported
+pub fn forge_core_other_maps_item_included(flags: ForgeCoreOtherMapsItemIncludedFlags) -> bool {
+    !flags.has_tag || flags.imported
 }
 
 test "forge core categories, palettes and tag permissions" {
@@ -3995,8 +4081,18 @@ test "forge core categories, palettes and tag permissions" {
     assert forge_core_equipment_only_unaimed_ammunition([true], [true])
     assert !forge_core_equipment_only_unaimed_ammunition([true], [false])
     assert !forge_core_equipment_only_unaimed_ammunition([false], [true])
-    assert forge_core_ai_tags_import_allowed(true, true, false, true)
-    assert !forge_core_ai_tags_import_allowed(false, true, false, true)
+    assert forge_core_ai_tags_import_allowed(ForgeCoreAiTagsImportAllowedFlags {
+        full_list: true,
+        game_active: true,
+        game_requested: false,
+        connection_local: true,
+    })
+    assert !forge_core_ai_tags_import_allowed(ForgeCoreAiTagsImportAllowedFlags {
+        full_list: false,
+        game_active: true,
+        game_requested: false,
+        connection_local: true,
+    })
     assert forge_core_ai_tags_catalog_offers(FORGE_CORE_GROUP_VEHICLE,
         b"vehicles\\warthog\\warthog")
     assert !forge_core_ai_tags_catalog_offers(FORGE_CORE_GROUP_WEAPON,
@@ -4077,12 +4173,27 @@ test "forge core maps, find logic and level comparison" {
         mut scenario_short)
     assert forge_core_ai_tags_wanted(
         b"levels\\test\\bloodgulch\\bloodgulch",
-        b"levels\\test\\bloodgulch\\bloodgulch", true, true, true, false)
+        b"levels\\test\\bloodgulch\\bloodgulch", ForgeCoreAiTagsWantedFlags {
+        forge_enabled: true,
+        game_requested: true,
+        connection_local: true,
+        halo3_mode: false,
+    })
     assert !forge_core_ai_tags_wanted(
-        b"levels\\a10\\a10", b"levels\\a10\\a10", true, true, true, false)
+        b"levels\\a10\\a10", b"levels\\a10\\a10", ForgeCoreAiTagsWantedFlags {
+        forge_enabled: true,
+        game_requested: true,
+        connection_local: true,
+        halo3_mode: false,
+    })
     assert !forge_core_ai_tags_wanted(
         b"levels\\test\\bloodgulch\\bloodgulch",
-        b"levels\\a10\\a10", true, true, true, false)
+        b"levels\\a10\\a10", ForgeCoreAiTagsWantedFlags {
+        forge_enabled: true,
+        game_requested: true,
+        connection_local: true,
+        halo3_mode: false,
+    })
 }
 
 test "forge core budgets, placement checks and undo history" {
@@ -4091,15 +4202,35 @@ test "forge core budgets, placement checks and undo history" {
     assert forge_core_ai_maximum(1) == 8
     assert forge_core_ai_maximum(500) == 128
     assert forge_core_objects_counted(5, 2, 3) == 6
-    assert forge_core_place_check(0, 512, 0, true, false, 0, 128, true).refusal ==
+    assert forge_core_place_check(0, 512, 0, ForgeCorePlaceCheckFlags {
+        halo3_room: true,
+        is_actor_variant: false,
+        actor_has_unit: true,
+    }, 0, 128).refusal ==
         FORGE_CORE_PLACE_OK
-    assert forge_core_place_check(512, 512, 0, true, false, 0, 128, true).refusal ==
+    assert forge_core_place_check(512, 512, 0, ForgeCorePlaceCheckFlags {
+        halo3_room: true,
+        is_actor_variant: false,
+        actor_has_unit: true,
+    }, 0, 128).refusal ==
         FORGE_CORE_PLACE_BUDGET
-    assert forge_core_place_check(1, 512, 1, false, false, 0, 128, true).refusal ==
+    assert forge_core_place_check(1, 512, 1, ForgeCorePlaceCheckFlags {
+        halo3_room: false,
+        is_actor_variant: false,
+        actor_has_unit: true,
+    }, 0, 128).refusal ==
         FORGE_CORE_PLACE_BUDGET
-    assert forge_core_place_check(1, 512, 1, true, true, 128, 128, true).refusal ==
+    assert forge_core_place_check(1, 512, 1, ForgeCorePlaceCheckFlags {
+        halo3_room: true,
+        is_actor_variant: true,
+        actor_has_unit: true,
+    }, 128, 128).refusal ==
         FORGE_CORE_PLACE_AI_BUDGET
-    assert forge_core_place_check(1, 512, 1, true, true, 0, 128, false).refusal ==
+    assert forge_core_place_check(1, 512, 1, ForgeCorePlaceCheckFlags {
+        halo3_room: true,
+        is_actor_variant: true,
+        actor_has_unit: false,
+    }, 0, 128).refusal ==
         FORGE_CORE_PLACE_REFUSED
     let placed = forge_core_placed_new(10, 20, true, 7)
     assert placed.id == 7 && placed.ai && placed.team == FORGE_CORE_NONE
@@ -4224,13 +4355,28 @@ test "forge core physics, volumes and physics flag policy" {
     let dead = forge_core_physics_apply(0, false, phased)
     assert dead.no_collisions && dead.forge_phased && !dead.phased_applied
     assert forge_core_physics_fixed_restore_needed(
-        FORGE_FILES_RECORD_PHYSICS_FIXED, true, true, false,
-        FORGE_CORE_NONE, false, 1.0, 0.0, 0.0)
+        FORGE_FILES_RECORD_PHYSICS_FIXED, ForgeCorePhysicsFixedRestoreNeededFlags {
+        has_home: true,
+        alive: true,
+        held: false,
+        dead: false,
+    },
+        FORGE_CORE_NONE, 1.0, 0.0, 0.0)
     assert !forge_core_physics_fixed_restore_needed(
-        FORGE_FILES_RECORD_PHYSICS_FIXED, true, true, true,
-        FORGE_CORE_NONE, false, 1.0, 0.0, 0.0)
+        FORGE_FILES_RECORD_PHYSICS_FIXED, ForgeCorePhysicsFixedRestoreNeededFlags {
+        has_home: true,
+        alive: true,
+        held: true,
+        dead: false,
+    },
+        FORGE_CORE_NONE, 1.0, 0.0, 0.0)
     assert !forge_core_physics_fixed_restore_needed(
-        0, true, true, false, FORGE_CORE_NONE, false, 1.0, 0.0, 0.0)
+        0, ForgeCorePhysicsFixedRestoreNeededFlags {
+        has_home: true,
+        alive: true,
+        held: false,
+        dead: false,
+    }, FORGE_CORE_NONE, 1.0, 0.0, 0.0)
 
     let volume = forge_core_test_spawn(1, FORGE_CORE_SPAWN_VOLUME_DAMAGE)
     forge_core_volume_defaults(mut volume)
@@ -4318,12 +4464,24 @@ test "forge core snapping, rotation, crosshair selection and properties pick" {
     assert held.object_index == 1
     let _ = hit
     let picked_props = forge_core_properties_hovered_pick(
-        1.0, 5, true, 1.2, 0, false, false)
+        1.0, 5, ForgeCorePropertiesHoveredPickFlags {
+        object_is_placed: true,
+        marker_exists: false,
+        holding: false,
+    }, 1.2, 0)
     assert picked_props.0 && picked_props.1 == 5
     let picked_marker = forge_core_properties_hovered_pick(
-        1.0, 5, true, 1.2, 7, true, false)
+        1.0, 5, ForgeCorePropertiesHoveredPickFlags {
+        object_is_placed: true,
+        marker_exists: true,
+        holding: false,
+    }, 1.2, 7)
     assert picked_marker.0 && picked_marker.2 == 7
-    assert !forge_core_properties_hovered_pick(1.0, 5, true, 1.2, 7, true, true).0
+    assert !forge_core_properties_hovered_pick(1.0, 5, ForgeCorePropertiesHoveredPickFlags {
+        object_is_placed: true,
+        marker_exists: true,
+        holding: true,
+    }, 1.2, 7).0
 }
 
 test "forge core file capture, records, canvas and layout paths" {
@@ -4468,66 +4626,101 @@ test "forge core delete hold, dpad toggle and held facing" {
     let state = forge_core_delete_state_new()
     // Press mode: deletes on the rising edge only.
     assert forge_core_delete_asked(mut state, FORGE_CORE_DELETE_MODE_PRESS,
-        true, false, 1000)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 1000)
     assert !forge_core_delete_asked(mut state, FORGE_CORE_DELETE_MODE_PRESS,
-        true, false, 1100)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 1100)
     assert state.hold_fraction == 0.0
     assert !forge_core_delete_asked(mut state, FORGE_CORE_DELETE_MODE_PRESS,
-        false, false, 1200)
+        ForgeCoreDeleteAskedFlags { button_down: false, delete_key: false }, 1200)
     assert forge_core_delete_asked(mut state, FORGE_CORE_DELETE_MODE_PRESS,
-        false, true, 1300)
+        ForgeCoreDeleteAskedFlags { button_down: false, delete_key: true }, 1300)
     assert !forge_core_delete_asked(mut state, FORGE_CORE_DELETE_MODE_PRESS,
-        false, true, 1400)
+        ForgeCoreDeleteAskedFlags { button_down: false, delete_key: true }, 1400)
     // Hold-all mode: fires once at 500 ms, with progress before then.
     let hold = forge_core_delete_state_new()
     assert !forge_core_delete_asked(mut hold, FORGE_CORE_DELETE_MODE_HOLD_ALL,
-        true, false, 2000)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 2000)
     assert hold.hold_since == 2000 && hold.hold_fraction == 0.0
     assert !forge_core_delete_asked(mut hold, FORGE_CORE_DELETE_MODE_HOLD_ALL,
-        true, false, 2250)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 2250)
     assert std.f32.abs(hold.hold_fraction - 0.5) < 0.001
     assert forge_core_delete_asked(mut hold, FORGE_CORE_DELETE_MODE_HOLD_ALL,
-        true, false, 2500)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 2500)
     assert hold.hold_done
     assert !forge_core_delete_asked(mut hold, FORGE_CORE_DELETE_MODE_HOLD_ALL,
-        true, false, 3000)
+        ForgeCoreDeleteAskedFlags { button_down: true, delete_key: false }, 3000)
     assert !forge_core_delete_asked(mut hold, FORGE_CORE_DELETE_MODE_HOLD_ALL,
-        false, false, 3100)
+        ForgeCoreDeleteAskedFlags { button_down: false, delete_key: false }, 3100)
     assert hold.hold_since == 0 && !hold.hold_done
     forge_core_delete_hold_reset(mut hold)
     assert hold.hold_since == 1 && hold.hold_done && hold.press_was_down
     // Controller hold mode: controller button holds, keyboard still presses.
     let controller = forge_core_delete_state_new()
     assert forge_core_delete_asked(mut controller,
-        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, false, true, 4000)
+        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, ForgeCoreDeleteAskedFlags {
+            button_down: false,
+            delete_key: true,
+        }, 4000)
     assert !forge_core_delete_asked(mut controller,
-        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, false, true, 4100)
+        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, ForgeCoreDeleteAskedFlags {
+            button_down: false,
+            delete_key: true,
+        }, 4100)
     assert !forge_core_delete_asked(mut controller,
-        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, true, false, 4200)
+        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, ForgeCoreDeleteAskedFlags {
+            button_down: true,
+            delete_key: false,
+        }, 4200)
     assert !forge_core_delete_asked(mut controller,
-        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, true, false, 4400)
+        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, ForgeCoreDeleteAskedFlags {
+            button_down: true,
+            delete_key: false,
+        }, 4400)
     assert forge_core_delete_asked(mut controller,
-        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, true, false, 4700)
+        FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER, ForgeCoreDeleteAskedFlags {
+            button_down: true,
+            delete_key: false,
+        }, 4700)
     assert forge_core_delete_mode_name("controller") ==
         FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER
     assert forge_core_delete_mode_name("all") == FORGE_CORE_DELETE_MODE_HOLD_ALL
     assert forge_core_delete_mode_name("off") == FORGE_CORE_DELETE_MODE_PRESS
-    assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_HOLD_ALL, true,
-        true) == "HOLD DELETE"
+    assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_HOLD_ALL, ForgeCoreDeleteWordFlags {
+        keyboard: true,
+        game_browser: true,
+    }) == "HOLD DELETE"
     assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER,
-        false, true) == "HOLD DELETE"
+        ForgeCoreDeleteWordFlags { keyboard: false, game_browser: true }) == "HOLD DELETE"
     assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_HOLD_CONTROLLER,
-        true, true) == "DELETE"
-    assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_PRESS, false,
-        false) == "DELETE"
+        ForgeCoreDeleteWordFlags { keyboard: true, game_browser: true }) == "DELETE"
+    assert forge_core_delete_word(FORGE_CORE_DELETE_MODE_PRESS, ForgeCoreDeleteWordFlags {
+        keyboard: false,
+        game_browser: false,
+    }) == "DELETE"
     let theirs = false
-    assert forge_core_dpad_toggle(mut theirs, true, false, false)
+    assert forge_core_dpad_toggle(mut theirs, ForgeCoreDpadToggleFlags {
+        down: true,
+        menu_game_open: false,
+        guide_active: false,
+    })
     assert !theirs
-    assert !forge_core_dpad_toggle(mut theirs, true, true, false)
+    assert !forge_core_dpad_toggle(mut theirs, ForgeCoreDpadToggleFlags {
+        down: true,
+        menu_game_open: true,
+        guide_active: false,
+    })
     assert theirs
-    assert !forge_core_dpad_toggle(mut theirs, false, false, false)
+    assert !forge_core_dpad_toggle(mut theirs, ForgeCoreDpadToggleFlags {
+        down: false,
+        menu_game_open: false,
+        guide_active: false,
+    })
     assert !theirs
-    assert !forge_core_dpad_toggle(mut theirs, true, false, true)
+    assert !forge_core_dpad_toggle(mut theirs, ForgeCoreDpadToggleFlags {
+        down: true,
+        menu_game_open: false,
+        guide_active: true,
+    })
     assert theirs
     assert forge_core_held_facing_follows("view")
     assert !forge_core_held_facing_follows("keep")
@@ -4571,17 +4764,25 @@ test "forge core placed table, undo fill and step plan" {
     // undo fill uses placed properties when present, defaults otherwise.
     let transform = forge_core_zero_transform()
     transform.position.x = 4.0
-    let filled = forge_core_undo_fill(FORGE_CORE_UNDO_PLACE, true, 50, true,
+    let filled = forge_core_undo_fill(FORGE_CORE_UNDO_PLACE, ForgeCoreUndoFillFlags {
+        object_exists: true,
+        placed_present: true,
+    }, 50,
         table[1], 11, transform)
     assert filled.valid && filled.entry.id == 2
     assert filled.entry.tag_index == 11 && filled.entry.team == -1
     assert filled.entry.flags == FORGE_FILES_RECORD_PLACE_AT_START
     assert filled.entry.from.position.x == 4.0
-    let filled_map = forge_core_undo_fill(FORGE_CORE_UNDO_DELETE, true, 51,
-        false, forge_core_default_placed(), 77, transform)
+    let filled_map = forge_core_undo_fill(FORGE_CORE_UNDO_DELETE, ForgeCoreUndoFillFlags {
+        object_exists: true,
+        placed_present: false,
+    }, 51, forge_core_default_placed(), 77, transform)
     assert filled_map.valid && filled_map.entry.id == -1 &&
         filled_map.entry.tag_index == 77
-    assert !forge_core_undo_fill(FORGE_CORE_UNDO_PLACE, false, 50, false,
+    assert !forge_core_undo_fill(FORGE_CORE_UNDO_PLACE, ForgeCoreUndoFillFlags {
+        object_exists: false,
+        placed_present: false,
+    }, 50,
         forge_core_default_placed(), 77, transform).valid
     let words: [u8; 40] = [0; 40]
     assert forge_core_undo_describe(FORGE_CORE_UNDO_PLACE, b"Warthog",
@@ -4598,30 +4799,48 @@ test "forge core placed table, undo fill and step plan" {
         mut small) == -1
     let entries: [ForgeUndo; 1] = [filled.entry]
     let empty_state = forge_core_undo_state_new()
-    assert forge_core_undo_plan(false, mut empty_state, entries, true).result ==
+    assert forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: false,
+        object_present: true,
+    }, mut empty_state, entries).result ==
         FORGE_CORE_UNDO_RESULT_NOTHING
     let undo_state = ForgeUndoState { count: 1, cursor: 1 }
     // Undoing a place removes the object; redoing brings it back at `to`.
-    let undo_plan = forge_core_undo_plan(false, mut undo_state, entries, true)
+    let undo_plan = forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: false,
+        object_present: true,
+    }, mut undo_state, entries)
     assert undo_plan.result == FORGE_CORE_UNDO_RESULT_DONE
     assert undo_plan.action == FORGE_CORE_UNDO_ACTION_REMOVE
     assert undo_plan.cursor == 0 && undo_state.cursor == 0
-    let redo_plan = forge_core_undo_plan(true, mut undo_state, entries, false)
+    let redo_plan = forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: true,
+        object_present: false,
+    }, mut undo_state, entries)
     assert redo_plan.result == FORGE_CORE_UNDO_RESULT_DONE
     assert redo_plan.action == FORGE_CORE_UNDO_ACTION_BRING_BACK
     assert redo_plan.cursor == 1 && undo_state.cursor == 1
-    let redundant = forge_core_undo_plan(true, mut undo_state, entries, true)
+    let redundant = forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: true,
+        object_present: true,
+    }, mut undo_state, entries)
     assert redundant.action == FORGE_CORE_UNDO_ACTION_NONE
     // A move step with a missing object reports GONE but advances the cursor.
     let move_entry = filled.entry
     move_entry.kind = FORGE_CORE_UNDO_MOVE
     let move_entries: [ForgeUndo; 1] = [move_entry]
     let move_state = ForgeUndoState { count: 1, cursor: 1 }
-    let gone = forge_core_undo_plan(false, mut move_state, move_entries, false)
+    let gone = forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: false,
+        object_present: false,
+    }, mut move_state, move_entries)
     assert gone.result == FORGE_CORE_UNDO_RESULT_GONE &&
         gone.action == FORGE_CORE_UNDO_ACTION_NONE && move_state.cursor == 0
     move_state.cursor = 1
-    let moved = forge_core_undo_plan(false, mut move_state, move_entries, true)
+    let moved = forge_core_undo_plan(ForgeCoreUndoPlanFlags {
+        redo: false,
+        object_present: true,
+    }, mut move_state, move_entries)
     assert moved.result == FORGE_CORE_UNDO_RESULT_DONE &&
         moved.action == FORGE_CORE_UNDO_ACTION_SET_TRANSFORM
     let placed_now: [ForgePlaced; 1] = [table[1]]
@@ -4697,37 +4916,95 @@ test "forge core rotate update, properties and other maps gating" {
     let stepped = forge_core_rotate_update(mut modest,
         [0.0, 0.0], 0.0, 0.06, 0.0, false, 0.0, 45, forward)
     assert std.f32.abs(stepped.orientation.forward.j - 0.7071067) < 0.001
-    assert forge_core_object_alive(true, false)
-    assert !forge_core_object_alive(true, true)
-    assert !forge_core_object_alive(false, false)
-    let target = forge_core_properties_target(true, 7, 0, false, -1)
+    assert forge_core_object_alive(ForgeCoreObjectAliveFlags { has_object: true, being_deleted: false })
+    assert !forge_core_object_alive(ForgeCoreObjectAliveFlags { has_object: true, being_deleted: true })
+    assert !forge_core_object_alive(ForgeCoreObjectAliveFlags { has_object: false, being_deleted: false })
+    let target = forge_core_properties_target(ForgeCorePropertiesTargetFlags {
+        held_object_valid: true,
+        picked_object_valid: false,
+    }, 7, 0, -1)
     assert target.has_object && target.object_index == 7
-    assert !forge_core_properties_target(false, -1, 5, true, 9).has_object
-    let picked = forge_core_properties_target(false, -1, 0, true, 9)
+    assert !forge_core_properties_target(ForgeCorePropertiesTargetFlags {
+        held_object_valid: false,
+        picked_object_valid: true,
+    }, -1, 5, 9).has_object
+    let picked = forge_core_properties_target(ForgeCorePropertiesTargetFlags {
+        held_object_valid: false,
+        picked_object_valid: true,
+    }, -1, 0, 9)
     assert picked.has_object && picked.object_index == 9
     assert forge_core_properties_spawn_target(false, 5, 9) == 5
     assert forge_core_properties_spawn_target(true, 0, 9) == 0
     assert forge_core_properties_spawn_target(false, 0, 9) == 9
     assert forge_core_properties_spawn_target(false, 0, 0) == 0
-    let marker_hover = forge_core_properties_hovered(false, 4, 5.0, true,
-        8, 5.2, true)
+    let marker_hover = forge_core_properties_hovered(ForgeCorePropertiesHoveredFlags {
+        held_any: false,
+        object_placed: true,
+        marker_exists: true,
+    }, 4, 5.0,
+        8, 5.2)
     assert marker_hover.found && marker_hover.marker_id == 8
     assert marker_hover.object_index == -1
-    let object_hover = forge_core_properties_hovered(false, 4, 5.0, true,
-        8, 6.0, true)
+    let object_hover = forge_core_properties_hovered(ForgeCorePropertiesHoveredFlags {
+        held_any: false,
+        object_placed: true,
+        marker_exists: true,
+    }, 4, 5.0,
+        8, 6.0)
     assert object_hover.found && object_hover.object_index == 4
     assert object_hover.marker_id == 0
-    let unplaced = forge_core_properties_hovered(false, 4, 5.0, false,
-        8, 6.0, false)
+    let unplaced = forge_core_properties_hovered(ForgeCorePropertiesHoveredFlags {
+        held_any: false,
+        object_placed: false,
+        marker_exists: false,
+    }, 4, 5.0,
+        8, 6.0)
     assert !unplaced.found
-    assert !forge_core_properties_hovered(true, 4, 5.0, true, 8, 5.0,
-        true).found
-    assert forge_core_other_maps_count(true, true, false, false, 3, 4) == 4
-    assert forge_core_other_maps_count(true, true, false, true, 3, 4) == 3
-    assert forge_core_other_maps_count(false, true, false, false, 3, 4) == 0
-    assert forge_core_other_maps_count(true, false, false, false, 3, 4) == 0
-    assert forge_core_other_maps_count(true, true, true, false, 3, 4) == 0
-    assert forge_core_other_maps_item_included(false, false)
-    assert forge_core_other_maps_item_included(true, true)
-    assert !forge_core_other_maps_item_included(true, false)
+    assert !forge_core_properties_hovered(ForgeCorePropertiesHoveredFlags {
+        held_any: true,
+        object_placed: true,
+        marker_exists: true,
+    }, 4, 5.0, 8, 5.0).found
+    assert forge_core_other_maps_count(ForgeCoreOtherMapsCountFlags {
+        full_list: true,
+        game_active: true,
+        playing: false,
+        map_open: false,
+    }, 3, 4) == 4
+    assert forge_core_other_maps_count(ForgeCoreOtherMapsCountFlags {
+        full_list: true,
+        game_active: true,
+        playing: false,
+        map_open: true,
+    }, 3, 4) == 3
+    assert forge_core_other_maps_count(ForgeCoreOtherMapsCountFlags {
+        full_list: false,
+        game_active: true,
+        playing: false,
+        map_open: false,
+    }, 3, 4) == 0
+    assert forge_core_other_maps_count(ForgeCoreOtherMapsCountFlags {
+        full_list: true,
+        game_active: false,
+        playing: false,
+        map_open: false,
+    }, 3, 4) == 0
+    assert forge_core_other_maps_count(ForgeCoreOtherMapsCountFlags {
+        full_list: true,
+        game_active: true,
+        playing: true,
+        map_open: false,
+    }, 3, 4) == 0
+    assert forge_core_other_maps_item_included(ForgeCoreOtherMapsItemIncludedFlags {
+        has_tag: false,
+        imported: false,
+    })
+    assert forge_core_other_maps_item_included(ForgeCoreOtherMapsItemIncludedFlags {
+        has_tag: true,
+        imported: true,
+    })
+    assert !forge_core_other_maps_item_included(ForgeCoreOtherMapsItemIncludedFlags {
+        has_tag: true,
+        imported: false,
+    })
 }

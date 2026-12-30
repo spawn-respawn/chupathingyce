@@ -101,14 +101,21 @@ pub fn latency_pixel(color: LatencyColor) -> u32 {
         latency_channel_byte(color.blue)
 }
 
+@derive(Copy)
+pub struct LatencyMeterShownFlags {
+    enabled: bool,
+    network_client: bool,
+    network_server: bool,
+    game_in_progress: bool,
+    main_menu_active: bool,
+    postgame_showing: bool,
+}
+
 // latency_meter_shown: only when enabled, in a network client or server
 // game in progress, off the main menu and postgame.
-pub fn latency_meter_shown(enabled: bool, network_client: bool,
-                           network_server: bool, game_in_progress: bool,
-                           main_menu_active: bool,
-                           postgame_showing: bool) -> bool {
-    enabled && (network_client || network_server) && game_in_progress &&
-        !main_menu_active && !postgame_showing
+pub fn latency_meter_shown(flags: LatencyMeterShownFlags) -> bool {
+    flags.enabled && (flags.network_client || flags.network_server) && flags.game_in_progress &&
+        !flags.main_menu_active && !flags.postgame_showing
 }
 
 // latency_own_ping: the host-reported ping when known, else the locally
@@ -177,20 +184,26 @@ pub fn latency_clamped_ping(ping: i32) -> i32 {
     } else { ping }
 }
 
+@derive(Copy)
+pub struct LatencyMeterDisplayFlags {
+    is_server: bool,
+    is_client: bool,
+    cinematic_in_progress: bool,
+}
+
 // latency_meter_draw's selection between the host's slowest ping, the
 // client connection problem, the client's ping (or "--") and nothing.
-pub fn latency_meter_display(is_server: bool, is_client: bool,
+pub fn latency_meter_display(flags: LatencyMeterDisplayFlags,
                              slowest_client_ping: i32,
                              own_ping: i32,
-                             host_silent_ms: i32,
-                             cinematic_in_progress: bool) -> LatencyDisplay {
+                             host_silent_ms: i32) -> LatencyDisplay {
     let none = LatencyDisplay {
         mode: LATENCY_MODE_NONE, ping: LATENCY_NONE, bars: 0,
         color: latency_color_new(1.0, 0.0, 0.0, 0.0),
         connection_problem: false,
     }
-    if !is_server && !is_client { return none }
-    if is_client && host_silent_ms >= LATENCY_SILENT_MILLISECONDS {
+    if !flags.is_server && !flags.is_client { return none }
+    if flags.is_client && host_silent_ms >= LATENCY_SILENT_MILLISECONDS {
         return LatencyDisplay {
             mode: LATENCY_MODE_CONNECTION_PROBLEM, ping: LATENCY_NONE,
             bars: 0,
@@ -198,8 +211,8 @@ pub fn latency_meter_display(is_server: bool, is_client: bool,
             connection_problem: true,
         }
     }
-    if cinematic_in_progress { return none }
-    if is_server {
+    if flags.cinematic_in_progress { return none }
+    if flags.is_server {
         if slowest_client_ping == LATENCY_NONE { return none }
         let bars = latency_bars(slowest_client_ping)
         LatencyDisplay {
@@ -244,12 +257,54 @@ test "latency bars colors and pixel conversion" {
 }
 
 test "latency shown own ping and slowest client" {
-    assert latency_meter_shown(true, true, false, true, false, false)
-    assert latency_meter_shown(true, false, true, true, false, false)
-    assert !latency_meter_shown(false, true, false, true, false, false)
-    assert !latency_meter_shown(true, true, false, false, false, false)
-    assert !latency_meter_shown(true, true, false, true, true, false)
-    assert !latency_meter_shown(true, true, false, true, false, true)
+    assert latency_meter_shown(LatencyMeterShownFlags {
+        enabled: true,
+        network_client: true,
+        network_server: false,
+        game_in_progress: true,
+        main_menu_active: false,
+        postgame_showing: false,
+    })
+    assert latency_meter_shown(LatencyMeterShownFlags {
+        enabled: true,
+        network_client: false,
+        network_server: true,
+        game_in_progress: true,
+        main_menu_active: false,
+        postgame_showing: false,
+    })
+    assert !latency_meter_shown(LatencyMeterShownFlags {
+        enabled: false,
+        network_client: true,
+        network_server: false,
+        game_in_progress: true,
+        main_menu_active: false,
+        postgame_showing: false,
+    })
+    assert !latency_meter_shown(LatencyMeterShownFlags {
+        enabled: true,
+        network_client: true,
+        network_server: false,
+        game_in_progress: false,
+        main_menu_active: false,
+        postgame_showing: false,
+    })
+    assert !latency_meter_shown(LatencyMeterShownFlags {
+        enabled: true,
+        network_client: true,
+        network_server: false,
+        game_in_progress: true,
+        main_menu_active: true,
+        postgame_showing: false,
+    })
+    assert !latency_meter_shown(LatencyMeterShownFlags {
+        enabled: true,
+        network_client: true,
+        network_server: false,
+        game_in_progress: true,
+        main_menu_active: false,
+        postgame_showing: true,
+    })
     assert latency_own_ping(45, 0.0) == 45
     assert latency_own_ping(-1, 1.5) == 50
     assert latency_own_ping(-1, 0.0) == -1
@@ -278,20 +333,44 @@ test "latency host silence tracker and display modes" {
     let again = latency_host_silent_milliseconds(mut state, 2700, 300, 500)
     assert again == 300 && state.since == 2000
     assert latency_host_silent_milliseconds(mut state, 2800, -1, -1) == -1
-    let server = latency_meter_display(true, false, 90, -1, -1, false)
+    let server = latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: true,
+        is_client: false,
+        cinematic_in_progress: false,
+    }, 90, -1, -1)
     assert server.mode == LATENCY_MODE_MAX_PING && server.ping == 90 &&
         server.bars == 3
-    assert latency_meter_display(true, false, -1, -1, -1, false).mode ==
+    assert latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: true,
+        is_client: false,
+        cinematic_in_progress: false,
+    }, -1, -1, -1).mode ==
         LATENCY_MODE_NONE
-    let client = latency_meter_display(false, true, -1, 45, 100, false)
+    let client = latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: false,
+        is_client: true,
+        cinematic_in_progress: false,
+    }, -1, 45, 100)
     assert client.mode == LATENCY_MODE_PING && client.ping == 45 &&
         client.color.green == 1.0
-    let noping = latency_meter_display(false, true, -1, -1, 100, false)
+    let noping = latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: false,
+        is_client: true,
+        cinematic_in_progress: false,
+    }, -1, -1, 100)
     assert noping.mode == LATENCY_MODE_PING && noping.ping == -1 &&
         noping.bars == 0
-    let problem = latency_meter_display(false, true, -1, 45, 2500, true)
+    let problem = latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: false,
+        is_client: true,
+        cinematic_in_progress: true,
+    }, -1, 45, 2500)
     assert problem.mode == LATENCY_MODE_CONNECTION_PROBLEM &&
         problem.connection_problem
-    assert latency_meter_display(false, true, -1, 45, 100, true).mode ==
+    assert latency_meter_display(LatencyMeterDisplayFlags {
+        is_server: false,
+        is_client: true,
+        cinematic_in_progress: true,
+    }, -1, 45, 100).mode ==
         LATENCY_MODE_NONE
 }

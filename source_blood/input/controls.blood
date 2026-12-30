@@ -58,17 +58,23 @@ fn axis_direction(value: f32) -> i32 {
     if value >= 0.5 { 1 } else if value <= -0.5 { -1 } else { 0 }
 }
 
-pub fn sim_input(actions: chupa.input.ActionState, jump: bool, fire: bool,
-                 interact: bool) -> chupa.simulation.SimInput {
+@derive(Copy)
+pub struct SimInputFlags {
+    jump: bool,
+    fire: bool,
+    interact: bool,
+}
+
+pub fn sim_input(actions: chupa.input.ActionState, flags: SimInputFlags) -> chupa.simulation.SimInput {
     chupa.simulation.SimInput {
         x: axis_direction(actions.value[ACT_MOVE_X.to_u64()]),
         y: axis_direction(actions.value[ACT_MOVE_Y.to_u64()]),
         turn: 0,
         tilt: 0,
         rise: axis_direction(actions.value[ACT_RISE.to_u64()]),
-        jump: jump,
-        interact: interact,
-        fire: fire,
+        jump: flags.jump,
+        interact: flags.interact,
+        fire: flags.fire,
         guide: actions.digital[ACT_GUIDE.to_u64()],
         walk: actions.digital[ACT_WALK.to_u64()],
     }
@@ -94,9 +100,11 @@ pub fn clear_buttons(mut controls: Controls) {
 pub fn tick_input(mut controls: Controls, actions: chupa.input.ActionState) -> chupa.simulation.SimInput {
     // play() starts each tick from the current poll, then ORs in presses
     // saved across frames that ran no ticks.
-    let input = sim_input(actions, controls.jump || actions.digital[ACT_JUMP.to_u64()],
-        controls.fire || actions.digital[ACT_FIRE.to_u64()],
-        controls.interact || actions.digital[ACT_INTERACT.to_u64()])
+    let input = sim_input(actions, SimInputFlags {
+        jump: controls.jump || actions.digital[ACT_JUMP.to_u64()],
+        fire: controls.fire || actions.digital[ACT_FIRE.to_u64()],
+        interact: controls.interact || actions.digital[ACT_INTERACT.to_u64()],
+    })
     clear_buttons(mut controls)
     input
 }
@@ -146,7 +154,7 @@ test "native input map produces movement and buttons" {
     assert !actions.digital[ACT_GUIDE.to_u64()]
     assert actions.value[ACT_MOVE_X.to_u64()] > 0.99
     assert actions.value[ACT_MOVE_Y.to_u64()] < -0.99
-    let sim = sim_input(actions, true, false, false)
+    let sim = sim_input(actions, SimInputFlags { jump: true, fire: false, interact: false })
     assert sim.x == 1 && sim.y == -1 && sim.jump && !sim.fire && sim.walk
     assert !sim.guide && sim.rise == 0
 }

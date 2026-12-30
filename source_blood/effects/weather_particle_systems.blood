@@ -316,11 +316,17 @@ pub fn fx_weather_render_particle_empty() -> FxWeatherRenderParticle {
     }
 }
 
+@derive(Copy)
+pub struct FxWeatherParticleSystemRenderEnabledFlags {
+    render_particle_systems_enabled: bool,
+    weather: bool,
+}
+
 // weather_particle_systems_render's outer gate.
 pub fn fx_weather_particle_system_render_enabled(
-    render_particle_systems_enabled: bool, weather: bool,
+    flags: FxWeatherParticleSystemRenderEnabledFlags,
     local_player_index: i16) -> bool {
-    render_particle_systems_enabled && weather && local_player_index != -1
+    flags.render_particle_systems_enabled && flags.weather && local_player_index != -1
 }
 
 // weather_particle_system_type_count: a tag with more than eight types is cut
@@ -1414,7 +1420,10 @@ pub fn ffi_weather_particle_systems_render_enabled(
     render_particle_systems_enabled: bool, weather: bool,
     local_player_index: i16) -> bool {
     fx_weather_particle_system_render_enabled(
-        render_particle_systems_enabled, weather, local_player_index)
+        FxWeatherParticleSystemRenderEnabledFlags {
+            render_particle_systems_enabled: render_particle_systems_enabled,
+            weather: weather,
+        }, local_player_index)
 }
 
 @export("chupa_blood_halo_weather_particle_system_render_begin")
@@ -1802,10 +1811,22 @@ test "weather particle wrap, box offset and type counts" {
     assert fx_weather_particle_system_type_count(-1) == -1
     assert fx_weather_particle_system_type_count(3) == 3
     assert fx_weather_particle_system_type_count(12) == 8
-    assert fx_weather_particle_system_render_enabled(true, true, 0)
-    assert !fx_weather_particle_system_render_enabled(false, true, 0)
-    assert !fx_weather_particle_system_render_enabled(true, false, 0)
-    assert !fx_weather_particle_system_render_enabled(true, true, -1)
+    assert fx_weather_particle_system_render_enabled(FxWeatherParticleSystemRenderEnabledFlags {
+        render_particle_systems_enabled: true,
+        weather: true,
+    }, 0)
+    assert !fx_weather_particle_system_render_enabled(FxWeatherParticleSystemRenderEnabledFlags {
+        render_particle_systems_enabled: false,
+        weather: true,
+    }, 0)
+    assert !fx_weather_particle_system_render_enabled(FxWeatherParticleSystemRenderEnabledFlags {
+        render_particle_systems_enabled: true,
+        weather: false,
+    }, 0)
+    assert !fx_weather_particle_system_render_enabled(FxWeatherParticleSystemRenderEnabledFlags {
+        render_particle_systems_enabled: true,
+        weather: true,
+    }, -1)
 }
 
 test "weather particle target count and height scale" {

@@ -58,10 +58,16 @@ pub struct GamespyStatus {
     port: i32,
 }
 
-pub fn gather(status: GamespyStatus, password: bool, dedicated: bool)
+@derive(Copy)
+pub struct GatherFlags {
+    password: bool,
+    dedicated: bool,
+}
+
+pub fn gather(status: GamespyStatus, flags: GatherFlags)
     -> (GamespyStatus, bool) {
-    let _ = password
-    let _ = dedicated
+    let _ = flags.password
+    let _ = flags.dedicated
     let mut_out = GamespyStatus { name: status.name.clone(),
         map: status.map.clone(), mode: status.mode.clone(),
         players: status.players, maximum: status.maximum,
@@ -129,7 +135,7 @@ test "server gamespy settings truth game names and state" {
     assert game_type_name(9) == ""
     let status = GamespyStatus { name: "Server", map: "bloodgulch",
         mode: "Slayer", players: 2, maximum: 16, port: 2302 }
-    let gathered = gather(status, false, true)
+    let gathered = gather(status, GatherFlags { password: false, dedicated: true })
     assert gathered.1 && gathered.0.map == "bloodgulch"
     let started = start(mut state, true)
     assert started.running

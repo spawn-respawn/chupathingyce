@@ -158,26 +158,32 @@ pub fn material_effect_resolve_material_type(material_type_low: u16,
     }
 }
 
+@derive(Copy)
+pub struct MaterialEffectNewFromPointRequestFlags {
+    collision_hit: bool,
+    underwater: bool,
+}
+
 // material_effect_new_from_point: resolves the collision material and builds
 // the same request as material_effect_new when the sweep hit.
 pub fn material_effect_new_from_point_request(
     effect_index: i32, effect_count: i32,
     material_count: i32, material: MaterialEffectMaterial,
     position: CameraPoint3, scale: f32, down: CameraVector3,
-    collision_hit: bool, collision_point: CameraPoint3,
+    flags: MaterialEffectNewFromPointRequestFlags, collision_point: CameraPoint3,
     collision_normal: CameraVector3, collision_location: ScenarioLocation,
     collision_material_type_low: u16,
-    collision_material_type_pad: u16, underwater: bool)
+    collision_material_type_pad: u16)
     -> MaterialEffectSpawnRequest {
     let query = material_effect_point_query(position, down)
-    if !collision_hit ||
+    if !flags.collision_hit ||
         !material_effect_definition_effect_valid(effect_index,
             effect_count) {
         return material_effect_spawn_request_empty()
     }
     let material_type = material_effect_resolve_material_type(
         collision_material_type_low, collision_material_type_pad,
-        underwater)
+        flags.underwater)
     // The C call passes (short)material_type to material_effect_new.
     let material_index = material_type.to_i16().to_i32()
     material_effect_new_request(effect_index, effect_count, material_index,
@@ -234,13 +240,19 @@ test "material effect requests material resolution and query" {
     assert material_effect_resolve_material_type(5, 2, true) == 28
     let from_point = material_effect_new_from_point_request(0, 1, 6,
         material, cam_point3(1.0, 2.0, 3.0), 1.0,
-        cam_vector3(0.0, 0.0, -1.0), true, cam_point3(1.0, 2.0, 2.85),
-        cam_vector3(0.0, 0.0, 1.0), location, 5, 2, false)
+        cam_vector3(0.0, 0.0, -1.0), MaterialEffectNewFromPointRequestFlags {
+        collision_hit: true,
+        underwater: false,
+    }, cam_point3(1.0, 2.0, 2.85),
+        cam_vector3(0.0, 0.0, 1.0), location, 5, 2)
     assert from_point.valid && from_point.has_effect
     assert material_effect_new_from_point_request(0, 1, 5, material,
-        cam_zero_point(), 1.0, cam_vector3(0.0, 0.0, -1.0), false,
+        cam_zero_point(), 1.0, cam_vector3(0.0, 0.0, -1.0), MaterialEffectNewFromPointRequestFlags {
+        collision_hit: false,
+        underwater: false,
+    },
         cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0), location,
-        0, 0, false).valid == false
+        0, 0).valid == false
 }
 
 // ---------------------------------------------------------------------------

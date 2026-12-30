@@ -67,10 +67,16 @@ pub fn mcc_map_order(left: MccMap, right: MccMap,
     mcc_maps_compare_ignore_case(left.file_name, right.file_name)
 }
 
-pub fn mcc_maps_campaign_order(config_enabled: bool,
-                               always: bool, package_is_item: bool)
+@derive(Copy)
+pub struct MccMapsCampaignOrderFlags {
+    config_enabled: bool,
+    always: bool,
+    package_is_item: bool,
+}
+
+pub fn mcc_maps_campaign_order(flags: MccMapsCampaignOrderFlags)
     -> bool {
-    config_enabled || (always && package_is_item)
+    flags.config_enabled || (flags.always && flags.package_is_item)
 }
 
 // mcc_map_description_read: CRLF lines, tabs as spaces, printable ASCII
@@ -178,15 +184,20 @@ pub fn mcc_maps_level_first(prefix: str, level_name: str) -> bool {
             level_name[0..prefix.len()].clone(), prefix) == 0
 }
 
+@derive(Copy)
+pub struct MccMapsNextMissionStateFlags {
+    campaign_order: bool,
+    next_exists_campaign: bool,
+}
+
 // The next_mission result: campaign_order false or no map -> 0.
 pub fn mcc_maps_next_mission_state(map: MccMap,
-                                    campaign_order: bool,
-                                    next_exists_campaign: bool) -> i32 {
-    if !campaign_order || !map.campaign || map.mission_order == 0 {
+                                    flags: MccMapsNextMissionStateFlags) -> i32 {
+    if !flags.campaign_order || !map.campaign || map.mission_order == 0 {
         return 0
     }
     if map.next_state != 1 { return map.next_state }
-    if next_exists_campaign { 1 } else { -1 }
+    if flags.next_exists_campaign { 1 } else { -1 }
 }
 
 test "mcc maps order and workshop packages" {
@@ -204,8 +215,16 @@ test "mcc maps order and workshop packages" {
     assert mcc_map_package_is_item("12345")
     assert !mcc_map_package_is_item("12a")
     assert !mcc_map_package_is_item("")
-    assert mcc_maps_campaign_order(true, false, false)
-    assert mcc_maps_campaign_order(false, true, true)
+    assert mcc_maps_campaign_order(MccMapsCampaignOrderFlags {
+        config_enabled: true,
+        always: false,
+        package_is_item: false,
+    })
+    assert mcc_maps_campaign_order(MccMapsCampaignOrderFlags {
+        config_enabled: false,
+        always: true,
+        package_is_item: true,
+    })
     assert mcc_maps_level_first("mcc_maps\\123\\", "MCC_MAPS\\123\\a")
 }
 
@@ -223,6 +242,12 @@ test "mcc maps description and card wrapping" {
     let next = MccMap { file_name: "", level_name: "", item_id: "",
         name: "", description: "", package_title: "", campaign: true,
         titled: false, mission_order: 1, next_state: 1, next_mission: "x" }
-    assert mcc_maps_next_mission_state(next, true, true) == 1
-    assert mcc_maps_next_mission_state(next, true, false) == -1
+    assert mcc_maps_next_mission_state(next, MccMapsNextMissionStateFlags {
+        campaign_order: true,
+        next_exists_campaign: true,
+    }) == 1
+    assert mcc_maps_next_mission_state(next, MccMapsNextMissionStateFlags {
+        campaign_order: true,
+        next_exists_campaign: false,
+    }) == -1
 }

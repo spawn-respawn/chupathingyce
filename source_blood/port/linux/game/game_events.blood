@@ -189,19 +189,24 @@ fn game_events_bytes_equal(a: [u8], b: [u8]) -> bool {
     true
 }
 
+@derive(Copy)
+pub struct GameEventsKillBitsFlags {
+    friendly_fire: bool,
+    headshot: bool,
+    area_of_effect: bool,
+}
+
 pub fn game_events_kill_bits(killing_player_index: i32,
                              dead_player_index: i32,
-                             friendly_fire: bool,
-                             headshot: bool,
+                             flags: GameEventsKillBitsFlags,
                              weapon_name: [u8],
-                             area_of_effect: bool,
                              category: i32) -> (i32, u32) {
     let mut_kind = game_events_damage_kind(category)
-    if mut_kind == EVENT_LOG_DAMAGE_BULLET && area_of_effect {
+    if mut_kind == EVENT_LOG_DAMAGE_BULLET && flags.area_of_effect {
         mut_kind = EVENT_LOG_DAMAGE_EXPLOSION
     }
     let mut_bits: u32 = 0
-    if headshot { mut_bits |= EVENT_LOG_KILL_HEADSHOT }
+    if flags.headshot { mut_bits |= EVENT_LOG_KILL_HEADSHOT }
     if stats_weapon_has(weapon_name, b"plasma grenade\\attached") {
         mut_bits |= EVENT_LOG_KILL_STICK
     }
@@ -210,7 +215,7 @@ pub fn game_events_kill_bits(killing_player_index: i32,
     }
     if killing_player_index == dead_player_index {
         mut_bits |= EVENT_LOG_KILL_SUICIDE
-    } else if friendly_fire {
+    } else if flags.friendly_fire {
         mut_bits |= EVENT_LOG_KILL_BETRAYAL
     }
     (mut_kind, mut_bits)
@@ -270,12 +275,20 @@ test "game events player resolution checks and windows" {
     assert game_stats_platform_key(1, b"other") == "other"
     assert game_stats_platform_key(0, b"pc")
         == ""
-    let (kind, bits) = game_events_kill_bits(1, 2, true, true,
-        b"weapons\\melee\\melee", false, 2)
+    let (kind, bits) = game_events_kill_bits(1, 2, GameEventsKillBitsFlags {
+        friendly_fire: true,
+        headshot: true,
+        area_of_effect: false,
+    },
+        b"weapons\\melee\\melee", 2)
     assert kind == EVENT_LOG_DAMAGE_MELEE
     assert (bits & EVENT_LOG_KILL_BETRAYAL) != 0
     assert (bits & EVENT_LOG_KILL_HEADSHOT) != 0
-    let (kind2, bits2) = game_events_kill_bits(2, 2, false, false, b"", true,
+    let (kind2, bits2) = game_events_kill_bits(2, 2, GameEventsKillBitsFlags {
+        friendly_fire: false,
+        headshot: false,
+        area_of_effect: true,
+    }, b"",
         2)
     assert kind2 == EVENT_LOG_DAMAGE_EXPLOSION
     assert (bits2 & EVENT_LOG_KILL_SUICIDE) != 0

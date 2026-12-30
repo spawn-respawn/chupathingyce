@@ -579,8 +579,12 @@ pub fn object_type_synchronize(input: ObjectTypeSynchronizeInput)
     let definition_index = if palette_valid {
         input.palette[input.scenario_object.palette_entry_index.to_u64()].reference_index
     } else { -1 }
-    let action = object_type_synchronize_action(input.existing_object,
-        input.existing_definition_matches, palette_valid, definition_index != -1)
+    let action = object_type_synchronize_action(ObjectTypeSynchronizeActionFlags {
+        existing_object: input.existing_object,
+        existing_definition_matches: input.existing_definition_matches,
+        palette_entry_valid: palette_valid,
+        definition_index_present: definition_index != -1,
+    })
     ObjectTypeSynchronizeEffect { action: action,
         object_index: input.object_index, object_type: input.object_type,
         scenario_datum_index: input.scenario_datum_index,
@@ -594,11 +598,20 @@ pub fn object_type_name_binding_valid(name_index: i16, name_count: i32) -> bool 
     object_type_name_index_valid(name_index, name_count)
 }
 
-pub fn object_type_placement_allowed(is_vehicle: bool, mcc_allowed: bool,
-    ce_allowed: bool, game_engine_allowed: bool, is_bomb_weapon: bool,
-    bomb_allowed: bool, has_required_bsp: bool) -> bool {
-    (!is_vehicle || (mcc_allowed && ce_allowed && game_engine_allowed)) &&
-        (!is_bomb_weapon || bomb_allowed) && has_required_bsp
+@derive(Copy)
+pub struct ObjectTypePlacementAllowedFlags {
+    is_vehicle: bool,
+    mcc_allowed: bool,
+    ce_allowed: bool,
+    game_engine_allowed: bool,
+    is_bomb_weapon: bool,
+    bomb_allowed: bool,
+    has_required_bsp: bool,
+}
+
+pub fn object_type_placement_allowed(flags: ObjectTypePlacementAllowedFlags) -> bool {
+    (!flags.is_vehicle || (flags.mcc_allowed && flags.ce_allowed && flags.game_engine_allowed)) &&
+        (!flags.is_bomb_weapon || flags.bomb_allowed) && flags.has_required_bsp
 }
 
 pub fn object_types_lifecycle_plan(callback: i16) -> ObjectTypeLifecyclePlan {

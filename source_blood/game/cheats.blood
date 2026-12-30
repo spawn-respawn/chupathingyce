@@ -49,21 +49,26 @@ pub fn cheats_reset_for_new_map(mut console: CheatsConsoleState,
     rules.player_magnetism = true
 }
 
+@derive(Copy)
+pub struct CheatsConsoleObjectAllowedFlags {
+    counted: bool,
+    xbox_host: bool,
+}
+
 // cheats_console_object_allowed: host console objects count only for a host
 // server terminal command (not a distributed client). Limit <= 0 is
 // unlimited; an original Xbox host caps at 8.
 pub fn cheats_console_object_allowed(console: CheatsConsoleState,
-                                     counted: bool,
-                                     configured_limit: i32,
-                                     xbox_host: bool)
+                                     flags: CheatsConsoleObjectAllowedFlags,
+                                     configured_limit: i32)
     -> CheatsConsoleAllowedResult {
     let result = CheatsConsoleAllowedResult {
         allowed: true, refused_by_quota: false,
     }
-    if !counted { return result }
+    if !flags.counted { return result }
     let mut_limit = configured_limit
     if mut_limit < 0 { mut_limit = CHEATS_CONSOLE_OBJECTS_DEFAULT }
-    if mut_limit > 0 && xbox_host &&
+    if mut_limit > 0 && flags.xbox_host &&
         mut_limit > CHEATS_CONSOLE_OBJECTS_WITH_XBOX {
         mut_limit = CHEATS_CONSOLE_OBJECTS_WITH_XBOX
     }
@@ -74,14 +79,20 @@ pub fn cheats_console_object_allowed(console: CheatsConsoleState,
     result
 }
 
+@derive(Copy)
+pub struct CheatsConsoleObjectMadeFlags {
+    object_present: bool,
+    counted: bool,
+    xbox_host: bool,
+}
+
 // cheats_console_object_made: returns false when the object was refused
 // (an Xbox host's index limit past 1024); otherwise increments the count.
 pub fn cheats_console_object_made(mut console: CheatsConsoleState,
-                                  object_present: bool, counted: bool,
-                                  xbox_host: bool,
+                                  flags: CheatsConsoleObjectMadeFlags,
                                   absolute_index: i32) -> bool {
-    if !object_present || !counted { return true }
-    if xbox_host &&
+    if !flags.object_present || !flags.counted { return true }
+    if flags.xbox_host &&
         absolute_index >= CHEATS_CONSOLE_OBJECTS_XBOX_INDEX_LIMIT {
         return false
     }
@@ -89,20 +100,31 @@ pub fn cheats_console_object_made(mut console: CheatsConsoleState,
     true
 }
 
-pub fn cheats_refused_on_map(spv3_mode: bool, map_kind_spv3: bool,
-                             map_kind_opensauce: bool,
-                             scenario_solo: bool) -> bool {
-    if spv3_mode || map_kind_spv3 { return true }
-    if !map_kind_opensauce { return false }
-    scenario_solo
+@derive(Copy)
+pub struct CheatsRefusedOnMapFlags {
+    spv3_mode: bool,
+    map_kind_spv3: bool,
+    map_kind_opensauce: bool,
+    scenario_solo: bool,
+}
+
+pub fn cheats_refused_on_map(flags: CheatsRefusedOnMapFlags) -> bool {
+    if flags.spv3_mode || flags.map_kind_spv3 { return true }
+    if !flags.map_kind_opensauce { return false }
+    flags.scenario_solo
+}
+
+@derive(Copy)
+pub struct CheatsNetworkClientMustEnforceFlags {
+    distributed_client: bool,
+    host_cheats_refused: bool,
 }
 
 // cheats_network_client_enforce gate: enforced for a distributed client, or
 // for a host whose public game refuses host cheats.
-pub fn cheats_network_client_must_enforce(distributed_client: bool,
-                                          host_cheats_refused: bool)
+pub fn cheats_network_client_must_enforce(flags: CheatsNetworkClientMustEnforceFlags)
     -> bool {
-    distributed_client || host_cheats_refused
+    flags.distributed_client || flags.host_cheats_refused
 }
 
 pub fn cheats_map_set_rider_ejection(mut rules: CheatsMapRules,
@@ -131,13 +153,20 @@ pub fn cheats_enforce_host_rules(mut rules: CheatsMapRules,
     changed
 }
 
+@derive(Copy)
+pub struct CheatsSpawnReferenceAllowedFlags {
+    counted: bool,
+    xbox_host: bool,
+}
+
 // cheat_objects places up to reference_count entries around the player;
 // the host refusal applies only when a reference is present.
 pub fn cheats_spawn_reference_allowed(console: CheatsConsoleState,
-                                      counted: bool, configured_limit: i32,
-                                      xbox_host: bool) -> bool {
-    cheats_console_object_allowed(console, counted, configured_limit,
-        xbox_host).allowed
+                                      flags: CheatsSpawnReferenceAllowedFlags, configured_limit: i32) -> bool {
+    cheats_console_object_allowed(console, CheatsConsoleObjectAllowedFlags {
+        counted: flags.counted,
+        xbox_host: flags.xbox_host,
+    }, configured_limit).allowed
 }
 
 pub const CHEATS_GAMEPAD_BUTTON_BACK: i32 = 13
@@ -191,16 +220,21 @@ pub fn cheats_load_line_valid(button_index: i32, has_text: bool) -> bool {
         button_index != CHEATS_GAMEPAD_BUTTON_START
 }
 
+@derive(Copy)
+pub struct CheatsUpdateSelectFlags {
+    controller_enabled: bool,
+    refused_on_map: bool,
+    back_held: bool,
+}
+
 // cheats_update: controller cheats require the controller enabled, not on a
 // refused map, back held, and the bound button pressed. Returns the cheat
 // string index eligible for execution (or -1). `pressed` is the per-button
 // press strength; only strength == 1 executes.
-pub fn cheats_update_select(controller_enabled: bool,
-                            refused_on_map: bool,
-                            back_held: bool,
+pub fn cheats_update_select(flags: CheatsUpdateSelectFlags,
                             pressed: [i16],
                             bound: [bool]) -> i32 {
-    if !controller_enabled || refused_on_map || !back_held { return -1 }
+    if !flags.controller_enabled || flags.refused_on_map || !flags.back_held { return -1 }
     let index: i32 = 0
     while index < CHEATS_GAMEPAD_BUTTONS &&
         index.to_u64() < pressed.len() && index.to_u64() < bound.len() {
@@ -212,37 +246,47 @@ pub fn cheats_update_select(controller_enabled: bool,
     -1
 }
 
+@derive(Copy)
+pub struct CheatsInitializeForNewMapPolicyFlags {
+    refused_on_map: bool,
+    cheats_active: bool,
+}
+
 // cheats_initialize_for_new_map: reset map-rule flags; cheats already set
 // on a refused map are turned off.
 pub fn cheats_initialize_for_new_map_policy(mut console: CheatsConsoleState,
                                             mut rules: CheatsMapRules,
-                                            refused_on_map: bool,
-                                            cheats_active: bool) -> bool {
+                                            flags: CheatsInitializeForNewMapPolicyFlags) -> bool {
     cheats_reset_for_new_map(mut console, mut rules)
-    let turned_off = refused_on_map && cheats_active
+    let turned_off = flags.refused_on_map && flags.cheats_active
     // The caller clears the runtime cheat globals when turned_off.
     console.objects_made = 0
     console.refusal_logged = false
     turned_off
 }
 
+@derive(Copy)
+pub struct CheatObjectSpawnFlags {
+    reference_present: bool,
+    network_server: bool,
+    weapon_must_be_readied: bool,
+}
+
 // cheat_objects placement: references distribute in a ring 1.5 units from
 // the player; angle separation is ceil(2*pi/count, pi/8). Network server
 // hosts skip weapons that must be readied.
-pub fn cheat_object_spawn(reference_present: bool,
+pub fn cheat_object_spawn(flags: CheatObjectSpawnFlags,
                           reference_index: i32,
                           forward: CameraVector3,
                           origin: CameraPoint3,
                           reference_index_in_list: i32,
-                          reference_count: i32,
-                          network_server: bool,
-                          weapon_must_be_readied: bool)
+                          reference_count: i32)
     -> CheatObjectSpawn {
     let result = CheatObjectSpawn {
         angle: 0.0, position: cam_zero_point(), valid: false,
     }
-    if !reference_present || reference_index == -1 { return result }
-    if network_server && weapon_must_be_readied { return result }
+    if !flags.reference_present || reference_index == -1 { return result }
+    if flags.network_server && flags.weapon_must_be_readied { return result }
     let separation = cheat_object_angle_separation(reference_count)
     let angle = cam_atan2(forward.i, forward.j) +
         (reference_index_in_list - reference_count / 2).to_f32() *
@@ -275,18 +319,29 @@ pub fn cheat_objects_from_block_count(block_count: i32,
     if block_count > 32767 { 32767 } else { block_count }
 }
 
+@derive(Copy)
+pub struct CheatWeaponIsSpv3TrapFlags {
+    spv3_mode: bool,
+    has_detonation_effect: bool,
+    effect_is_crash: bool,
+}
+
 // cheat_weapon_is_spv3_trap: SPV3 mode's trap detection.
-pub fn cheat_weapon_is_spv3_trap(spv3_mode: bool,
-                                 has_detonation_effect: bool,
-                                 effect_is_crash: bool) -> bool {
-    spv3_mode && has_detonation_effect && effect_is_crash
+pub fn cheat_weapon_is_spv3_trap(flags: CheatWeaponIsSpv3TrapFlags) -> bool {
+    flags.spv3_mode && flags.has_detonation_effect && flags.effect_is_crash
+}
+
+@derive(Copy)
+pub struct CheatTeleportPolicyFlags {
+    has_player: bool,
+    local_player_present: bool,
+    camera_cluster_present: bool,
 }
 
 // cheat_teleport_to_camera outcomes: 0 none, 1 teleported, 2 outside BSP.
-pub fn cheat_teleport_policy(has_player: bool, local_player_present: bool,
-                             camera_cluster_present: bool) -> i32 {
-    if !has_player || !local_player_present { return 0 }
-    if !camera_cluster_present { return 2 }
+pub fn cheat_teleport_policy(flags: CheatTeleportPolicyFlags) -> i32 {
+    if !flags.has_player || !flags.local_player_present { return 0 }
+    if !flags.camera_cluster_present { return 2 }
     1
 }
 
@@ -302,33 +357,74 @@ pub fn cheat_active_camouflage_flags(unit_flags: u32) -> u32 {
 
 test "cheat console object quota counts and caps Xbox hosts" {
     let console = cheats_console_state_new()
-    assert cheats_console_object_allowed(console, false, 32, false).allowed
-    assert cheats_console_object_allowed(console, true, 32, false).allowed
+    assert cheats_console_object_allowed(console, CheatsConsoleObjectAllowedFlags {
+        counted: false,
+        xbox_host: false,
+    }, 32).allowed
+    assert cheats_console_object_allowed(console, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, 32).allowed
     // Negative limit uses the default 32; zero is unlimited.
-    assert cheats_console_object_allowed(console, true, -1, false).allowed
+    assert cheats_console_object_allowed(console, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, -1).allowed
     let full = cheats_console_state_new()
     full.objects_made = 32
-    let refused = cheats_console_object_allowed(full, true, 32, false)
+    let refused = cheats_console_object_allowed(full, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, 32)
     assert !refused.allowed && refused.refused_by_quota
-    assert cheats_console_object_allowed(full, true, 0, false).allowed
+    assert cheats_console_object_allowed(full, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, 0).allowed
     // Xbox host caps a larger configured limit at 8.
     let xbox = cheats_console_state_new()
     xbox.objects_made = 8
-    assert !cheats_console_object_allowed(xbox, true, 64, true).allowed
-    assert cheats_console_object_allowed(xbox, true, 64, false).allowed
+    assert !cheats_console_object_allowed(xbox, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: true,
+    }, 64).allowed
+    assert cheats_console_object_allowed(xbox, CheatsConsoleObjectAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, 64).allowed
 }
 
 test "cheat console object made enforces Xbox index limit" {
     let console = cheats_console_state_new()
-    assert cheats_console_object_made(mut console, false, true, true, 2000)
+    assert cheats_console_object_made(mut console, CheatsConsoleObjectMadeFlags {
+        object_present: false,
+        counted: true,
+        xbox_host: true,
+    }, 2000)
     assert console.objects_made == 0
-    assert !cheats_console_object_made(mut console, true, true, true, 1024)
+    assert !cheats_console_object_made(mut console, CheatsConsoleObjectMadeFlags {
+        object_present: true,
+        counted: true,
+        xbox_host: true,
+    }, 1024)
     assert console.objects_made == 0
-    assert cheats_console_object_made(mut console, true, true, true, 1023)
+    assert cheats_console_object_made(mut console, CheatsConsoleObjectMadeFlags {
+        object_present: true,
+        counted: true,
+        xbox_host: true,
+    }, 1023)
     assert console.objects_made == 1
-    assert cheats_console_object_made(mut console, true, true, false, 5000)
+    assert cheats_console_object_made(mut console, CheatsConsoleObjectMadeFlags {
+        object_present: true,
+        counted: true,
+        xbox_host: false,
+    }, 5000)
     assert console.objects_made == 2
-    assert cheats_console_object_made(mut console, true, false, false, 5000)
+    assert cheats_console_object_made(mut console, CheatsConsoleObjectMadeFlags {
+        object_present: true,
+        counted: false,
+        xbox_host: false,
+    }, 5000)
     assert console.objects_made == 2
 }
 
@@ -336,14 +432,48 @@ test "cheat map rules, refusal and network enforcement" {
     let rules = cheats_map_rules_new()
     assert rules.rider_ejection && rules.player_autoaim &&
         rules.player_magnetism
-    assert cheats_refused_on_map(true, false, false, false)
-    assert cheats_refused_on_map(false, true, false, false)
-    assert cheats_refused_on_map(false, false, true, true)
-    assert !cheats_refused_on_map(false, false, true, false)
-    assert !cheats_refused_on_map(false, false, false, true)
-    assert cheats_network_client_must_enforce(true, false)
-    assert cheats_network_client_must_enforce(false, true)
-    assert !cheats_network_client_must_enforce(false, false)
+    assert cheats_refused_on_map(CheatsRefusedOnMapFlags {
+        spv3_mode: true,
+        map_kind_spv3: false,
+        map_kind_opensauce: false,
+        scenario_solo: false,
+    })
+    assert cheats_refused_on_map(CheatsRefusedOnMapFlags {
+        spv3_mode: false,
+        map_kind_spv3: true,
+        map_kind_opensauce: false,
+        scenario_solo: false,
+    })
+    assert cheats_refused_on_map(CheatsRefusedOnMapFlags {
+        spv3_mode: false,
+        map_kind_spv3: false,
+        map_kind_opensauce: true,
+        scenario_solo: true,
+    })
+    assert !cheats_refused_on_map(CheatsRefusedOnMapFlags {
+        spv3_mode: false,
+        map_kind_spv3: false,
+        map_kind_opensauce: true,
+        scenario_solo: false,
+    })
+    assert !cheats_refused_on_map(CheatsRefusedOnMapFlags {
+        spv3_mode: false,
+        map_kind_spv3: false,
+        map_kind_opensauce: false,
+        scenario_solo: true,
+    })
+    assert cheats_network_client_must_enforce(CheatsNetworkClientMustEnforceFlags {
+        distributed_client: true,
+        host_cheats_refused: false,
+    })
+    assert cheats_network_client_must_enforce(CheatsNetworkClientMustEnforceFlags {
+        distributed_client: false,
+        host_cheats_refused: true,
+    })
+    assert !cheats_network_client_must_enforce(CheatsNetworkClientMustEnforceFlags {
+        distributed_client: false,
+        host_cheats_refused: false,
+    })
     let custom = cheats_map_rules_new()
     cheats_map_set_rider_ejection(mut custom, false)
     cheats_map_set_player_autoaim(mut custom, false)
@@ -358,7 +488,10 @@ test "cheat map rules, refusal and network enforcement" {
     let console = cheats_console_state_new()
     cheats_reset_for_new_map(mut console, mut custom)
     assert console.objects_made == 0 && custom.rider_ejection
-    assert cheats_spawn_reference_allowed(console, true, 1, false)
+    assert cheats_spawn_reference_allowed(console, CheatsSpawnReferenceAllowedFlags {
+        counted: true,
+        xbox_host: false,
+    }, 1)
 }
 
 test "cheat globals, load lines and controller selection" {
@@ -378,14 +511,38 @@ test "cheat globals, load lines and controller selection" {
         false, false, false, false, false, false, false, false, false, false,
         false, false, false, false, true, false,
     ]
-    assert cheats_update_select(true, false, true, pressed, bound) == -1
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: true,
+        refused_on_map: false,
+        back_held: true,
+    }, pressed, bound) == -1
     pressed[14] = 1
-    assert cheats_update_select(true, false, true, pressed, bound) == 14
-    assert cheats_update_select(false, false, true, pressed, bound) == -1
-    assert cheats_update_select(true, true, true, pressed, bound) == -1
-    assert cheats_update_select(true, false, false, pressed, bound) == -1
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: true,
+        refused_on_map: false,
+        back_held: true,
+    }, pressed, bound) == 14
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: false,
+        refused_on_map: false,
+        back_held: true,
+    }, pressed, bound) == -1
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: true,
+        refused_on_map: true,
+        back_held: true,
+    }, pressed, bound) == -1
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: true,
+        refused_on_map: false,
+        back_held: false,
+    }, pressed, bound) == -1
     pressed[14] = 2
-    assert cheats_update_select(true, false, true, pressed, bound) == -1
+    assert cheats_update_select(CheatsUpdateSelectFlags {
+        controller_enabled: true,
+        refused_on_map: false,
+        back_held: true,
+    }, pressed, bound) == -1
 }
 
 test "cheat map init, spawn ring and object block caps" {
@@ -393,21 +550,39 @@ test "cheat map init, spawn ring and object block caps" {
     let rules = cheats_map_rules_new()
     cheats_map_set_rider_ejection(mut rules, false)
     assert cheats_initialize_for_new_map_policy(mut console, mut rules,
-        false, true) == false
+        CheatsInitializeForNewMapPolicyFlags {
+            refused_on_map: false,
+            cheats_active: true,
+        }) == false
     assert rules.rider_ejection && console.objects_made == 0
     assert cheats_initialize_for_new_map_policy(mut console, mut rules,
-        true, true) == true
-    let spawn = cheat_object_spawn(true, 5, cam_vector3(1.0, 0.0, 0.0),
-        cam_point3(10.0, 20.0, 30.0), 0, 4, false, false)
+        CheatsInitializeForNewMapPolicyFlags {
+            refused_on_map: true,
+            cheats_active: true,
+        }) == true
+    let spawn = cheat_object_spawn(CheatObjectSpawnFlags {
+        reference_present: true,
+        network_server: false,
+        weapon_must_be_readied: false,
+    }, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(10.0, 20.0, 30.0), 0, 4)
     assert spawn.valid
     assert std.f32.abs(spawn.position.x - 10.0) < 0.001
     assert std.f32.abs(spawn.position.y - 18.5) < 0.001
     assert spawn.position.z == 30.8
-    let hit = cheat_object_spawn(true, 5, cam_vector3(1.0, 0.0, 0.0),
-        cam_point3(0.0, 0.0, 0.0), 1, 4, true, true)
+    let hit = cheat_object_spawn(CheatObjectSpawnFlags {
+        reference_present: true,
+        network_server: true,
+        weapon_must_be_readied: true,
+    }, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 0.0, 0.0), 1, 4)
     assert !hit.valid
-    assert !cheat_object_spawn(false, 5, cam_vector3(1.0, 0.0, 0.0),
-        cam_point3(0.0, 0.0, 0.0), 0, 4, false, false).valid
+    assert !cheat_object_spawn(CheatObjectSpawnFlags {
+        reference_present: false,
+        network_server: false,
+        weapon_must_be_readied: false,
+    }, 5, cam_vector3(1.0, 0.0, 0.0),
+        cam_point3(0.0, 0.0, 0.0), 0, 4).valid
     assert std.f32.abs(cheat_object_angle_separation(1) -
         6.2831853) < 0.001
     assert std.f32.abs(cheat_object_angle_separation(16) -
@@ -417,13 +592,41 @@ test "cheat map init, spawn ring and object block caps" {
     assert cheat_objects_from_block_count(40000, true) == 32767
     assert cheat_objects_from_block_count(10, false) == 0
     assert cheat_objects_from_block_count(0, true) == 0
-    assert cheat_weapon_is_spv3_trap(true, true, true)
-    assert !cheat_weapon_is_spv3_trap(false, true, true)
-    assert !cheat_weapon_is_spv3_trap(true, false, true)
-    assert cheat_teleport_policy(true, true, true) == 1
-    assert cheat_teleport_policy(true, true, false) == 2
-    assert cheat_teleport_policy(false, true, true) == 0
-    assert cheat_teleport_policy(true, false, true) == 0
+    assert cheat_weapon_is_spv3_trap(CheatWeaponIsSpv3TrapFlags {
+        spv3_mode: true,
+        has_detonation_effect: true,
+        effect_is_crash: true,
+    })
+    assert !cheat_weapon_is_spv3_trap(CheatWeaponIsSpv3TrapFlags {
+        spv3_mode: false,
+        has_detonation_effect: true,
+        effect_is_crash: true,
+    })
+    assert !cheat_weapon_is_spv3_trap(CheatWeaponIsSpv3TrapFlags {
+        spv3_mode: true,
+        has_detonation_effect: false,
+        effect_is_crash: true,
+    })
+    assert cheat_teleport_policy(CheatTeleportPolicyFlags {
+        has_player: true,
+        local_player_present: true,
+        camera_cluster_present: true,
+    }) == 1
+    assert cheat_teleport_policy(CheatTeleportPolicyFlags {
+        has_player: true,
+        local_player_present: true,
+        camera_cluster_present: false,
+    }) == 2
+    assert cheat_teleport_policy(CheatTeleportPolicyFlags {
+        has_player: false,
+        local_player_present: true,
+        camera_cluster_present: true,
+    }) == 0
+    assert cheat_teleport_policy(CheatTeleportPolicyFlags {
+        has_player: true,
+        local_player_present: false,
+        camera_cluster_present: true,
+    }) == 0
     let flags = cheat_active_camouflage_flags(1u32 << 7)
     assert (flags & (1u32 << 7)) != 0 && (flags & (1u32 << 8)) != 0
     let first = cheat_active_camouflage_flags(0)

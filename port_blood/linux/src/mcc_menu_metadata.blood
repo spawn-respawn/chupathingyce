@@ -163,12 +163,17 @@ fn menu_map(name: str, title: str) -> MccMenuMapText {
     }
 }
 
-fn menu_candidate(name: str, title: str, read_ok: bool,
-                  kind_supported: bool) -> MccMenuMetadataCandidate {
+@derive(Copy)
+struct MenuCandidateFlags {
+    read_ok: bool,
+    kind_supported: bool,
+}
+
+fn menu_candidate(name: str, title: str, flags: MenuCandidateFlags) -> MccMenuMetadataCandidate {
     MccMenuMetadataCandidate {
-        read_ok: read_ok,
+        read_ok: flags.read_ok,
         map: menu_map(name, title),
-        kind_supported: kind_supported,
+        kind_supported: flags.kind_supported,
     }
 }
 
@@ -200,9 +205,9 @@ test "MCC menu metadata find is case-insensitive and rejects ambiguity" {
 
 test "MCC menu metadata load copies accepted multiplayer maps" {
     let candidates: [MccMenuMetadataCandidate; 3] = [
-        menu_candidate("One", "Map One", true, false),
-        menu_candidate("Bad", "Bad Map", false, true),
-        menu_candidate("Two", "Map Two", true, false),
+        menu_candidate("One", "Map One", MenuCandidateFlags { read_ok: true, kind_supported: false }),
+        menu_candidate("Bad", "Bad Map", MenuCandidateFlags { read_ok: false, kind_supported: true }),
+        menu_candidate("Two", "Map Two", MenuCandidateFlags { read_ok: true, kind_supported: false }),
     ]
     let result = mcc_menu_metadata_load(MccMenuMetadataLoadInput {
         memory_ok: true,
@@ -238,8 +243,11 @@ test "MCC menu metadata load copies accepted multiplayer maps" {
 
 test "MCC menu metadata load campaign gates and kind filtering" {
     let candidates: [MccMenuMetadataCandidate; 2] = [
-        menu_candidate("Unsupported", "Unsupported", true, false),
-        menu_candidate("Accepted", "Accepted", true, true),
+        menu_candidate("Unsupported", "Unsupported", MenuCandidateFlags {
+            read_ok: true,
+            kind_supported: false,
+        }),
+        menu_candidate("Accepted", "Accepted", MenuCandidateFlags { read_ok: true, kind_supported: true }),
     ]
     let campaign = mcc_menu_metadata_load(MccMenuMetadataLoadInput {
         memory_ok: true,

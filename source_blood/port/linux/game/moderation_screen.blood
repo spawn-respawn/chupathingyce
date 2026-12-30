@@ -113,25 +113,37 @@ pub fn moderation_role_name(role: i16) -> str {
     else { "no role" }
 }
 
-pub fn moderation_host_available(server_present: bool, game_running: bool)
+@derive(Copy)
+pub struct ModerationHostAvailableFlags {
+    server_present: bool,
+    game_running: bool,
+}
+
+pub fn moderation_host_available(flags: ModerationHostAvailableFlags)
     -> bool {
-    server_present && game_running
+    flags.server_present && flags.game_running
 }
 
 pub fn moderation_screen_open_ready(opened_time: u32, now_ms: u32) -> bool {
     now_ms.wrapping_sub(opened_time) >= MODERATION_OPEN_SETTLE
 }
 
+@derive(Copy)
+pub struct ModerationChoicesAllowedFlags {
+    host: bool,
+    server_takes_lock: bool,
+    wire_locked: bool,
+    host_joins_locked: bool,
+}
+
 // read_choices: the role's permissions allow warn/kick/ban/timed ban/map
 // actions; timed bans also need either a full ban or minutes within the
 // role's limit; the host allows only kick/ban/lock/unlock; locks need the
 // host's current join lock state and a server that takes them.
-pub fn moderation_choices_allowed(permissions: u32, host: bool,
+pub fn moderation_choices_allowed(permissions: u32, flags: ModerationChoicesAllowedFlags,
                                   ban_minutes: i32,
-                                  server_takes_lock: bool,
-                                  wire_locked: bool,
-                                  host_joins_locked: bool,
                                   mut allowed: [i16]) -> i32 {
+    let host = flags.host
     let mut_count: i32 = 0
     let mut_index: i32 = 0
     while mut_index < MODERATION_CHOICES.len().to_i32() {
@@ -152,8 +164,8 @@ pub fn moderation_choices_allowed(permissions: u32, host: bool,
         }
         if choice.action == MODERATION_ACTION_LOCK ||
             choice.action == MODERATION_ACTION_UNLOCK {
-            let locked = if host { host_joins_locked } else { wire_locked }
-            if (!host && !server_takes_lock) ||
+            let locked = if host { flags.host_joins_locked } else { flags.wire_locked }
+            if (!host && !flags.server_takes_lock) ||
                 locked != (choice.action == MODERATION_ACTION_UNLOCK) {
                 mut_ok = false
             }
@@ -206,13 +218,23 @@ test "moderation role permissions and choice filtering" {
     assert moderation_reason(0) == "" && moderation_reason(3) ==
         "Team killing"
     assert moderation_reason(99) == ""
-    assert moderation_host_available(true, true)
-    assert !moderation_host_available(false, true)
+    assert moderation_host_available(ModerationHostAvailableFlags {
+        server_present: true,
+        game_running: true,
+    })
+    assert !moderation_host_available(ModerationHostAvailableFlags {
+        server_present: false,
+        game_running: true,
+    })
     assert moderation_screen_open_ready(1000, 1400)
     assert !moderation_screen_open_ready(1000, 1399)
     // Host: only Kick, Bans, Lock/Unlock; no warn/map actions.
-    let host_count = moderation_choices_allowed(0, true, 0, true, false,
-        false, mut allowed)
+    let host_count = moderation_choices_allowed(0, ModerationChoicesAllowedFlags {
+        host: true,
+        server_takes_lock: true,
+        wire_locked: false,
+        host_joins_locked: false,
+    }, 0, mut allowed)
     assert host_count == 7
     let mut_index: i32 = 0
     let mut_has_lock = false
@@ -226,17 +248,32 @@ test "moderation role permissions and choice filtering" {
     assert mut_has_lock && mut_has_kick
     // Warn-only moderation allows warn/mute/unmute, not kick.
     let warn_count = moderation_choices_allowed(
-        MODERATION_PERMISSION_WARN, false, 0, false, false, false,
+        MODERATION_PERMISSION_WARN, ModerationChoicesAllowedFlags {
+        host: false,
+        server_takes_lock: false,
+        wire_locked: false,
+        host_joins_locked: false,
+    }, 0,
         mut allowed)
     assert warn_count == 4
     // Timed ban needs full ban or within the limit.
     let timed_count = moderation_choices_allowed(
-        MODERATION_PERMISSION_BAN_TIMED, false, 60, false, false, false,
+        MODERATION_PERMISSION_BAN_TIMED, ModerationChoicesAllowedFlags {
+        host: false,
+        server_takes_lock: false,
+        wire_locked: false,
+        host_joins_locked: false,
+    }, 60,
         mut allowed)
     assert timed_count == 1
     // Lock offered only when server takes it and unlock fits current state.
     let locked_off = moderation_choices_allowed(MODERATION_PERMISSION_KICK,
-        false, 0, true, true, false, mut allowed)
+        ModerationChoicesAllowedFlags {
+            host: false,
+            server_takes_lock: true,
+            wire_locked: true,
+            host_joins_locked: false,
+        }, 0, mut allowed)
     assert locked_off == 2 // kick + lock? locked=true => lock fits when locked? check
     assert moderation_notice_visible(1000, 2000, false)
     assert !moderation_notice_visible(1000, 7001, false)

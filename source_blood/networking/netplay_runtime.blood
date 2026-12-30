@@ -941,10 +941,10 @@ fn netplay_server_handle_join(mut server: NetServerRuntime,
     if server.state == SERVER_STATE_PREGAME {
         let remaining = countdown_timer_get_time_remaining(
             mut server.countdown, now_ms)
-        let payload = net_payload_i16((remaining / 1000).to_i16())
+        let countdown_payload = net_payload_i16((remaining / 1000).to_i16())
         let _ = netplay_server_send(mut server, client_index,
             NETWORK_MESSAGE_TYPE_SERVER_PREGAME_COUNTDOWN,
-            payload.view_of(), true, now_ms)
+            countdown_payload.view_of(), true, now_ms)
     } else if server.state == SERVER_STATE_INGAME {
         let begin_payload = net_payload_u32(server.game_time.to_u32())
         let _ = netplay_server_send(mut server, client_index,
@@ -964,9 +964,13 @@ fn netplay_server_handle_search(mut server: NetServerRuntime,
     advertise.port = server.socket.local.port
     advertise.version = NETPLAY_PROTOCOL_VERSION
     advertise.flags = network_game_server_advertisement_flags(
-        server.config.open, server.config.teams,
-        server.config.engine_type == GAME_ENGINE_ODDBALL,
-        false, false).to_u16()
+        NetworkGameServerAdvertisementFlagInputs {
+        open: server.config.open,
+        has_teams: server.config.teams,
+        oddball_variant: server.config.engine_type == GAME_ENGINE_ODDBALL,
+        shadowrun_assault: false,
+        shadowrun_reversed: false,
+    }).to_u16()
     advertise.engine_type = server.config.engine_type.to_i16()
     advertise.machine_count =
         (net_server_joined_client_count(server) + 1).to_i16()

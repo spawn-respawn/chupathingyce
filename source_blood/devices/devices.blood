@@ -129,12 +129,17 @@ pub fn device_port_set_state(power: f32, position: f32,
     result
 }
 
+@derive(Copy)
+pub struct DeviceFrontfacingFlags {
+    usable_from_both_sides: bool,
+    front_marker_found: bool,
+}
+
 // device_frontfacing: a control usable from both sides or without a front
 // marker allows any facing; otherwise it must face away from the viewer.
-pub fn device_frontfacing(usable_from_both_sides: bool,
-                          front_marker_found: bool,
+pub fn device_frontfacing(flags: DeviceFrontfacingFlags,
                           facing_dot_front: f32) -> bool {
-    if usable_from_both_sides || !front_marker_found { return true }
+    if flags.usable_from_both_sides || !flags.front_marker_found { return true }
     !(facing_dot_front > 0.0)
 }
 
@@ -225,17 +230,23 @@ pub fn device_function_value(mode: i16, power: f32, power_velocity: f32,
     } else { 0.0 }
 }
 
+@derive(Copy)
+pub struct DeviceLockedValueFlags {
+    does_not_operate_automatically: bool,
+    one_sided: bool,
+    never_appears_locked: bool,
+    can_change_only_once: bool,
+    changed_once: bool,
+}
+
 // device_export_function_values' locked mode (machines apply extra group
 // conditions in the adapter).
 pub fn device_locked_value(power: f32, position: f32,
-                           does_not_operate_automatically: bool,
-                           one_sided: bool, never_appears_locked: bool,
-                           can_change_only_once: bool,
-                           changed_once: bool) -> f32 {
+                           flags: DeviceLockedValueFlags) -> f32 {
     let mut_value = if power == 0.0 { 1.0 } else { 0.0 }
-    if does_not_operate_automatically || one_sided { mut_value = 1.0 }
-    if can_change_only_once && changed_once { mut_value = 1.0 }
-    if position == 1.0 || never_appears_locked { mut_value = 0.0 }
+    if flags.does_not_operate_automatically || flags.one_sided { mut_value = 1.0 }
+    if flags.can_change_only_once && flags.changed_once { mut_value = 1.0 }
+    if position == 1.0 || flags.never_appears_locked { mut_value = 0.0 }
     mut_value
 }
 
@@ -246,20 +257,26 @@ pub fn device_animation_fits(animation_node_count: i16,
     animation_node_count <= model_node_count
 }
 
+@derive(Copy)
+pub struct DeviceAnimationFrameFlags {
+    reversed: bool,
+    loops: bool,
+    interpolated: bool,
+}
+
 // device_preprocess_node_orientations frame index: reversed changes the
 // direction, looping multiplies by frame_count, non-looping by count-1, and
 // non-interpolated animations truncate to an integer frame.
-pub fn device_animation_frame(position: f32, reversed: bool, loops: bool,
-                              interpolated: bool, frame_count: i16)
+pub fn device_animation_frame(position: f32, flags: DeviceAnimationFrameFlags, frame_count: i16)
     -> DeviceAnimationFrame {
-    let effective = if reversed { 1.0 - position } else { position }
-    let scale = if loops { frame_count.to_f32() }
+    let effective = if flags.reversed { 1.0 - position } else { position }
+    let scale = if flags.loops { frame_count.to_f32() }
         else { (frame_count.to_i32() - 1).to_f32() }
     let frame = effective * scale
     DeviceAnimationFrame {
         frame_index: frame,
         frame_floor: if frame < 0.0 { 0 } else { frame.to_i16() },
-        interpolated: interpolated,
+        interpolated: flags.interpolated,
     }
 }
 
@@ -346,17 +363,23 @@ pub fn device_power_step(power: f32, power_velocity: f32,
         result.position != power)
 }
 
+@derive(Copy)
+pub struct DevicePositionStepFlags {
+    has_position_group: bool,
+    loops: bool,
+}
+
 // device_update's position branch including delay tick, speed clamp and
 // start/stop/delay effect decisions. `moving_forward` is velocity > 0 before
 // the update. Effects are requests for the adapter.
 pub fn device_position_step(position: f32, position_velocity: f32,
                             delay_ticks: i16, power: f32,
-                            group_actual: f32, has_position_group: bool,
+                            group_actual: f32, flags: DevicePositionStepFlags,
                             depowered_acceleration: f32,
                             powered_acceleration: f32,
                             depowered_velocity: f32,
                             powered_velocity: f32,
-                            runtime_delay_ticks: f32, loops: bool)
+                            runtime_delay_ticks: f32)
     -> DevicePositionStep {
     let result = DevicePositionStep {
         position: position, position_velocity: position_velocity,
@@ -364,7 +387,7 @@ pub fn device_position_step(position: f32, position_velocity: f32,
         arrived: false, delay_effect: false, stop_effect: false,
         start_effect: false, effect_positive: false, effect_negative: false,
     }
-    if !has_position_group { return result }
+    if !flags.has_position_group { return result }
     if group_actual == position && position_velocity == 0.0 {
         result.delay_ticks = 0
         return result
@@ -390,7 +413,7 @@ pub fn device_position_step(position: f32, position_velocity: f32,
     }
     let accel = device_accelerate_to_position(position, mut_velocity,
         group_actual, maximum_velocity, maximum_acceleration, 0.0, 1.0,
-        loops)
+        flags.loops)
     result.position = accel.position
     result.position_velocity = accel.velocity
     result.arrived = accel.arrived
@@ -411,38 +434,51 @@ pub fn device_position_step(position: f32, position_velocity: f32,
     result
 }
 
+@derive(Copy)
+pub struct DeviceAddScenarioInformationFlags {
+    power_group_exists: bool,
+    position_group_exists: bool,
+    initially_off: bool,
+    initially_open: bool,
+    changes_only_once: bool,
+    position_reversed: bool,
+    not_usable: bool,
+}
+
 // device_add_scenario_information: resolve the scenario's group indices; a
 // missing group creates a runtime group with scenario-derived defaults.
 pub fn device_add_scenario_information(
     power_group_index: i16, position_group_index: i16,
-    power_group_exists: bool, position_group_exists: bool,
-    initially_off: bool, initially_open: bool,
-    changes_only_once: bool, position_reversed: bool,
-    not_usable: bool) -> DeviceScenarioAssignment {
-    let create_power = power_group_index == -1 || !power_group_exists
-    let create_position = position_group_index == -1 || !position_group_exists
+    flags: DeviceAddScenarioInformationFlags) -> DeviceScenarioAssignment {
+    let create_power = power_group_index == -1 || !flags.power_group_exists
+    let create_position = position_group_index == -1 || !flags.position_group_exists
     let result = DeviceScenarioAssignment {
         power_group_index: if create_power { -1 } else { power_group_index },
         position_group_index: if create_position { -1 } else { position_group_index },
         create_power_group: create_power,
         create_position_group: create_position,
-        power_initial_value: if initially_off { 0.0 } else { 1.0 },
-        position_initial_value: if initially_open { 1.0 } else { 0.0 },
+        power_initial_value: if flags.initially_off { 0.0 } else { 1.0 },
+        position_initial_value: if flags.initially_open { 1.0 } else { 0.0 },
         power_group_flags: DEVICE_GROUP_RUNTIME,
         position_group_flags: DEVICE_GROUP_RUNTIME |
-            (if changes_only_once { DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE }
+            (if flags.changes_only_once { DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE }
              else { 0 }),
-        device_flags: (if position_reversed { DEVICES_POSITION_REVERSED }
-            else { 0 }) | (if not_usable { DEVICES_NOT_USABLE } else { 0 }),
+        device_flags: (if flags.position_reversed { DEVICES_POSITION_REVERSED }
+            else { 0 }) | (if flags.not_usable { DEVICES_NOT_USABLE } else { 0 }),
     }
     result
 }
 
+@derive(Copy)
+pub struct DeviceTouchedTargetTypeFlags {
+    object_type_is_machine: bool,
+    object_type_is_control: bool,
+}
+
 // device_touched dispatch type: 0 none, 1 machine, 2 control.
-pub fn device_touched_target_type(object_type_is_machine: bool,
-                                  object_type_is_control: bool) -> i32 {
-    if object_type_is_machine { 1 }
-    else if object_type_is_control { 2 }
+pub fn device_touched_target_type(flags: DeviceTouchedTargetTypeFlags) -> i32 {
+    if flags.object_type_is_machine { 1 }
+    else if flags.object_type_is_control { 2 }
     else { 0 }
 }
 
@@ -499,11 +535,26 @@ test "device position gate, port clamping and frontfacing" {
     assert (port.flags & DEVICES_POSITION_CHANGED) != 0
     let still = device_port_set_state(0.5, 0.5, false)
     assert still.power == 0.5 && still.position == 0.5 && still.flags == 0
-    assert device_frontfacing(true, true, 1.0)
-    assert device_frontfacing(false, false, 1.0)
-    assert !device_frontfacing(false, true, 1.0)
-    assert device_frontfacing(false, true, 0.0)
-    assert device_frontfacing(false, true, -1.0)
+    assert device_frontfacing(DeviceFrontfacingFlags {
+        usable_from_both_sides: true,
+        front_marker_found: true,
+    }, 1.0)
+    assert device_frontfacing(DeviceFrontfacingFlags {
+        usable_from_both_sides: false,
+        front_marker_found: false,
+    }, 1.0)
+    assert !device_frontfacing(DeviceFrontfacingFlags {
+        usable_from_both_sides: false,
+        front_marker_found: true,
+    }, 1.0)
+    assert device_frontfacing(DeviceFrontfacingFlags {
+        usable_from_both_sides: false,
+        front_marker_found: true,
+    }, 0.0)
+    assert device_frontfacing(DeviceFrontfacingFlags {
+        usable_from_both_sides: false,
+        front_marker_found: true,
+    }, -1.0)
 }
 
 test "device lifecycle, exported functions and library motion" {
@@ -522,21 +573,59 @@ test "device lifecycle, exported functions and library motion" {
         0.0, 1.0, 5, 10.0) == 0.5
     assert device_function_value(DEVICE_FUNCTION_DELAY, 0.0, 0.0, 1.0, 0.0,
         0.0, 1.0, 10, 10.0) == 0.0
-    assert device_locked_value(0.0, 0.0, false, false, false, false, false) ==
+    assert device_locked_value(0.0, 0.0, DeviceLockedValueFlags {
+        does_not_operate_automatically: false,
+        one_sided: false,
+        never_appears_locked: false,
+        can_change_only_once: false,
+        changed_once: false,
+    }) ==
         1.0
-    assert device_locked_value(1.0, 1.0, false, false, false, false, false) ==
+    assert device_locked_value(1.0, 1.0, DeviceLockedValueFlags {
+        does_not_operate_automatically: false,
+        one_sided: false,
+        never_appears_locked: false,
+        can_change_only_once: false,
+        changed_once: false,
+    }) ==
         0.0
-    assert device_locked_value(1.0, 0.0, false, false, true, false, false) ==
+    assert device_locked_value(1.0, 0.0, DeviceLockedValueFlags {
+        does_not_operate_automatically: false,
+        one_sided: false,
+        never_appears_locked: true,
+        can_change_only_once: false,
+        changed_once: false,
+    }) ==
         0.0
-    assert device_locked_value(1.0, 0.0, false, true, false, false, false) ==
+    assert device_locked_value(1.0, 0.0, DeviceLockedValueFlags {
+        does_not_operate_automatically: false,
+        one_sided: true,
+        never_appears_locked: false,
+        can_change_only_once: false,
+        changed_once: false,
+    }) ==
         1.0
-    assert device_locked_value(1.0, 0.0, false, false, false, true, true) ==
+    assert device_locked_value(1.0, 0.0, DeviceLockedValueFlags {
+        does_not_operate_automatically: false,
+        one_sided: false,
+        never_appears_locked: false,
+        can_change_only_once: true,
+        changed_once: true,
+    }) ==
         1.0
     assert device_animation_fits(4, 4)
     assert !device_animation_fits(5, 4)
-    let frame = device_animation_frame(0.5, false, false, true, 10)
+    let frame = device_animation_frame(0.5, DeviceAnimationFrameFlags {
+        reversed: false,
+        loops: false,
+        interpolated: true,
+    }, 10)
     assert frame.frame_index == 4.5 && frame.interpolated
-    let reversed = device_animation_frame(0.25, true, true, false, 8)
+    let reversed = device_animation_frame(0.25, DeviceAnimationFrameFlags {
+        reversed: true,
+        loops: true,
+        interpolated: false,
+    }, 8)
     assert reversed.frame_index == 6.0 && !reversed.interpolated
     let accel = device_accelerate_to_position(0.0, 0.0, 1.0, 0.1, 1.0, 0.0,
         1.0, false)
@@ -552,36 +641,68 @@ test "device lifecycle, exported functions and library motion" {
     assert slow_power.0 > 0.0 && slow_power.0 < 1.0 && slow_power.2
     let held = device_power_step(0.5, 0.0, 0.5, true, 1.0, 1.0)
     assert !held.2 && !held.3
-    let delay = device_position_step(0.0, 0.0, 0, 1.0, 1.0, true, 1.0, 1.0,
-        1.0, 1.0, 5.0, false)
+    let delay = device_position_step(0.0, 0.0, 0, 1.0, 1.0, DevicePositionStepFlags {
+        has_position_group: true,
+        loops: false,
+    }, 1.0, 1.0,
+        1.0, 1.0, 5.0)
     assert delay.delay_effect && delay.delay_ticks == 1
-    let moving = device_position_step(0.0, 0.0, 5, 1.0, 1.0, true, 0.1, 0.1,
-        0.1, 0.1, 5.0, false)
+    let moving = device_position_step(0.0, 0.0, 5, 1.0, 1.0, DevicePositionStepFlags {
+        has_position_group: true,
+        loops: false,
+    }, 0.1, 0.1,
+        0.1, 0.1, 5.0)
     assert moving.position > 0.0 && moving.changed && moving.position_changed
-    let arrived = device_position_step(0.95, 0.1, 5, 1.0, 1.0, true, 1.0, 1.0,
-        1.0, 1.0, 5.0, false)
+    let arrived = device_position_step(0.95, 0.1, 5, 1.0, 1.0, DevicePositionStepFlags {
+        has_position_group: true,
+        loops: false,
+    }, 1.0, 1.0,
+        1.0, 1.0, 5.0)
     assert arrived.arrived && arrived.stop_effect && arrived.effect_positive
 }
 
 test "device scenario groups, touch dispatch and Halo 2 scale" {
-    let assigned = device_add_scenario_information(-1, -1, false, false,
-        true, false, true, true, false)
+    let assigned = device_add_scenario_information(-1, -1, DeviceAddScenarioInformationFlags {
+        power_group_exists: false,
+        position_group_exists: false,
+        initially_off: true,
+        initially_open: false,
+        changes_only_once: true,
+        position_reversed: true,
+        not_usable: false,
+    })
     assert assigned.create_power_group && assigned.create_position_group
     assert assigned.power_initial_value == 0.0 &&
         assigned.position_initial_value == 0.0
     assert assigned.position_group_flags ==
         (DEVICE_GROUP_RUNTIME | DEVICE_GROUP_CAN_CHANGE_ONLY_ONCE)
     assert assigned.device_flags == DEVICES_POSITION_REVERSED
-    let existing = device_add_scenario_information(3, 4, true, true, false,
-        true, false, false, true)
+    let existing = device_add_scenario_information(3, 4, DeviceAddScenarioInformationFlags {
+        power_group_exists: true,
+        position_group_exists: true,
+        initially_off: false,
+        initially_open: true,
+        changes_only_once: false,
+        position_reversed: false,
+        not_usable: true,
+    })
     assert !existing.create_power_group && !existing.create_position_group
     assert existing.power_group_index == 3 && existing.position_group_index == 4
     assert existing.power_initial_value == 1.0 &&
         existing.position_initial_value == 1.0
     assert existing.device_flags == DEVICES_NOT_USABLE
-    assert device_touched_target_type(true, false) == 1
-    assert device_touched_target_type(false, true) == 2
-    assert device_touched_target_type(false, false) == 0
+    assert device_touched_target_type(DeviceTouchedTargetTypeFlags {
+        object_type_is_machine: true,
+        object_type_is_control: false,
+    }) == 1
+    assert device_touched_target_type(DeviceTouchedTargetTypeFlags {
+        object_type_is_machine: false,
+        object_type_is_control: true,
+    }) == 2
+    assert device_touched_target_type(DeviceTouchedTargetTypeFlags {
+        object_type_is_machine: false,
+        object_type_is_control: false,
+    }) == 0
     assert device_effect_kind(0x65666665) == 2
     assert device_effect_kind(0x736e6421) == 1
     assert device_effect_kind(0) == 0

@@ -3,18 +3,29 @@ namespace chupa.port.linux_src_posix_steam_bridge
 // Port of port/linux/src/posix_steam_bridge.c: SteamCMD process lines,
 // folder discovery/merge policy and quoting. Filesystem outcomes explicit.
 
-pub fn steam_bridge_platform_client_blocked(steam_running: bool,
-                                             user_blocked: bool) -> bool {
-    steam_running && user_blocked
+@derive(Copy)
+pub struct SteamBridgePlatformClientBlockedFlags {
+    steam_running: bool,
+    user_blocked: bool,
+}
+
+pub fn steam_bridge_platform_client_blocked(flags: SteamBridgePlatformClientBlockedFlags) -> bool {
+    flags.steam_running && flags.user_blocked
 }
 
 pub fn steam_bridge_platform_library_open(path: str, opened: bool) -> bool {
     path != "" && opened
 }
 
-pub fn steam_bridge_platform_library_symbol(library_ok: bool, found: bool)
+@derive(Copy)
+pub struct SteamBridgePlatformLibrarySymbolFlags {
+    library_ok: bool,
+    found: bool,
+}
+
+pub fn steam_bridge_platform_library_symbol(flags: SteamBridgePlatformLibrarySymbolFlags)
     -> bool {
-    library_ok && found
+    flags.library_ok && flags.found
 }
 
 pub fn app_id_keep(value: str) -> str {
@@ -99,8 +110,14 @@ pub fn steam_bridge_platform_merge_folder(from: str, to: str, ok: bool)
 }
 
 test "steam bridge paths quoting and folders" {
-    assert steam_bridge_platform_client_blocked(true, true)
-    assert !steam_bridge_platform_client_blocked(true, false)
+    assert steam_bridge_platform_client_blocked(SteamBridgePlatformClientBlockedFlags {
+        steam_running: true,
+        user_blocked: true,
+    })
+    assert !steam_bridge_platform_client_blocked(SteamBridgePlatformClientBlockedFlags {
+        steam_running: true,
+        user_blocked: false,
+    })
     assert app_id_keep("app 12345x") == "12345"
     assert steam_bridge_platform_sleep(-5) == 0
     assert steam_bridge_platform_find_steamcmd(["", "steamcmd"]) is .Some("steamcmd")

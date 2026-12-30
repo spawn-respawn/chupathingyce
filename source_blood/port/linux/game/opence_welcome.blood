@@ -35,15 +35,21 @@ pub fn opence_welcome_reset(mut welcome: OpenceWelcome) {
     welcome.spawned_at = [0; 128]
 }
 
+@derive(Copy)
+pub struct OpenceWelcomeDueFlags {
+    present: bool,
+    spawned: bool,
+}
+
 // opence_welcome_due: once per join, for an OpenCE machine only, 3 s after
 // its player first spawns. A left machine is forgotten so its next join is
 // told again; a Delta machine is marked done without sending.
 pub fn opence_welcome_due(mut welcome: OpenceWelcome, machine: i32,
-                          present: bool, kind: i32, spawned: bool,
+                          flags: OpenceWelcomeDueFlags, kind: i32,
                           now_ms: u32) -> bool {
     if machine < 0 || machine >= OPENCE_WELCOME_MACHINES { return false }
     let slot = machine.to_u64()
-    if !present {
+    if !flags.present {
         welcome.done[slot] = 0
         welcome.waiting[slot] = 0
         return false
@@ -55,7 +61,7 @@ pub fn opence_welcome_due(mut welcome: OpenceWelcome, machine: i32,
     }
     if kind != OPENCE_WELCOME_KIND_OPENCE { return false }
     if welcome.waiting[slot] == 0 {
-        if !spawned { return false }
+        if !flags.spawned { return false }
         welcome.waiting[slot] = 1
         welcome.spawned_at[slot] = now_ms
     }
@@ -91,39 +97,39 @@ pub fn opence_welcome_text_valid(text: [u8]) -> bool {
 
 test "opence welcome due timing and reset" {
     let welcome = opence_welcome_new()
-    assert !opence_welcome_due(mut welcome, 1, true,
-        OPENCE_WELCOME_KIND_UNKNOWN, true, 100)
-    assert !opence_welcome_due(mut welcome, 1, true,
-        OPENCE_WELCOME_KIND_DELTA, true, 100)
-    assert !opence_welcome_due(mut welcome, 1, true,
-        OPENCE_WELCOME_KIND_DELTA, true, 10000)
+    assert !opence_welcome_due(mut welcome, 1, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_UNKNOWN, 100)
+    assert !opence_welcome_due(mut welcome, 1, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_DELTA, 100)
+    assert !opence_welcome_due(mut welcome, 1, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_DELTA, 10000)
     // OpenCE waits for the first spawn, then 3000 ms.
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, false, 100)
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 100)
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 3099)
-    assert opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 3100)
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 4000)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: false },
+        OPENCE_WELCOME_KIND_OPENCE, 100)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 100)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 3099)
+    assert opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 3100)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 4000)
     // Leaving forgets it; a new join is told again.
-    assert !opence_welcome_due(mut welcome, 2, false,
-        OPENCE_WELCOME_KIND_OPENCE, false, 5000)
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 6000)
-    assert opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 9000)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: false, spawned: false },
+        OPENCE_WELCOME_KIND_OPENCE, 5000)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 6000)
+    assert opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 9000)
     // Invalid machine indexes are refused.
-    assert !opence_welcome_due(mut welcome, 128, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 9999)
-    assert !opence_welcome_due(mut welcome, -1, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 9999)
+    assert !opence_welcome_due(mut welcome, 128, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 9999)
+    assert !opence_welcome_due(mut welcome, -1, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 9999)
     opence_welcome_reset(mut welcome)
     assert welcome.done[2] == 0 && welcome.waiting[2] == 0
-    assert !opence_welcome_due(mut welcome, 2, true,
-        OPENCE_WELCOME_KIND_OPENCE, true, 10000)
+    assert !opence_welcome_due(mut welcome, 2, OpenceWelcomeDueFlags { present: true, spawned: true },
+        OPENCE_WELCOME_KIND_OPENCE, 10000)
 }
 
 test "opence welcome text validation" {

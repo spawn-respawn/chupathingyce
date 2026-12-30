@@ -691,11 +691,16 @@ pub fn xbox_texture_cache_hardware_format(
 
 // ---- block locking, entry lifecycle and rows ----
 
+@derive(Copy)
+pub struct XboxTextureCacheBlockLockedFlags {
+    loaded: bool,
+    hardware_busy: bool,
+}
+
 // texture_cache_locked_block_proc: a cached texture is locked while it is not
 // loaded or the hardware is still reading it.
-pub fn xbox_texture_cache_block_locked(loaded: bool,
-                                       hardware_busy: bool) -> bool {
-    !loaded || hardware_busy
+pub fn xbox_texture_cache_block_locked(flags: XboxTextureCacheBlockLockedFlags) -> bool {
+    !flags.loaded || flags.hardware_busy
 }
 
 // texture_cache_bitmap_new's cache fields: the bitmap becomes cached, its
@@ -1311,10 +1316,22 @@ test "xbox texture cache entry lifecycle and locking" {
     assert !xbox_texture_cache_steal_allowed(true)
     assert xbox_texture_cache_return_allowed(true)
     assert !xbox_texture_cache_return_allowed(false)
-    assert !xbox_texture_cache_block_locked(true, false)
-    assert xbox_texture_cache_block_locked(true, true)
-    assert xbox_texture_cache_block_locked(false, false)
-    assert xbox_texture_cache_block_locked(false, true)
+    assert !xbox_texture_cache_block_locked(XboxTextureCacheBlockLockedFlags {
+        loaded: true,
+        hardware_busy: false,
+    })
+    assert xbox_texture_cache_block_locked(XboxTextureCacheBlockLockedFlags {
+        loaded: true,
+        hardware_busy: true,
+    })
+    assert xbox_texture_cache_block_locked(XboxTextureCacheBlockLockedFlags {
+        loaded: false,
+        hardware_busy: false,
+    })
+    assert xbox_texture_cache_block_locked(XboxTextureCacheBlockLockedFlags {
+        loaded: false,
+        hardware_busy: true,
+    })
     // An uncached bitmap's delete is a no-op.
     let uncached = xbox_texture_cache_test_bitmap(16, 16, 1,
         XBOX_TEXTURE_CACHE_BITMAP_TYPE_2D,

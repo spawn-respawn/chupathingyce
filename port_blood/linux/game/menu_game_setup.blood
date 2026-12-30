@@ -57,9 +57,14 @@ pub fn page_up(state: GameSetupState) -> GameSetupState {
     mut_s
 }
 
-pub fn menu_game_setup_should_open(profile_editing: bool,
-                                   network_lobby: bool) -> bool {
-    !profile_editing && !network_lobby
+@derive(Copy)
+pub struct MenuGameSetupShouldOpenFlags {
+    profile_editing: bool,
+    network_lobby: bool,
+}
+
+pub fn menu_game_setup_should_open(flags: MenuGameSetupShouldOpenFlags) -> bool {
+    !flags.profile_editing && !flags.network_lobby
 }
 
 pub fn game_setup_open() -> GameSetupState { game_setup_empty() }
@@ -159,8 +164,14 @@ pub fn game_setup_render(state: GameSetupState) -> str {
 
 test "game setup pages targets and pointer" {
     let state = game_setup_open()
-    assert menu_game_setup_should_open(true, false) == false
-    assert menu_game_setup_should_open(false, false)
+    assert menu_game_setup_should_open(MenuGameSetupShouldOpenFlags {
+        profile_editing: true,
+        network_lobby: false,
+    }) == false
+    assert menu_game_setup_should_open(MenuGameSetupShouldOpenFlags {
+        profile_editing: false,
+        network_lobby: false,
+    })
     assert page_up(state).page == 1
     let with_target = add_target(state, 0.0, 0.0, 100.0, 40.0, 2, 0, 0)
     assert target_at(with_target, 50, 20) is .Some(2)

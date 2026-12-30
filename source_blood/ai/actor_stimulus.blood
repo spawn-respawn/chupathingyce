@@ -94,18 +94,24 @@ pub fn ai_stimulus_surprise(state_in: AiStimulusCombatState,
     }
 }
 
+@derive(Copy)
+pub struct AiStimulusDamageFlags {
+    has_prop: bool,
+    enemy_prop: bool,
+    mode_in_combat: bool,
+}
+
 // actor_stimulus_damage: recoil direction is available when damage came from
 // a prop or from a velocity above the 0.25 squared magnitude threshold.
-pub fn ai_stimulus_damage(has_prop: bool, enemy_prop: bool,
-                          velocity_x: f32, velocity_y: f32, velocity_z: f32,
-                          mode_in_combat: bool) -> AiStimulusDamageResult {
+pub fn ai_stimulus_damage(flags: AiStimulusDamageFlags,
+                          velocity_x: f32, velocity_y: f32, velocity_z: f32) -> AiStimulusDamageResult {
     let magnitude_squared = velocity_x * velocity_x + velocity_y * velocity_y +
         velocity_z * velocity_z
     let mut_recoil_available = false
     let mut_x: f32 = 0.0
     let mut_y: f32 = 0.0
     let mut_z: f32 = 0.0
-    if !has_prop && magnitude_squared > AI_STIMULUS_DAMAGE_RECOIL_MIN_SQUARED {
+    if !flags.has_prop && magnitude_squared > AI_STIMULUS_DAMAGE_RECOIL_MIN_SQUARED {
         let reciprocal = -1.0 / std.f32.sqrt(magnitude_squared)
         mut_x = velocity_x * reciprocal
         mut_y = velocity_y * reciprocal
@@ -114,7 +120,7 @@ pub fn ai_stimulus_damage(has_prop: bool, enemy_prop: bool,
     }
     let mut_surprise = false
     let mut_combat = false
-    if (!has_prop || enemy_prop) && !mode_in_combat {
+    if (!flags.has_prop || flags.enemy_prop) && !flags.mode_in_combat {
         mut_surprise = true
         mut_combat = true
     }
@@ -125,12 +131,17 @@ pub fn ai_stimulus_damage(has_prop: bool, enemy_prop: bool,
     }
 }
 
+@derive(Copy)
+pub struct AiStimulusLeaderKilledPanicFlags {
+    prop_non_enemy: bool,
+    prop_type_matches_leader: bool,
+}
+
 // Kill-panic chance gate from actor_stimulus_prop_just_killed.
-pub fn ai_stimulus_leader_killed_panic(prop_non_enemy: bool,
-                                       prop_type_matches_leader: bool,
+pub fn ai_stimulus_leader_killed_panic(flags: AiStimulusLeaderKilledPanicFlags,
                                        panic_type_before: i32,
                                        roll: f32, chance: f32) -> bool {
-    prop_non_enemy && prop_type_matches_leader &&
+    flags.prop_non_enemy && flags.prop_type_matches_leader &&
         panic_type_before < AI_STIMULUS_PANIC_FRIEND_LEADER_KILLED &&
         roll < chance
 }
@@ -140,20 +151,32 @@ pub fn ai_stimulus_environmental_noise_applies(mode_asleep: bool) -> bool {
     !mode_asleep
 }
 
+@derive(Copy)
+pub struct AiStimulusPropSightedCommunicationFlags {
+    dead: bool,
+    unit_present: bool,
+    enemy: bool,
+    initial_acknowledgement: bool,
+}
+
 // actor_stimulus_prop_sighted communication type.
-pub fn ai_stimulus_prop_sighted_communication(dead: bool, unit_present: bool,
-                                              enemy: bool,
-                                              initial_acknowledgement: bool) -> i32 {
-    if !dead && unit_present && enemy {
-        if initial_acknowledgement { 4 } else { 5 }
+pub fn ai_stimulus_prop_sighted_communication(flags: AiStimulusPropSightedCommunicationFlags) -> i32 {
+    if !flags.dead && flags.unit_present && flags.enemy {
+        if flags.initial_acknowledgement { 4 } else { 5 }
     } else { 0 }
 }
 
+@derive(Copy)
+pub struct AiStimulusManeuveringCommunicationFlags {
+    unit_present: bool,
+    advancing: bool,
+    flee: bool,
+}
+
 // actor_stimulus_maneuvering communication type.
-pub fn ai_stimulus_maneuvering_communication(unit_present: bool,
-                                             advancing: bool, flee: bool) -> i32 {
-    if !unit_present { return 0 }
-    if flee { 23 } else if advancing { 22 } else { 23 }
+pub fn ai_stimulus_maneuvering_communication(flags: AiStimulusManeuveringCommunicationFlags) -> i32 {
+    if !flags.unit_present { return 0 }
+    if flags.flee { 23 } else if flags.advancing { 22 } else { 23 }
 }
 
 // actor_stimulus_noticed_danger_zone surprise gate for projectiles.
@@ -164,14 +187,19 @@ pub fn ai_stimulus_danger_zone_surprise(mode: i32, distance: f32,
         danger_is_projectile
 }
 
+@derive(Copy)
+pub struct AiStimulusHeardShootingFlags {
+    enemy_prop: bool,
+    unit_actor_present: bool,
+    friend_combat_status_certain: bool,
+}
+
 // actor_stimulus_heard_shooting target selection.
 // returns (combat_enemy, derive_target_information)
-pub fn ai_stimulus_heard_shooting(enemy_prop: bool,
-                                  unit_actor_present: bool,
-                                  friend_combat_status_certain: bool)
+pub fn ai_stimulus_heard_shooting(flags: AiStimulusHeardShootingFlags)
     -> (bool, bool) {
-    if enemy_prop { (true, false) }
-    else { (false, unit_actor_present && friend_combat_status_certain) }
+    if flags.enemy_prop { (true, false) }
+    else { (false, flags.unit_actor_present && flags.friend_combat_status_certain) }
 }
 
 test "actor stimulus surprise and suspicion maxima" {
@@ -203,43 +231,128 @@ test "actor stimulus surprise and suspicion maxima" {
 }
 
 test "actor stimulus damage recoil and leader kill panic" {
-    let prop = ai_stimulus_damage(true, true, 0.0, 0.0, 0.0, false)
+    let prop = ai_stimulus_damage(AiStimulusDamageFlags {
+        has_prop: true,
+        enemy_prop: true,
+        mode_in_combat: false,
+    }, 0.0, 0.0, 0.0)
     assert !prop.recoil_direction_available
     assert prop.surprise && prop.combat
-    let friendly = ai_stimulus_damage(true, false, 0.0, 0.0, 0.0, false)
+    let friendly = ai_stimulus_damage(AiStimulusDamageFlags {
+        has_prop: true,
+        enemy_prop: false,
+        mode_in_combat: false,
+    }, 0.0, 0.0, 0.0)
     assert !friendly.surprise && !friendly.combat
-    let velocity = ai_stimulus_damage(false, false, 3.0, 4.0, 0.0, true)
+    let velocity = ai_stimulus_damage(AiStimulusDamageFlags {
+        has_prop: false,
+        enemy_prop: false,
+        mode_in_combat: true,
+    }, 3.0, 4.0, 0.0)
     assert velocity.recoil_direction_available
     assert std.f32.abs(velocity.recoil_x - -0.6) < 0.001
     assert std.f32.abs(velocity.recoil_y - -0.8) < 0.001
     assert !velocity.surprise
-    let small = ai_stimulus_damage(false, false, 0.4, 0.0, 0.0, false)
+    let small = ai_stimulus_damage(AiStimulusDamageFlags {
+        has_prop: false,
+        enemy_prop: false,
+        mode_in_combat: false,
+    }, 0.4, 0.0, 0.0)
     assert !small.recoil_direction_available
     assert small.surprise && small.combat
-    assert ai_stimulus_leader_killed_panic(true, true, 0, 0.2, 0.5)
-    assert !ai_stimulus_leader_killed_panic(true, true, 0, 0.9, 0.5)
-    assert !ai_stimulus_leader_killed_panic(false, true, 0, 0.2, 0.5)
-    assert !ai_stimulus_leader_killed_panic(true, true, 8, 0.2, 0.5)
+    assert ai_stimulus_leader_killed_panic(AiStimulusLeaderKilledPanicFlags {
+        prop_non_enemy: true,
+        prop_type_matches_leader: true,
+    }, 0, 0.2, 0.5)
+    assert !ai_stimulus_leader_killed_panic(AiStimulusLeaderKilledPanicFlags {
+        prop_non_enemy: true,
+        prop_type_matches_leader: true,
+    }, 0, 0.9, 0.5)
+    assert !ai_stimulus_leader_killed_panic(AiStimulusLeaderKilledPanicFlags {
+        prop_non_enemy: false,
+        prop_type_matches_leader: true,
+    }, 0, 0.2, 0.5)
+    assert !ai_stimulus_leader_killed_panic(AiStimulusLeaderKilledPanicFlags {
+        prop_non_enemy: true,
+        prop_type_matches_leader: true,
+    }, 8, 0.2, 0.5)
 }
 
 test "actor stimulus noise sighting maneuvering and danger policy" {
     assert ai_stimulus_environmental_noise_applies(false)
     assert !ai_stimulus_environmental_noise_applies(true)
-    assert ai_stimulus_prop_sighted_communication(false, true, true, true) == 4
-    assert ai_stimulus_prop_sighted_communication(false, true, true, false) == 5
-    assert ai_stimulus_prop_sighted_communication(true, true, true, true) == 0
-    assert ai_stimulus_prop_sighted_communication(false, false, true, true) == 0
-    assert ai_stimulus_prop_sighted_communication(false, true, false, true) == 0
-    assert ai_stimulus_maneuvering_communication(false, true, false) == 0
-    assert ai_stimulus_maneuvering_communication(true, true, false) == 22
-    assert ai_stimulus_maneuvering_communication(true, false, false) == 23
-    assert ai_stimulus_maneuvering_communication(true, true, true) == 23
+    assert ai_stimulus_prop_sighted_communication(AiStimulusPropSightedCommunicationFlags {
+        dead: false,
+        unit_present: true,
+        enemy: true,
+        initial_acknowledgement: true,
+    }) == 4
+    assert ai_stimulus_prop_sighted_communication(AiStimulusPropSightedCommunicationFlags {
+        dead: false,
+        unit_present: true,
+        enemy: true,
+        initial_acknowledgement: false,
+    }) == 5
+    assert ai_stimulus_prop_sighted_communication(AiStimulusPropSightedCommunicationFlags {
+        dead: true,
+        unit_present: true,
+        enemy: true,
+        initial_acknowledgement: true,
+    }) == 0
+    assert ai_stimulus_prop_sighted_communication(AiStimulusPropSightedCommunicationFlags {
+        dead: false,
+        unit_present: false,
+        enemy: true,
+        initial_acknowledgement: true,
+    }) == 0
+    assert ai_stimulus_prop_sighted_communication(AiStimulusPropSightedCommunicationFlags {
+        dead: false,
+        unit_present: true,
+        enemy: false,
+        initial_acknowledgement: true,
+    }) == 0
+    assert ai_stimulus_maneuvering_communication(AiStimulusManeuveringCommunicationFlags {
+        unit_present: false,
+        advancing: true,
+        flee: false,
+    }) == 0
+    assert ai_stimulus_maneuvering_communication(AiStimulusManeuveringCommunicationFlags {
+        unit_present: true,
+        advancing: true,
+        flee: false,
+    }) == 22
+    assert ai_stimulus_maneuvering_communication(AiStimulusManeuveringCommunicationFlags {
+        unit_present: true,
+        advancing: false,
+        flee: false,
+    }) == 23
+    assert ai_stimulus_maneuvering_communication(AiStimulusManeuveringCommunicationFlags {
+        unit_present: true,
+        advancing: true,
+        flee: true,
+    }) == 23
     assert ai_stimulus_danger_zone_surprise(2, 3.0, 5.0, true)
     assert !ai_stimulus_danger_zone_surprise(3, 3.0, 5.0, true)
     assert !ai_stimulus_danger_zone_surprise(2, 6.0, 5.0, true)
     assert !ai_stimulus_danger_zone_surprise(2, 3.0, 5.0, false)
-    assert ai_stimulus_heard_shooting(true, false, false) == (true, false)
-    assert ai_stimulus_heard_shooting(false, true, true) == (false, true)
-    assert ai_stimulus_heard_shooting(false, false, true) == (false, false)
-    assert ai_stimulus_heard_shooting(false, true, false) == (false, false)
+    assert ai_stimulus_heard_shooting(AiStimulusHeardShootingFlags {
+        enemy_prop: true,
+        unit_actor_present: false,
+        friend_combat_status_certain: false,
+    }) == (true, false)
+    assert ai_stimulus_heard_shooting(AiStimulusHeardShootingFlags {
+        enemy_prop: false,
+        unit_actor_present: true,
+        friend_combat_status_certain: true,
+    }) == (false, true)
+    assert ai_stimulus_heard_shooting(AiStimulusHeardShootingFlags {
+        enemy_prop: false,
+        unit_actor_present: false,
+        friend_combat_status_certain: true,
+    }) == (false, false)
+    assert ai_stimulus_heard_shooting(AiStimulusHeardShootingFlags {
+        enemy_prop: false,
+        unit_actor_present: true,
+        friend_combat_status_certain: false,
+    }) == (false, false)
 }

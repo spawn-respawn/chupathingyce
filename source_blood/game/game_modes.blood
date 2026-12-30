@@ -110,10 +110,16 @@ pub fn game_mode_variant_overrides(variant: GameVariant,
     result
 }
 
-pub fn game_mode_swat_headshot(host: bool, game_running: bool,
+@derive(Copy)
+pub struct GameModeSwatHeadshotFlags {
+    host: bool,
+    game_running: bool,
+}
+
+pub fn game_mode_swat_headshot(flags: GameModeSwatHeadshotFlags,
                                variant: GameVariant,
                                options: [u8; 16]) -> bool {
-    host && game_running &&
+    flags.host && flags.game_running &&
         game_mode_active(variant, options) == NETWORK_RULES_MODE_SWAT
 }
 
@@ -136,14 +142,20 @@ pub struct GameModeRestoreResult {
     clear_shield_charging: bool,
 }
 
+@derive(Copy)
+pub struct GameModePlayerKilledFlags {
+    host: bool,
+    hardcore: bool,
+    friendly_fire: bool,
+    killer_unit_present: bool,
+    killer_unit_dead: bool,
+}
+
 // game_mode_player_killed: Hardcore restores the host's killer when the
 // killing player, dead player and killer unit are valid and alive.
-pub fn game_mode_player_killed(host: bool, hardcore: bool,
-                               friendly_fire: bool,
+pub fn game_mode_player_killed(flags: GameModePlayerKilledFlags,
                                killing_player_index: i32,
                                dead_player_index: i32,
-                               killer_unit_present: bool,
-                               killer_unit_dead: bool,
                                body_vitality: f32,
                                maximum_body_vitality: f32,
                                shield_vitality: f32,
@@ -154,10 +166,10 @@ pub fn game_mode_player_killed(host: bool, hardcore: bool,
         shield_vitality: shield_vitality,
         clear_shield_depleted: false, clear_shield_charging: false,
     }
-    if !host || !hardcore || friendly_fire ||
+    if !flags.host || !flags.hardcore || flags.friendly_fire ||
         killing_player_index == -1 || dead_player_index == -1 ||
         killing_player_index == dead_player_index ||
-        !killer_unit_present || killer_unit_dead {
+        !flags.killer_unit_present || flags.killer_unit_dead {
         return result
     }
     result.apply = true
@@ -238,8 +250,14 @@ test "game modes active hardcore and grenades" {
     let options = swat.1
     assert game_mode_active(slayer, options) == NETWORK_RULES_MODE_SWAT
     assert !game_mode_hardcore(slayer, options)
-    assert game_mode_swat_headshot(true, true, slayer, options)
-    assert !game_mode_swat_headshot(false, true, slayer, options)
+    assert game_mode_swat_headshot(GameModeSwatHeadshotFlags {
+        host: true,
+        game_running: true,
+    }, slayer, options)
+    assert !game_mode_swat_headshot(GameModeSwatHeadshotFlags {
+        host: false,
+        game_running: true,
+    }, slayer, options)
     let overridden = game_mode_variant_overrides(slayer, options)
     assert game_engine_flag_set(overridden.universal_variant.flags,
         GAME_VARIANT_NO_SHIELDS_BIT)
@@ -248,7 +266,10 @@ test "game modes active hardcore and grenades" {
     assert game_mode_hardcore(slayer, hardcore_options)
     assert game_mode_hides_motion_sensor(slayer, hardcore_options)
     assert game_mode_no_aim_assist(true, slayer, hardcore_options)
-    assert !game_mode_swat_headshot(true, true, slayer, hardcore_options)
+    assert !game_mode_swat_headshot(GameModeSwatHeadshotFlags {
+        host: true,
+        game_running: true,
+    }, slayer, hardcore_options)
     let king = game_variant_new()
     king.has_variant = true
     king.game_engine_index = NETWORK_RULES_ENGINE_KING
@@ -292,15 +313,31 @@ test "game modes builtins and kill restore" {
     assert hh_options.time_limit == 10
     let hc_options = game_mode_builtin_options(1, slayer).0
     assert hc_options.friendly_fire == FRIENDLY_FIRE_ON.to_i16()
-    let restore = game_mode_player_killed(true, true, false, 1, 2, true,
-        false, 0.4, 1.0, 0.3, 1.0)
+    let restore = game_mode_player_killed(GameModePlayerKilledFlags {
+        host: true,
+        hardcore: true,
+        friendly_fire: false,
+        killer_unit_present: true,
+        killer_unit_dead: false,
+    }, 1, 2, 0.4, 1.0, 0.3, 1.0)
     assert restore.apply && restore.body_vitality == 1.0
     assert restore.shield_vitality == 1.0
     assert restore.clear_shield_depleted && restore.clear_shield_charging
-    let no_restore = game_mode_player_killed(true, false, false, 1, 2,
-        true, false, 0.4, 1.0, 0.3, 1.0)
+    let no_restore = game_mode_player_killed(GameModePlayerKilledFlags {
+        host: true,
+        hardcore: false,
+        friendly_fire: false,
+        killer_unit_present: true,
+        killer_unit_dead: false,
+    }, 1, 2, 0.4, 1.0, 0.3, 1.0)
     assert !no_restore.apply && no_restore.body_vitality == 0.4
-    let dead = game_mode_player_killed(true, true, false, 1, 2, true, true,
+    let dead = game_mode_player_killed(GameModePlayerKilledFlags {
+        host: true,
+        hardcore: true,
+        friendly_fire: false,
+        killer_unit_present: true,
+        killer_unit_dead: true,
+    }, 1, 2,
         0.4, 1.0, 0.3, 1.0)
     assert !dead.apply
 }

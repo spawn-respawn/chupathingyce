@@ -208,11 +208,17 @@ pub fn game_variant_options_default(variant: GameVariant)
     options
 }
 
+@derive(Copy)
+pub struct GameEngineRemapWeaponFlags {
+    shadowrun_active: bool,
+    ce_or_mcc: bool,
+    custom_loadout: bool,
+}
+
 // game_engine_remap_weapon: the same policy as the reference policy module,
 // with the PC/MCC/Shadowrun/custom-loadout inputs explicit.
 pub fn game_engine_remap_weapon(weapon_list_index: i32,
-                                shadowrun_active: bool, ce_or_mcc: bool,
-                                custom_loadout: bool, weapon_set: i32)
+                                flags: GameEngineRemapWeaponFlags, weapon_set: i32)
     -> WeaponRemapResult {
     let mut_index = weapon_list_index
     if mut_index == WEAPON_LIST_BALL || mut_index == WEAPON_LIST_FLAG ||
@@ -220,16 +226,16 @@ pub fn game_engine_remap_weapon(weapon_list_index: i32,
         return WeaponRemapResult { keep_original: true, list_index: mut_index }
     }
     if (mut_index == WEAPON_LIST_FLAMETHROWER ||
-        mut_index == WEAPON_LIST_GRAVITY_RIFLE) && !shadowrun_active {
-        if ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
-            weapon_set == WEAPON_SET_NO_GRENADES || custom_loadout) {
+        mut_index == WEAPON_LIST_GRAVITY_RIFLE) && !flags.shadowrun_active {
+        if flags.ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
+            weapon_set == WEAPON_SET_NO_GRENADES || flags.custom_loadout) {
             return WeaponRemapResult {
                 keep_original: true, list_index: mut_index,
             }
         }
         mut_index = WEAPON_LIST_ROCKET_LAUNCHER
     }
-    if custom_loadout {
+    if flags.custom_loadout {
         return WeaponRemapResult { keep_original: false, list_index: mut_index }
     }
     match weapon_set {
@@ -304,22 +310,30 @@ pub fn game_engine_remap_weapon(weapon_list_index: i32,
     WeaponRemapResult { keep_original: false, list_index: mut_index }
 }
 
+@derive(Copy)
+pub struct GameEngineRemapEquipmentListIndexFlags {
+    five_plus_players: bool,
+    infinite_grenades: bool,
+    no_shields: bool,
+    always_invisible: bool,
+    bomb_melee_only: bool,
+}
+
 // game_engine_remap_equipment list-index policy for grenades and powerups.
 // -1 means the equipment is suppressed; otherwise the list index to use
 // (non-grenades keep the original list index unless suppressed).
 pub fn game_engine_remap_equipment_list_index(weapon_list_index: i32,
-    weapon_set: i32, five_plus_players: bool, infinite_grenades: bool,
-    random_value: f32, powerup_type: i32, no_shields: bool,
-    always_invisible: bool, bomb_melee_only: bool) -> i32 {
+    weapon_set: i32, flags: GameEngineRemapEquipmentListIndexFlags,
+    random_value: f32, powerup_type: i32) -> i32 {
     let is_grenade = weapon_list_index == WEAPON_LIST_FRAG_GRENADE ||
         weapon_list_index == WEAPON_LIST_PLASMA_GRENADE
     if !is_grenade {
-        if bomb_melee_only { return -1 }
-        if powerup_type == EQUIPMENT_POWERUP_OVERShield && no_shields {
+        if flags.bomb_melee_only { return -1 }
+        if powerup_type == EQUIPMENT_POWERUP_OVERShield && flags.no_shields {
             return -1
         }
         if powerup_type == EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE &&
-            always_invisible {
+            flags.always_invisible {
             return -1
         }
         return weapon_list_index
@@ -333,14 +347,14 @@ pub fn game_engine_remap_equipment_list_index(weapon_list_index: i32,
             WEAPON_LIST_FRAG_GRENADE
         } else { -1 }
     }
-    if !five_plus_players && infinite_grenades {
+    if !flags.five_plus_players && flags.infinite_grenades {
         mut_index = -1
     }
-    if five_plus_players {
+    if flags.five_plus_players {
         let threshold: f32 = if random_value >= 0.0 && random_value <= 1.0 {
             random_value
         } else { 0.0 }
-        if threshold > if five_plus_players { 0.55 } else { 0.3 } {
+        if threshold > if flags.five_plus_players { 0.55 } else { 0.3 } {
             mut_index = -1
         }
     }
@@ -502,10 +516,15 @@ pub fn place_get_position(place: i32) -> i32 {
     place & ~(0x80000000u32.to_i32())
 }
 
-pub fn game_engine_has_shield(engine_running: bool,
-                              player_present: bool, variant_flags: u32,
+@derive(Copy)
+pub struct GameEngineHasShieldFlags {
+    engine_running: bool,
+    player_present: bool,
+}
+
+pub fn game_engine_has_shield(flags: GameEngineHasShieldFlags, variant_flags: u32,
                               trait_shields: i32) -> bool {
-    if !engine_running || !player_present { return true }
+    if !flags.engine_running || !flags.player_present { return true }
     let mut_shield = !game_engine_flag_set(variant_flags,
         GAME_VARIANT_NO_SHIELDS_BIT)
     if trait_shields == 1 { mut_shield = false }
@@ -513,11 +532,16 @@ pub fn game_engine_has_shield(engine_running: bool,
     mut_shield
 }
 
-pub fn game_engine_display_team_indicators(engine_running: bool,
-                                           variant_flags: u32,
-                                           teams: bool) -> bool {
-    engine_running && game_engine_flag_set(variant_flags,
-        GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT) && teams
+@derive(Copy)
+pub struct GameEngineDisplayTeamIndicatorsFlags {
+    engine_running: bool,
+    teams: bool,
+}
+
+pub fn game_engine_display_team_indicators(flags: GameEngineDisplayTeamIndicatorsFlags,
+                                           variant_flags: u32) -> bool {
+    flags.engine_running && game_engine_flag_set(variant_flags,
+        GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT) && flags.teams
 }
 
 pub fn game_engine_can_score(engine_running: bool, postgame_state: i32,
@@ -571,24 +595,44 @@ test "game variant options defaults and weapon remap" {
     assert bomb_options.loadout == LOADOUT_CUSTOM.to_u8()
     assert bomb_options.no_map_weapons
     let original = game_engine_remap_weapon(WEAPON_LIST_FLAMETHROWER,
-        false, true, false, WEAPON_SET_NORMAL)
+        GameEngineRemapWeaponFlags {
+            shadowrun_active: false,
+            ce_or_mcc: true,
+            custom_loadout: false,
+        }, WEAPON_SET_NORMAL)
     assert original.keep_original &&
         original.list_index == WEAPON_LIST_FLAMETHROWER
     let remapped = game_engine_remap_weapon(WEAPON_LIST_FLAMETHROWER,
-        false, false, false, WEAPON_SET_NORMAL)
+        GameEngineRemapWeaponFlags {
+            shadowrun_active: false,
+            ce_or_mcc: false,
+            custom_loadout: false,
+        }, WEAPON_SET_NORMAL)
     assert !remapped.keep_original &&
         remapped.list_index == WEAPON_LIST_ROCKET_LAUNCHER
-    let pistols = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, false,
-        false, false, WEAPON_SET_PISTOLS)
+    let pistols = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, GameEngineRemapWeaponFlags {
+        shadowrun_active: false,
+        ce_or_mcc: false,
+        custom_loadout: false,
+    }, WEAPON_SET_PISTOLS)
     assert pistols.list_index == WEAPON_LIST_PLASMA_PISTOL
-    let custom = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, false,
-        false, true, WEAPON_SET_PISTOLS)
+    let custom = game_engine_remap_weapon(WEAPON_LIST_NEEDLER, GameEngineRemapWeaponFlags {
+        shadowrun_active: false,
+        ce_or_mcc: false,
+        custom_loadout: true,
+    }, WEAPON_SET_PISTOLS)
     assert custom.list_index == WEAPON_LIST_NEEDLER
-    let ball = game_engine_remap_weapon(WEAPON_LIST_BALL, false, false,
-        false, WEAPON_SET_PISTOLS)
+    let ball = game_engine_remap_weapon(WEAPON_LIST_BALL, GameEngineRemapWeaponFlags {
+        shadowrun_active: false,
+        ce_or_mcc: false,
+        custom_loadout: false,
+    }, WEAPON_SET_PISTOLS)
     assert ball.keep_original && ball.list_index == WEAPON_LIST_BALL
-    let covenant = game_engine_remap_weapon(WEAPON_LIST_PISTOL, false,
-        false, false, WEAPON_SET_COVENANT)
+    let covenant = game_engine_remap_weapon(WEAPON_LIST_PISTOL, GameEngineRemapWeaponFlags {
+        shadowrun_active: false,
+        ce_or_mcc: false,
+        custom_loadout: false,
+    }, WEAPON_SET_COVENANT)
     assert covenant.list_index == WEAPON_LIST_PLASMA_PISTOL
 }
 
@@ -643,13 +687,25 @@ test "game policy predicates and alpha" {
     assert linear_to_non_linear_alpha(1.0) == 1.0
     assert linear_to_non_linear_alpha(0.0) == 0.0
     assert linear_to_non_linear_alpha(0.5) > 0.2
-    assert !game_engine_has_shield(true, true,
+    assert !game_engine_has_shield(GameEngineHasShieldFlags { engine_running: true, player_present: true },
         1u32 << GAME_VARIANT_NO_SHIELDS_BIT.to_u32(), 0)
-    assert game_engine_has_shield(true, true, 0, 0)
-    assert !game_engine_has_shield(true, true, 0, 1)
-    assert game_engine_display_team_indicators(true,
-        1u32 << GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT.to_u32(), true)
-    assert !game_engine_display_team_indicators(true, 0, true)
+    assert game_engine_has_shield(GameEngineHasShieldFlags {
+        engine_running: true,
+        player_present: true,
+    }, 0, 0)
+    assert !game_engine_has_shield(GameEngineHasShieldFlags {
+        engine_running: true,
+        player_present: true,
+    }, 0, 1)
+    assert game_engine_display_team_indicators(GameEngineDisplayTeamIndicatorsFlags {
+        engine_running: true,
+        teams: true,
+    },
+        1u32 << GAME_VARIANT_ALLOW_FRIENDLY_NAVPOINTS_BIT.to_u32())
+    assert !game_engine_display_team_indicators(GameEngineDisplayTeamIndicatorsFlags {
+        engine_running: true,
+        teams: true,
+    }, 0)
     assert game_engine_can_score(false, 2, 1)
     assert !game_engine_can_score(true, 2, 1)
     assert game_engine_infinite_grenades_internal(0, false,
@@ -667,30 +723,85 @@ test "game policy predicates and alpha" {
 
 test "game remap equipment policy" {
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_HUMAN, false, false, 0.0, 0, false, false, false) ==
+        WEAPON_SET_HUMAN, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, 0) ==
         WEAPON_LIST_FRAG_GRENADE
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_PLASMA_WEAPONS, false, false, 0.0, 0, false, false,
-        false) == WEAPON_LIST_PLASMA_GRENADE
+        WEAPON_SET_PLASMA_WEAPONS, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, 0) == WEAPON_LIST_PLASMA_GRENADE
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_NO_GRENADES, false, false, 0.0, 0, false, false,
-        false) == -1
+        WEAPON_SET_NO_GRENADES, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, 0) == -1
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_HUMAN, false, true, 0.0, 0, false, false, false) == -1
+        WEAPON_SET_HUMAN, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: true,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, 0) == -1
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_HUMAN, true, false, 0.7, 0, false, false, false) == -1
+        WEAPON_SET_HUMAN, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: true,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.7, 0) == -1
     assert game_engine_remap_equipment_list_index(WEAPON_LIST_FRAG_GRENADE,
-        WEAPON_SET_HUMAN, true, false, 0.4, 0, false, false, false) ==
+        WEAPON_SET_HUMAN, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: true,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.4, 0) ==
         WEAPON_LIST_FRAG_GRENADE
     assert game_engine_remap_equipment_list_index(-1,
-        0, false, false, 0.0, EQUIPMENT_POWERUP_OVERShield, true, false,
-        false) == -1
+        0, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: true,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, EQUIPMENT_POWERUP_OVERShield) == -1
     assert game_engine_remap_equipment_list_index(-1,
-        0, false, false, 0.0, EQUIPMENT_POWERUP_OVERShield, false, false,
-        true) == -1
+        0, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: true,
+    }, 0.0, EQUIPMENT_POWERUP_OVERShield) == -1
     assert game_engine_remap_equipment_list_index(-1,
-        0, false, false, 0.0, EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE, false,
-        true, false) == -1
+        0, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: true,
+        bomb_melee_only: false,
+    }, 0.0, EQUIPMENT_POWERUP_ACTIVE_CAMOUFLAGE) == -1
     assert game_engine_remap_equipment_list_index(2,
-        0, false, false, 0.0, 0, false, false, false) == 2
+        0, GameEngineRemapEquipmentListIndexFlags {
+        five_plus_players: false,
+        infinite_grenades: false,
+        no_shields: false,
+        always_invisible: false,
+        bomb_melee_only: false,
+    }, 0.0, 0) == 2
 }

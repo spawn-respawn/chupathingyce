@@ -28,8 +28,14 @@ pub fn spv3_target_folder(kind: i32) -> str {
 pub fn spv3_file_matches(size: u64, crc: u32, want_size: u64, want_crc: u32) -> bool {
     size == want_size && crc == want_crc
 }
-pub fn spv3_can_replace(other_file: bool, player_said_yes: bool) -> bool {
-    !other_file || player_said_yes
+@derive(Copy)
+pub struct Spv3CanReplaceFlags {
+    other_file: bool,
+    player_said_yes: bool,
+}
+
+pub fn spv3_can_replace(flags: Spv3CanReplaceFlags) -> bool {
+    !flags.other_file || flags.player_said_yes
 }
 pub fn spv3_path_refused(is_link: bool) -> bool {
     is_link
@@ -45,8 +51,8 @@ test "spv3 installer manifest targets and replacement" {
     assert spv3_target_kind("JSON.lua") == 3
     assert spv3_file_matches(4, 7, 4, 7)
     assert !spv3_file_matches(4, 7, 4, 8)
-    assert spv3_can_replace(false, false)
-    assert !spv3_can_replace(true, false)
-    assert spv3_can_replace(true, true)
+    assert spv3_can_replace(Spv3CanReplaceFlags { other_file: false, player_said_yes: false })
+    assert !spv3_can_replace(Spv3CanReplaceFlags { other_file: true, player_said_yes: false })
+    assert spv3_can_replace(Spv3CanReplaceFlags { other_file: true, player_said_yes: true })
     assert spv3_path_refused(true)
 }

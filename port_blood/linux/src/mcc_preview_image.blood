@@ -6,15 +6,20 @@ namespace chupa.port.linux_src_mcc_preview_image
 pub const MCC_PREVIEW_DIMENSION_LIMIT: u32 = 4096
 pub const MCC_PREVIEW_FILE_LIMIT: u64 = 2 * 1024 * 1024
 
-pub fn mcc_preview_png_header_valid(signature_ok: bool, width: u32, height: u32,
+@derive(Copy)
+pub struct MccPreviewPngHeaderValidFlags {
+    signature_ok: bool,
+    ended: bool,
+}
+
+pub fn mcc_preview_png_header_valid(flags: MccPreviewPngHeaderValidFlags, width: u32, height: u32,
                                     bit_depth: u8, color_type: u8,
-                                    compression: u8, filter: u8, interlace: u8,
-                                    ended: bool, idat_size: u64) -> bool {
-    signature_ok && width > 0 && height > 0 &&
+                                    compression: u8, filter: u8, interlace: u8, idat_size: u64) -> bool {
+    flags.signature_ok && width > 0 && height > 0 &&
         width <= MCC_PREVIEW_DIMENSION_LIMIT && height <= MCC_PREVIEW_DIMENSION_LIMIT &&
         bit_depth == 8 && (color_type == 2 || color_type == 6) &&
         compression == 0 && filter == 0 && interlace == 0 &&
-        ended && idat_size > 0
+        flags.ended && idat_size > 0
 }
 
 pub fn mcc_preview_png_channels(color_type: u8) -> u32 {
@@ -41,24 +46,53 @@ pub fn mcc_preview_fit(width: u32, height: u32, box_width: i32,
     (true, mut_w, mut_h)
 }
 
-pub fn mcc_preview_load_fallback(large_valid: bool, large_ok: bool,
-                                 thumbnail_ok: bool) -> bool {
-    if large_valid && large_ok { return true }
-    thumbnail_ok
+@derive(Copy)
+pub struct MccPreviewLoadFallbackFlags {
+    large_valid: bool,
+    large_ok: bool,
+    thumbnail_ok: bool,
 }
 
-pub fn mcc_preview_image_valid(image_loaded: bool, width: u32, height: u32,
-                               pixels_nonnull: bool) -> bool {
-    image_loaded && width > 0 && height > 0 && pixels_nonnull
+pub fn mcc_preview_load_fallback(flags: MccPreviewLoadFallbackFlags) -> bool {
+    if flags.large_valid && flags.large_ok { return true }
+    flags.thumbnail_ok
+}
+
+@derive(Copy)
+pub struct MccPreviewImageValidFlags {
+    image_loaded: bool,
+    pixels_nonnull: bool,
+}
+
+pub fn mcc_preview_image_valid(flags: MccPreviewImageValidFlags, width: u32, height: u32) -> bool {
+    flags.image_loaded && width > 0 && height > 0 && flags.pixels_nonnull
 }
 
 test "MCC preview PNG header and channel rules" {
-    assert mcc_preview_png_header_valid(true, 140, 114, 8, 2, 0, 0, 0, true, 1)
-    assert mcc_preview_png_header_valid(true, 140, 114, 8, 6, 0, 0, 0, true, 1)
-    assert !mcc_preview_png_header_valid(false, 140, 114, 8, 2, 0, 0, 0, true, 1)
-    assert !mcc_preview_png_header_valid(true, 0, 114, 8, 2, 0, 0, 0, true, 1)
-    assert !mcc_preview_png_header_valid(true, 140, 114, 8, 3, 0, 0, 0, true, 1)
-    assert !mcc_preview_png_header_valid(true, 140, 114, 8, 2, 0, 0, 0, false, 1)
+    assert mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: true,
+        ended: true,
+    }, 140, 114, 8, 2, 0, 0, 0, 1)
+    assert mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: true,
+        ended: true,
+    }, 140, 114, 8, 6, 0, 0, 0, 1)
+    assert !mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: false,
+        ended: true,
+    }, 140, 114, 8, 2, 0, 0, 0, 1)
+    assert !mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: true,
+        ended: true,
+    }, 0, 114, 8, 2, 0, 0, 0, 1)
+    assert !mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: true,
+        ended: true,
+    }, 140, 114, 8, 3, 0, 0, 0, 1)
+    assert !mcc_preview_png_header_valid(MccPreviewPngHeaderValidFlags {
+        signature_ok: true,
+        ended: false,
+    }, 140, 114, 8, 2, 0, 0, 0, 1)
     assert mcc_preview_png_channels(6) == 4
     assert mcc_preview_png_channels(2) == 3
     assert mcc_preview_png_channels(3) == 0
@@ -72,9 +106,27 @@ test "MCC preview aspect fit and load fallback" {
     assert tall.0 && tall.1 == 50 && tall.2 == 100
     let invalid = mcc_preview_fit(0, 10, 10, 10)
     assert !invalid.0
-    assert mcc_preview_load_fallback(true, true, false)
-    assert mcc_preview_load_fallback(true, false, true)
-    assert !mcc_preview_load_fallback(true, false, false)
-    assert mcc_preview_image_valid(true, 1, 1, true)
-    assert !mcc_preview_image_valid(true, 1, 1, false)
+    assert mcc_preview_load_fallback(MccPreviewLoadFallbackFlags {
+        large_valid: true,
+        large_ok: true,
+        thumbnail_ok: false,
+    })
+    assert mcc_preview_load_fallback(MccPreviewLoadFallbackFlags {
+        large_valid: true,
+        large_ok: false,
+        thumbnail_ok: true,
+    })
+    assert !mcc_preview_load_fallback(MccPreviewLoadFallbackFlags {
+        large_valid: true,
+        large_ok: false,
+        thumbnail_ok: false,
+    })
+    assert mcc_preview_image_valid(MccPreviewImageValidFlags {
+        image_loaded: true,
+        pixels_nonnull: true,
+    }, 1, 1)
+    assert !mcc_preview_image_valid(MccPreviewImageValidFlags {
+        image_loaded: true,
+        pixels_nonnull: false,
+    }, 1, 1)
 }

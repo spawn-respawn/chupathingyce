@@ -331,44 +331,63 @@ pub fn player_control_action_test_note(
     }
 }
 
+@derive(Copy)
+pub struct PlayerControlActionTestNoteInputFlags {
+    accept: bool,
+    back: bool,
+    zoom_pressed: bool,
+}
+
 // player_control_action_test_check_reset_input_blob's final note/zoom pass:
 // updates the global test state from a sampled input blob.
 pub fn player_control_action_test_note_input(
     mut state: PlayerControlActionTestState, unit_control_flags: u32,
     facing_delta_yaw: f32, facing_delta_pitch: f32,
     throttle_i: f32, throttle_j: f32, primary_trigger: f32,
-    accept: bool, back: bool, zoom_pressed: bool) {
+    flags: PlayerControlActionTestNoteInputFlags) {
     player_control_action_test_note(mut state, unit_control_flags,
         facing_delta_yaw, facing_delta_pitch, throttle_i, throttle_j,
         primary_trigger)
-    if accept {
+    if flags.accept {
         state.action_flags = state.action_flags | PLAYER_CONTROL_ACCEPT_BIT
     }
-    if back {
+    if flags.back {
         state.action_flags = state.action_flags | PLAYER_CONTROL_BACK_BIT
     }
-    if zoom_pressed {
+    if flags.zoom_pressed {
         state.action_flags = state.action_flags | PLAYER_CONTROL_ZOOM_BIT
     }
 }
 
+@derive(Copy)
+pub struct PlayerControlSkipPressFlags {
+    accept: bool,
+    button_down: bool,
+    determinism_active: bool,
+}
+
 // player_control_skip_press_new: a skip (accept) only fires once the button
 // was let go since the last revert; determinism checks never skip.
-pub fn player_control_skip_press(accept: bool, button_down: bool,
-                                 reverts: u32, determinism_active: bool,
+pub fn player_control_skip_press(flags: PlayerControlSkipPressFlags,
+                                 reverts: u32,
                                  mut state: PlayerControlSkipState) -> bool {
-    if determinism_active { return false }
-    if !accept && !button_down {
+    if flags.determinism_active { return false }
+    if !flags.accept && !flags.button_down {
         state.last_up_reverts = reverts
         return false
     }
-    accept && state.last_up_reverts == reverts
+    flags.accept && state.last_up_reverts == reverts
+}
+
+@derive(Copy)
+pub struct PlayerControlCameraControlActiveFlags {
+    disabled: bool,
+    paused: bool,
 }
 
 // player_control_camera_control_is_active: enabled and not paused.
-pub fn player_control_camera_control_active(disabled: bool,
-                                            paused: bool) -> bool {
-    !disabled && !paused
+pub fn player_control_camera_control_active(flags: PlayerControlCameraControlActiveFlags) -> bool {
+    !flags.disabled && !flags.paused
 }
 
 // scripted_player_control_set_camera_control: returns the flag state and the
@@ -397,23 +416,35 @@ pub fn player_control_target_object_index(state: PlayerControlState,
     if object_exists { state.target_object_index } else { -1 }
 }
 
+@derive(Copy)
+pub struct PlayerControlFieldOfViewFlags {
+    has_unit: bool,
+    has_weapon: bool,
+}
+
 // player_control_get_field_of_view: 70 degrees without a unit; camera FOV
 // with no weapon; weapon zoom FOV with a weapon.
-pub fn player_control_field_of_view(has_unit: bool, has_weapon: bool,
+pub fn player_control_field_of_view(flags: PlayerControlFieldOfViewFlags,
                                     camera_field_of_view: f32,
                                     zoom_field_of_view: f32) -> f32 {
-    if !has_unit {
+    if !flags.has_unit {
         PLAYER_CONTROL_CAMERA_FOV_DEFAULT_DEGREES * PLAYER_CONTROL_PI / 180.0
-    } else if has_weapon { zoom_field_of_view }
+    } else if flags.has_weapon { zoom_field_of_view }
     else { camera_field_of_view }
+}
+
+@derive(Copy)
+pub struct PlayerControlDesiredWeaponFlags {
+    control_unit_matches: bool,
+    chosen_weapon_present: bool,
 }
 
 // player_control_get_desired_weapon: when the control's unit differs or the
 // chosen slot is empty, returns the unit's current weapon.
 pub fn player_control_desired_weapon(
-    control_unit_matches: bool, chosen_weapon_present: bool,
+    flags: PlayerControlDesiredWeaponFlags,
     chosen_weapon_index: i32, current_weapon_index: i32) -> i32 {
-    if !control_unit_matches || !chosen_weapon_present {
+    if !flags.control_unit_matches || !flags.chosen_weapon_present {
         current_weapon_index
     } else { chosen_weapon_index }
 }
@@ -634,7 +665,11 @@ test "player control script action note and test queries" {
     assert (state.action_flags & PLAYER_CONTROL_MOVE_FORWARD_BIT) != 0
     assert (state.action_flags & PLAYER_CONTROL_MOVE_LEFT_BIT) != 0
     player_control_action_test_note_input(mut state, 1 << 1, 0.0,
-        0.0, 0.0, 0.0, 0.0, true, true, true)
+        0.0, 0.0, 0.0, 0.0, PlayerControlActionTestNoteInputFlags {
+        accept: true,
+        back: true,
+        zoom_pressed: true,
+    })
     assert player_control_action_test_jump(state)
     assert player_control_action_test_zoom(state)
     assert player_control_action_test_flag(state, PLAYER_CONTROL_ACCEPT_BIT)
@@ -656,14 +691,39 @@ test "player control script action note and test queries" {
 
 test "player control skip, inhibit, unit state and look delta" {
     let skip = PlayerControlSkipState { last_up_reverts: 9 }
-    assert player_control_skip_press(false, false, 10, false, mut skip) == false
+    assert player_control_skip_press(PlayerControlSkipPressFlags {
+        accept: false,
+        button_down: false,
+        determinism_active: false,
+    }, 10, mut skip) == false
     assert skip.last_up_reverts == 10
-    assert player_control_skip_press(true, true, 10, false, mut skip)
-    assert player_control_skip_press(true, false, 10, false, mut skip)
-    assert !player_control_skip_press(true, false, 10, true, mut skip)
-    assert player_control_camera_control_active(false, false)
-    assert !player_control_camera_control_active(true, false)
-    assert !player_control_camera_control_active(false, true)
+    assert player_control_skip_press(PlayerControlSkipPressFlags {
+        accept: true,
+        button_down: true,
+        determinism_active: false,
+    }, 10, mut skip)
+    assert player_control_skip_press(PlayerControlSkipPressFlags {
+        accept: true,
+        button_down: false,
+        determinism_active: false,
+    }, 10, mut skip)
+    assert !player_control_skip_press(PlayerControlSkipPressFlags {
+        accept: true,
+        button_down: false,
+        determinism_active: true,
+    }, 10, mut skip)
+    assert player_control_camera_control_active(PlayerControlCameraControlActiveFlags {
+        disabled: false,
+        paused: false,
+    })
+    assert !player_control_camera_control_active(PlayerControlCameraControlActiveFlags {
+        disabled: true,
+        paused: false,
+    })
+    assert !player_control_camera_control_active(PlayerControlCameraControlActiveFlags {
+        disabled: false,
+        paused: true,
+    })
     assert scripted_player_control_set_camera_control(false) == (false, true)
     let state = player_control_state_new()
     assert state.unit_index == -1 && state.desired_weapon_index == -1
@@ -676,14 +736,32 @@ test "player control skip, inhibit, unit state and look delta" {
     state.target_object_index = 8
     assert player_control_target_object_index(state, true) == 8
     assert player_control_target_object_index(state, false) == -1
-    let fov_default = player_control_field_of_view(false, false, 1.0, 0.5)
+    let fov_default = player_control_field_of_view(PlayerControlFieldOfViewFlags {
+        has_unit: false,
+        has_weapon: false,
+    }, 1.0, 0.5)
     assert std.f32.abs(fov_default - 70.0 * PLAYER_CONTROL_PI / 180.0) <
         0.001
-    assert player_control_field_of_view(true, false, 1.0, 0.5) == 1.0
-    assert player_control_field_of_view(true, true, 1.0, 0.5) == 0.5
-    assert player_control_desired_weapon(false, true, 2, 1) == 1
-    assert player_control_desired_weapon(true, false, 2, 1) == 1
-    assert player_control_desired_weapon(true, true, 2, 1) == 2
+    assert player_control_field_of_view(PlayerControlFieldOfViewFlags {
+        has_unit: true,
+        has_weapon: false,
+    }, 1.0, 0.5) == 1.0
+    assert player_control_field_of_view(PlayerControlFieldOfViewFlags {
+        has_unit: true,
+        has_weapon: true,
+    }, 1.0, 0.5) == 0.5
+    assert player_control_desired_weapon(PlayerControlDesiredWeaponFlags {
+        control_unit_matches: false,
+        chosen_weapon_present: true,
+    }, 2, 1) == 1
+    assert player_control_desired_weapon(PlayerControlDesiredWeaponFlags {
+        control_unit_matches: true,
+        chosen_weapon_present: false,
+    }, 2, 1) == 1
+    assert player_control_desired_weapon(PlayerControlDesiredWeaponFlags {
+        control_unit_matches: true,
+        chosen_weapon_present: true,
+    }, 2, 1) == 2
     let unit_state = player_control_new_unit(5, -0.5, 0.2, 2, 1, 0)
     assert unit_state.unit_index == 5 && unit_state.desired_weapon_index == 2
     assert std.f32.abs(unit_state.desired_facing_yaw -

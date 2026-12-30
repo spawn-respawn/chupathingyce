@@ -33,8 +33,14 @@ pub fn headhunter_empty() -> HeadhunterState {
         skulls_available: 0, announcements: Vec.new<str>() }
 }
 
-pub fn headhunter_enabled(king_game: bool, headhunter_setting: bool) -> bool {
-    king_game && headhunter_setting
+@derive(Copy)
+pub struct HeadhunterEnabledFlags {
+    king_game: bool,
+    headhunter_setting: bool,
+}
+
+pub fn headhunter_enabled(flags: HeadhunterEnabledFlags) -> bool {
+    flags.king_game && flags.headhunter_setting
 }
 
 pub fn headhunter_hill_nav_point(has_hill: bool) -> Option<str> {
@@ -45,9 +51,14 @@ pub fn headhunter_object_is_skull(object_name: str) -> bool {
     object_name == HEADHUNTER_SKULL_OBJECT
 }
 
-pub fn headhunter_can_delete_skull(object_index: i32, exists: bool,
-                                    deletable: bool) -> bool {
-    object_index >= 0 && exists && deletable
+@derive(Copy)
+pub struct HeadhunterCanDeleteSkullFlags {
+    exists: bool,
+    deletable: bool,
+}
+
+pub fn headhunter_can_delete_skull(object_index: i32, flags: HeadhunterCanDeleteSkullFlags) -> bool {
+    object_index >= 0 && flags.exists && flags.deletable
 }
 
 pub fn headhunter_own_skull(killing_player_index: i32,
@@ -128,12 +139,18 @@ pub fn headhunter_read_carried(counts: [i32; 4], count: i32) -> [i32; 4] {
     mut_out
 }
 
+@derive(Copy)
+pub struct HeadhunterPlayerKilledAfterFlags {
+    friendly_fire: bool,
+    on_hill: bool,
+}
+
 pub fn headhunter_player_killed_after(killing_player_index: i32,
                                        dead_player_index: i32,
-                                       friendly_fire: bool, on_hill: bool)
+                                       flags: HeadhunterPlayerKilledAfterFlags)
     -> bool {
-    if friendly_fire { return false }
-    killing_player_index != dead_player_index && !on_hill
+    if flags.friendly_fire { return false }
+    killing_player_index != dead_player_index && !flags.on_hill
 }
 
 pub fn headhunter_allow_pick_up(weapon_index: i32) -> bool {
@@ -168,8 +185,8 @@ fn headhunter_state_copy(state: HeadhunterState) -> HeadhunterState {
 }
 
 test "headhunter rules and skull counts" {
-    assert headhunter_enabled(true, true)
-    assert !headhunter_enabled(false, true)
+    assert headhunter_enabled(HeadhunterEnabledFlags { king_game: true, headhunter_setting: true })
+    assert !headhunter_enabled(HeadhunterEnabledFlags { king_game: false, headhunter_setting: true })
     assert headhunter_object_is_skull(HEADHUNTER_SKULL_OBJECT)
     assert headhunter_own_skull(1, 1, false)
     assert !headhunter_own_skull(1, 2, false)
@@ -191,8 +208,14 @@ test "headhunter state carried and kill policy" {
     let counts: [i32; 4] = [1, 2, 3, 4]
     assert headhunter_write_carried(counts, 4) == 10
     assert headhunter_read_carried(counts, 2)[1] == 2
-    assert headhunter_player_killed_after(1, 2, false, false)
-    assert !headhunter_player_killed_after(1, 2, true, false)
+    assert headhunter_player_killed_after(1, 2, HeadhunterPlayerKilledAfterFlags {
+        friendly_fire: false,
+        on_hill: false,
+    })
+    assert !headhunter_player_killed_after(1, 2, HeadhunterPlayerKilledAfterFlags {
+        friendly_fire: true,
+        on_hill: false,
+    })
     assert headhunter_allow_pick_up(-1)
     assert !headhunter_allow_pick_up(1)
     assert headhunter_format_score(5, "Hill") == "Hill: 5"

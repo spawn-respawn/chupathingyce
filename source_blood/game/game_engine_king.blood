@@ -90,18 +90,23 @@ pub struct KingHillStateResult {
     play_controlled_sound: bool,
 }
 
+@derive(Copy)
+pub struct KingCalculateHillStateFlags {
+    teams: bool,
+    headhunter_enabled: bool,
+}
+
 // king_calculate_hill_state: team and free-for-all hill control.
-pub fn king_calculate_hill_state(teams: bool, occupants: [KingHillOccupant],
+pub fn king_calculate_hill_state(flags: KingCalculateHillStateFlags, occupants: [KingHillOccupant],
                                  state: i32, controlled_count: i32,
-                                 previous_controller: i32,
-                                 headhunter_enabled: bool)
+                                 previous_controller: i32)
     -> KingHillStateResult {
     let result = KingHillStateResult {
         hill_state: state, controlled_count: controlled_count,
         previous_controller: previous_controller,
         play_contested_sound: false, play_controlled_sound: false,
     }
-    if teams {
+    if flags.teams {
         let mut_red: i32 = 0
         let mut_blue: i32 = 0
         let mut_index: u64 = 0
@@ -116,7 +121,7 @@ pub fn king_calculate_hill_state(teams: bool, occupants: [KingHillOccupant],
             if mut_red > 0 {
                 result.hill_state = KING_HILL_CONTESTED
                 if result.controlled_count > KING_HILL_CONTROL_TIME &&
-                    !headhunter_enabled {
+                    !flags.headhunter_enabled {
                     result.play_contested_sound = true
                 }
                 result.controlled_count = 0
@@ -150,7 +155,7 @@ pub fn king_calculate_hill_state(teams: bool, occupants: [KingHillOccupant],
         if mut_player_count > 1 {
             result.hill_state = KING_HILL_CONTESTED
             if result.controlled_count > KING_HILL_CONTROL_TIME &&
-                !headhunter_enabled {
+                !flags.headhunter_enabled {
                 result.play_contested_sound = true
             }
             result.controlled_count = 0
@@ -171,7 +176,7 @@ pub fn king_calculate_hill_state(teams: bool, occupants: [KingHillOccupant],
         }
     }
     if result.controlled_count == KING_HILL_CONTROL_TIME &&
-        !headhunter_enabled {
+        !flags.headhunter_enabled {
         result.play_controlled_sound = true
     }
     result
@@ -242,9 +247,15 @@ pub fn king_player_score_update(score: i32, score_tick: i32,
     result
 }
 
-pub fn king_hill_timer_tick(moving_hill: bool, can_score: bool,
+@derive(Copy)
+pub struct KingHillTimerTickFlags {
+    moving_hill: bool,
+    can_score: bool,
+}
+
+pub fn king_hill_timer_tick(flags: KingHillTimerTickFlags,
                             timer: i32) -> (i32, bool) {
-    if !moving_hill || !can_score { return (timer, false) }
+    if !flags.moving_hill || !flags.can_score { return (timer, false) }
     let next = timer - 1
     if next == 0 { (KING_HILL_MOVE_TIME, true) }
     else { (next, false) }
@@ -260,23 +271,32 @@ test "king hill containment and state" {
         KingHillOccupant { player_slot: 0, team_index: 0, on_hill: true },
         KingHillOccupant { player_slot: 1, team_index: 1, on_hill: true },
     ]
-    let contested = king_calculate_hill_state(true, red_blue,
-        KING_HILL_CONTROLLED_RED, 1, -1, false)
+    let contested = king_calculate_hill_state(KingCalculateHillStateFlags {
+        teams: true,
+        headhunter_enabled: false,
+    }, red_blue,
+        KING_HILL_CONTROLLED_RED, 1, -1)
     assert contested.hill_state == KING_HILL_CONTESTED
     assert contested.controlled_count == 0
     let red_only: [KingHillOccupant; 1] = [
         KingHillOccupant { player_slot: 0, team_index: 0, on_hill: true },
     ]
-    let red = king_calculate_hill_state(true, red_only,
-        KING_HILL_CONTROLLED_RED, 10, -1, false)
+    let red = king_calculate_hill_state(KingCalculateHillStateFlags {
+        teams: true,
+        headhunter_enabled: false,
+    }, red_only,
+        KING_HILL_CONTROLLED_RED, 10, -1)
     assert red.hill_state == KING_HILL_CONTROLLED_RED
     assert red.controlled_count == 11
     let free: [KingHillOccupant; 2] = [
         KingHillOccupant { player_slot: 2, team_index: 2, on_hill: true },
         KingHillOccupant { player_slot: 3, team_index: 3, on_hill: false },
     ]
-    let controlled = king_calculate_hill_state(false, free,
-        KING_HILL_CONTROLLED, 5, 2, false)
+    let controlled = king_calculate_hill_state(KingCalculateHillStateFlags {
+        teams: false,
+        headhunter_enabled: false,
+    }, free,
+        KING_HILL_CONTROLLED, 5, 2)
     assert controlled.hill_state == KING_HILL_CONTROLLED
     assert controlled.controlled_count == 6
     assert controlled.previous_controller == 2
@@ -284,8 +304,11 @@ test "king hill containment and state" {
         KingHillOccupant { player_slot: 2, team_index: 2, on_hill: true },
         KingHillOccupant { player_slot: 3, team_index: 3, on_hill: true },
     ]
-    let fc = king_calculate_hill_state(false, free_contested,
-        KING_HILL_CONTROLLED, 301, 2, false)
+    let fc = king_calculate_hill_state(KingCalculateHillStateFlags {
+        teams: false,
+        headhunter_enabled: false,
+    }, free_contested,
+        KING_HILL_CONTROLLED, 301, 2)
     assert fc.hill_state == KING_HILL_CONTESTED && fc.play_contested_sound
     assert fc.previous_controller == -1
 }
@@ -314,12 +337,24 @@ test "king hill selection scoring and timers" {
     assert ended.game_ended
     let interval = king_player_score_update(149, 0, 100, 5, true)
     assert interval.play_countdown_sound
-    let (ready_timer, moved) = king_hill_timer_tick(true, true, 1)
+    let (ready_timer, moved) = king_hill_timer_tick(KingHillTimerTickFlags {
+        moving_hill: true,
+        can_score: true,
+    }, 1)
     assert ready_timer == KING_HILL_MOVE_TIME && moved
-    let (hold_timer, not_moved) = king_hill_timer_tick(true, true, 10)
+    let (hold_timer, not_moved) = king_hill_timer_tick(KingHillTimerTickFlags {
+        moving_hill: true,
+        can_score: true,
+    }, 10)
     assert hold_timer == 9 && !not_moved
-    let (speed_timer, speed_moved) = king_hill_timer_tick(true, true, 1)
+    let (speed_timer, speed_moved) = king_hill_timer_tick(KingHillTimerTickFlags {
+        moving_hill: true,
+        can_score: true,
+    }, 1)
     assert speed_timer == KING_HILL_MOVE_TIME && speed_moved
-    let (paused_timer, paused_moved) = king_hill_timer_tick(false, true, 1)
+    let (paused_timer, paused_moved) = king_hill_timer_tick(KingHillTimerTickFlags {
+        moving_hill: false,
+        can_score: true,
+    }, 1)
     assert paused_timer == 1 && !paused_moved
 }

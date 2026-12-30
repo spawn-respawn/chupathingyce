@@ -10,21 +10,34 @@ pub fn live_language(config_language: str) -> str {
     if config_language.len() == 0 { "en" } else { config_language.clone() }
 }
 
-pub fn game_files_cache_path(save_root: str, title: str, language: str,
-                             name: str) -> Option<str> {
-    if save_root.len() == 0 || title.len() == 0 || language.len() == 0 { return .None }
-    .Some("${save_root}/${DELTA_GAME_FILES_CACHE_FOLDER}/${title}/${language}/${name}".clone())
+pub struct GameFileKey {
+    title: str,
+    language: str,
+    name: str,
+}
+
+pub fn game_files_cache_path(save_root: str, key: GameFileKey) -> Option<str> {
+    if save_root.len() == 0 || key.title.len() == 0 || key.language.len() == 0 { return .None }
+    .Some("${save_root}/${DELTA_GAME_FILES_CACHE_FOLDER}/${key.title}/${key.language}/${key.name}".clone())
 }
 
 pub fn game_files_cache_read_result(open_ok: bool, size: i32, read: i32) -> i32 {
     if !open_ok || size <= 0 || read < 0 || read >= size { -1 } else { read }
 }
 
-pub fn game_files_cache_write_ok(file_open: bool, wrote_all: bool, flush_ok: bool,
-                                 close_ok: bool, rename_ok: bool,
-                                 windows_remove_retry: bool) -> bool {
-    if !file_open || !wrote_all || !flush_ok || !close_ok { return false }
-    rename_ok || windows_remove_retry
+@derive(Copy)
+pub struct GameFilesCacheWriteOkFlags {
+    file_open: bool,
+    wrote_all: bool,
+    flush_ok: bool,
+    close_ok: bool,
+    rename_ok: bool,
+    windows_remove_retry: bool,
+}
+
+pub fn game_files_cache_write_ok(flags: GameFilesCacheWriteOkFlags) -> bool {
+    if !flags.file_open || !flags.wrote_all || !flags.flush_ok || !flags.close_ok { return false }
+    flags.rename_ok || flags.windows_remove_retry
 }
 
 pub fn live_get_length(http_ok: bool, response_len: u64) -> i32 {
@@ -38,8 +51,8 @@ pub fn delta_game_files_poll_needed(game_browser_build: bool) -> bool {
 test "game files cache path and read bounded rules" {
     assert live_language("") == "en"
     assert live_language("fr") == "fr"
-    assert game_files_cache_path("/save", "halo", "en", "playlists") is .Some("/save/delta_game_files/halo/en/playlists")
-    assert game_files_cache_path("", "halo", "en", "x") is .None
+    assert game_files_cache_path("/save", GameFileKey { title: "halo", language: "en", name: "playlists" }) is .Some("/save/delta_game_files/halo/en/playlists")
+    assert game_files_cache_path("", GameFileKey { title: "halo", language: "en", name: "x" }) is .None
     assert game_files_cache_read_result(true, 10, 9) == 9
     assert game_files_cache_read_result(true, 10, 10) == -1
     assert game_files_cache_read_result(false, 10, 5) == -1
@@ -48,10 +61,38 @@ test "game files cache path and read bounded rules" {
 }
 
 test "game files cache write success sequence" {
-    assert game_files_cache_write_ok(true, true, true, true, true, false)
-    assert game_files_cache_write_ok(true, true, true, true, false, true)
-    assert !game_files_cache_write_ok(true, true, true, true, false, false)
-    assert !game_files_cache_write_ok(true, false, true, true, true, true)
+    assert game_files_cache_write_ok(GameFilesCacheWriteOkFlags {
+        file_open: true,
+        wrote_all: true,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: true,
+        windows_remove_retry: false,
+    })
+    assert game_files_cache_write_ok(GameFilesCacheWriteOkFlags {
+        file_open: true,
+        wrote_all: true,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: false,
+        windows_remove_retry: true,
+    })
+    assert !game_files_cache_write_ok(GameFilesCacheWriteOkFlags {
+        file_open: true,
+        wrote_all: true,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: false,
+        windows_remove_retry: false,
+    })
+    assert !game_files_cache_write_ok(GameFilesCacheWriteOkFlags {
+        file_open: true,
+        wrote_all: false,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: true,
+        windows_remove_retry: true,
+    })
     assert delta_game_files_poll_needed(true)
     assert !delta_game_files_poll_needed(false)
 }

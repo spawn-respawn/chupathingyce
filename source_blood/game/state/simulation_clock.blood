@@ -38,11 +38,16 @@ fn sim_clock_clear_slot(mut shell: SimClockShell) {
     }
 }
 
+@derive(Copy)
+pub struct SimClockOpenFlags {
+    arena_ready: bool,
+    slot_ready: bool,
+}
+
 // Mirrors chupa_clock_open: reject a second open or missing arena/checkpoint
 // storage, then zero the clock and the 32-byte checkpoint wire image.
-pub fn sim_clock_open(mut shell: SimClockShell, arena_ready: bool,
-                      slot_ready: bool) -> bool {
-    if shell.open || !arena_ready || !slot_ready { return false }
+pub fn sim_clock_open(mut shell: SimClockShell, flags: SimClockOpenFlags) -> bool {
+    if shell.open || !flags.arena_ready || !flags.slot_ready { return false }
     shell.open = true
     shell.clock = sim_clock()
     sim_clock_clear_slot(mut shell)
@@ -96,11 +101,11 @@ test "simulation clock shell opens captures and commits through state clock" {
     let shell = sim_clock_shell_new()
     assert !sim_clock_is_open(shell)
     assert !sim_clock_capture(mut shell)
-    assert !sim_clock_open(mut shell, false, true)
-    assert !sim_clock_open(mut shell, true, false)
-    assert sim_clock_open(mut shell, true, true)
+    assert !sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: false, slot_ready: true })
+    assert !sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: true, slot_ready: false })
+    assert sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: true, slot_ready: true })
     assert sim_clock_is_open(shell)
-    assert !sim_clock_open(mut shell, true, true)
+    assert !sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: true, slot_ready: true })
 
     // A fresh open zero-initializes the slot; capture writes the CLK1 image.
     let opened = sim_clock_slot(shell)
@@ -132,7 +137,7 @@ test "simulation clock shell opens captures and commits through state clock" {
     assert !sim_clock_slot(shell).ready
     assert !sim_clock_capture(mut shell)
     assert !sim_clock_commit(mut shell, staged)
-    assert sim_clock_open(mut shell, true, true)
+    assert sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: true, slot_ready: true })
     let reopened = sim_clock_slot(shell)
     assert reopened.ready && reopened.bytes[4] == 0 && reopened.bytes[12] == 0
     assert sim_clock_state(shell).local_time == 0
@@ -140,7 +145,7 @@ test "simulation clock shell opens captures and commits through state clock" {
 
 test "simulation clock commit and decode keep state clock validation" {
     let shell = sim_clock_shell_new()
-    assert sim_clock_open(mut shell, true, true)
+    assert sim_clock_open(mut shell, SimClockOpenFlags { arena_ready: true, slot_ready: true })
     let invalid_speed = SimClock {
         local_time: 0, server_time: 0, speed: 101.0, leftover_dt: 0.0,
         last_local_time_elapsed: 0, initialized: 0, active: 0, paused: 0,

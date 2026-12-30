@@ -87,9 +87,15 @@ pub struct MccAudioStorage {
     valid: bool,
 }
 
-pub fn mcc_audio_frames(pcm_ok: bool, channels: i32, rate: u32,
-                        frames: u32, out_present: bool) -> bool {
-    pcm_ok && channels > 0 && rate > 0 && frames > 0 && out_present
+@derive(Copy)
+pub struct MccAudioFramesFlags {
+    pcm_ok: bool,
+    out_present: bool,
+}
+
+pub fn mcc_audio_frames(flags: MccAudioFramesFlags, channels: i32, rate: u32,
+                        frames: u32) -> bool {
+    flags.pcm_ok && channels > 0 && rate > 0 && frames > 0 && flags.out_present
 }
 
 pub fn mcc_audio_store(storage: Option<MccAudioStorage>, pcm_ok: bool,
@@ -108,9 +114,15 @@ pub fn mcc_audio_store_raw(storage: Option<MccAudioStorage>, bytes: u32,
     .Some(mut_storage)
 }
 
-pub fn mcc_audio_prepare(runtime_ok: bool, tags_loaded: bool,
-                         memory_ok: bool) -> bool {
-    runtime_ok && tags_loaded && memory_ok
+@derive(Copy)
+pub struct MccAudioPrepareFlags {
+    runtime_ok: bool,
+    tags_loaded: bool,
+    memory_ok: bool,
+}
+
+pub fn mcc_audio_prepare(flags: MccAudioPrepareFlags) -> bool {
+    flags.runtime_ok && flags.tags_loaded && flags.memory_ok
 }
 
 pub fn mcc_audio_tag_storage(tag: i32, storage: Option<MccAudioStorage>)
@@ -161,8 +173,8 @@ test "MCC audio IMA reserve storage and bounds" {
     assert mcc_audio_read(.Some(storage), 90, 10, true)
     assert !mcc_audio_read(.Some(storage), 91, 10, true)
     assert mcc_audio_contains(.Some(storage), 0, 100)
-    assert mcc_audio_frames(true, 2, 44100, 10, true)
-    assert mcc_audio_prepare(true, true, true)
+    assert mcc_audio_frames(MccAudioFramesFlags { pcm_ok: true, out_present: true }, 2, 44100, 10)
+    assert mcc_audio_prepare(MccAudioPrepareFlags { runtime_ok: true, tags_loaded: true, memory_ok: true })
     let mut_dispose = Option.Some(storage)
     assert mcc_audio_dispose(mut mut_dispose) == 1
 }

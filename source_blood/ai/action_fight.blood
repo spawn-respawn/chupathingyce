@@ -64,23 +64,28 @@ pub fn ai_action_fight_control(vehicle_driver_type: i32, combat_status: i32,
     mut_control
 }
 
+@derive(Copy)
+pub struct AiActionFightTargetUnreachableFlags {
+    has_ranged_weapon: bool,
+    at_current_firing_position: bool,
+}
+
 // action_fight_perform unreachable test for target types >= 7.
 pub fn ai_action_fight_target_unreachable(target_type: i32,
-                                          has_ranged_weapon: bool,
+                                          flags: AiActionFightTargetUnreachableFlags,
                                           prop_distance: f32,
                                           weapon_maximum_range: f32,
-                                          at_current_firing_position: bool,
                                           firing_position_distance_squared: f32,
                                           firing_to_prop_distance_squared: f32,
                                           tolerance: f32) -> bool {
     if target_type < AI_ACTION_FIGHT_TARGET_UNREACHABLE_TYPE {
         return false
     }
-    if has_ranged_weapon {
+    if flags.has_ranged_weapon {
         if prop_distance < weapon_maximum_range {
             return false
         }
-        if at_current_firing_position &&
+        if flags.at_current_firing_position &&
             firing_position_distance_squared > tolerance * tolerance &&
             firing_to_prop_distance_squared <
                 weapon_maximum_range * weapon_maximum_range {
@@ -90,11 +95,16 @@ pub fn ai_action_fight_target_unreachable(target_type: i32,
     true
 }
 
+@derive(Copy)
+pub struct AiActionFightShouldDiscardFlags {
+    timer_hit_zero: bool,
+    current_position_present: bool,
+    found_outside_range: bool,
+}
+
 // action_fight_update firing-position discard decision.
-pub fn ai_action_fight_should_discard(timer_hit_zero: bool,
-                                      current_position_present: bool,
-                                      found_outside_range: bool) -> bool {
-    timer_hit_zero && current_position_present && !found_outside_range
+pub fn ai_action_fight_should_discard(flags: AiActionFightShouldDiscardFlags) -> bool {
+    flags.timer_hit_zero && flags.current_position_present && !flags.found_outside_range
 }
 
 test "action fight timers and control" {
@@ -118,13 +128,44 @@ test "action fight timers and control" {
     assert engaged.look_priority == 7
     assert !engaged.stationary_crouch
     assert !ai_action_fight_control(4, 7, false).shoot_at_target
-    assert !ai_action_fight_target_unreachable(6, false, 100.0, 10.0, false, 0.0, 0.0, 0.5)
-    assert !ai_action_fight_target_unreachable(7, true, 5.0, 10.0, false, 0.0, 0.0, 0.5)
-    assert !ai_action_fight_target_unreachable(7, true, 50.0, 10.0, true, 4.0, 1.0, 0.5)
-    assert ai_action_fight_target_unreachable(7, true, 50.0, 10.0, true, 0.01, 100.0, 0.5)
-    assert ai_action_fight_target_unreachable(7, false, 50.0, 10.0, true, 4.0, 1.0, 0.5)
-    assert ai_action_fight_should_discard(true, true, false)
-    assert !ai_action_fight_should_discard(false, true, false)
-    assert !ai_action_fight_should_discard(true, false, false)
-    assert !ai_action_fight_should_discard(true, true, true)
+    assert !ai_action_fight_target_unreachable(6, AiActionFightTargetUnreachableFlags {
+        has_ranged_weapon: false,
+        at_current_firing_position: false,
+    }, 100.0, 10.0, 0.0, 0.0, 0.5)
+    assert !ai_action_fight_target_unreachable(7, AiActionFightTargetUnreachableFlags {
+        has_ranged_weapon: true,
+        at_current_firing_position: false,
+    }, 5.0, 10.0, 0.0, 0.0, 0.5)
+    assert !ai_action_fight_target_unreachable(7, AiActionFightTargetUnreachableFlags {
+        has_ranged_weapon: true,
+        at_current_firing_position: true,
+    }, 50.0, 10.0, 4.0, 1.0, 0.5)
+    assert ai_action_fight_target_unreachable(7, AiActionFightTargetUnreachableFlags {
+        has_ranged_weapon: true,
+        at_current_firing_position: true,
+    }, 50.0, 10.0, 0.01, 100.0, 0.5)
+    assert ai_action_fight_target_unreachable(7, AiActionFightTargetUnreachableFlags {
+        has_ranged_weapon: false,
+        at_current_firing_position: true,
+    }, 50.0, 10.0, 4.0, 1.0, 0.5)
+    assert ai_action_fight_should_discard(AiActionFightShouldDiscardFlags {
+        timer_hit_zero: true,
+        current_position_present: true,
+        found_outside_range: false,
+    })
+    assert !ai_action_fight_should_discard(AiActionFightShouldDiscardFlags {
+        timer_hit_zero: false,
+        current_position_present: true,
+        found_outside_range: false,
+    })
+    assert !ai_action_fight_should_discard(AiActionFightShouldDiscardFlags {
+        timer_hit_zero: true,
+        current_position_present: false,
+        found_outside_range: false,
+    })
+    assert !ai_action_fight_should_discard(AiActionFightShouldDiscardFlags {
+        timer_hit_zero: true,
+        current_position_present: true,
+        found_outside_range: true,
+    })
 }

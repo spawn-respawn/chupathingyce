@@ -402,15 +402,20 @@ fn render_sprite_rint_byte(value: f32) -> u32 {
     rounded.to_u32() & 0xff
 }
 
+@derive(Copy)
+pub struct BuildSpritePixelFlags {
+    framebuffer_blend_function: bool,
+    nonlinear_tint: bool,
+}
+
 // real_argb_color_to_pixel32 then the build_sprite alpha/fade blend.
 pub fn build_sprite_pixel(color: RenderArgbaColor, fade: f32,
-                          framebuffer_blend_function: bool,
-                          nonlinear_tint: bool) -> u32 {
+                          flags: BuildSpritePixelFlags) -> u32 {
     let pixel = (render_sprite_rint_byte(color.blue)) |
         (render_sprite_rint_byte(color.green) << 8) |
         (render_sprite_rint_byte(color.red) << 16) |
         (render_sprite_rint_byte(color.alpha) << 24)
-    let alpha = if framebuffer_blend_function && !nonlinear_tint {
+    let alpha = if flags.framebuffer_blend_function && !flags.nonlinear_tint {
         fade * 255.0
     } else {
         ((pixel >> 24).to_f32()) * fade
@@ -422,6 +427,13 @@ pub fn build_sprite_pixel(color: RenderArgbaColor, fade: f32,
     (pixel & 0x00ffffff) | (clamped.to_u32() << 24)
 }
 
+@derive(Copy)
+pub struct BuildSpriteQuadFlags {
+    u_mirror: bool,
+    v_mirror: bool,
+    screen_space: bool,
+}
+
 // build_sprite's quad: texture UVs, registration offset, rotation, mirroring,
 // basis transform, screen-space path and the view-space bounding rectangle.
 pub fn build_sprite_quad(basis: CameraMatrix4x3,
@@ -430,8 +442,8 @@ pub fn build_sprite_quad(basis: CameraMatrix4x3,
                          bounds_x0: f32, bounds_y0: f32,
                          bounds_x1: f32, bounds_y1: f32,
                          registration_x: f32, registration_y: f32,
-                         rotation: f32, u_mirror: bool, v_mirror: bool,
-                         screen_space: bool, pixel: u32) -> RenderSpriteQuad {
+                         rotation: f32, flags: BuildSpriteQuadFlags, pixel: u32) -> RenderSpriteQuad {
+    let screen_space = flags.screen_space
     let mut_quad = render_sprite_quad_empty()
     mut_quad.screen_space = if screen_space { 1 } else { 0 }
     let mut_sine: f32 = 0.0
@@ -455,8 +467,8 @@ pub fn build_sprite_quad(basis: CameraMatrix4x3,
         let offset_y = (registration_y + bounds_y0) - v
         let mut_x = offset_x * mut_cosine - offset_y * mut_sine
         let mut_y = offset_y * mut_cosine + offset_x * mut_sine
-        if u_mirror { mut_x = -mut_x }
-        if v_mirror { mut_y = -mut_y }
+        if flags.u_mirror { mut_x = -mut_x }
+        if flags.v_mirror { mut_y = -mut_y }
         if screen_space {
             mut_quad.vertices[mut_vertex] = RenderSpriteVertex {
                 point: cam_point3(mut_x * scale + transformed_origin.x,
@@ -648,7 +660,11 @@ test "sprite quad vertices, pixels and rotational selection" {
         position: cam_zero_point(),
     }
     let quad = build_sprite_quad(matrix, cam_point3(10.0, 20.0, 30.0),
-        2.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, false, false, false,
+        2.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, BuildSpriteQuadFlags {
+            u_mirror: false,
+            v_mirror: false,
+            screen_space: false,
+        },
         0xff00ff00)
     assert quad.screen_space == 0
     assert quad.vertices[0].texture.x == 0.0 && quad.vertices[0].texture.y == 1.0
@@ -659,10 +675,16 @@ test "sprite quad vertices, pixels and rotational selection" {
     assert quad.bounds.x0 == 10.0 && quad.bounds.x1 == 12.0
     assert quad.bounds.y0 == 18.0 && quad.bounds.y1 == 20.0
     assert quad.bounds.z0 == 30.0 && quad.bounds.z1 == 30.0
-    let pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, false, false)
+    let pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, BuildSpritePixelFlags {
+        framebuffer_blend_function: false,
+        nonlinear_tint: false,
+    })
     assert (pixel >> 24) == 127
     assert (pixel & 0x00ffffff) == 0x00ffffff
-    let blend_pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, true, false)
+    let blend_pixel = build_sprite_pixel(RENDER_COLOR_WHITE, 0.5, BuildSpritePixelFlags {
+        framebuffer_blend_function: true,
+        nonlinear_tint: false,
+    })
     assert (blend_pixel >> 24) == 127
     // Rotational plan for an axis perpendicular to the origin vector selects
     // both the edge and face sprites and mirrors when the angle is negative.

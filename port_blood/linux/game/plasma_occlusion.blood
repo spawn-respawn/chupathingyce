@@ -138,13 +138,19 @@ pub fn plasma_overflow_slot(identities: [i32], seen: [u32], valid: [bool],
     mut_oldest
 }
 
-pub fn plasma_occlusion_enabled(plasma_lighting: bool,
-                                authored_emitter: bool,
-                                covenant_emitter: bool,
-                                occlusion: bool, muzzle: bool,
-                                vehicle: bool) -> bool {
-    ((plasma_lighting || authored_emitter || covenant_emitter) && occlusion) ||
-        muzzle || vehicle
+@derive(Copy)
+pub struct PlasmaOcclusionEnabledFlags {
+    plasma_lighting: bool,
+    authored_emitter: bool,
+    covenant_emitter: bool,
+    occlusion: bool,
+    muzzle: bool,
+    vehicle: bool,
+}
+
+pub fn plasma_occlusion_enabled(flags: PlasmaOcclusionEnabledFlags) -> bool {
+    ((flags.plasma_lighting || flags.authored_emitter || flags.covenant_emitter) && flags.occlusion) ||
+        flags.muzzle || flags.vehicle
 }
 
 test "plasma occlusion sampling and filter" {
@@ -192,6 +198,20 @@ test "plasma occlusion depth and overflow" {
     seen[2] = 10
     assert plasma_overflow_slot(identities, seen, valid, 7, 200) == 2
     assert plasma_overflow_slot(identities, seen, valid, 99, 200) == 2
-    assert plasma_occlusion_enabled(true, false, false, true, false, false)
-    assert !plasma_occlusion_enabled(false, false, false, true, false, false)
+    assert plasma_occlusion_enabled(PlasmaOcclusionEnabledFlags {
+        plasma_lighting: true,
+        authored_emitter: false,
+        covenant_emitter: false,
+        occlusion: true,
+        muzzle: false,
+        vehicle: false,
+    })
+    assert !plasma_occlusion_enabled(PlasmaOcclusionEnabledFlags {
+        plasma_lighting: false,
+        authored_emitter: false,
+        covenant_emitter: false,
+        occlusion: true,
+        muzzle: false,
+        vehicle: false,
+    })
 }

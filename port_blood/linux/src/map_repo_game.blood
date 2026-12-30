@@ -27,8 +27,14 @@ pub fn map_repo_game_empty() -> RepoGameState {
         last_refresh: -1, stopped: false, url: "" }
 }
 
-pub fn game_enabled(approved: bool, online: bool) -> bool {
-    approved && online
+@derive(Copy)
+pub struct GameEnabledFlags {
+    approved: bool,
+    online: bool,
+}
+
+pub fn game_enabled(flags: GameEnabledFlags) -> bool {
+    flags.approved && flags.online
 }
 
 pub fn asked_online(online: bool) -> bool { online }
@@ -71,13 +77,19 @@ pub fn game_stop(state: RepoGameState) -> RepoGameState {
         url: state.url.clone() }
 }
 
+@derive(Copy)
+pub struct GameGetDocumentFlags {
+    downloaded_ok: bool,
+    http_ok: bool,
+}
+
 pub fn game_get_document(state: RepoGameState, url: str, max_size: u32,
-                         size: u64, downloaded_ok: bool, http_ok: bool,
+                         size: u64, flags: GameGetDocumentFlags,
                          status: u32, why_size: i32)
     -> RepoGameResult {
     if !state.online { return RepoGameResult { ok: false,
         why: truncate("offline", why_size), state: repo_game_copy(state) } }
-    if !http_ok || status != 200 {
+    if !flags.http_ok || status != 200 {
         return RepoGameResult { ok: false,
             why: truncate("fetch refused", why_size), state: repo_game_copy(state) }
     }
@@ -85,7 +97,7 @@ pub fn game_get_document(state: RepoGameState, url: str, max_size: u32,
         return RepoGameResult { ok: false,
             why: truncate("document too large", why_size), state: repo_game_copy(state) }
     }
-    if !downloaded_ok || url == "" {
+    if !flags.downloaded_ok || url == "" {
         return RepoGameResult { ok: false,
             why: truncate("download failed", why_size), state: repo_game_copy(state) }
     }
@@ -122,7 +134,10 @@ pub fn map_repo_host_refused(path: str, map_name: str, message: str,
 }
 
 test "repo game urls paths and refresh state" {
-    assert game_enabled(true, true) && !game_enabled(false, true)
+    assert game_enabled(GameEnabledFlags {
+        approved: true,
+        online: true,
+    }) && !game_enabled(GameEnabledFlags { approved: false, online: true })
     assert kept_path("blood") == "maps/blood.map"
     assert map_repo_game_url("") == "https://repo.chupathingy.example/"
     assert map_repo_game_url("https://x/") == "https://x/"
@@ -137,10 +152,22 @@ test "repo game urls paths and refresh state" {
 test "repo game document download decisions" {
     let state = map_repo_game_transport(map_repo_game_empty(), true,
         "https://x/")
-    assert game_get_document(state, "u", 100, 10, true, true, 200, 80).ok
-    assert !game_get_document(state, "u", 100, 10, true, false, 500, 80).ok
-    assert !game_get_document(state, "u", 100, 101, true, true, 200, 80).ok
-    assert !game_get_document(state, "u", 100, 10, false, true, 200, 80).ok
+    assert game_get_document(state, "u", 100, 10, GameGetDocumentFlags {
+        downloaded_ok: true,
+        http_ok: true,
+    }, 200, 80).ok
+    assert !game_get_document(state, "u", 100, 10, GameGetDocumentFlags {
+        downloaded_ok: true,
+        http_ok: false,
+    }, 500, 80).ok
+    assert !game_get_document(state, "u", 100, 101, GameGetDocumentFlags {
+        downloaded_ok: true,
+        http_ok: true,
+    }, 200, 80).ok
+    assert !game_get_document(state, "u", 100, 10, GameGetDocumentFlags {
+        downloaded_ok: false,
+        http_ok: true,
+    }, 200, 80).ok
     assert file_blocked("a", "b", 80).0
     assert map_repo_file_refused("a", "map", "bad", 80).1 == "map: bad"
     assert map_repo_host_refused("a", "map", "no", 80).0

@@ -68,9 +68,15 @@ pub fn SDL_RenamePath(old_path: str, new_path: str, ok: bool) -> bool {
 
 pub fn SDL_RemovePath(path: str, ok: bool) -> bool { path != "" && ok }
 
-pub fn SDL_GetPathInfo(path: str, exists: bool, directory: bool,
+@derive(Copy)
+pub struct SDLGetPathInfoFlags {
+    exists: bool,
+    directory: bool,
+}
+
+pub fn SDL_GetPathInfo(path: str, flags: SDLGetPathInfoFlags,
                        size: u64) -> (bool, bool, u64) {
-    (path != "" && exists, directory, size)
+    (path != "" && flags.exists, flags.directory, size)
 }
 
 pub fn SDL_GetBasePath(path: str) -> str { path.clone() }
@@ -87,14 +93,20 @@ pub fn found_add(found: SdlGlob, name: str) -> SdlGlob {
     SdlGlob { matches: matches, count: matches.len() }
 }
 
+@derive(Copy)
+pub struct FoundSearchFlags {
+    folders_only: bool,
+    process_ok: bool,
+}
+
 pub fn found_search(found: SdlGlob, names: Vec<str>,
-                    folders_only: bool, process_ok: bool) -> SdlGlob {
-    if !process_ok { return found_copy(found) }
+                    flags: FoundSearchFlags) -> SdlGlob {
+    if !flags.process_ok { return found_copy(found) }
     let mut_f = found_copy(found)
     let mut_i: u64 = 0
     while mut_i < names.len() {
         let name = names[mut_i]
-        if !folders_only || name.ends_with("/") {
+        if !flags.folders_only || name.ends_with("/") {
             mut_f = found_add(mut_f, name)
         }
         mut_i += 1
@@ -112,10 +124,18 @@ fn found_copy(f: SdlGlob) -> SdlGlob {
     SdlGlob { matches: matches, count: f.count }
 }
 
-pub fn SDL_GlobDirectory(local_names: Vec<str>, folders_only: bool,
-                         process_ok: bool) -> SdlGlob {
+@derive(Copy)
+pub struct SDLGlobDirectoryFlags {
+    folders_only: bool,
+    process_ok: bool,
+}
+
+pub fn SDL_GlobDirectory(local_names: Vec<str>, flags: SDLGlobDirectoryFlags) -> SdlGlob {
     let empty = SdlGlob { matches: Vec.new<str>(), count: 0 }
-    found_search(empty, local_names, folders_only, process_ok)
+    found_search(empty, local_names, FoundSearchFlags {
+        folders_only: flags.folders_only,
+        process_ok: flags.process_ok,
+    })
 }
 
 pub fn SDL_GL_GetProcAddress(name: str, found: bool) -> Option<u64> {
@@ -151,9 +171,15 @@ pub fn SDL_GetAudioStreamDevice(open: bool) -> bool { open }
 pub fn SDL_GetAudioDeviceFormat(spec: [i32; 2]) -> (bool, [i32; 2]) {
     (spec[0] > 0 && spec[1] > 0, spec)
 }
-pub fn SDL_OpenAudioDeviceStream(device_ok: bool, callback_ok: bool)
+@derive(Copy)
+pub struct SDLOpenAudioDeviceStreamFlags {
+    device_ok: bool,
+    callback_ok: bool,
+}
+
+pub fn SDL_OpenAudioDeviceStream(flags: SDLOpenAudioDeviceStreamFlags)
     -> bool {
-    device_ok && callback_ok
+    flags.device_ok && flags.callback_ok
 }
 pub fn SDL_ResumeAudioStreamDevice(open: bool) -> bool { open }
 pub fn SDL_PutAudioStreamData(length: i32, ok: bool) -> bool {
@@ -171,20 +197,26 @@ test "headless SDL errors comparison and files" {
     assert SDL_SaveFile("p", 3, true)
     assert SDL_IOFromFile("p", "r") is .Some(_)
     assert SDL_RenamePath("a", "b", true)
-    assert SDL_GetPathInfo("p", true, true, 10).1
+    assert SDL_GetPathInfo("p", SDLGetPathInfoFlags { exists: true, directory: true }, 10).1
     assert SDL_GetAudioPlaybackDevices(2).len() == 2
     assert SDL_GetTicks(100, 250) == 150
 }
 
 test "headless SDL globs and audio" {
-    let found = SDL_GlobDirectory(["a.txt", "dir/"], false, true)
+    let found = SDL_GlobDirectory(["a.txt", "dir/"], SDLGlobDirectoryFlags {
+        folders_only: false,
+        process_ok: true,
+    })
     assert found.count == 2 && found.matches.len() == 2
-    let dirs = SDL_GlobDirectory(["a.txt", "dir/"], true, true)
+    let dirs = SDL_GlobDirectory(["a.txt", "dir/"], SDLGlobDirectoryFlags {
+        folders_only: true,
+        process_ok: true,
+    })
     assert dirs.count == 1 && dirs.matches[0] == "dir/"
     assert SDL_GL_ExtensionSupported("GL_ARB_x", true)
     assert SDL_GetAudioDeviceName(SDL_GetAudioPlaybackDevices(1), 0) == "device-0"
     assert SDL_DestroyAudioStream(true) == false
     assert SDL_GetAudioDeviceFormat([48000, 2]).0
-    assert SDL_OpenAudioDeviceStream(true, true)
+    assert SDL_OpenAudioDeviceStream(SDLOpenAudioDeviceStreamFlags { device_ok: true, callback_ok: true })
     assert SDL_PutAudioStreamData(10, true)
 }

@@ -26,19 +26,25 @@ pub fn ai_type_elite_decision_plan() -> AiTypeDecisionPlan {
 pub const AI_TYPE_ELITE_SURPRISE_LEVEL: i32 = 4
 pub const AI_TYPE_ELITE_GUARD_COWER_TICKS: i32 = 30
 
+@derive(Copy)
+pub struct AiTypeEliteCowerFromShieldFlags {
+    cower: bool,
+    cower_panicked: bool,
+    cower_from_retreat: bool,
+}
+
 // Guard cower shield gate shared by elite/jackal decide_action. Only a cower
 // that was neither panicked nor entered from retreat is re-evaluated: below
 // the combat-status-dependent shield fraction it stays cowering for 30 ticks,
 // otherwise it emerges and clears the timer.
-pub fn ai_type_elite_cower_from_shield(cower: bool, cower_panicked: bool,
-                                      cower_from_retreat: bool,
+pub fn ai_type_elite_cower_from_shield(flags: AiTypeEliteCowerFromShieldFlags,
                                       combat_status: i32, shield_vitality: f32,
                                       shield_fraction_emerge_attack: f32,
                                       shield_fraction_emerge_pursue: f32)
     -> (bool, i32) {
-    let mut_cower = cower
+    let mut_cower = flags.cower
     let mut_ticks = 0
-    if cower && !cower_panicked && !cower_from_retreat {
+    if flags.cower && !flags.cower_panicked && !flags.cower_from_retreat {
         let fraction = if combat_status >= 4 {
             shield_fraction_emerge_attack
         } else {
@@ -67,11 +73,27 @@ test "actor type elite decision plan" {
     assert plan.grenade == true
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
-    let low = ai_type_elite_cower_from_shield(true, false, false, 4, 0.2, 0.4, 0.3)
+    let low = ai_type_elite_cower_from_shield(AiTypeEliteCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: false,
+        cower_from_retreat: false,
+    }, 4, 0.2, 0.4, 0.3)
     assert low.0 && low.1 == 30
-    let emerge = ai_type_elite_cower_from_shield(true, false, false, 2, 0.5, 0.4, 0.3)
+    let emerge = ai_type_elite_cower_from_shield(AiTypeEliteCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: false,
+        cower_from_retreat: false,
+    }, 2, 0.5, 0.4, 0.3)
     assert !emerge.0 && emerge.1 == 0
-    let panicked = ai_type_elite_cower_from_shield(true, true, false, 4, 0.0, 0.4, 0.3)
+    let panicked = ai_type_elite_cower_from_shield(AiTypeEliteCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: true,
+        cower_from_retreat: false,
+    }, 4, 0.0, 0.4, 0.3)
     assert panicked.0 && panicked.1 == 0
-    assert !ai_type_elite_cower_from_shield(false, false, false, 4, 0.0, 0.4, 0.3).0
+    assert !ai_type_elite_cower_from_shield(AiTypeEliteCowerFromShieldFlags {
+        cower: false,
+        cower_panicked: false,
+        cower_from_retreat: false,
+    }, 4, 0.0, 0.4, 0.3).0
 }

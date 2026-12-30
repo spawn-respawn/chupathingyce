@@ -163,7 +163,7 @@ pub fn scenario_smoke(mut game: World, save_path: str) -> bool
 }
 
 fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
-    needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, chupa.app.AppHost,
+    needs { std.sys.Stdio, std.Unsafe, chupa.app.AppHost,
             chupa.platform.GlbHost, chupa.halo_banks.ScnHost }
     fails { std.sys.IoError } {
     let campaign_encounters = game.campaign_state.encounters.len()

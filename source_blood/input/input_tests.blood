@@ -169,7 +169,7 @@ test "input startup records four slots and vertical blanks gate rumble" {
     poll.pads[2].analog[0] = 100
     let bytes: [u8; 320] = [0; 320]
     let events = [InputDebugKey { virtual_key: 0, ascii: 0, flags: 0 }]
-    let tape = HATInit(true, false, false, 0)
+    let tape = HATInit(HATInitFlags { write_xts: true, read_xts: false, loop_xts: false }, 0)
     assert input_initialize(mut input, poll, events, tape, mut bytes) == 0x7000
     assert !input.update_thread_started && bytes[80] == 100 && input.tape.length == 160
     input_set_gamepad_rumbler_state(mut input, 0, 123, 456, false)
@@ -177,17 +177,33 @@ test "input startup records four slots and vertical blanks gate rumble" {
     input.feedback_status[1] = 997
     input.feedback_status[2] = 5
     input_vertical_blank_interrupt(mut input)
-    assert !input_keyboard_thread(mut input, false, false, true).submit[0]
+    assert !input_keyboard_thread(mut input, InputKeyboardThreadFlags {
+        console: false,
+        paused: false,
+        playing: true,
+    }).submit[0]
     input_update(mut input, poll, events, mut bytes)
     assert input.tape.length == 320 && input.update_thread_started
-    let feedback = input_keyboard_thread(mut input, false, false, true)
+    let feedback = input_keyboard_thread(mut input, InputKeyboardThreadFlags {
+        console: false,
+        paused: false,
+        playing: true,
+    })
     assert feedback.submit[0] && feedback.motors[0].right_frequency == 456
     assert !feedback.submit[1] && !feedback.submit[2] && !feedback.submit[3]
     assert input.feedback_status[1] == 997 && input.feedback_status[2] == 0
     input_vertical_blank_interrupt(mut input)
-    assert !input_keyboard_thread(mut input, false, false, true).submit[0]
+    assert !input_keyboard_thread(mut input, InputKeyboardThreadFlags {
+        console: false,
+        paused: false,
+        playing: true,
+    }).submit[0]
     input_vertical_blank_interrupt(mut input)
-    let paused = input_keyboard_thread(mut input, false, true, true)
+    let paused = input_keyboard_thread(mut input, InputKeyboardThreadFlags {
+        console: false,
+        paused: true,
+        playing: true,
+    })
     assert paused.submit[0] && paused.motors[0].left_frequency == 0 && paused.submit[2]
     input_dispose(mut input)
     assert !input.connected[0] && input.tape.mode == 0
@@ -277,10 +293,10 @@ test "input presets route D-pad overrides and aircraft look inversion" {
     context.players[1].seat_flags = 0
     let _ = input_abstraction_update(mut game, input, context, 3)
     assert game.states[1].pitch == 1.0
-    let left = input_stick_axes(InputStick { x: 20000, y: 10000 }, true, false)
-    let right = input_stick_axes(InputStick { x: 20000, y: 10000 }, true, true)
+    let left = input_stick_axes(InputStick { x: 20000, y: 10000 }, InputStickAxesFlags { legacy: true, right: false })
+    let right = input_stick_axes(InputStick { x: 20000, y: 10000 }, InputStickAxesFlags { legacy: true, right: true })
     assert left.x == right.x && left.y > 0.0 && right.y == 0.0
-    let diagonal = input_stick_axes(InputStick { x: -32768, y: -32768 }, true, true)
+    let diagonal = input_stick_axes(InputStick { x: -32768, y: -32768 }, InputStickAxesFlags { legacy: true, right: true })
     assert diagonal.x < -1.41 && diagonal.y < -1.41
 }
 

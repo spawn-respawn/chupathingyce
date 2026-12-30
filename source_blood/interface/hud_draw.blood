@@ -162,13 +162,18 @@ pub fn hud_globals_get_scale(in_multiplayer: bool) -> f32 {
     1.0
 }
 
+@derive(Copy)
+pub struct HudBitmapGroupScaleFlags {
+    force_high_resolution: bool,
+    half_scale: bool,
+}
+
 // hud_bitmap_group_scale: CE maps may force high-res scale and/or half
 // scale; each halves the bitmap group's size.
-pub fn hud_bitmap_group_scale(force_high_resolution: bool,
-                              half_scale: bool) -> f32 {
+pub fn hud_bitmap_group_scale(flags: HudBitmapGroupScaleFlags) -> f32 {
     let mut_scale: f32 = 1.0
-    if force_high_resolution { mut_scale *= 0.5 }
-    if half_scale { mut_scale *= 0.5 }
+    if flags.force_high_resolution { mut_scale *= 0.5 }
+    if flags.half_scale { mut_scale *= 0.5 }
     mut_scale
 }
 
@@ -368,19 +373,25 @@ pub fn hud_safe_zone_centers_windows(columns: i16, lines: i16) -> bool {
         lines != HUD_SAFE_ZONE_XBOX_LINES
 }
 
+@derive(Copy)
+pub struct HudDrawCalculatePointFlags {
+    in_multiplayer: bool,
+    has_bitmap: bool,
+}
+
 // hud_calculate_point: placement of a HUD element at its anchor within the
 // safe zone (corners) or window center, plus the bitmap registration
 // offset. `has_bitmap` selects the bitmap's registration/center adjustment.
 pub fn hud_draw_calculate_point(
-    absolute_corner: i16, offset_x: i16, offset_y: i16, in_multiplayer: bool,
+    absolute_corner: i16, offset_x: i16, offset_y: i16, flags: HudDrawCalculatePointFlags,
     override_scale: f32, safe_bounds: HudDrawRect, viewport: HudDrawRect,
-    window: HudDrawRect, has_bitmap: bool, bitmap_width: i32,
+    window: HudDrawRect, bitmap_width: i32,
     bitmap_height: i32, registration_x: i32, registration_y: i32)
     -> HudDrawPoint {
-    let scale = if in_multiplayer && override_scale != 0.0 {
+    let scale = if flags.in_multiplayer && override_scale != 0.0 {
         override_scale
     } else {
-        hud_globals_get_scale(in_multiplayer)
+        hud_globals_get_scale(flags.in_multiplayer)
     }
     let mut_x: f32 = 0.0
     let mut_y: f32 = 0.0
@@ -402,7 +413,7 @@ pub fn hud_draw_calculate_point(
         mut_y = window_center_y.to_f32() - viewport.y0.to_f32() +
             offset_y.to_f32() * scale
     }
-    if has_bitmap {
+    if flags.has_bitmap {
         if corner == HUD_ANCHOR_TOP_LEFT {
             mut_x += registration_x.to_f32() * scale
             mut_y += registration_y.to_f32() * scale
@@ -471,15 +482,24 @@ test "hud draw placement flash and pixel helpers" {
     let window = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
     let viewport = HudDrawRect { x0: 0, y0: 0, x1: 640, y1: 480 }
     let safe = HudDrawRect { x0: 48, y0: 36, x1: 592, y1: 444 }
-    let top_left = hud_draw_calculate_point(0, 10, 20, true, 0.0, safe,
-        viewport, window, true, 100, 50, 5, 7)
+    let top_left = hud_draw_calculate_point(0, 10, 20, HudDrawCalculatePointFlags {
+        in_multiplayer: true,
+        has_bitmap: true,
+    }, 0.0, safe,
+        viewport, window, 100, 50, 5, 7)
     assert top_left.x == 48 + 10 + 5 && top_left.y == 36 + 20 + 7
-    let top_right = hud_draw_calculate_point(1, 10, 20, false, 0.0, safe,
-        viewport, window, true, 100, 50, 5, 7)
+    let top_right = hud_draw_calculate_point(1, 10, 20, HudDrawCalculatePointFlags {
+        in_multiplayer: false,
+        has_bitmap: true,
+    }, 0.0, safe,
+        viewport, window, 100, 50, 5, 7)
     assert top_right.x == 592 - 10 + (5 - 100)
     assert top_right.y == 36 + 20 + 7
-    let center = hud_draw_calculate_point(4, 0, 0, false, 0.0, safe,
-        viewport, window, false, 0, 0, 0, 0)
+    let center = hud_draw_calculate_point(4, 0, 0, HudDrawCalculatePointFlags {
+        in_multiplayer: false,
+        has_bitmap: false,
+    }, 0.0, safe,
+        viewport, window, 0, 0, 0, 0)
     assert center.x == 320 && center.y == 240
     assert real_alpha_intensity_to_pixel32(1.0, 1.0) == 0xFFFFFFFF
     assert real_alpha_intensity_to_pixel32(0.0, 0.0) == 0x00000000
@@ -1420,17 +1440,23 @@ pub fn hud_draw_hsv_to_rgb(hsv: HudRealHsvColor) -> HudRealRgbColor {
     }
 }
 
+@derive(Copy)
+pub struct HudDrawRgbColorsInterpolateFlags {
+    hsv: bool,
+    farthest_hue_path: bool,
+}
+
 // rgb_colors_interpolate: linear or HSV interpolation, optionally across
 // the farthest hue path.
 pub fn hud_draw_rgb_colors_interpolate(
     lower: HudRealRgbColor, upper: HudRealRgbColor, fraction: f32,
-    hsv: bool, farthest_hue_path: bool) -> HudRealRgbColor {
+    flags: HudDrawRgbColorsInterpolateFlags) -> HudRealRgbColor {
     let inverse = 1.0 - fraction
-    if hsv {
+    if flags.hsv {
         let lower_hsv = hud_draw_rgb_to_hsv(lower)
         let upper_hsv = hud_draw_rgb_to_hsv(upper)
         let difference = std.f32.abs(lower_hsv.hue - upper_hsv.hue)
-        if (difference > 0.5) != farthest_hue_path {
+        if (difference > 0.5) != flags.farthest_hue_path {
             if lower_hsv.hue < upper_hsv.hue {
                 lower_hsv.hue += 1.0
             } else {
@@ -1481,7 +1507,10 @@ pub fn hud_bitmap_group_scale_from_flags(flags: u16) -> f32 {
     let force_high_resolution =
         (flags & BITMAP_GROUP_FLAG_FORCE_HUD_HIGH_RESOLUTION_SCALE) != 0
     let half_scale = (flags & BITMAP_GROUP_FLAG_HALF_HUD_SCALE) != 0
-    hud_bitmap_group_scale(force_high_resolution, half_scale)
+    hud_bitmap_group_scale(HudBitmapGroupScaleFlags {
+        force_high_resolution: force_high_resolution,
+        half_scale: half_scale,
+    })
 }
 
 fn hud_bitmap_group_slot(groups: [HudBitmapGroup], group_index: i32)
@@ -1861,32 +1890,39 @@ pub fn hud_safe_zone_centers_windows_for_host(host: HudDrawHost) -> bool {
     hud_safe_zone_centers_windows(margins.0, margins.1)
 }
 
+@derive(Copy)
+pub struct HudCalculatePointFlags {
+    bitmap_present: bool,
+    in_multiplayer: bool,
+}
+
 // hud_calculate_point with the render camera/safe-zone host inputs.
 pub fn hud_calculate_point(
     local_player_index: i16,
     absolute_placement: HudAbsolutePlacement,
     placement: HudPlacement,
-    bitmap_present: bool,
+    flags: HudCalculatePointFlags,
     bitmap: HudBitmapData,
-    in_multiplayer: bool,
     override_scale: f32,
     host: HudDrawHost) -> HudDrawPoint {
     let _ = local_player_index
-    let scale = if in_multiplayer && override_scale != 0.0 {
+    let scale = if flags.in_multiplayer && override_scale != 0.0 {
         override_scale
     } else {
-        hud_globals_get_scale(in_multiplayer)
+        hud_globals_get_scale(flags.in_multiplayer)
     }
     let mcc = hud_mcc_anchor_point(host, absolute_placement.corner,
-        placement, bitmap_present, bitmap, scale)
+        placement, flags.bitmap_present, bitmap, scale)
     if mcc.0 { return mcc.1 }
     let safe_bounds = hud_safe_zone_bounds_for_host(host)
     hud_draw_calculate_point(
         absolute_placement.corner,
         placement.offset_x, placement.offset_y,
-        in_multiplayer, override_scale,
+        HudDrawCalculatePointFlags {
+            in_multiplayer: flags.in_multiplayer,
+            has_bitmap: flags.bitmap_present,
+        }, override_scale,
         safe_bounds, host.viewport_bounds, host.window_bounds,
-        bitmap_present,
         bitmap.width.to_i32(), bitmap.height.to_i32(),
         bitmap.registration_x.to_i32(), bitmap.registration_y.to_i32())
 }
@@ -1949,17 +1985,22 @@ pub fn hud_multitexture_blend_code(blending_function: i16) -> i16 {
     }
 }
 
+@derive(Copy)
+pub struct HudMultitextureOverlayGearboxPairFlags {
+    opensauce_map_active: bool,
+    listed: bool,
+}
+
 // Halo PC's multitexture-overlay blend-order workaround. OpenSauce maps and
 // the older Custom Edition maps on Chimera's list use the pair one place
 // before the requested one; two-map overlays keep their second stage.
 pub fn hud_multitexture_overlay_gearbox_pair(
-    blending_function: [i16; 2], opensauce_map_active: bool,
-    listed: bool) -> HudGearboxBlendResult {
+    blending_function: [i16; 2], flags: HudMultitextureOverlayGearboxPairFlags) -> HudGearboxBlendResult {
     let result = HudGearboxBlendResult {
         applied: false, first_map_only: false,
         pc_blending_function: [blending_function[0], blending_function[1]],
     }
-    if (!opensauce_map_active && !listed) ||
+    if (!flags.opensauce_map_active && !flags.listed) ||
         blending_function[0] < 0 ||
         blending_function[0] >= NUMBER_OF_HUD_MULTITEXTURE_BLEND_FUNCTIONS ||
         blending_function[1] < 0 ||
@@ -2043,11 +2084,18 @@ pub fn hud_quad_vertices(point: HudDrawPoint,
     vertices
 }
 
+@derive(Copy)
+pub struct HudDrawBitmapInternalFlags {
+    meter_present: bool,
+    is_interface_bitmap: bool,
+    is_crosshair_bitmap: bool,
+}
+
 pub fn hud_draw_bitmap_internal(
-    meter_present: bool, meter_parameters: HudRasterizerMeterParameters,
+    flags: HudDrawBitmapInternalFlags, meter_parameters: HudRasterizerMeterParameters,
     bitmap: HudBitmapData, point: HudDrawPoint, clip: HudDrawRealRect,
     bounds: HudDrawRealRect, xy_scale: HudRealVector2, theta: f32,
-    color: u32, is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    color: u32,
     host: HudDrawHost, mut state: HudDrawState) {
     let vertices = hud_quad_vertices(point, clip, bounds, xy_scale,
         theta, color)
@@ -2084,7 +2132,7 @@ pub fn hud_draw_bitmap_internal(
             mirrored_across = true
         }
     }
-    let point_sampled = meter_present &&
+    let point_sampled = flags.meter_present &&
         (hud_point_sampled(host.local_player_count, host.screen_scale,
             host.screen_width, xy_scale,
             host.policy.console_anamorphic_screen) ||
@@ -2102,80 +2150,116 @@ pub fn hud_draw_bitmap_internal(
         color: color,
         vertices: vertices,
         meter_parameters: meter_parameters,
-        has_meter: meter_present,
+        has_meter: flags.meter_present,
         point_sampled: point_sampled,
         framebuffer_blend_function: HUD_DRAW_BLEND_ALPHA_MULTIPLY_ADD,
         map_wrapped: if mirrored_across { 2 } else { 0 },
         mirrored_across: mirrored_across,
-        is_interface_bitmap: is_interface_bitmap,
-        is_crosshair_bitmap: is_crosshair_bitmap,
+        is_interface_bitmap: flags.is_interface_bitmap,
+        is_crosshair_bitmap: flags.is_crosshair_bitmap,
     }
     state.commands.push(HudDrawCommand.Bitmap(command))
 }
 
+@derive(Copy)
+pub struct HudDrawBitmapWithMeterFlags {
+    meter_present: bool,
+    clip_present: bool,
+    in_multiplayer: bool,
+    is_interface_bitmap: bool,
+    is_crosshair_bitmap: bool,
+}
+
 pub fn hud_draw_bitmap_with_meter(
-    meter_present: bool, meter_parameters: HudRasterizerMeterParameters,
+    flags: HudDrawBitmapWithMeterFlags, meter_parameters: HudRasterizerMeterParameters,
     bitmap: HudBitmapData,
     absolute_placement: HudAbsolutePlacement,
-    placement: HudPlacement, clip_present: bool, clip: HudDrawRealRect,
-    scale: f32, theta: f32, color: u32, in_multiplayer: bool,
-    is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    placement: HudPlacement, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32,
     host: HudDrawHost, mut state: HudDrawState) {
     let default_clip = hud_draw_default_clip()
-    if is_interface_bitmap {
+    if flags.is_interface_bitmap {
         default_clip.x1 = bitmap.width.to_f32()
         default_clip.y1 = bitmap.height.to_f32()
     }
-    let actual_clip = if clip_present { clip } else { default_clip }
+    let actual_clip = if flags.clip_present { clip } else { default_clip }
     let xy_scale = HudRealVector2 {
         i: placement.scale_x * scale,
         j: placement.scale_y * scale,
     }
-    let offset_scaled = in_multiplayer &&
+    let offset_scaled = flags.in_multiplayer &&
         !hud_flag_set(placement.multiplayer_scaling_flags.to_u32(),
             HUD_DRAW_DONT_SCALE_OFFSET_BIT)
     let empty_bitmap = hud_bitmap_data_new()
     let point = hud_calculate_point(host.local_player_index,
-        absolute_placement, placement, false, empty_bitmap, offset_scaled,
+        absolute_placement, placement, HudCalculatePointFlags {
+            bitmap_present: false,
+            in_multiplayer: offset_scaled,
+        }, empty_bitmap,
         0.0, host)
     let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
-        absolute_placement.corner, actual_clip, is_interface_bitmap)
-    hud_draw_bitmap_internal(meter_present, meter_parameters, bitmap, point,
-        actual_clip, bounds, xy_scale, theta, color, is_interface_bitmap,
-        is_crosshair_bitmap, host, mut state)
+        absolute_placement.corner, actual_clip, flags.is_interface_bitmap)
+    hud_draw_bitmap_internal(HudDrawBitmapInternalFlags {
+        meter_present: flags.meter_present,
+        is_interface_bitmap: flags.is_interface_bitmap,
+        is_crosshair_bitmap: flags.is_crosshair_bitmap,
+    }, meter_parameters, bitmap, point,
+        actual_clip, bounds, xy_scale, theta, color, host, mut state)
+}
+
+@derive(Copy)
+pub struct HudDrawBitmapFlags {
+    clip_present: bool,
+    in_multiplayer: bool,
+    is_interface_bitmap: bool,
+    is_crosshair_bitmap: bool,
 }
 
 pub fn hud_draw_bitmap(
     bitmap: HudBitmapData,
     absolute_placement: HudAbsolutePlacement,
-    placement: HudPlacement, clip_present: bool, clip: HudDrawRealRect,
-    scale: f32, theta: f32, color: u32, in_multiplayer: bool,
-    is_interface_bitmap: bool, is_crosshair_bitmap: bool,
+    placement: HudPlacement, flags: HudDrawBitmapFlags, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32,
     host: HudDrawHost, mut state: HudDrawState) {
-    hud_draw_bitmap_with_meter(false, hud_rasterizer_meter_parameters_new(),
-        bitmap, absolute_placement, placement, clip_present, clip, scale,
-        theta, color, in_multiplayer, is_interface_bitmap,
-        is_crosshair_bitmap, host, mut state)
+    hud_draw_bitmap_with_meter(HudDrawBitmapWithMeterFlags {
+        meter_present: false,
+        clip_present: flags.clip_present,
+        in_multiplayer: flags.in_multiplayer,
+        is_interface_bitmap: flags.is_interface_bitmap,
+        is_crosshair_bitmap: flags.is_crosshair_bitmap,
+    }, hud_rasterizer_meter_parameters_new(),
+        bitmap, absolute_placement, placement, clip, scale,
+        theta, color, host, mut state)
+}
+
+@derive(Copy)
+pub struct HudDrawBitmapDirectFlags {
+    bitmap_present: bool,
+    clip_present: bool,
+    is_interface_bitmap: bool,
 }
 
 pub fn hud_draw_bitmap_direct(
-    bitmap_present: bool, bitmap: HudBitmapData, placement: i16,
-    point: HudDrawPoint, clip_present: bool, clip: HudDrawRealRect,
-    scale: f32, theta: f32, color: u32, is_interface_bitmap: bool,
+    flags: HudDrawBitmapDirectFlags, bitmap: HudBitmapData, placement: i16,
+    point: HudDrawPoint, clip: HudDrawRealRect,
+    scale: f32, theta: f32, color: u32,
     host: HudDrawHost, mut state: HudDrawState) {
-    if !bitmap_present { return }
+    if !flags.bitmap_present { return }
     let default_clip = hud_draw_default_clip()
-    if is_interface_bitmap {
+    if flags.is_interface_bitmap {
         default_clip.x1 = bitmap.width.to_f32()
         default_clip.y1 = bitmap.height.to_f32()
     }
-    let actual_clip = if clip_present { clip } else { default_clip }
+    let actual_clip = if flags.clip_present { clip } else { default_clip }
     let xy_scale = HudRealVector2 { i: scale, j: scale }
     let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap, placement,
-        actual_clip, is_interface_bitmap)
-    hud_draw_bitmap_internal(false, hud_rasterizer_meter_parameters_new(),
-        bitmap, point, actual_clip, bounds, xy_scale, theta, color,
-        is_interface_bitmap, false, host, mut state)
+        actual_clip, flags.is_interface_bitmap)
+    hud_draw_bitmap_internal(HudDrawBitmapInternalFlags {
+        meter_present: false,
+        is_interface_bitmap: flags.is_interface_bitmap,
+        is_crosshair_bitmap: false,
+    }, hud_rasterizer_meter_parameters_new(),
+        bitmap, point, actual_clip, bounds, xy_scale, theta, color, host, mut state)
 }
 
 // hud_meter_custom_edition: a Halo PC-channel meter bitmap ignores the
@@ -2264,7 +2348,10 @@ pub fn hud_draw_meter_parameters(
             let farthest = hud_flag_set(meter.meter_flags.to_u32(),
                 HUD_METER_INTERPOLATE_ALONG_FARTHEST_HUE_PATH_BIT)
             let color = hud_draw_rgb_colors_interpolate(min_color,
-                max_color, interpolation_value, hsv, farthest)
+                max_color, interpolation_value, HudDrawRgbColorsInterpolateFlags {
+                    hsv: hsv,
+                    farthest_hue_path: farthest,
+                })
             parameters.gradient_min_color =
                 hud_draw_rgb_to_pixel32(color) | min_alpha_bits
             parameters.gradient_max_color = hud_draw_rgb_to_pixel32(color)
@@ -2319,10 +2406,15 @@ pub fn hud_draw_meter(
     let in_multiplayer = hud_flag_set(draw_flags.to_u32(),
         HUD_DRAW_IN_MULTIPLAYER_BIT)
     let _ = local_player_index
-    hud_draw_bitmap_with_meter(true, parameters, result.bitmap,
-        absolute_placement, meter.placement, clip.present, clip.clip,
-        1.0, 0.0, 0xffffffffu32, in_multiplayer, is_interface_bitmap,
-        false, host, mut state)
+    hud_draw_bitmap_with_meter(HudDrawBitmapWithMeterFlags {
+        meter_present: true,
+        clip_present: clip.present,
+        in_multiplayer: in_multiplayer,
+        is_interface_bitmap: is_interface_bitmap,
+        is_crosshair_bitmap: false,
+    }, parameters, result.bitmap,
+        absolute_placement, meter.placement, clip.clip,
+        1.0, 0.0, 0xffffffffu32, host, mut state)
 }
 
 pub fn hud_draw_multitexture_overlay_get_current_weapon_definition(
@@ -2456,7 +2548,10 @@ pub fn hud_draw_multitexture_overlay(
                 fraction * effector.out_bounds[1]
             dest_color = hud_draw_rgb_colors_interpolate(
                 effector.tint_color_lower_bounds,
-                effector.tint_color_upper_bounds, fraction, false, false)
+                effector.tint_color_upper_bounds, fraction, HudDrawRgbColorsInterpolateFlags {
+                    hsv: false,
+                    farthest_hue_path: false,
+                })
         }
 
         if effector.destination ==
@@ -2503,8 +2598,10 @@ pub fn hud_draw_multitexture_overlay(
         if map_present[0] && map_present[1] && map_present[2] {
             let pc = hud_multitexture_overlay_gearbox_pair(
                 overlay.map_blending_function,
-                host.policy.opensauce_map_active,
-                host.policy.gearbox_multitexture_blend_modes)
+                HudMultitextureOverlayGearboxPairFlags {
+                    opensauce_map_active: host.policy.opensauce_map_active,
+                    listed: host.policy.gearbox_multitexture_blend_modes,
+                })
             if pc.applied {
                 if pc.first_map_only {
                     map_present[1] = false
@@ -2589,10 +2686,14 @@ pub fn hud_draw_static_element(
     }
     let in_multiplayer = hud_flag_set(draw_flags.to_u32(),
         HUD_DRAW_IN_MULTIPLAYER_BIT)
-    hud_draw_bitmap_with_meter(false, hud_rasterizer_meter_parameters_new(),
-        bitmap, absolute_placement, static_element.placement,
-        clip_result.present, clip_result.clip, 1.0, 0.0, color,
-        in_multiplayer, is_interface_bitmap, false, host, mut state)
+    hud_draw_bitmap_with_meter(HudDrawBitmapWithMeterFlags {
+        meter_present: false,
+        clip_present: clip_result.present,
+        in_multiplayer: in_multiplayer,
+        is_interface_bitmap: is_interface_bitmap,
+        is_crosshair_bitmap: false,
+    }, hud_rasterizer_meter_parameters_new(),
+        bitmap, absolute_placement, static_element.placement, clip_result.clip, 1.0, 0.0, color, host, mut state)
     let _ = local_player_index
 
     let overlay_index: u64 = 0
@@ -2615,8 +2716,11 @@ pub fn hud_draw_static_element(
             HUD_DRAW_DONT_SCALE_OFFSET_BIT)
         let empty_bitmap = hud_bitmap_data_new()
         let point = hud_calculate_point(host.local_player_index,
-            absolute_placement, static_element.placement, false,
-            empty_bitmap, offset_scaled, 0.0, host)
+            absolute_placement, static_element.placement, HudCalculatePointFlags {
+                bitmap_present: false,
+                in_multiplayer: offset_scaled,
+            },
+            empty_bitmap, 0.0, host)
         let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
             absolute_placement.corner, actual_clip, is_interface_bitmap)
         hud_draw_multitexture_overlay(overlay, local_player_index, point,
@@ -2684,23 +2788,33 @@ pub fn hud_draw_weapon_overlays(
                 host.bitmap_groups.view_of(), overlays.bitmap_index,
                 item.sequence_index, frame_index, mut state)
             if lookup.bitmap_present && lookup.bitmap.hardware_format {
-                hud_draw_bitmap_with_meter(false,
+                hud_draw_bitmap_with_meter(HudDrawBitmapWithMeterFlags {
+                    meter_present: false,
+                    clip_present: lookup.clip_present,
+                    in_multiplayer: in_multiplayer,
+                    is_interface_bitmap: false,
+                    is_crosshair_bitmap: false,
+                },
                     hud_rasterizer_meter_parameters_new(), lookup.bitmap,
-                    absolute_placement, item.placement,
-                    lookup.clip_present, lookup.clip, 1.0, 0.0, color,
-                    in_multiplayer, false, false, host, mut state)
+                    absolute_placement, item.placement, lookup.clip, 1.0, 0.0, color, host, mut state)
             }
         }
         item_index += 1
     }
 }
 
+@derive(Copy)
+struct HudDigitsElsewhereAllowedFlags {
+    source_present: bool,
+    number_present: bool,
+    opensauce_map_active: bool,
+}
+
 fn hud_digits_elsewhere_allowed(
     source_bitmap: HudBitmapData, number_bitmap: HudBitmapData,
-    source_present: bool, number_present: bool,
-    opensauce_map_active: bool, mut state: HudDrawState) -> bool {
-    if !number_present || !source_present ||
-        source_bitmap.key == number_bitmap.key || !opensauce_map_active {
+    flags: HudDigitsElsewhereAllowedFlags, mut state: HudDrawState) -> bool {
+    if !flags.number_present || !flags.source_present ||
+        source_bitmap.key == number_bitmap.key || !flags.opensauce_map_active {
         return false
     }
     if !state.digits_elsewhere_reported {
@@ -2734,24 +2848,34 @@ pub fn hud_numbers_unscaled_size(host: HudDrawHost, characters: i16)
     (true, width, height)
 }
 
+@derive(Copy)
+struct HudNumbersDrawFrameFlags {
+    source_present: bool,
+    digits_on_one_bitmap: bool,
+    is_interface_bitmap: bool,
+}
+
 fn hud_numbers_draw_frame(
     definition: HudNumberDefinition, group_index: i32,
-    source_bitmap: HudBitmapData, source_present: bool,
-    digits_on_one_bitmap: bool, frame_index: i16, point: HudDrawPoint,
-    corner: i16, digit_scale: f32, color: u32,
-    is_interface_bitmap: bool, host: HudDrawHost, mut state: HudDrawState) {
+    source_bitmap: HudBitmapData, flags: HudNumbersDrawFrameFlags, frame_index: i16, point: HudDrawPoint,
+    corner: i16, digit_scale: f32, color: u32, host: HudDrawHost, mut state: HudDrawState) {
     let lookup = hud_retrieve_bitmap_and_bounding_rect(host.bitmap_groups.view_of(),
         group_index, 0, frame_index, mut state)
     if !lookup.bitmap_present { return }
-    if digits_on_one_bitmap &&
-        source_present && lookup.bitmap.key != source_bitmap.key {
+    if flags.digits_on_one_bitmap &&
+        flags.source_present && lookup.bitmap.key != source_bitmap.key {
         let _ = hud_digits_elsewhere_allowed(source_bitmap, lookup.bitmap,
-            source_present, lookup.bitmap_present,
-            host.policy.opensauce_map_active, mut state)
+            HudDigitsElsewhereAllowedFlags {
+                source_present: flags.source_present,
+                number_present: lookup.bitmap_present,
+                opensauce_map_active: host.policy.opensauce_map_active,
+            }, mut state)
     }
-    hud_draw_bitmap_direct(true, lookup.bitmap, corner, point,
-        lookup.clip_present, lookup.clip, digit_scale, 0.0, color,
-        is_interface_bitmap, host, mut state)
+    hud_draw_bitmap_direct(HudDrawBitmapDirectFlags {
+        bitmap_present: true,
+        clip_present: lookup.clip_present,
+        is_interface_bitmap: flags.is_interface_bitmap,
+    }, lookup.bitmap, corner, point, lookup.clip, digit_scale, 0.0, color, host, mut state)
 }
 
 pub fn hud_draw_numbers(
@@ -2839,8 +2963,10 @@ pub fn hud_draw_numbers(
 
     let empty_bitmap = hud_bitmap_data_new()
     let origin = hud_calculate_point(local_player_index,
-        absolute_placement, numbers.placement, false, empty_bitmap,
-        in_multiplayer, 0.0, host)
+        absolute_placement, numbers.placement, HudCalculatePointFlags {
+            bitmap_present: false,
+            in_multiplayer: in_multiplayer,
+        }, empty_bitmap, 0.0, host)
     let screen_width = definition.screen_width.to_f32()
     let corner = absolute_placement.corner
     let cursor_x: i16 = 0
@@ -2877,9 +3003,13 @@ pub fn hud_draw_numbers(
             HUD_NUMBER_KILOMETERS_INDEX
         } else { HUD_NUMBER_METERS_INDEX }
         hud_numbers_draw_frame(definition, group_index, source_bitmap,
-            source.present, digits_on_one_bitmap, frame,
+            HudNumbersDrawFrameFlags {
+                source_present: source.present,
+                digits_on_one_bitmap: digits_on_one_bitmap,
+                is_interface_bitmap: is_interface_bitmap,
+            }, frame,
             HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
-            color, is_interface_bitmap, host, mut state)
+            color, host, mut state)
         cursor_x = hud_short_trunc(cursor_x.to_f32() -
             screen_width * scale)
     }
@@ -2896,9 +3026,13 @@ pub fn hud_draw_numbers(
         while digit_index < fractional {
             let frame = (decimal_i % 10).to_i16()
             hud_numbers_draw_frame(definition, group_index, source_bitmap,
-                source.present, digits_on_one_bitmap, frame,
+                HudNumbersDrawFrameFlags {
+                    source_present: source.present,
+                    digits_on_one_bitmap: digits_on_one_bitmap,
+                    is_interface_bitmap: is_interface_bitmap,
+                }, frame,
                 HudDrawPoint { x: cursor_x, y: cursor_y }, corner,
-                digit_scale, color, is_interface_bitmap, host, mut state)
+                digit_scale, color, host, mut state)
             cursor_x = hud_short_trunc(cursor_x.to_f32() -
                 screen_width * scale)
             decimal_i /= 10
@@ -2909,9 +3043,13 @@ pub fn hud_draw_numbers(
         cursor_x = hud_short_trunc(cursor_x.to_f32() -
             decimal_point_width * scale)
         hud_numbers_draw_frame(definition, group_index, source_bitmap,
-            source.present, digits_on_one_bitmap, HUD_NUMBER_DECIMAL_INDEX,
+            HudNumbersDrawFrameFlags {
+                source_present: source.present,
+                digits_on_one_bitmap: digits_on_one_bitmap,
+                is_interface_bitmap: is_interface_bitmap,
+            }, HUD_NUMBER_DECIMAL_INDEX,
             HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
-            color, is_interface_bitmap, host, mut state)
+            color, host, mut state)
         cursor_x = hud_short_trunc(cursor_x.to_f32() -
             screen_width * scale)
     }
@@ -2925,9 +3063,13 @@ pub fn hud_draw_numbers(
             break
         }
         hud_numbers_draw_frame(definition, group_index, source_bitmap,
-            source.present, digits_on_one_bitmap, digit,
+            HudNumbersDrawFrameFlags {
+                source_present: source.present,
+                digits_on_one_bitmap: digits_on_one_bitmap,
+                is_interface_bitmap: is_interface_bitmap,
+            }, digit,
             HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
-            color, is_interface_bitmap, host, mut state)
+            color, host, mut state)
         cursor_x = hud_short_trunc(cursor_x.to_f32() -
             screen_width * scale)
         value_i /= 10
@@ -2936,10 +3078,14 @@ pub fn hud_draw_numbers(
 
     if negative {
         hud_numbers_draw_frame(definition, group_index, source_bitmap,
-            source.present, digits_on_one_bitmap,
+            HudNumbersDrawFrameFlags {
+                source_present: source.present,
+                digits_on_one_bitmap: digits_on_one_bitmap,
+                is_interface_bitmap: is_interface_bitmap,
+            },
             HUD_NUMBER_NEGATIVE_SIGN_INDEX,
             HudDrawPoint { x: cursor_x, y: cursor_y }, corner, digit_scale,
-            color, is_interface_bitmap, host, mut state)
+            color, host, mut state)
     }
 }
 
@@ -3046,15 +3192,15 @@ test "hud draw color rounding hsv interpolation zoom and mask helpers" {
         back_red.green == 0.0 && back_red.blue == 0.0
 
     let linear = hud_draw_rgb_colors_interpolate(red, green, 0.5,
-        false, false)
+        HudDrawRgbColorsInterpolateFlags { hsv: false, farthest_hue_path: false })
     assert std.f32.abs(linear.red - 0.5) < 0.001 &&
         std.f32.abs(linear.green - 0.5) < 0.001 && linear.blue == 0.0
     let shortest = hud_draw_rgb_colors_interpolate(red, green, 0.5,
-        true, false)
+        HudDrawRgbColorsInterpolateFlags { hsv: true, farthest_hue_path: false })
     assert shortest.red > 0.99 && shortest.green > 0.99 &&
         shortest.blue < 0.01
     let farthest = hud_draw_rgb_colors_interpolate(red, green, 0.5,
-        true, true)
+        HudDrawRgbColorsInterpolateFlags { hsv: true, farthest_hue_path: true })
     assert farthest.blue > 0.99 && farthest.red < 0.01 &&
         farthest.green < 0.01
 
@@ -3221,33 +3367,43 @@ test "hud point calculation safe zone and bitmap draw commands" {
     let abs_tl = HudAbsolutePlacement {
         corner: HUD_ANCHOR_TOP_LEFT, pad: 0, unused: [0; 8],
     }
-    let tl = hud_calculate_point(0, abs_tl, placement, true, bitmap,
-        false, 0.0, host)
+    let tl = hud_calculate_point(0, abs_tl, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert tl.x == 15 && tl.y == 27
     let abs_tr = HudAbsolutePlacement {
         corner: HUD_ANCHOR_TOP_RIGHT, pad: 0, unused: [0; 8],
     }
-    let tr = hud_calculate_point(0, abs_tr, placement, true, bitmap,
-        false, 0.0, host)
+    let tr = hud_calculate_point(0, abs_tr, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert tr.x == 640 - 10 + 5 - 100 && tr.y == 27
     let abs_bl = HudAbsolutePlacement {
         corner: HUD_ANCHOR_BOTTOM_LEFT, pad: 0, unused: [0; 8],
     }
-    let bl = hud_calculate_point(0, abs_bl, placement, true, bitmap,
-        false, 0.0, host)
+    let bl = hud_calculate_point(0, abs_bl, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert bl.x == 15 && bl.y == 480 - 20 + 7 - 50
     let abs_br = HudAbsolutePlacement {
         corner: HUD_ANCHOR_BOTTOM_RIGHT, pad: 0, unused: [0; 8],
     }
-    let br = hud_calculate_point(0, abs_br, placement, true, bitmap,
-        false, 0.0, host)
+    let br = hud_calculate_point(0, abs_br, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert br.x == 640 - 10 + 5 - 100 &&
         br.y == 480 - 20 + 7 - 50
     let abs_center = HudAbsolutePlacement {
         corner: HUD_ANCHOR_CENTER, pad: 0, unused: [0; 8],
     }
-    let center = hud_calculate_point(0, abs_center, placement, true, bitmap,
-        false, 0.0, host)
+    let center = hud_calculate_point(0, abs_center, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert center.x == 320 + 10 + 5 + 50 &&
         center.y == 240 + 20 + 7 + 50
 
@@ -3257,15 +3413,22 @@ test "hud point calculation safe zone and bitmap draw commands" {
     let safe = hud_safe_zone_bounds_for_host(pc_host)
     assert safe.x0 == 8 && safe.x1 == 632 && safe.y0 == 8 && safe.y1 == 472
     assert hud_safe_zone_centers_windows_for_host(pc_host)
-    let no_bitmap = hud_calculate_point(0, abs_tl, placement, false,
-        bitmap, false, 0.0, pc_host)
+    let no_bitmap = hud_calculate_point(0, abs_tl, placement, HudCalculatePointFlags {
+        bitmap_present: false,
+        in_multiplayer: false,
+    },
+        bitmap, 0.0, pc_host)
     assert no_bitmap.x == 18 && no_bitmap.y == 28
     assert !hud_safe_zone_centers_windows_for_host(host)
 
     let state = hud_draw_state_new()
-    hud_draw_bitmap_direct(true, bitmap, HUD_ANCHOR_TOP_LEFT,
-        HudDrawPoint { x: 10, y: 20 }, false, hud_draw_default_clip(),
-        1.0, 0.0, 0xAABBCCDD, false, host, mut state)
+    hud_draw_bitmap_direct(HudDrawBitmapDirectFlags {
+        bitmap_present: true,
+        clip_present: false,
+        is_interface_bitmap: false,
+    }, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 10, y: 20 }, hud_draw_default_clip(),
+        1.0, 0.0, 0xAABBCCDD, host, mut state)
     assert state.commands.len() == 1
     let command = state.commands[0]
     assert command is .Bitmap(_)
@@ -3287,15 +3450,23 @@ test "hud point calculation safe zone and bitmap draw commands" {
         },
         .Multitexture(_) => assert false,
     }
-    hud_draw_bitmap_direct(false, bitmap, HUD_ANCHOR_TOP_LEFT,
-        HudDrawPoint { x: 10, y: 20 }, false, hud_draw_default_clip(),
-        1.0, 0.0, 0xffffffffu32, false, host, mut state)
+    hud_draw_bitmap_direct(HudDrawBitmapDirectFlags {
+        bitmap_present: false,
+        clip_present: false,
+        is_interface_bitmap: false,
+    }, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 10, y: 20 }, hud_draw_default_clip(),
+        1.0, 0.0, 0xffffffffu32, host, mut state)
     assert state.commands.len() == 1
 
     let rotated = hud_draw_state_new()
-    hud_draw_bitmap_direct(true, bitmap, HUD_ANCHOR_TOP_LEFT,
-        HudDrawPoint { x: 0, y: 0 }, false, hud_draw_default_clip(),
-        1.0, std.f32.PI * 0.5, 0xffffffffu32, false, host, mut rotated)
+    hud_draw_bitmap_direct(HudDrawBitmapDirectFlags {
+        bitmap_present: true,
+        clip_present: false,
+        is_interface_bitmap: false,
+    }, bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 0, y: 0 }, hud_draw_default_clip(),
+        1.0, std.f32.PI * 0.5, 0xffffffffu32, host, mut rotated)
     let rcmd = rotated.commands[0]
     match rcmd {
         .Bitmap(cmd) => {
@@ -3308,9 +3479,13 @@ test "hud point calculation safe zone and bitmap draw commands" {
     }
 
     let placed = hud_draw_state_new()
-    hud_draw_bitmap(bitmap, abs_tl, placement, false,
-        hud_draw_default_clip(), 1.0, 0.0, 0xFFFFFFFFu32, false, false,
-        false, host, mut placed)
+    hud_draw_bitmap(bitmap, abs_tl, placement, HudDrawBitmapFlags {
+        clip_present: false,
+        in_multiplayer: false,
+        is_interface_bitmap: false,
+        is_crosshair_bitmap: false,
+    },
+        hud_draw_default_clip(), 1.0, 0.0, 0xFFFFFFFFu32, host, mut placed)
     assert placed.commands.len() == 1
     match placed.commands[0] {
         .Bitmap(cmd) => {
@@ -3336,9 +3511,13 @@ test "hud point calculation safe zone and bitmap draw commands" {
         mcc_meter_point_sampled: false,
     }
     let wide_state = hud_draw_state_new()
-    hud_draw_bitmap_direct(true, screen_bitmap, HUD_ANCHOR_TOP_LEFT,
-        HudDrawPoint { x: 320, y: 0 }, false, hud_draw_default_clip(),
-        1.0, 0.0, 0xffffffffu32, false, wide, mut wide_state)
+    hud_draw_bitmap_direct(HudDrawBitmapDirectFlags {
+        bitmap_present: true,
+        clip_present: false,
+        is_interface_bitmap: false,
+    }, screen_bitmap, HUD_ANCHOR_TOP_LEFT,
+        HudDrawPoint { x: 320, y: 0 }, hud_draw_default_clip(),
+        1.0, 0.0, 0xffffffffu32, wide, mut wide_state)
     match wide_state.commands[0] {
         .Bitmap(cmd) => {
             assert cmd.mirrored_across && cmd.map_wrapped == 2
@@ -3571,26 +3750,40 @@ test "hud multitexture overlay effectors blend mapping and gearbox policy" {
         HUD_DRAW_BLEND_SUBTRACT
     assert hud_multitexture_blend_code(99) == HUD_DRAW_BLEND_ALPHA_BLEND
 
-    let none = hud_multitexture_overlay_gearbox_pair([0, 0], false, false)
+    let none = hud_multitexture_overlay_gearbox_pair([0, 0], HudMultitextureOverlayGearboxPairFlags {
+        opensauce_map_active: false,
+        listed: false,
+    })
     assert !none.applied
     let first_only = hud_multitexture_overlay_gearbox_pair([0, 0],
-        false, true)
+        HudMultitextureOverlayGearboxPairFlags {
+            opensauce_map_active: false,
+            listed: true,
+        })
     assert first_only.applied && first_only.first_map_only
-    let add_dot = hud_multitexture_overlay_gearbox_pair([0, 4], true,
-        false)
+    let add_dot = hud_multitexture_overlay_gearbox_pair([0, 4], HudMultitextureOverlayGearboxPairFlags {
+        opensauce_map_active: true,
+        listed: false,
+    })
     assert add_dot.applied && !add_dot.first_map_only
     assert add_dot.pc_blending_function[0] ==
         HUD_MULTITEXTURE_BLEND_FUNCTION_ADD
     assert add_dot.pc_blending_function[1] ==
         HUD_MULTITEXTURE_BLEND_FUNCTION_ADD
     let subtract_multiply = hud_multitexture_overlay_gearbox_pair([1, 2],
-        true, false)
+        HudMultitextureOverlayGearboxPairFlags {
+            opensauce_map_active: true,
+            listed: false,
+        })
     assert subtract_multiply.applied
     assert subtract_multiply.pc_blending_function[0] ==
         HUD_MULTITEXTURE_BLEND_FUNCTION_SUBTRACT
     assert subtract_multiply.pc_blending_function[1] ==
         HUD_MULTITEXTURE_BLEND_FUNCTION_DOT
-    let invalid = hud_multitexture_overlay_gearbox_pair([8, 0], true, true)
+    let invalid = hud_multitexture_overlay_gearbox_pair([8, 0], HudMultitextureOverlayGearboxPairFlags {
+        opensauce_map_active: true,
+        listed: true,
+    })
     assert !invalid.applied
 
     // Three map groups, one bitmap each.
@@ -4054,20 +4247,27 @@ test "hud mcc edge center anchors bounds numbers and native frame fallback" {
     let abs = HudAbsolutePlacement {
         corner: HUD_MCC_ANCHOR_TOP_CENTER, pad: 0, unused: [0; 8],
     }
-    let top = hud_calculate_point(0, abs, placement, true, bitmap, false,
+    let top = hud_calculate_point(0, abs, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap,
         0.0, host)
     assert top.x == 270 && top.y == 0
     let left_abs = HudAbsolutePlacement {
         corner: HUD_MCC_ANCHOR_LEFT_CENTER, pad: 0, unused: [0; 8],
     }
-    let left = hud_calculate_point(0, left_abs, placement, true, bitmap,
-        false, 0.0, host)
+    let left = hud_calculate_point(0, left_abs, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert left.x == 0 && left.y == 215
     let right_abs = HudAbsolutePlacement {
         corner: HUD_MCC_ANCHOR_RIGHT_CENTER, pad: 0, unused: [0; 8],
     }
-    let right = hud_calculate_point(0, right_abs, placement, true, bitmap,
-        false, 0.0, host)
+    let right = hud_calculate_point(0, right_abs, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    }, bitmap, 0.0, host)
     assert right.x == 540 && right.y == 215
 
     let bounds = hud_calculate_bitmap_bounds_with_host(host, bitmap,
@@ -4102,7 +4302,10 @@ test "hud mcc edge center anchors bounds numbers and native frame fallback" {
     host.mcc_hud_safe_zone = true
     host.safe_zone = HudSafeZoneConfig { mode: HUD_SAFE_ZONE_PC,
         columns: 8, lines: 8 }
-    let safe_left = hud_calculate_point(0, left_abs, placement, true,
-        bitmap, false, 0.0, host)
+    let safe_left = hud_calculate_point(0, left_abs, placement, HudCalculatePointFlags {
+        bitmap_present: true,
+        in_multiplayer: false,
+    },
+        bitmap, 0.0, host)
     assert safe_left.x == 8 && safe_left.y == 215
 }

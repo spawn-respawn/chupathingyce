@@ -620,15 +620,22 @@ pub fn rasterizer_model_ambient_reflection_tint(enabled: bool, tint: ModelArgb,
     tint
 }
 
-pub fn _rasterizer_models_begin(sky: bool, draw_models: bool,
+@derive(Copy)
+pub struct XboxModelsBeginFlags {
+    sky: bool,
+    draw_models: bool,
+}
+
+pub fn _rasterizer_models_begin(flags: XboxModelsBeginFlags,
     mut state: ModelState) -> (ModelState, ModelProfileEffect) {
+    let draw_models = flags.draw_models
     let effect = ModelProfileEffect { valid: draw_models,
         profile_start: draw_models,
-        profile_index: if sky { 1 } else { 2 },
-        pixel_shader_dirty: draw_models, sky_flag: sky }
+        profile_index: if flags.sky { 1 } else { 2 },
+        pixel_shader_dirty: draw_models, sky_flag: flags.sky }
     if draw_models {
         state.pixel_shader_dirty_flag = true
-        state.sky_flag = sky
+        state.sky_flag = flags.sky
     }
     (state, effect)
 }
@@ -713,10 +720,16 @@ pub fn _rasterizer_model_begin(parameters: ModelParameters,
     (state, mut_effect)
 }
 
+@derive(Copy)
+pub struct SetEnvironmentShaderPixelShaderFlags {
+    double_diffuse_intensity: bool,
+    true_atmospheric_fog: bool,
+}
+
 pub fn set_environment_shader_pixel_shader(detail_color: u32,
     detail_function: i16, detail_mask: i16, base_color: u32, fog_color: u32,
     fog_error_color: u32, atmospheric_fog_color: u32,
-    double_diffuse_intensity: bool, true_atmospheric_fog: bool,
+    flags: SetEnvironmentShaderPixelShaderFlags,
     pixel_shader: ModelPixelShader, mut state: ModelState)
     -> (ModelPixelShader, ModelPixelShaderUpdate, ModelState) {
     let mut_pixel = pixel_shader
@@ -745,7 +758,7 @@ pub fn set_environment_shader_pixel_shader(detail_color: u32,
         detail_mask_alpha_inputs[detail_mask.to_u64()] ^ PS_INPUTMAPPING_UNSIGNED_INVERT,
         detail_function_alpha_inputs[detail_function.to_u64()],
         detail_mask_alpha_inputs[detail_mask.to_u64()], PS_REGISTER_T1)
-    if double_diffuse_intensity {
+    if flags.double_diffuse_intensity {
         let rgb_inputs: [u32; 3] = [
             ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_T1, PS_REGISTER_R0, PS_REGISTER_T1),
             ps_combiner_inputs(PS_REGISTER_R0, PS_REGISTER_T1, PS_REGISTER_ZERO, PS_REGISTER_ZERO),
@@ -774,7 +787,7 @@ pub fn set_environment_shader_pixel_shader(detail_color: u32,
         mut_pixel.rgb_outputs[7] = ps_combiner_outputs(PS_REGISTER_DISCARD,
             PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY)
     }
-    if true_atmospheric_fog {
+    if flags.true_atmospheric_fog {
         mut_pixel.final_combiner_inputs_abcd = ps_combiner_inputs(
             PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT,
             PS_REGISTER_R0, PS_REGISTER_FOG, PS_REGISTER_ZERO)
@@ -1006,7 +1019,10 @@ pub fn rasterizer_model_draw_environment_shader(shader: ModelShader,
     let (ps, update, new_state) = set_environment_shader_pixel_shader(
         0, shader.detail_function, MODEL_DETAIL_MASK_NONE, 0xFFFFFFFF,
         mut_effect.cc0_pixel, mut_effect.cc0_error_pixel, mut_effect.cc1_pixel,
-        false, env_true_fog, mut_effect.pixel_shader, mut state)
+        SetEnvironmentShaderPixelShaderFlags {
+            double_diffuse_intensity: false,
+            true_atmospheric_fog: env_true_fog,
+        }, mut_effect.pixel_shader, mut state)
     mut_effect.pixel_shader = ps
     mut_effect.pixel_shader_update = update
     state = new_state
@@ -1206,8 +1222,10 @@ pub fn _rasterizer_model_draw(shader: ModelShader,
         shader.detail_function, shader.detail_mask,
         model_rgb_to_pixel32(mut_effect.diffuse_change_color),
         mut_effect.cc0_pixel, mut_effect.cc0_error_pixel, mut_effect.cc1_pixel,
-        (shader.model_flags & MODEL_SHADER_MODEL_TWO_SIDED_BIT) != 0,
-        (shader.model_flags & MODEL_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_BIT) != 0,
+        SetEnvironmentShaderPixelShaderFlags {
+            double_diffuse_intensity: (shader.model_flags & MODEL_SHADER_MODEL_TWO_SIDED_BIT) != 0,
+            true_atmospheric_fog: (shader.model_flags & MODEL_SHADER_MODEL_TRUE_ATMOSPHERIC_FOG_BIT) != 0,
+        },
         mut_effect.pixel_shader, mut state)
     mut_effect.pixel_shader = ps
     mut_effect.pixel_shader_update = update
@@ -1417,16 +1435,22 @@ pub fn _rasterizer_model_transparent_geometry_submit(shader: ModelShader,
     (mut_effect, submit_state)
 }
 
+@derive(Copy)
+pub struct RasterizerModelH2PassAfterPartFlags {
+    extension_present: bool,
+    pass_wanted: bool,
+}
+
 // H2 material pass extension; C's per-material shader program setup is returned
 // as typed uniform and pass records for the host shader bridge.
 pub fn rasterizer_model_h2_pass_after_part(shader: ModelShader,
     shader_permutation_index: i16, triangle_count: i32,
     parameters: ModelParameters, frame: ModelFrame, options: ModelOptions,
     extension: ModelH2MaterialExtension, mut state: ModelState,
-    extension_present: bool, pass_wanted: bool) -> (ModelH2PassEffect, ModelState) {
+    draw_flags: RasterizerModelH2PassAfterPartFlags) -> (ModelH2PassEffect, ModelState) {
     let mut_effect = ModelH2PassEffect {
-        used: false, alpha_blended_decal: false, extension_present: extension_present,
-        pass_wanted: pass_wanted, light_count: 0,
+        used: false, alpha_blended_decal: false, extension_present: draw_flags.extension_present,
+        pass_wanted: draw_flags.pass_wanted, light_count: 0,
         directions: [[0.0; 3]; 2], colors: [[0.0; 3]; 2],
         ambient: [0.0; 3], camera: [0.0; 3],
         secondary_present: false, secondary_color: [0.0; 3], pass_count: 0,
@@ -1438,7 +1462,7 @@ pub fn rasterizer_model_h2_pass_after_part(shader: ModelShader,
         first_person_old_specular: false, draw_count: 0,
     }
     let _ = (shader_permutation_index, triangle_count, frame, options, state)
-    if !extension_present || !pass_wanted { return (mut_effect, state) }
+    if !draw_flags.extension_present || !draw_flags.pass_wanted { return (mut_effect, state) }
     mut_effect.used = true
     mut_effect.light_count = if parameters.lighting.distant_light_count > 2 {
         2
@@ -1489,14 +1513,20 @@ test "model pixel shader configures detail and fog paths" {
     let pixel = model_pixel_shader_empty()
     let (after, update, state_after) = set_environment_shader_pixel_shader(0x11223344,
         1, 2, 0xAABBCCDD, 0x01020304, 0x05060708, 0x090A0B0C,
-        false, false, pixel, mut state)
+        SetEnvironmentShaderPixelShaderFlags {
+            double_diffuse_intensity: false,
+            true_atmospheric_fog: false,
+        }, pixel, mut state)
     assert update.full_upload && update.pushbuffer_bytes == 0
     assert after.constant_0[1] == 0x11223344 && after.constant_0[2] == 0xAABBCCDD
     assert after.combiner_count == ps_combiner_count(8, 3)
     assert !state_after.pixel_shader_dirty_flag
     let (after2, update2, _) = set_environment_shader_pixel_shader(0x11223344,
         1, 2, 0xAABBCCDD, 0x01020304, 0x05060708, 0x090A0B0C,
-        false, true, after, mut state_after)
+        SetEnvironmentShaderPixelShaderFlags {
+            double_diffuse_intensity: false,
+            true_atmospheric_fog: true,
+        }, after, mut state_after)
     assert update2.pushbuffer_bytes == 44
     assert after2.final_combiner_inputs_abcd != 0
 }

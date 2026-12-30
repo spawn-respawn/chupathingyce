@@ -252,12 +252,18 @@ fn encounter_blocks_value(e: SimEncounter, center: SimPoint,
     std.f64.hypot(center.x - e.target.x, center.y - e.target.y) < radius + e.radius
 }
 
+@derive(Copy)
+struct EncounterStepValueFlags {
+    interact: bool,
+    fire: bool,
+}
+
 fn encounter_step_value(data: [u8], mut encounter: SimEncounter, eye: SimPoint,
-                        yaw: f64, pitch: f64, interact: bool, fire: bool,
+                        yaw: f64, pitch: f64, flags: EncounterStepValueFlags,
                         mut effects: SimEffects) -> bool {
     if !encounter.active { return true }
     if encounter.delay != 0 { encounter.delay -= 1 }
-    if !encounter.equipped && interact {
+    if !encounter.equipped && flags.interact {
         let delta = SimPoint {
             x: encounter.pickup.x - eye.x,
             y: encounter.pickup.y - eye.y,
@@ -273,7 +279,7 @@ fn encounter_step_value(data: [u8], mut encounter: SimEncounter, eye: SimPoint,
             }
         }
     }
-    if !encounter.equipped || !fire || encounter.rounds == 0 || encounter.delay != 0 {
+    if !encounter.equipped || !flags.fire || encounter.rounds == 0 || encounter.delay != 0 {
         return true
     }
     encounter.rounds -= 1
@@ -386,7 +392,10 @@ pub fn sim_tick(collision: [u8], config: SimConfig, initial: SimState,
     let step_effects = empty_effects()
     let encounter = state.encounter
     let step_ok = encounter_step_value(collision, mut encounter, eye,
-        state.player.facing, state.player.pitch, input.interact, input.fire,
+        state.player.facing, state.player.pitch, EncounterStepValueFlags {
+            interact: input.interact,
+            fire: input.fire,
+        },
         mut step_effects)
     state.encounter = encounter
     if !step_ok { return TickResult { ok: false, state: state, effects: effects } }
@@ -404,16 +413,25 @@ pub fn sim_tick(collision: [u8], config: SimConfig, initial: SimState,
 pub fn ffi_sim_encounter_step(collision: [u8], encounter: SimEncounter,
                               eye: SimPoint, yaw: f64, pitch: f64,
                               interact: bool, fire: bool) -> EncounterStepResult {
-    sim_encounter_step(collision, encounter, eye, yaw, pitch, interact, fire)
+    sim_encounter_step(collision, encounter, eye, yaw, pitch, SimEncounterStepFlags {
+        interact: interact,
+        fire: fire,
+    })
+}
+
+@derive(Copy)
+pub struct SimEncounterStepFlags {
+    interact: bool,
+    fire: bool,
 }
 
 pub fn sim_encounter_step(collision: [u8], encounter: SimEncounter,
                           eye: SimPoint, yaw: f64, pitch: f64,
-                          interact: bool, fire: bool) -> EncounterStepResult {
+                          flags: SimEncounterStepFlags) -> EncounterStepResult {
     let state = encounter
     let effects = empty_effects()
     let ok = encounter_step_value(collision, mut state, eye, yaw, pitch,
-        interact, fire, mut effects)
+        EncounterStepValueFlags { interact: flags.interact, fire: flags.fire }, mut effects)
     EncounterStepResult {
         ok: ok, encounter: state,
         picked_up: effects.picked_up, hit: effects.hit,
@@ -435,17 +453,26 @@ pub fn sim_encounter_blocks(encounter: SimEncounter, center: SimPoint,
 pub fn ffi_sim_pose(active: bool, equipped: bool, health: f64,
                     delay: u32, interval: u32, yaw: f32, pitch: f32,
                     eye_x: f32, eye_y: f32, eye_z: f32) -> PoseSnapshot {
-    sim_pose(active, equipped, health, delay, interval, yaw, pitch, eye_x, eye_y, eye_z)
+    sim_pose(SimPoseFlags {
+        active: active,
+        equipped: equipped,
+    }, health, delay, interval, yaw, pitch, eye_x, eye_y, eye_z)
 }
 
-pub fn sim_pose(active: bool, equipped: bool, health: f64,
+@derive(Copy)
+pub struct SimPoseFlags {
+    active: bool,
+    equipped: bool,
+}
+
+pub fn sim_pose(flags: SimPoseFlags, health: f64,
                 delay: u32, interval: u32, yaw: f32, pitch: f32,
                 eye_x: f32, eye_y: f32, eye_z: f32) -> PoseSnapshot {
     let empty = [0.0f32; 16]
-    if !active {
+    if !flags.active {
         return PoseSnapshot { active: false, hidden: [false; 3], held_world: empty }
     }
-    let hidden = [equipped, health <= 0.0, !equipped]
+    let hidden = [flags.equipped, health <= 0.0, !flags.equipped]
     let x = std.f32.cos(yaw)
     let y = std.f32.sin(yaw)
     let p = std.f32.sin(pitch)

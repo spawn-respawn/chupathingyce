@@ -91,7 +91,7 @@ pub fn milliseconds_since(start: ThreadStopTimespec,
 fn thread_stop_name(name: str) -> str {
     let limit = THREAD_STOP_NAME_SIZE - 1
     if name.len() > limit {
-        name[0..limit].clone()
+        name[0..std.text.floor_char_boundary(name, limit)].clone()
     } else {
         name.clone()
     }
@@ -141,18 +141,23 @@ pub fn thread_stop_main(mut state: ThreadStopState, start: ThreadStopStart)
     }
 }
 
+@derive(Copy)
+pub struct ThreadStopCreateFlags {
+    malloc_ok: bool,
+    create_ok: bool,
+}
+
 pub fn thread_stop_create(mut state: ThreadStopState, name: str,
-                          callback: u64, argument: u64, malloc_ok: bool,
-                          create_ok: bool) -> i32 {
+                          callback: u64, argument: u64, flags: ThreadStopCreateFlags) -> i32 {
     let slot = thread_stop_enter(mut state, name, 1)
     if slot < 0 && state.asked {
         return -1
     }
-    if !malloc_ok {
+    if !flags.malloc_ok {
         thread_stop_leave(mut state, slot)
         return -1
     }
-    if !create_ok {
+    if !flags.create_ok {
         thread_stop_leave(mut state, slot)
         return -1
     }
@@ -165,18 +170,23 @@ pub fn thread_stop_requested(state: ThreadStopState) -> i32 {
     if state.asked { 1 } else { 0 }
 }
 
+@derive(Copy)
+pub struct ThreadStopSleepFlags {
+    signal_asked: bool,
+    timedwait_ready: bool,
+}
+
 pub fn thread_stop_sleep(mut state: ThreadStopState, milliseconds: u32,
-                         now: ThreadStopTimespec, signal_asked: bool,
-                         timedwait_ready: bool) -> i32 {
+                         now: ThreadStopTimespec, flags: ThreadStopSleepFlags) -> i32 {
     let deadline = deadline_after(milliseconds, now)
     let _ = deadline
-    if signal_asked {
+    if flags.signal_asked {
         state.asked = true
     }
     if state.asked {
         return 1
     }
-    let _ = timedwait_ready
+    let _ = flags.timedwait_ready
     0
 }
 
@@ -286,9 +296,15 @@ test "thread stop time arithmetic and slots" {
     assert !state.slots[0].used
     thread_stop_leave(mut state, 99)
     assert thread_stop_requested(state) == 0
-    assert thread_stop_create(mut state, "a", 5, 6, true, true) == 0
+    assert thread_stop_create(mut state, "a", 5, 6, ThreadStopCreateFlags {
+        malloc_ok: true,
+        create_ok: true,
+    }) == 0
     assert state.slots[0].used && state.slots[0].name == "a"
-    assert thread_stop_create(mut state, "b", 5, 6, false, true) == -1
+    assert thread_stop_create(mut state, "b", 5, 6, ThreadStopCreateFlags {
+        malloc_ok: false,
+        create_ok: true,
+    }) == -1
     assert !state.slots[2].used
 }
 
@@ -303,9 +319,15 @@ test "thread stop main sleep all report" {
     assert result.started_hook == 77 && result.main_callback == 9 &&
         result.argument == 10 && !state.slots[0].used
     assert thread_stop_sleep(mut state, 100,
-        thread_stop_test_time(0, 0), false, true) == 0
+        thread_stop_test_time(0, 0), ThreadStopSleepFlags {
+            signal_asked: false,
+            timedwait_ready: true,
+        }) == 0
     assert thread_stop_sleep(mut state, 100,
-        thread_stop_test_time(0, 0), true, false) == 1
+        thread_stop_test_time(0, 0), ThreadStopSleepFlags {
+            signal_asked: true,
+            timedwait_ready: false,
+        }) == 1
 
     let all_state = thread_stop_state_empty()
     let a = thread_stop_enter(mut all_state, "waiter", 1)

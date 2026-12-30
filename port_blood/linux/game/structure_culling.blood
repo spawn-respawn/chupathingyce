@@ -136,12 +136,17 @@ pub fn structure_culling_triangle_outside(bounds: StructureBounds,
     false
 }
 
+@derive(Copy)
+pub struct StructureCullingSplitClassFlags {
+    has_material: bool,
+    double_sided: bool,
+}
+
 // split_class(): surfaces with no material are sky/no-draw; single-sided
 // surfaces keep facing, double-sided surfaces are both.
-pub fn structure_culling_split_class(has_material: bool,
-                                     double_sided: bool) -> i16 {
-    if !has_material { return -1 }
-    if double_sided { STRUCTURE_CULLING_FACING_BOTH }
+pub fn structure_culling_split_class(flags: StructureCullingSplitClassFlags) -> i16 {
+    if !flags.has_material { return -1 }
+    if flags.double_sided { STRUCTURE_CULLING_FACING_BOTH }
     else { STRUCTURE_CULLING_FACING_FRONT }
 }
 
@@ -198,10 +203,19 @@ test "structure culling triangles and classes" {
         [20.0, 0.0, 0.0], [21.0, 1.0, 0.0], [22.0, 0.0, 1.0])
     assert !structure_culling_triangle_outside(bounds,
         [1.0, 1.0, 1.0], [2.0, 1.0, 1.0], [1.0, 2.0, 1.0])
-    assert structure_culling_split_class(false, false) == -1
-    assert structure_culling_split_class(true, false) ==
+    assert structure_culling_split_class(StructureCullingSplitClassFlags {
+        has_material: false,
+        double_sided: false,
+    }) == -1
+    assert structure_culling_split_class(StructureCullingSplitClassFlags {
+        has_material: true,
+        double_sided: false,
+    }) ==
         STRUCTURE_CULLING_FACING_FRONT
-    assert structure_culling_split_class(true, true) ==
+    assert structure_culling_split_class(StructureCullingSplitClassFlags {
+        has_material: true,
+        double_sided: true,
+    }) ==
         STRUCTURE_CULLING_FACING_BOTH
     assert structure_culling_split_compare(-1, 1) == -1
     assert structure_culling_cone_valid(3, true)

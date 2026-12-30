@@ -572,17 +572,23 @@ fn console_shell_help_matches(command: [u8], start: u64,
     length == 4 || console_char_at(command, start + 4) == 32
 }
 
+@derive(Copy)
+pub struct ConsolePlanCommandFlags {
+    shell_style: bool,
+    connect_enabled: bool,
+    lua_claimed: bool,
+    rcon_enabled: bool,
+}
+
 // console_process_command's pure ordering: `!!` expansion, connect, history
 // push, Lua command hook, rcon, shell builtins, host player commands, shell
 // translation and finally plain script evaluation.
-pub fn console_plan_command(mut history: ConsoleHistory, shell_style: bool,
-                            connect_enabled: bool, lua_claimed: bool,
-                            rcon_enabled: bool, command: [u8],
+pub fn console_plan_command(mut history: ConsoleHistory, flags: ConsolePlanCommandFlags, command: [u8],
                             mut expanded: [u8], mut echo: [u8]) -> ConsoleLinePlan {
     let original_length = console_text_length(command)
     if expanded.len() > 0 { expanded[0] = 0 }
     if echo.len() > 0 { echo[0] = 0 }
-    if shell_style && console_repeat_wanted(command) {
+    if flags.shell_style && console_repeat_wanted(command) {
         let copied = console_history_entry(history, 0, mut expanded)
         if copied < 0 {
             console_copy_text(mut echo, command, original_length)
@@ -595,14 +601,17 @@ pub fn console_plan_command(mut history: ConsoleHistory, shell_style: bool,
         let line = expanded[0..copied.to_u64()]
         console_copy_text(mut echo, line, line.len())
         console_history_push(mut history, line)
-        let route = console_route_line(line, shell_style, lua_claimed,
-            rcon_enabled)
+        let route = console_route_line(line, ConsoleRouteLineFlags {
+            shell_style: flags.shell_style,
+            lua_claimed: flags.lua_claimed,
+            rcon_enabled: flags.rcon_enabled,
+        })
         return ConsoleLinePlan {
             route: route, pushed_history: true,
             echoed_length: copied.to_u32(), repeated: true,
         }
     }
-    if connect_enabled {
+    if flags.connect_enabled {
         let parsed = console_connect_parse(command, mut expanded)
         if parsed.matched {
             if parsed.has_arguments {
@@ -622,8 +631,11 @@ pub fn console_plan_command(mut history: ConsoleHistory, shell_style: bool,
     console_history_push(mut history, line)
     console_copy_text(mut echo, line, original_length)
     ConsoleLinePlan {
-        route: console_route_line(line, shell_style, lua_claimed,
-            rcon_enabled),
+        route: console_route_line(line, ConsoleRouteLineFlags {
+            shell_style: flags.shell_style,
+            lua_claimed: flags.lua_claimed,
+            rcon_enabled: flags.rcon_enabled,
+        }),
         pushed_history: true,
         echoed_length: original_length.to_u32(),
         repeated: false,
@@ -641,13 +653,19 @@ fn console_copy_text(mut out: [u8], text: [u8], length: u64) {
     out[copied] = 0
 }
 
-fn console_route_line(line: [u8], shell_style: bool, lua_claimed: bool,
-                      rcon_enabled: bool) -> u32 {
-    if lua_claimed { return MAIN_CONSOLE_ROUTE_LUA_CLAIMED }
-    if rcon_enabled && console_is_rcon_command(line) {
+@derive(Copy)
+struct ConsoleRouteLineFlags {
+    shell_style: bool,
+    lua_claimed: bool,
+    rcon_enabled: bool,
+}
+
+fn console_route_line(line: [u8], flags: ConsoleRouteLineFlags) -> u32 {
+    if flags.lua_claimed { return MAIN_CONSOLE_ROUTE_LUA_CLAIMED }
+    if flags.rcon_enabled && console_is_rcon_command(line) {
         return MAIN_CONSOLE_ROUTE_RCON
     }
-    if !shell_style { return MAIN_CONSOLE_ROUTE_EVALUATE }
+    if !flags.shell_style { return MAIN_CONSOLE_ROUTE_EVALUATE }
     let builtin = console_shell_builtin(line)
     if builtin.kind == MAIN_CONSOLE_BUILTIN_CLEAR {
         return MAIN_CONSOLE_ROUTE_SHELL_CLEAR
@@ -708,9 +726,15 @@ pub fn console_output_cut_length(length: u32) -> u32 {
     }
 }
 
-pub fn console_warning_visible(command_running: bool, shows_serious: bool,
-                               shows_important: bool) -> bool {
-    if command_running { shows_serious } else { shows_important }
+@derive(Copy)
+pub struct ConsoleWarningVisibleFlags {
+    command_running: bool,
+    shows_serious: bool,
+    shows_important: bool,
+}
+
+pub fn console_warning_visible(flags: ConsoleWarningVisibleFlags) -> bool {
+    if flags.command_running { flags.shows_serious } else { flags.shows_important }
 }
 
 pub fn console_initialize(mut state: ConsoleState) {
@@ -753,16 +777,22 @@ pub fn console_result(state: ConsoleState) -> [u8] {
     state.result[0..state.result_length.to_u64()]
 }
 
+@derive(Copy)
+pub struct ConsoleInputUpdateFlags {
+    gamepad_present: bool,
+    b_down: bool,
+    back_down: bool,
+}
+
 // console_input_update: while open, a gamepad B/Back marks close-pending
 // and closes on release (never on the press); controllers stay suppressed
 // for the whole time the console is open.
-pub fn console_input_update(mut state: ConsoleState, gamepad_present: bool,
-                            b_down: bool, back_down: bool) -> bool {
+pub fn console_input_update(mut state: ConsoleState, flags: ConsoleInputUpdateFlags) -> bool {
     if !state.active {
         state.close_pending = false
         return false
     }
-    if gamepad_present && (b_down || back_down) {
+    if flags.gamepad_present && (flags.b_down || flags.back_down) {
         state.close_pending = true
     } else if state.close_pending {
         state.close_pending = false
@@ -1151,44 +1181,86 @@ test "console command plan routes repeat connect and shell builtins" {
     let history = console_history_new()
     let expanded: [u8; 256] = [0; 256]
     let echo: [u8; 256] = [0; 256]
-    let missing = console_plan_command(mut history, true, true, false,
-        false, b"!!", mut expanded, mut echo)
+    let missing = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    }, b"!!", mut expanded, mut echo)
     assert missing.route == MAIN_CONSOLE_ROUTE_REPEAT_MISSING
     assert !missing.pushed_history && echo[0] == 33 && echo[1] == 33
     assert history.count == 0
 
-    let evaluate = console_plan_command(mut history, false, true, false,
-        false, b"game_speed 2", mut expanded, mut echo)
+    let evaluate = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: false,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    }, b"game_speed 2", mut expanded, mut echo)
     assert evaluate.route == MAIN_CONSOLE_ROUTE_EVALUATE
     assert evaluate.pushed_history && echo[0] == 103
     assert history.count == 1
 
-    let repeat = console_plan_command(mut history, true, true, false,
-        false, b"  !!", mut expanded, mut echo)
+    let repeat = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    }, b"  !!", mut expanded, mut echo)
     assert repeat.route == MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE
     assert repeat.repeated && repeat.pushed_history
     assert expanded[0] == 103 && echo[0] == 103
     assert history.count == 2
 
-    let clear = console_plan_command(mut history, true, true, false, false,
+    let clear = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    },
         b"clear", mut expanded, mut echo)
     assert clear.route == MAIN_CONSOLE_ROUTE_SHELL_CLEAR
-    let help = console_plan_command(mut history, true, true, false, false,
+    let help = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    },
         b"help game_speed", mut expanded, mut echo)
     assert help.route == MAIN_CONSOLE_ROUTE_SHELL_HELP
     let builtin = console_shell_builtin(b"  help game_speed")
     assert builtin.kind == MAIN_CONSOLE_BUILTIN_HELP &&
         builtin.topic_offset == 6
-    let host = console_plan_command(mut history, true, true, false, false,
+    let host = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    },
         b"ban bob", mut expanded, mut echo)
     assert host.route == MAIN_CONSOLE_ROUTE_HOST_PLAYER
-    let shell = console_plan_command(mut history, true, true, false, false,
+    let shell = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: false,
+    },
         b"sv_say hi", mut expanded, mut echo)
     assert shell.route == MAIN_CONSOLE_ROUTE_SHELL_TRANSLATE
-    let rcon = console_plan_command(mut history, true, true, false, true,
+    let rcon = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: false,
+        rcon_enabled: true,
+    },
         b"rcon pass cmd", mut expanded, mut echo)
     assert rcon.route == MAIN_CONSOLE_ROUTE_RCON
-    let lua = console_plan_command(mut history, true, true, true, false,
+    let lua = console_plan_command(mut history, ConsolePlanCommandFlags {
+        shell_style: true,
+        connect_enabled: true,
+        lua_claimed: true,
+        rcon_enabled: false,
+    },
         b"hello", mut expanded, mut echo)
     assert lua.route == MAIN_CONSOLE_ROUTE_LUA_CLAIMED
 }
@@ -1262,21 +1334,49 @@ test "console open keys and controller input policy" {
 
     // Controller B closes on release, never on the press, and suppresses.
     assert console_open(mut state)
-    assert console_input_update(mut state, false, true, false)
+    assert console_input_update(mut state, ConsoleInputUpdateFlags {
+        gamepad_present: false,
+        b_down: true,
+        back_down: false,
+    })
     assert state.active && !state.close_pending
-    assert console_input_update(mut state, true, true, false)
+    assert console_input_update(mut state, ConsoleInputUpdateFlags {
+        gamepad_present: true,
+        b_down: true,
+        back_down: false,
+    })
     assert state.active && state.close_pending
-    assert console_input_update(mut state, true, false, false)
+    assert console_input_update(mut state, ConsoleInputUpdateFlags {
+        gamepad_present: true,
+        b_down: false,
+        back_down: false,
+    })
     assert !state.active && !state.close_pending
-    assert !console_input_update(mut state, true, true, false)
+    assert !console_input_update(mut state, ConsoleInputUpdateFlags {
+        gamepad_present: true,
+        b_down: true,
+        back_down: false,
+    })
 }
 
 test "console output cut and warning visibility" {
     assert console_output_cut_length(10) == 10
     assert console_output_cut_length(300) == MAIN_CONSOLE_OUTPUT_MAX_LENGTH
-    assert console_warning_visible(true, true, false)
-    assert !console_warning_visible(true, false, true)
-    assert console_warning_visible(false, false, true)
+    assert console_warning_visible(ConsoleWarningVisibleFlags {
+        command_running: true,
+        shows_serious: true,
+        shows_important: false,
+    })
+    assert !console_warning_visible(ConsoleWarningVisibleFlags {
+        command_running: true,
+        shows_serious: false,
+        shows_important: true,
+    })
+    assert console_warning_visible(ConsoleWarningVisibleFlags {
+        command_running: false,
+        shows_serious: false,
+        shows_important: true,
+    })
     assert console_startup_init_path(false) == "d:\\init.txt"
     assert console_startup_init_path(true) == "editor_d:\\init.txt"
     assert console_prompt() == "halo( "

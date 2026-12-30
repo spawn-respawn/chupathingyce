@@ -171,10 +171,15 @@ pub fn unit_animation_overlay_action_loops(state: i32) -> bool {
     state >= UNITS_STATE_TURN_LEFT && state <= UNITS_STATE_MOVE_FRONT
 }
 
-pub fn unit_animation_weapon_ik(state: i32, soft_ping_present: bool,
-                                action: bool) -> bool {
-    let result = !soft_ping_present
-    if action { return false }
+@derive(Copy)
+pub struct UnitAnimationWeaponIkFlags {
+    soft_ping_present: bool,
+    action: bool,
+}
+
+pub fn unit_animation_weapon_ik(state: i32, flags: UnitAnimationWeaponIkFlags) -> bool {
+    let result = !flags.soft_ping_present
+    if flags.action { return false }
     if state == UNITS_STATE_FLYING_FRONT ||
         state == UNITS_STATE_FLYING_BACK ||
         state == UNITS_STATE_FLYING_LEFT ||
@@ -308,9 +313,14 @@ pub fn unit_animation_impulse_index(animation_impulse: i16)
     (-1, 0)
 }
 
-pub fn unit_can_play_animation_impulse(state: i32, parent_present: bool,
-                                       parent_seat_valid: bool,
-                                       seat_unknown8_flag: bool,
+@derive(Copy)
+pub struct UnitCanPlayAnimationImpulseFlags {
+    parent_present: bool,
+    parent_seat_valid: bool,
+    seat_unknown8_flag: bool,
+}
+
+pub fn unit_can_play_animation_impulse(state: i32, flags: UnitCanPlayAnimationImpulseFlags,
                                        animation_impulse: i16) -> bool {
     if state == UNITS_STATE_HARD_PING ||
         state == UNITS_STATE_DYING_AIRBORNE || state == UNITS_STATE_DYING ||
@@ -326,10 +336,10 @@ pub fn unit_can_play_animation_impulse(state: i32, parent_present: bool,
         state == UNITS_STATE_LEAP_MELEE {
         return false
     }
-    if parent_present {
-        if parent_seat_valid && animation_impulse >= 12 &&
+    if flags.parent_present {
+        if flags.parent_seat_valid && animation_impulse >= 12 &&
             animation_impulse <= 13 {
-            return seat_unknown8_flag
+            return flags.seat_unknown8_flag
         }
         return false
     }
@@ -861,9 +871,14 @@ pub fn unit_must_be_readied_slot(slots: [UnitWeaponSlot]) -> i16 {
     -1
 }
 
-pub fn unit_can_use_weapon(seat_label_matches: bool,
-                           game_engine_allows_pickup: bool) -> bool {
-    seat_label_matches && game_engine_allows_pickup
+@derive(Copy)
+pub struct UnitCanUseWeaponFlags {
+    seat_label_matches: bool,
+    game_engine_allows_pickup: bool,
+}
+
+pub fn unit_can_use_weapon(flags: UnitCanUseWeaponFlags) -> bool {
+    flags.seat_label_matches && flags.game_engine_allows_pickup
 }
 
 pub fn unit_overcharged_flag(has_current_weapon: bool,
@@ -872,13 +887,18 @@ pub fn unit_overcharged_flag(has_current_weapon: bool,
         (weapon_trigger_state == 3 || weapon_trigger_state == 2)
 }
 
-pub fn unit_can_enter_seat_policy(self_target: bool,
-                                  seat_occupied: bool,
-                                  player_enemy_present: bool,
-                                  enemy_seat_allowed: bool) -> (bool, bool) {
-    if self_target { return (false, seat_occupied) }
-    if seat_occupied { return (false, true) }
-    if player_enemy_present && !enemy_seat_allowed { return (false, false) }
+@derive(Copy)
+pub struct UnitCanEnterSeatPolicyFlags {
+    self_target: bool,
+    seat_occupied: bool,
+    player_enemy_present: bool,
+    enemy_seat_allowed: bool,
+}
+
+pub fn unit_can_enter_seat_policy(flags: UnitCanEnterSeatPolicyFlags) -> (bool, bool) {
+    if flags.self_target { return (false, flags.seat_occupied) }
+    if flags.seat_occupied { return (false, true) }
+    if flags.player_enemy_present && !flags.enemy_seat_allowed { return (false, false) }
     (true, false)
 }
 
@@ -896,17 +916,22 @@ pub fn unit_aiming_direction_changed(current: CameraVector3,
     (true, normalized)
 }
 
+@derive(Copy)
+pub struct UnitAdjustProjectileRayFlags {
+    adjust_origin: bool,
+    use_aiming_vector: bool,
+}
+
 // unit_adjust_projectile_ray: replaces direction with the aiming vector when
 // asked, moves the origin to the camera plane when requested and sets the
 // velocity to the object speed along the direction.
 pub fn unit_adjust_projectile_ray(
     origin: CameraPoint3, direction: CameraVector3,
     camera_position: CameraPoint3, aiming_vector: CameraVector3,
-    object_velocity: CameraVector3, adjust_origin: bool,
-    use_aiming_vector: bool) -> UnitProjectileRay {
-    let mut_direction = if use_aiming_vector { aiming_vector } else { direction }
+    object_velocity: CameraVector3, flags: UnitAdjustProjectileRayFlags) -> UnitProjectileRay {
+    let mut_direction = if flags.use_aiming_vector { aiming_vector } else { direction }
     let mut_origin = origin
-    if adjust_origin {
+    if flags.adjust_origin {
         let relative = cam_vector_from_points3d(camera_position, origin)
         let projection = relative.i * mut_direction.i +
             relative.k * mut_direction.k + relative.j * mut_direction.j
@@ -920,9 +945,14 @@ pub fn unit_adjust_projectile_ray(
     }
 }
 
-pub fn unit_flying_through_air_policy(is_biped: bool,
-                                      biped_flying: bool) -> bool {
-    is_biped && biped_flying
+@derive(Copy)
+pub struct UnitFlyingThroughAirPolicyFlags {
+    is_biped: bool,
+    biped_flying: bool,
+}
+
+pub fn unit_flying_through_air_policy(flags: UnitFlyingThroughAirPolicyFlags) -> bool {
+    flags.is_biped && flags.biped_flying
 }
 
 pub fn unit_seat_driver_or_gunner(seat_flags: u32, driver_bit: u32,
@@ -938,13 +968,18 @@ pub fn unit_melee_animation_valid(animation_index: i32,
         animation_index < animation_count
 }
 
+@derive(Copy)
+pub struct UnitSpawnActorCountFlags {
+    already_spawned: bool,
+    variant_present: bool,
+}
+
 // unit_test_spawning: rolls the spawn count only once per unit and rounds to
 // at least the variant requirement.
-pub fn unit_spawn_actor_count(already_spawned: bool,
-                              variant_present: bool,
+pub fn unit_spawn_actor_count(flags: UnitSpawnActorCountFlags,
                               lower_bound: i16, upper_bound: i16,
                               random_sample: f32) -> (bool, i16) {
-    if already_spawned || !variant_present { return (false, 0) }
+    if flags.already_spawned || !flags.variant_present { return (false, 0) }
     let span = upper_bound.to_i32() + 1 - lower_bound.to_i32()
     if span <= 0 { return (false, 0) }
     let sample = cam_pin(random_sample, 0.0, 0.999999)
@@ -952,20 +987,31 @@ pub fn unit_spawn_actor_count(already_spawned: bool,
     (true, count.to_i16())
 }
 
-pub fn unit_driver_or_gunner_is_ai(has_driver: bool, driver_actor: bool,
-                                   has_gunner: bool,
-                                   gunner_actor: bool,
-                                   is_driver: bool) -> bool {
-    if is_driver { has_driver && driver_actor }
-    else { has_gunner && gunner_actor }
+@derive(Copy)
+pub struct UnitDriverOrGunnerIsAiFlags {
+    has_driver: bool,
+    driver_actor: bool,
+    has_gunner: bool,
+    gunner_actor: bool,
+    is_driver: bool,
 }
 
-pub fn unit_scripting_vehicle_test_seat(vehicle_present: bool,
-                                        unit_present: bool,
-                                        unit_parent_is_vehicle: bool,
-                                        seat_label_matches: bool) -> bool {
-    vehicle_present && unit_present && unit_parent_is_vehicle &&
-        seat_label_matches
+pub fn unit_driver_or_gunner_is_ai(flags: UnitDriverOrGunnerIsAiFlags) -> bool {
+    if flags.is_driver { flags.has_driver && flags.driver_actor }
+    else { flags.has_gunner && flags.gunner_actor }
+}
+
+@derive(Copy)
+pub struct UnitScriptingVehicleTestSeatFlags {
+    vehicle_present: bool,
+    unit_present: bool,
+    unit_parent_is_vehicle: bool,
+    seat_label_matches: bool,
+}
+
+pub fn unit_scripting_vehicle_test_seat(flags: UnitScriptingVehicleTestSeatFlags) -> bool {
+    flags.vehicle_present && flags.unit_present && flags.unit_parent_is_vehicle &&
+        flags.seat_label_matches
 }
 
 pub fn unit_seat_filled_policy(seat_occupied: bool) -> bool {
@@ -1354,10 +1400,22 @@ test "unit animation state gates match interrupt and loop rules" {
     assert unit_animation_state_loops(UNITS_STATE_IDLE)
     assert unit_animation_overlay_action_loops(UNITS_STATE_MOVE_FRONT)
     assert !unit_animation_overlay_action_loops(UNITS_STATE_MOVE_BACK)
-    assert !unit_animation_weapon_ik(UNITS_STATE_FLYING_FRONT, false, false)
-    assert unit_animation_weapon_ik(UNITS_STATE_IDLE, false, false)
-    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, true, false)
-    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, false, true)
+    assert !unit_animation_weapon_ik(UNITS_STATE_FLYING_FRONT, UnitAnimationWeaponIkFlags {
+        soft_ping_present: false,
+        action: false,
+    })
+    assert unit_animation_weapon_ik(UNITS_STATE_IDLE, UnitAnimationWeaponIkFlags {
+        soft_ping_present: false,
+        action: false,
+    })
+    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, UnitAnimationWeaponIkFlags {
+        soft_ping_present: true,
+        action: false,
+    })
+    assert !unit_animation_weapon_ik(UNITS_STATE_IDLE, UnitAnimationWeaponIkFlags {
+        soft_ping_present: false,
+        action: true,
+    })
     assert !unit_animation_vehicle_ik(UNITS_STATE_DYING)
     assert unit_animation_vehicle_ik(UNITS_STATE_MOVE_FRONT)
     assert unit_animation_busy(UNITS_STATE_MELEE_ATTACK)
@@ -1393,19 +1451,37 @@ test "unit animation impulses map slots and frame counts" {
     let panic = unit_animation_impulse_index(13)
     assert panic.0 == UNITS_WCA_PANIC && panic.1 == 6
     assert unit_animation_impulse_index(14).0 == -1
-    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, false, false,
-        false, 0)
-    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, false, false,
-        false, 12)
+    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, UnitCanPlayAnimationImpulseFlags {
+        parent_present: false,
+        parent_seat_valid: false,
+        seat_unknown8_flag: false,
+    }, 0)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, UnitCanPlayAnimationImpulseFlags {
+        parent_present: false,
+        parent_seat_valid: false,
+        seat_unknown8_flag: false,
+    }, 12)
     // Seated units can play only celebrate/panic and only when the flag is set.
-    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
-        true, 0)
-    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
-        true, 12)
-    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, true, true,
-        false, 12)
-    assert !unit_can_play_animation_impulse(UNITS_STATE_MELEE_ATTACK, false,
-        false, false, 0)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, UnitCanPlayAnimationImpulseFlags {
+        parent_present: true,
+        parent_seat_valid: true,
+        seat_unknown8_flag: true,
+    }, 0)
+    assert unit_can_play_animation_impulse(UNITS_STATE_IDLE, UnitCanPlayAnimationImpulseFlags {
+        parent_present: true,
+        parent_seat_valid: true,
+        seat_unknown8_flag: true,
+    }, 12)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_IDLE, UnitCanPlayAnimationImpulseFlags {
+        parent_present: true,
+        parent_seat_valid: true,
+        seat_unknown8_flag: false,
+    }, 12)
+    assert !unit_can_play_animation_impulse(UNITS_STATE_MELEE_ATTACK, UnitCanPlayAnimationImpulseFlags {
+        parent_present: false,
+        parent_seat_valid: false,
+        seat_unknown8_flag: false,
+    }, 0)
 }
 
 test "unit weapon next index rotates and prefers least recently used" {
@@ -1541,18 +1617,44 @@ test "unit flags, weapon slots and grenades" {
         counts: [0, 0], current_index: 0,
     }
     assert unit_inventory_next_grenade(empty_inventory, 0, 1) == -1
-    assert unit_can_use_weapon(true, true)
-    assert !unit_can_use_weapon(true, false)
+    assert unit_can_use_weapon(UnitCanUseWeaponFlags {
+        seat_label_matches: true,
+        game_engine_allows_pickup: true,
+    })
+    assert !unit_can_use_weapon(UnitCanUseWeaponFlags {
+        seat_label_matches: true,
+        game_engine_allows_pickup: false,
+    })
     assert unit_overcharged_flag(true, 2)
     assert unit_overcharged_flag(false, 0) == false
 }
 
 test "unit seats, projectile ray and spawn policy" {
-    assert unit_can_enter_seat_policy(true, false, false, false).0 == false
-    assert unit_can_enter_seat_policy(false, true, false, false) ==
+    assert unit_can_enter_seat_policy(UnitCanEnterSeatPolicyFlags {
+        self_target: true,
+        seat_occupied: false,
+        player_enemy_present: false,
+        enemy_seat_allowed: false,
+    }).0 == false
+    assert unit_can_enter_seat_policy(UnitCanEnterSeatPolicyFlags {
+        self_target: false,
+        seat_occupied: true,
+        player_enemy_present: false,
+        enemy_seat_allowed: false,
+    }) ==
         (false, true)
-    assert unit_can_enter_seat_policy(false, false, true, false).0 == false
-    assert unit_can_enter_seat_policy(false, false, true, true).0
+    assert unit_can_enter_seat_policy(UnitCanEnterSeatPolicyFlags {
+        self_target: false,
+        seat_occupied: false,
+        player_enemy_present: true,
+        enemy_seat_allowed: false,
+    }).0 == false
+    assert unit_can_enter_seat_policy(UnitCanEnterSeatPolicyFlags {
+        self_target: false,
+        seat_occupied: false,
+        player_enemy_present: true,
+        enemy_seat_allowed: true,
+    }).0
     let current = cam_vector3(1.0, 0.0, 0.0)
     assert !unit_aiming_direction_changed(current, current).0
     let changed = unit_aiming_direction_changed(current,
@@ -1561,29 +1663,78 @@ test "unit seats, projectile ray and spawn policy" {
     assert !unit_aiming_direction_changed(current, cam_zero_vector()).0
     let ray = unit_adjust_projectile_ray(cam_point3(5.0, 0.0, 0.0),
         cam_vector3(1.0, 0.0, 0.0), cam_point3(0.0, 0.0, 0.0),
-        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), true, true)
+        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), UnitAdjustProjectileRayFlags {
+            adjust_origin: true,
+            use_aiming_vector: true,
+        })
     assert ray.direction.j == 1.0 && ray.origin.x == 0.0 &&
         ray.origin.y == 0.0 && ray.velocity == 1.0
     let unchanged = unit_adjust_projectile_ray(cam_point3(5.0, 0.0, 0.0),
         cam_vector3(1.0, 0.0, 0.0), cam_point3(0.0, 0.0, 0.0),
-        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), false, false)
+        cam_vector3(0.0, 1.0, 0.0), cam_vector3(3.0, 1.0, 0.0), UnitAdjustProjectileRayFlags {
+            adjust_origin: false,
+            use_aiming_vector: false,
+        })
     assert unchanged.origin.x == 5.0 && unchanged.direction.i == 1.0 &&
         unchanged.velocity == 3.0
-    assert unit_flying_through_air_policy(true, true)
-    assert !unit_flying_through_air_policy(false, true)
+    assert unit_flying_through_air_policy(UnitFlyingThroughAirPolicyFlags {
+        is_biped: true,
+        biped_flying: true,
+    })
+    assert !unit_flying_through_air_policy(UnitFlyingThroughAirPolicyFlags {
+        is_biped: false,
+        biped_flying: true,
+    })
     assert unit_seat_driver_or_gunner(1, 1, 2) == (true, false)
     assert unit_melee_animation_valid(2, 5)
     assert !unit_melee_animation_valid(-1, 5)
     assert !unit_melee_animation_valid(5, 5)
-    let spawn = unit_spawn_actor_count(false, true, 2, 4, 0.5)
+    let spawn = unit_spawn_actor_count(UnitSpawnActorCountFlags {
+        already_spawned: false,
+        variant_present: true,
+    }, 2, 4, 0.5)
     assert spawn.0 && spawn.1 == 3
-    assert unit_spawn_actor_count(true, true, 2, 4, 0.5) == (false, 0)
-    assert unit_spawn_actor_count(false, false, 2, 4, 0.5) == (false, 0)
-    assert unit_driver_or_gunner_is_ai(true, true, false, false, true)
-    assert !unit_driver_or_gunner_is_ai(true, false, true, true, true)
-    assert unit_driver_or_gunner_is_ai(false, false, true, true, false)
-    assert unit_scripting_vehicle_test_seat(true, true, true, true)
-    assert !unit_scripting_vehicle_test_seat(false, true, true, true)
+    assert unit_spawn_actor_count(UnitSpawnActorCountFlags {
+        already_spawned: true,
+        variant_present: true,
+    }, 2, 4, 0.5) == (false, 0)
+    assert unit_spawn_actor_count(UnitSpawnActorCountFlags {
+        already_spawned: false,
+        variant_present: false,
+    }, 2, 4, 0.5) == (false, 0)
+    assert unit_driver_or_gunner_is_ai(UnitDriverOrGunnerIsAiFlags {
+        has_driver: true,
+        driver_actor: true,
+        has_gunner: false,
+        gunner_actor: false,
+        is_driver: true,
+    })
+    assert !unit_driver_or_gunner_is_ai(UnitDriverOrGunnerIsAiFlags {
+        has_driver: true,
+        driver_actor: false,
+        has_gunner: true,
+        gunner_actor: true,
+        is_driver: true,
+    })
+    assert unit_driver_or_gunner_is_ai(UnitDriverOrGunnerIsAiFlags {
+        has_driver: false,
+        driver_actor: false,
+        has_gunner: true,
+        gunner_actor: true,
+        is_driver: false,
+    })
+    assert unit_scripting_vehicle_test_seat(UnitScriptingVehicleTestSeatFlags {
+        vehicle_present: true,
+        unit_present: true,
+        unit_parent_is_vehicle: true,
+        seat_label_matches: true,
+    })
+    assert !unit_scripting_vehicle_test_seat(UnitScriptingVehicleTestSeatFlags {
+        vehicle_present: false,
+        unit_present: true,
+        unit_parent_is_vehicle: true,
+        seat_label_matches: true,
+    })
     assert unit_seat_filled_policy(true)
 }
 

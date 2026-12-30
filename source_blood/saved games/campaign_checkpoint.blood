@@ -72,7 +72,7 @@ pub fn campaign_checkpoint_restore(mut game: World,
         !checkpoint.gear.health.is_finite() || checkpoint.gear.health <= 0.0 {
         return false
     }
-    game.state = checkpoint.state.clone()
+    game.state = checkpoint.state
     game.gear = checkpoint.gear.clone()
     game.objects = checkpoint.objects.clone()
     game.campaign_state = checkpoint.campaign_state.clone()
@@ -587,7 +587,7 @@ pub fn campaign_checkpoint_resume_apply(mut game: World,
         game.gear.rifles[ri].rounds = resume.rifle_rounds[ri]
         ri += 1
     }
-    game.state = resume.state.clone()
+    game.state = resume.state
     game.progress = resume.progress.clone()
     game.campaign_state.ticks = resume.campaign_ticks
     game.campaign_state.shots = resume.campaign_shots

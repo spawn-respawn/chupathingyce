@@ -1346,10 +1346,17 @@ pub fn hud_messaging_set_state_message_icon(
     true
 }
 
+@derive(Copy)
+pub struct HudMessagingSetStateMessageTextFlags {
+    uses_scenario_names: bool,
+    show_hud_help_text: bool,
+}
+
 pub fn hud_messaging_set_state_message_text(
     mut globals: HudMessagingGlobals, local_player_index: i16,
     custom_icon_index: i16, icon_string_index: i16,
-    uses_scenario_names: bool, show_hud_help_text: bool) -> bool {
+    flags: HudMessagingSetStateMessageTextFlags) -> bool {
+    let uses_scenario_names = flags.uses_scenario_names
     if local_player_index < 0 ||
         local_player_index.to_i32() >= HUD_MESSAGING_MAXIMUM_LOCAL_PLAYERS {
         return false
@@ -1361,7 +1368,7 @@ pub fn hud_messaging_set_state_message_text(
     let slot = local_player_index.to_u64()
     let info_slot = custom_icon_index.to_u64()
     let runtime = globals.message_data[slot].state_message
-    if !runtime.valid || show_hud_help_text || runtime.state_message ==
+    if !runtime.valid || flags.show_hud_help_text || runtime.state_message ==
         HUD_MESSAGING_NONE {
         return false
     }
@@ -1770,14 +1777,19 @@ pub fn hud_messaging_help_color(params: HudMessagingParameters,
     }
 }
 
+@derive(Copy)
+pub struct HudMessagingStateColorsFlags {
+    objective_active: bool,
+    help_active: bool,
+}
+
 pub fn hud_messaging_state_colors(globals: HudMessagingGlobals,
                                   params: HudMessagingParameters,
-                                  objective_active: bool,
-                                  help_active: bool, now: i32)
+                                  flags: HudMessagingStateColorsFlags, now: i32)
     -> HudMessagingObjectiveColor {
-    if objective_active {
+    if flags.objective_active {
         hud_messaging_objective_color(params, globals.objective_uptime, now)
-    } else if help_active {
+    } else if flags.help_active {
         hud_messaging_help_color(params, globals.use_flash,
             globals.flash_start_time, now)
     } else {
@@ -2143,14 +2155,20 @@ pub fn hud_messaging_timer_layout(
     }
 }
 
+@derive(Copy)
+struct HudMessagingPortNumberCommandFlags {
+    flashing: bool,
+    two_digits: bool,
+}
+
 fn hud_messaging_port_number_command(
-    value: i16, x: f32, y: f32, color: u32, flashing: bool,
-    flash_reference_time: i32, scale: f32, two_digits: bool,
+    value: i16, x: f32, y: f32, color: u32, flags: HudMessagingPortNumberCommandFlags,
+    flash_reference_time: i32, scale: f32,
     base_colors: HudColorDefinition) -> HudMessagingDrawCommand {
     let mut_command = hud_messaging_draw_command_new()
     mut_command.kind = HUD_MESSAGING_DRAW_NUMBER
     mut_command.value = value
-    mut_command.digits = if two_digits || value > 9 { 2 } else { 1 }
+    mut_command.digits = if flags.two_digits || value > 9 { 2 } else { 1 }
     mut_command.number_flags = 1
     mut_command.corner = HUD_CORNER_CENTER
     mut_command.offset_x = x.to_i16()
@@ -2160,7 +2178,7 @@ fn hud_messaging_port_number_command(
     mut_command.colors = base_colors
     mut_command.colors.color = color
     mut_command.color = color
-    mut_command.flash = flashing
+    mut_command.flash = flags.flashing
     mut_command.flash_reference_time = flash_reference_time
     mut_command
 }
@@ -2203,26 +2221,38 @@ pub fn hud_messaging_round_layout(
         let mut_x = -mut_half_width
         commands.push(hud_messaging_port_number_command(
             mut_minutes.to_i16(), mut_x + minute_digits * advance * 0.5, y,
-            clock_color, flashing && ticks > 0, 0, 1.0, false, color))
+            clock_color, HudMessagingPortNumberCommandFlags {
+            flashing: flashing && ticks > 0,
+            two_digits: false,
+        }, 0, 1.0, color))
         mut_x += minute_digits * advance
         commands.push(hud_messaging_port_colon_command(mut_x + advance * 0.5,
             y, clock_color, 1.0, color))
         mut_x += advance
         commands.push(hud_messaging_port_number_command(
             mut_seconds.to_i16(), mut_x + advance, y, clock_color,
-            flashing && ticks > 0, 0, 1.0, true, color))
+            HudMessagingPortNumberCommandFlags {
+                flashing: flashing && ticks > 0,
+                two_digits: true,
+            }, 0, 1.0, color))
     }
     if red_score != HUD_MESSAGING_NONE {
         let mut_red = if red_score > 99 { 99 } else { red_score }
         commands.push(hud_messaging_port_number_command(
             mut_red.to_i16(), -(mut_half_width + 2.5 * advance), y,
-            red_color, false, 0, 1.0, false, color))
+            red_color, HudMessagingPortNumberCommandFlags {
+                flashing: false,
+                two_digits: false,
+            }, 0, 1.0, color))
     }
     if blue_score != HUD_MESSAGING_NONE {
         let mut_blue = if blue_score > 99 { 99 } else { blue_score }
         commands.push(hud_messaging_port_number_command(
             mut_blue.to_i16(), mut_half_width + 2.5 * advance, y,
-            blue_color, false, 0, 1.0, false, color))
+            blue_color, HudMessagingPortNumberCommandFlags {
+                flashing: false,
+                two_digits: false,
+            }, 0, 1.0, color))
     }
     commands
 }
@@ -2235,8 +2265,11 @@ pub fn hud_messaging_large_count_layout(
     if advance <= 0.0 || value < 0 { return commands }
     let mut_value = if value > 99 { 99 } else { value }
     commands.push(hud_messaging_port_number_command(
-        mut_value.to_i16(), 0.0, -half_height * 0.4, color.color, true, 0,
-        4.0, false, color))
+        mut_value.to_i16(), 0.0, -half_height * 0.4, color.color, HudMessagingPortNumberCommandFlags {
+            flashing: true,
+            two_digits: false,
+        }, 0,
+        4.0, color))
     commands
 }
 
@@ -2406,7 +2439,10 @@ pub fn hud_messaging_update(
         Vec.new<HudMessagingDrawCommand>()
     if objective_active || help_active || state_active {
         let state_colors = hud_messaging_state_colors(globals, params,
-            objective_active, help_active, metrics.now)
+            HudMessagingStateColorsFlags {
+                objective_active: objective_active,
+                help_active: help_active,
+            }, metrics.now)
         let pixel_color = state_colors.pixel_color
         let mut_line_bounds = metrics.safe_zone_bounds
         mut_line_bounds.x0 = metrics.screen_point_x
@@ -2833,8 +2869,10 @@ test "hud messaging globals scripted state flashing and objective" {
     hud_messaging_set_state_message(mut globals, 0, 9, false, 10, 4)
     assert !globals.message_data[0].state_message.valid
     hud_messaging_set_state_message(mut globals, 0, 2, false, 10, 4)
-    assert hud_messaging_set_state_message_text(mut globals, 0, 1, 5, true,
-        false)
+    assert hud_messaging_set_state_message_text(mut globals, 0, 1, 5, HudMessagingSetStateMessageTextFlags {
+        uses_scenario_names: true,
+        show_hud_help_text: false,
+    })
     assert globals.message_data[0].state_message.info[1].string_index == 5
     assert globals.message_data[0].state_message.info[1]
         .uses_scenario_names
@@ -3322,8 +3360,10 @@ test "hud messaging update emits state icon and message draw commands" {
     host.alternate_icon_text.push("Ghost")
     let globals = hud_messaging_globals_new()
     hud_messaging_set_state_message(mut globals, 0, 0, false, 7, 1)
-    assert hud_messaging_set_state_message_text(mut globals, 0, 0, 0, false,
-        false)
+    assert hud_messaging_set_state_message_text(mut globals, 0, 0, 0, HudMessagingSetStateMessageTextFlags {
+        uses_scenario_names: false,
+        show_hud_help_text: false,
+    })
     let params = HudMessagingParameters {
         single_player_font: 5, up_time: 4.0, fade_time: 2.0, spacing: 1.5,
         text_color: HudRealArgbColor { alpha: 1.0, red: 1.0,

@@ -248,23 +248,37 @@ pub fn render_object_shadow_cast_plan_empty() -> RenderObjectShadowCastPlan {
     }
 }
 
+@derive(Copy)
+pub struct RenderObjectChangeColorsFlags {
+    simple_colors: bool,
+    game_engine_running: bool,
+    game_engine_has_teams: bool,
+    is_biped: bool,
+    has_player: bool,
+    is_local_player: bool,
+}
+
 // render_object_change_colors: display.simple_colors draws every other
 // multiplayer player's biped red through its first change color.
 pub fn render_object_change_colors(
-    colors: [RenderRgbColor; 4], simple_colors: bool,
-    game_engine_running: bool, game_engine_has_teams: bool,
-    is_biped: bool, has_player: bool, is_local_player: bool)
+    colors: [RenderRgbColor; 4], flags: RenderObjectChangeColorsFlags)
     -> [RenderRgbColor; 4] {
-    let apply_red = simple_colors && game_engine_running &&
-        !game_engine_has_teams && is_biped && has_player && !is_local_player
+    let apply_red = flags.simple_colors && flags.game_engine_running &&
+        !flags.game_engine_has_teams && flags.is_biped && flags.has_player && !flags.is_local_player
     if !apply_red { return colors }
     let mut_shown = colors
     mut_shown[0] = RenderRgbColor { red: 1.0, green: 0.0, blue: 0.0 }
     mut_shown
 }
 
-pub fn render_object_is_biped_player(is_biped: bool, has_player: bool) -> bool {
-    is_biped && has_player
+@derive(Copy)
+pub struct RenderObjectIsBipedPlayerFlags {
+    is_biped: bool,
+    has_player: bool,
+}
+
+pub fn render_object_is_biped_player(flags: RenderObjectIsBipedPlayerFlags) -> bool {
+    flags.is_biped && flags.has_player
 }
 
 // render_objects cache lifecycle around the host data array.
@@ -289,21 +303,33 @@ pub fn render_objects_dispose(mut state: RenderObjectState) {
     state.culled_count = 0
 }
 
+@derive(Copy)
+pub struct RenderObjectIsFirstPersonCameraFlags {
+    director_first_person: bool,
+    scripted_camera_first_person: bool,
+}
+
 // object_is_first_person_camera: the local player's own unit in first person,
 // or the scripted camera's first-person object.
 pub fn render_object_is_first_person_camera(
     object_index: i32, local_player_unit_index: i32,
-    director_first_person: bool, scripted_camera_first_person: bool) -> bool {
-    (local_player_unit_index == object_index && director_first_person) ||
-        scripted_camera_first_person
+    flags: RenderObjectIsFirstPersonCameraFlags) -> bool {
+    (local_player_unit_index == object_index && flags.director_first_person) ||
+        flags.scripted_camera_first_person
+}
+
+@derive(Copy)
+pub struct RenderObjectLevelOfDetailPixelsFlags {
+    cinematic_in_progress: bool,
+    is_movie_star: bool,
 }
 
 // object_get_level_of_detail_pixels: movie-star objects in cinematics never
 // cull; otherwise the sphere's projected diameter.
 pub fn render_object_level_of_detail_pixels(
     frustum: RenderFrustum, center: CameraPoint3, radius: f32,
-    cinematic_in_progress: bool, is_movie_star: bool) -> f32 {
-    if cinematic_in_progress && is_movie_star { return RENDER_REAL_MAXIMUM }
+    flags: RenderObjectLevelOfDetailPixelsFlags) -> f32 {
+    if flags.cinematic_in_progress && flags.is_movie_star { return RENDER_REAL_MAXIMUM }
     render_frustum_sphere_diameter_in_pixels(frustum, center, radius)
 }
 
@@ -322,24 +348,34 @@ pub fn render_object_rendered_overflow(count: i32, maximum: i32) -> bool {
     count == maximum
 }
 
+@derive(Copy)
+pub struct RenderObjectDecorationKeptFlags {
+    is_scenery: bool,
+    has_collision_model: bool,
+}
+
 // Console performance-mode decoration distance filter.
-pub fn render_object_decoration_kept(is_scenery: bool,
-                                     has_collision_model: bool,
+pub fn render_object_decoration_kept(flags: RenderObjectDecorationKeptFlags,
                                      distance_squared: f32,
                                      distance: f32) -> bool {
-    !is_scenery || has_collision_model ||
+    !flags.is_scenery || flags.has_collision_model ||
         distance_squared < distance * distance
+}
+
+@derive(Copy)
+pub struct RenderObjectCullPixelsKeptFlags {
+    has_child_object: bool,
+    has_widget: bool,
+    object_type_culled: bool,
+    is_first_person_camera: bool,
 }
 
 // render_tuning.object_cull_pixels filter in find_rendered_objects.
 pub fn render_object_cull_pixels_kept(cull_pixels: f32,
-                                      has_child_object: bool,
-                                      has_widget: bool,
-                                      object_type_culled: bool,
-                                      is_first_person_camera: bool,
+                                      flags: RenderObjectCullPixelsKeptFlags,
                                       level_of_detail_pixels: f32) -> bool {
-    has_child_object || has_widget || !object_type_culled ||
-        is_first_person_camera || level_of_detail_pixels >= cull_pixels
+    flags.has_child_object || flags.has_widget || !flags.object_type_culled ||
+        flags.is_first_person_camera || level_of_detail_pixels >= cull_pixels
 }
 
 // render_object_invalid_modifier_first: the first time each modifier shader
@@ -488,16 +524,22 @@ pub fn render_object_interpolate_lighting(lighting: RenderObjectLighting,
     mut_result
 }
 
+@derive(Copy)
+pub struct RenderObjectLightingStepFlags {
+    rebuild: bool,
+    refresh: bool,
+    object_light_interpolate: bool,
+    moving_or_machine: bool,
+}
+
 // object_render_state_refresh's lighting selection: point-light copy only,
 // interpolated (when moving/machine), or full copy.
 pub fn render_object_lighting_step(current: RenderObjectLighting,
                                    desired: RenderObjectLighting,
-                                   rebuild: bool, refresh: bool,
-                                   scene_age: i32,
-                                   object_light_interpolate: bool,
-                                   moving_or_machine: bool)
+                                   flags: RenderObjectLightingStepFlags,
+                                   scene_age: i32)
     -> RenderObjectLighting {
-    if !rebuild && !refresh {
+    if !flags.rebuild && !flags.refresh {
         let mut_result = current
         if scene_age > 0 {
             mut_result.point_light_count = desired.point_light_count
@@ -505,9 +547,9 @@ pub fn render_object_lighting_step(current: RenderObjectLighting,
         }
         return mut_result
     }
-    if !rebuild && object_light_interpolate {
+    if !flags.rebuild && flags.object_light_interpolate {
         let mut_result = current
-        if moving_or_machine {
+        if flags.moving_or_machine {
             let interpolated = render_object_interpolate_lighting(current,
                 desired)
             mut_result = interpolated
@@ -519,16 +561,22 @@ pub fn render_object_lighting_step(current: RenderObjectLighting,
     desired
 }
 
+@derive(Copy)
+pub struct RenderObjectRefreshDecisionFlags {
+    static_lighting_recompute: bool,
+    stubbs_object_lit_at_body: bool,
+    stubbs_mode_active: bool,
+}
+
 // object_render_state_refresh's refresh/rebuild decision.
 pub fn render_object_refresh_decision(
-    static_lighting_recompute: bool, stubbs_object_lit_at_body: bool,
-    stubbs_mode_active: bool, level_of_detail_pixels: f32,
+    flags: RenderObjectRefreshDecisionFlags, level_of_detail_pixels: f32,
     refresh_age_in: i32, render_age: i32) -> (bool, bool) {
     let mut_refresh_age = refresh_age_in
     if mut_refresh_age < 0 { mut_refresh_age = 1 }
-    let stubbs_lit = stubbs_mode_active && stubbs_object_lit_at_body
+    let stubbs_lit = flags.stubbs_mode_active && flags.stubbs_object_lit_at_body
     let mut_refresh = false
-    if static_lighting_recompute || stubbs_lit {
+    if flags.static_lighting_recompute || stubbs_lit {
         if level_of_detail_pixels > RENDER_OBJECT_RENDER_STATE_LARGE_PIXELS {
             mut_refresh = mut_refresh_age > 0
         } else if level_of_detail_pixels >
@@ -541,7 +589,7 @@ pub fn render_object_refresh_decision(
         }
     }
     let mut_rebuild = false
-    if mut_refresh && render_age > 1 && static_lighting_recompute {
+    if mut_refresh && render_age > 1 && flags.static_lighting_recompute {
         mut_rebuild = true
     }
     if mut_refresh && stubbs_lit { mut_rebuild = true }
@@ -685,20 +733,30 @@ pub fn render_object_shadow_end(matrix: CameraMatrix4x3,
     }
 }
 
+@derive(Copy)
+pub struct RenderObjectShadowEligibleFlags {
+    is_first_person_camera: bool,
+    is_shadowless: bool,
+    is_invisible: bool,
+    has_child_object: bool,
+}
+
 // render_object's shadow eligibility.
-pub fn render_object_shadow_eligible(is_first_person_camera: bool,
-                                     is_shadowless: bool,
-                                     is_invisible: bool,
-                                     has_child_object: bool) -> bool {
-    !is_first_person_camera && !is_shadowless &&
-        (!is_invisible || has_child_object)
+pub fn render_object_shadow_eligible(flags: RenderObjectShadowEligibleFlags) -> bool {
+    !flags.is_first_person_camera && !flags.is_shadowless &&
+        (!flags.is_invisible || flags.has_child_object)
+}
+
+@derive(Copy)
+pub struct RenderObjectNeedsLightingFlags {
+    is_invisible: bool,
+    has_child_object: bool,
+    widgets_need_lighting: bool,
 }
 
 // render_object's needs_lighting test.
-pub fn render_object_needs_lighting(is_invisible: bool,
-                                    has_child_object: bool,
-                                    widgets_need_lighting: bool) -> bool {
-    !is_invisible || has_child_object || widgets_need_lighting
+pub fn render_object_needs_lighting(flags: RenderObjectNeedsLightingFlags) -> bool {
+    !flags.is_invisible || flags.has_child_object || flags.widgets_need_lighting
 }
 
 // render_object's shadow cast size/darkness fade plan.
@@ -752,31 +810,87 @@ test "object color policy, culling filters and modifier log" {
         RenderRgbColor { red: 0.3, green: 0.4, blue: 0.5 },
         RenderRgbColor { red: 0.4, green: 0.5, blue: 0.6 },
     ]
-    let shown = render_object_change_colors(colors, true, true, false, true,
-        true, false)
+    let shown = render_object_change_colors(colors, RenderObjectChangeColorsFlags {
+        simple_colors: true,
+        game_engine_running: true,
+        game_engine_has_teams: false,
+        is_biped: true,
+        has_player: true,
+        is_local_player: false,
+    })
     assert shown[0].red == 1.0 && shown[0].green == 0.0 &&
         shown[0].blue == 0.0
     assert shown[1].red == 0.2
     // Local player, teams, non-biped and disabled config leave colors alone.
-    assert render_object_change_colors(colors, true, true, false, true, true,
-        true)[0].red == 0.1
-    assert render_object_change_colors(colors, true, true, true, true, true,
-        false)[0].red == 0.1
-    assert render_object_change_colors(colors, true, true, false, false, true,
-        false)[0].red == 0.1
+    assert render_object_change_colors(colors, RenderObjectChangeColorsFlags {
+        simple_colors: true,
+        game_engine_running: true,
+        game_engine_has_teams: false,
+        is_biped: true,
+        has_player: true,
+        is_local_player: true,
+    })[0].red == 0.1
+    assert render_object_change_colors(colors, RenderObjectChangeColorsFlags {
+        simple_colors: true,
+        game_engine_running: true,
+        game_engine_has_teams: true,
+        is_biped: true,
+        has_player: true,
+        is_local_player: false,
+    })[0].red == 0.1
+    assert render_object_change_colors(colors, RenderObjectChangeColorsFlags {
+        simple_colors: true,
+        game_engine_running: true,
+        game_engine_has_teams: false,
+        is_biped: false,
+        has_player: true,
+        is_local_player: false,
+    })[0].red == 0.1
     assert render_object_rendered_count(200, 100, 0, 256) == 256
     assert render_object_rendered_overflow(256, 256)
     assert !render_object_rendered_overflow(255, 256)
-    assert render_object_decoration_kept(false, false, 100000.0, 5.0)
-    assert !render_object_decoration_kept(true, false, 100000.0, 5.0)
-    assert render_object_decoration_kept(true, true, 100000.0, 5.0)
-    assert render_object_decoration_kept(true, false, 4.0, 5.0)
-    assert render_object_cull_pixels_kept(5.0, true, false, true, false, 1.0)
-    assert render_object_cull_pixels_kept(5.0, false, false, false, false,
+    assert render_object_decoration_kept(RenderObjectDecorationKeptFlags {
+        is_scenery: false,
+        has_collision_model: false,
+    }, 100000.0, 5.0)
+    assert !render_object_decoration_kept(RenderObjectDecorationKeptFlags {
+        is_scenery: true,
+        has_collision_model: false,
+    }, 100000.0, 5.0)
+    assert render_object_decoration_kept(RenderObjectDecorationKeptFlags {
+        is_scenery: true,
+        has_collision_model: true,
+    }, 100000.0, 5.0)
+    assert render_object_decoration_kept(RenderObjectDecorationKeptFlags {
+        is_scenery: true,
+        has_collision_model: false,
+    }, 4.0, 5.0)
+    assert render_object_cull_pixels_kept(5.0, RenderObjectCullPixelsKeptFlags {
+        has_child_object: true,
+        has_widget: false,
+        object_type_culled: true,
+        is_first_person_camera: false,
+    }, 1.0)
+    assert render_object_cull_pixels_kept(5.0, RenderObjectCullPixelsKeptFlags {
+        has_child_object: false,
+        has_widget: false,
+        object_type_culled: false,
+        is_first_person_camera: false,
+    },
         1.0)
-    assert !render_object_cull_pixels_kept(5.0, false, false, true, false,
+    assert !render_object_cull_pixels_kept(5.0, RenderObjectCullPixelsKeptFlags {
+        has_child_object: false,
+        has_widget: false,
+        object_type_culled: true,
+        is_first_person_camera: false,
+    },
         1.0)
-    assert render_object_cull_pixels_kept(5.0, false, false, true, false, 5.0)
+    assert render_object_cull_pixels_kept(5.0, RenderObjectCullPixelsKeptFlags {
+        has_child_object: false,
+        has_widget: false,
+        object_type_culled: true,
+        is_first_person_camera: false,
+    }, 5.0)
     let log = render_object_modifier_log_empty()
     assert render_object_invalid_modifier_first(mut log, 7)
     assert !render_object_invalid_modifier_first(mut log, 7)
@@ -828,22 +942,41 @@ test "object effects, lighting interpolation and refresh scheduling" {
     desired.point_light_count = 1
     desired.point_light_indices = [4, -1]
     desired.ambient_color = RenderRgbColor { red: 0.5, green: 0.0, blue: 0.0 }
-    let copied = render_object_lighting_step(current, desired, false, false,
-        1, true, true)
+    let copied = render_object_lighting_step(current, desired, RenderObjectLightingStepFlags {
+        rebuild: false,
+        refresh: false,
+        object_light_interpolate: true,
+        moving_or_machine: true,
+    },
+        1)
     assert copied.point_light_count == 1 &&
         copied.point_light_indices[0] == 4
     assert copied.ambient_color.red == 0.0
-    let full = render_object_lighting_step(current, desired, true, false,
-        1, true, true)
+    let full = render_object_lighting_step(current, desired, RenderObjectLightingStepFlags {
+        rebuild: true,
+        refresh: false,
+        object_light_interpolate: true,
+        moving_or_machine: true,
+    },
+        1)
     assert full.ambient_color.red == 0.5
-    let (refreshed, rebuilt) = render_object_refresh_decision(true, false,
-        false, 450.0, 1, 2)
+    let (refreshed, rebuilt) = render_object_refresh_decision(RenderObjectRefreshDecisionFlags {
+        static_lighting_recompute: true,
+        stubbs_object_lit_at_body: false,
+        stubbs_mode_active: false,
+    }, 450.0, 1, 2)
     assert refreshed && rebuilt
-    let (slow_refresh, slow_rebuild) = render_object_refresh_decision(true,
-        false, false, 50.0, 11, 1)
+    let (slow_refresh, slow_rebuild) = render_object_refresh_decision(RenderObjectRefreshDecisionFlags {
+        static_lighting_recompute: true,
+        stubbs_object_lit_at_body: false,
+        stubbs_mode_active: false,
+    }, 50.0, 11, 1)
     assert slow_refresh && !slow_rebuild
-    let (no_refresh, no_rebuild) = render_object_refresh_decision(false,
-        false, false, 10.0, 100, 100)
+    let (no_refresh, no_rebuild) = render_object_refresh_decision(RenderObjectRefreshDecisionFlags {
+        static_lighting_recompute: false,
+        stubbs_object_lit_at_body: false,
+        stubbs_mode_active: false,
+    }, 10.0, 100, 100)
     assert !no_refresh && !no_rebuild
 }
 
@@ -866,13 +999,46 @@ test "object shadow volume, cast plan and cached state eviction" {
     assert volume.planes[2].d == -5.0 && volume.planes[3].d == 1.0
     assert volume.bounds.x1 > volume.bounds.x0
     assert volume.position.x == 1.0 && volume.radius == 8.0
-    assert render_object_shadow_eligible(false, false, false, false)
-    assert !render_object_shadow_eligible(true, false, false, false)
-    assert !render_object_shadow_eligible(false, true, false, false)
-    assert !render_object_shadow_eligible(false, false, true, false)
-    assert render_object_shadow_eligible(false, false, true, true)
-    assert render_object_needs_lighting(true, false, false) == false
-    assert render_object_needs_lighting(true, false, true)
+    assert render_object_shadow_eligible(RenderObjectShadowEligibleFlags {
+        is_first_person_camera: false,
+        is_shadowless: false,
+        is_invisible: false,
+        has_child_object: false,
+    })
+    assert !render_object_shadow_eligible(RenderObjectShadowEligibleFlags {
+        is_first_person_camera: true,
+        is_shadowless: false,
+        is_invisible: false,
+        has_child_object: false,
+    })
+    assert !render_object_shadow_eligible(RenderObjectShadowEligibleFlags {
+        is_first_person_camera: false,
+        is_shadowless: true,
+        is_invisible: false,
+        has_child_object: false,
+    })
+    assert !render_object_shadow_eligible(RenderObjectShadowEligibleFlags {
+        is_first_person_camera: false,
+        is_shadowless: false,
+        is_invisible: true,
+        has_child_object: false,
+    })
+    assert render_object_shadow_eligible(RenderObjectShadowEligibleFlags {
+        is_first_person_camera: false,
+        is_shadowless: false,
+        is_invisible: true,
+        has_child_object: true,
+    })
+    assert render_object_needs_lighting(RenderObjectNeedsLightingFlags {
+        is_invisible: true,
+        has_child_object: false,
+        widgets_need_lighting: false,
+    }) == false
+    assert render_object_needs_lighting(RenderObjectNeedsLightingFlags {
+        is_invisible: true,
+        has_child_object: false,
+        widgets_need_lighting: true,
+    })
     let skipped = render_object_shadow_cast_plan(100.0, 0.5, 200.0)
     assert skipped.cast == 0 && skipped.counted_shadow == 1
     let cast = render_object_shadow_cast_plan(130.0, 0.3, 30.0)
@@ -908,14 +1074,29 @@ test "object lifecycle, level of detail and camera helpers" {
     let frustum = render_camera_build_frustum(camera,
         render_camera_build_frustum_bounds(camera), true)
     let lod = render_object_level_of_detail_pixels(frustum,
-        cam_point3(10.0, 0.0, 0.0), 1.0, false, false)
+        cam_point3(10.0, 0.0, 0.0), 1.0, RenderObjectLevelOfDetailPixelsFlags {
+        cinematic_in_progress: false,
+        is_movie_star: false,
+    })
     assert lod > 0.0
     let star = render_object_level_of_detail_pixels(frustum,
-        cam_point3(10.0, 0.0, 0.0), 1.0, true, true)
+        cam_point3(10.0, 0.0, 0.0), 1.0, RenderObjectLevelOfDetailPixelsFlags {
+        cinematic_in_progress: true,
+        is_movie_star: true,
+    })
     assert star == RENDER_REAL_MAXIMUM
-    assert render_object_is_first_person_camera(5, 5, true, false)
-    assert !render_object_is_first_person_camera(5, 5, false, false)
-    assert render_object_is_first_person_camera(5, 5, false, true)
+    assert render_object_is_first_person_camera(5, 5, RenderObjectIsFirstPersonCameraFlags {
+        director_first_person: true,
+        scripted_camera_first_person: false,
+    })
+    assert !render_object_is_first_person_camera(5, 5, RenderObjectIsFirstPersonCameraFlags {
+        director_first_person: false,
+        scripted_camera_first_person: false,
+    })
+    assert render_object_is_first_person_camera(5, 5, RenderObjectIsFirstPersonCameraFlags {
+        director_first_person: false,
+        scripted_camera_first_person: true,
+    })
     assert render_object_pass_is_first_person(0, true)
     assert !render_object_pass_is_first_person(0, false)
     let setup = render_object_alone_frustum(camera)

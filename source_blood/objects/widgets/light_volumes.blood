@@ -387,12 +387,17 @@ pub fn light_volume_render_sprites(count: i32,
     produced
 }
 
+@derive(Copy)
+pub struct LightVolumeSubmitGateFlags {
+    animation_present: bool,
+    marker_present: bool,
+}
+
 // light_volume_submit gate: brightness source remap, animation value check,
 // marker distance and far fade limit determine whether the widget submits.
 pub fn light_volume_submit_gate(definition: LightVolumeDefinition,
                                 animation_values: [f32; 4],
-                                animation_present: bool,
-                                marker_present: bool,
+                                flags: LightVolumeSubmitGateFlags,
                                 marker_position: CameraPoint3,
                                 camera_position: CameraPoint3,
                                 camera_forward: CameraVector3) -> bool {
@@ -407,12 +412,12 @@ pub fn light_volume_submit_gate(definition: LightVolumeDefinition,
             definition.brightness_scale_source
         } else { LIGHT_VOLUMES_FUNCTION_SOURCE_NONE }
     if source != LIGHT_VOLUMES_FUNCTION_SOURCE_NONE {
-        if !animation_present ||
+        if !flags.animation_present ||
             animation_values[(source - 1).to_u64()] <= 0.0 {
             return false
         }
     }
-    if !marker_present { return false }
+    if !flags.marker_present { return false }
     let delta = cam_vector_from_points3d(camera_position,
         marker_position)
     let distance = cam_vec_dot(camera_forward, delta)
@@ -573,23 +578,33 @@ test "light volume sprites and submit gate" {
     definition.frame_count = 1
     definition.brightness_scale_source = 2
     let animation_values: [f32; 4] = [0.0, 1.0, 0.0, 0.0]
-    assert light_volume_submit_gate(definition, animation_values, true,
-        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+    assert light_volume_submit_gate(definition, animation_values, LightVolumeSubmitGateFlags {
+        animation_present: true,
+        marker_present: true,
+    }, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
         cam_vector3(1.0, 0.0, 0.0))
-    assert !light_volume_submit_gate(definition, animation_values, false,
-        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+    assert !light_volume_submit_gate(definition, animation_values, LightVolumeSubmitGateFlags {
+        animation_present: false,
+        marker_present: true,
+    }, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
         cam_vector3(1.0, 0.0, 0.0))
     animation_values[1] = 0.0
-    assert !light_volume_submit_gate(definition, animation_values, true,
-        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+    assert !light_volume_submit_gate(definition, animation_values, LightVolumeSubmitGateFlags {
+        animation_present: true,
+        marker_present: true,
+    }, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
         cam_vector3(1.0, 0.0, 0.0))
     definition.far_fade_distance = 4.0
     animation_values[1] = 1.0
-    assert !light_volume_submit_gate(definition, animation_values, true,
-        true, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
+    assert !light_volume_submit_gate(definition, animation_values, LightVolumeSubmitGateFlags {
+        animation_present: true,
+        marker_present: true,
+    }, cam_point3(5.0, 0.0, 0.0), cam_zero_point(),
         cam_vector3(1.0, 0.0, 0.0))
-    assert !light_volume_submit_gate(definition, animation_values, true,
-        false, cam_point3(1.0, 0.0, 0.0), cam_zero_point(),
+    assert !light_volume_submit_gate(definition, animation_values, LightVolumeSubmitGateFlags {
+        animation_present: true,
+        marker_present: false,
+    }, cam_point3(1.0, 0.0, 0.0), cam_zero_point(),
         cam_vector3(1.0, 0.0, 0.0))
     let filled = light_volume_datum_new(4)
     assert filled.definition_index == 4

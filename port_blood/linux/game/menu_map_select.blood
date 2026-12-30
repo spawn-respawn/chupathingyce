@@ -130,11 +130,16 @@ pub fn menu_map_select_tab_size_room(room: f32,
     mut_size
 }
 
-pub fn menu_map_select_split_screen(splitscreen_local: bool,
-                                    server_present: bool,
+@derive(Copy)
+pub struct MenuMapSelectSplitScreenFlags {
+    splitscreen_local: bool,
+    server_present: bool,
+}
+
+pub fn menu_map_select_split_screen(flags: MenuMapSelectSplitScreenFlags,
                                     screen_name: str) -> bool {
-    if splitscreen_local { return true }
-    !server_present && screen_name.contains("\\split_screen\\")
+    if flags.splitscreen_local { return true }
+    !flags.server_present && screen_name.contains("\\split_screen\\")
 }
 
 pub fn menu_map_select_vehicles_text(counts: [i32]) -> str {
@@ -187,10 +192,19 @@ test "menu map select size tabs and split" {
     assert menu_map_select_rows_shown() == 12
     assert menu_map_select_tab_width(40.0, 14.5, 14.0) == 68.0
     assert menu_map_select_tab_width(5.0, 14.5, 14.0) == 33.0
-    assert menu_map_select_split_screen(true, true, "") == true
-    assert menu_map_select_split_screen(false, false,
+    assert menu_map_select_split_screen(MenuMapSelectSplitScreenFlags {
+        splitscreen_local: true,
+        server_present: true,
+    }, "") == true
+    assert menu_map_select_split_screen(MenuMapSelectSplitScreenFlags {
+        splitscreen_local: false,
+        server_present: false,
+    },
         "ui\\shell\\split_screen\\list") == true
-    assert !menu_map_select_split_screen(false, true,
+    assert !menu_map_select_split_screen(MenuMapSelectSplitScreenFlags {
+        splitscreen_local: false,
+        server_present: true,
+    },
         "ui\\shell\\split_screen\\list")
     assert menu_map_select_vehicles_text([0, 0, 0, 0, 0, 0]) == "None"
     assert menu_map_select_prompt_width(10.0, 20.0, 8.0) == 36.5

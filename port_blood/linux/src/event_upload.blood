@@ -29,8 +29,14 @@ pub fn should_retry(status_code: i32) -> bool {
     return status_code == 0 || status_code == 429 || status_code >= 500
 }
 
-pub fn safe_for_token(is_https: bool, is_localhost: bool) -> bool {
-    return is_https || is_localhost
+@derive(Copy)
+pub struct SafeForTokenFlags {
+    is_https: bool,
+    is_localhost: bool,
+}
+
+pub fn safe_for_token(flags: SafeForTokenFlags) -> bool {
+    return flags.is_https || flags.is_localhost
 }
 
 pub fn event_url(base: str) -> str {
@@ -50,7 +56,10 @@ test "event upload scheduling token and endpoint" {
     assert retry_delay(20) == MAXIMUM_RETRY_DELAY_MS
     assert should_retry(0) && should_retry(429) && should_retry(503)
     assert !should_retry(400) && !should_retry(404)
-    assert safe_for_token(true, false) && safe_for_token(false, true)
-    assert !safe_for_token(false, false)
+    assert safe_for_token(SafeForTokenFlags {
+        is_https: true,
+        is_localhost: false,
+    }) && safe_for_token(SafeForTokenFlags { is_https: false, is_localhost: true })
+    assert !safe_for_token(SafeForTokenFlags { is_https: false, is_localhost: false })
     assert token_valid(1) && token_valid(TOKEN_LENGTH) && !token_valid(0)
 }

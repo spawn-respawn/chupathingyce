@@ -15,13 +15,31 @@ pub struct HaloAutoTest {
     length: u64,
 }
 
-pub fn HATReadMain(write_xts: bool, read_xts: bool, loop_xts: bool) -> u8 {
-    if write_xts { HAT_WRITE } else if read_xts { HAT_READ }
-    else if loop_xts { HAT_LOOP } else { 0 }
+@derive(Copy)
+pub struct HATReadMainFlags {
+    write_xts: bool,
+    read_xts: bool,
+    loop_xts: bool,
 }
 
-pub fn HATInit(write_xts: bool, read_xts: bool, loop_xts: bool, size: u64) -> HaloAutoTest {
-    let mode = HATReadMain(write_xts, read_xts, loop_xts)
+pub fn HATReadMain(flags: HATReadMainFlags) -> u8 {
+    if flags.write_xts { HAT_WRITE } else if flags.read_xts { HAT_READ }
+    else if flags.loop_xts { HAT_LOOP } else { 0 }
+}
+
+@derive(Copy)
+pub struct HATInitFlags {
+    write_xts: bool,
+    read_xts: bool,
+    loop_xts: bool,
+}
+
+pub fn HATInit(flags: HATInitFlags, size: u64) -> HaloAutoTest {
+    let mode = HATReadMain(HATReadMainFlags {
+        write_xts: flags.write_xts,
+        read_xts: flags.read_xts,
+        loop_xts: flags.loop_xts,
+    })
     HaloAutoTest { mode: mode, cursor: 0, length: if mode == HAT_WRITE { 0 } else { size } }
 }
 
@@ -119,12 +137,12 @@ test "input tape uses a 40-byte little-endian record and rewinds only after EOF"
     pad.buttons[15] = 255
     pad.sticks[0].x = -32768
     pad.sticks[1].y = -1234
-    let tape = HATInit(true, true, true, 100)
+    let tape = HATInit(HATInitFlags { write_xts: true, read_xts: true, loop_xts: true }, 100)
     assert tape.length == 0 && HATRun(mut tape, mut bytes, mut pad) == 40
     assert bytes[15] == 33 && bytes[31] == 255 && bytes[33] == 128
     assert bytes[38] == 46 && bytes[39] == 251
     bytes[40] = 9
-    tape = HATInit(false, false, true, 41)
+    tape = HATInit(HATInitFlags { write_xts: false, read_xts: false, loop_xts: true }, 41)
     pad = input_empty_gamepad()
     assert HATRun(mut tape, mut bytes, mut pad) == 40
     assert pad.sticks[0].x == -32768 && pad.sticks[1].y == -1234

@@ -892,21 +892,26 @@ pub fn ai_perception_aiming_vector_test_blockage(
     mut_result
 }
 
+@derive(Copy)
+pub struct AiPerceptionExpectedAcknowledgementFlags {
+    prop_enemy: bool,
+    current_enemy: bool,
+}
+
 // actor_expected_acknowledgement: whether another prop near the same target
 // already stands in for this acknowledgement. `other` is one candidate
 // current prop; returns true when the C loop would set result.
 pub fn ai_perception_expected_acknowledgement(
-    prop_index: i32, prop_unit_index: i32, prop_actor_index: i32, prop_enemy: bool,
+    prop_index: i32, prop_unit_index: i32, prop_actor_index: i32, flags: AiPerceptionExpectedAcknowledgementFlags,
     prop_body: AiPerceptionVec3, prop_actor_to_prop: AiPerceptionVec3,
-    current_index: i32, current_unit_index: i32, current_actor_index: i32,
-    current_enemy: bool, current_state: i32, current_body: AiPerceptionVec3,
+    current_index: i32, current_unit_index: i32, current_actor_index: i32, current_state: i32, current_body: AiPerceptionVec3,
     current_actor_to_prop: AiPerceptionVec3) -> bool {
     if current_index == prop_index {
         return false
     }
     let same_identity = current_unit_index == prop_unit_index ||
         current_actor_index == prop_actor_index ||
-        (prop_enemy && current_enemy &&
+        (flags.prop_enemy && flags.current_enemy &&
             ((current_state >= AI_PERCEPTION_PROP_UNINSPECTED_ORPHAN &&
                 current_state <= AI_PERCEPTION_PROP_INSPECTED_ORPHAN) ||
                 (current_state >= AI_PERCEPTION_PROP_BECOMING_UNACKNOWLEDGED &&
@@ -1213,28 +1218,39 @@ test "actor perception desire, weight and aim blockage" {
         source, firing, behind).blockage == 0
 }
 
+@derive(Copy)
+pub struct AiPerceptionPropUnopposableFlags {
+    enemy: bool,
+    dead: bool,
+    is_target_or_not_searching: bool,
+    vehicle_gunner: bool,
+    dangerous_vehicle_driver: bool,
+    actor_flying: bool,
+    vehicle_passenger: bool,
+}
+
 // actor_compute_prop_unopposable.
-pub fn ai_perception_prop_unopposable(enemy: bool, dead: bool, state: i32,
+pub fn ai_perception_prop_unopposable(flags: AiPerceptionPropUnopposableFlags, state: i32,
                                       unreachable_ticks: i32,
-                                      is_target_or_not_searching: bool,
-                                      vehicle_gunner: bool,
-                                      dangerous_vehicle_driver: bool,
-                                      actor_flying: bool,
-                                      vehicle_passenger: bool,
                                       prop_type: i32) -> bool {
-    if !(state >= 2 && state <= 3 && enemy && !dead) { return false }
-    if unreachable_ticks != 0 && is_target_or_not_searching { return true }
-    if (vehicle_gunner || dangerous_vehicle_driver) &&
-        !actor_flying && !vehicle_passenger { return true }
+    if !(state >= 2 && state <= 3 && flags.enemy && !flags.dead) { return false }
+    if unreachable_ticks != 0 && flags.is_target_or_not_searching { return true }
+    if (flags.vehicle_gunner || flags.dangerous_vehicle_driver) &&
+        !flags.actor_flying && !flags.vehicle_passenger { return true }
     prop_type == 15
 }
 
+@derive(Copy)
+pub struct AiPerceptionRecentDamageCandidateFlags {
+    acknowledged: bool,
+    enemy_or_not_enemies_only: bool,
+}
+
 // actor_perception_find_killer_prop / recent damaging prop candidate rule.
-pub fn ai_perception_recent_damage_candidate(acknowledged: bool,
-                                             enemy_or_not_enemies_only: bool,
+pub fn ai_perception_recent_damage_candidate(flags: AiPerceptionRecentDamageCandidateFlags,
                                              damage_time: i32,
                                              best_time: i32) -> bool {
-    acknowledged && enemy_or_not_enemies_only && damage_time > best_time
+    flags.acknowledged && flags.enemy_or_not_enemies_only && damage_time > best_time
 }
 
 // actor_perception_abandoned_search prop state transition.
@@ -1246,30 +1262,50 @@ pub fn ai_perception_abandoned_search_state(prop_state: i32) -> i32 {
     }
 }
 
+@derive(Copy)
+pub struct AiPerceptionTargetUpdatedFlags {
+    prop_present: bool,
+    prop_is_target: bool,
+}
+
 // actor_perception_tried_to_uncover/search notification condition.
-pub fn ai_perception_target_updated(prop_present: bool,
-                                    prop_is_target: bool) -> bool {
-    prop_present && prop_is_target
+pub fn ai_perception_target_updated(flags: AiPerceptionTargetUpdatedFlags) -> bool {
+    flags.prop_present && flags.prop_is_target
 }
 
 test "actor perception expected acknowledgement and spacing" {
     let prop_body = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
     let prop_dir = AiPerceptionVec3 { x: 1.0, y: 0.0, z: 0.0 }
     assert ai_perception_expected_acknowledgement(
-        1, 10, -1, true, prop_body, prop_dir,
-        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
+        1, 10, -1, AiPerceptionExpectedAcknowledgementFlags {
+        prop_enemy: true,
+        current_enemy: true,
+    }, prop_body, prop_dir,
+        2, 10, -1, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
     assert !ai_perception_expected_acknowledgement(
-        1, 10, -1, true, prop_body, prop_dir,
-        2, 11, 3, false, 0, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
+        1, 10, -1, AiPerceptionExpectedAcknowledgementFlags {
+        prop_enemy: true,
+        current_enemy: false,
+    }, prop_body, prop_dir,
+        2, 11, 3, 0, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 }, prop_dir)
     assert !ai_perception_expected_acknowledgement(
-        1, 10, -1, true, prop_body, prop_dir,
-        2, 10, -1, true, 3, AiPerceptionVec3 { x: 4.0, y: 0.0, z: 0.0 }, prop_dir)
+        1, 10, -1, AiPerceptionExpectedAcknowledgementFlags {
+        prop_enemy: true,
+        current_enemy: true,
+    }, prop_body, prop_dir,
+        2, 10, -1, 3, AiPerceptionVec3 { x: 4.0, y: 0.0, z: 0.0 }, prop_dir)
     assert !ai_perception_expected_acknowledgement(
-        1, 10, -1, true, prop_body, prop_dir,
-        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.0, y: 0.0, z: 2.0 }, prop_dir)
+        1, 10, -1, AiPerceptionExpectedAcknowledgementFlags {
+        prop_enemy: true,
+        current_enemy: true,
+    }, prop_body, prop_dir,
+        2, 10, -1, 3, AiPerceptionVec3 { x: 1.0, y: 0.0, z: 2.0 }, prop_dir)
     assert !ai_perception_expected_acknowledgement(
-        1, 10, -1, true, prop_body, prop_dir,
-        2, 10, -1, true, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 },
+        1, 10, -1, AiPerceptionExpectedAcknowledgementFlags {
+        prop_enemy: true,
+        current_enemy: true,
+    }, prop_body, prop_dir,
+        2, 10, -1, 3, AiPerceptionVec3 { x: 1.1, y: 0.0, z: 0.2 },
         AiPerceptionVec3 { x: -1.0, y: 0.0, z: 0.0 })
     assert ai_perception_distance_squared2d(
         AiPerceptionVec3 { x: 0.0, y: 0.0, z: 5.0 },
@@ -1277,27 +1313,97 @@ test "actor perception expected acknowledgement and spacing" {
 }
 
 test "actor perception unopposable damage and abandoned search policy" {
-    assert ai_perception_prop_unopposable(true, false, 3, 5, true,
-        false, false, false, false, 0)
-    assert !ai_perception_prop_unopposable(true, false, 3, 5, false,
-        false, false, false, false, 0)
-    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
-        true, false, false, false, 0)
-    assert !ai_perception_prop_unopposable(true, false, 2, 0, false,
-        true, false, true, false, 0)
-    assert ai_perception_prop_unopposable(true, false, 2, 0, false,
-        false, false, false, false, 15)
-    assert !ai_perception_prop_unopposable(false, false, 2, 5, true,
-        true, true, false, false, 15)
-    assert !ai_perception_prop_unopposable(true, true, 2, 5, true,
-        true, true, false, false, 15)
-    assert ai_perception_recent_damage_candidate(true, true, 5, 4)
-    assert !ai_perception_recent_damage_candidate(true, true, 5, 5)
-    assert !ai_perception_recent_damage_candidate(false, true, 5, 4)
-    assert !ai_perception_recent_damage_candidate(true, false, 5, 4)
+    assert ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: false,
+        is_target_or_not_searching: true,
+        vehicle_gunner: false,
+        dangerous_vehicle_driver: false,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 3, 5, 0)
+    assert !ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: false,
+        is_target_or_not_searching: false,
+        vehicle_gunner: false,
+        dangerous_vehicle_driver: false,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 3, 5, 0)
+    assert ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: false,
+        is_target_or_not_searching: false,
+        vehicle_gunner: true,
+        dangerous_vehicle_driver: false,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 2, 0, 0)
+    assert !ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: false,
+        is_target_or_not_searching: false,
+        vehicle_gunner: true,
+        dangerous_vehicle_driver: false,
+        actor_flying: true,
+        vehicle_passenger: false,
+    }, 2, 0, 0)
+    assert ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: false,
+        is_target_or_not_searching: false,
+        vehicle_gunner: false,
+        dangerous_vehicle_driver: false,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 2, 0, 15)
+    assert !ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: false,
+        dead: false,
+        is_target_or_not_searching: true,
+        vehicle_gunner: true,
+        dangerous_vehicle_driver: true,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 2, 5, 15)
+    assert !ai_perception_prop_unopposable(AiPerceptionPropUnopposableFlags {
+        enemy: true,
+        dead: true,
+        is_target_or_not_searching: true,
+        vehicle_gunner: true,
+        dangerous_vehicle_driver: true,
+        actor_flying: false,
+        vehicle_passenger: false,
+    }, 2, 5, 15)
+    assert ai_perception_recent_damage_candidate(AiPerceptionRecentDamageCandidateFlags {
+        acknowledged: true,
+        enemy_or_not_enemies_only: true,
+    }, 5, 4)
+    assert !ai_perception_recent_damage_candidate(AiPerceptionRecentDamageCandidateFlags {
+        acknowledged: true,
+        enemy_or_not_enemies_only: true,
+    }, 5, 5)
+    assert !ai_perception_recent_damage_candidate(AiPerceptionRecentDamageCandidateFlags {
+        acknowledged: false,
+        enemy_or_not_enemies_only: true,
+    }, 5, 4)
+    assert !ai_perception_recent_damage_candidate(AiPerceptionRecentDamageCandidateFlags {
+        acknowledged: true,
+        enemy_or_not_enemies_only: false,
+    }, 5, 4)
     assert ai_perception_abandoned_search_state(4) == 5
     assert ai_perception_abandoned_search_state(3) == 3
-    assert ai_perception_target_updated(true, true)
-    assert !ai_perception_target_updated(true, false)
-    assert !ai_perception_target_updated(false, true)
+    assert ai_perception_target_updated(AiPerceptionTargetUpdatedFlags {
+        prop_present: true,
+        prop_is_target: true,
+    })
+    assert !ai_perception_target_updated(AiPerceptionTargetUpdatedFlags {
+        prop_present: true,
+        prop_is_target: false,
+    })
+    assert !ai_perception_target_updated(AiPerceptionTargetUpdatedFlags {
+        prop_present: false,
+        prop_is_target: true,
+    })
 }

@@ -299,7 +299,7 @@ fn unpack_sound_map(data: [u8], mut bank: SoundBank) -> bool needs { MapCompress
         let header = data[2048].to_u32() * 256 + data[2049].to_u32()
         if data[2048] != 120 || header % 31 != 0 || (header & 32) != 0 { return false }
         // One spare byte distinguishes exact output from truncation.
-        while raw.len() <= size { raw.push(0) }
+        if raw.len() <= size { raw.resize_u8(size + 1, 0) }
         let written = MapCompression.decode(mut raw[2048..size + 1], data[2050..data.len()], 0, 0x205)
         if written != size - 2048 { return false }
     }

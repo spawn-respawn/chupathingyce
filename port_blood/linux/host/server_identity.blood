@@ -159,16 +159,22 @@ fn identity_hex_byte(value: u8) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn machine_address(address: u32, ce_valid: bool, ce_address: u32,
-                       real_peer: u32, real_valid: bool) -> str {
-    let mut_address = if ce_valid { ce_address } else { address }
+@derive(Copy)
+pub struct MachineAddressFlags {
+    ce_valid: bool,
+    real_valid: bool,
+}
+
+pub fn machine_address(address: u32, flags: MachineAddressFlags, ce_address: u32,
+                       real_peer: u32) -> str {
+    let mut_address = if flags.ce_valid { ce_address } else { address }
     if mut_address == 0 { return "" }
     if (mut_address & 0xFFC00000) == 0x64400000 {
         let network = ((mut_address >> 24) & 0xFF) |
             ((mut_address >> 8) & 0xFF00) |
             ((mut_address << 8) & 0xFF0000) |
             ((mut_address << 24) & 0xFF000000)
-        if real_valid && real_peer != 0 {
+        if flags.real_valid && real_peer != 0 {
             mut_address = ((real_peer >> 24) & 0xFF) |
                 ((real_peer >> 8) & 0xFF00) | ((real_peer << 8) & 0xFF0000) |
                 ((real_peer << 24) & 0xFF000000)
@@ -209,11 +215,17 @@ pub fn hex(bytes: [u8], count: i32) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn decide_client(ce_player: bool, address: u32, session: i32,
-                     waited: u32, account_ok: bool, account: [u8],
+@derive(Copy)
+pub struct DecideClientFlags {
+    ce_player: bool,
+    account_ok: bool,
+}
+
+pub fn decide_client(flags: DecideClientFlags, address: u32, session: i32,
+                     waited: u32, account: [u8],
                      handle: str, build: str, legacy_version: i32)
     -> ClientDecision {
-    if ce_player {
+    if flags.ce_player {
         return ClientDecision { decision: 1, client: "ce",
             account: "", handle: "", version: "Custom Edition 1.0.10" }
     }
@@ -233,8 +245,8 @@ pub fn decide_client(ce_player: bool, address: u32, session: i32,
         return ClientDecision { decision: 1, client: "legacy",
             account: "", handle: "", version: "" }
     }
-    let account_text = if account_ok { hex(account, 16) } else { "" }
-    if !account_ok && waited < PROOF_MILLISECONDS {
+    let account_text = if flags.account_ok { hex(account, 16) } else { "" }
+    if !flags.account_ok && waited < PROOF_MILLISECONDS {
         return ClientDecision { decision: 0, client: "delta",
             account: "", handle: handle.clone(), version: "" }
     }
@@ -358,17 +370,23 @@ pub fn server_identity_update(state: ServerIdentity,
         }
         if !mut_slots[idx].recorded {
             let waited = now - mut_slots[idx].first_seen
-            let decision = decide_client(mut_player.ce_player,
+            let decision = decide_client(DecideClientFlags {
+                ce_player: mut_player.ce_player,
+                account_ok: mut_player.account_ok,
+            },
                 if mut_player.ce_player { mut_player.ce_address } else {
                     mut_player.address },
-                mut_player.session, waited, mut_player.account_ok,
+                mut_player.session, waited,
                 mut_player.account, mut_player.handle, mut_player.build,
                 mut_player.legacy_version)
             if decision.decision != 0 {
                 mut_slots[idx].recorded = true
                 if decision.decision > 0 {
                     let address_text = machine_address(mut_player.address,
-                        mut_player.ce_player, mut_player.ce_address, 0, false)
+                        MachineAddressFlags {
+                            ce_valid: mut_player.ce_player,
+                            real_valid: false,
+                        }, mut_player.ce_address, 0)
                     records.push(ServerJoin {
                         name: mut_player.name.clone(),
                         hwid: machine_hwid(mut_player.hardware_id, 64),
@@ -437,10 +455,17 @@ fn when_pad(value: i64, width: i32) -> str {
     "${mut_out}${digits}"
 }
 
-pub fn server_identity_command_history(on: bool, days: i32, query: str,
-                                       machines: Vec<JoinsMachine>, json: bool)
+@derive(Copy)
+pub struct ServerIdentityCommandHistoryFlags {
+    on: bool,
+    json: bool,
+}
+
+pub fn server_identity_command_history(flags: ServerIdentityCommandHistoryFlags, days: i32, query: str,
+                                       machines: Vec<JoinsMachine>)
     -> (bool, str) {
-    if !on {
+    let json = flags.json
+    if !flags.on {
         return (false, "joins are not kept here: sv_set join_history true keeps them (in join_history.txt, for ${days} days)\n")
     }
     let count = if machines.len().to_i32() < SERVER_JOINS_MACHINES {
@@ -470,21 +495,42 @@ pub fn server_identity_command_history(on: bool, days: i32, query: str,
 }
 
 test "server identity addresses hwid and client decision" {
-    assert machine_address(0x64400001, false, 0, 0, false) == "100.64.0.1"
-    assert machine_address(0x0A000001, false, 0, 0, false) == "10.0.0.1"
-    assert machine_address(0, false, 0, 0, false) == ""
+    assert machine_address(0x64400001, MachineAddressFlags {
+        ce_valid: false,
+        real_valid: false,
+    }, 0, 0) == "100.64.0.1"
+    assert machine_address(0x0A000001, MachineAddressFlags {
+        ce_valid: false,
+        real_valid: false,
+    }, 0, 0) == "10.0.0.1"
+    assert machine_address(0, MachineAddressFlags { ce_valid: false, real_valid: false }, 0, 0) == ""
     assert machine_hwid("AB:cd-09", 16) == "abcd09"
     assert hex([1, 255], 2) == "01ff"
-    let decision = decide_client(false, 0x0A000001, 1, 100, true,
+    let decision = decide_client(DecideClientFlags {
+        ce_player: false,
+        account_ok: true,
+    }, 0x0A000001, 1, 100,
         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "hnd",
         "g1", 45)
     assert decision.decision == 1 && decision.client == "delta"
     assert decision.account == "000102030405060708090a0b0c0d0e0f"
     assert decision.version == "g1, network 45"
-    assert decide_client(false, 0, 1, 100, true, [0u8; 16], "", "", 1).decision == -1
-    assert decide_client(false, 1, 1, 100, false, [0u8; 16], "", "", 1).decision == 0
-    assert decide_client(false, 1, 0, 100, false, [0u8; 16], "", "", 1).client == "legacy"
-    assert decide_client(true, 0, -1, 0, false, [0u8; 16], "", "", 0).client == "ce"
+    assert decide_client(DecideClientFlags {
+        ce_player: false,
+        account_ok: true,
+    }, 0, 1, 100, [0u8; 16], "", "", 1).decision == -1
+    assert decide_client(DecideClientFlags {
+        ce_player: false,
+        account_ok: false,
+    }, 1, 1, 100, [0u8; 16], "", "", 1).decision == 0
+    assert decide_client(DecideClientFlags {
+        ce_player: false,
+        account_ok: false,
+    }, 1, 0, 100, [0u8; 16], "", "", 1).client == "legacy"
+    assert decide_client(DecideClientFlags {
+        ce_player: true,
+        account_ok: false,
+    }, 0, -1, 0, [0u8; 16], "", "", 0).client == "ce"
 }
 
 test "server identity history update and text" {

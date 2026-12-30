@@ -157,6 +157,20 @@ pub struct LimpNoodleJointResult {
     position_choice: u8, // 0 unchanged, 1 current, 2 new, 3 hinge-projected
 }
 
+@derive(Copy)
+pub struct LimpNoodleJointRotationPolicyFlags {
+    has_parent: bool,
+    parent_no_movement: bool,
+    hinge_joint: bool,
+    rotation_identity: bool,
+    hinge_axis_valid: bool,
+    hinge_projection_clear: bool,
+    hinge_projection_above_new: bool,
+    ball_constraint_valid: bool,
+    current_above_new: bool,
+    parent_moved: bool,
+}
+
 // valid_joint_rotation's decision policy. Inputs describe the node's parent
 // joint type and the geometric tests computed by the adapter:
 //   - hinge_joint: parent uses a hinge
@@ -166,31 +180,27 @@ pub struct LimpNoodleJointResult {
 //   - ball_constraint_valid: constraint cosine != 1 and angle < range
 //   - parent_moved: parent node's moved bit is set
 pub fn limp_noodle_joint_rotation_policy(
-    has_parent: bool, parent_no_movement: bool, hinge_joint: bool,
-    rotation_identity: bool, hinge_axis_valid: bool,
-    hinge_projection_clear: bool, hinge_projection_above_new: bool,
-    ball_constraint_valid: bool, current_above_new: bool,
-    parent_moved: bool) -> LimpNoodleJointResult {
+    flags: LimpNoodleJointRotationPolicyFlags) -> LimpNoodleJointResult {
     let result = LimpNoodleJointResult {
         moved: false, mark_node: false, position_choice: 0,
     }
-    if has_parent && !parent_no_movement && !rotation_identity {
-        if hinge_joint {
-            if hinge_axis_valid {
+    if flags.has_parent && !flags.parent_no_movement && !flags.rotation_identity {
+        if flags.hinge_joint {
+            if flags.hinge_axis_valid {
                 result.mark_node = true
-                if hinge_projection_above_new && hinge_projection_clear {
+                if flags.hinge_projection_above_new && flags.hinge_projection_clear {
                     result.position_choice = 1
                 } else { result.position_choice = 3 }
                 result.moved = true
             }
-        } else if ball_constraint_valid && current_above_new {
+        } else if flags.ball_constraint_valid && flags.current_above_new {
             result.mark_node = true
             result.moved = true
             result.position_choice = 2
         }
     }
-    if (parent_no_movement || !result.moved) && parent_moved &&
-        current_above_new {
+    if (flags.parent_no_movement || !result.moved) && flags.parent_moved &&
+        flags.current_above_new {
         result.mark_node = true
         result.moved = true
         result.position_choice = 2
@@ -317,26 +327,96 @@ test "limp noodle axes repair, relaxation and rotation" {
 }
 
 test "limp noodle joint rotation decisions, orientations and padding" {
-    let hinge = limp_noodle_joint_rotation_policy(true, false, true, false,
-        true, true, true, false, true, false)
+    let hinge = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: true,
+        rotation_identity: false,
+        hinge_axis_valid: true,
+        hinge_projection_clear: true,
+        hinge_projection_above_new: true,
+        ball_constraint_valid: false,
+        current_above_new: true,
+        parent_moved: false,
+    })
     assert hinge.moved && hinge.mark_node && hinge.position_choice == 1
-    let hinge_blocked = limp_noodle_joint_rotation_policy(true, false, true,
-        false, true, false, false, false, true, false)
+    let hinge_blocked = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: true,
+        rotation_identity: false,
+        hinge_axis_valid: true,
+        hinge_projection_clear: false,
+        hinge_projection_above_new: false,
+        ball_constraint_valid: false,
+        current_above_new: true,
+        parent_moved: false,
+    })
     assert hinge_blocked.moved && hinge_blocked.position_choice == 3
-    let hinge_axis_bad = limp_noodle_joint_rotation_policy(true, false, true,
-        false, false, true, true, false, true, true)
+    let hinge_axis_bad = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: true,
+        rotation_identity: false,
+        hinge_axis_valid: false,
+        hinge_projection_clear: true,
+        hinge_projection_above_new: true,
+        ball_constraint_valid: false,
+        current_above_new: true,
+        parent_moved: true,
+    })
     assert hinge_axis_bad.moved && hinge_axis_bad.position_choice == 2
-    let ball = limp_noodle_joint_rotation_policy(true, false, false, false,
-        false, false, false, true, true, false)
+    let ball = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: false,
+        rotation_identity: false,
+        hinge_axis_valid: false,
+        hinge_projection_clear: false,
+        hinge_projection_above_new: false,
+        ball_constraint_valid: true,
+        current_above_new: true,
+        parent_moved: false,
+    })
     assert ball.moved && ball.mark_node && ball.position_choice == 2
-    let ball_rejected = limp_noodle_joint_rotation_policy(true, false, false,
-        false, false, false, false, false, true, false)
+    let ball_rejected = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: false,
+        rotation_identity: false,
+        hinge_axis_valid: false,
+        hinge_projection_clear: false,
+        hinge_projection_above_new: false,
+        ball_constraint_valid: false,
+        current_above_new: true,
+        parent_moved: false,
+    })
     assert !ball_rejected.moved && ball_rejected.position_choice == 0
-    let identity = limp_noodle_joint_rotation_policy(true, false, false, true,
-        false, false, false, true, true, false)
+    let identity = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: false,
+        hinge_joint: false,
+        rotation_identity: true,
+        hinge_axis_valid: false,
+        hinge_projection_clear: false,
+        hinge_projection_above_new: false,
+        ball_constraint_valid: true,
+        current_above_new: true,
+        parent_moved: false,
+    })
     assert !identity.moved
-    let no_move_parent = limp_noodle_joint_rotation_policy(true, true, false,
-        false, false, false, false, true, true, true)
+    let no_move_parent = limp_noodle_joint_rotation_policy(LimpNoodleJointRotationPolicyFlags {
+        has_parent: true,
+        parent_no_movement: true,
+        hinge_joint: false,
+        rotation_identity: false,
+        hinge_axis_valid: false,
+        hinge_projection_clear: false,
+        hinge_projection_above_new: false,
+        ball_constraint_valid: true,
+        current_above_new: true,
+        parent_moved: true,
+    })
     assert no_move_parent.moved && no_move_parent.position_choice == 2
     // Small direction change rotates the parent axes; large one does not.
     let rotated = limp_noodle_adjust_orientation(cam_vector3(1.0, 0.0, 0.0),

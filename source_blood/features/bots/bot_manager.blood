@@ -542,11 +542,17 @@ pub fn bot_manager_ambition_allowed(ambition: BotManagerAmbition,
     (ambition.team_mask & (1 << team_index.to_u32())) != 0
 }
 
-pub fn bot_manager_find_ambition(mut state: BotManagerState, has_teams: bool,
+@derive(Copy)
+pub struct BotManagerFindAmbitionFlags {
+    has_teams: bool,
+    claim: bool,
+}
+
+pub fn bot_manager_find_ambition(mut state: BotManagerState, flags: BotManagerFindAmbitionFlags,
                                  team_index: i32, player_index: i32,
                                  bot_number: i32, kind: i16,
                                  unavailable_object_index: i32,
-                                 from: [f32; 3], claim: bool, now: i64)
+                                 from: [f32; 3], now: i64)
     -> BotManagerGoalResult {
     let invalid = BotManagerGoalResult {
         found: false, ambition: bot_manager_empty_ambition(),
@@ -562,7 +568,7 @@ pub fn bot_manager_find_ambition(mut state: BotManagerState, has_teams: bool,
         bot_number: bot_number.to_u32(),
         player_key: player_index.to_u32(),
         team_index: team_index.to_u32(),
-        has_teams: has_teams,
+        has_teams: flags.has_teams,
         ranks_guards: false,
     }
     let scores: [BotAmbitionScore; 16] = [BotAmbitionScore {
@@ -572,7 +578,7 @@ pub fn bot_manager_find_ambition(mut state: BotManagerState, has_teams: bool,
     while index < state.ambition_count.to_u32() {
         let candidate = state.ambitions[index.to_u64()]
         if candidate.kind == kind &&
-            bot_manager_ambition_allowed(candidate, has_teams, team_index) {
+            bot_manager_ambition_allowed(candidate, flags.has_teams, team_index) {
             let object_blocked = (kind == BOT_AMBITION_TAKE.to_i16() ||
                 kind == BOT_AMBITION_RETURN.to_i16()) &&
                 candidate.object_index == unavailable_object_index
@@ -586,7 +592,7 @@ pub fn bot_manager_find_ambition(mut state: BotManagerState, has_teams: bool,
         index += 1
     }
     let found = bot_ambitions_find(mut state.objective_claims, actor,
-        bot_ambition_type_for_kind(kind.to_u32()), scores, now, claim)
+        bot_ambition_type_for_kind(kind.to_u32()), scores, now, flags.claim)
     if !found.found || found.selected >= state.ambition_count.to_u32() {
         return invalid
     }
@@ -753,16 +759,22 @@ pub fn bot_manager_publish_ctf(mut state: BotManagerState,
     true
 }
 
+@derive(Copy)
+pub struct BotManagerPublishFlags {
+    has_teams: bool,
+    is_ctf_variant: bool,
+    ctf_enabled: bool,
+    snapshot_valid: bool,
+}
+
 // bot_manager_publish_ambitions: empty publication forces old mode/deleted
 // claims out; only CTF with bots.ctf enabled publishes goals here.
-pub fn bot_manager_publish(mut state: BotManagerState, has_teams: bool,
-                           is_ctf_variant: bool, ctf_enabled: bool,
-                           snapshot_valid: bool,
+pub fn bot_manager_publish(mut state: BotManagerState, flags: BotManagerPublishFlags,
                            snapshot: BotManagerCtfSnapshot,
                            now: i64) -> bool {
-    let _ = has_teams
+    let _ = flags.has_teams
     state.ambition_count = 0
-    if is_ctf_variant && ctf_enabled && snapshot_valid {
+    if flags.is_ctf_variant && flags.ctf_enabled && flags.snapshot_valid {
         if !bot_manager_publish_ctf(mut state, snapshot) {
             state.ambition_count = 0
             bot_ambitions_reset(mut state.objective_claims)
@@ -854,38 +866,66 @@ test "bot manager publishes and selects ambitions" {
     snapshot.flags[1].object_index = 11
     snapshot.flags[1].position = [5.0, 0.0, 0.0]
     snapshot.flags[1].stand = [6.0, 0.0, 0.0]
-    assert bot_manager_publish(mut state, true, true, true, true, snapshot, 0)
+    assert bot_manager_publish(mut state, BotManagerPublishFlags {
+        has_teams: true,
+        is_ctf_variant: true,
+        ctf_enabled: true,
+        snapshot_valid: true,
+    }, snapshot, 0)
     // Team 0 sees the enemy's dropped flag: take + guard (2). Team 1 owns the
     // dropped flag and sees the enemy at home: return + take + guard (3).
     assert bot_manager_ambition_count(state) == 5
     let from: [f32; 3] = [0.0, 0.0, 0.0]
-    let take = bot_manager_find_ambition(mut state, true, 0, 101, 1,
-        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    let take = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: true,
+    }, 0, 101, 1,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, 0)
     assert take.found
     assert take.ambition.kind == BOT_AMBITION_TAKE.to_i16()
     assert take.ambition.object_index == 11
     assert bot_manager_goal_claimed(state, 1, take.ambition, 0)
     // Second bot cannot claim the one-slot take while bot 1 owns it.
-    let blocked = bot_manager_find_ambition(mut state, true, 0, 102, 2,
-        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    let blocked = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: true,
+    }, 0, 102, 2,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, 0)
     assert !blocked.found
     bot_manager_release_goal(mut state, 1, Option.Some(take.ambition.identity))
-    let second = bot_manager_find_ambition(mut state, true, 0, 102, 2,
-        BOT_AMBITION_TAKE.to_i16(), -1, from, true, 0)
+    let second = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: true,
+    }, 0, 102, 2,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, 0)
     assert second.found
     // Guard is unlimited and allowed for both teams only in their mask.
-    let guard = bot_manager_find_ambition(mut state, true, 0, 101, 1,
-        BOT_AMBITION_GUARD.to_i16(), -1, from, true, 0)
+    let guard = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: true,
+    }, 0, 101, 1,
+        BOT_AMBITION_GUARD.to_i16(), -1, from, 0)
     assert guard.found && bot_manager_goal_claimed(state, 1, guard.ambition, 0)
-    let wrong_team = bot_manager_find_ambition(mut state, true, 1, 201, 1,
-        BOT_AMBITION_GUARD.to_i16(), -1, from, false, 0)
+    let wrong_team = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: false,
+    }, 1, 201, 1,
+        BOT_AMBITION_GUARD.to_i16(), -1, from, 0)
     assert wrong_team.found
     assert !bot_manager_ambition_allowed(guard.ambition, true, 1)
     // Empty publication clears the claim table.
-    assert bot_manager_publish(mut state, true, false, false, false, snapshot, 1)
+    assert bot_manager_publish(mut state, BotManagerPublishFlags {
+        has_teams: true,
+        is_ctf_variant: false,
+        ctf_enabled: false,
+        snapshot_valid: false,
+    }, snapshot, 1)
     assert bot_manager_ambition_count(state) == 0
-    let gone = bot_manager_find_ambition(mut state, true, 0, 101, 1,
-        BOT_AMBITION_TAKE.to_i16(), -1, from, false, 1)
+    let gone = bot_manager_find_ambition(mut state, BotManagerFindAmbitionFlags {
+        has_teams: true,
+        claim: false,
+    }, 0, 101, 1,
+        BOT_AMBITION_TAKE.to_i16(), -1, from, 1)
     assert !gone.found
     let _ = second
 }

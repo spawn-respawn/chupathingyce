@@ -365,13 +365,18 @@ pub fn effect_corpse_is_settled(dead: bool, time_of_death: i32,
         time_of_death + EFFECT_CORPSE_SETTLING_TIME < game_time
 }
 
+@derive(Copy)
+pub struct EffectAllocateAllowedFlags {
+    can_be_deterministic: bool,
+    in_editor: bool,
+}
+
 pub fn effect_allocate_allowed(definition_index: i32,
                                definition_flags: i32,
                                event_count: i32,
-                               can_be_deterministic: bool,
-                               in_editor: bool) -> bool {
-    if in_editor || definition_index == -1 { return false }
-    if !can_be_deterministic &&
+                               flags: EffectAllocateAllowedFlags) -> bool {
+    if flags.in_editor || definition_index == -1 { return false }
+    if !flags.can_be_deterministic &&
         effect_definition_flag_set(definition_flags,
             EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC_BIT) {
         return false
@@ -654,9 +659,14 @@ pub struct EffectsInformation {
     active_effect_count: i16,
 }
 
-pub fn effects_initialize_result(effect_allocated: bool,
-                                 location_allocated: bool) -> i32 {
-    if effect_allocated && location_allocated {
+@derive(Copy)
+pub struct EffectsInitializeResultFlags {
+    effect_allocated: bool,
+    location_allocated: bool,
+}
+
+pub fn effects_initialize_result(flags: EffectsInitializeResultFlags) -> i32 {
+    if flags.effect_allocated && flags.location_allocated {
         EFFECTS_INITIALIZE_SUCCESS
     } else { EFFECTS_INITIALIZE_ERROR }
 }
@@ -671,13 +681,18 @@ pub fn effects_dispose_from_old_map_actions() -> u32 {
         EFFECTS_LIFECYCLE_INVALIDATE_LOCATION
 }
 
-pub fn effects_dispose_clear_mask(effect_present: bool,
-                                  location_present: bool) -> u32 {
+@derive(Copy)
+pub struct EffectsDisposeClearMaskFlags {
+    effect_present: bool,
+    location_present: bool,
+}
+
+pub fn effects_dispose_clear_mask(flags: EffectsDisposeClearMaskFlags) -> u32 {
     let mut_mask: u32 = 0
-    if effect_present {
+    if flags.effect_present {
         mut_mask = mut_mask | EFFECTS_LIFECYCLE_CLEAR_EFFECT
     }
-    if location_present {
+    if flags.location_present {
         mut_mask = mut_mask | EFFECTS_LIFECYCLE_CLEAR_LOCATION
     }
     mut_mask
@@ -720,19 +735,24 @@ pub fn effects_location_build_plan(definition_location_count: i32)
     }
 }
 
+@derive(Copy)
+pub struct EffectsAllocatePlanFlags {
+    can_be_deterministic: bool,
+    in_editor: bool,
+    port_harmless: bool,
+}
+
 pub fn effects_allocate_plan(definition_index: i32,
                              definition_flags: i32,
                              event_count: i32,
-                             can_be_deterministic: bool,
-                             in_editor: bool,
-                             port_harmless: bool) -> EffectsAllocatePlan {
+                             flags: EffectsAllocatePlanFlags) -> EffectsAllocatePlan {
     let plan = EffectsAllocatePlan {
         allowed: 0, must_evict_non_deterministic: 0,
         pad0: [0, 0], rejection: EFFECTS_ALLOCATE_REJECTION_NONE,
-        initial_flags: if port_harmless { 128u16 } else { 0u16 },
+        initial_flags: if flags.port_harmless { 128u16 } else { 0u16 },
         pad1: 0,
     }
-    if in_editor {
+    if flags.in_editor {
         plan.rejection = EFFECTS_ALLOCATE_REJECTION_EDITOR
         return plan
     }
@@ -742,7 +762,7 @@ pub fn effects_allocate_plan(definition_index: i32,
     }
     let must_be_deterministic = effect_definition_flag_set(
         definition_flags, EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC_BIT)
-    if !can_be_deterministic && must_be_deterministic {
+    if !flags.can_be_deterministic && must_be_deterministic {
         plan.rejection = EFFECTS_ALLOCATE_REJECTION_MUST_BE_DETERMINISTIC
         return plan
     }
@@ -774,10 +794,15 @@ pub fn effects_change_color_policy(change_color_index: i32,
     }
 }
 
+@derive(Copy)
+pub struct EffectApplyCorpseNonviolentFlags {
+    corpse_nonviolent: bool,
+    is_corpse: bool,
+}
+
 pub fn effect_apply_corpse_nonviolent(flags: u16,
-                                      corpse_nonviolent: bool,
-                                      is_corpse: bool) -> u16 {
-    if corpse_nonviolent && is_corpse {
+                                      options: EffectApplyCorpseNonviolentFlags) -> u16 {
+    if options.corpse_nonviolent && options.is_corpse {
         effect_flag_update(flags, EFFECT_FLAG_NONVIOLENT_BIT, true)
     } else { flags }
 }
@@ -793,24 +818,29 @@ pub fn effect_marker_node_index(node_index: i16) -> i16 {
     if node_index == -1 { 0 } else { node_index }
 }
 
+@derive(Copy)
+pub struct EffectUpdateObjectPolicyFlags {
+    object_present: bool,
+    scale_a_valid: bool,
+}
+
 pub fn effect_update_object_policy(effect: EffectDatum,
                                    definition: EffectDefinition,
-                                   object_present: bool,
-                                   scale_a_valid: bool)
+                                   options: EffectUpdateObjectPolicyFlags)
     -> EffectsUpdateObjectPolicy {
     let policy = EffectsUpdateObjectPolicy {
         action: EFFECTS_UPDATE_OBJECT_NONE,
         flags: effect.flags, pad0: 0,
     }
     if effect.object_index == -1 { return policy }
-    if !object_present {
+    if !options.object_present {
         policy.action = EFFECTS_UPDATE_OBJECT_DELETE
         return policy
     }
     if !effect_flag_set(effect.flags, EFFECT_FLAG_LOOP_BIT) {
         return policy
     }
-    if !scale_a_valid {
+    if !options.scale_a_valid {
         if effect_definition_flag_set(definition.flags,
             EFFECT_DEF_FLAG_DELETED_WHEN_INACTIVE_BIT) {
             policy.action = EFFECTS_UPDATE_OBJECT_DELETE_INACTIVE
@@ -964,14 +994,32 @@ test "effect split screen counts and config policies" {
     assert effect_corpse_is_settled(true, 100, 131)
     assert !effect_corpse_is_settled(true, 100, 130)
     assert !effect_corpse_is_settled(false, 100, 200)
-    assert effect_allocate_allowed(4, 0, 2, true, false)
-    assert !effect_allocate_allowed(4, 0, 0, true, false)
-    assert !effect_allocate_allowed(-1, 0, 2, true, false)
+    assert effect_allocate_allowed(4, 0, 2, EffectAllocateAllowedFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+    })
+    assert !effect_allocate_allowed(4, 0, 0, EffectAllocateAllowedFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+    })
+    assert !effect_allocate_allowed(-1, 0, 2, EffectAllocateAllowedFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+    })
     assert !effect_allocate_allowed(4,
-        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, false, false)
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, EffectAllocateAllowedFlags {
+            can_be_deterministic: false,
+            in_editor: false,
+        })
     assert effect_allocate_allowed(4,
-        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, true, false)
-    assert !effect_allocate_allowed(4, 0, 2, true, true)
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, EffectAllocateAllowedFlags {
+            can_be_deterministic: true,
+            in_editor: false,
+        })
+    assert !effect_allocate_allowed(4, 0, 2, EffectAllocateAllowedFlags {
+        can_be_deterministic: true,
+        in_editor: true,
+    })
     let definition = effect_definition_new()
     definition.runtime_danger_radius = 2.0
     assert effect_dangerous_near_unit(definition, cam_point3(0.0, 0.0, 0.0),
@@ -1063,15 +1111,24 @@ test "effect event clock begin transition loop and stop" {
 }
 
 test "effect public policy plans and lifecycle masks" {
-    assert effects_initialize_result(true, true) ==
+    assert effects_initialize_result(EffectsInitializeResultFlags {
+        effect_allocated: true,
+        location_allocated: true,
+    }) ==
         EFFECTS_INITIALIZE_SUCCESS
-    assert effects_initialize_result(false, true) ==
+    assert effects_initialize_result(EffectsInitializeResultFlags {
+        effect_allocated: false,
+        location_allocated: true,
+    }) ==
         EFFECTS_INITIALIZE_ERROR
     assert (effects_initialize_for_new_map_actions() &
         EFFECTS_LIFECYCLE_MAKE_EFFECT_VALID) != 0
     assert (effects_dispose_from_old_map_actions() &
         EFFECTS_LIFECYCLE_INVALIDATE_LOCATION) != 0
-    assert effects_dispose_clear_mask(true, false) ==
+    assert effects_dispose_clear_mask(EffectsDisposeClearMaskFlags {
+        effect_present: true,
+        location_present: false,
+    }) ==
         EFFECTS_LIFECYCLE_CLEAR_EFFECT
     assert effect_location_count_clamped(40) == 32
     assert effect_location_count_clamped(-1) == -1
@@ -1083,19 +1140,39 @@ test "effect public policy plans and lifecycle masks" {
     assert delete_plan.location_indices[2] == -1
     let build_plan = effects_location_build_plan(40)
     assert build_plan.location_count == 32 && build_plan.exceeded == 40
-    let allocate = effects_allocate_plan(4, 0, 2, true, false, true)
+    let allocate = effects_allocate_plan(4, 0, 2, EffectsAllocatePlanFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+        port_harmless: true,
+    })
     assert allocate.allowed == 1 && allocate.initial_flags == 128
     assert allocate.rejection == EFFECTS_ALLOCATE_REJECTION_NONE
     let rejected = effects_allocate_plan(4,
-        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, false, false, false)
+        EFFECT_DEF_FLAG_MUST_BE_DETERMINISTIC, 2, EffectsAllocatePlanFlags {
+        can_be_deterministic: false,
+        in_editor: false,
+        port_harmless: false,
+    })
     assert rejected.allowed == 0 &&
         rejected.rejection ==
             EFFECTS_ALLOCATE_REJECTION_MUST_BE_DETERMINISTIC
-    assert effects_allocate_plan(4, 0, 2, true, true, false).rejection ==
+    assert effects_allocate_plan(4, 0, 2, EffectsAllocatePlanFlags {
+        can_be_deterministic: true,
+        in_editor: true,
+        port_harmless: false,
+    }).rejection ==
         EFFECTS_ALLOCATE_REJECTION_EDITOR
-    assert effects_allocate_plan(-1, 0, 2, true, false, false).rejection ==
+    assert effects_allocate_plan(-1, 0, 2, EffectsAllocatePlanFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+        port_harmless: false,
+    }).rejection ==
         EFFECTS_ALLOCATE_REJECTION_DEFINITION_NONE
-    assert effects_allocate_plan(4, 0, 0, true, false, false).rejection ==
+    assert effects_allocate_plan(4, 0, 0, EffectsAllocatePlanFlags {
+        can_be_deterministic: true,
+        in_editor: false,
+        port_harmless: false,
+    }).rejection ==
         EFFECTS_ALLOCATE_REJECTION_NO_EVENTS
     let fields = effects_information([1, 8, 16, 0], 4, 7)
     assert fields.effect_count == 4 && fields.location_count == 7
@@ -1106,14 +1183,21 @@ test "effect update object and transition policies" {
     let definition = effect_definition_new()
     let effect = effect_datum_new()
     effect.object_index = 3
-    let none = effect_update_object_policy(effect, definition, true, true)
+    let none = effect_update_object_policy(effect, definition, EffectUpdateObjectPolicyFlags {
+        object_present: true,
+        scale_a_valid: true,
+    })
     assert none.action == EFFECTS_UPDATE_OBJECT_NONE
-    let invalid = effect_update_object_policy(effect, definition, true,
-        false)
+    let invalid = effect_update_object_policy(effect, definition, EffectUpdateObjectPolicyFlags {
+        object_present: true,
+        scale_a_valid: false,
+    })
     assert invalid.action == EFFECTS_UPDATE_OBJECT_NONE
     effect.flags = EFFECT_FLAG_LOOP
-    let stop = effect_update_object_policy(effect, definition, true,
-        false)
+    let stop = effect_update_object_policy(effect, definition, EffectUpdateObjectPolicyFlags {
+        object_present: true,
+        scale_a_valid: false,
+    })
     assert stop.action == EFFECTS_UPDATE_OBJECT_STOP
     let deleted_inactive = effect_update_object_policy(effect,
         EffectDefinition {
@@ -1121,20 +1205,24 @@ test "effect update object and transition policies" {
             loop_start_index: -1, loop_stop_index: -1,
             runtime_danger_radius: 0.0, location_count: 0,
             event_count: 0,
-        }, true, false)
+        }, EffectUpdateObjectPolicyFlags { object_present: true, scale_a_valid: false })
     assert deleted_inactive.action == EFFECTS_UPDATE_OBJECT_DELETE_INACTIVE
     effect.flags = EFFECT_FLAG_LOOP | EFFECT_FLAG_STOPPED |
         EFFECT_FLAG_DELETE_ON_STOP
     let stopped_deleted = effect_update_object_policy(effect, definition,
-        true, true)
+        EffectUpdateObjectPolicyFlags { object_present: true, scale_a_valid: true })
     assert stopped_deleted.action == EFFECTS_UPDATE_OBJECT_DELETE_STOPPED
     effect.flags = EFFECT_FLAG_LOOP | EFFECT_FLAG_STOPPED
-    let restart = effect_update_object_policy(effect, definition, true,
-        true)
+    let restart = effect_update_object_policy(effect, definition, EffectUpdateObjectPolicyFlags {
+        object_present: true,
+        scale_a_valid: true,
+    })
     assert restart.action == EFFECTS_UPDATE_OBJECT_RESTART
     assert !effect_flag_set(restart.flags, EFFECT_FLAG_STOPPED_BIT)
-    assert effect_update_object_policy(effect, definition, false,
-        true).action == EFFECTS_UPDATE_OBJECT_DELETE
+    assert effect_update_object_policy(effect, definition, EffectUpdateObjectPolicyFlags {
+        object_present: false,
+        scale_a_valid: true,
+    }).action == EFFECTS_UPDATE_OBJECT_DELETE
     assert effect_environment_underwater_required(
         EFFECT_ENVIRONMENT_AIR)
     assert !effect_environment_underwater_required(
@@ -1167,7 +1255,7 @@ test "effect update object and transition policies" {
     assert bad_change.change_color_index == -1 &&
         bad_change.bad_index == 1 && bad_change.use_white_color == 1
     assert effect_apply_corpse_nonviolent(EFFECT_FLAG_PORT_HARMLESS,
-        true, true) ==
+        EffectApplyCorpseNonviolentFlags { corpse_nonviolent: true, is_corpse: true }) ==
         (EFFECT_FLAG_PORT_HARMLESS | EFFECT_FLAG_NONVIOLENT)
     assert effect_force_local_player(2, -1) == 2
     assert effect_force_local_player(2, 0) == 0
@@ -1357,7 +1445,10 @@ pub fn ffi_effect_corpse_is_settled(dead: bool, time_of_death: i32,
 pub fn ffi_effect_apply_corpse_nonviolent(flags: u16,
                                           corpse_nonviolent: bool,
                                           is_corpse: bool) -> u16 {
-    effect_apply_corpse_nonviolent(flags, corpse_nonviolent, is_corpse)
+    effect_apply_corpse_nonviolent(flags, EffectApplyCorpseNonviolentFlags {
+        corpse_nonviolent: corpse_nonviolent,
+        is_corpse: is_corpse,
+    })
 }
 
 @export("chupa_blood_halo_effect_change_color_policy")
@@ -1393,13 +1484,20 @@ pub fn ffi_effect_allocate_plan(definition_index: i32,
                                 mut out: [EffectsAllocatePlan]) {
     if out.len() == 0 { return }
     out[0] = effects_allocate_plan(definition_index, definition_flags,
-        event_count, can_be_deterministic, in_editor, port_harmless)
+        event_count, EffectsAllocatePlanFlags {
+        can_be_deterministic: can_be_deterministic,
+        in_editor: in_editor,
+        port_harmless: port_harmless,
+    })
 }
 
 @export("chupa_blood_halo_effects_initialize")
 pub fn ffi_effects_initialize(effect_allocated: bool,
                               location_allocated: bool) -> i32 {
-    effects_initialize_result(effect_allocated, location_allocated)
+    effects_initialize_result(EffectsInitializeResultFlags {
+        effect_allocated: effect_allocated,
+        location_allocated: location_allocated,
+    })
 }
 
 @export("chupa_blood_halo_effects_initialize_for_new_map")
@@ -1415,7 +1513,10 @@ pub fn ffi_effects_dispose_from_old_map() -> u32 {
 @export("chupa_blood_halo_effects_dispose")
 pub fn ffi_effects_dispose(effect_present: bool,
                            location_present: bool) -> u32 {
-    effects_dispose_clear_mask(effect_present, location_present)
+    effects_dispose_clear_mask(EffectsDisposeClearMaskFlags {
+        effect_present: effect_present,
+        location_present: location_present,
+    })
 }
 
 @export("chupa_blood_halo_effects_delete_plan")
@@ -1528,7 +1629,10 @@ pub fn ffi_effect_update_object_policy(effect: [EffectDatum],
         return
     }
     out[0] = effect_update_object_policy(effect[0], definition[0],
-        object_present, scale_a_valid)
+        EffectUpdateObjectPolicyFlags {
+            object_present: object_present,
+            scale_a_valid: scale_a_valid,
+        })
 }
 
 @export("chupa_blood_halo_effect_first_person_start_applies")
@@ -2021,10 +2125,15 @@ pub fn effect_part_location_valid(location_index: i16,
         location_index.to_i32() < 32
 }
 
+@derive(Copy)
+pub struct EffectPartSpawnPlanFlags {
+    nonviolent: bool,
+    underwater: bool,
+}
+
 // effect_generate_parts' gate before spawning a part.
 pub fn effect_part_spawn_plan(part: EffectPartDefinition,
-                              location_count: i32, nonviolent: bool,
-                              underwater: bool) -> EffectPartSpawnPlan {
+                              location_count: i32, flags: EffectPartSpawnPlanFlags) -> EffectPartSpawnPlan {
     let kind = effect_part_spawn_kind(part.runtime_base_class_tag)
     EffectPartSpawnPlan {
         kind: kind,
@@ -2032,9 +2141,9 @@ pub fn effect_part_spawn_plan(part: EffectPartDefinition,
         location_valid: effect_part_location_valid(
             part.location_index, location_count),
         disposition_allowed: effect_part_allowed_by_disposition(
-            nonviolent, part.disposition),
+            flags.nonviolent, part.disposition),
         environment_allowed: effect_allowed_by_environment(
-            part.environment, underwater),
+            part.environment, flags.underwater),
         uses_local_seed: effect_part_uses_local_seed(
             part.runtime_base_class_tag),
         uses_global_seed: effect_part_uses_global_seed(
@@ -2272,20 +2381,35 @@ test "effect location selection and part spawn plans" {
     part.location_index = 1
     part.environment = EFFECT_ENVIRONMENT_AIR
     part.disposition = EFFECT_DISPOSITION_VIOLENT
-    let plan = effect_part_spawn_plan(part, 2, false, false)
+    let plan = effect_part_spawn_plan(part, 2, EffectPartSpawnPlanFlags {
+        nonviolent: false,
+        underwater: false,
+    })
     assert plan.kind == EFFECT_PART_KIND_PARTICLE_SYSTEM
     assert plan.base_class_valid && plan.location_valid &&
         plan.disposition_allowed && plan.environment_allowed
     assert plan.uses_local_seed && !plan.uses_global_seed
     assert !plan.needs_angular_velocity
-    assert !effect_part_spawn_plan(part, 1, false, false).location_valid
-    assert !effect_part_spawn_plan(part, 2, true, false).
+    assert !effect_part_spawn_plan(part, 1, EffectPartSpawnPlanFlags {
+        nonviolent: false,
+        underwater: false,
+    }).location_valid
+    assert !effect_part_spawn_plan(part, 2, EffectPartSpawnPlanFlags {
+        nonviolent: true,
+        underwater: false,
+    }).
         disposition_allowed
-    assert !effect_part_spawn_plan(part, 2, false, true).
+    assert !effect_part_spawn_plan(part, 2, EffectPartSpawnPlanFlags {
+        nonviolent: false,
+        underwater: true,
+    }).
         environment_allowed
     let object_part = effect_part_definition_new()
     object_part.runtime_base_class_tag = EFFECT_GROUP_OBJECT_TAG
-    let object_plan = effect_part_spawn_plan(object_part, 1, false, false)
+    let object_plan = effect_part_spawn_plan(object_part, 1, EffectPartSpawnPlanFlags {
+        nonviolent: false,
+        underwater: false,
+    })
     assert object_plan.kind == EFFECT_PART_KIND_OBJECT
     assert object_plan.uses_global_seed && !object_plan.uses_local_seed
     assert object_plan.needs_angular_velocity
@@ -2293,6 +2417,9 @@ test "effect location selection and part spawn plans" {
     bad.runtime_base_class_tag = 12345
     assert effect_part_spawn_kind(bad.runtime_base_class_tag) ==
         EFFECT_PART_KIND_UNKNOWN
-    assert !effect_part_spawn_plan(bad, 1, false, false).
+    assert !effect_part_spawn_plan(bad, 1, EffectPartSpawnPlanFlags {
+        nonviolent: false,
+        underwater: false,
+    }).
         base_class_valid
 }

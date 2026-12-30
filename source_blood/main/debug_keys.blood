@@ -153,8 +153,15 @@ pub fn debug_keys_dispose(mut state: DebugKeyState) {
     state.variables = 0
 }
 
-pub fn debug_keys_modifier_down(modifier: u8, shift_down: bool,
-                                control_down: bool) -> bool {
+@derive(Copy)
+pub struct DebugKeysModifierDownFlags {
+    shift_down: bool,
+    control_down: bool,
+}
+
+pub fn debug_keys_modifier_down(modifier: u8, flags: DebugKeysModifierDownFlags) -> bool {
+    let shift_down = flags.shift_down
+    let control_down = flags.control_down
     if modifier == MAIN_DEBUG_MODIFIER_NONE {
         !shift_down && !control_down
     } else if modifier == MAIN_DEBUG_MODIFIER_SHIFT {
@@ -206,11 +213,17 @@ pub fn debug_keys_action_effect(action: u8, key_is_down: bool) -> u32 {
     }
 }
 
+@derive(Copy)
+pub struct DebugKeysUpdateFlags {
+    shift_down: bool,
+    control_down: bool,
+}
+
 // debug_keys_update: modifiers gate each row; a rising edge invokes the
 // handler with TRUE, a falling edge clears state and invokes it with FALSE
 // (which the handlers ignore). `key_down` is indexed by input key code.
 pub fn debug_keys_update(mut state: DebugKeyState, key_down: [bool],
-                         shift_down: bool, control_down: bool) -> DebugKeyUpdate {
+                         flags: DebugKeysUpdateFlags) -> DebugKeyUpdate {
     let press_mask: u32 = 0
     let release_mask: u32 = 0
     let effects: u32 = 0
@@ -223,7 +236,10 @@ pub fn debug_keys_update(mut state: DebugKeyState, key_down: [bool],
             let key_pressed = code_index < key_down.len() &&
                 key_down[code_index]
             let down = key_pressed &&
-                debug_keys_modifier_down(def.modifier, shift_down, control_down)
+                debug_keys_modifier_down(def.modifier, DebugKeysModifierDownFlags {
+                    shift_down: flags.shift_down,
+                    control_down: flags.control_down,
+                })
             if !def.toggle_variable && def.has_variable {
                 if down {
                     state.variables = state.variables | bit
@@ -262,13 +278,34 @@ pub fn debug_keys_is_down(state: DebugKeyState, index: u32) -> bool {
 }
 
 test "debug keys modifier policy matches c table" {
-    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_NONE, false, false)
-    assert !debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_NONE, true, false)
-    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT, true, false)
-    assert !debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT, true, true)
-    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_CTRL, false, true)
-    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT_CTRL, true, true)
-    assert !debug_keys_modifier_down(9, false, false)
+    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_NONE, DebugKeysModifierDownFlags {
+        shift_down: false,
+        control_down: false,
+    })
+    assert !debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_NONE, DebugKeysModifierDownFlags {
+        shift_down: true,
+        control_down: false,
+    })
+    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT, DebugKeysModifierDownFlags {
+        shift_down: true,
+        control_down: false,
+    })
+    assert !debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT, DebugKeysModifierDownFlags {
+        shift_down: true,
+        control_down: true,
+    })
+    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_CTRL, DebugKeysModifierDownFlags {
+        shift_down: false,
+        control_down: true,
+    })
+    assert debug_keys_modifier_down(MAIN_DEBUG_MODIFIER_SHIFT_CTRL, DebugKeysModifierDownFlags {
+        shift_down: true,
+        control_down: true,
+    })
+    assert !debug_keys_modifier_down(9, DebugKeysModifierDownFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert MAIN_DEBUG_KEYS[0].key_code == MAIN_DEBUG_KEY_F1
     assert MAIN_DEBUG_KEYS[4].key_code == MAIN_DEBUG_KEY_F4
     assert MAIN_DEBUG_KEYS[4].modifier == MAIN_DEBUG_MODIFIER_SHIFT
@@ -282,37 +319,55 @@ test "debug keys modifier policy matches c table" {
 test "debug keys edges invoke effects once and release clears" {
     let state = debug_keys_initialize()
     let keys: [bool; 128] = [false; 128]
-    let idle = debug_keys_update(mut state, keys, false, false)
+    let idle = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert idle.press_mask == 0 && idle.release_mask == 0 &&
         idle.effects == MAIN_DEBUG_EFFECT_NONE
     assert !debug_keys_is_down(state, 3)
 
     keys[MAIN_DEBUG_KEY_F4.to_u64()] = true
-    let press = debug_keys_update(mut state, keys, false, false)
+    let press = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert press.press_mask == (1u32 << 3)
     assert press.release_mask == 0
     assert press.effects == MAIN_DEBUG_EFFECT_NEXT_ACTOR
     assert debug_keys_is_down(state, 3)
 
-    let repeat = debug_keys_update(mut state, keys, false, false)
+    let repeat = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert repeat.press_mask == 0 && repeat.release_mask == 0
     assert repeat.effects == MAIN_DEBUG_EFFECT_NONE
 
-    let shifted = debug_keys_update(mut state, keys, true, false)
+    let shifted = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: true,
+        control_down: false,
+    })
     assert shifted.press_mask == (1u32 << 4)
     assert shifted.release_mask == (1u32 << 3)
     assert shifted.effects == MAIN_DEBUG_EFFECT_PREV_ACTOR
     assert debug_keys_is_down(state, 4) && !debug_keys_is_down(state, 3)
 
     keys[MAIN_DEBUG_KEY_F4.to_u64()] = false
-    let released = debug_keys_update(mut state, keys, true, false)
+    let released = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: true,
+        control_down: false,
+    })
     assert released.release_mask == (1u32 << 4)
     assert released.effects == MAIN_DEBUG_EFFECT_NONE
     assert state.down_bits == 0
 
     // Play animation is dead code and produces no effect.
     keys[MAIN_DEBUG_KEY_K.to_u64()] = true
-    let dead = debug_keys_update(mut state, keys, false, false)
+    let dead = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert dead.press_mask == (1u32 << 7) && dead.effects == 0
 }
 
@@ -320,9 +375,15 @@ test "debug keys shift ctrl modifiers select the matching row" {
     let state = debug_keys_initialize()
     let keys: [bool; 128] = [false; 128]
     keys[MAIN_DEBUG_KEY_F4.to_u64()] = true
-    let ctrl = debug_keys_update(mut state, keys, true, true)
+    let ctrl = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: true,
+        control_down: true,
+    })
     assert ctrl.press_mask == 0 && ctrl.effects == 0
-    let now = debug_keys_update(mut state, keys, false, false)
+    let now = debug_keys_update(mut state, keys, DebugKeysUpdateFlags {
+        shift_down: false,
+        control_down: false,
+    })
     assert now.press_mask == (1u32 << 3) &&
         now.effects == MAIN_DEBUG_EFFECT_NEXT_ACTOR
     let none = debug_keys_find(MAIN_DEBUG_KEY_F4, MAIN_DEBUG_MODIFIER_CTRL)

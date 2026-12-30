@@ -135,13 +135,19 @@ pub fn rasterizer_debug_new_primitive(
     -1
 }
 
+@derive(Copy)
+pub struct RasterizerDebugInitializeFlags {
+    geometry_enabled: bool,
+    buffers_available: bool,
+}
+
 pub fn rasterizer_debug_initialize(
-    mut state: RasterizerDebugState, geometry_enabled: bool,
-    buffers_available: bool) -> bool {
+    mut state: RasterizerDebugState, flags: RasterizerDebugInitializeFlags) -> bool {
+    let geometry_enabled = flags.geometry_enabled
     state.geometry_enabled = geometry_enabled
-    state.initialized = geometry_enabled && buffers_available
+    state.initialized = geometry_enabled && flags.buffers_available
     if !geometry_enabled { return true }
-    if !buffers_available { return false }
+    if !flags.buffers_available { return false }
     true
 }
 
@@ -323,7 +329,10 @@ test "debug primitive comparison orders opaque and non-opaque geometry" {
 
 test "debug line and triangle accounting stays within bounds" {
     let state = rasterizer_debug_state_empty()
-    assert rasterizer_debug_initialize(mut state, true, true)
+    assert rasterizer_debug_initialize(mut state, RasterizerDebugInitializeFlags {
+        geometry_enabled: true,
+        buffers_available: true,
+    })
     let camera = RasterizerDebugPoint3 { x: 0.0, y: 0.0, z: 0.0 }
     let forward = RasterizerDebugVector3 { i: 0.0, j: 0.0, k: 1.0 }
     let color = RasterizerDebugColor { red: 1.0, green: 0.5, blue: 0.25, alpha: 1.0 }
@@ -340,7 +349,10 @@ test "debug line and triangle accounting stays within bounds" {
 
 test "debug draw sorts non-opaque primitives by distance" {
     let state = rasterizer_debug_state_empty()
-    assert rasterizer_debug_initialize(mut state, true, true)
+    assert rasterizer_debug_initialize(mut state, RasterizerDebugInitializeFlags {
+        geometry_enabled: true,
+        buffers_available: true,
+    })
     let transparent = RasterizerDebugColor { red: 1.0, green: 0.0, blue: 0.0, alpha: 0.5 }
     let camera = RasterizerDebugPoint3 { x: 0.0, y: 0.0, z: 0.0 }
     let forward = RasterizerDebugVector3 { i: 0.0, j: 0.0, k: 1.0 }

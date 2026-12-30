@@ -10,19 +10,26 @@ pub fn mcc_range(offset: u64, bytes: u64, limit: u64) -> bool {
     offset <= limit && bytes <= limit - offset
 }
 
+@derive(Copy)
+pub struct MccCacheHeaderValidFlags {
+    compressed: bool,
+    family_mcc: bool,
+    footer_one: bool,
+    name_terminated: bool,
+    build_terminated: bool,
+}
+
 pub fn mcc_cache_header_valid(file_size: u64, header_len: u64,
-                              file_length_field: u32, compressed: bool,
-                              family_mcc: bool, footer_one: bool,
+                              file_length_field: u32, flags: MccCacheHeaderValidFlags,
                               scenario_type: u16, tag_offset: u32,
-                              tag_size: u32, name_terminated: bool,
-                              build_terminated: bool) -> i32 {
+                              tag_size: u32) -> i32 {
     if header_len < MCC_CACHE_HEADER_BYTES { return 1 }
-    if !footer_one { return 1 }
-    if compressed || !family_mcc { return 2 }
+    if !flags.footer_one { return 1 }
+    if flags.compressed || !flags.family_mcc { return 2 }
     if file_size < MCC_CACHE_HEADER_BYTES || file_size > 0x7fffffff { return 3 }
     let length = if file_length_field == 0 { file_size } else { file_length_field.to_u64() }
     if length < MCC_CACHE_HEADER_BYTES || length > file_size { return 3 }
-    if !name_terminated || !build_terminated { return 4 }
+    if !flags.name_terminated || !flags.build_terminated { return 4 }
     if scenario_type > 1 { return 5 }
     if tag_offset.to_u64() < MCC_CACHE_HEADER_BYTES ||
         tag_size.to_u64() < 0x28 || tag_size.to_u64() > MCC_CACHE_TAG_CAPACITY ||
@@ -47,18 +54,54 @@ pub fn mcc_asset_bitmap_valid(width: u16, height: u16, depth: u16, format: u16,
 }
 
 test "MCC cache identify header and tag range checks" {
-    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, false, true, true, 0,
-        0x100, 0x100, true, true) == 0
-    assert mcc_cache_header_valid(0x2000, 0x40, 0x2000, false, true, true, 0,
-        0x100, 0x100, true, true) == 1
-    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, true, true, true, 0,
-        0x100, 0x100, true, true) == 2
-    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, false, true, true, 2,
-        0x100, 0x100, true, true) == 5
-    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, false, true, true, 0,
-        0x100, 0x100, true, true) == 0
-    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, false, true, true, 0,
-        0x10, 0x100, true, true) == 6
+    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, MccCacheHeaderValidFlags {
+        compressed: false,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 0,
+        0x100, 0x100) == 0
+    assert mcc_cache_header_valid(0x2000, 0x40, 0x2000, MccCacheHeaderValidFlags {
+        compressed: false,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 0,
+        0x100, 0x100) == 1
+    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, MccCacheHeaderValidFlags {
+        compressed: true,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 0,
+        0x100, 0x100) == 2
+    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, MccCacheHeaderValidFlags {
+        compressed: false,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 2,
+        0x100, 0x100) == 5
+    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, MccCacheHeaderValidFlags {
+        compressed: false,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 0,
+        0x100, 0x100) == 0
+    assert mcc_cache_header_valid(0x2000, 0x80, 0x2000, MccCacheHeaderValidFlags {
+        compressed: false,
+        family_mcc: true,
+        footer_one: true,
+        name_terminated: true,
+        build_terminated: true,
+    }, 0,
+        0x10, 0x100) == 6
 }
 
 test "MCC cache BSP streams and bitmap ranges" {

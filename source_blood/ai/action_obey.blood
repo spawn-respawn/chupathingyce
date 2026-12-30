@@ -54,16 +54,21 @@ pub struct AiActionObeySetup {
     allow_communication: bool,
 }
 
+@derive(Copy)
+pub struct AiActionObeyCommandListSetupFlags {
+    valid_index: bool,
+    swarm: bool,
+    swarm_cache_missing: bool,
+    actor_active: bool,
+    wrong_structure_bsp: bool,
+}
+
 // action_obey_command_list_setup eligibility and flag decoding.
-pub fn ai_action_obey_command_list_setup(valid_index: bool,
-                                         swarm: bool,
-                                         swarm_cache_missing: bool,
-                                         actor_active: bool,
-                                         wrong_structure_bsp: bool,
+pub fn ai_action_obey_command_list_setup(flags: AiActionObeyCommandListSetupFlags,
                                          command_list_flags: u32)
     -> AiActionObeySetup {
-    if !valid_index || wrong_structure_bsp ||
-        (swarm && swarm_cache_missing && actor_active) {
+    if !flags.valid_index || flags.wrong_structure_bsp ||
+        (flags.swarm && flags.swarm_cache_missing && flags.actor_active) {
         return AiActionObeySetup {
             ok: false, initiative: false, targeting: false,
             allow_looking: false, allow_communication: false,
@@ -78,21 +83,26 @@ pub fn ai_action_obey_command_list_setup(valid_index: bool,
     }
 }
 
+@derive(Copy)
+pub struct AiActionObeyControlFlags {
+    complex_shoot_target: bool,
+    complex_destination_facing: bool,
+    at_destination: bool,
+    metadata_targeting: bool,
+    allow_looking: bool,
+}
+
 // action_obey_control: chosen look priority and direction type.
-pub fn ai_action_obey_control(complex_shoot_target: bool,
-                              complex_destination_facing: bool,
-                              at_destination: bool,
+pub fn ai_action_obey_control(flags: AiActionObeyControlFlags,
                               override_movement_type: i32,
                               combat_status: i32,
-                              metadata_targeting: bool,
-                              allow_looking: bool,
                               mode: i32)
     -> (i32, i32, i32, bool) {
     // returns (look_priority, direction_type, idle_look_type, shoot_at_target)
-    if complex_shoot_target {
+    if flags.complex_shoot_target {
         return (7, 2, 4, true)
     }
-    if complex_destination_facing && at_destination {
+    if flags.complex_destination_facing && flags.at_destination {
         let idle: i32 = if mode >= 3 { 4 } else { 1 }
         return (4, 3, idle, false)
     }
@@ -100,12 +110,12 @@ pub fn ai_action_obey_control(complex_shoot_target: bool,
         return (7, 0, 0, false)
     }
     if combat_status >= AI_ACTION_OBEY_COMBAT_STATUS_CLEAR_LOS &&
-        metadata_targeting {
+        flags.metadata_targeting {
         return (7, 2, 4, true)
     }
     let mut_priority: i32 = 0
     let mut_idle: i32 = 0
-    if allow_looking {
+    if flags.allow_looking {
         mut_idle = if mode >= 3 { 4 } else { 1 }
     }
     (mut_priority, 0, mut_idle, false)
@@ -177,10 +187,16 @@ pub fn ai_action_obey_advance_flags(metadata_flags_in: u32) -> u32 {
     mut_flags
 }
 
+@derive(Copy)
+pub struct AiActionObeySimpleJumpFlags {
+    in_midair: bool,
+    unit_busy: bool,
+}
+
 // action_obey_control simple-control jump decision.
 // returns (aim_set, jumped_now, delay_ticks)
 pub fn ai_action_obey_simple_jump(flags: u32, delay_ticks: i32,
-                                 in_midair: bool, unit_busy: bool)
+                                 options: AiActionObeySimpleJumpFlags)
     -> (bool, bool, i32) {
     if (flags & (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT)) == 0 {
         return (false, false, delay_ticks)
@@ -188,7 +204,7 @@ pub fn ai_action_obey_simple_jump(flags: u32, delay_ticks: i32,
     if (flags & (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT)) != 0 {
         return (delay_ticks > 0, false, delay_ticks)
     }
-    if delay_ticks != 0 || in_midair || unit_busy {
+    if delay_ticks != 0 || options.in_midair || options.unit_busy {
         return (true, false, delay_ticks)
     }
     let mut_delay = delay_ticks
@@ -219,14 +235,20 @@ pub fn ai_action_obey_flush_finishes(command_list_valid: bool) -> (bool, bool) {
     if command_list_valid { (false, false) } else { (true, true) }
 }
 
+@derive(Copy)
+pub struct AiActionObeyPerformFinishesFlags {
+    all_individuals_finished: bool,
+    already_finished: bool,
+    disable_falling_damage: bool,
+    in_midair: bool,
+    flying: bool,
+}
+
 // action_obey_perform finish gate: a list that disables falling damage waits
 // while the actor is airborne unless it can fly.
-pub fn ai_action_obey_perform_finishes(all_individuals_finished: bool,
-                                       already_finished: bool,
-                                       disable_falling_damage: bool,
-                                       in_midair: bool, flying: bool) -> bool {
-    if !all_individuals_finished || already_finished { return false }
-    !disable_falling_damage || !in_midair || flying
+pub fn ai_action_obey_perform_finishes(flags: AiActionObeyPerformFinishesFlags) -> bool {
+    if !flags.all_individuals_finished || flags.already_finished { return false }
+    !flags.disable_falling_damage || !flags.in_midair || flags.flying
 }
 
 // vehicle_possibility_qsort comparator.
@@ -238,33 +260,105 @@ pub fn ai_action_obey_vehicle_compare(distance_a: f32, distance_b: f32) -> i32 {
 
 test "action obey setup and control policy" {
     let setup = ai_action_obey_command_list_setup(
-        true, false, false, true, false, 0b0101)
+        AiActionObeyCommandListSetupFlags {
+            valid_index: true,
+            swarm: false,
+            swarm_cache_missing: false,
+            actor_active: true,
+            wrong_structure_bsp: false,
+        }, 0b0101)
     assert setup.ok
     assert setup.initiative
     assert !setup.targeting
     assert !setup.allow_looking
     assert setup.allow_communication
     assert !ai_action_obey_command_list_setup(
-        false, false, false, true, false, 0).ok
+        AiActionObeyCommandListSetupFlags {
+            valid_index: false,
+            swarm: false,
+            swarm_cache_missing: false,
+            actor_active: true,
+            wrong_structure_bsp: false,
+        }, 0).ok
     assert !ai_action_obey_command_list_setup(
-        true, false, false, true, true, 0).ok
+        AiActionObeyCommandListSetupFlags {
+            valid_index: true,
+            swarm: false,
+            swarm_cache_missing: false,
+            actor_active: true,
+            wrong_structure_bsp: true,
+        }, 0).ok
     assert !ai_action_obey_command_list_setup(
-        true, true, true, true, false, 0).ok
+        AiActionObeyCommandListSetupFlags {
+            valid_index: true,
+            swarm: true,
+            swarm_cache_missing: true,
+            actor_active: true,
+            wrong_structure_bsp: false,
+        }, 0).ok
     assert ai_action_obey_command_list_setup(
-        true, true, true, false, false, 0).ok
-    let shoot = ai_action_obey_control(true, false, false, 0, 0, false, true, 2)
+        AiActionObeyCommandListSetupFlags {
+            valid_index: true,
+            swarm: true,
+            swarm_cache_missing: true,
+            actor_active: false,
+            wrong_structure_bsp: false,
+        }, 0).ok
+    let shoot = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: true,
+        complex_destination_facing: false,
+        at_destination: false,
+        metadata_targeting: false,
+        allow_looking: true,
+    }, 0, 0, 2)
     assert shoot.0 == 7 && shoot.1 == 2 && shoot.2 == 4 && shoot.3
-    let face = ai_action_obey_control(false, true, true, 0, 0, false, true, 3)
+    let face = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: true,
+        at_destination: true,
+        metadata_targeting: false,
+        allow_looking: true,
+    }, 0, 0, 3)
     assert face.0 == 4 && face.1 == 3 && face.2 == 4 && !face.3
-    let face_alert = ai_action_obey_control(false, true, true, 0, 0, false, true, 2)
+    let face_alert = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: true,
+        at_destination: true,
+        metadata_targeting: false,
+        allow_looking: true,
+    }, 0, 0, 2)
     assert face_alert.2 == 1
-    let panic = ai_action_obey_control(false, false, false, 3, 6, true, true, 3)
+    let panic = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: false,
+        at_destination: false,
+        metadata_targeting: true,
+        allow_looking: true,
+    }, 3, 6, 3)
     assert panic.0 == 7 && panic.1 == 0 && panic.2 == 0 && !panic.3
-    let targeting = ai_action_obey_control(false, false, true, 0, 5, true, true, 3)
+    let targeting = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: false,
+        at_destination: true,
+        metadata_targeting: true,
+        allow_looking: true,
+    }, 0, 5, 3)
     assert targeting.0 == 7 && targeting.1 == 2 && targeting.3
-    let idle = ai_action_obey_control(false, false, true, 0, 1, false, true, 3)
+    let idle = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: false,
+        at_destination: true,
+        metadata_targeting: false,
+        allow_looking: true,
+    }, 0, 1, 3)
     assert idle.0 == 0 && idle.2 == 4 && !idle.3
-    let no_look = ai_action_obey_control(false, false, true, 0, 1, false, false, 3)
+    let no_look = ai_action_obey_control(AiActionObeyControlFlags {
+        complex_shoot_target: false,
+        complex_destination_facing: false,
+        at_destination: true,
+        metadata_targeting: false,
+        allow_looking: false,
+    }, 0, 1, 3)
     assert no_look.2 == 0
 }
 
@@ -291,15 +385,24 @@ test "action obey command loop jump and finish policy" {
     assert advanced & (1u32 << AI_ACTION_OBEY_METADATA_WAITING_ADVANCE_BIT) == 0
     assert advanced & (1u32 << AI_ACTION_OBEY_METADATA_TOLD_TO_ADVANCE_BIT) != 0
     let jump_ready = ai_action_obey_simple_jump(
-        1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT, 0, false, false)
+        1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT, 0, AiActionObeySimpleJumpFlags {
+            in_midair: false,
+            unit_busy: false,
+        })
     assert !jump_ready.0 && jump_ready.1 && jump_ready.2 == 15
     let jump_targeted = ai_action_obey_simple_jump(
         (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT) |
-            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_TARGETED_BIT), 0, false, false)
+            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_TARGETED_BIT), 0, AiActionObeySimpleJumpFlags {
+                in_midair: false,
+                unit_busy: false,
+            })
     assert jump_targeted.1 && jump_targeted.2 == 0
     let jump_wait = ai_action_obey_simple_jump(
         (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_BIT) |
-            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT), 3, false, false)
+            (1u32 << AI_ACTION_OBEY_SIMPLE_JUMP_JUMPED_BIT), 3, AiActionObeySimpleJumpFlags {
+                in_midair: false,
+                unit_busy: false,
+            })
     assert jump_wait.0 && !jump_wait.1
     let goto = ai_action_obey_command_end_effects(0)
     assert goto.0 && goto.1 && !goto.2
@@ -307,9 +410,27 @@ test "action obey command loop jump and finish policy" {
     assert shoot.3
     let flush = ai_action_obey_flush_finishes(false)
     assert flush.0 && flush.1
-    assert ai_action_obey_perform_finishes(true, false, false, true, false)
-    assert !ai_action_obey_perform_finishes(true, false, true, true, false)
-    assert ai_action_obey_perform_finishes(true, false, true, true, true)
+    assert ai_action_obey_perform_finishes(AiActionObeyPerformFinishesFlags {
+        all_individuals_finished: true,
+        already_finished: false,
+        disable_falling_damage: false,
+        in_midair: true,
+        flying: false,
+    })
+    assert !ai_action_obey_perform_finishes(AiActionObeyPerformFinishesFlags {
+        all_individuals_finished: true,
+        already_finished: false,
+        disable_falling_damage: true,
+        in_midair: true,
+        flying: false,
+    })
+    assert ai_action_obey_perform_finishes(AiActionObeyPerformFinishesFlags {
+        all_individuals_finished: true,
+        already_finished: false,
+        disable_falling_damage: true,
+        in_midair: true,
+        flying: true,
+    })
     assert ai_action_obey_vehicle_compare(1.0, 2.0) == -1
     assert ai_action_obey_vehicle_compare(2.0, 1.0) == 1
     assert ai_action_obey_vehicle_compare(1.0, 1.0) == 0

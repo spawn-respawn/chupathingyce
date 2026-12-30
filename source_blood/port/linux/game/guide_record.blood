@@ -139,10 +139,17 @@ pub fn guide_record_time_text(seconds: i64, mut text: [u8]) -> u64 {
     guide_record_append_byte(mut text, mut_at, 109)
 }
 
+@derive(Copy)
+pub struct GuideRecordSiteMessageFlags {
+    has_profile: bool,
+    linked: bool,
+    online: bool,
+}
+
 // guide_record_site_message: the explanatory line for the Delta pane, ""
 // when the record can be shown.
-pub fn guide_record_site_message(state: i32, has_profile: bool,
-                                 linked: bool, online: bool) -> str {
+pub fn guide_record_site_message(state: i32, flags: GuideRecordSiteMessageFlags) -> str {
+    let has_profile = flags.has_profile
     let message: str = if state == BROWSER_PROFILE_NO_LIST ||
         state == BROWSER_PROFILE_NO_KEY {
         "Delta is off in this build."
@@ -156,12 +163,12 @@ pub fn guide_record_site_message(state: i32, has_profile: bool,
         ""
     }
     let after_profile: str = if message.len() == 0 && has_profile &&
-        !linked {
+        !flags.linked {
         "Sign in to Delta to see your record"
     } else {
         message
     }
-    if !online && !(has_profile && linked) {
+    if !flags.online && !(has_profile && flags.linked) {
         "Internet play is off."
     } else {
         after_profile
@@ -220,24 +227,51 @@ test "guide record number ratio and time formatting" {
 }
 
 test "guide record site messages reloads and profile choice" {
-    assert guide_record_site_message(BROWSER_PROFILE_LOADED, true, true,
-        true) == ""
-    assert guide_record_site_message(BROWSER_PROFILE_LOADED, true, true,
-        false) == ""
-    assert guide_record_site_message(BROWSER_PROFILE_LOADED, true, false,
-        false) == "Internet play is off."
-    assert guide_record_site_message(BROWSER_PROFILE_NO_KEY, true, false,
-        true) == "Delta is off in this build."
-    assert guide_record_site_message(BROWSER_PROFILE_NO_LIST, true, false,
-        true) == "Delta is off in this build."
-    assert guide_record_site_message(BROWSER_PROFILE_FAILED, false, false,
-        true) == "Can't reach Delta"
-    assert guide_record_site_message(BROWSER_PROFILE_LOADING, false, false,
-        true) == "Loading\u{2026}"
-    assert guide_record_site_message(BROWSER_PROFILE_LOADED, true, false,
-        true) == "Sign in to Delta to see your record"
-    assert guide_record_site_message(BROWSER_PROFILE_LOADED, false, false,
-        false) == "Internet play is off."
+    assert guide_record_site_message(BROWSER_PROFILE_LOADED, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: true,
+        online: true,
+    }) == ""
+    assert guide_record_site_message(BROWSER_PROFILE_LOADED, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: true,
+        online: false,
+    }) == ""
+    assert guide_record_site_message(BROWSER_PROFILE_LOADED, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: false,
+        online: false,
+    }) == "Internet play is off."
+    assert guide_record_site_message(BROWSER_PROFILE_NO_KEY, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: false,
+        online: true,
+    }) == "Delta is off in this build."
+    assert guide_record_site_message(BROWSER_PROFILE_NO_LIST, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: false,
+        online: true,
+    }) == "Delta is off in this build."
+    assert guide_record_site_message(BROWSER_PROFILE_FAILED, GuideRecordSiteMessageFlags {
+        has_profile: false,
+        linked: false,
+        online: true,
+    }) == "Can't reach Delta"
+    assert guide_record_site_message(BROWSER_PROFILE_LOADING, GuideRecordSiteMessageFlags {
+        has_profile: false,
+        linked: false,
+        online: true,
+    }) == "Loading\u{2026}"
+    assert guide_record_site_message(BROWSER_PROFILE_LOADED, GuideRecordSiteMessageFlags {
+        has_profile: true,
+        linked: false,
+        online: true,
+    }) == "Sign in to Delta to see your record"
+    assert guide_record_site_message(BROWSER_PROFILE_LOADED, GuideRecordSiteMessageFlags {
+        has_profile: false,
+        linked: false,
+        online: false,
+    }) == "Internet play is off."
     assert guide_record_reload_due(false, 0, 100, 1, 1)
     assert !guide_record_reload_due(true, 1000, 5999, 1, 1)
     assert guide_record_reload_due(true, 1000, 6000, 1, 1)

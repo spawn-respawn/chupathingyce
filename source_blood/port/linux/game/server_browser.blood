@@ -63,23 +63,28 @@ fn server_browser_map_equal(cache: CeMapCache, map: [u8]) -> bool {
     true
 }
 
+@derive(Copy)
+pub struct ServerBrowserCeMapStateFlags {
+    custom_edition_supported: bool,
+    resources_ready: bool,
+    map_present: bool,
+}
+
 // ce_map_state: Xbox maps need no family folder check; Halo PC maps are
 // cached per map for one second. Without map support the answer is
 // unsupported; without resources (past the Xbox's) it is no_resources.
 pub fn server_browser_ce_map_state(mut cache: CeMapCache, map: [u8],
                                    family: i16, now_ms: u32,
-                                   custom_edition_supported: bool,
-                                   resources_ready: bool,
-                                   map_present: bool) -> i16 {
+                                   flags: ServerBrowserCeMapStateFlags) -> i16 {
     if family == MAP_FAMILY_XBOX { return CE_MAP_NONE }
-    if !custom_edition_supported { return CE_MAP_UNSUPPORTED }
+    if !flags.custom_edition_supported { return CE_MAP_UNSUPPORTED }
     if cache.valid && server_browser_map_equal(cache, map) &&
         now_ms.wrapping_sub(cache.time) <= CE_MAP_CHECK_INTERVAL {
         return cache.answer
     }
-    let answer = if family != MAP_FAMILY_PACK && !resources_ready {
+    let answer = if family != MAP_FAMILY_PACK && !flags.resources_ready {
         CE_MAP_NO_RESOURCES
-    } else if map_present {
+    } else if flags.map_present {
         CE_MAP_PRESENT
     } else {
         CE_MAP_MISSING
@@ -108,16 +113,21 @@ pub fn server_browser_map_downloadable(family: i16, state: i16,
         download_possible
 }
 
+@derive(Copy)
+pub struct ServerBrowserBlockKindFlags {
+    stock_name: bool,
+    downloadable: bool,
+}
+
 // server_browser_map_blocked's reason selection: stock names cannot be
 // downloaded, a downloadable missing map says so, and unsupported /
 // resource-missing have their own messages.
 pub fn server_browser_block_kind(family: i16, state: i16,
-                                 stock_name: bool,
-                                 downloadable: bool) -> i32 {
+                                 flags: ServerBrowserBlockKindFlags) -> i32 {
     if state == CE_MAP_MISSING {
-        if family == MAP_FAMILY_CUSTOM_EDITION && stock_name {
+        if family == MAP_FAMILY_CUSTOM_EDITION && flags.stock_name {
             BLOCK_MISSING_STOCK
-        } else if downloadable {
+        } else if flags.downloadable {
             BLOCK_MISSING_DOWNLOAD
         } else {
             BLOCK_MISSING
@@ -138,29 +148,61 @@ pub fn server_browser_family_label(family: i16) -> str {
 test "server browser map state caching and families" {
     let cache = ce_map_cache_new()
     assert server_browser_ce_map_state(mut cache, b"bloodgulch",
-        MAP_FAMILY_XBOX, 100, true, true, false) == CE_MAP_NONE
+        MAP_FAMILY_XBOX, 100, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: true,
+        map_present: false,
+    }) == CE_MAP_NONE
     assert server_browser_ce_map_state(mut cache, b"bloodgulch@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 100, false, true, true) ==
+        MAP_FAMILY_CUSTOM_EDITION, 100, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: false,
+        resources_ready: true,
+        map_present: true,
+    }) ==
         CE_MAP_UNSUPPORTED
     assert server_browser_ce_map_state(mut cache, b"bloodgulch@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 100, true, true, true) ==
+        MAP_FAMILY_CUSTOM_EDITION, 100, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: true,
+        map_present: true,
+    }) ==
         CE_MAP_PRESENT
     // Cached answer is reused while the map and 1 s window match.
     assert server_browser_ce_map_state(mut cache, b"bloodgulch@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 900, true, false, false) ==
+        MAP_FAMILY_CUSTOM_EDITION, 900, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: false,
+        map_present: false,
+    }) ==
         CE_MAP_PRESENT
     assert server_browser_ce_map_state(mut cache, b"bloodgulch@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 1101, true, true, false) ==
+        MAP_FAMILY_CUSTOM_EDITION, 1101, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: true,
+        map_present: false,
+    }) ==
         CE_MAP_MISSING
     // Another map is asked immediately.
     assert server_browser_ce_map_state(mut cache, b"hugeass@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 1102, true, true, true) ==
+        MAP_FAMILY_CUSTOM_EDITION, 1102, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: true,
+        map_present: true,
+    }) ==
         CE_MAP_PRESENT
     // A pack skips the resource check.
     assert server_browser_ce_map_state(mut cache, b"packmap@pack",
-        MAP_FAMILY_PACK, 2000, true, false, true) == CE_MAP_PRESENT
+        MAP_FAMILY_PACK, 2000, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: false,
+        map_present: true,
+    }) == CE_MAP_PRESENT
     assert server_browser_ce_map_state(mut cache, b"big@ce",
-        MAP_FAMILY_CUSTOM_EDITION, 3000, true, false, true) ==
+        MAP_FAMILY_CUSTOM_EDITION, 3000, ServerBrowserCeMapStateFlags {
+        custom_edition_supported: true,
+        resources_ready: false,
+        map_present: true,
+    }) ==
         CE_MAP_NO_RESOURCES
 }
 
@@ -174,17 +216,32 @@ test "server browser download and block decisions" {
     assert !server_browser_map_downloadable(
         MAP_FAMILY_CUSTOM_EDITION, CE_MAP_PRESENT, true)
     assert server_browser_block_kind(MAP_FAMILY_CUSTOM_EDITION,
-        CE_MAP_MISSING, true, false) == BLOCK_MISSING_STOCK
+        CE_MAP_MISSING, ServerBrowserBlockKindFlags {
+            stock_name: true,
+            downloadable: false,
+        }) == BLOCK_MISSING_STOCK
     assert server_browser_block_kind(MAP_FAMILY_CUSTOM_EDITION,
-        CE_MAP_MISSING, false, true) == BLOCK_MISSING_DOWNLOAD
+        CE_MAP_MISSING, ServerBrowserBlockKindFlags {
+            stock_name: false,
+            downloadable: true,
+        }) == BLOCK_MISSING_DOWNLOAD
     assert server_browser_block_kind(MAP_FAMILY_HALOMD,
-        CE_MAP_MISSING, false, false) == BLOCK_MISSING
+        CE_MAP_MISSING, ServerBrowserBlockKindFlags {
+            stock_name: false,
+            downloadable: false,
+        }) == BLOCK_MISSING
     assert server_browser_block_kind(MAP_FAMILY_HALO_PC,
-        CE_MAP_UNSUPPORTED, false, false) == BLOCK_UNSUPPORTED
+        CE_MAP_UNSUPPORTED, ServerBrowserBlockKindFlags {
+            stock_name: false,
+            downloadable: false,
+        }) == BLOCK_UNSUPPORTED
     assert server_browser_block_kind(MAP_FAMILY_CUSTOM_EDITION,
-        CE_MAP_NO_RESOURCES, false, false) == BLOCK_NO_RESOURCES
+        CE_MAP_NO_RESOURCES, ServerBrowserBlockKindFlags {
+            stock_name: false,
+            downloadable: false,
+        }) == BLOCK_NO_RESOURCES
     assert server_browser_block_kind(MAP_FAMILY_XBOX,
-        CE_MAP_NONE, false, false) == BLOCK_NONE
+        CE_MAP_NONE, ServerBrowserBlockKindFlags { stock_name: false, downloadable: false }) == BLOCK_NONE
     assert server_browser_family_label(MAP_FAMILY_HALOMD) == "HaloMD"
     assert server_browser_family_label(MAP_FAMILY_HALO_PC) == "Halo PC"
 }

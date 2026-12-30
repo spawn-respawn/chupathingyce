@@ -67,13 +67,18 @@ pub fn mcc_object_names_should_apply(mut diff: MccNameDiff, chunk: MccNameChunk,
     true
 }
 
-pub fn mcc_object_names_entry_should_change(type: i32, is_present: bool,
-                                            object_exists: bool,
-                                            confirmed: bool) -> (bool, bool) {
+@derive(Copy)
+pub struct MccObjectNamesEntryShouldChangeFlags {
+    is_present: bool,
+    object_exists: bool,
+    confirmed: bool,
+}
+
+pub fn mcc_object_names_entry_should_change(type: i32, flags: MccObjectNamesEntryShouldChangeFlags) -> (bool, bool) {
     if type < 0 || type >= MCC_NAME_TYPE_COUNT ||
         (MCC_NAME_TYPES_PLAYER_OWNED & (1 << type).to_u32()) != 0 ||
-        is_present == object_exists { return (false, false) }
-    if !confirmed { return (false, true) }
+        flags.is_present == flags.object_exists { return (false, false) }
+    if !flags.confirmed { return (false, true) }
     (true, false)
 }
 
@@ -102,8 +107,24 @@ test "MCC object name snapshot confirmation and type filtering" {
     assert mcc_object_names_should_apply(mut diff, chunk, 10)
     assert !mcc_object_names_should_apply(mut diff, chunk, 10)
     assert mcc_object_names_should_apply(mut diff, chunk, 11)
-    assert !mcc_object_names_entry_should_change(6, true, false, false).0
-    assert mcc_object_names_entry_should_change(6, true, false, false).1
-    assert mcc_object_names_entry_should_change(6, true, false, true).0
-    assert !mcc_object_names_entry_should_change(0, true, false, true).0
+    assert !mcc_object_names_entry_should_change(6, MccObjectNamesEntryShouldChangeFlags {
+        is_present: true,
+        object_exists: false,
+        confirmed: false,
+    }).0
+    assert mcc_object_names_entry_should_change(6, MccObjectNamesEntryShouldChangeFlags {
+        is_present: true,
+        object_exists: false,
+        confirmed: false,
+    }).1
+    assert mcc_object_names_entry_should_change(6, MccObjectNamesEntryShouldChangeFlags {
+        is_present: true,
+        object_exists: false,
+        confirmed: true,
+    }).0
+    assert !mcc_object_names_entry_should_change(0, MccObjectNamesEntryShouldChangeFlags {
+        is_present: true,
+        object_exists: false,
+        confirmed: true,
+    }).0
 }

@@ -44,11 +44,18 @@ pub fn halt_facts_new() -> HaltFacts {
     }
 }
 
-pub fn halt_facts_mode_select(stubbs_active: bool, mcc_loaded: bool,
-                              map_present: bool, tags_are_ce: bool) -> u8 {
-    if stubbs_active { MAIN_HALT_MODE_STUBBS }
-    else if mcc_loaded { MAIN_HALT_MODE_MCC }
-    else if map_present && tags_are_ce { MAIN_HALT_MODE_CUSTOM_EDITION }
+@derive(Copy)
+pub struct HaltFactsModeSelectFlags {
+    stubbs_active: bool,
+    mcc_loaded: bool,
+    map_present: bool,
+    tags_are_ce: bool,
+}
+
+pub fn halt_facts_mode_select(flags: HaltFactsModeSelectFlags) -> u8 {
+    if flags.stubbs_active { MAIN_HALT_MODE_STUBBS }
+    else if flags.mcc_loaded { MAIN_HALT_MODE_MCC }
+    else if flags.map_present && flags.tags_are_ce { MAIN_HALT_MODE_CUSTOM_EDITION }
     else { MAIN_HALT_MODE_XBOX }
 }
 
@@ -622,10 +629,30 @@ test "halt facts map name strips family suffix" {
 }
 
 test "halt facts mode selection and names" {
-    assert halt_facts_mode_select(true, true, true, true) == MAIN_HALT_MODE_STUBBS
-    assert halt_facts_mode_select(false, true, true, true) == MAIN_HALT_MODE_MCC
-    assert halt_facts_mode_select(false, false, true, true) == MAIN_HALT_MODE_CUSTOM_EDITION
-    assert halt_facts_mode_select(false, false, true, false) == MAIN_HALT_MODE_XBOX
+    assert halt_facts_mode_select(HaltFactsModeSelectFlags {
+        stubbs_active: true,
+        mcc_loaded: true,
+        map_present: true,
+        tags_are_ce: true,
+    }) == MAIN_HALT_MODE_STUBBS
+    assert halt_facts_mode_select(HaltFactsModeSelectFlags {
+        stubbs_active: false,
+        mcc_loaded: true,
+        map_present: true,
+        tags_are_ce: true,
+    }) == MAIN_HALT_MODE_MCC
+    assert halt_facts_mode_select(HaltFactsModeSelectFlags {
+        stubbs_active: false,
+        mcc_loaded: false,
+        map_present: true,
+        tags_are_ce: true,
+    }) == MAIN_HALT_MODE_CUSTOM_EDITION
+    assert halt_facts_mode_select(HaltFactsModeSelectFlags {
+        stubbs_active: false,
+        mcc_loaded: false,
+        map_present: true,
+        tags_are_ce: false,
+    }) == MAIN_HALT_MODE_XBOX
     assert halt_facts_mode_name(MAIN_HALT_MODE_MCC) == "MCC map"
     assert halt_facts_mode_name(MAIN_HALT_MODE_NONE) == ""
 }

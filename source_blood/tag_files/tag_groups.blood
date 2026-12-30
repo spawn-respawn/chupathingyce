@@ -119,12 +119,18 @@ pub fn tag_empty_data(mut buffer: [u8]) -> u32 {
     tag_runtime_empty_data_prepare(mut buffer)
 }
 
+@derive(Copy)
+pub struct VerifyTagReferenceFlags {
+    allow_salt: bool,
+    ce_mode: bool,
+}
+
 pub fn verify_tag_reference(tags: [u8], base: u32,
                             reference: TagRuntimeReference,
                             instances: [TagRuntimeInstance], tag_count: i32,
-                            allow_salt: bool, ce_mode: bool) -> TagRuntimeReferenceCheck {
+                            flags: VerifyTagReferenceFlags) -> TagRuntimeReferenceCheck {
     tag_runtime_verify_reference(tags, base, reference, instances, tag_count,
-        allow_salt, ce_mode)
+        TagRuntimeVerifyReferenceFlags { allow_salt: flags.allow_salt, ce_mode: flags.ce_mode })
 }
 
 pub fn tag_data_get_pointer(data: TagRuntimeData, offset: i32,

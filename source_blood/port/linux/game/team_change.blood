@@ -167,27 +167,41 @@ pub struct TeamChangeTeamCounts {
     counts: [i32; 2],
 }
 
+@derive(Copy)
+pub struct TeamChangeDecideFlags {
+    server_active: bool,
+    game_running: bool,
+    can_score: bool,
+    has_teams: bool,
+    coop_active: bool,
+    player_valid: bool,
+    player_quit: bool,
+    player_team_valid: bool,
+    waiting: bool,
+    forced: bool,
+    waits_for_respawn: bool,
+}
+
 // team_change_decide: returns (result, team_now, seconds, waiting,
 // killing, round_start, last_time_set). `counts` are players per team.
 pub fn team_change_decide(
-    server_active: bool, game_running: bool, can_score: bool,
-    has_teams: bool, coop_active: bool,
-    player_valid: bool, player_quit: bool, player_team_valid: bool,
-    current_team: i32, waiting: bool, waiting_team: i16,
-    last_time: i32, requested_team: i32, forced: bool,
+    flags: TeamChangeDecideFlags,
+    current_team: i32, waiting_team: i16,
+    last_time: i32, requested_team: i32,
     host_policy: i32, host_margin: i32,
-    counts: [i32; 2], game_time: i32, waits_for_respawn: bool)
+    counts: [i32; 2], game_time: i32)
     -> (i32, i32, i32, bool, bool, bool, i32) {
-    let mut_team_now = if player_team_valid { current_team } else { 0 }
-    if !server_active || !game_running || !can_score {
+    let waiting = flags.waiting
+    let mut_team_now = if flags.player_team_valid { current_team } else { 0 }
+    if !flags.server_active || !flags.game_running || !flags.can_score {
         return (TEAM_CHANGE_REFUSED_NOT_NOW, mut_team_now, 0, waiting,
             false, false, last_time)
     }
-    if !has_teams || coop_active {
+    if !flags.has_teams || flags.coop_active {
         return (TEAM_CHANGE_REFUSED_NO_TEAMS, mut_team_now, 0, waiting,
             false, false, last_time)
     }
-    if !player_valid || player_quit || !player_team_valid {
+    if !flags.player_valid || flags.player_quit || !flags.player_team_valid {
         return (TEAM_CHANGE_REFUSED_PLAYER, mut_team_now, 0, waiting,
             false, false, last_time)
     }
@@ -203,7 +217,7 @@ pub fn team_change_decide(
         return (TEAM_CHANGE_REFUSED_SAME, mut_team_now, 0, waiting,
             false, false, last_time)
     }
-    if !forced && host_policy == TEAM_CHANGE_OFF {
+    if !flags.forced && host_policy == TEAM_CHANGE_OFF {
         return (TEAM_CHANGE_REFUSED_OFF, mut_team_now, 0, waiting,
             false, false, last_time)
     }
@@ -211,7 +225,7 @@ pub fn team_change_decide(
         return (TEAM_CHANGE_REFUSED_LAST, mut_team_now, 0, waiting,
             false, false, last_time)
     }
-    if !forced {
+    if !flags.forced {
         if last_time != -1 && last_time <= game_time &&
             game_time - last_time < TEAM_CHANGE_COOLDOWN_TICKS {
             let seconds = (TEAM_CHANGE_COOLDOWN_TICKS -
@@ -232,7 +246,7 @@ pub fn team_change_decide(
         return (TEAM_CHANGE_CHANGED, mut_team_now, 0, false, false, false,
             game_time)
     }
-    if waits_for_respawn {
+    if flags.waits_for_respawn {
         return (TEAM_CHANGE_CHANGES_AT_RESPAWN, mut_team_now, 0, true,
             false, false, game_time)
     }
@@ -240,18 +254,33 @@ pub fn team_change_decide(
     (TEAM_CHANGE_CHANGED, mut_team_now, 0, false, false, false, game_time)
 }
 
-pub fn team_change_party_move_policy(player_valid: bool, server_active: bool,
-                                     has_teams: bool, coop_active: bool,
-                                     quit: bool, has_unit: bool,
-                                     waiting: bool, team_valid: bool,
-                                     current_team: i32, team: i32) -> bool {
-    player_valid && server_active && has_teams && !coop_active && !quit &&
-        !has_unit && !waiting && team_valid && current_team != team
+@derive(Copy)
+pub struct TeamChangePartyMovePolicyFlags {
+    player_valid: bool,
+    server_active: bool,
+    has_teams: bool,
+    coop_active: bool,
+    quit: bool,
+    has_unit: bool,
+    waiting: bool,
+    team_valid: bool,
 }
 
-pub fn team_change_death_policy(waiting: bool, killing: bool,
-                                server_active: bool) -> bool {
-    waiting && killing && server_active
+pub fn team_change_party_move_policy(flags: TeamChangePartyMovePolicyFlags,
+                                     current_team: i32, team: i32) -> bool {
+    flags.player_valid && flags.server_active && flags.has_teams && !flags.coop_active && !flags.quit &&
+        !flags.has_unit && !flags.waiting && flags.team_valid && current_team != team
+}
+
+@derive(Copy)
+pub struct TeamChangeDeathPolicyFlags {
+    waiting: bool,
+    killing: bool,
+    server_active: bool,
+}
+
+pub fn team_change_death_policy(flags: TeamChangeDeathPolicyFlags) -> bool {
+    flags.waiting && flags.killing && flags.server_active
 }
 
 @repr(C) @derive(Copy)
@@ -263,35 +292,52 @@ pub struct TeamChangeDeathResult {
     new_respawn_timer: i32,
 }
 
-pub fn team_change_player_died_policy(waiting: bool, killing: bool,
-                                      round_start: bool,
-                                      server_active: bool, quit: bool,
-                                      team_valid: bool, has_teams: bool,
+@derive(Copy)
+pub struct TeamChangePlayerDiedPolicyFlags {
+    waiting: bool,
+    killing: bool,
+    round_start: bool,
+    server_active: bool,
+    quit: bool,
+    team_valid: bool,
+    has_teams: bool,
+}
+
+pub fn team_change_player_died_policy(flags: TeamChangePlayerDiedPolicyFlags,
                                       change_team: i16,
                                       respawn_timer: i32)
     -> TeamChangeDeathResult {
+    let waiting = flags.waiting
+    let killing = flags.killing
+    let round_start = flags.round_start
     let result = TeamChangeDeathResult {
         waiting: waiting, killing: killing, round_start: round_start,
         apply_team: false, new_respawn_timer: respawn_timer,
     }
-    if !waiting || !server_active { return result }
+    if !waiting || !flags.server_active { return result }
     if round_start && respawn_timer > 1 {
         result.new_respawn_timer = 1
     }
     result.waiting = false
     result.killing = false
     result.round_start = false
-    if !quit && team_valid && has_teams {
+    if !flags.quit && flags.team_valid && flags.has_teams {
         result.apply_team = true
     }
     result
 }
 
-pub fn team_change_round_started_policy(waiting: bool, killing: bool,
-                                        server_active: bool,
-                                        has_unit: bool,
+@derive(Copy)
+pub struct TeamChangeRoundStartedPolicyFlags {
+    waiting: bool,
+    killing: bool,
+    server_active: bool,
+    has_unit: bool,
+}
+
+pub fn team_change_round_started_policy(flags: TeamChangeRoundStartedPolicyFlags,
                                         mut player_team: [i16]) -> bool {
-    if !waiting || killing || !server_active || !has_unit {
+    if !flags.waiting || flags.killing || !flags.server_active || !flags.has_unit {
         return false
     }
     if player_team.len() > 0 { player_team[0] = 1 }
@@ -326,62 +372,198 @@ test "team change policy and cooldown decisions" {
     assert team_change_effective_team(false, 1, 0) == 0
     let counts: [i32; 2] = [2, 1]
     let (result, now, seconds, waiting, killing, round_start, last) =
-        team_change_decide(true, true, true, true, false, true, false, true,
-            0, false, 0, -1, -1, false, TEAM_CHANGE_ALLOW, 1, counts, 100,
-            false)
+        team_change_decide(TeamChangeDecideFlags {
+            server_active: true,
+            game_running: true,
+            can_score: true,
+            has_teams: true,
+            coop_active: false,
+            player_valid: true,
+            player_quit: false,
+            player_team_valid: true,
+            waiting: false,
+            forced: false,
+            waits_for_respawn: false,
+        },
+            0, 0, -1, -1, TEAM_CHANGE_ALLOW, 1, counts, 100)
     assert result == TEAM_CHANGE_CHANGED && now == 1 && seconds == 0
     assert !waiting && !killing && !round_start && last == 100
-    let (r2, now2, _, _, _, _, _) = team_change_decide(true, true, true,
-        true, false, true, false, true, 0, false, 0, -1, 0, false,
-        TEAM_CHANGE_ALLOW, 1, counts, 100, false)
+    let (r2, now2, _, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, -1, 0,
+        TEAM_CHANGE_ALLOW, 1, counts, 100)
     assert r2 == TEAM_CHANGE_REFUSED_SAME && now2 == 0
     let as_counts: [i32; 2] = [2, 1]
-    let (r3, _, _, _, _, _, _) = team_change_decide(true, true, true, true,
-        false, true, false, true, 0, false, 0, -1, 1, false,
-        TEAM_CHANGE_OFF, 1, as_counts, 100, false)
+    let (r3, _, _, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, -1, 1,
+        TEAM_CHANGE_OFF, 1, as_counts, 100)
     assert r3 == TEAM_CHANGE_REFUSED_OFF
-    let (r4, _, seconds4, _, _, _, _) = team_change_decide(true, true, true,
-        true, false, true, false, true, 0, false, 0, 295, 1, false,
-        TEAM_CHANGE_ALLOW, 1, as_counts, 300, false)
+    let (r4, _, seconds4, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, 295, 1,
+        TEAM_CHANGE_ALLOW, 1, as_counts, 300)
     assert r4 == TEAM_CHANGE_REFUSED_TOO_SOON && seconds4 == 10
-    let (r5, _, _, _, _, _, _) = team_change_decide(true, true, true, true,
-        false, true, false, true, 0, false, 0, -1, 1, false,
-        TEAM_CHANGE_BALANCED, 0, [2, 1], 100, false)
+    let (r5, _, _, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, -1, 1,
+        TEAM_CHANGE_BALANCED, 0, [2, 1], 100)
     assert r5 == TEAM_CHANGE_REFUSED_UNEVEN
-    let (r6, _, _, waiting6, _, _, _) = team_change_decide(true, true, true,
-        true, false, true, false, true, 0, false, 0, -1, 1, false,
-        TEAM_CHANGE_ALLOW, 1, [2, 1], 100, true)
+    let (r6, _, _, waiting6, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: true,
+    }, 0, 0, -1, 1,
+        TEAM_CHANGE_ALLOW, 1, [2, 1], 100)
     assert r6 == TEAM_CHANGE_CHANGES_AT_RESPAWN && waiting6
-    let (r7, _, _, _, _, _, _) = team_change_decide(true, true, true, false,
-        false, true, false, true, 0, false, 0, -1, 1, false,
-        TEAM_CHANGE_ALLOW, 1, [1, 1], 100, false)
+    let (r7, _, _, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: false,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, -1, 1,
+        TEAM_CHANGE_ALLOW, 1, [1, 1], 100)
     assert r7 == TEAM_CHANGE_REFUSED_NO_TEAMS
     let last_team: [i32; 2] = [1, 1]
-    let (r8, _, _, _, _, _, _) = team_change_decide(true, true, true, true,
-        false, true, false, true, 0, false, 0, -1, 1, false,
-        TEAM_CHANGE_ALLOW, 1, last_team, 100, false)
+    let (r8, _, _, _, _, _, _) = team_change_decide(TeamChangeDecideFlags {
+        server_active: true,
+        game_running: true,
+        can_score: true,
+        has_teams: true,
+        coop_active: false,
+        player_valid: true,
+        player_quit: false,
+        player_team_valid: true,
+        waiting: false,
+        forced: false,
+        waits_for_respawn: false,
+    }, 0, 0, -1, 1,
+        TEAM_CHANGE_ALLOW, 1, last_team, 100)
     assert r8 == TEAM_CHANGE_REFUSED_LAST
 }
 
 test "team change death round and party transitions" {
-    assert team_change_party_move_policy(true, true, true, false, false,
-        false, false, true, 0, 1)
-    assert !team_change_party_move_policy(true, true, true, false, false,
-        true, false, true, 0, 1)
-    assert team_change_death_policy(true, true, true)
-    assert !team_change_death_policy(true, false, true)
-    let died = team_change_player_died_policy(true, false, true, true,
-        false, true, true, 1, 5)
+    assert team_change_party_move_policy(TeamChangePartyMovePolicyFlags {
+        player_valid: true,
+        server_active: true,
+        has_teams: true,
+        coop_active: false,
+        quit: false,
+        has_unit: false,
+        waiting: false,
+        team_valid: true,
+    }, 0, 1)
+    assert !team_change_party_move_policy(TeamChangePartyMovePolicyFlags {
+        player_valid: true,
+        server_active: true,
+        has_teams: true,
+        coop_active: false,
+        quit: false,
+        has_unit: true,
+        waiting: false,
+        team_valid: true,
+    }, 0, 1)
+    assert team_change_death_policy(TeamChangeDeathPolicyFlags {
+        waiting: true,
+        killing: true,
+        server_active: true,
+    })
+    assert !team_change_death_policy(TeamChangeDeathPolicyFlags {
+        waiting: true,
+        killing: false,
+        server_active: true,
+    })
+    let died = team_change_player_died_policy(TeamChangePlayerDiedPolicyFlags {
+        waiting: true,
+        killing: false,
+        round_start: true,
+        server_active: true,
+        quit: false,
+        team_valid: true,
+        has_teams: true,
+    }, 1, 5)
     assert !died.waiting && !died.killing && !died.round_start
     assert died.apply_team && died.new_respawn_timer == 1
-    let quit_died = team_change_player_died_policy(true, true, false, true,
-        true, true, true, 1, 5)
+    let quit_died = team_change_player_died_policy(TeamChangePlayerDiedPolicyFlags {
+        waiting: true,
+        killing: true,
+        round_start: false,
+        server_active: true,
+        quit: true,
+        team_valid: true,
+        has_teams: true,
+    }, 1, 5)
     assert !quit_died.apply_team && quit_died.new_respawn_timer == 5
     let team_now: [i16; 1] = [0]
-    assert team_change_round_started_policy(true, false, true, true,
+    assert team_change_round_started_policy(TeamChangeRoundStartedPolicyFlags {
+        waiting: true,
+        killing: false,
+        server_active: true,
+        has_unit: true,
+    },
         mut team_now)
     assert team_now[0] == 1
-    assert !team_change_round_started_policy(true, true, true, true,
+    assert !team_change_round_started_policy(TeamChangeRoundStartedPolicyFlags {
+        waiting: true,
+        killing: true,
+        server_active: true,
+        has_unit: true,
+    },
         mut team_now)
     let counts: [i32; 2] = [2, 1]
     assert team_change_late_joiner_policy(TEAM_CHANGE_OFF, 0, counts, 0, 1,

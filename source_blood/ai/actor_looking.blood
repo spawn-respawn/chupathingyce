@@ -142,25 +142,31 @@ pub fn ai_look_valid_unit_vector(magnitude_squared: f32) -> bool {
     std.f32.abs(magnitude_squared - 1.0) < 0.01
 }
 
+@derive(Copy)
+pub struct AiLookDecodeDirectionAvailableFlags {
+    moving: bool,
+    bursting: bool,
+    aiming_at_target: bool,
+    target_prop_present: bool,
+    prop_found: bool,
+    point_finite: bool,
+    vector_always: bool,
+    danger_active: bool,
+    object_found: bool,
+}
+
 // actor_look_decode_direction availability by specification type.
 pub fn ai_look_decode_direction_available(direction_type: i32,
-                                          moving: bool, bursting: bool,
-                                          aiming_at_target: bool,
-                                          target_prop_present: bool,
-                                          prop_found: bool,
-                                          point_finite: bool,
-                                          vector_always: bool,
-                                          danger_active: bool,
-                                          object_found: bool) -> bool {
-    if direction_type == 0 { moving }
+                                          flags: AiLookDecodeDirectionAvailableFlags) -> bool {
+    if direction_type == 0 { flags.moving }
     else if direction_type == 1 {
-        bursting || (aiming_at_target && target_prop_present) ||
-            target_prop_present
-    } else if direction_type == 2 { prop_found }
-    else if direction_type == 3 { point_finite }
-    else if direction_type == 4 { vector_always }
-    else if direction_type == 5 { danger_active }
-    else if direction_type == 6 { object_found }
+        flags.bursting || (flags.aiming_at_target && flags.target_prop_present) ||
+            flags.target_prop_present
+    } else if direction_type == 2 { flags.prop_found }
+    else if direction_type == 3 { flags.point_finite }
+    else if direction_type == 4 { flags.vector_always }
+    else if direction_type == 5 { flags.danger_active }
+    else if direction_type == 6 { flags.object_found }
     else { false }
 }
 
@@ -198,13 +204,19 @@ pub fn ai_look_idle_timer_ticks(time_lower: f32, time_upper: f32,
     if ticks <= 1 { 1 } else { ticks }
 }
 
+@derive(Copy)
+pub struct AiLookAffectMovementFlags {
+    has_path: bool,
+    decode_valid: bool,
+}
+
 // actor_look_affect_movement.
 pub fn ai_look_affect_movement(primary_priority: i32,
-                               direction_type: i32, has_path: bool,
-                               decode_valid: bool) -> (i32, bool) {
+                               direction_type: i32, flags: AiLookAffectMovementFlags) -> (i32, bool) {
+    let decode_valid = flags.decode_valid
     // returns (new_priority, moving_forced_by_aiming)
     let mut_priority = primary_priority
-    if direction_type == 0 && !has_path { mut_priority = 0 }
+    if direction_type == 0 && !flags.has_path { mut_priority = 0 }
     let forced = mut_priority >= AI_LOOK_PRIMARY_FACING &&
         direction_type != 0 && decode_valid
     (mut_priority, forced)
@@ -253,16 +265,116 @@ test "actor looking direction decode weights and timers" {
     assert ai_look_valid_unit_vector(1.0)
     assert ai_look_valid_unit_vector(1.005)
     assert !ai_look_valid_unit_vector(1.1)
-    assert ai_look_decode_direction_available(0, true, false, false, false, false, true, true, false, false)
-    assert !ai_look_decode_direction_available(0, false, false, false, false, false, true, true, false, false)
-    assert ai_look_decode_direction_available(1, false, true, false, false, false, true, true, false, false)
-    assert ai_look_decode_direction_available(1, false, false, false, true, false, true, true, false, false)
-    assert ai_look_decode_direction_available(2, false, false, false, false, true, true, true, false, false)
-    assert !ai_look_decode_direction_available(2, false, false, false, false, false, true, true, false, false)
-    assert ai_look_decode_direction_available(4, false, false, false, false, false, false, true, false, false)
-    assert ai_look_decode_direction_available(5, false, false, false, false, false, false, false, true, false)
-    assert ai_look_decode_direction_available(6, false, false, false, false, false, false, false, false, true)
-    assert !ai_look_decode_direction_available(9, true, true, true, true, true, true, true, true, true)
+    assert ai_look_decode_direction_available(0, AiLookDecodeDirectionAvailableFlags {
+        moving: true,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert !ai_look_decode_direction_available(0, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(1, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: true,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(1, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: true,
+        prop_found: false,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(2, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: true,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert !ai_look_decode_direction_available(2, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: true,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(4, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: false,
+        vector_always: true,
+        danger_active: false,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(5, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: false,
+        vector_always: false,
+        danger_active: true,
+        object_found: false,
+    })
+    assert ai_look_decode_direction_available(6, AiLookDecodeDirectionAvailableFlags {
+        moving: false,
+        bursting: false,
+        aiming_at_target: false,
+        target_prop_present: false,
+        prop_found: false,
+        point_finite: false,
+        vector_always: false,
+        danger_active: false,
+        object_found: true,
+    })
+    assert !ai_look_decode_direction_available(9, AiLookDecodeDirectionAvailableFlags {
+        moving: true,
+        bursting: true,
+        aiming_at_target: true,
+        target_prop_present: true,
+        prop_found: true,
+        point_finite: true,
+        vector_always: true,
+        danger_active: true,
+        object_found: true,
+    })
     let fresh = ai_look_idle_prop_weight(2.0, 2.0, -1, 100)
     assert std.f32.abs(fresh.0 - 2.0) < 0.001
     assert !fresh.1
@@ -277,8 +389,20 @@ test "actor looking direction decode weights and timers" {
     assert ai_look_idle_timer_ticks(1.0, 2.0, 1.0, 2.0, false) == 60
     assert ai_look_idle_timer_ticks(1.0, 2.0, 1.0, 2.0, true) == 90
     assert ai_look_idle_timer_ticks(1.0, 2.0, 0.01, 0.0, false) == 1
-    assert ai_look_affect_movement(4, 0, false, true) == (0, false)
-    assert ai_look_affect_movement(4, 2, true, true) == (4, true)
-    assert ai_look_affect_movement(2, 2, true, true) == (2, false)
-    assert ai_look_affect_movement(5, 2, true, false) == (5, false)
+    assert ai_look_affect_movement(4, 0, AiLookAffectMovementFlags {
+        has_path: false,
+        decode_valid: true,
+    }) == (0, false)
+    assert ai_look_affect_movement(4, 2, AiLookAffectMovementFlags {
+        has_path: true,
+        decode_valid: true,
+    }) == (4, true)
+    assert ai_look_affect_movement(2, 2, AiLookAffectMovementFlags {
+        has_path: true,
+        decode_valid: true,
+    }) == (2, false)
+    assert ai_look_affect_movement(5, 2, AiLookAffectMovementFlags {
+        has_path: true,
+        decode_valid: false,
+    }) == (5, false)
 }

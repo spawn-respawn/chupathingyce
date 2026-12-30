@@ -106,7 +106,10 @@ pub fn abi_ai_claims_reset(mut table: [chupa.ai.Claims]) {
 
 @export("chupa_blood_ai_fire_control_step")
 pub fn abi_ai_fire_control_step(mut state: [chupa.ai.FireControl], tick: i64, wants_fire: bool, tap: bool, period_ticks: i32, hold_ticks: i32) -> bool {
-    chupa.ai.fire_control_step(mut state, tick, wants_fire, tap, period_ticks, hold_ticks)
+    chupa.ai.fire_control_step(mut state, tick, chupa.ai.FireControlStepFlags {
+        wants_fire: wants_fire,
+        tap: tap,
+    }, period_ticks, hold_ticks)
 }
 
 @export("chupa_blood_ai_intent_append")
@@ -880,12 +883,18 @@ pub fn abi_sim_encounter_blocks(encounter: chupa.simulation.SimEncounter, center
 
 @export("chupa_blood_sim_encounter_step")
 pub fn abi_sim_encounter_step(collision: [u8], encounter: chupa.simulation.SimEncounter, eye: chupa.simulation.SimPoint, yaw: f64, pitch: f64, interact: bool, fire: bool) -> chupa.simulation.EncounterStepResult {
-    chupa.simulation.sim_encounter_step(collision, encounter, eye, yaw, pitch, interact, fire)
+    chupa.simulation.sim_encounter_step(collision, encounter, eye, yaw, pitch, chupa.simulation.SimEncounterStepFlags {
+        interact: interact,
+        fire: fire,
+    })
 }
 
 @export("chupa_blood_sim_pose")
 pub fn abi_sim_pose(active: bool, equipped: bool, health: f64, delay: u32, interval: u32, yaw: f32, pitch: f32, eye_x: f32, eye_y: f32, eye_z: f32) -> chupa.simulation.PoseSnapshot {
-    chupa.simulation.sim_pose(active, equipped, health, delay, interval, yaw, pitch, eye_x, eye_y, eye_z)
+    chupa.simulation.sim_pose(chupa.simulation.SimPoseFlags {
+        active: active,
+        equipped: equipped,
+    }, health, delay, interval, yaw, pitch, eye_x, eye_y, eye_z)
 }
 
 @export("chupa_blood_sim_spawn")

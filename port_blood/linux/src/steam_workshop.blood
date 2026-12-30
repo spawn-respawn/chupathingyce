@@ -164,11 +164,17 @@ pub fn steam_workshop_item_maps_plain(paths: [str]) -> bool {
     true
 }
 
-pub fn steam_workshop_unlisted_reason(has_file: bool, has_folder: bool,
-                                      map_name: bool) -> Option<str> {
-    if !map_name { return .None }
-    if has_file && !has_folder { .Some("Map missing") }
-    else if !has_file { .Some("Map info missing") }
+@derive(Copy)
+pub struct SteamWorkshopUnlistedReasonFlags {
+    has_file: bool,
+    has_folder: bool,
+    map_name: bool,
+}
+
+pub fn steam_workshop_unlisted_reason(flags: SteamWorkshopUnlistedReasonFlags) -> Option<str> {
+    if !flags.map_name { return .None }
+    if flags.has_file && !flags.has_folder { .Some("Map missing") }
+    else if !flags.has_file { .Some("Map info missing") }
     else { .None }
 }
 
@@ -226,7 +232,15 @@ test "steam workshop map names ids and joins" {
     assert !steam_workshop_item_maps_plain(["../a.map"])
     assert steam_workshop_join("lib", "maps") == .Some("lib/maps")
     assert steam_workshop_json_map_name("dir/a/b.json") == "b"
-    assert steam_workshop_unlisted_reason(true, false, true) ==
+    assert steam_workshop_unlisted_reason(SteamWorkshopUnlistedReasonFlags {
+        has_file: true,
+        has_folder: false,
+        map_name: true,
+    }) ==
         .Some("Map missing")
-    assert steam_workshop_unlisted_reason(false, true, false).is_none()
+    assert steam_workshop_unlisted_reason(SteamWorkshopUnlistedReasonFlags {
+        has_file: false,
+        has_folder: true,
+        map_name: false,
+    }).is_none()
 }

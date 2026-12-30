@@ -101,11 +101,17 @@ pub fn social_party_code_clean(text: str) -> Option<str> {
     .Some(std.text.from_utf8_slice(out.view_of()) ?? "")
 }
 
-pub fn social_poll_interval(in_game: bool, party: bool, wait: u32,
-                            soon: bool) -> u32 {
-    let base = if in_game { SOCIAL_POLL_GAME } else if party {
+@derive(Copy)
+pub struct SocialPollIntervalFlags {
+    in_game: bool,
+    party: bool,
+    soon: bool,
+}
+
+pub fn social_poll_interval(flags: SocialPollIntervalFlags, wait: u32) -> u32 {
+    let base = if flags.in_game { SOCIAL_POLL_GAME } else if flags.party {
         SOCIAL_POLL_PARTY } else { SOCIAL_POLL_MENUS }
-    if wait > base { wait } else if soon { SOCIAL_POLL_SOONEST } else { base }
+    if wait > base { wait } else if flags.soon { SOCIAL_POLL_SOONEST } else { base }
 }
 
 pub fn social_poll_ring_allowed(state: SocialPollState) -> bool {
@@ -159,11 +165,31 @@ test "social sections handles and party codes" {
 }
 
 test "social polling schedule and retry backoff" {
-    assert social_poll_interval(false, false, 0, false) == SOCIAL_POLL_MENUS
-    assert social_poll_interval(true, false, 0, false) == SOCIAL_POLL_GAME
-    assert social_poll_interval(false, true, 0, false) == SOCIAL_POLL_PARTY
-    assert social_poll_interval(false, false, 90000, false) == 90000
-    assert social_poll_interval(false, false, 0, true) == SOCIAL_POLL_SOONEST
+    assert social_poll_interval(SocialPollIntervalFlags {
+        in_game: false,
+        party: false,
+        soon: false,
+    }, 0) == SOCIAL_POLL_MENUS
+    assert social_poll_interval(SocialPollIntervalFlags {
+        in_game: true,
+        party: false,
+        soon: false,
+    }, 0) == SOCIAL_POLL_GAME
+    assert social_poll_interval(SocialPollIntervalFlags {
+        in_game: false,
+        party: true,
+        soon: false,
+    }, 0) == SOCIAL_POLL_PARTY
+    assert social_poll_interval(SocialPollIntervalFlags {
+        in_game: false,
+        party: false,
+        soon: false,
+    }, 90000) == 90000
+    assert social_poll_interval(SocialPollIntervalFlags {
+        in_game: false,
+        party: false,
+        soon: true,
+    }, 0) == SOCIAL_POLL_SOONEST
     let state = SocialPollState { now: 5000, last: 1000, wait: 0,
         started: true, soon: false, rung: true, recent_rings: 0,
         recent_polls: 0 }

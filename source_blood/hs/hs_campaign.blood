@@ -1284,7 +1284,10 @@ fn hc_global_actual_type(designator: i32, global_types: [i32],
     if (raw & 0x8000) != 0 {
         let ext = raw & 0x7fff
         if ext < external_count {
-            let tp = hs_external_global_type(ext, false, false).to_i32()
+            let tp = hs_external_global_type(ext, HsExternalGlobalTypeFlags {
+                custom_edition: false,
+                mcc: false,
+            }).to_i32()
             if tp >= 0 && tp < HS_COMPILE_TYPE_COUNT { return tp }
         }
         return HS_COMPILE_TYPE_VOID
@@ -1740,12 +1743,18 @@ pub fn hs_campaign_load(tags: [u8], root: u64, script_count: u64,
     }
     runtime.scenario_global_count = global_count.to_i32()
     runtime.external_base = hs_exec_vm_global_count(runtime.vm)
-    let ext_total = hs_external_global_count(false, false)
+    let ext_total = hs_external_global_count(HsExternalGlobalCountFlags {
+        custom_edition: false,
+        mcc: false,
+    })
     let mut_ext_added: i32 = 0
     let mut_ei: i32 = 0
     while mut_ei < ext_total &&
         hs_exec_vm_global_count(runtime.vm) < 1024i32 {
-        let tp = hs_external_global_type(mut_ei, false, false).to_i32()
+        let tp = hs_external_global_type(mut_ei, HsExternalGlobalTypeFlags {
+            custom_edition: false,
+            mcc: false,
+        }).to_i32()
         let safe = if tp >= 0 && tp < HS_COMPILE_TYPE_COUNT { tp } else { 4 }
         let _ = hs_exec_vm_add_global(mut runtime.vm, "", safe,
             hc_default_value(safe))

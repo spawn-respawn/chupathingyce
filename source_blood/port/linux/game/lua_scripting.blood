@@ -761,11 +761,17 @@ pub fn lua_scripting_sandbox_refused_name(name: str) -> bool {
     false
 }
 
+@derive(Copy)
+pub struct LuaScriptingHsFunctionRefusedFlags {
+    execute_running: bool,
+    sandbox: bool,
+    map_denied: bool,
+}
+
 pub fn lua_scripting_hs_function_refused(
-    execute_running: bool, sandbox: bool, name: str, map_denied: bool,
-) -> bool {
-    execute_running && sandbox &&
-        (lua_scripting_sandbox_refused_name(name) || map_denied)
+    flags: LuaScriptingHsFunctionRefusedFlags, name: str) -> bool {
+    flags.execute_running && flags.sandbox &&
+        (lua_scripting_sandbox_refused_name(name) || flags.map_denied)
 }
 
 pub fn lua_scripting_hs_function_source(index: i16) -> i16 {
@@ -1120,13 +1126,29 @@ test "scripting sandbox names and hs function ranges" {
     assert !lua_scripting_sandbox_refused_name("crashy")
     assert !lua_scripting_sandbox_refused_name("game_saved")
     assert lua_scripting_hs_function_refused(
-        true, true, "core_save", false)
+        LuaScriptingHsFunctionRefusedFlags {
+            execute_running: true,
+            sandbox: true,
+            map_denied: false,
+        }, "core_save")
     assert lua_scripting_hs_function_refused(
-        true, true, "harmless", true)
+        LuaScriptingHsFunctionRefusedFlags {
+            execute_running: true,
+            sandbox: true,
+            map_denied: true,
+        }, "harmless")
     assert !lua_scripting_hs_function_refused(
-        false, true, "core_save", false)
+        LuaScriptingHsFunctionRefusedFlags {
+            execute_running: false,
+            sandbox: true,
+            map_denied: false,
+        }, "core_save")
     assert !lua_scripting_hs_function_refused(
-        true, false, "core_save", false)
+        LuaScriptingHsFunctionRefusedFlags {
+            execute_running: true,
+            sandbox: false,
+            map_denied: false,
+        }, "core_save")
     assert lua_scripting_hs_function_source(0x7400) ==
         LUA_SCRIPTING_HS_SOURCE_HALO_PC
     assert lua_scripting_hs_function_source(0x7440) ==

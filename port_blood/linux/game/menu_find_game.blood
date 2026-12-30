@@ -41,15 +41,27 @@ pub fn menu_find_game_access_reason(access: i32) -> Option<str> {
     } else { .None }
 }
 
-pub fn menu_find_game_offline(xbox_look: bool, online: bool,
-                              can_cancel: bool) -> bool {
-    !xbox_look && !online && !can_cancel
+@derive(Copy)
+pub struct MenuFindGameOfflineFlags {
+    xbox_look: bool,
+    online: bool,
+    can_cancel: bool,
 }
 
-pub fn menu_find_game_rows(offline: bool, access: i32, can_cancel: bool,
+pub fn menu_find_game_offline(flags: MenuFindGameOfflineFlags) -> bool {
+    !flags.xbox_look && !flags.online && !flags.can_cancel
+}
+
+@derive(Copy)
+pub struct MenuFindGameRowsFlags {
+    offline: bool,
+    can_cancel: bool,
+}
+
+pub fn menu_find_game_rows(flags: MenuFindGameRowsFlags, access: i32,
                            playlist_count: i32) -> i32 {
-    if can_cancel { return 1 }
-    if offline || access != MENU_FIND_GAME_OPEN { return 0 }
+    if flags.can_cancel { return 1 }
+    if flags.offline || access != MENU_FIND_GAME_OPEN { return 0 }
     if playlist_count > MENU_FIND_GAME_MAXIMUM_ROWS {
         MENU_FIND_GAME_MAXIMUM_ROWS
     } else { playlist_count }
@@ -94,9 +106,14 @@ pub struct MenuFindGamePress {
     close: bool,
 }
 
+@derive(Copy)
+pub struct MenuFindGamePressFlags {
+    can_cancel: bool,
+    accept_ok: bool,
+}
+
 pub fn menu_find_game_press(button: i16, choice: i32, rows: i32,
-                            can_cancel: bool, open_time: i32,
-                            accept_ok: bool) -> MenuFindGamePress {
+                            flags: MenuFindGamePressFlags, open_time: i32) -> MenuFindGamePress {
     let none = MenuFindGamePress { sound: 0, move_to: choice, search: false,
         cancel: false, close: false }
     if button == MENU_FIND_GAME_BUTTON_B ||
@@ -111,13 +128,13 @@ pub fn menu_find_game_press(button: i16, choice: i32, rows: i32,
             return MenuFindGamePress { sound: MENU_FIND_GAME_SOUND_ERROR,
                 move_to: choice, search: false, cancel: false, close: false }
         }
-        if can_cancel {
-            return MenuFindGamePress { sound: if accept_ok {
+        if flags.can_cancel {
+            return MenuFindGamePress { sound: if flags.accept_ok {
                 MENU_FIND_GAME_SOUND_FORWARD } else {
                 MENU_FIND_GAME_SOUND_ERROR }, move_to: choice,
                 search: false, cancel: true, close: false }
         }
-        if accept_ok {
+        if flags.accept_ok {
             return MenuFindGamePress {
                 sound: MENU_FIND_GAME_SOUND_FORWARD, move_to: 0,
                 search: true, cancel: false, close: false }
@@ -160,11 +177,28 @@ test "find game rows and access lines" {
     assert menu_find_game_access_reason(MENU_FIND_GAME_OPEN).is_none()
     assert menu_find_game_access_reason(MENU_FIND_GAME_NOT_ANSWERING) ==
         .Some("Matchmaking isn't answering right now.")
-    assert menu_find_game_offline(false, false, false)
-    assert !menu_find_game_offline(true, false, false)
-    assert menu_find_game_rows(false, MENU_FIND_GAME_OPEN, true, 5) == 1
-    assert menu_find_game_rows(false, MENU_FIND_GAME_OPEN, false, 20) == 8
-    assert menu_find_game_rows(true, MENU_FIND_GAME_OPEN, false, 5) == 0
+    assert menu_find_game_offline(MenuFindGameOfflineFlags {
+        xbox_look: false,
+        online: false,
+        can_cancel: false,
+    })
+    assert !menu_find_game_offline(MenuFindGameOfflineFlags {
+        xbox_look: true,
+        online: false,
+        can_cancel: false,
+    })
+    assert menu_find_game_rows(MenuFindGameRowsFlags {
+        offline: false,
+        can_cancel: true,
+    }, MENU_FIND_GAME_OPEN, 5) == 1
+    assert menu_find_game_rows(MenuFindGameRowsFlags {
+        offline: false,
+        can_cancel: false,
+    }, MENU_FIND_GAME_OPEN, 20) == 8
+    assert menu_find_game_rows(MenuFindGameRowsFlags {
+        offline: true,
+        can_cancel: false,
+    }, MENU_FIND_GAME_OPEN, 5) == 0
     let (line, note) = menu_find_game_help_line(false, "", .None,
         MENU_FIND_GAME_LEADER_SEARCHES)
     assert line == "Your party leader picks the game." && !note
@@ -173,21 +207,36 @@ test "find game rows and access lines" {
 }
 
 test "find game press and link resolution" {
-    let accept = menu_find_game_press(MENU_FIND_GAME_BUTTON_A, 0, 3, false,
-        300, true)
+    let accept = menu_find_game_press(MENU_FIND_GAME_BUTTON_A, 0, 3, MenuFindGamePressFlags {
+        can_cancel: false,
+        accept_ok: true,
+    },
+        300)
     assert accept.search && accept.sound == MENU_FIND_GAME_SOUND_FORWARD
     assert accept.move_to == 0
-    let early = menu_find_game_press(MENU_FIND_GAME_BUTTON_A, 0, 3, false,
-        10, true)
+    let early = menu_find_game_press(MENU_FIND_GAME_BUTTON_A, 0, 3, MenuFindGamePressFlags {
+        can_cancel: false,
+        accept_ok: true,
+    },
+        10)
     assert !early.search && !early.close && early.sound == 0
-    let cancel = menu_find_game_press(MENU_FIND_GAME_BUTTON_START, 0, 1, true,
-        400, true)
+    let cancel = menu_find_game_press(MENU_FIND_GAME_BUTTON_START, 0, 1, MenuFindGamePressFlags {
+        can_cancel: true,
+        accept_ok: true,
+    },
+        400)
     assert cancel.cancel && !cancel.search
-    let down = menu_find_game_press(MENU_FIND_GAME_BUTTON_DOWN, 2, 3, false,
-        400, true)
+    let down = menu_find_game_press(MENU_FIND_GAME_BUTTON_DOWN, 2, 3, MenuFindGamePressFlags {
+        can_cancel: false,
+        accept_ok: true,
+    },
+        400)
     assert down.move_to == 0 && down.sound == MENU_FIND_GAME_SOUND_CURSOR
-    let back = menu_find_game_press(MENU_FIND_GAME_BUTTON_B, 0, 3, false,
-        400, true)
+    let back = menu_find_game_press(MENU_FIND_GAME_BUTTON_B, 0, 3, MenuFindGamePressFlags {
+        can_cancel: false,
+        accept_ok: true,
+    },
+        400)
     assert back.close && back.sound == MENU_FIND_GAME_SOUND_BACK
     assert menu_find_game_link_note(-1, -1, MENU_FIND_GAME_OPEN) ==
         .Some("That link isn't a playlist.")

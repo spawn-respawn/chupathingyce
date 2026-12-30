@@ -171,11 +171,16 @@ pub fn first_person_animation_type_from_weapon_state(state: i16) -> i32 {
     else { FP_WEAPON_NONE }
 }
 
+@derive(Copy)
+pub struct FirstPersonWeaponNextStateFlags {
+    weapon_is_shotgun: bool,
+    shotgun_empty: bool,
+}
+
 // first_person_weapon_next_state's transition table. Returns the new state
 // or NONE when the animation should hold (put_away).
-pub fn first_person_weapon_next_state(state: i16, weapon_is_shotgun: bool,
-                                      shotgun_reload_type: i16,
-                                      shotgun_empty: bool) -> i32 {
+pub fn first_person_weapon_next_state(state: i16, flags: FirstPersonWeaponNextStateFlags,
+                                      shotgun_reload_type: i16) -> i32 {
     if state == FP_STATE_IDLE || state == FP_STATE_POSING ||
         state == FP_STATE_PRIMARY_FIRE ||
         state == FP_STATE_SECONDARY_FIRE ||
@@ -196,10 +201,10 @@ pub fn first_person_weapon_next_state(state: i16, weapon_is_shotgun: bool,
     } else if state == FP_STATE_PUT_AWAY {
         FP_WEAPON_NONE
     } else if state == FP_STATE_SHOTGUN_ENTER_RELOAD {
-        if weapon_is_shotgun &&
+        if flags.weapon_is_shotgun &&
             shotgun_reload_type == SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND
         {
-            if shotgun_empty {
+            if flags.shotgun_empty {
                 FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
             } else {
                 FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
@@ -207,9 +212,9 @@ pub fn first_person_weapon_next_state(state: i16, weapon_is_shotgun: bool,
         } else { FP_STATE_IDLE.to_i32() }
     } else if state == FP_STATE_RELOAD_WHILE_EMPTY ||
         state == FP_STATE_RELOAD_WHILE_FULL {
-        if !weapon_is_shotgun || shotgun_reload_type == 0 {
+        if !flags.weapon_is_shotgun || shotgun_reload_type == 0 {
             FP_STATE_IDLE.to_i32()
-        } else if shotgun_empty {
+        } else if flags.shotgun_empty {
             FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
         } else {
             FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
@@ -217,15 +222,20 @@ pub fn first_person_weapon_next_state(state: i16, weapon_is_shotgun: bool,
     } else { FP_WEAPON_NONE }
 }
 
+@derive(Copy)
+pub struct FirstPersonWeaponSetStateTransitionFlags {
+    weapon_overheated: bool,
+    weapon_is_plasma_pistol: bool,
+}
+
 // first_person_weapon_set_state's guards and overheat remapping. Returns
 // the accepted state or NONE.
 pub fn first_person_weapon_set_state_transition(current_state: i16,
                                                 requested_state: i16,
-                                                weapon_overheated: bool,
-                                                weapon_is_plasma_pistol: bool)
+                                                flags: FirstPersonWeaponSetStateTransitionFlags)
     -> i32 {
     let mut_state = requested_state
-    if weapon_overheated {
+    if flags.weapon_overheated {
         if mut_state == FP_STATE_READY {
             mut_state = FP_STATE_OVERHEATING_AGAIN
         } else if mut_state == FP_STATE_THROW_GRENADE {
@@ -257,8 +267,8 @@ pub fn first_person_weapon_set_state_transition(current_state: i16,
             current_state == FP_STATE_RELOAD_WHILE_FULL) {
         return FP_WEAPON_NONE
     }
-    if weapon_is_plasma_pistol &&
-        mut_state == FP_STATE_OVERHEATED && !weapon_overheated {
+    if flags.weapon_is_plasma_pistol &&
+        mut_state == FP_STATE_OVERHEATED && !flags.weapon_overheated {
         mut_state = FP_STATE_IDLE
     }
     mut_state.to_i32()
@@ -717,19 +727,27 @@ pub fn first_person_weapon_interpolate_orientations(
         weapon.interpolation_frame_index, weapon.interpolation_frame_count)
 }
 
+@derive(Copy)
+pub struct FirstPersonWeaponSetStateFlags {
+    reset_sounds: bool,
+    weapon_overheated: bool,
+    weapon_is_plasma_pistol: bool,
+    weapon_is_shotgun: bool,
+}
+
 // first_person_weapon_set_state: guard, overheat remap, animation selection
 // and interpolation choice. animation_indices is the graph's 28-entry
 // first-person animation mapping, with -1 for absent entries.
 pub fn first_person_weapon_set_state(mut weapon: FpFirstPersonWeapon,
                                      requested_state: i16,
-                                     reset_sounds: bool,
-                                     weapon_overheated: bool,
-                                     weapon_is_plasma_pistol: bool,
-                                     weapon_is_shotgun: bool,
+                                     flags: FirstPersonWeaponSetStateFlags,
                                      animation_indices: [i16; 28],
                                      graph_node_count: i32) -> FpStateChange {
     let accepted = first_person_weapon_set_state_transition(weapon.state,
-        requested_state, weapon_overheated, weapon_is_plasma_pistol)
+        requested_state, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: flags.weapon_overheated,
+        weapon_is_plasma_pistol: flags.weapon_is_plasma_pistol,
+    })
     if accepted == FP_WEAPON_NONE {
         return FpStateChange {
             accepted: false, state: -1, animation_index: -1,
@@ -754,13 +772,13 @@ pub fn first_person_weapon_set_state(mut weapon: FpFirstPersonWeapon,
     }
     let mut_interpolation =
         first_person_weapon_interpolation_frames(new_state, weapon.state,
-            weapon_is_shotgun)
-    if weapon_is_plasma_pistol && weapon_overheated &&
+            flags.weapon_is_shotgun)
+    if flags.weapon_is_plasma_pistol && flags.weapon_overheated &&
         new_state == FP_STATE_OVERHEATED {
         mut_interpolation = 0
     }
     let mut_stop_sound = false
-    if reset_sounds && weapon.current_sound_index != -1 &&
+    if flags.reset_sounds && weapon.current_sound_index != -1 &&
         weapon.current_sound_state != FP_STATE_OVERHEATING {
         mut_stop_sound = true
         weapon.current_sound_index = -1
@@ -850,9 +868,12 @@ pub fn first_person_weapon_switch_weapons(mut weapon: FpFirstPersonWeapon,
         weapon.current_sound_index = -1
         weapon.current_sound_state = -1
         let _ = first_person_weapon_set_state(mut weapon, FP_STATE_IDLE,
-            true, candidate.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-            candidate.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-            candidate.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            FirstPersonWeaponSetStateFlags {
+                reset_sounds: true,
+                weapon_overheated: candidate.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_is_plasma_pistol: candidate.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_is_shotgun: candidate.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            },
             animation_indices, graph_node_names.len().to_i32())
         weapon.interpolation_frame_count = 0
         weapon.interpolation_frame_index = 0
@@ -976,10 +997,12 @@ pub fn first_person_weapon_message(mut weapon: FpFirstPersonWeapon,
     }
     if mut_requested_state != -1 {
         mut_outcome.state_change = first_person_weapon_set_state(mut weapon,
-            mut_requested_state, true,
-            snapshot.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-            snapshot.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-            snapshot.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            mut_requested_state, FirstPersonWeaponSetStateFlags {
+            reset_sounds: true,
+            weapon_overheated: snapshot.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+            weapon_is_plasma_pistol: snapshot.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+            weapon_is_shotgun: snapshot.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+        },
             animation_indices, graph_node_count)
         mut_outcome.handled = true
     }
@@ -1006,8 +1029,10 @@ pub fn first_person_weapon_next_state_apply(mut weapon: FpFirstPersonWeapon,
         }
     }
     let next = first_person_weapon_next_state(weapon.state,
-        weapon_is_shotgun, weapon.shotgun_reload_type,
-        weapon.shotgun_empty)
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: weapon_is_shotgun,
+            shotgun_empty: weapon.shotgun_empty,
+        }, weapon.shotgun_reload_type)
     if next == FP_WEAPON_NONE || next == weapon.state.to_i32() {
         return FpStateChange {
             accepted: false, state: -1, animation_index: -1,
@@ -1015,8 +1040,12 @@ pub fn first_person_weapon_next_state_apply(mut weapon: FpFirstPersonWeapon,
             cut_interpolation: false,
         }
     }
-    first_person_weapon_set_state(mut weapon, next.to_i16(), false, false,
-        false, weapon_is_shotgun, animation_indices, graph_node_count)
+    first_person_weapon_set_state(mut weapon, next.to_i16(), FirstPersonWeaponSetStateFlags {
+        reset_sounds: false,
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+        weapon_is_shotgun: weapon_is_shotgun,
+    }, animation_indices, graph_node_count)
 }
 
 // first_person_weapon_update's animation advance and state transition.
@@ -1076,19 +1105,23 @@ pub fn first_person_weapon_update_motion(mut weapon: FpFirstPersonWeapon,
         weapon.state == FP_STATE_OVERHEATING {
         if weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED_EXIT != 0 {
             let exit_change = first_person_weapon_set_state(mut weapon,
-                FP_STATE_OVERHEATED_EXIT, true,
-                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                FP_STATE_OVERHEATED_EXIT, FirstPersonWeaponSetStateFlags {
+                reset_sounds: true,
+                weapon_overheated: weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_is_plasma_pistol: weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_is_shotgun: weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            },
                 animation_indices, graph_node_count)
             if exit_change.accepted { mut_change = exit_change }
         }
         if weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED == 0 {
             let idle_change = first_person_weapon_set_state(mut weapon,
-                FP_STATE_IDLE, true,
-                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                FP_STATE_IDLE, FirstPersonWeaponSetStateFlags {
+                reset_sounds: true,
+                weapon_overheated: weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_is_plasma_pistol: weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_is_shotgun: weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            },
                 animation_indices, graph_node_count)
             if idle_change.accepted { mut_change = idle_change }
         }
@@ -1179,10 +1212,12 @@ pub fn first_person_weapon_update_motion(mut weapon: FpFirstPersonWeapon,
         weapon.ticks_idle = 0
         if weapon.state == FP_STATE_POSING {
             let idle_change = first_person_weapon_set_state(mut weapon,
-                FP_STATE_IDLE, true,
-                weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-                weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                FP_STATE_IDLE, FirstPersonWeaponSetStateFlags {
+                reset_sounds: true,
+                weapon_overheated: weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                weapon_is_plasma_pistol: weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                weapon_is_shotgun: weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+            },
                 animation_indices, graph_node_count)
             if idle_change.accepted { mut_change = idle_change }
         }
@@ -1199,10 +1234,12 @@ pub fn first_person_weapon_update_motion(mut weapon: FpFirstPersonWeapon,
             weapon.ticks_until_pose = 0
             if random_roll >= idle_skip_fraction {
                 let pose_change = first_person_weapon_set_state(mut weapon,
-                    FP_STATE_POSING, true,
-                    weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
-                    weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
-                    weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                    FP_STATE_POSING, FirstPersonWeaponSetStateFlags {
+                    reset_sounds: true,
+                    weapon_overheated: weapon_state.flags & FP_WEAPON_FLAG_OVERHEATED != 0,
+                    weapon_is_plasma_pistol: weapon_state.weapon_type == FP_WEAPON_TYPE_PLASMA_PISTOL,
+                    weapon_is_shotgun: weapon_state.weapon_type == FP_WEAPON_TYPE_SHOTGUN,
+                },
                     animation_indices, graph_node_count)
                 if pose_change.accepted { mut_change = pose_change }
             }
@@ -1314,22 +1351,28 @@ pub fn first_person_weapon_adjust_light(
         marker_node_indices, marker_matrices, marker_name)
 }
 
+@derive(Copy)
+pub struct FirstPersonWeaponDrawPlanFlags {
+    blind: bool,
+    unit_camouflaged: bool,
+}
+
 pub fn first_person_weapon_draw_plan(
     weapon: FpFirstPersonWeapon, weapon_model_index: i32,
     hands_model_index: i32, perspective: i32, zoom_level: i32,
-    blind: bool, unit_camouflaged: bool, unit_camouflage_amount: f32)
+    flags: FirstPersonWeaponDrawPlanFlags, unit_camouflage_amount: f32)
     -> FpDrawPlan {
     let visible = perspective == FP_PERSPECTIVE_FIRST_PERSON &&
-        zoom_level == -1 && !blind && weapon.visible &&
+        zoom_level == -1 && !flags.blind && weapon.visible &&
         weapon.unit_index != -1 && weapon.weapon_index != -1
     FpDrawPlan {
         visible: visible,
         weapon_model_index: if visible { weapon_model_index } else { -1 },
         hands_model_index: if visible { hands_model_index } else { -1 },
         weapon_node_count: if visible { 64 } else { 0 },
-        model_effect_active_camouflage: unit_camouflaged ||
+        model_effect_active_camouflage: flags.unit_camouflaged ||
             unit_camouflage_amount > 0.0,
-        model_effect_intensity: if unit_camouflaged { 1.0 }
+        model_effect_intensity: if flags.unit_camouflaged { 1.0 }
             else { unit_camouflage_amount },
         model_effect_parameter: unit_camouflage_amount,
         first_person_bit: true,
@@ -1376,39 +1419,88 @@ test "first person weapon message state animation map" {
 }
 
 test "first person weapon next state and transition guards" {
-    assert first_person_weapon_next_state(FP_STATE_IDLE, false, 0, false) == FP_STATE_IDLE.to_i32()
-    assert first_person_weapon_next_state(FP_STATE_OVERHEATING, false, 0,
-        false) == FP_STATE_OVERHEATED.to_i32()
-    assert first_person_weapon_next_state(FP_STATE_PUT_AWAY, false, 0,
-        false) == -1
+    assert first_person_weapon_next_state(FP_STATE_IDLE, FirstPersonWeaponNextStateFlags {
+        weapon_is_shotgun: false,
+        shotgun_empty: false,
+    }, 0) == FP_STATE_IDLE.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_OVERHEATING, FirstPersonWeaponNextStateFlags {
+        weapon_is_shotgun: false,
+        shotgun_empty: false,
+    }, 0) == FP_STATE_OVERHEATED.to_i32()
+    assert first_person_weapon_next_state(FP_STATE_PUT_AWAY, FirstPersonWeaponNextStateFlags {
+        weapon_is_shotgun: false,
+        shotgun_empty: false,
+    }, 0) == -1
     assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
-        true, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND, true) == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: true,
+            shotgun_empty: true,
+        }, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND) == FP_STATE_SHOTGUN_EXIT_RELOAD_EMPTY.to_i32()
     assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
-        true, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND, false) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: true,
+            shotgun_empty: false,
+        }, SHOTGUN_RELOAD_TYPE_FIRST_AND_LAST_ROUND) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
     assert first_person_weapon_next_state(FP_STATE_SHOTGUN_ENTER_RELOAD,
-        true, SHOTGUN_RELOAD_TYPE_FIRST_ROUND, true) == FP_STATE_IDLE.to_i32()
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: true,
+            shotgun_empty: true,
+        }, SHOTGUN_RELOAD_TYPE_FIRST_ROUND) == FP_STATE_IDLE.to_i32()
     assert first_person_weapon_next_state(FP_STATE_RELOAD_WHILE_EMPTY,
-        false, 0, false) == FP_STATE_IDLE.to_i32()
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: false,
+            shotgun_empty: false,
+        }, 0) == FP_STATE_IDLE.to_i32()
     assert first_person_weapon_next_state(FP_STATE_RELOAD_WHILE_EMPTY,
-        true, SHOTGUN_RELOAD_TYPE_LAST_ROUND, false) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
+        FirstPersonWeaponNextStateFlags {
+            weapon_is_shotgun: true,
+            shotgun_empty: false,
+        }, SHOTGUN_RELOAD_TYPE_LAST_ROUND) == FP_STATE_SHOTGUN_EXIT_RELOAD_FULL.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_READY, false, false) == FP_STATE_READY.to_i32()
+        FP_STATE_READY, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+    }) == FP_STATE_READY.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_READY,
-        FP_STATE_READY, false, false) == -1
+        FP_STATE_READY, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+    }) == -1
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_READY, true, false) == FP_STATE_OVERHEATING_AGAIN.to_i32()
+        FP_STATE_READY, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: true,
+        weapon_is_plasma_pistol: false,
+    }) == FP_STATE_OVERHEATING_AGAIN.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_THROW_GRENADE, true, false) == FP_STATE_THROW_GRENADE_OVERHEATED.to_i32()
+        FP_STATE_THROW_GRENADE, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: true,
+        weapon_is_plasma_pistol: false,
+    }) == FP_STATE_THROW_GRENADE_OVERHEATED.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_PRIMARY_FIRE,
-        FP_STATE_LIGHT_ON, false, false) == -1
+        FP_STATE_LIGHT_ON, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+    }) == -1
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_LIGHT_ON, false, false) == FP_STATE_LIGHT_ON.to_i32()
+        FP_STATE_LIGHT_ON, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+    }) == FP_STATE_LIGHT_ON.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_MELEE,
-        FP_STATE_PRIMARY_FIRE, false, false) == -1
+        FP_STATE_PRIMARY_FIRE, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+    }) == -1
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_OVERHEATED, false, true) == FP_STATE_IDLE.to_i32()
+        FP_STATE_OVERHEATED, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: true,
+    }) == FP_STATE_IDLE.to_i32()
     assert first_person_weapon_set_state_transition(FP_STATE_IDLE,
-        FP_STATE_OVERHEATED, true, true) == FP_STATE_OVERHEATED.to_i32()
+        FP_STATE_OVERHEATED, FirstPersonWeaponSetStateTransitionFlags {
+        weapon_overheated: true,
+        weapon_is_plasma_pistol: true,
+    }) == FP_STATE_OVERHEATED.to_i32()
     assert first_person_weapon_interpolation_frames(FP_STATE_PRIMARY_FIRE,
         FP_STATE_IDLE, false) == 3
     assert first_person_weapon_interpolation_frames(FP_STATE_MELEE,
@@ -1487,17 +1579,32 @@ test "first person weapon state transitions messages and next state" {
     let weapon = first_person_weapon_default()
     weapon.weapon_index = 5
     let change = first_person_weapon_set_state(mut weapon, FP_STATE_READY,
-        false, false, false, false, indices, 12)
+        FirstPersonWeaponSetStateFlags {
+            reset_sounds: false,
+            weapon_overheated: false,
+            weapon_is_plasma_pistol: false,
+            weapon_is_shotgun: false,
+        }, indices, 12)
     assert change.accepted && change.state == FP_STATE_READY
     assert change.animation_index == FP_ANIM_READY
     assert change.interpolation_frames == 0
     assert weapon.state_animation.index == FP_ANIM_READY
     let ignored = first_person_weapon_set_state(mut weapon, FP_STATE_READY,
-        false, false, false, false, indices, 12)
+        FirstPersonWeaponSetStateFlags {
+            reset_sounds: false,
+            weapon_overheated: false,
+            weapon_is_plasma_pistol: false,
+            weapon_is_shotgun: false,
+        }, indices, 12)
     assert !ignored.accepted
     weapon.state = FP_STATE_IDLE
     let fire = first_person_weapon_set_state(mut weapon,
-        FP_STATE_PRIMARY_FIRE, false, false, false, false, indices, 12)
+        FP_STATE_PRIMARY_FIRE, FirstPersonWeaponSetStateFlags {
+        reset_sounds: false,
+        weapon_overheated: false,
+        weapon_is_plasma_pistol: false,
+        weapon_is_shotgun: false,
+    }, indices, 12)
     assert fire.accepted && fire.state == FP_STATE_PRIMARY_FIRE
     assert fire.interpolation_frames == 3 && fire.animation_index ==
         FP_ANIM_PRIMARY_FIRE
@@ -1507,7 +1614,12 @@ test "first person weapon state transitions messages and next state" {
     mute.current_sound_index = 99
     mute.current_sound_state = FP_STATE_IDLE
     let stop = first_person_weapon_set_state(mut mute, FP_STATE_PRIMARY_FIRE,
-        true, false, false, false, indices, 12)
+        FirstPersonWeaponSetStateFlags {
+            reset_sounds: true,
+            weapon_overheated: false,
+            weapon_is_plasma_pistol: false,
+            weapon_is_shotgun: false,
+        }, indices, 12)
     assert stop.accepted && stop.stop_sound
     assert mute.current_sound_index == -1 && mute.current_sound_state == -1
     let empty = FpWeaponSnapshot {
@@ -1618,8 +1730,10 @@ test "first person weapon markers flashlight draw plan and update" {
     let centered = first_person_weapon_center_flashlight(weapon, names,
         nodes, matrices)
     assert centered.found && centered.matrix.position.x == -0.5
-    let plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1, false,
-        false, 0.0)
+    let plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1, FirstPersonWeaponDrawPlanFlags {
+        blind: false,
+        unit_camouflaged: false,
+    }, 0.0)
     assert !plan.visible
     weapon.visible = true
     weapon.unit_index = 1
@@ -1630,16 +1744,16 @@ test "first person weapon markers flashlight draw plan and update" {
         matrices, "flashlight", 0, 1, true)
     assert !no_light.found
     let visible_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1,
-        false, true, 0.25)
+        FirstPersonWeaponDrawPlanFlags { blind: false, unit_camouflaged: true }, 0.25)
     assert visible_plan.visible && visible_plan.weapon_model_index == 3 &&
         visible_plan.hands_model_index == 7
     assert visible_plan.model_effect_active_camouflage
     assert visible_plan.model_effect_intensity == 1.0
     let blind_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, -1,
-        true, false, 0.0)
+        FirstPersonWeaponDrawPlanFlags { blind: true, unit_camouflaged: false }, 0.0)
     assert !blind_plan.visible
     let zoom_plan = first_person_weapon_draw_plan(weapon, 3, 7, 0, 1,
-        false, false, 0.0)
+        FirstPersonWeaponDrawPlanFlags { blind: false, unit_camouflaged: false }, 0.0)
     assert !zoom_plan.visible
     let unit = FpUnitSnapshot {
         unit_index: 1, current_weapon_index: 0,

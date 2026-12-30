@@ -452,7 +452,10 @@ pub fn model_animation_sample_pose(table: ModelAnimationTable, tags: [u8],
                         clip.bytes[1].to_u64()]
                 } else { zero }
                 let _ = model_animations_get_node_orientations(animation,
-                    mut_frame.to_i16(), data, defaults, true, true, 0,
+                    mut_frame.to_i16(), data, defaults, ModelAnimationsGetNodeOrientationsFlags {
+                    compression_enabled: true,
+                    has_model: true,
+                }, 0,
                     model_nodes, mut orientations[0..joint_count_64])
             }
         }

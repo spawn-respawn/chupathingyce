@@ -178,12 +178,17 @@ pub fn machine_auto_activation_radius(definition: DeviceMachineValues,
     } else { definition.activation_radius }
 }
 
-pub fn machine_biped_can_open_door(unit_dead: bool,
-                                   function2_active: bool,
-                                   cannot_open_doors_automatically: bool)
+@derive(Copy)
+pub struct MachineBipedCanOpenDoorFlags {
+    unit_dead: bool,
+    function2_active: bool,
+    cannot_open_doors_automatically: bool,
+}
+
+pub fn machine_biped_can_open_door(flags: MachineBipedCanOpenDoorFlags)
     -> bool {
-    !(unit_dead || function2_active ||
-        cannot_open_doors_automatically)
+    !(flags.unit_dead || flags.function2_active ||
+        flags.cannot_open_doors_automatically)
 }
 
 fn machine_door_auto_activation(
@@ -367,34 +372,49 @@ pub fn machine_read(definition_present: bool) -> bool {
     definition_present
 }
 
+@derive(Copy)
+pub struct MachineDoorH2OpenerFlags {
+    unit_is_vehicle: bool,
+    vehicle_physics_can_open: bool,
+    function2_active: bool,
+    cannot_open_doors_automatically: bool,
+    one_sided: bool,
+    one_sided_for_player: bool,
+    unit_is_player: bool,
+    has_one_way_marker: bool,
+    unit_behind_face: bool,
+}
+
 // machine_door_h2_opener: whether a unit may open a Halo 2 door. Vehicle
 // units need the vehicle physics 'can open doors' flag; function-2 active or
 // definitions that cannot open doors automatically refuse; one-sided doors
 // refuse when the unit stands in front of the open face.
 pub fn machine_door_h2_opener(
-    unit_is_vehicle: bool, vehicle_physics_can_open: bool,
-    function2_active: bool, cannot_open_doors_automatically: bool,
-    one_sided: bool, one_sided_for_player: bool, unit_is_player: bool,
-    door_position: f32, has_one_way_marker: bool,
-    unit_behind_face: bool) -> bool {
-    if unit_is_vehicle && !vehicle_physics_can_open { return false }
-    if function2_active || cannot_open_doors_automatically { return false }
-    if (one_sided || (one_sided_for_player && unit_is_player)) &&
-        door_position == 0.0 && has_one_way_marker && !unit_behind_face {
+    flags: MachineDoorH2OpenerFlags,
+    door_position: f32) -> bool {
+    if flags.unit_is_vehicle && !flags.vehicle_physics_can_open { return false }
+    if flags.function2_active || flags.cannot_open_doors_automatically { return false }
+    if (flags.one_sided || (flags.one_sided_for_player && flags.unit_is_player)) &&
+        door_position == 0.0 && flags.has_one_way_marker && !flags.unit_behind_face {
         return false
     }
     true
 }
 
+@derive(Copy)
+pub struct MachinePortGearPositionFlags {
+    device_is_machine: bool,
+    h2_rules_level: bool,
+}
+
 // machine_port_gear_position: under Halo 2 rules a powered platform with a
 // position group reports the group's value instead of its own turn.
-pub fn machine_port_gear_position(device_is_machine: bool,
-                                  h2_rules_level: bool,
+pub fn machine_port_gear_position(flags: MachinePortGearPositionFlags,
                                   machine_type: i16,
                                   runtime_maximum_powered_velocity: f32,
                                   position_group_index: i16, power: f32,
                                   group_actual: f32) -> (bool, f32) {
-    if !device_is_machine || !h2_rules_level ||
+    if !flags.device_is_machine || !flags.h2_rules_level ||
         machine_type != DEVICE_MACHINE_TYPE_PLATFORM ||
         !(runtime_maximum_powered_velocity > 0.0) ||
         position_group_index == -1 || power != 1.0 {
@@ -431,10 +451,26 @@ test "machine placement flags, new object flags and damage opening" {
     machine_new(mut state, definition)
     assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_14) == 0
     assert (state.object_flags & DEVICE_MACHINE_OBJECT_FLAG_15) == 0
-    assert machine_biped_can_open_door(false, false, false)
-    assert !machine_biped_can_open_door(true, false, false)
-    assert !machine_biped_can_open_door(false, true, false)
-    assert !machine_biped_can_open_door(false, false, true)
+    assert machine_biped_can_open_door(MachineBipedCanOpenDoorFlags {
+        unit_dead: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+    })
+    assert !machine_biped_can_open_door(MachineBipedCanOpenDoorFlags {
+        unit_dead: true,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+    })
+    assert !machine_biped_can_open_door(MachineBipedCanOpenDoorFlags {
+        unit_dead: false,
+        function2_active: true,
+        cannot_open_doors_automatically: false,
+    })
+    assert !machine_biped_can_open_door(MachineBipedCanOpenDoorFlags {
+        unit_dead: false,
+        function2_active: false,
+        cannot_open_doors_automatically: true,
+    })
 }
 
 test "machine platform motion and door timer" {
@@ -550,42 +586,159 @@ test "machine one-sided auto activation and elevator riders" {
 test "machine read gate, Halo 2 door opener and gear position" {
     assert machine_read(true)
     assert !machine_read(false)
-    assert machine_door_h2_opener(false, false, false, false, false, false,
-        false, 0.0, false, false)
-    assert !machine_door_h2_opener(true, false, false, false, false, false,
-        false, 0.0, false, false)
-    assert machine_door_h2_opener(true, true, false, false, false, false,
-        false, 0.0, false, false)
-    assert !machine_door_h2_opener(false, false, true, false, false, false,
-        false, 0.0, false, false)
-    assert !machine_door_h2_opener(false, false, false, true, false, false,
-        false, 0.0, false, false)
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
+    assert !machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: true,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: true,
+        vehicle_physics_can_open: true,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
+    assert !machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: true,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
+    assert !machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: true,
+        one_sided: false,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
     // One-sided open door refuses a unit in front of the one-way face.
-    assert !machine_door_h2_opener(false, false, false, false, true, false,
-        false, 0.0, true, false)
-    assert machine_door_h2_opener(false, false, false, false, true, false,
-        false, 0.0, true, true)
+    assert !machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: true,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: true,
+        unit_behind_face: false,
+    }, 0.0)
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: true,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: true,
+        unit_behind_face: true,
+    }, 0.0)
     // Player-only side restriction mirrors player membership.
-    assert !machine_door_h2_opener(false, false, false, false, false, true,
-        true, 0.0, true, false)
-    assert machine_door_h2_opener(false, false, false, false, false, true,
-        false, 0.0, true, false)
+    assert !machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: true,
+        unit_is_player: true,
+        has_one_way_marker: true,
+        unit_behind_face: false,
+    }, 0.0)
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: false,
+        one_sided_for_player: true,
+        unit_is_player: false,
+        has_one_way_marker: true,
+        unit_behind_face: false,
+    }, 0.0)
     // Closed door or missing marker ignores the side restriction.
-    assert machine_door_h2_opener(false, false, false, false, true, false,
-        false, 1.0, true, false)
-    assert machine_door_h2_opener(false, false, false, false, true, false,
-        false, 0.0, false, false)
-    let gear = machine_port_gear_position(true, true,
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: true,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: true,
+        unit_behind_face: false,
+    }, 1.0)
+    assert machine_door_h2_opener(MachineDoorH2OpenerFlags {
+        unit_is_vehicle: false,
+        vehicle_physics_can_open: false,
+        function2_active: false,
+        cannot_open_doors_automatically: false,
+        one_sided: true,
+        one_sided_for_player: false,
+        unit_is_player: false,
+        has_one_way_marker: false,
+        unit_behind_face: false,
+    }, 0.0)
+    let gear = machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: true,
+    },
         DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 1.0, 0.6)
     assert gear.0 && gear.1 == 0.6
-    assert !machine_port_gear_position(true, false,
+    assert !machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: false,
+    },
         DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 1.0, 0.6).0
-    assert !machine_port_gear_position(true, true, DEVICE_MACHINE_TYPE_DOOR,
+    assert !machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: true,
+    }, DEVICE_MACHINE_TYPE_DOOR,
         0.5, 2, 1.0, 0.6).0
-    assert !machine_port_gear_position(true, true,
+    assert !machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: true,
+    },
         DEVICE_MACHINE_TYPE_PLATFORM, 0.0, 2, 1.0, 0.6).0
-    assert !machine_port_gear_position(true, true,
+    assert !machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: true,
+    },
         DEVICE_MACHINE_TYPE_PLATFORM, 0.5, -1, 1.0, 0.6).0
-    assert !machine_port_gear_position(true, true,
+    assert !machine_port_gear_position(MachinePortGearPositionFlags {
+        device_is_machine: true,
+        h2_rules_level: true,
+    },
         DEVICE_MACHINE_TYPE_PLATFORM, 0.5, 2, 0.5, 0.6).0
 }

@@ -145,20 +145,26 @@ pub fn mpbots_tactics_weapon_low(rounds_loaded: i32, rounds_total: i32,
     }
 }
 
+@derive(Copy)
+pub struct MpbotsTacticsLeaveReasonFlags {
+    has_weapon_want: bool,
+    weapon_low: bool,
+    hurt: bool,
+}
+
 // leave_reason(): NONE (-1) to stay while at a vantage point.
-pub fn mpbots_tactics_leave_reason(has_weapon_want: bool,
+pub fn mpbots_tactics_leave_reason(flags: MpbotsTacticsLeaveReasonFlags,
                                    wanted_weapon: i16,
                                    held_precision: i16,
-                                   weapon_low: bool, hurt: bool,
                                    hold_tick: i32, now: i32,
                                    hold_ticks: i32,
                                    vantage_tick: i32) -> i16 {
-    if has_weapon_want &&
+    if flags.has_weapon_want &&
         !mpbots_tactics_still_precise(wanted_weapon, held_precision) {
         return VANTAGE_LEFT_WEAPON
     }
-    if weapon_low { return VANTAGE_LEFT_AMMUNITION }
-    if hurt { return VANTAGE_LEFT_HURT }
+    if flags.weapon_low { return VANTAGE_LEFT_AMMUNITION }
+    if flags.hurt { return VANTAGE_LEFT_HURT }
     if hold_tick != 0 && now - hold_tick >= hold_ticks {
         return VANTAGE_LEFT_TIME
     }
@@ -211,17 +217,37 @@ test "mpbots weapon wants and leave reasons" {
     assert mpbots_tactics_weapon_low(1, 0, 4)
     assert !mpbots_tactics_weapon_low(3, 0, 4)
     assert !mpbots_tactics_weapon_low(0, 0, 0)
-    assert mpbots_tactics_leave_reason(true, PRECISION_LONG,
-        PRECISION_MID, false, false, 10, 100, 50, 0) ==
+    assert mpbots_tactics_leave_reason(MpbotsTacticsLeaveReasonFlags {
+        has_weapon_want: true,
+        weapon_low: false,
+        hurt: false,
+    }, PRECISION_LONG,
+        PRECISION_MID, 10, 100, 50, 0) ==
         VANTAGE_LEFT_WEAPON
-    assert mpbots_tactics_leave_reason(false, PRECISION_NONE,
-        PRECISION_NONE, false, true, 0, 100, 50, 0) == VANTAGE_LEFT_HURT
-    assert mpbots_tactics_leave_reason(false, PRECISION_NONE,
-        PRECISION_NONE, false, false, 10, 100, 50, 0) == VANTAGE_LEFT_TIME
-    assert mpbots_tactics_leave_reason(false, PRECISION_NONE,
-        PRECISION_NONE, false, false, 0, 2000, 0, 0) == VANTAGE_LEFT_OTHER
-    assert mpbots_tactics_leave_reason(false, PRECISION_NONE,
-        PRECISION_NONE, false, false, 10, 50, 50, 0) == -1
+    assert mpbots_tactics_leave_reason(MpbotsTacticsLeaveReasonFlags {
+        has_weapon_want: false,
+        weapon_low: false,
+        hurt: true,
+    }, PRECISION_NONE,
+        PRECISION_NONE, 0, 100, 50, 0) == VANTAGE_LEFT_HURT
+    assert mpbots_tactics_leave_reason(MpbotsTacticsLeaveReasonFlags {
+        has_weapon_want: false,
+        weapon_low: false,
+        hurt: false,
+    }, PRECISION_NONE,
+        PRECISION_NONE, 10, 100, 50, 0) == VANTAGE_LEFT_TIME
+    assert mpbots_tactics_leave_reason(MpbotsTacticsLeaveReasonFlags {
+        has_weapon_want: false,
+        weapon_low: false,
+        hurt: false,
+    }, PRECISION_NONE,
+        PRECISION_NONE, 0, 2000, 0, 0) == VANTAGE_LEFT_OTHER
+    assert mpbots_tactics_leave_reason(MpbotsTacticsLeaveReasonFlags {
+        has_weapon_want: false,
+        weapon_low: false,
+        hurt: false,
+    }, PRECISION_NONE,
+        PRECISION_NONE, 10, 50, 50, 0) == -1
     assert mpbots_tactics_random_ticks(0, 8, 15) == 240
     assert mpbots_tactics_distance2d(0.0, 0.0, 3.0, 4.0) == 5.0
 }

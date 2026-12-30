@@ -42,9 +42,16 @@ pub fn file_stamp(file_opened: bool, size_low: u32, size_high: u32,
         time_low: time_low, time_high: time_high })
 }
 
-pub fn hash_file(file_opened: bool, memory_ok: bool, read_ok: bool,
+@derive(Copy)
+pub struct HashFileFlags {
+    file_opened: bool,
+    memory_ok: bool,
+    read_ok: bool,
+}
+
+pub fn hash_file(flags: HashFileFlags,
                  size_low: u32, size_high: u32) -> Option<[u8; 32]> {
-    if !file_opened || !memory_ok || !read_ok { return .None }
+    if !flags.file_opened || !flags.memory_ok || !flags.read_ok { return .None }
     let mut_hash: [u8; 32] = [0; 32]
     let mut_i: u64 = 0
     while mut_i < 32 {

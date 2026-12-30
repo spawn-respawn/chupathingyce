@@ -54,9 +54,15 @@ pub fn guide_logs_view_new() -> GuideLogsView {
     }
 }
 
-pub fn guide_logs_rows(send_available: bool, folder_offered: bool) -> i16 {
-    (if send_available { 1 } else { 0 }) +
-        (if folder_offered { 1 } else { 0 })
+@derive(Copy)
+pub struct GuideLogsRowsFlags {
+    send_available: bool,
+    folder_offered: bool,
+}
+
+pub fn guide_logs_rows(flags: GuideLogsRowsFlags) -> i16 {
+    (if flags.send_available { 1 } else { 0 }) +
+        (if flags.folder_offered { 1 } else { 0 })
 }
 
 pub fn guide_logs_row_kind(row: i16, send_available: bool) -> i16 {
@@ -226,10 +232,10 @@ pub fn guide_logs_update(mut view: GuideLogsView, state: i32) -> i32 {
 }
 
 test "guide logs rows and ordering" {
-    assert guide_logs_rows(true, true) == 2
-    assert guide_logs_rows(false, true) == 1
-    assert guide_logs_rows(true, false) == 1
-    assert guide_logs_rows(false, false) == 0
+    assert guide_logs_rows(GuideLogsRowsFlags { send_available: true, folder_offered: true }) == 2
+    assert guide_logs_rows(GuideLogsRowsFlags { send_available: false, folder_offered: true }) == 1
+    assert guide_logs_rows(GuideLogsRowsFlags { send_available: true, folder_offered: false }) == 1
+    assert guide_logs_rows(GuideLogsRowsFlags { send_available: false, folder_offered: false }) == 0
     assert guide_logs_row_kind(0, true) == 0
     assert guide_logs_row_kind(0, false) == 1
     assert guide_logs_row_label(0, true) == "SEND MY LOGS"

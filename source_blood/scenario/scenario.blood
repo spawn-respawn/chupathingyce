@@ -486,15 +486,21 @@ pub fn scenario_interpolate_real_rgb_color(
     }
 }
 
+@derive(Copy)
+pub struct ScenarioGetAtmosphericFogFlags {
+    sky_present: bool,
+    indoor_fog_screen_present: bool,
+}
+
 // scenario_get_atmospheric_fog: updates the per-player fog state (with the
 // short-distance smoothing) and produces the render fog fields.
 pub fn scenario_get_atmospheric_fog(
-    local_player_index: i32, sky_present: bool, camera_point: CameraPoint3,
-    sky_fog: ScenarioSkyFog, indoor_fog_screen_present: bool,
+    local_player_index: i32, flags: ScenarioGetAtmosphericFogFlags, camera_point: CameraPoint3,
+    sky_fog: ScenarioSkyFog,
     mut state: ScenarioAtmosphericFogState) -> RenderFog {
-    let indoor_fog_scale: f32 = if sky_present &&
-        !indoor_fog_screen_present { 1.0 } else { 0.0 }
-    if sky_present {
+    let indoor_fog_scale: f32 = if flags.sky_present &&
+        !flags.indoor_fog_screen_present { 1.0 } else { 0.0 }
+    if flags.sky_present {
         let delta = cam_vector_from_points3d(state.camera_point, camera_point)
         let distance = cam_sqrt(delta.i * delta.i + delta.j * delta.j +
             delta.k * delta.k)
@@ -662,17 +668,23 @@ test "scenario atmospheric fog smoothing and output fields" {
         start_distance: 10.0, opaque_distance: 100.0,
         maximum_density: 1.0, color: RenderRgbColor { red: 1.0, green: 0.5, blue: 0.25 },
     }
-    let fog = scenario_get_atmospheric_fog(0, true, cam_point3(0.0, 0.0, 0.0),
-        sky, true, mut state)
+    let fog = scenario_get_atmospheric_fog(0, ScenarioGetAtmosphericFogFlags {
+        sky_present: true,
+        indoor_fog_screen_present: true,
+    }, cam_point3(0.0, 0.0, 0.0),
+        sky, mut state)
     assert state.valid == 1 && state.start_distance == 10.0
     assert fog.atmospheric_maximum_distance == 100.0
     assert fog.screen_external_intensity == 0.0
     assert fog.atmospheric_color.red == 1.0
-    let moved = scenario_get_atmospheric_fog(0, true,
+    let moved = scenario_get_atmospheric_fog(0, ScenarioGetAtmosphericFogFlags {
+        sky_present: true,
+        indoor_fog_screen_present: true,
+    },
         cam_point3(5.0, 0.0, 0.0), ScenarioSkyFog {
             start_distance: 20.0, opaque_distance: 200.0,
             maximum_density: 0.0, color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
-        }, true, mut state)
+        }, mut state)
     assert state.start_distance == 15.0
     assert state.opaque_distance == 105.0
     assert moved.atmospheric_maximum_distance == 105.0
@@ -1045,19 +1057,25 @@ pub fn scenario_get_sound_environment(
     (false, selection.background_sound_index, globals.sound_environment)
 }
 
+@derive(Copy)
+pub struct ScenarioGetAtmosphericFogForSkyFlags {
+    sky_index_none: bool,
+    sky_present: bool,
+    indoor_fog_screen_present: bool,
+}
+
 // scenario_get_atmospheric_fog with C's indoor/outdoor sky choice:
 // sky_index_none is the C sky_index == NONE indoor path (indoor fog and the
 // indoor_fog_screen scale), otherwise the outdoor fog path. The sky tag and
 // its outdoor/indoor fog selection are the host's; the caller passes the
 // chosen fog record.
 pub fn scenario_get_atmospheric_fog_for_sky(
-    local_player_index: i32, sky_index_none: bool, sky_present: bool,
-    indoor_fog_screen_present: bool, camera_point: CameraPoint3,
+    local_player_index: i32, flags: ScenarioGetAtmosphericFogForSkyFlags, camera_point: CameraPoint3,
     fog: ScenarioSkyFog, mut state: ScenarioAtmosphericFogState)
     -> RenderFog {
-    if sky_present {
+    if flags.sky_present {
         let indoor_fog_scale: f32 =
-            if sky_index_none && indoor_fog_screen_present { 1.0 } else {
+            if flags.sky_index_none && flags.indoor_fog_screen_present { 1.0 } else {
                 0.0
             }
         let delta = cam_vector_from_points3d(state.camera_point,
@@ -1296,45 +1314,67 @@ test "scenario atmospheric fog for indoor and outdoor sky" {
         maximum_density: 1.0,
         color: RenderRgbColor { red: 0.5, green: 0.25, blue: 0.0 },
     }
-    let outdoor = scenario_get_atmospheric_fog_for_sky(0, false, true,
-        false, cam_point3(0.0, 0.0, 0.0), fog, mut state)
+    let outdoor = scenario_get_atmospheric_fog_for_sky(0, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: false,
+        sky_present: true,
+        indoor_fog_screen_present: false,
+    }, cam_point3(0.0, 0.0, 0.0), fog, mut state)
     assert state.valid == 1 && state.start_distance == 10.0
     assert outdoor.screen_external_intensity == 0.0
     assert outdoor.atmospheric_maximum_distance == 100.0
     let indoor_state = scenario_atmospheric_fog_state_empty()
-    let indoor = scenario_get_atmospheric_fog_for_sky(1, true, true,
-        true, cam_point3(0.0, 0.0, 0.0), fog, mut indoor_state)
+    let indoor = scenario_get_atmospheric_fog_for_sky(1, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: true,
+        sky_present: true,
+        indoor_fog_screen_present: true,
+    }, cam_point3(0.0, 0.0, 0.0), fog, mut indoor_state)
     assert indoor_state.indoor_fog_scale == 1.0
     assert indoor.screen_external_intensity == 1.0
     let missing_screen_state = scenario_atmospheric_fog_state_empty()
-    let missing_screen = scenario_get_atmospheric_fog_for_sky(1, true,
-        true, false, cam_point3(0.0, 0.0, 0.0), fog,
+    let missing_screen = scenario_get_atmospheric_fog_for_sky(1, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: true,
+        sky_present: true,
+        indoor_fog_screen_present: false,
+    }, cam_point3(0.0, 0.0, 0.0), fog,
         mut missing_screen_state)
     assert missing_screen_state.indoor_fog_scale == 0.0
     assert missing_screen.screen_external_intensity == 0.0
     let no_sky_state = scenario_atmospheric_fog_state_empty()
-    let no_sky = scenario_get_atmospheric_fog_for_sky(0, false, false,
-        false, cam_point3(0.0, 0.0, 0.0), fog, mut no_sky_state)
+    let no_sky = scenario_get_atmospheric_fog_for_sky(0, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: false,
+        sky_present: false,
+        indoor_fog_screen_present: false,
+    }, cam_point3(0.0, 0.0, 0.0), fog, mut no_sky_state)
     assert no_sky_state.valid == 0 &&
         no_sky.atmospheric_maximum_distance == 0.0
     // smoothing near the camera (within 15 units) eases toward the sky
     let smooth_state = scenario_atmospheric_fog_state_empty()
-    let first = scenario_get_atmospheric_fog_for_sky(0, false, true,
-        false, cam_point3(0.0, 0.0, 0.0), fog, mut smooth_state)
+    let first = scenario_get_atmospheric_fog_for_sky(0, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: false,
+        sky_present: true,
+        indoor_fog_screen_present: false,
+    }, cam_point3(0.0, 0.0, 0.0), fog, mut smooth_state)
     assert first.atmospheric_minimum_distance == 10.0
     let next_fog = ScenarioSkyFog {
         start_distance: 20.0, opaque_distance: 200.0,
         maximum_density: 0.0,
         color: RenderRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
     }
-    let smoothed = scenario_get_atmospheric_fog_for_sky(0, false, true,
-        false, cam_point3(5.0, 0.0, 0.0), next_fog, mut smooth_state)
+    let smoothed = scenario_get_atmospheric_fog_for_sky(0, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: false,
+        sky_present: true,
+        indoor_fog_screen_present: false,
+    }, cam_point3(5.0, 0.0, 0.0), next_fog, mut smooth_state)
     assert smooth_state.start_distance == 15.0
     assert smooth_state.opaque_distance == 105.0
     assert smoothed.atmospheric_maximum_distance == 105.0
     assert smooth_state.maximum_density == 0.75
     let far_state = scenario_atmospheric_fog_state_empty()
-    let far = scenario_get_atmospheric_fog_for_sky(0, false, true, false,
+    let far = scenario_get_atmospheric_fog_for_sky(0, ScenarioGetAtmosphericFogForSkyFlags {
+        sky_index_none: false,
+        sky_present: true,
+        indoor_fog_screen_present: false,
+    },
         cam_point3(100.0, 0.0, 0.0), fog, mut far_state)
     // first call has invalid previous state, so it snaps even when far
     assert far_state.start_distance == 10.0

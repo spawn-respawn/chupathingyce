@@ -15,12 +15,24 @@ pub const STEAM_BRIDGE_PLATFORM_WIN64: i32 = 1
 pub const STEAM_BRIDGE_PLATFORM_LINUX: i32 = 2
 pub const STEAM_BRIDGE_PLATFORM_MAC: i32 = 3
 
-pub fn is_file(stat_ok: bool, is_directory: bool) -> bool {
-    stat_ok && !is_directory
+@derive(Copy)
+pub struct IsFileFlags {
+    stat_ok: bool,
+    is_directory: bool,
 }
 
-pub fn is_directory(stat_ok: bool, is_directory: bool) -> bool {
-    stat_ok && is_directory
+pub fn is_file(flags: IsFileFlags) -> bool {
+    flags.stat_ok && !flags.is_directory
+}
+
+@derive(Copy)
+pub struct IsDirectoryFlags {
+    stat_ok: bool,
+    is_directory: bool,
+}
+
+pub fn is_directory(flags: IsDirectoryFlags) -> bool {
+    flags.stat_ok && flags.is_directory
 }
 
 fn bridge_lower(c: u8) -> u8 {
@@ -70,25 +82,32 @@ pub fn steam_bridge_walk_state(maximum: i32) -> SteamBridgeWalkState {
         budget: STEAM_BRIDGE_WALK_BUDGET }
 }
 
+@derive(Copy)
+pub struct WalkFlags {
+    file_found: bool,
+    directory_opened: bool,
+    windows: bool,
+}
+
 // walk: one folder's step; a matching library file stops the branch, else
 // program folders are returned as children for the next recursive step.
 pub fn walk(mut state: SteamBridgeWalkState, folder: str, depth: i32,
-            library_name: str, file_found: bool, directory_opened: bool,
+            library_name: str, flags: WalkFlags,
             child_names: [str], child_is_dir: [bool],
-            child_is_link: [bool], windows: bool) -> Vec<str> {
+            child_is_link: [bool]) -> Vec<str> {
     let children = Vec.new<str>()
     if state.paths.len().to_i32() >= state.maximum || state.budget <= 0 {
         return children
     }
     state.budget -= 1
-    if file_found {
+    if flags.file_found {
         let path = "${folder}/${library_name}"
         if path.len() < STEAM_BRIDGE_PATH_SIZE.to_u64() {
             state.paths.push(path)
         }
         return children
     }
-    if depth <= 0 || !directory_opened {
+    if depth <= 0 || !flags.directory_opened {
         return children
     }
     let mut_i: u64 = 0
@@ -100,7 +119,7 @@ pub fn walk(mut state: SteamBridgeWalkState, folder: str, depth: i32,
             child_is_dir[mut_i] } else { false }
         let is_link = if mut_i < child_is_link.len() {
             child_is_link[mut_i] } else { false }
-        if program_folder(name, windows) && !is_link && is_dir {
+        if program_folder(name, flags.windows) && !is_link && is_dir {
             let child = "${folder}/${name}"
             if child.len() < STEAM_BRIDGE_PATH_SIZE.to_u64() {
                 children.push(child)
@@ -232,21 +251,28 @@ pub fn walk_libraries(libraries: [str], maximum: i32, platform: i32,
     out
 }
 
-pub fn steam_bridge_api_library_paths(setting_present: bool,
-    setting: str, setting_is_file: bool, maximum: i32, search: bool,
+@derive(Copy)
+pub struct SteamBridgeApiLibraryPathsFlags {
+    setting_present: bool,
+    setting_is_file: bool,
+    search: bool,
+}
+
+pub fn steam_bridge_api_library_paths(flags: SteamBridgeApiLibraryPathsFlags,
+    setting: str, maximum: i32,
     platform: i32, libraries: [str], found: [SteamBridgeFound])
     -> Vec<str> {
     let out = Vec.new<str>()
     if maximum <= 0 { return out }
-    if setting_present && setting != "" {
-        if setting_is_file &&
+    if flags.setting_present && setting != "" {
+        if flags.setting_is_file &&
             setting.len() < STEAM_BRIDGE_PATH_SIZE.to_u64() {
             out.push(setting.clone())
         }
         return out
     }
     if platform == STEAM_BRIDGE_PLATFORM_WIN32 { return out }
-    if platform == STEAM_BRIDGE_PLATFORM_LINUX && !search { return out }
+    if platform == STEAM_BRIDGE_PLATFORM_LINUX && !flags.search { return out }
     walk_libraries(libraries, maximum, platform, found)
 }
 
@@ -256,8 +282,14 @@ pub fn steam_bridge_steam_present(libraries: [str],
 }
 
 test "steam bridge finding names walk ranking and paths" {
-    assert is_file(true, false) && !is_file(true, true)
-    assert is_directory(true, true) && !is_directory(false, true)
+    assert is_file(IsFileFlags {
+        stat_ok: true,
+        is_directory: false,
+    }) && !is_file(IsFileFlags { stat_ok: true, is_directory: true })
+    assert is_directory(IsDirectoryFlags {
+        stat_ok: true,
+        is_directory: true,
+    }) && !is_directory(IsDirectoryFlags { stat_ok: false, is_directory: true })
     assert same_name("Engine", "engine", false)
     assert same_name("Steamv158", "Steamv", true)
     assert !same_name("Steamv158", "Steamv", false)
@@ -283,13 +315,20 @@ test "steam bridge finding names walk ranking and paths" {
     let children: [str; 3] = ["Engine", "maps", "Steamv1"]
     let is_dir: [bool; 3] = [true, true, true]
     let is_link: [bool; 3] = [false, false, true]
-    let walked = walk(mut state, "/games/MCC", 6, "libsteam_api.so", false,
-        true, children, is_dir, is_link, false)
+    let walked = walk(mut state, "/games/MCC", 6, "libsteam_api.so", WalkFlags {
+        file_found: false,
+        directory_opened: true,
+        windows: false,
+    }, children, is_dir, is_link)
     assert walked.len() == 2 && walked[0] == "/games/MCC/Engine" &&
         walked[1] == "/games/MCC/maps"
     assert state.budget == STEAM_BRIDGE_WALK_BUDGET - 1
     let found_children = walk(mut state, "/games/MCC", 6,
-        "libsteam_api.so", true, true, children, is_dir, is_link, false)
+        "libsteam_api.so", WalkFlags {
+            file_found: true,
+            directory_opened: true,
+            windows: false,
+        }, children, is_dir, is_link)
     assert found_children.len() == 0 && state.paths.len() == 1 &&
         state.paths[0] == "/games/MCC/libsteam_api.so"
 
@@ -301,11 +340,18 @@ test "steam bridge finding names walk ranking and paths" {
     let ranked = rank_libraries(list, 2)
     assert ranked.len() == 2 && ranked[0] == "b" && ranked[1] == "c"
     let libs: [str; 1] = ["/home/s/.steam"]
-    let direct = steam_bridge_api_library_paths(true, "/custom/lib", true,
-        4, true, STEAM_BRIDGE_PLATFORM_LINUX, libs, list)
+    let direct = steam_bridge_api_library_paths(SteamBridgeApiLibraryPathsFlags {
+        setting_present: true,
+        setting_is_file: true,
+        search: true,
+    }, "/custom/lib",
+        4, STEAM_BRIDGE_PLATFORM_LINUX, libs, list)
     assert direct.len() == 1 && direct[0] == "/custom/lib"
-    let unhooked = steam_bridge_api_library_paths(false, "", false, 4,
-        false, STEAM_BRIDGE_PLATFORM_LINUX, libs, list)
+    let unhooked = steam_bridge_api_library_paths(SteamBridgeApiLibraryPathsFlags {
+        setting_present: false,
+        setting_is_file: false,
+        search: false,
+    }, "", 4, STEAM_BRIDGE_PLATFORM_LINUX, libs, list)
     assert unhooked.len() == 0
     assert steam_bridge_steam_present(libs, true)
     assert !steam_bridge_steam_present(libs, false)

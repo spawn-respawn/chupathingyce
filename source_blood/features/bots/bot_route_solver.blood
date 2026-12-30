@@ -172,11 +172,16 @@ pub fn bot_route_solver_poll_result(job_status: u32, take_status: u32) -> u32 {
     }
 }
 
+@derive(Copy)
+pub struct BotRouteSolverUnitAliveFlags {
+    unit_found: bool,
+    unit_dead: bool,
+}
+
 // Pure unit check from bot_nav_search_clear: unit_try_and_get plus the dead
 // damage flag are host results; NONE can never be usable.
-pub fn bot_route_solver_unit_alive(unit_index: i32, unit_found: bool,
-                                   unit_dead: bool) -> bool {
-    unit_index != BOT_ROUTE_SOLVER_UNIT_NONE && unit_found && !unit_dead
+pub fn bot_route_solver_unit_alive(unit_index: i32, flags: BotRouteSolverUnitAliveFlags) -> bool {
+    unit_index != BOT_ROUTE_SOLVER_UNIT_NONE && flags.unit_found && !flags.unit_dead
 }
 
 // Pure part of bot_nav_search_clear: the host resolves the stored unit index
@@ -193,19 +198,28 @@ pub fn bot_route_solver_clear_allowed(tokens: [u64], units: [i32],
         unit_alive
 }
 
+@derive(Copy)
+pub struct BotRouteSolverClearCallbackFlags {
+    unit_found: bool,
+    unit_dead: bool,
+    search_clear: bool,
+}
+
 // Full bot_nav_search_clear decision with the host's lookup/dead flags and
 // navigation_world_search_clear result supplied separately.
 pub fn bot_route_solver_clear_callback(
     tokens: [u64], units: [i32], client: u32, token: u64,
-    unit_found: bool, unit_dead: bool, search_clear: bool
-) -> bool {
+    flags: BotRouteSolverClearCallbackFlags) -> bool {
     if client.to_u64() >= solver_slot_count(tokens, units) { return false }
     let index = client.to_u64()
     if tokens[index] != token { return false }
-    if !bot_route_solver_unit_alive(units[index], unit_found, unit_dead) {
+    if !bot_route_solver_unit_alive(units[index], BotRouteSolverUnitAliveFlags {
+        unit_found: flags.unit_found,
+        unit_dead: flags.unit_dead,
+    }) {
         return false
     }
-    search_clear
+    flags.search_clear
 }
 
 pub fn bot_route_solver_poll_fresh(polled: i32, now: i32) -> bool {
@@ -479,28 +493,72 @@ test "bot route solver clear callback validates unit lookup and world result" {
     let polled: [i32; 32] = [BOT_ROUTE_SOLVER_POLL_NONE; 32]
     let token = bot_route_solver_begin(mut solver, mut tokens, mut units, mut polled,
         3, 44, 10)
-    assert bot_route_solver_unit_alive(44, true, false)
-    assert !bot_route_solver_unit_alive(BOT_ROUTE_SOLVER_UNIT_NONE, true, false)
-    assert !bot_route_solver_unit_alive(44, false, false)
-    assert !bot_route_solver_unit_alive(44, true, true)
+    assert bot_route_solver_unit_alive(44, BotRouteSolverUnitAliveFlags {
+        unit_found: true,
+        unit_dead: false,
+    })
+    assert !bot_route_solver_unit_alive(BOT_ROUTE_SOLVER_UNIT_NONE, BotRouteSolverUnitAliveFlags {
+        unit_found: true,
+        unit_dead: false,
+    })
+    assert !bot_route_solver_unit_alive(44, BotRouteSolverUnitAliveFlags {
+        unit_found: false,
+        unit_dead: false,
+    })
+    assert !bot_route_solver_unit_alive(44, BotRouteSolverUnitAliveFlags {
+        unit_found: true,
+        unit_dead: true,
+    })
     assert bot_route_solver_clear_callback(tokens, units, 3, token,
-        true, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: true,
+        })
     assert !bot_route_solver_clear_callback(tokens, units, 3, token,
-        true, false, false)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: false,
+        })
     assert !bot_route_solver_clear_callback(tokens, units, 3, token,
-        false, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: false,
+            unit_dead: false,
+            search_clear: true,
+        })
     assert !bot_route_solver_clear_callback(tokens, units, 3, token,
-        true, true, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: true,
+            search_clear: true,
+        })
     assert !bot_route_solver_clear_callback(tokens, units, 3, token + 1,
-        true, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: true,
+        })
     assert !bot_route_solver_clear_callback(tokens, units, 32, token,
-        true, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: true,
+        })
     units[3] = BOT_ROUTE_SOLVER_UNIT_NONE
     assert !bot_route_solver_clear_callback(tokens, units, 3, token,
-        true, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: true,
+        })
     units[3] = 44
     assert bot_route_solver_clear_callback(tokens, units, 3, token,
-        true, false, true)
+        BotRouteSolverClearCallbackFlags {
+            unit_found: true,
+            unit_dead: false,
+            search_clear: true,
+        })
 }
 
 test "bot route solver update active honors host job status" {

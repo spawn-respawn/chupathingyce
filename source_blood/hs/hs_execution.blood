@@ -912,7 +912,7 @@ pub fn hs_exec_vm_add_script(mut vm: HsExecVm, nodes: [HsExecNode],
     if !hs_exec_compile_node(mut vm, nodes, root_node, 0) {
         // Roll back the partially emitted bytecode on compile failure.
         while vm.code.len() > start {
-            let _ = try { vm.code.pop()? } catch { _ => return -1 }
+            let _ = try { vm.code.pop()? } catch { std.NotFound { .. } => return -1 }
         }
         return -1
     }

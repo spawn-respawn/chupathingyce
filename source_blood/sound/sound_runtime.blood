@@ -514,8 +514,16 @@ pub fn sound_playback_set_listener(mut rt: SoundPlaybackRuntime,
     rt.reverb.hrtf_enabled = listener.hrtf_enabled
 }
 
+@derive(Copy)
+pub struct SoundPlaybackSetReverbHrtfFlags {
+    enabled: bool,
+    hrtf_enabled: bool,
+}
+
 pub fn sound_playback_set_reverb_hrtf(mut rt: SoundPlaybackRuntime,
-    enabled: bool, hrtf_enabled: bool, wet: f32, decay_time: f32) {
+    flags: SoundPlaybackSetReverbHrtfFlags, wet: f32, decay_time: f32) {
+    let enabled = flags.enabled
+    let hrtf_enabled = flags.hrtf_enabled
     rt.reverb.enabled = enabled
     rt.reverb.hrtf_enabled = hrtf_enabled
     rt.reverb.wet = cam_pin(wet, 0.0, 1.0)
@@ -1214,17 +1222,28 @@ test "sound playback general dialogue music emitter detail and multi-listener" {
         game_sound_point3(0.0, 0.0, 0.0),
         game_sound_vector3(0.0, 1.0, 0.0),
         game_sound_vector3(0.0, 0.0, 1.0),
-        game_sound_vector3(0.0, 0.0, 0.0), false,
-        sound_environment_default(), true, true, 0, 0, 640, 480)
+        game_sound_vector3(0.0, 0.0, 0.0), GameSoundListenerFromCameraFlags {
+        underwater: false,
+        hrtf_enabled: true,
+        reverb_enabled: true,
+    },
+        sound_environment_default(), 0, 0, 640, 480)
     let listener1 = game_sound_listener_from_camera(1, 0,
         game_sound_point3(100.0, 0.0, 0.0),
         game_sound_vector3(0.0, 1.0, 0.0),
         game_sound_vector3(0.0, 0.0, 1.0),
-        game_sound_vector3(0.0, 0.0, 0.0), false,
-        sound_environment_default(), false, false, 0, 0, 640, 480)
+        game_sound_vector3(0.0, 0.0, 0.0), GameSoundListenerFromCameraFlags {
+        underwater: false,
+        hrtf_enabled: false,
+        reverb_enabled: false,
+    },
+        sound_environment_default(), 0, 0, 640, 480)
     sound_playback_set_listener(mut rt, listener0)
     sound_playback_set_listener(mut rt, listener1)
-    sound_playback_set_reverb_hrtf(mut rt, true, true, 0.4, 2.0)
+    sound_playback_set_reverb_hrtf(mut rt, SoundPlaybackSetReverbHrtfFlags {
+        enabled: true,
+        hrtf_enabled: true,
+    }, 0.4, 2.0)
     assert rt.reverb.hrtf_enabled && rt.reverb.wet == 0.4 &&
         rt.reverb.decay_time == 2.0
     let source = game_sound_source_empty()

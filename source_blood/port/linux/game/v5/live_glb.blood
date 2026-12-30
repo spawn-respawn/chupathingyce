@@ -73,18 +73,25 @@ fn live_palette_bv(info: GlbGeometry, env: GlbEnv, image_count: u32) -> u32 {
         (if info.rigs_count != 0 { 1 } else { 0 })
 }
 
-fn live_prim_json(mut out: [u8], pos_in: u64, write: bool, p: u32,
-    has_skin: bool, skin_start: u32, first: bool) -> u64 {
+@derive(Copy)
+struct LivePrimJsonFlags {
+    write: bool,
+    has_skin: bool,
+    first: bool,
+}
+
+fn live_prim_json(mut out: [u8], pos_in: u64, flags: LivePrimJsonFlags, p: u32, skin_start: u32) -> u64 {
+    let write = flags.write
     let pos = pos_in
     let a = p.to_u64() * 6
-    let mut_p = if !first { glb_ch(mut out, pos, 44, write) } else { pos }
+    let mut_p = if !flags.first { glb_ch(mut out, pos, 44, write) } else { pos }
     mut_p = glb_lit(mut out, mut_p, T_PRIM_POS, write)
     mut_p = glb_dec(mut out, mut_p, write, a)
     mut_p = glb_lit(mut out, mut_p, T_PRIM_NORMAL, write)
     mut_p = glb_dec(mut out, mut_p, write, a + 1)
     mut_p = glb_lit(mut out, mut_p, T_PRIM_UV0, write)
     mut_p = glb_dec(mut out, mut_p, write, a + 2)
-    if has_skin && p >= skin_start {
+    if flags.has_skin && p >= skin_start {
         mut_p = glb_lit(mut out, mut_p, L_PRIM_JOINTS, write)
         mut_p = glb_dec(mut out, mut_p, write, a + 3)
         mut_p = glb_lit(mut out, mut_p, L_PRIM_WEIGHTS, write)
@@ -188,15 +195,15 @@ fn live_json(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     let p0: u32 = if has_skin { info.skin_start } else { info.prims }
     let pi: u32 = 0
     while pi < p0 {
-        mut_p = live_prim_json(mut out, mut_p, write, pi, has_skin, info.skin_start, pi == 0)
+        mut_p = live_prim_json(mut out, mut_p, LivePrimJsonFlags { write: write, has_skin: has_skin, first: pi == 0 }, pi, info.skin_start)
         pi += 1
     }
     if has_skin {
         mut_p = glb_lit(mut out, mut_p, L_MESH_SPLIT, write)
         pi = info.skin_start
         while pi < info.prims {
-            mut_p = live_prim_json(mut out, mut_p, write, pi, true,
-                info.skin_start, pi == info.skin_start)
+            mut_p = live_prim_json(mut out, mut_p, LivePrimJsonFlags { write: write, has_skin: true, first: pi == info.skin_start }, pi,
+                info.skin_start)
             pi += 1
         }
         mut_p = glb_lit(mut out, mut_p, L_MESHES_END, write)

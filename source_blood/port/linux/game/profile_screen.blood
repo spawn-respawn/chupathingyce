@@ -72,10 +72,15 @@ pub const PROFILE_MAP_NAMES: [str; 13] = [
     "Chiron TL34", "Rat Race", "Sidewinder", "Wizard",
 ]
 
-pub fn profile_screen_section_name(section: i16, linked: bool,
-                                   has_this_device: bool) -> str {
-    if section == PROFILE_SECTION_LINK && linked {
-        if has_this_device { "SIGN OUT" } else { "UNLINK THIS DEVICE" }
+@derive(Copy)
+pub struct ProfileScreenSectionNameFlags {
+    linked: bool,
+    has_this_device: bool,
+}
+
+pub fn profile_screen_section_name(section: i16, flags: ProfileScreenSectionNameFlags) -> str {
+    if section == PROFILE_SECTION_LINK && flags.linked {
+        if flags.has_this_device { "SIGN OUT" } else { "UNLINK THIS DEVICE" }
     } else if section >= 0 && section < NUMBER_OF_PROFILE_SECTIONS {
         PROFILE_SECTION_NAMES[section.to_u64()]
     } else { "" }
@@ -167,15 +172,26 @@ pub fn profile_screen_map_name(move map: str) -> str {
 
 test "profile screen sections and names" {
     assert NUMBER_OF_PROFILE_SECTIONS == 7
-    assert profile_screen_section_name(PROFILE_SECTION_OVERVIEW, false,
-        false) == "OVERVIEW"
-    assert profile_screen_section_name(PROFILE_SECTION_LINK, false,
-        false) == "LINK PROFILE"
-    assert profile_screen_section_name(PROFILE_SECTION_LINK, true,
-        true) == "SIGN OUT"
-    assert profile_screen_section_name(PROFILE_SECTION_LINK, true,
-        false) == "UNLINK THIS DEVICE"
-    assert profile_screen_section_name(99, true, true) == ""
+    assert profile_screen_section_name(PROFILE_SECTION_OVERVIEW, ProfileScreenSectionNameFlags {
+        linked: false,
+        has_this_device: false,
+    }) == "OVERVIEW"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, ProfileScreenSectionNameFlags {
+        linked: false,
+        has_this_device: false,
+    }) == "LINK PROFILE"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, ProfileScreenSectionNameFlags {
+        linked: true,
+        has_this_device: true,
+    }) == "SIGN OUT"
+    assert profile_screen_section_name(PROFILE_SECTION_LINK, ProfileScreenSectionNameFlags {
+        linked: true,
+        has_this_device: false,
+    }) == "UNLINK THIS DEVICE"
+    assert profile_screen_section_name(99, ProfileScreenSectionNameFlags {
+        linked: true,
+        has_this_device: true,
+    }) == ""
     assert profile_screen_section_open(PROFILE_SECTION_COPIES, false) ==
         false
     assert profile_screen_section_open(PROFILE_SECTION_COPIES, true)

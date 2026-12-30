@@ -87,11 +87,16 @@ pub fn dedicated_skip_team_for_one(teams: bool, people: i32) -> bool {
     teams && people <= 1
 }
 
-pub fn dedicated_lobby_countdown_ms(skip_lobby: bool,
-                                    halo2_mode: bool) -> u32 {
-    if skip_lobby {
+@derive(Copy)
+pub struct DedicatedLobbyCountdownMsFlags {
+    skip_lobby: bool,
+    halo2_mode: bool,
+}
+
+pub fn dedicated_lobby_countdown_ms(flags: DedicatedLobbyCountdownMsFlags) -> u32 {
+    if flags.skip_lobby {
         SKIP_LOBBY_COUNTDOWN_MILLISECONDS
-    } else if halo2_mode {
+    } else if flags.halo2_mode {
         HALO2_LOBBY_COUNTDOWN_MILLISECONDS
     } else {
         0
@@ -127,9 +132,15 @@ test "dedicated playlist timing and bounds" {
     assert dedicated_skip_team_for_one(true, 1)
     assert !dedicated_skip_team_for_one(true, 2)
     assert !dedicated_skip_team_for_one(false, 1)
-    assert dedicated_lobby_countdown_ms(true, true) ==
+    assert dedicated_lobby_countdown_ms(DedicatedLobbyCountdownMsFlags {
+        skip_lobby: true,
+        halo2_mode: true,
+    }) ==
         SKIP_LOBBY_COUNTDOWN_MILLISECONDS
-    assert dedicated_lobby_countdown_ms(false, true) ==
+    assert dedicated_lobby_countdown_ms(DedicatedLobbyCountdownMsFlags {
+        skip_lobby: false,
+        halo2_mode: true,
+    }) ==
         HALO2_LOBBY_COUNTDOWN_MILLISECONDS
     assert dedicated_king_of_people(2, 3, false) == 2
     assert dedicated_king_of_people(2, 3, true) == 5

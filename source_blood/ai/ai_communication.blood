@@ -783,10 +783,15 @@ pub fn ai_comm_conversation_status(active_status_max: i32,
     if active_status_max != 0 { active_status_max } else { recent_status }
 }
 
-pub fn ai_comm_recent_conversation_status(unable_to_begin: bool,
-                                          finished_successfully: bool) -> i32 {
-    if unable_to_begin { 5 }
-    else if finished_successfully { 6 }
+@derive(Copy)
+pub struct AiCommRecentConversationStatusFlags {
+    unable_to_begin: bool,
+    finished_successfully: bool,
+}
+
+pub fn ai_comm_recent_conversation_status(flags: AiCommRecentConversationStatusFlags) -> i32 {
+    if flags.unable_to_begin { 5 }
+    else if flags.finished_successfully { 6 }
     else { 7 }
 }
 
@@ -1024,30 +1029,41 @@ test "ai communication talk weight and timer updates" {
     assert !noncombat.has_event_timeout
 }
 
+@derive(Copy)
+pub struct AiCommConversationShouldStopFlags {
+    anyone_died: bool,
+    damaged: bool,
+    visible_enemy: bool,
+    alerted: bool,
+}
+
 // Conversation stop/begin flag checks (AI_COMM_CONV_*).
-pub fn ai_comm_conversation_should_stop(flags: u32, anyone_died: bool,
-                                        damaged: bool, visible_enemy: bool,
-                                        alerted: bool) -> bool {
+pub fn ai_comm_conversation_should_stop(flags: u32, options: AiCommConversationShouldStopFlags) -> bool {
     if (flags & (1u32 << AI_COMM_CONV_STOP_IF_ANYONE_DIES)) != 0 &&
-        anyone_died { return true }
-    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_DAMAGED)) != 0 && damaged {
+        options.anyone_died { return true }
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_DAMAGED)) != 0 && options.damaged {
         return true
     }
     if (flags & (1u32 << AI_COMM_CONV_STOP_IF_VISIBLE_ENEMY)) != 0 &&
-        visible_enemy { return true }
-    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_ALERTED)) != 0 && alerted {
+        options.visible_enemy { return true }
+    if (flags & (1u32 << AI_COMM_CONV_STOP_IF_ALERTED)) != 0 && options.alerted {
         return true
     }
     false
 }
 
+@derive(Copy)
+pub struct AiCommConversationPlayerRequirementsFlags {
+    player_visible: bool,
+    player_looking: bool,
+}
+
 pub fn ai_comm_conversation_player_requirements(flags: u32,
-                                                player_visible: bool,
-                                                player_looking: bool) -> bool {
+                                                options: AiCommConversationPlayerRequirementsFlags) -> bool {
     if (flags & (1u32 << AI_COMM_CONV_PLAYER_MUST_BE_VISIBLE)) != 0 &&
-        !player_visible { return false }
+        !options.player_visible { return false }
     if (flags & (1u32 << AI_COMM_CONV_PLAYER_MUST_BE_LOOKING)) != 0 &&
-        !player_looking { return false }
+        !options.player_looking { return false }
     true
 }
 
@@ -1075,9 +1091,18 @@ test "ai communication conversation and dialogue selection" {
     assert ai_comm_conversation_state_status(conversation) == 4
     assert ai_comm_conversation_status(0, 6) == 6
     assert ai_comm_conversation_status(3, 6) == 3
-    assert ai_comm_recent_conversation_status(true, true) == 5
-    assert ai_comm_recent_conversation_status(false, true) == 6
-    assert ai_comm_recent_conversation_status(false, false) == 7
+    assert ai_comm_recent_conversation_status(AiCommRecentConversationStatusFlags {
+        unable_to_begin: true,
+        finished_successfully: true,
+    }) == 5
+    assert ai_comm_recent_conversation_status(AiCommRecentConversationStatusFlags {
+        unable_to_begin: false,
+        finished_successfully: true,
+    }) == 6
+    assert ai_comm_recent_conversation_status(AiCommRecentConversationStatusFlags {
+        unable_to_begin: false,
+        finished_successfully: false,
+    }) == 7
     assert ai_comm_participant_count(12) == 8
     assert ai_comm_participant_count(-1) == 0
     let reply = AI_COMM_REPLY_TABLE[0]
@@ -1105,18 +1130,60 @@ test "ai communication conversation flags and name validation" {
     let stop_damaged = 1u32 << AI_COMM_CONV_STOP_IF_DAMAGED
     let stop_visible = 1u32 << AI_COMM_CONV_STOP_IF_VISIBLE_ENEMY
     let stop_alerted = 1u32 << AI_COMM_CONV_STOP_IF_ALERTED
-    assert ai_comm_conversation_should_stop(stop_died, true, false, false, false)
-    assert !ai_comm_conversation_should_stop(stop_died, false, true, true, true)
-    assert ai_comm_conversation_should_stop(stop_damaged, false, true, false, false)
-    assert ai_comm_conversation_should_stop(stop_visible, false, false, true, false)
-    assert ai_comm_conversation_should_stop(stop_alerted, false, false, false, true)
-    assert !ai_comm_conversation_should_stop(0, true, true, true, true)
+    assert ai_comm_conversation_should_stop(stop_died, AiCommConversationShouldStopFlags {
+        anyone_died: true,
+        damaged: false,
+        visible_enemy: false,
+        alerted: false,
+    })
+    assert !ai_comm_conversation_should_stop(stop_died, AiCommConversationShouldStopFlags {
+        anyone_died: false,
+        damaged: true,
+        visible_enemy: true,
+        alerted: true,
+    })
+    assert ai_comm_conversation_should_stop(stop_damaged, AiCommConversationShouldStopFlags {
+        anyone_died: false,
+        damaged: true,
+        visible_enemy: false,
+        alerted: false,
+    })
+    assert ai_comm_conversation_should_stop(stop_visible, AiCommConversationShouldStopFlags {
+        anyone_died: false,
+        damaged: false,
+        visible_enemy: true,
+        alerted: false,
+    })
+    assert ai_comm_conversation_should_stop(stop_alerted, AiCommConversationShouldStopFlags {
+        anyone_died: false,
+        damaged: false,
+        visible_enemy: false,
+        alerted: true,
+    })
+    assert !ai_comm_conversation_should_stop(0, AiCommConversationShouldStopFlags {
+        anyone_died: true,
+        damaged: true,
+        visible_enemy: true,
+        alerted: true,
+    })
     let need_visible = 1u32 << AI_COMM_CONV_PLAYER_MUST_BE_VISIBLE
     let need_looking = 1u32 << AI_COMM_CONV_PLAYER_MUST_BE_LOOKING
-    assert ai_comm_conversation_player_requirements(need_visible, true, false)
-    assert !ai_comm_conversation_player_requirements(need_visible, false, true)
-    assert ai_comm_conversation_player_requirements(need_looking, false, true)
-    assert !ai_comm_conversation_player_requirements(need_looking, true, false)
+    assert ai_comm_conversation_player_requirements(need_visible, AiCommConversationPlayerRequirementsFlags {
+        player_visible: true,
+        player_looking: false,
+    })
+    assert !ai_comm_conversation_player_requirements(need_visible, AiCommConversationPlayerRequirementsFlags {
+        player_visible: false,
+        player_looking: true,
+    })
+    assert ai_comm_conversation_player_requirements(need_looking, AiCommConversationPlayerRequirementsFlags {
+        player_visible: false,
+        player_looking: true,
+    })
+    assert !ai_comm_conversation_player_requirements(need_looking, AiCommConversationPlayerRequirementsFlags {
+        player_visible: true,
+        player_looking: false,
+    })
     assert ai_comm_conversation_keep_trying(1u32 << AI_COMM_CONV_KEEP_TRYING)
     assert !ai_comm_conversation_keep_trying(0)
     assert ai_comm_type_valid(0)

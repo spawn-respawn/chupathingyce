@@ -106,9 +106,15 @@ pub fn debug_rgb_to_pixel32(color: DebugRgbColor) -> u32 {
     (blue | (green << 8) | (red << 16)).to_u32()
 }
 
-pub fn rasterizer_debug_drawing_begin(opaque: bool, draw_debug_geometry: bool,
+@derive(Copy)
+pub struct RasterizerDebugDrawingBeginFlags {
+    opaque: bool,
+    draw_debug_geometry: bool,
+}
+
+pub fn rasterizer_debug_drawing_begin(flags: RasterizerDebugDrawingBeginFlags,
     zbias: f32, mut state: DebugRenderState) -> DebugRenderState {
-    if !draw_debug_geometry { return state }
+    if !flags.draw_debug_geometry { return state }
     state.vertex_shader_permutation = 0
     state.vertex_shader_type = 9
     state.cull_none = true
@@ -119,7 +125,7 @@ pub fn rasterizer_debug_drawing_begin(opaque: bool, draw_debug_geometry: bool,
     state.pixel_shader_combiner_count = 1
     state.pixel_shader_final_abcd = 4
     state.pixel_shader_final_efg = 0
-    if opaque {
+    if flags.opaque {
         state.blend_enable = false
         state.alpha_test_enable = false
         state.depth_write_enable = true
@@ -154,16 +160,22 @@ pub fn _rasterizer_debug_immediate_begin(zbias: f32,
 
 pub fn _rasterizer_debug_immediate_end() -> () {}
 
-pub fn debug_vertex_set(previous: DebugVertex, has_previous: bool,
-    color: DebugRgbColor, has_color: bool, point: DebugPoint3) -> DebugVertex {
+@derive(Copy)
+pub struct DebugVertexSetFlags {
+    has_previous: bool,
+    has_color: bool,
+}
+
+pub fn debug_vertex_set(previous: DebugVertex, flags: DebugVertexSetFlags,
+    color: DebugRgbColor, point: DebugPoint3) -> DebugVertex {
     let mut_vertex = debug_vertex_empty()
-    if has_color {
+    if flags.has_color {
         mut_vertex.color[0] = color.red
         mut_vertex.color[1] = color.green
         mut_vertex.color[2] = color.blue
         mut_vertex.color[3] = 1.0
         mut_vertex.color_given = true
-    } else if has_previous {
+    } else if flags.has_previous {
         mut_vertex.color = previous.color
     }
     mut_vertex.position[0] = point.x
@@ -215,19 +227,40 @@ pub fn debug_draw_screenspace(primitive: i16, points: [DebugPoint2],
 pub fn _rasterizer_debug_immediate_line(p0: DebugPoint3, p1: DebugPoint3,
     color0: DebugRgbColor, color1: DebugRgbColor, has_color1: bool) -> ([DebugVertex; 2], DebugDrawBatch) {
     let mut_vertices = [debug_vertex_empty(); 2]
-    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), false, color0, true, p0)
-    mut_vertices[1] = debug_vertex_set(mut_vertices[0], true, color1, has_color1, p1)
+    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), DebugVertexSetFlags {
+        has_previous: false,
+        has_color: true,
+    }, color0, p0)
+    mut_vertices[1] = debug_vertex_set(mut_vertices[0], DebugVertexSetFlags {
+        has_previous: true,
+        has_color: has_color1,
+    }, color1, p1)
     (mut_vertices, debug_draw(RD_PRIMITIVE_LINES, mut_vertices))
+}
+
+@derive(Copy)
+pub struct RasterizerDebugImmediateTriangleFlags {
+    has_color1: bool,
+    has_color2: bool,
 }
 
 pub fn _rasterizer_debug_immediate_triangle(p0: DebugPoint3, p1: DebugPoint3,
     p2: DebugPoint3, color0: DebugRgbColor, color1: DebugRgbColor,
-    color2: DebugRgbColor, has_color1: bool, has_color2: bool)
+    color2: DebugRgbColor, flags: RasterizerDebugImmediateTriangleFlags)
     -> ([DebugVertex; 3], DebugDrawBatch) {
     let mut_vertices = [debug_vertex_empty(); 3]
-    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), false, color0, true, p0)
-    mut_vertices[1] = debug_vertex_set(mut_vertices[0], true, color1, has_color1, p1)
-    mut_vertices[2] = debug_vertex_set(mut_vertices[1], true, color2, has_color2, p2)
+    mut_vertices[0] = debug_vertex_set(debug_vertex_empty(), DebugVertexSetFlags {
+        has_previous: false,
+        has_color: true,
+    }, color0, p0)
+    mut_vertices[1] = debug_vertex_set(mut_vertices[0], DebugVertexSetFlags {
+        has_previous: true,
+        has_color: flags.has_color1,
+    }, color1, p1)
+    mut_vertices[2] = debug_vertex_set(mut_vertices[1], DebugVertexSetFlags {
+        has_previous: true,
+        has_color: flags.has_color2,
+    }, color2, p2)
     (mut_vertices, debug_draw(RD_PRIMITIVE_TRIANGLES, mut_vertices))
 }
 
@@ -276,12 +309,15 @@ pub fn _rasterizer_debug_immediate_linestrip_screenspace(points: [DebugPoint2],
 }
 
 test "debug vertex inherits held color when absent" {
-    let first = debug_vertex_set(debug_vertex_empty(), false,
-        DebugRgbColor { red: 1.0, green: 0.5, blue: 0.25 }, true,
+    let first = debug_vertex_set(debug_vertex_empty(), DebugVertexSetFlags {
+        has_previous: false,
+        has_color: true,
+    },
+        DebugRgbColor { red: 1.0, green: 0.5, blue: 0.25 },
         DebugPoint3 { x: 1.0, y: 2.0, z: 3.0 })
     assert first.color_given && first.color[0] == 1.0 && first.position[2] == 3.0
-    let second = debug_vertex_set(first, true,
-        DebugRgbColor { red: 0.0, green: 0.0, blue: 0.0 }, false,
+    let second = debug_vertex_set(first, DebugVertexSetFlags { has_previous: true, has_color: false },
+        DebugRgbColor { red: 0.0, green: 0.0, blue: 0.0 },
         DebugPoint3 { x: 4.0, y: 5.0, z: 6.0 })
     assert !second.color_given && second.color[0] == 1.0 && second.position[1] == 5.0
 }

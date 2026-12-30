@@ -154,10 +154,16 @@ pub fn delta_key_shown(list: str, apple: bool, size: i32) -> str {
     delta_truncate(shown, size)
 }
 
-pub fn delta_back_hold_step(mut hold: DeltaBackHold, back_down: bool,
-                            armed: bool, now: u32) -> i32 {
+@derive(Copy)
+pub struct DeltaBackHoldStepFlags {
+    back_down: bool,
+    armed: bool,
+}
+
+pub fn delta_back_hold_step(mut hold: DeltaBackHold, flags: DeltaBackHoldStepFlags, now: u32) -> i32 {
+    let armed = flags.armed
     let mut_result: i32 = 0
-    if back_down && hold.held == 0 {
+    if flags.back_down && hold.held == 0 {
         hold.held = 1
         hold.since = now
         hold.opened = 0
@@ -165,7 +171,7 @@ pub fn delta_back_hold_step(mut hold: DeltaBackHold, back_down: bool,
             hold.opened = -1
         }
     }
-    if back_down {
+    if flags.back_down {
         if hold.opened < 0 {
             return DELTA_BACK_PASS
         }
@@ -205,18 +211,24 @@ pub fn delta_back_hold_cancel(mut hold: DeltaBackHold) {
     }
 }
 
-pub fn delta_back_start_step(mut hold: DeltaBackStart, back_down: bool,
-                             start_down: bool, armed: bool, now: u32)
+@derive(Copy)
+pub struct DeltaBackStartStepFlags {
+    back_down: bool,
+    start_down: bool,
+    armed: bool,
+}
+
+pub fn delta_back_start_step(mut hold: DeltaBackStart, flags: DeltaBackStartStepFlags, now: u32)
     -> i32 {
     let mut_result: i32 = 0
-    if back_down && start_down {
+    if flags.back_down && flags.start_down {
         if hold.both == 0 {
             hold.both = 1
             hold.since = now
             hold.opened = 0
         }
         hold.taken = 1
-        if hold.opened == 0 && armed &&
+        if hold.opened == 0 && flags.armed &&
             now.wrapping_sub(hold.since) >= DELTA_BACK_START_HOLD {
             hold.opened = 1
             mut_result |= DELTA_BACK_START_OPEN
@@ -224,7 +236,7 @@ pub fn delta_back_start_step(mut hold: DeltaBackStart, back_down: bool,
     } else {
         hold.both = 0
         hold.opened = 0
-        if !back_down && !start_down {
+        if !flags.back_down && !flags.start_down {
             hold.taken = 0
         }
     }
@@ -254,15 +266,21 @@ pub fn delta_pad_guide_label(pad: i32) -> str {
     GUIDE_LABELS[pad_index(pad)]
 }
 
+@derive(Copy)
+pub struct DeltaHintTextFlags {
+    guide_button: bool,
+    hold_back: bool,
+}
+
 pub fn delta_hint_text(size: i32, pad: i32, key: str,
-                       guide_button: bool, hold_back: bool) -> str {
+                       flags: DeltaHintTextFlags) -> str {
     if size <= 0 {
         return ""
     }
     let the_key = if key.len() > 0 { key } else { "F3" }
-    let text = if pad != 0 && hold_back {
+    let text = if pad != 0 && flags.hold_back {
         "Hold ${delta_pad_back_name(pad)} for the Delta Guide"
-    } else if pad != 0 && guide_button {
+    } else if pad != 0 && flags.guide_button {
         "Press ${delta_pad_guide_name(pad)} for the Delta Guide"
     } else {
         "Press ${the_key} for the Delta Guide"
@@ -270,10 +288,19 @@ pub fn delta_hint_text(size: i32, pad: i32, key: str,
     delta_truncate(text, size)
 }
 
+@derive(Copy)
+pub struct DeltaHintTextForFlags {
+    guide_button: bool,
+    hold_back: bool,
+    apple: bool,
+}
+
 pub fn delta_hint_text_for(size: i32, pad: i32, key: str,
-                           guide_button: bool, hold_back: bool,
-                           apple: bool) -> str {
-    delta_hint_text(size, pad, key, guide_button && !apple, hold_back)
+                           flags: DeltaHintTextForFlags) -> str {
+    delta_hint_text(size, pad, key, DeltaHintTextFlags {
+        guide_button: flags.guide_button && !flags.apple,
+        hold_back: flags.hold_back,
+    })
 }
 
 test "delta keys split and Mac key choice" {
@@ -295,52 +322,81 @@ test "delta keys split and Mac key choice" {
 
 test "delta back hold opens once and taps pass for two reads" {
     let hold = delta_back_hold_empty()
-    assert delta_back_hold_step(mut hold, true, true, 1000) == 0
+    assert delta_back_hold_step(mut hold, DeltaBackHoldStepFlags { back_down: true, armed: true }, 1000) == 0
     assert hold.held == 1 && hold.opened == 0
-    assert delta_back_hold_step(mut hold, true, true, 1599) == 0
-    assert delta_back_hold_step(mut hold, true, true, 1600) ==
+    assert delta_back_hold_step(mut hold, DeltaBackHoldStepFlags { back_down: true, armed: true }, 1599) == 0
+    assert delta_back_hold_step(mut hold, DeltaBackHoldStepFlags { back_down: true, armed: true }, 1600) ==
         DELTA_BACK_OPEN
     assert hold.opened == 1
-    assert delta_back_hold_step(mut hold, true, true, 1700) == 0
-    assert delta_back_hold_step(mut hold, false, true, 1700) == 0
+    assert delta_back_hold_step(mut hold, DeltaBackHoldStepFlags { back_down: true, armed: true }, 1700) == 0
+    assert delta_back_hold_step(mut hold, DeltaBackHoldStepFlags {
+        back_down: false,
+        armed: true,
+    }, 1700) == 0
     assert hold.held == 0 && hold.opened == 0
 
     let tap = delta_back_hold_empty()
-    assert delta_back_hold_step(mut tap, true, true, 2000) == 0
-    assert delta_back_hold_step(mut tap, false, true, 2100) ==
+    assert delta_back_hold_step(mut tap, DeltaBackHoldStepFlags { back_down: true, armed: true }, 2000) == 0
+    assert delta_back_hold_step(mut tap, DeltaBackHoldStepFlags { back_down: false, armed: true }, 2100) ==
         DELTA_BACK_PASS
     assert tap.tapping == 1 && tap.tap_reads == 1
-    assert delta_back_hold_step(mut tap, false, true, 2101) ==
+    assert delta_back_hold_step(mut tap, DeltaBackHoldStepFlags { back_down: false, armed: true }, 2101) ==
         DELTA_BACK_PASS
     assert tap.tap_reads == 2
-    assert delta_back_hold_step(mut tap, false, true, 2240) == 0
+    assert delta_back_hold_step(mut tap, DeltaBackHoldStepFlags { back_down: false, armed: true }, 2240) == 0
     assert tap.tapping == 0
 
     let disarmed = delta_back_hold_empty()
-    assert delta_back_hold_step(mut disarmed, true, false, 3000) ==
+    assert delta_back_hold_step(mut disarmed, DeltaBackHoldStepFlags {
+        back_down: true,
+        armed: false,
+    }, 3000) ==
         DELTA_BACK_PASS
     assert disarmed.opened == -1
     let cancel = delta_back_hold_empty()
-    delta_back_hold_step(mut cancel, true, true, 4000)
+    delta_back_hold_step(mut cancel, DeltaBackHoldStepFlags { back_down: true, armed: true }, 4000)
     delta_back_hold_cancel(mut cancel)
     assert cancel.opened == 2 && cancel.tapping == 0
-    assert delta_back_hold_step(mut cancel, false, true, 4010) == 0
+    assert delta_back_hold_step(mut cancel, DeltaBackHoldStepFlags {
+        back_down: false,
+        armed: true,
+    }, 4010) == 0
 }
 
 test "delta back start hold and hint text" {
     let both = delta_back_start_empty()
-    assert delta_back_start_step(mut both, true, true, true, 0) ==
+    assert delta_back_start_step(mut both, DeltaBackStartStepFlags {
+        back_down: true,
+        start_down: true,
+        armed: true,
+    }, 0) ==
         DELTA_BACK_START_TAKE
     assert both.both == 1 && both.taken == 1 && both.opened == 0
-    assert delta_back_start_step(mut both, true, true, true, 999) ==
+    assert delta_back_start_step(mut both, DeltaBackStartStepFlags {
+        back_down: true,
+        start_down: true,
+        armed: true,
+    }, 999) ==
         DELTA_BACK_START_TAKE
-    assert delta_back_start_step(mut both, true, true, true, 1000) ==
+    assert delta_back_start_step(mut both, DeltaBackStartStepFlags {
+        back_down: true,
+        start_down: true,
+        armed: true,
+    }, 1000) ==
         DELTA_BACK_START_OPEN | DELTA_BACK_START_TAKE
     assert both.opened == 1
-    assert delta_back_start_step(mut both, false, true, true, 1100) ==
+    assert delta_back_start_step(mut both, DeltaBackStartStepFlags {
+        back_down: false,
+        start_down: true,
+        armed: true,
+    }, 1100) ==
         DELTA_BACK_START_TAKE
     assert both.both == 0 && both.taken == 1
-    assert delta_back_start_step(mut both, false, false, true, 1101) == 0
+    assert delta_back_start_step(mut both, DeltaBackStartStepFlags {
+        back_down: false,
+        start_down: false,
+        armed: true,
+    }, 1101) == 0
     assert both.taken == 0
 
     assert delta_hint_due(0, 0)
@@ -352,19 +408,34 @@ test "delta back start hold and hint text" {
     assert delta_pad_back_name(99) == "Back"
     assert delta_pad_guide_name(3) == "the Home button"
     assert delta_pad_guide_label(4) == "STEAM BUTTON"
-    assert delta_hint_text(64, 2, "F3", false, true) ==
+    assert delta_hint_text(64, 2, "F3", DeltaHintTextFlags { guide_button: false, hold_back: true }) ==
         "Hold Share for the Delta Guide"
-    assert delta_hint_text(64, 2, "F3", true, false) ==
+    assert delta_hint_text(64, 2, "F3", DeltaHintTextFlags { guide_button: true, hold_back: false }) ==
         "Press the PS button for the Delta Guide"
-    assert delta_hint_text(64, 0, "", false, false) ==
+    assert delta_hint_text(64, 0, "", DeltaHintTextFlags { guide_button: false, hold_back: false }) ==
         "Press F3 for the Delta Guide"
-    assert delta_hint_text(64, 0, "\\", false, true) ==
+    assert delta_hint_text(64, 0, "\\", DeltaHintTextFlags { guide_button: false, hold_back: true }) ==
         "Press \\ for the Delta Guide"
-    assert delta_hint_text_for(64, 2, "F3", true, true, true) ==
+    assert delta_hint_text_for(64, 2, "F3", DeltaHintTextForFlags {
+        guide_button: true,
+        hold_back: true,
+        apple: true,
+    }) ==
         "Hold Share for the Delta Guide"
-    assert delta_hint_text_for(64, 2, "F3", true, false, true) ==
+    assert delta_hint_text_for(64, 2, "F3", DeltaHintTextForFlags {
+        guide_button: true,
+        hold_back: false,
+        apple: true,
+    }) ==
         "Press F3 for the Delta Guide"
-    assert delta_hint_text_for(64, 2, "F3", true, false, false) ==
+    assert delta_hint_text_for(64, 2, "F3", DeltaHintTextForFlags {
+        guide_button: true,
+        hold_back: false,
+        apple: false,
+    }) ==
         "Press the PS button for the Delta Guide"
-    assert delta_hint_text(10, 0, "F3", false, false) == "Press F3 "
+    assert delta_hint_text(10, 0, "F3", DeltaHintTextFlags {
+        guide_button: false,
+        hold_back: false,
+    }) == "Press F3 "
 }

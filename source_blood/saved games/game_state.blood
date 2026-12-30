@@ -343,17 +343,23 @@ pub fn game_state_data_allocation_size(maximum_count: i16,
         GAME_STATE_DATA_ARRAY_HEADER_BYTES.to_i32()
 }
 
+@derive(Copy)
+pub struct GameStateDataArrayValidFlags {
+    live_valid: bool,
+    owns_elements: bool,
+}
+
 // game_state_image_data_valid: all header fields except the name must match
 // the live array's shape, counts must fit the capacity, and a valid array
 // must have an identifier to hand out while an invalid one must not replace
 // a valid live array. The caller supplies the normalized boolean bytes.
 pub fn game_state_data_array_valid(data: GameStateDataArrayHeader,
-                                   live_valid: bool, owns_elements: bool,
+                                   flags: GameStateDataArrayValidFlags,
                                    maximum_count: i16,
                                    element_size: i16) -> bool {
     if data.signature != GAME_STATE_DATA_ARRAY_SIGNATURE { return false }
     if data.maximum_count != maximum_count ||
-        data.size != element_size || !owns_elements {
+        data.size != element_size || !flags.owns_elements {
         return false
     }
     if data.count < 0 || data.count > data.maximum_count ||
@@ -364,7 +370,7 @@ pub fn game_state_data_array_valid(data: GameStateDataArrayHeader,
     }
     let valid = data.valid != 0
     if valid && data.next_identifier == 0 { return false }
-    if !valid && live_valid { return false }
+    if !valid && flags.live_valid { return false }
     true
 }
 
@@ -414,13 +420,18 @@ pub fn game_state_allocation_size_valid(size: i32) -> bool {
     size >= 0 && (size & GAME_STATE_ALLOCATION_ALIGNMENT_MASK.to_i32()) == 0
 }
 
+@derive(Copy)
+pub struct GameStateRevertOutcomeFlags {
+    saved_game_valid: bool,
+    recover_hack: bool,
+    read_succeeded: bool,
+}
+
 // game_state_revert branch choice: 0 saved_game_valid false and no recover hack
 // resets the map; 1 storage read failed and resets; 2 read succeeded.
-pub fn game_state_revert_outcome(saved_game_valid: bool,
-                                 recover_hack: bool,
-                                 read_succeeded: bool) -> i32 {
-    if !saved_game_valid && !recover_hack { 0 }
-    else if !read_succeeded { 1 }
+pub fn game_state_revert_outcome(flags: GameStateRevertOutcomeFlags) -> i32 {
+    if !flags.saved_game_valid && !flags.recover_hack { 0 }
+    else if !flags.read_succeeded { 1 }
     else { 2 }
 }
 
@@ -431,11 +442,16 @@ pub fn game_state_save_storage_ready(player_spawn_count: i32,
     player_spawn_count == 1 && free_bytes >= required_bytes
 }
 
+@derive(Copy)
+pub struct GameStatePersistentStorageHeaderAcceptFlags {
+    header_read: bool,
+    checksum_nonzero: bool,
+    header_valid: bool,
+}
+
 // game_state_test_persistent_storage header acceptance.
-pub fn game_state_persistent_storage_header_accept(header_read: bool,
-                                                    checksum_nonzero: bool,
-                                                    header_valid: bool) -> bool {
-    header_read && checksum_nonzero && header_valid
+pub fn game_state_persistent_storage_header_accept(flags: GameStatePersistentStorageHeaderAcceptFlags) -> bool {
+    flags.header_read && flags.checksum_nonzero && flags.header_valid
 }
 
 // game_state_set_revert_time / game_state_reverted comparison.
@@ -529,16 +545,44 @@ test "game state alignment revert and storage policy" {
     assert game_state_allocation_size_valid(1024)
     assert !game_state_allocation_size_valid(2)
     assert !game_state_allocation_size_valid(-4)
-    assert game_state_revert_outcome(false, false, false) == 0
-    assert game_state_revert_outcome(false, true, false) == 1
-    assert game_state_revert_outcome(true, false, false) == 1
-    assert game_state_revert_outcome(true, false, true) == 2
+    assert game_state_revert_outcome(GameStateRevertOutcomeFlags {
+        saved_game_valid: false,
+        recover_hack: false,
+        read_succeeded: false,
+    }) == 0
+    assert game_state_revert_outcome(GameStateRevertOutcomeFlags {
+        saved_game_valid: false,
+        recover_hack: true,
+        read_succeeded: false,
+    }) == 1
+    assert game_state_revert_outcome(GameStateRevertOutcomeFlags {
+        saved_game_valid: true,
+        recover_hack: false,
+        read_succeeded: false,
+    }) == 1
+    assert game_state_revert_outcome(GameStateRevertOutcomeFlags {
+        saved_game_valid: true,
+        recover_hack: false,
+        read_succeeded: true,
+    }) == 2
     assert game_state_save_storage_ready(1, 100, 100)
     assert !game_state_save_storage_ready(2, 100, 100)
     assert !game_state_save_storage_ready(1, 99, 100)
-    assert game_state_persistent_storage_header_accept(true, true, true)
-    assert !game_state_persistent_storage_header_accept(true, false, true)
-    assert !game_state_persistent_storage_header_accept(true, true, false)
+    assert game_state_persistent_storage_header_accept(GameStatePersistentStorageHeaderAcceptFlags {
+        header_read: true,
+        checksum_nonzero: true,
+        header_valid: true,
+    })
+    assert !game_state_persistent_storage_header_accept(GameStatePersistentStorageHeaderAcceptFlags {
+        header_read: true,
+        checksum_nonzero: false,
+        header_valid: true,
+    })
+    assert !game_state_persistent_storage_header_accept(GameStatePersistentStorageHeaderAcceptFlags {
+        header_read: true,
+        checksum_nonzero: true,
+        header_valid: false,
+    })
     assert game_state_revert_time_set(1234) == 1234
 }
 
@@ -558,25 +602,46 @@ test "game state data array and image window validation" {
         data: 0,
     }
     assert std.mem.size_of<GameStateDataArrayHeader>() == 56
-    assert game_state_data_array_valid(data, true, true, 8, 16)
+    assert game_state_data_array_valid(data, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: true,
+    }, 8, 16)
     assert game_state_data_array_good(data, true)
-    assert !game_state_data_array_valid(data, true, false, 8, 16)
+    assert !game_state_data_array_valid(data, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: false,
+    }, 8, 16)
     let bad_signature = data
     bad_signature.signature = 0
-    assert !game_state_data_array_valid(bad_signature, true, true, 8, 16)
+    assert !game_state_data_array_valid(bad_signature, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: true,
+    }, 8, 16)
     let no_identifier = data
     no_identifier.next_identifier = 0
-    assert !game_state_data_array_valid(no_identifier, false, true, 8, 16)
+    assert !game_state_data_array_valid(no_identifier, GameStateDataArrayValidFlags {
+        live_valid: false,
+        owns_elements: true,
+    }, 8, 16)
     let stale_valid = data
     stale_valid.valid = 0
-    assert !game_state_data_array_valid(stale_valid, true, true, 8, 16)
+    assert !game_state_data_array_valid(stale_valid, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: true,
+    }, 8, 16)
     assert !game_state_data_array_good(stale_valid, true)
     let bad_counts = data
     bad_counts.actual_count = 4
-    assert !game_state_data_array_valid(bad_counts, true, true, 8, 16)
+    assert !game_state_data_array_valid(bad_counts, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: true,
+    }, 8, 16)
     let bad_first_free = data
     bad_first_free.first_free_absolute_index = 9
-    assert !game_state_data_array_valid(bad_first_free, true, true, 8, 16)
+    assert !game_state_data_array_valid(bad_first_free, GameStateDataArrayValidFlags {
+        live_valid: true,
+        owns_elements: true,
+    }, 8, 16)
 
     assert game_state_image_contains(0x1000, 0x100, 0x1000, 0)
     assert game_state_image_contains(0x1000, 0x100, 0x10f0, 0x10)

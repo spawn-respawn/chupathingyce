@@ -47,22 +47,32 @@ pub fn network_objects_client_deleting(deleting: bool) -> bool {
     deleting
 }
 
-pub fn network_objects_may_delete(client_deleting: bool,
-                                  distributed_client: bool,
-                                  absolute_index: i32,
-                                  has_object: bool) -> bool {
-    client_deleting || !distributed_client || absolute_index < 0 ||
-        absolute_index >= NETWORK_OBJECTS_MAXIMUM_TRACKED || !has_object
+@derive(Copy)
+pub struct NetworkObjectsMayDeleteFlags {
+    client_deleting: bool,
+    distributed_client: bool,
+    has_object: bool,
 }
 
-pub fn network_objects_client_has(distributed_client: bool,
+pub fn network_objects_may_delete(flags: NetworkObjectsMayDeleteFlags,
+                                  absolute_index: i32) -> bool {
+    flags.client_deleting || !flags.distributed_client || absolute_index < 0 ||
+        absolute_index >= NETWORK_OBJECTS_MAXIMUM_TRACKED || !flags.has_object
+}
+
+@derive(Copy)
+pub struct NetworkObjectsClientHasFlags {
+    distributed_client: bool,
+    exists: bool,
+}
+
+pub fn network_objects_client_has(flags: NetworkObjectsClientHasFlags,
                                   object_index: i32,
                                   absolute_index: i32,
-                                  stored_index: i32,
-                                  exists: bool) -> bool {
-    distributed_client && object_index != -1 && absolute_index >= 0 &&
+                                  stored_index: i32) -> bool {
+    flags.distributed_client && object_index != -1 && absolute_index >= 0 &&
         absolute_index < NETWORK_OBJECTS_MAXIMUM_TRACKED &&
-        stored_index == object_index && exists
+        stored_index == object_index && flags.exists
 }
 
 pub fn network_objects_preserve_scenery_permutation(
@@ -82,10 +92,15 @@ pub fn network_objects_preserve_scenery_permutation(
     }
 }
 
-pub fn network_objects_object_networked(type_networked: bool,
-                                        being_deleted: bool,
+@derive(Copy)
+pub struct NetworkObjectsObjectNetworkedFlags {
+    type_networked: bool,
+    being_deleted: bool,
+}
+
+pub fn network_objects_object_networked(flags: NetworkObjectsObjectNetworkedFlags,
                                         absolute_index: i32) -> bool {
-    type_networked && !being_deleted &&
+    flags.type_networked && !flags.being_deleted &&
         absolute_index >= 0 &&
         absolute_index < NETWORK_OBJECTS_MAXIMUM_TRACKED
 }
@@ -111,15 +126,20 @@ pub fn distributed_object_vector_bounded(vector: [f32; 3], bound: f32)
         vector[2] >= -bound && vector[2] <= bound
 }
 
+@derive(Copy)
+pub struct DistributedObjectTransformValidFlags {
+    has_velocity: bool,
+    has_angular_velocity: bool,
+}
+
 pub fn distributed_object_transform_valid(
     position: [f32; 3], forward: [f32; 3], up: [f32; 3],
-    has_velocity: bool, velocity: [f32; 3],
-    has_angular_velocity: bool, angular_velocity: [f32; 3])
+    flags: DistributedObjectTransformValidFlags, velocity: [f32; 3], angular_velocity: [f32; 3])
     -> (bool, [f32; 3], [f32; 3]) {
     if !distributed_point_valid(position, NETWORK_OBJECTS_OBJECT_WORLD_BOUND) ||
-        (has_velocity && !distributed_object_vector_bounded(velocity,
+        (flags.has_velocity && !distributed_object_vector_bounded(velocity,
             NETWORK_OBJECTS_DISTRIBUTED_VELOCITY_BOUND)) ||
-        (has_angular_velocity && !distributed_object_vector_bounded(
+        (flags.has_angular_velocity && !distributed_object_vector_bounded(
             angular_velocity,
             NETWORK_OBJECTS_DISTRIBUTED_ANGULAR_VELOCITY_BOUND)) {
         return (false, forward, up)
@@ -137,13 +157,18 @@ pub fn distributed_object_vector_clamp(vector: [f32; 3], maximum: f32)
     } else { vector }
 }
 
-pub fn distributed_object_vehicle_unsteered(coop_active: bool,
-                                            is_vehicle: bool,
-                                            has_driver: bool,
-                                            driver_player_present: bool)
+@derive(Copy)
+pub struct DistributedObjectVehicleUnsteeredFlags {
+    coop_active: bool,
+    is_vehicle: bool,
+    has_driver: bool,
+    driver_player_present: bool,
+}
+
+pub fn distributed_object_vehicle_unsteered(flags: DistributedObjectVehicleUnsteeredFlags)
     -> bool {
-    coop_active && is_vehicle &&
-        (!has_driver || !driver_player_present)
+    flags.coop_active && flags.is_vehicle &&
+        (!flags.has_driver || !flags.driver_player_present)
 }
 
 pub fn network_objects_damage_animation_sends_due(sends: i32) -> bool {
@@ -169,16 +194,50 @@ test "network objects tables and predicates" {
         tables.dead_time[0] == -1
     assert network_objects_creating_host_object(true)
     assert network_objects_client_deleting(false) == false
-    assert network_objects_may_delete(true, true, 100, true)
-    assert network_objects_may_delete(false, false, 100, true)
-    assert !network_objects_may_delete(false, true, 100, true)
-    assert network_objects_may_delete(false, true, 200, true)
-    assert network_objects_client_has(true, 5, 5, 5, true)
-    assert !network_objects_client_has(false, 5, 5, 5, true)
-    assert !network_objects_client_has(true, 5, 5, 6, true)
-    assert network_objects_object_networked(true, false, 3)
-    assert !network_objects_object_networked(true, true, 3)
-    assert !network_objects_object_networked(true, false, 200)
+    assert network_objects_may_delete(NetworkObjectsMayDeleteFlags {
+        client_deleting: true,
+        distributed_client: true,
+        has_object: true,
+    }, 100)
+    assert network_objects_may_delete(NetworkObjectsMayDeleteFlags {
+        client_deleting: false,
+        distributed_client: false,
+        has_object: true,
+    }, 100)
+    assert !network_objects_may_delete(NetworkObjectsMayDeleteFlags {
+        client_deleting: false,
+        distributed_client: true,
+        has_object: true,
+    }, 100)
+    assert network_objects_may_delete(NetworkObjectsMayDeleteFlags {
+        client_deleting: false,
+        distributed_client: true,
+        has_object: true,
+    }, 200)
+    assert network_objects_client_has(NetworkObjectsClientHasFlags {
+        distributed_client: true,
+        exists: true,
+    }, 5, 5, 5)
+    assert !network_objects_client_has(NetworkObjectsClientHasFlags {
+        distributed_client: false,
+        exists: true,
+    }, 5, 5, 5)
+    assert !network_objects_client_has(NetworkObjectsClientHasFlags {
+        distributed_client: true,
+        exists: true,
+    }, 5, 5, 6)
+    assert network_objects_object_networked(NetworkObjectsObjectNetworkedFlags {
+        type_networked: true,
+        being_deleted: false,
+    }, 3)
+    assert !network_objects_object_networked(NetworkObjectsObjectNetworkedFlags {
+        type_networked: true,
+        being_deleted: true,
+    }, 3)
+    assert !network_objects_object_networked(NetworkObjectsObjectNetworkedFlags {
+        type_networked: true,
+        being_deleted: false,
+    }, 200)
     assert network_objects_entry_size(NETWORK_RULES_OBJECT_CHANGES_KIND) >
         0
     assert network_objects_entry_size(99) == 0
@@ -209,17 +268,33 @@ test "network objects transforms bounds and animations" {
     assert distributed_object_vector_bounded([1.0, 2.0, 3.0], 10.0)
     assert !distributed_object_vector_bounded([11.0, 0.0, 0.0], 10.0)
     let (valid, forward, up) = distributed_object_transform_valid(
-        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], true,
-        [0.0, 0.0, 0.0], true, [0.0, 0.0, 1.0])
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], DistributedObjectTransformValidFlags {
+        has_velocity: true,
+        has_angular_velocity: true,
+    },
+        [0.0, 0.0, 0.0], [0.0, 0.0, 1.0])
     assert valid && forward[0] == 1.0 && up[1] == 1.0
     let (bad_vel, _, _) = distributed_object_transform_valid(
-        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], true,
-        [20000.0, 0.0, 0.0], false, [0.0, 0.0, 0.0])
+        [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], DistributedObjectTransformValidFlags {
+        has_velocity: true,
+        has_angular_velocity: false,
+    },
+        [20000.0, 0.0, 0.0], [0.0, 0.0, 0.0])
     assert !bad_vel
     let clamped = distributed_object_vector_clamp([3.0, 4.0, 0.0], 2.5)
     assert clamped[0] == 1.5 && clamped[1] == 2.0
-    assert distributed_object_vehicle_unsteered(true, true, false, false)
-    assert !distributed_object_vehicle_unsteered(false, true, true, false)
+    assert distributed_object_vehicle_unsteered(DistributedObjectVehicleUnsteeredFlags {
+        coop_active: true,
+        is_vehicle: true,
+        has_driver: false,
+        driver_player_present: false,
+    })
+    assert !distributed_object_vehicle_unsteered(DistributedObjectVehicleUnsteeredFlags {
+        coop_active: false,
+        is_vehicle: true,
+        has_driver: true,
+        driver_player_present: false,
+    })
     assert network_objects_damage_animation_sends_due(3)
     assert !network_objects_damage_animation_sends_due(4)
     assert network_objects_damage_animation_kept(100, 105)

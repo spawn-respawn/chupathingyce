@@ -280,22 +280,27 @@ pub fn player_queue_server_build_number(machine_present: bool,
     } else { -1 }
 }
 
+@derive(Copy)
+pub struct PlayerQueueServerActionFlags {
+    slot_occupied: bool,
+    distributed_valid: bool,
+}
+
 // update_server_next_update per-player action assembly: idle slots get a
 // zero action with NONE indices; active slots OR pending flags; a silent
 // distributed client lets go of movement/trigger while keeping latched
 // buttons.
-pub fn player_queue_server_action(slot_occupied: bool,
+pub fn player_queue_server_action(flags: PlayerQueueServerActionFlags,
                                   current_action: PlayerQueueAction,
                                   pending_flags: u32,
-                                  distributed_valid: bool,
                                   current_time: i32, received_time: i32)
     -> (PlayerQueueAction, u32) {
-    if !slot_occupied {
+    if !flags.slot_occupied {
         return (player_queue_action_idle(), 0)
     }
     let result = current_action
     result.control_flags = result.control_flags | pending_flags
-    if distributed_valid && current_time - received_time >
+    if flags.distributed_valid && current_time - received_time >
         PLAYER_QUEUES_SILENCE_TICKS {
         result.throttle_i = 0.0
         result.throttle_j = 0.0
@@ -313,13 +318,18 @@ pub fn player_queue_local_action_index(player_local_index: i16) -> i32 {
     } else { -1 }
 }
 
+@derive(Copy)
+pub struct PlayerQueueClientPushBoundaryFlags {
+    paused: bool,
+    held: bool,
+}
+
 // update_client_queue_push boundary check: when the tick changed, paused or
 // held, the accumulated tick state resets from the last saved action; always
 // resets current_local_player and saved actions.
 pub fn player_queue_client_push_boundary(
-    pending_game_time: i32, game_time: i32, paused: bool,
-    held: bool) -> bool {
-    pending_game_time != game_time || paused || held
+    pending_game_time: i32, game_time: i32, flags: PlayerQueueClientPushBoundaryFlags) -> bool {
+    pending_game_time != game_time || flags.paused || flags.held
 }
 
 // update_client_dequeue_distributed action finalisation for one queue:
@@ -378,23 +388,28 @@ pub fn player_queue_client_dequeue_valid(next_to_dequeue: i32,
         action_count > 0 && action_count <= PLAYER_QUEUES_MAX_PLAYERS
 }
 
+@derive(Copy)
+pub struct PlayerQueueResetLiesFlags {
+    server_initialized: bool,
+    client_initialized: bool,
+}
+
 // update_queues_reset_and_fill_with_lies: rebuilds client history with
 // idle updates for the preceding second and re-synchronises server/client
 // counters.
 pub fn player_queue_reset_lies(game_time: i32,
-                               server_initialized: bool,
-                               client_initialized: bool)
+                               flags: PlayerQueueResetLiesFlags)
     -> PlayerQueueResetLies {
     let first_update = if game_time - PLAYER_QUEUES_MAX_CLIENT_UPDATES > 0 {
         game_time - PLAYER_QUEUES_MAX_CLIENT_UPDATES
     } else { 0 }
-    let filled = if client_initialized && game_time > first_update {
+    let filled = if flags.client_initialized && game_time > first_update {
         game_time - first_update
     } else { 0 }
     PlayerQueueResetLies {
-        next_update_number_to_build: if server_initialized { game_time } else { 0 },
-        next_update_number_to_dequeue: if client_initialized { game_time } else { 0 },
-        latest_update_number_received: if client_initialized {
+        next_update_number_to_build: if flags.server_initialized { game_time } else { 0 },
+        next_update_number_to_dequeue: if flags.client_initialized { game_time } else { 0 },
+        latest_update_number_received: if flags.client_initialized {
             game_time - 1
         } else { -1 },
         filled_updates: filled,
@@ -402,11 +417,16 @@ pub fn player_queue_reset_lies(game_time: i32,
     }
 }
 
+@derive(Copy)
+pub struct PlayerQueueTickedUpdateNumberFlags {
+    server_initialized: bool,
+    client_initialized: bool,
+}
+
 // update_server_ticked_update_number: the update the last client tick ran.
-pub fn player_queue_ticked_update_number(server_initialized: bool,
-                                         client_initialized: bool,
+pub fn player_queue_ticked_update_number(flags: PlayerQueueTickedUpdateNumberFlags,
                                          next_to_dequeue: i32) -> i32 {
-    if server_initialized && client_initialized {
+    if flags.server_initialized && flags.client_initialized {
         next_to_dequeue - 1
     } else { -1 }
 }
@@ -535,8 +555,11 @@ test "player queue server build and action assembly" {
     assert player_queue_server_build_number(false, 3, 5) == 5
     assert player_queue_server_build_number(true, 3, 5) == 3
     assert player_queue_server_build_number(true, 5, 5) == -1
-    let idle = player_queue_server_action(false, player_queue_action_empty(),
-        0xffffffff, false, 0, 0)
+    let idle = player_queue_server_action(PlayerQueueServerActionFlags {
+        slot_occupied: false,
+        distributed_valid: false,
+    }, player_queue_action_empty(),
+        0xffffffff, 0, 0)
     assert idle.0.desired_weapon_index == -1 &&
         idle.0.desired_grenade_index == -1 &&
         idle.0.desired_zoom_level == -1 && idle.1 == 0
@@ -544,20 +567,41 @@ test "player queue server build and action assembly" {
     action.control_flags = 1
     action.throttle_i = 1.0
     action.primary_trigger = 1.0
-    let merged = player_queue_server_action(true, action, 4, false, 100, 0)
+    let merged = player_queue_server_action(PlayerQueueServerActionFlags {
+        slot_occupied: true,
+        distributed_valid: false,
+    }, action, 4, 100, 0)
     assert merged.0.control_flags == 5 && merged.0.throttle_i == 1.0
-    let silent = player_queue_server_action(true, action, 4, true, 111, 100)
+    let silent = player_queue_server_action(PlayerQueueServerActionFlags {
+        slot_occupied: true,
+        distributed_valid: true,
+    }, action, 4, 111, 100)
     assert silent.0.throttle_i == 0.0 && silent.0.primary_trigger == 0.0
     assert silent.0.control_flags == 0
-    let alive = player_queue_server_action(true, action, 4, true, 110, 100)
+    let alive = player_queue_server_action(PlayerQueueServerActionFlags {
+        slot_occupied: true,
+        distributed_valid: true,
+    }, action, 4, 110, 100)
     assert alive.0.throttle_i == 1.0 && alive.0.primary_trigger == 1.0
     assert player_queue_local_action_index(3) == 3
     assert player_queue_local_action_index(-1) == -1
     assert player_queue_local_action_index(4) == -1
-    assert player_queue_client_push_boundary(5, 6, false, false)
-    assert player_queue_client_push_boundary(5, 5, true, false)
-    assert player_queue_client_push_boundary(5, 5, false, true)
-    assert !player_queue_client_push_boundary(5, 5, false, false)
+    assert player_queue_client_push_boundary(5, 6, PlayerQueueClientPushBoundaryFlags {
+        paused: false,
+        held: false,
+    })
+    assert player_queue_client_push_boundary(5, 5, PlayerQueueClientPushBoundaryFlags {
+        paused: true,
+        held: false,
+    })
+    assert player_queue_client_push_boundary(5, 5, PlayerQueueClientPushBoundaryFlags {
+        paused: false,
+        held: true,
+    })
+    assert !player_queue_client_push_boundary(5, 5, PlayerQueueClientPushBoundaryFlags {
+        paused: false,
+        held: false,
+    })
 }
 
 test "player queue client update windows, reset lies and relay" {
@@ -585,17 +629,32 @@ test "player queue client update windows, reset lies and relay" {
     assert !player_queue_client_dequeue_valid(6, 5, true, 2)
     assert !player_queue_client_dequeue_valid(5, 5, false, 2)
     assert !player_queue_client_dequeue_valid(5, 5, true, 0)
-    let lies = player_queue_reset_lies(60, true, true)
+    let lies = player_queue_reset_lies(60, PlayerQueueResetLiesFlags {
+        server_initialized: true,
+        client_initialized: true,
+    })
     assert lies.next_update_number_to_build == 60 &&
         lies.next_update_number_to_dequeue == 60 &&
         lies.latest_update_number_received == 59 &&
         lies.filled_updates == 60 && lies.first_update_number == 0
-    let early = player_queue_reset_lies(10, true, true)
+    let early = player_queue_reset_lies(10, PlayerQueueResetLiesFlags {
+        server_initialized: true,
+        client_initialized: true,
+    })
     assert early.filled_updates == 10 && early.first_update_number == 0
-    let client_only = player_queue_reset_lies(10, false, true)
+    let client_only = player_queue_reset_lies(10, PlayerQueueResetLiesFlags {
+        server_initialized: false,
+        client_initialized: true,
+    })
     assert client_only.next_update_number_to_build == 0
-    assert player_queue_ticked_update_number(true, true, 60) == 59
-    assert player_queue_ticked_update_number(false, true, 60) == -1
+    assert player_queue_ticked_update_number(PlayerQueueTickedUpdateNumberFlags {
+        server_initialized: true,
+        client_initialized: true,
+    }, 60) == 59
+    assert player_queue_ticked_update_number(PlayerQueueTickedUpdateNumberFlags {
+        server_initialized: false,
+        client_initialized: true,
+    }, 60) == -1
     assert player_queue_set_ticked_action_allowed(true, 5, 0, 2)
     assert !player_queue_set_ticked_action_allowed(false, 5, 0, 2)
     assert !player_queue_set_ticked_action_allowed(true, -1, 0, 2)

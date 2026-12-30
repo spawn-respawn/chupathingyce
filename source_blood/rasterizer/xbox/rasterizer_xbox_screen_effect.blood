@@ -121,13 +121,19 @@ pub struct RasterizerScreenEffectPlan {
     screen_height: i16,
 }
 
+@derive(Copy)
+pub struct RasterizerScreenEffectBitmapScaleFlags {
+    screen_copy: bool,
+    custom_edition_map: bool,
+}
+
 pub fn rasterizer_screen_effect_bitmap_scale(
-    r#linear: bool, screen_copy: bool, custom_edition_map: bool,
+    r#linear: bool, flags: RasterizerScreenEffectBitmapScaleFlags,
     mask_scale: f32, size_i: f32, size_j: f32
 ) -> (f32, f32, f32, f32) {
     let scaled_i = size_i * mask_scale
     let scaled_j = size_j * mask_scale
-    if r#linear && (screen_copy || !custom_edition_map) {
+    if r#linear && (flags.screen_copy || !flags.custom_edition_map) {
         (scaled_i, scaled_j, 1.0 / mask_scale, 1.0 / mask_scale)
     } else {
         (scaled_i, scaled_j, 1.0 / scaled_i, 1.0 / scaled_j)
@@ -181,13 +187,22 @@ pub fn rasterizer_screen_effect_set_texture_transforms(
     let noise_bitmap = if noise_is_viewport { viewport } else { layout.noise }
     let mask_scale = if parameters.convolution_mask_present && !convolution_is_viewport { layout.mask_scale } else { 1.0 }
     let (conv_w, conv_h, conv_sx, conv_sy) = rasterizer_screen_effect_bitmap_scale(
-        convolution_bitmap.linear, convolution_is_viewport, layout.custom_edition_map,
+        convolution_bitmap.linear, RasterizerScreenEffectBitmapScaleFlags {
+        screen_copy: convolution_is_viewport,
+        custom_edition_map: layout.custom_edition_map,
+    },
         mask_scale, convolution_bitmap.width, convolution_bitmap.height)
     let (scan_w, scan_h, scan_sx, scan_sy) = rasterizer_screen_effect_bitmap_scale(
-        scanline_bitmap.linear, scanline_is_viewport, layout.custom_edition_map,
+        scanline_bitmap.linear, RasterizerScreenEffectBitmapScaleFlags {
+        screen_copy: scanline_is_viewport,
+        custom_edition_map: layout.custom_edition_map,
+    },
         1.0, scanline_bitmap.width, scanline_bitmap.height)
     let (noise_w, noise_h, noise_sx, noise_sy) = rasterizer_screen_effect_bitmap_scale(
-        noise_bitmap.linear, noise_is_viewport, layout.custom_edition_map,
+        noise_bitmap.linear, RasterizerScreenEffectBitmapScaleFlags {
+        screen_copy: noise_is_viewport,
+        custom_edition_map: layout.custom_edition_map,
+    },
         1.0, noise_bitmap.width, noise_bitmap.height)
     let convolution_size = RasterizerScreenEffectVector2 { i: conv_w, j: conv_h }
     let scanline_size = RasterizerScreenEffectVector2 { i: scan_w, j: scan_h }
@@ -369,12 +384,18 @@ pub fn rasterizer_screen_effect_port_warp_target(index: i16, width: i16, height:
     RasterizerScreenEffectViewport { x: 0, y: 0, width: width, height: height, min_z: 0.0, max_z: 1.0 }
 }
 
+@derive(Copy)
+pub struct RasterizerScreenEffectFlags {
+    target_primary: bool,
+    screen_effects_enabled: bool,
+    swizzled_target: bool,
+}
+
 pub fn _rasterizer_screen_effect(
     parameters: RasterizerScreenEffectParameters,
-    target_primary: bool, screen_effects_enabled: bool,
-    screen_scale: f32, swizzled_target: bool
-) -> RasterizerScreenEffectPlan {
-    let active = screen_effects_enabled && target_primary &&
+    flags: RasterizerScreenEffectFlags,
+    screen_scale: f32) -> RasterizerScreenEffectPlan {
+    let active = flags.screen_effects_enabled && flags.target_primary &&
         (parameters.convolution_type != RASTERIZER_SCREEN_EFFECT_CONV_NONE ||
          parameters.convolution_mask_present ||
          parameters.filter_light_enhancement_intensity > 0.0 ||
@@ -397,17 +418,23 @@ pub fn _rasterizer_screen_effect(
         swizzled_targets: active && rasterizer_screen_effect_uses_swizzled_targets(
             parameters, game_pass_count, 0, 0,
             RASTERIZER_SCREEN_EFFECT_SCREEN_WIDTH, RASTERIZER_SCREEN_EFFECT_SCREEN_HEIGHT,
-            swizzled_target),
-        target_primary: target_primary,
+            flags.swizzled_target),
+        target_primary: flags.target_primary,
         screen_width: RASTERIZER_SCREEN_EFFECT_SCREEN_WIDTH,
         screen_height: RASTERIZER_SCREEN_EFFECT_SCREEN_HEIGHT,
     }
 }
 
 test "screen effect bitmap scale transforms and pass radii match source" {
-    let (w, h, sx, sy) = rasterizer_screen_effect_bitmap_scale(true, true, false, 2.0, 64.0, 32.0)
+    let (w, h, sx, sy) = rasterizer_screen_effect_bitmap_scale(true, RasterizerScreenEffectBitmapScaleFlags {
+        screen_copy: true,
+        custom_edition_map: false,
+    }, 2.0, 64.0, 32.0)
     assert w == 128.0 && h == 64.0 && sx == 0.5 && sy == 0.5
-    let (w2, h2, sx2, sy2) = rasterizer_screen_effect_bitmap_scale(false, false, true, 1.0, 64.0, 32.0)
+    let (w2, h2, sx2, sy2) = rasterizer_screen_effect_bitmap_scale(false, RasterizerScreenEffectBitmapScaleFlags {
+        screen_copy: false,
+        custom_edition_map: true,
+    }, 1.0, 64.0, 32.0)
     assert w2 == 64.0 && sx2 == 1.0 / 64.0 && sy2 == 1.0 / 32.0
     let params = RasterizerScreenEffectParameters {
         convolution_extra_passes: 0, convolution_type: RASTERIZER_SCREEN_EFFECT_CONV_WARP,
@@ -442,7 +469,11 @@ test "screen effect bitmap scale transforms and pass radii match source" {
     let margins = rasterizer_screen_effect_draw_margins(640, 480)
     assert margins[0].viewport.width == 8
     assert margins[2].quad.texture_coordinates[0][0] == 639.5
-    let plan = _rasterizer_screen_effect(params, true, true, 4.0, true)
+    let plan = _rasterizer_screen_effect(params, RasterizerScreenEffectFlags {
+        target_primary: true,
+        screen_effects_enabled: true,
+        swizzled_target: true,
+    }, 4.0)
     assert plan.active && plan.pass_count == 4 && plan.extra_passes == 2
     assert plan.swizzled_targets
 }

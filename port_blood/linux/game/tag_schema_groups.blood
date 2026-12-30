@@ -45,22 +45,32 @@ pub fn tag_schema_shadowrun_layout() -> LayoutInfo {
     }
 }
 
+@derive(Copy)
+pub struct TagSchemaStubbsFieldMaximumFlags {
+    is_shader_block: bool,
+    is_material_field: bool,
+    is_team_field: bool,
+}
+
 pub fn tag_schema_stubbs_field_maximum(field_name: str, maximum: i32,
-                                       is_shader_block: bool,
-                                       is_material_field: bool,
-                                       is_team_field: bool) -> i32 {
-    if is_shader_block && field_name == "shaders" { STUBBS_MAXIMUM_SHADERS_PER_MODEL }
-    else if maximum == 20 && is_material_field { 32 }
-    else if maximum == 4 && is_team_field { 8 }
+                                       flags: TagSchemaStubbsFieldMaximumFlags) -> i32 {
+    if flags.is_shader_block && field_name == "shaders" { STUBBS_MAXIMUM_SHADERS_PER_MODEL }
+    else if maximum == 20 && flags.is_material_field { 32 }
+    else if maximum == 4 && flags.is_team_field { 8 }
     else { maximum }
 }
 
+@derive(Copy)
+pub struct TagSchemaShadowrunFieldMaximumFlags {
+    is_grenade_field: bool,
+    is_actor_type_field: bool,
+}
+
 pub fn tag_schema_shadowrun_field_maximum(field_name: str, maximum: i32,
-                                          is_grenade_field: bool,
-                                          is_actor_type_field: bool) -> i32 {
-    if maximum == 2 && is_grenade_field &&
+                                          flags: TagSchemaShadowrunFieldMaximumFlags) -> i32 {
+    if maximum == 2 && flags.is_grenade_field &&
         (field_name == "grenade_type" || field_name == "grenades") { 4 }
-    else if is_actor_type_field { 24 }
+    else if flags.is_actor_type_field { 24 }
     else { maximum }
 }
 
@@ -73,15 +83,44 @@ test "tag schema group layouts carry expected maxima" {
     assert stubbs_limits.max_material_types == 32 && stubbs_limits.max_solo_campaign_teams == 8
     let shadowrun = tag_schema_shadowrun_layout()
     assert shadowrun.max_grenade_types == 4 && shadowrun.max_shadowrun_actor_types == 24
-    assert tag_schema_stubbs_field_maximum("shaders", 32, true, false, false) == 64
-    assert tag_schema_shadowrun_field_maximum("grenade_type", 2, true, false) == 4
+    assert tag_schema_stubbs_field_maximum("shaders", 32, TagSchemaStubbsFieldMaximumFlags {
+        is_shader_block: true,
+        is_material_field: false,
+        is_team_field: false,
+    }) == 64
+    assert tag_schema_shadowrun_field_maximum("grenade_type", 2, TagSchemaShadowrunFieldMaximumFlags {
+        is_grenade_field: true,
+        is_actor_type_field: false,
+    }) == 4
 }
 
 test "tag schema group field maxima preserve unrelated values" {
-    assert tag_schema_stubbs_field_maximum("shaders", 32, false, false, false) == 32
-    assert tag_schema_stubbs_field_maximum("materials", 20, false, true, false) == 32
-    assert tag_schema_stubbs_field_maximum("team_index", 4, false, false, true) == 8
-    assert tag_schema_stubbs_field_maximum("other", 12, false, false, false) == 12
-    assert tag_schema_shadowrun_field_maximum("other", 12, false, true) == 24
-    assert tag_schema_shadowrun_field_maximum("other", 12, false, false) == 12
+    assert tag_schema_stubbs_field_maximum("shaders", 32, TagSchemaStubbsFieldMaximumFlags {
+        is_shader_block: false,
+        is_material_field: false,
+        is_team_field: false,
+    }) == 32
+    assert tag_schema_stubbs_field_maximum("materials", 20, TagSchemaStubbsFieldMaximumFlags {
+        is_shader_block: false,
+        is_material_field: true,
+        is_team_field: false,
+    }) == 32
+    assert tag_schema_stubbs_field_maximum("team_index", 4, TagSchemaStubbsFieldMaximumFlags {
+        is_shader_block: false,
+        is_material_field: false,
+        is_team_field: true,
+    }) == 8
+    assert tag_schema_stubbs_field_maximum("other", 12, TagSchemaStubbsFieldMaximumFlags {
+        is_shader_block: false,
+        is_material_field: false,
+        is_team_field: false,
+    }) == 12
+    assert tag_schema_shadowrun_field_maximum("other", 12, TagSchemaShadowrunFieldMaximumFlags {
+        is_grenade_field: false,
+        is_actor_type_field: true,
+    }) == 24
+    assert tag_schema_shadowrun_field_maximum("other", 12, TagSchemaShadowrunFieldMaximumFlags {
+        is_grenade_field: false,
+        is_actor_type_field: false,
+    }) == 12
 }

@@ -62,15 +62,21 @@ pub fn plasma_model_lighting_mask(state: PlasmaLightingState) -> u32 {
     state.model_mask
 }
 
+@derive(Copy)
+pub struct PlasmaLightingPrepareFlags {
+    enabled: bool,
+    vehicle_occlusion: bool,
+}
+
 pub fn plasma_lighting_prepare(mut state: PlasmaLightingState,
-    light_index: i32, object_index: i32, enabled: bool,
-    slot: i32, radius: f32, vehicle_occlusion: bool) -> bool {
-    if !enabled || light_index == PLASMA_LIGHTING_NONE ||
+    light_index: i32, object_index: i32, flags: PlasmaLightingPrepareFlags,
+    slot: i32, radius: f32) -> bool {
+    if !flags.enabled || light_index == PLASMA_LIGHTING_NONE ||
         slot < 0 || slot >= 8 { return false }
     let mut_light = PlasmaLight { active: true, light_index: light_index,
         object_index: object_index, rasterizer_index: PLASMA_LIGHTING_NONE,
         radius: radius, connected: true,
-        vehicle_occlusion: vehicle_occlusion }
+        vehicle_occlusion: flags.vehicle_occlusion }
     state.lights[slot.to_u64()] = mut_light
     true
 }
@@ -196,9 +202,15 @@ pub fn unit_light_submit(rasterizer_index: i32) -> bool {
     rasterizer_index != PLASMA_LIGHTING_NONE
 }
 
+@derive(Copy)
+pub struct PlasmaLightingUnitLightFlags {
+    center_present: bool,
+    enabled: bool,
+}
+
 pub fn plasma_lighting_unit_light(rasterizer_index: i32,
-                                  center_present: bool, enabled: bool) -> i32 {
-    if !enabled || !center_present ||
+                                  flags: PlasmaLightingUnitLightFlags) -> i32 {
+    if !flags.enabled || !flags.center_present ||
         rasterizer_index == PLASMA_LIGHTING_NONE { 0 } else { 1 }
 }
 
@@ -210,7 +222,10 @@ test "plasma lighting prepare radius selection and helper policy" {
     assert state.model_mask == 2
     let mask = plasma_model_lighting_mask(state)
     assert mask == 2
-    plasma_lighting_prepare(mut state, 9, 4, true, 0, 2.5, true)
+    plasma_lighting_prepare(mut state, 9, 4, PlasmaLightingPrepareFlags {
+        enabled: true,
+        vehicle_occlusion: true,
+    }, 0, 2.5)
     assert state.lights[0].active
     assert plasma_lighting_radius(state, 9, 4, 1.0, true) == 2.5
     assert plasma_lighting_radius(state, 9, 4, 3.0, true) == 3.0
@@ -232,5 +247,8 @@ test "plasma lighting prepare radius selection and helper policy" {
     assert plasma_lighting_radius_scale(7, true) == PLASMA_UNIT_LIGHT_SCALE
     assert plasma_lighting_radius_scale(PLASMA_LIGHTING_NONE, true) == 1.0
     assert unit_light_submit(7)
-    assert plasma_lighting_unit_light(7, true, true) == 1
+    assert plasma_lighting_unit_light(7, PlasmaLightingUnitLightFlags {
+        center_present: true,
+        enabled: true,
+    }) == 1
 }

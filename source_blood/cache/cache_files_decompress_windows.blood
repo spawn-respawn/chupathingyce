@@ -270,24 +270,29 @@ pub fn cache_decompress_read_progress(read_size: i32,
         (read_size - read_bytes_left).to_f32() / read_size.to_f32())
 }
 
-pub fn cache_decompress_status(complete: bool, flags: u32,
-                               copy_thread: bool, header_size: i32,
-                               read_progress: f32,
-                               progress_event: bool) -> CacheDecompressStatus {
-    if flags == 0 && copy_thread {
+@derive(Copy)
+pub struct CacheDecompressStatusFlags {
+    complete: bool,
+    copy_thread: bool,
+    progress_event: bool,
+}
+
+pub fn cache_decompress_status(options: CacheDecompressStatusFlags, flags: u32, header_size: i32,
+                               read_progress: f32) -> CacheDecompressStatus {
+    if flags == 0 && options.copy_thread {
         if header_size > 0 {
             return CacheDecompressStatus {
-                status: if complete {
+                status: if options.complete {
                     CACHE_DECOMPRESS_COPY_FINISHED
                 } else {
                     CACHE_DECOMPRESS_COPY_IN_PROGRESS
                 },
-                progress: if progress_event {
+                progress: if options.progress_event {
                     cache_decompress_clamp_progress(read_progress)
                 } else {
                     0.0
                 },
-                has_progress: progress_event,
+                has_progress: options.progress_event,
                 invalid: false,
             }
         }
@@ -830,26 +835,50 @@ test "decompress copy status and progress" {
         CACHE_DECOMPRESS_COPY_READ_FAILURE
     assert cache_decompress_has_failure(CACHE_DECOMPRESS_FLAG_BAD_FILE)
     assert !cache_decompress_has_failure(0)
-    let running = cache_decompress_status(false, 0, true, 0x100000, 0.5, true)
+    let running = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: false,
+        copy_thread: true,
+        progress_event: true,
+    }, 0, 0x100000, 0.5)
     assert running.status == CACHE_DECOMPRESS_COPY_IN_PROGRESS
     assert !running.invalid && running.has_progress && running.progress == 0.5
-    let finished = cache_decompress_status(true, 0, true, 0x100000, 2.0, true)
+    let finished = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: true,
+        copy_thread: true,
+        progress_event: true,
+    }, 0, 0x100000, 2.0)
     assert finished.status == CACHE_DECOMPRESS_COPY_FINISHED
     assert finished.progress == 1.0
-    let not_ready = cache_decompress_status(false, 0, true, 0x100000, 0.5, false)
+    let not_ready = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: false,
+        copy_thread: true,
+        progress_event: false,
+    }, 0, 0x100000, 0.5)
     assert not_ready.status == CACHE_DECOMPRESS_COPY_IN_PROGRESS &&
         !not_ready.has_progress && not_ready.progress == 0.0
     // No header size yet: in progress with zero progress.
-    let preheader = cache_decompress_status(false, 0, true, 0, 0.5, false)
+    let preheader = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: false,
+        copy_thread: true,
+        progress_event: false,
+    }, 0, 0, 0.5)
     assert preheader.status == CACHE_DECOMPRESS_COPY_IN_PROGRESS &&
         preheader.has_progress && preheader.progress == 0.0
     // Failure flags win even while a thread exists.
-    let failed = cache_decompress_status(false,
-        CACHE_DECOMPRESS_FLAG_READ_FAILED, true, 0x100000, 0.5, true)
+    let failed = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: false,
+        copy_thread: true,
+        progress_event: true,
+    },
+        CACHE_DECOMPRESS_FLAG_READ_FAILED, 0x100000, 0.5)
     assert failed.status == CACHE_DECOMPRESS_COPY_READ_FAILURE &&
         failed.progress == 0.0
     // No thread and no failure bit is cache_copy_get_status's unreachable.
-    let invalid = cache_decompress_status(false, 0, false, 0x100000, 0.0, false)
+    let invalid = cache_decompress_status(CacheDecompressStatusFlags {
+        complete: false,
+        copy_thread: false,
+        progress_event: false,
+    }, 0, 0x100000, 0.0)
     assert invalid.invalid
 }
 

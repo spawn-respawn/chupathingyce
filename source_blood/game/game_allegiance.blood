@@ -234,20 +234,26 @@ pub fn game_allegiance_notify_change(mut globals: GameAllegianceGlobals,
     false
 }
 
+@derive(Copy)
+pub struct GameAllegianceBrokenFlags {
+    currently_broken: bool,
+    permanently_broken: bool,
+}
+
 // game_allegiance_broken: updates the record and both bit vectors for each
 // direction, marks status_changed, and leaves the AI notification to the
 // caller (the C function calls ai_handle_allegiance_status_changed).
 pub fn game_allegiance_broken(mut globals: GameAllegianceGlobals,
                               allegiance_index: i32,
-                              currently_broken: bool,
-                              permanently_broken: bool) -> bool {
+                              flags: GameAllegianceBrokenFlags) -> bool {
+    let currently_broken = flags.currently_broken
     if allegiance_index < 0 ||
         allegiance_index >= GAME_ALLEGIANCE_MAXIMUM_RECORDS {
         return false
     }
     let index = allegiance_index.to_u64()
     let record = globals.allegiances[index]
-    if !permanently_broken && record.currently_broken == currently_broken {
+    if !flags.permanently_broken && record.currently_broken == currently_broken {
         return false
     }
     record.currently_broken = currently_broken
@@ -261,8 +267,8 @@ pub fn game_allegiance_broken(mut globals: GameAllegianceGlobals,
             record.team2_index)
         let reverse = game_allegiance_bit_index(record.team2_index,
             record.team1_index)
-        game_allegiance_bits_set(mut ally, forward, !permanently_broken)
-        game_allegiance_bits_set(mut ally, reverse, !permanently_broken)
+        game_allegiance_bits_set(mut ally, forward, !flags.permanently_broken)
+        game_allegiance_bits_set(mut ally, reverse, !flags.permanently_broken)
         game_allegiance_bits_set(mut friendly, forward, !currently_broken)
         game_allegiance_bits_set(mut friendly, reverse, !currently_broken)
         globals.ally_bitvector = ally
@@ -289,7 +295,10 @@ pub fn game_allegiance_update(mut globals: GameAllegianceGlobals) {
                 }
                 if record.current_incidents == 0 {
                     globals.allegiances[index.to_u64()] = record
-                    game_allegiance_broken(mut globals, index, false, false)
+                    game_allegiance_broken(mut globals, index, GameAllegianceBrokenFlags {
+                        currently_broken: false,
+                        permanently_broken: false,
+                    })
                 } else {
                     record.current_incident_decay_time =
                         record.incident_decay_time
@@ -315,16 +324,21 @@ pub fn game_allegiance_set_teams(mut globals: GameAllegianceGlobals,
     globals.friendly_bitvector = friendly_bitvector
 }
 
+@derive(Copy)
+pub struct GameAllegianceCreateFlags {
+    team1_suspicious: bool,
+    team2_suspicious: bool,
+    requires_communication: bool,
+}
+
 // game_allegiance_create: reuses an existing pair record or appends one up to
 // eight; returns the record index, or -1 when the table is full.
 pub fn game_allegiance_create(mut globals: GameAllegianceGlobals,
                               team1_index: i16,
-                              team1_suspicious: bool,
+                              flags: GameAllegianceCreateFlags,
                               team2_index: i16,
-                              team2_suspicious: bool,
                               incident_threshold: i16,
-                              incident_decay_time: i16,
-                              requires_communication: bool) -> i16 {
+                              incident_decay_time: i16) -> i16 {
     let count = if globals.allegiance_count < 0 { 0 }
         else if globals.allegiance_count > GAME_ALLEGIANCE_MAXIMUM_RECORDS.to_i16() {
             GAME_ALLEGIANCE_MAXIMUM_RECORDS.to_i16()
@@ -357,16 +371,19 @@ pub fn game_allegiance_create(mut globals: GameAllegianceGlobals,
         team2_index: team2_index,
         incident_threshold: incident_threshold,
         incident_decay_time: incident_decay_time,
-        team1_suspicious: team1_suspicious,
-        team2_suspicious: team2_suspicious,
+        team1_suspicious: flags.team1_suspicious,
+        team2_suspicious: flags.team2_suspicious,
         currently_broken: true,
         status_changed: false,
-        requires_communication: requires_communication,
+        requires_communication: flags.requires_communication,
         current_incidents: 0,
         current_incident_decay_time: 0,
     }
     globals.allegiances[record_index] = record
-    game_allegiance_broken(mut globals, index, false, false)
+    game_allegiance_broken(mut globals, index, GameAllegianceBrokenFlags {
+        currently_broken: false,
+        permanently_broken: false,
+    })
     let written = globals.allegiances[record_index]
     written.status_changed = false
     globals.allegiances[record_index] = written
@@ -387,7 +404,10 @@ pub fn game_allegiance_remove(mut globals: GameAllegianceGlobals,
                 record.team2_index == team2_index) ||
             (record.team2_index == team1_index &&
                 record.team1_index == team2_index) {
-            game_allegiance_broken(mut globals, index, true, true)
+            game_allegiance_broken(mut globals, index, GameAllegianceBrokenFlags {
+                currently_broken: true,
+                permanently_broken: true,
+            })
             globals.allegiance_count = globals.allegiance_count - 1
             if globals.allegiance_count > index.to_i16() {
                 globals.allegiances[index.to_u64()] =
@@ -434,7 +454,10 @@ pub fn game_allegiance_incident(mut globals: GameAllegianceGlobals,
             globals.allegiances[index.to_u64()] = record
             if record.incident_threshold != GAME_ALLEGIANCE_NONE &&
                 record.current_incidents >= record.incident_threshold {
-                game_allegiance_broken(mut globals, index, true, false)
+                game_allegiance_broken(mut globals, index, GameAllegianceBrokenFlags {
+                    currently_broken: true,
+                    permanently_broken: false,
+                })
                 result.broken = true
                 result.notify_immediately = !record.requires_communication
             }
@@ -453,8 +476,12 @@ test "allegiance create, team queries and status notification" {
     // Teams past the table treat only their own index as friendly.
     assert !game_team_is_enemy(globals, 12, 12)
     assert game_team_is_enemy(globals, 12, 13)
-    let index = game_allegiance_create(mut globals, 1, false, 3, true,
-        4, 5, false)
+    let index = game_allegiance_create(mut globals, 1, GameAllegianceCreateFlags {
+        team1_suspicious: false,
+        team2_suspicious: true,
+        requires_communication: false,
+    }, 3,
+        4, 5)
     assert index == 0 && globals.allegiance_count == 1
     assert game_team_is_ally(globals, 1, 3) &&
         game_team_is_ally(globals, 3, 1)
@@ -476,8 +503,12 @@ test "allegiance create, team queries and status notification" {
 
 test "allegiance incidents break, notify and decay" {
     let globals = game_allegiance_initialize_for_new_map()
-    let index = game_allegiance_create(mut globals, 2, true, 4, true,
-        3, 2, false)
+    let index = game_allegiance_create(mut globals, 2, GameAllegianceCreateFlags {
+        team1_suspicious: true,
+        team2_suspicious: true,
+        requires_communication: false,
+    }, 4,
+        3, 2)
     assert index == 0
     let first = game_allegiance_incident(mut globals, 2, 4,
         GAME_ALLEGIANCE_INCIDENT_BETRAYAL)
@@ -513,13 +544,21 @@ test "allegiance table cap and communication requirement" {
     let i: i16 = 0
     let created = i
     while created < 8 {
-        let index = game_allegiance_create(mut globals, created, true,
-            created + 1, true, 10, 5, true)
+        let index = game_allegiance_create(mut globals, created, GameAllegianceCreateFlags {
+            team1_suspicious: true,
+            team2_suspicious: true,
+            requires_communication: true,
+        },
+            created + 1, 10, 5)
         assert index == created
         created += 1
     }
-    assert game_allegiance_create(mut globals, 30, true, 31, true,
-        1, 1, true) == GAME_ALLEGIANCE_NONE
+    assert game_allegiance_create(mut globals, 30, GameAllegianceCreateFlags {
+        team1_suspicious: true,
+        team2_suspicious: true,
+        requires_communication: true,
+    }, 31,
+        1, 1) == GAME_ALLEGIANCE_NONE
     let result = game_allegiance_incident(mut globals, 0, 1,
         GAME_ALLEGIANCE_INCIDENT_BETRAYAL)
     assert !result.broken

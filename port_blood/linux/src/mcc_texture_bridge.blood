@@ -68,11 +68,17 @@ pub fn mcc_texture_bridge_meter(state: MccTextureBridge,
     } else { -1 }
 }
 
+@derive(Copy)
+pub struct MccTextureRegisterFlags {
+    pixels_present: bool,
+    allowed: bool,
+}
+
 pub fn mcc_texture_register(mut state: MccTextureBridge, bitmap: u32,
     format: u32, width: u32, height: u32, pitch: u32,
-    pixels_present: bool, bytes: u32, allowed: bool) -> Option<u32> {
-    if !allowed || bitmap == MCC_TEXTURE_NONE ||
-        bytes == 0 || width == 0 || height == 0 || !pixels_present {
+    flags: MccTextureRegisterFlags, bytes: u32) -> Option<u32> {
+    if !flags.allowed || bitmap == MCC_TEXTURE_NONE ||
+        bytes == 0 || width == 0 || height == 0 || !flags.pixels_present {
         state.failed = true
         return .None
     }
@@ -80,23 +86,35 @@ pub fn mcc_texture_register(mut state: MccTextureBridge, bitmap: u32,
     state.next_texture += 1
     state.entries.push(MccTextureEntry { bitmap: bitmap, format: format,
         width: width, height: height, pitch: pitch, bytes: bytes,
-        pixels_present: pixels_present, bc7: state.native_bc7,
+        pixels_present: flags.pixels_present, bc7: state.native_bc7,
         texture: texture })
     .Some(texture)
 }
 
+@derive(Copy)
+pub struct MccTextureBridgeRegisterFlags {
+    pixels_present: bool,
+    allowed: bool,
+}
+
 pub fn mcc_texture_bridge_register(mut state: MccTextureBridge,
-    bitmap: u32, format: u32, size: u32, pixels_present: bool,
-    bytes: u32, allowed: bool) -> Option<u32> {
+    bitmap: u32, format: u32, size: u32, flags: MccTextureBridgeRegisterFlags,
+    bytes: u32) -> Option<u32> {
     mcc_texture_register(mut state, bitmap, format, size, size, 0,
-        pixels_present, bytes, allowed)
+        MccTextureRegisterFlags { pixels_present: flags.pixels_present, allowed: flags.allowed }, bytes)
+}
+
+@derive(Copy)
+pub struct MccTextureBridgeRegisterLinearFlags {
+    pixels_present: bool,
+    allowed: bool,
 }
 
 pub fn mcc_texture_bridge_register_linear(mut state: MccTextureBridge,
     bitmap: u32, format: u32, width: u32, height: u32, pitch: u32,
-    pixels_present: bool, bytes: u32, allowed: bool) -> Option<u32> {
+    flags: MccTextureBridgeRegisterLinearFlags, bytes: u32) -> Option<u32> {
     mcc_texture_register(mut state, bitmap, format, width, height, pitch,
-        pixels_present, bytes, allowed)
+        MccTextureRegisterFlags { pixels_present: flags.pixels_present, allowed: flags.allowed }, bytes)
 }
 
 pub fn mcc_texture_destroy(mut state: MccTextureBridge, texture: u32) -> bool {
@@ -129,10 +147,15 @@ pub fn mcc_texture_bridge_set_bc7(mut state: MccTextureBridge,
     }
 }
 
-pub fn mcc_texture_upload(entry: MccTextureEntry, palette_present: bool,
-                          upload_ok: bool) -> Option<u32> {
-    if !entry.pixels_present || !upload_ok { return .None }
-    if palette_present && entry.format == 0 { return .None }
+@derive(Copy)
+pub struct MccTextureUploadFlags {
+    palette_present: bool,
+    upload_ok: bool,
+}
+
+pub fn mcc_texture_upload(entry: MccTextureEntry, flags: MccTextureUploadFlags) -> Option<u32> {
+    if !entry.pixels_present || !flags.upload_ok { return .None }
+    if flags.palette_present && entry.format == 0 { return .None }
     .Some(entry.texture)
 }
 
@@ -176,15 +199,24 @@ test "MCC texture bridge bucket register find upload and dispose" {
     assert mcc_texture_bucket(1) == mcc_texture_bucket(1)
     assert mcc_hud_texture_asset(1, 0, true) == -1
     assert mcc_hud_texture_asset(1, 2, true) == 0
-    let texture = mcc_texture_register(mut state, 5, 0, 64, 32, 0, true,
-        128, true) ?? 0
+    let texture = mcc_texture_register(mut state, 5, 0, 64, 32, 0, MccTextureRegisterFlags {
+        pixels_present: true,
+        allowed: true,
+    },
+        128) ?? 0
     assert texture == 1 && state.entries.len() == 1
     let found = mcc_texture_bridge_find(state, 5) ?? mcc_texture_entry_empty()
     assert found.width == 64 && found.height == 32 && found.bytes == 128
     assert mcc_texture_bridge_meter(state, 5) == 128
     assert mcc_texture_bridge_find(state, 6) is .None
-    assert mcc_texture_upload(found, false, true) is .Some(1)
-    assert mcc_texture_upload(found, true, true) is .None
+    assert mcc_texture_upload(found, MccTextureUploadFlags {
+        palette_present: false,
+        upload_ok: true,
+    }) is .Some(1)
+    assert mcc_texture_upload(found, MccTextureUploadFlags {
+        palette_present: true,
+        upload_ok: true,
+    }) is .None
     assert mcc_texture_bridge_native_bc7(state) == false
     mcc_texture_bridge_set_bc7(mut state, 5, true)
     assert mcc_texture_bridge_native_bc7(state)

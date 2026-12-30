@@ -33,9 +33,15 @@ pub fn menu_file_should_load(entry: MenuFileEntry) -> bool {
     entry.loaded && entry.data_size > 0
 }
 
-pub fn menu_file_prefer_folder(has_embedded: bool, folder_loaded: bool,
+@derive(Copy)
+pub struct MenuFilePreferFolderFlags {
+    has_embedded: bool,
+    folder_loaded: bool,
+}
+
+pub fn menu_file_prefer_folder(flags: MenuFilePreferFolderFlags,
                                folder_size: u32) -> bool {
-    folder_loaded && folder_size > 0 || !has_embedded
+    flags.folder_loaded && folder_size > 0 || !flags.has_embedded
 }
 
 pub fn menu_file_path_valid(path: str) -> bool {
@@ -150,9 +156,15 @@ test "menu files lookup and paths" {
     assert !menu_file_should_load(entries[1])
     assert menu_file_capacity_ok(0)
     assert !menu_file_capacity_ok(MENU_FILES_MAXIMUM)
-    assert menu_file_prefer_folder(true, true, 5)
-    assert !menu_file_prefer_folder(true, false, 0)
-    assert menu_file_prefer_folder(false, false, 0)
+    assert menu_file_prefer_folder(MenuFilePreferFolderFlags { has_embedded: true, folder_loaded: true }, 5)
+    assert !menu_file_prefer_folder(MenuFilePreferFolderFlags {
+        has_embedded: true,
+        folder_loaded: false,
+    }, 0)
+    assert menu_file_prefer_folder(MenuFilePreferFolderFlags {
+        has_embedded: false,
+        folder_loaded: false,
+    }, 0)
     assert menu_file_path_valid("menus/main.xml")
     assert !menu_file_path_valid("../evil.xml")
     assert !menu_file_path_valid("/abs.xml")

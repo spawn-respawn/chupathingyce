@@ -75,10 +75,25 @@ fn animation_pose_capacity_for(scene: chupa.platform.GlbScene) -> u32 {
     if count > 512 { 512 } else if count < 16 { 16 } else { count.to_u32() }
 }
 
-pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool, campaign: bool) -> World needs {
+@derive(Copy)
+pub struct OpenWorldFlags {
+    scenario: bool,
+    campaign: bool,
+}
+
+pub struct WorldPaths {
+    root: str,
+    world: str,
+    audio: str,
+    definitions: str,
+}
+
+pub fn open_world(paths: WorldPaths, flags: OpenWorldFlags) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, chupa.halo.MapCompression
 } fails { std.sys.IoError, LoadError } {
-    let world_data = try { chupa.platform.load_world_assets(root, world, !scenario)? }
+    let scenario = flags.scenario
+    let campaign = flags.campaign
+    let world_data = try { chupa.platform.load_world_assets(paths.root, paths.world, !scenario)? }
         catch { std.sys.IoError { .. } => fail LoadError.Invalid,
                 std.Malformed { .. } => fail LoadError.Invalid }
     let encounter_value: [chupa.simulation.SimEncounter; 1] = [empty_encounter()]
@@ -113,7 +128,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         out("native: invalid encounter bindings\n")?
         fail LoadError.Invalid
     }
-    let bank = chupa.halo.load_bank(root, audio_path)
+    let bank = chupa.halo.load_bank(paths.root, paths.audio)
     if (scenario && bank.tags == 0) || (!scenario && !chupa.halo.sound_ready(bank)) {
         out("audio: invalid or incomplete sound bank\n")?
         fail LoadError.Invalid
@@ -131,7 +146,7 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
     let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
     if scenario {
         let expected = if campaign { "world/a10.map" } else { "world/bloodgulch.map" }
-        if world != expected || bank.tags < 36 || bank.tag_end > bank.data.len() ||
+        if paths.world != expected || bank.tags < 36 || bank.tag_end > bank.data.len() ||
             !read_scenario_starts(bank.data[bank.tags - 36..bank.tag_end], campaign, mut starts, mut gear) {
             out("native: invalid scenario or no eligible start\n")?
             fail LoadError.Invalid
@@ -182,9 +197,9 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         },
         encounter: encounter, waypoint: 0,
     }
-    let definitions = if definitions_path.len() == 0 { object_catalog_empty() }
-        else { load_object_catalog(definitions_path) }
-    if definitions_path.len() != 0 && !definitions.valid {
+    let definitions = if paths.definitions.len() == 0 { object_catalog_empty() }
+        else { load_object_catalog(paths.definitions) }
+    if paths.definitions.len() != 0 && !definitions.valid {
         out("native: invalid object definitions catalog\n")?
         fail LoadError.Invalid
     }
@@ -495,7 +510,7 @@ pub fn rifle_in_reach(game: World) -> bool {
 // Settle a candidate before replacing live state. A blocked start must not
 // partially reset the old session or play footsteps while the menu is open.
 pub fn restart_scenario(mut game: World, choice: u64) -> bool
-    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+    needs { std.Unsafe, chupa.platform.GlbHost,
             chupa.halo_banks.ScnHost } {
     if choice >= game.spawn_choices.len() { return false }
     let spawn = chupa.simulation.sim_spawn(game.starts.records, game.spawn_choices[choice], game.config.walker)
@@ -548,7 +563,7 @@ pub fn close_world(mut game: World) needs { std.Unsafe } {
 // Install a decoded structure section in place. A failed build leaves the
 // current BSP, collision world, physics world and render scene untouched.
 fn world_install_bsp(mut game: World, target: i32) -> bool
-    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+    needs { std.Unsafe, chupa.platform.GlbHost,
             chupa.halo_banks.ScnHost } {
     if target < 0 { return false }
     let assets = load_raw_world_assets_for_bsp(game.bank, "", target)
@@ -617,7 +632,7 @@ fn world_install_bsp(mut game: World, target: i32) -> bool
 }
 
 fn world_bsp_service(mut game: World, tick: i32)
-    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+    needs { std.Unsafe, chupa.platform.GlbHost,
             chupa.halo_banks.ScnHost } {
     if !scenario_runtime_instantiated(game.scenario) { return }
     let target = campaign_take_bsp_switch(mut game.campaign_state)
@@ -846,7 +861,7 @@ pub fn world_cutscene_tick(mut game: World, tick: i32) {
 // Advance both live host-side runtimes: cutscene requests/camera updates and
 // multi-BSP streaming/activation. Called after each committed simulation tick.
 pub fn world_advance_runtime(mut game: World)
-    needs { std.sys.Fs, std.Unsafe, chupa.platform.GlbHost,
+    needs { std.Unsafe, chupa.platform.GlbHost,
             chupa.halo_banks.ScnHost } {
     let tick = game.campaign_state.ticks.to_i32()
     world_cutscene_tick(mut game, tick)

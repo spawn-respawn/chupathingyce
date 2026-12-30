@@ -107,8 +107,14 @@ pub fn floor_parse(serial: u32, hash_text: str) -> RepoFloor {
         .None => "" }, valid: true }
 }
 
-pub fn map_repo_enabled(online: bool, approved: bool) -> bool {
-    online && approved
+@derive(Copy)
+pub struct MapRepoEnabledFlags {
+    online: bool,
+    approved: bool,
+}
+
+pub fn map_repo_enabled(flags: MapRepoEnabledFlags) -> bool {
+    flags.online && flags.approved
 }
 
 pub fn refresh_failed(state: RepoState, failed: bool) -> RepoState {
@@ -202,7 +208,10 @@ test "map repo floors and freshness" {
     let state = map_repo_empty()
     assert !index_usable(state, 100)
     assert map_repo_refresh_due(state, 100)
-    assert map_repo_enabled(true, true) && !map_repo_enabled(true, false)
+    assert map_repo_enabled(MapRepoEnabledFlags {
+        online: true,
+        approved: true,
+    }) && !map_repo_enabled(MapRepoEnabledFlags { online: true, approved: false })
 }
 
 test "map repo load has blocked and refresh" {

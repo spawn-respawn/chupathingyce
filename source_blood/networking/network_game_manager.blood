@@ -77,15 +77,20 @@ pub fn network_game_update_machine_policy(existing_index: i32,
         existing_index == new_machine_index
 }
 
+@derive(Copy)
+pub struct NetworkGamePlayerSlotHeldFlags {
+    game_in_progress: bool,
+    engine_running: bool,
+    player_identifier_nonzero: bool,
+    quit_out_of_game: bool,
+    has_unit: bool,
+}
+
 // network_game_player_slot_held: a slot is held by an existing, non-quit
 // player while a game is in progress and the server is playing.
-pub fn network_game_player_slot_held(game_in_progress: bool,
-                                     engine_running: bool,
-                                     player_identifier_nonzero: bool,
-                                     quit_out_of_game: bool,
-                                     has_unit: bool) -> bool {
-    game_in_progress && engine_running && player_identifier_nonzero &&
-        !(quit_out_of_game && !has_unit)
+pub fn network_game_player_slot_held(flags: NetworkGamePlayerSlotHeldFlags) -> bool {
+    flags.game_in_progress && flags.engine_running && flags.player_identifier_nonzero &&
+        !(flags.quit_out_of_game && !flags.has_unit)
 }
 
 // network_game_add_player: validates and chooses a slot for a new player.
@@ -219,9 +224,27 @@ test "network game manager slots and validity" {
     assert !network_game_add_machine_policy(-1, 200)
     assert network_game_update_machine_policy(3, 3)
     assert !network_game_update_machine_policy(4, 3)
-    assert network_game_player_slot_held(true, true, true, false, false)
-    assert !network_game_player_slot_held(true, true, true, true, false)
-    assert network_game_player_slot_held(true, true, true, true, true)
+    assert network_game_player_slot_held(NetworkGamePlayerSlotHeldFlags {
+        game_in_progress: true,
+        engine_running: true,
+        player_identifier_nonzero: true,
+        quit_out_of_game: false,
+        has_unit: false,
+    })
+    assert !network_game_player_slot_held(NetworkGamePlayerSlotHeldFlags {
+        game_in_progress: true,
+        engine_running: true,
+        player_identifier_nonzero: true,
+        quit_out_of_game: true,
+        has_unit: false,
+    })
+    assert network_game_player_slot_held(NetworkGamePlayerSlotHeldFlags {
+        game_in_progress: true,
+        engine_running: true,
+        player_identifier_nonzero: true,
+        quit_out_of_game: true,
+        has_unit: true,
+    })
     let occupied: [bool; 8] = [true, false, false, false, true, false, false,
         false]
     let held: [bool; 8] = [false, false, true, false, false, false, false,

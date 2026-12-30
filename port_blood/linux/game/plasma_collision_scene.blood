@@ -142,17 +142,23 @@ pub fn scene_append(mut scene: PlasmaCollisionScene, input: SceneAppendInput,
     }
 }
 
+@derive(Copy)
+struct SceneSnapshotFlags {
+    changed: bool,
+    data_present: bool,
+}
+
 fn scene_snapshot(mut scene: PlasmaCollisionScene, offset: i32,
-                  changed: bool, data_present: bool, size: i32, data: [u8])
+                  flags: SceneSnapshotFlags, size: i32, data: [u8])
     -> SceneAppendResult {
     let result = scene_append(mut scene, SceneAppendInput {
         offset: offset,
-        data_present: data_present,
+        data_present: flags.data_present,
         size: size,
     }, data)
     SceneAppendResult {
         offset: result.offset,
-        changed: changed || result.changed,
+        changed: flags.changed || result.changed,
     }
 }
 
@@ -164,7 +170,7 @@ fn scene_snapshot_u32(mut scene: PlasmaCollisionScene, offset: i32,
         ((value >> 16) & 0xFF).to_u8(),
         ((value >> 24) & 0xFF).to_u8(),
     ]
-    scene_snapshot(mut scene, offset, changed, true, 4, bytes)
+    scene_snapshot(mut scene, offset, SceneSnapshotFlags { changed: changed, data_present: true }, 4, bytes)
 }
 
 fn scene_snapshot_i32(mut scene: PlasmaCollisionScene, offset: i32,
@@ -179,13 +185,22 @@ fn scene_snapshot_i16(mut scene: PlasmaCollisionScene, offset: i32,
         (raw & 0xFF).to_u8(),
         ((raw >> 8) & 0xFF).to_u8(),
     ]
-    scene_snapshot(mut scene, offset, changed, true, 2, bytes)
+    scene_snapshot(mut scene, offset, SceneSnapshotFlags { changed: changed, data_present: true }, 2, bytes)
+}
+
+@derive(Copy)
+struct SceneSnapshotBoolFlags {
+    changed: bool,
+    value: bool,
 }
 
 fn scene_snapshot_bool(mut scene: PlasmaCollisionScene, offset: i32,
-                       changed: bool, value: bool) -> SceneAppendResult {
-    let bytes: [u8; 1] = [if value { 1u8 } else { 0u8 }]
-    scene_snapshot(mut scene, offset, changed, true, 1, bytes)
+                       flags: SceneSnapshotBoolFlags) -> SceneAppendResult {
+    let bytes: [u8; 1] = [if flags.value { 1u8 } else { 0u8 }]
+    scene_snapshot(mut scene, offset, SceneSnapshotFlags {
+        changed: flags.changed,
+        data_present: true,
+    }, 1, bytes)
 }
 
 fn scene_snapshot_f32(mut scene: PlasmaCollisionScene, offset: i32,
@@ -195,7 +210,7 @@ fn scene_snapshot_f32(mut scene: PlasmaCollisionScene, offset: i32,
 
 fn scene_snapshot_bytes(mut scene: PlasmaCollisionScene, offset: i32,
                         changed: bool, data: [u8]) -> SceneAppendResult {
-    scene_snapshot(mut scene, offset, changed, true,
+    scene_snapshot(mut scene, offset, SceneSnapshotFlags { changed: changed, data_present: true },
         data.len().to_i32(), data)
 }
 
@@ -250,12 +265,16 @@ pub fn plasma_collision_scene_revision(
         input.header.structure_bsp_index)
     mut_offset = result.offset
     mut_changed = result.changed
-    let result = scene_snapshot_bool(mut scene, mut_offset, mut_changed,
-        input.header.skip_vectors)
+    let result = scene_snapshot_bool(mut scene, mut_offset, SceneSnapshotBoolFlags {
+        changed: mut_changed,
+        value: input.header.skip_vectors,
+    })
     mut_offset = result.offset
     mut_changed = result.changed
-    let result = scene_snapshot_bool(mut scene, mut_offset, mut_changed,
-        input.header.skip_objects)
+    let result = scene_snapshot_bool(mut scene, mut_offset, SceneSnapshotBoolFlags {
+        changed: mut_changed,
+        value: input.header.skip_objects,
+    })
     mut_offset = result.offset
     mut_changed = result.changed
     let flags = input.header.breakable_surface_flags
@@ -378,17 +397,23 @@ pub fn plasma_collision_scene_revision(
                     mut_changed = result.changed
                 } else if matrix_bytes == 0 {
                     let result = scene_snapshot(mut scene, mut_offset,
-                        mut_changed, true, 0, matrices)
+                        SceneSnapshotFlags { changed: mut_changed, data_present: true }, 0, matrices)
                     mut_offset = result.offset
                     mut_changed = result.changed
                 } else if matrix_bytes < 0 {
                     let result = scene_snapshot(mut scene, mut_offset,
-                        mut_changed, true, matrix_bytes, matrices)
+                        SceneSnapshotFlags {
+                            changed: mut_changed,
+                            data_present: true,
+                        }, matrix_bytes, matrices)
                     mut_offset = result.offset
                     mut_changed = result.changed
                 } else {
                     let result = scene_snapshot(mut scene, mut_offset,
-                        mut_changed, false, matrix_bytes, matrices)
+                        SceneSnapshotFlags {
+                            changed: mut_changed,
+                            data_present: false,
+                        }, matrix_bytes, matrices)
                     mut_offset = result.offset
                     mut_changed = result.changed
                 }

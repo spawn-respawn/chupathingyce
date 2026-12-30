@@ -186,9 +186,15 @@ pub fn motion_sensor_draw(layout_index: i16,
     }
 }
 
+@derive(Copy)
+pub struct RasterizerHudMotionSensorBlipBeginFlags {
+    draw_enabled: bool,
+    blip_bitmap_available: bool,
+    large_blip_available: bool,
+}
+
 pub fn _rasterizer_hud_motion_sensor_blip_begin(mut state: MotionSensorState,
-    draw_enabled: bool, blip_bitmap_available: bool,
-    large_blip_available: bool) -> (MotionSensorState, MotionSensorBeginEffect) {
+    flags: RasterizerHudMotionSensorBlipBeginFlags) -> (MotionSensorState, MotionSensorBeginEffect) {
     let mut_effect = MotionSensorBeginEffect {
         active: false,
         target: MOTION_SENSOR_TARGET,
@@ -216,7 +222,7 @@ pub fn _rasterizer_hud_motion_sensor_blip_begin(mut state: MotionSensorState,
         pixel_shader: motion_sensor_pixel_shader_empty(),
     }
     state.active = false
-    if draw_enabled && blip_bitmap_available && large_blip_available {
+    if flags.draw_enabled && flags.blip_bitmap_available && flags.large_blip_available {
         state.active = true
         mut_effect.active = true
         mut_effect.pixel_shader.texture_modes = 1
@@ -226,18 +232,24 @@ pub fn _rasterizer_hud_motion_sensor_blip_begin(mut state: MotionSensorState,
     (state, mut_effect)
 }
 
+@derive(Copy)
+pub struct RasterizerHudMotionSensorBlipDrawFlags {
+    large_blip: bool,
+    draw_enabled: bool,
+}
+
 pub fn _rasterizer_hud_motion_sensor_blip_draw(state: MotionSensorState,
     position: MotionSensorPoint2, intensity: f32, size: f32,
-    color: MotionSensorColor, large_blip: bool, draw_enabled: bool)
+    color: MotionSensorColor, flags: RasterizerHudMotionSensorBlipDrawFlags)
     -> MotionSensorBlipEffect {
     let mut_vertices = [motion_sensor_vertex_empty(); 4]
     let mut_effect = MotionSensorBlipEffect {
-        texture_bitmap_index: if large_blip { 1 } else { 0 },
-        large_blip: large_blip,
+        texture_bitmap_index: if flags.large_blip { 1 } else { 0 },
+        large_blip: flags.large_blip,
         vertices: mut_vertices,
         draw: motion_sensor_draw_request_empty(),
     }
-    if !draw_enabled || !state.active { return mut_effect }
+    if !flags.draw_enabled || !state.active { return mut_effect }
     let radius = size * 0.0625
     let scaled_x = position.x * -0.03125
     let scaled_y = position.y * -0.03125
@@ -268,10 +280,16 @@ pub fn _rasterizer_hud_motion_sensor_blip_draw(state: MotionSensorState,
     mut_effect
 }
 
+@derive(Copy)
+pub struct RasterizerHudMotionSensorBlipEndFlags {
+    draw_enabled: bool,
+    sweep_bitmap_available: bool,
+    mask_bitmap_available: bool,
+}
+
 pub fn _rasterizer_hud_motion_sensor_blip_end(state: MotionSensorState,
     center: MotionSensorPoint2, scale: f32, local_player_count: i32,
-    draw_enabled: bool, sweep_bitmap_available: bool,
-    mask_bitmap_available: bool, viewport_width: i16,
+    flags: RasterizerHudMotionSensorBlipEndFlags, viewport_width: i16,
     viewport_height: i16, restore_target: i16) -> MotionSensorEndEffect {
     let mut_effect = MotionSensorEndEffect {
         drew: false,
@@ -299,11 +317,11 @@ pub fn _rasterizer_hud_motion_sensor_blip_end(state: MotionSensorState,
         target_texture_source: MOTION_SENSOR_TARGET,
         smart_states: [0; 6],
     }
-    if !draw_enabled {
+    if !flags.draw_enabled {
         let _ = restore_target
         return mut_effect
     }
-    if !state.active || !sweep_bitmap_available || !mask_bitmap_available {
+    if !state.active || !flags.sweep_bitmap_available || !flags.mask_bitmap_available {
         mut_effect.target_restored = true
         return mut_effect
     }
@@ -398,12 +416,20 @@ pub fn _rasterizer_hud_motion_sensor_blip_end(state: MotionSensorState,
 test "motion sensor begin activates only when resources are available" {
     let state = MotionSensorState { active: false }
     let (after, effect) = _rasterizer_hud_motion_sensor_blip_begin(mut state,
-        true, true, true)
+        RasterizerHudMotionSensorBlipBeginFlags {
+            draw_enabled: true,
+            blip_bitmap_available: true,
+            large_blip_available: true,
+        })
     assert after.active && effect.active && effect.target == 4
     assert effect.vertex_constants[0][0] == 1.0
     assert effect.pixel_shader.final_combiner_inputs_abcd == 0x08040000
     let (after2, effect2) = _rasterizer_hud_motion_sensor_blip_begin(mut after,
-        true, true, false)
+        RasterizerHudMotionSensorBlipBeginFlags {
+            draw_enabled: true,
+            blip_bitmap_available: true,
+            large_blip_available: false,
+        })
     assert !after2.active && !effect2.active
 }
 
@@ -411,7 +437,7 @@ test "motion sensor blip draw builds quad around scaled position" {
     let state = MotionSensorState { active: true }
     let effect = _rasterizer_hud_motion_sensor_blip_draw(state,
         MotionSensorPoint2 { x: 16.0, y: 32.0 }, 0.5, 8.0,
-        MotionSensorColor { red: 1.0, green: 1.0, blue: 1.0 }, false, true)
+        MotionSensorColor { red: 1.0, green: 1.0, blue: 1.0 }, RasterizerHudMotionSensorBlipDrawFlags { large_blip: false, draw_enabled: true })
     assert effect.draw.valid && effect.texture_bitmap_index == 0
     assert effect.vertices[0].color[0] == 0.5
     assert effect.vertices[0].position[0] == -1.0 && effect.vertices[0].position[1] == -0.5
@@ -423,8 +449,11 @@ test "motion sensor blip draw builds quad around scaled position" {
 test "motion sensor end produces sweep mask and face draws" {
     let state = MotionSensorState { active: true }
     let effect = _rasterizer_hud_motion_sensor_blip_end(state,
-        MotionSensorPoint2 { x: 320.0, y: 240.0 }, 0.5, 2, true,
-        true, true, 640, 480, 0)
+        MotionSensorPoint2 { x: 320.0, y: 240.0 }, 0.5, 2, RasterizerHudMotionSensorBlipEndFlags {
+        draw_enabled: true,
+        sweep_bitmap_available: true,
+        mask_bitmap_available: true,
+    }, 640, 480, 0)
     assert effect.drew && effect.target_restored
     assert effect.sweep_draw.valid && effect.sweep_draw.layout_index == MOTION_SENSOR_LAYOUT_SWEEP
     assert effect.mask_vertices[0].color[0] == MOTION_SENSOR_MASK_RED

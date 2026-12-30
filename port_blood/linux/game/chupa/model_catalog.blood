@@ -69,15 +69,22 @@ pub fn model_catalog_close(mut state: ModelCatalogState) {
     state.slots = Vec.new<u16>()
 }
 
+@derive(Copy)
+pub struct ModelCatalogOpenFlags {
+    data_present: bool,
+    size_max_ok: bool,
+    alloc_ok: bool,
+    blob_ok: bool,
+    validate_ok: bool,
+}
+
 // model_catalog_open: one allocation of the decoded blob, validated before
 // becoming active. required is the Blood helper's computed size.
 pub fn model_catalog_open(mut state: ModelCatalogState,
-                          data_present: bool, required: u64,
-                          size_max_ok: bool, alloc_ok: bool,
-                          blob_ok: bool, validate_ok: bool) -> bool {
-    if state.open || !data_present { return false }
-    if required == 0 || !size_max_ok { return false }
-    if !alloc_ok || !blob_ok || !validate_ok { return false }
+                          flags: ModelCatalogOpenFlags, required: u64) -> bool {
+    if state.open || !flags.data_present { return false }
+    if required == 0 || !flags.size_max_ok { return false }
+    if !flags.alloc_ok || !flags.blob_ok || !flags.validate_ok { return false }
     state.open = true
     state.blob_bytes = required
     state.source_bytes = 1
@@ -126,24 +133,40 @@ pub fn chupa_clip_info(state: ModelCatalogState, tag: u32, clip: u32,
         bytes: info.bytes })
 }
 
+@derive(Copy)
+pub struct ChupaClipReadFlags {
+    out_present: bool,
+    source_has_bytes: bool,
+    asset_read_ok: bool,
+}
+
 pub fn chupa_clip_read(state: ModelCatalogState, tag: u32, clip: u32,
-                       stream: u32, out_present: bool, capacity: u32,
-                       source_has_bytes: bool, asset_read_ok: bool) -> bool {
-    if !out_present || stream.to_u64() >= CHUPA_CLIP_STREAMS.to_u64() {
+                       stream: u32, flags: ChupaClipReadFlags, capacity: u32) -> bool {
+    if !flags.out_present || stream.to_u64() >= CHUPA_CLIP_STREAMS.to_u64() {
         return false
     }
     let info = chupa_clip_info(state, tag, clip, true) ?? return false
     let bytes = info.bytes[stream.to_u64()]
-    bytes != 0 && capacity >= bytes && source_has_bytes && asset_read_ok
+    bytes != 0 && capacity >= bytes && flags.source_has_bytes && flags.asset_read_ok
 }
 
 test "Chupa model catalog opens and looks up rig joint clip" {
     let state = model_catalog_state_empty()
-    let opened = model_catalog_open(mut state, true, 120, true, true,
-        true, true)
+    let opened = model_catalog_open(mut state, ModelCatalogOpenFlags {
+        data_present: true,
+        size_max_ok: true,
+        alloc_ok: true,
+        blob_ok: true,
+        validate_ok: true,
+    }, 120)
     assert opened && state.open && state.blob_bytes == 120
-    assert !model_catalog_open(mut state, true, 120, true, true, true,
-        true)
+    assert !model_catalog_open(mut state, ModelCatalogOpenFlags {
+        data_present: true,
+        size_max_ok: true,
+        alloc_ok: true,
+        blob_ok: true,
+        validate_ok: true,
+    }, 120)
     state.slots = Vec.new<u16>()
     state.slots.push(1)
     state.rigs.push(ChupaRigInfo { rig_type: CHUPA_MODEL_RIG, joints: 2,
@@ -157,9 +180,21 @@ test "Chupa model catalog opens and looks up rig joint clip" {
     assert chupa_joint_info(state, 0, 2, true) is .None
     let clip = chupa_clip_info(state, 0, 0, true) ?? chupa_clip_info_empty()
     assert clip.frames == 10 && clip.bytes[0] == 80
-    assert chupa_clip_read(state, 0, 0, 0, true, 80, true, true)
-    assert !chupa_clip_read(state, 0, 0, 0, true, 79, true, true)
-    assert !chupa_clip_read(state, 0, 0, 2, true, 80, true, true)
+    assert chupa_clip_read(state, 0, 0, 0, ChupaClipReadFlags {
+        out_present: true,
+        source_has_bytes: true,
+        asset_read_ok: true,
+    }, 80)
+    assert !chupa_clip_read(state, 0, 0, 0, ChupaClipReadFlags {
+        out_present: true,
+        source_has_bytes: true,
+        asset_read_ok: true,
+    }, 79)
+    assert !chupa_clip_read(state, 0, 0, 2, ChupaClipReadFlags {
+        out_present: true,
+        source_has_bytes: true,
+        asset_read_ok: true,
+    }, 80)
     model_catalog_close(mut state)
     assert !state.open && chupa_rig_info(state, 0, true) is .None
 }

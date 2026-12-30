@@ -223,23 +223,32 @@ pub fn bots_skill_index(name: [u8]) -> i32 {
     -1
 }
 
+@derive(Copy)
+pub struct BotsMatchConfigFlags {
+    log_decisions: bool,
+    navigation_only: bool,
+    playfighting: bool,
+    combat_fight: bool,
+    combat_melee: bool,
+    combat_grenade: bool,
+    combat_avoid: bool,
+    combat_disengage: bool,
+    team_spawns: bool,
+}
+
 // Configuration policy: combat bits are enabled by default and only the
 // explicit false switches clear their action bit.
 pub fn bots_match_config(configured_count: i32, configured_skill: i16,
-                         log_decisions: bool, navigation_only: bool,
-                         playfighting: bool, combat_fight: bool,
-                         combat_melee: bool, combat_grenade: bool,
-                         combat_avoid: bool, combat_disengage: bool,
-                         team_spawns: bool) -> BotMatchConfig {
+                         flags: BotsMatchConfigFlags) -> BotMatchConfig {
     let count = if configured_count < 0 { 0 }
         else if configured_count > BOTS_MAXIMUM.to_i32() { BOTS_MAXIMUM.to_i16() }
         else { configured_count.to_i16() }
     let mask = BOT_COMBAT_ALL
-    if !combat_fight { mask &= ~(1 << (BOT_COMBAT_FIGHT - 1)) }
-    if !combat_melee { mask &= ~(1 << (BOT_COMBAT_MELEE - 1)) }
-    if !combat_grenade { mask &= ~(1 << (BOT_COMBAT_GRENADE - 1)) }
-    if !combat_avoid { mask &= ~(1 << (BOT_COMBAT_AVOID - 1)) }
-    if !combat_disengage { mask &= ~(1 << (BOT_COMBAT_DISENGAGE - 1)) }
+    if !flags.combat_fight { mask &= ~(1 << (BOT_COMBAT_FIGHT - 1)) }
+    if !flags.combat_melee { mask &= ~(1 << (BOT_COMBAT_MELEE - 1)) }
+    if !flags.combat_grenade { mask &= ~(1 << (BOT_COMBAT_GRENADE - 1)) }
+    if !flags.combat_avoid { mask &= ~(1 << (BOT_COMBAT_AVOID - 1)) }
+    if !flags.combat_disengage { mask &= ~(1 << (BOT_COMBAT_DISENGAGE - 1)) }
     let skill = if configured_skill >= 0 && configured_skill < BOT_PROFILE_COUNT.to_i16() {
         configured_skill
     } else {
@@ -250,22 +259,27 @@ pub fn bots_match_config(configured_count: i32, configured_skill: i16,
         skill: skill,
         lobby_friendly_count: BOT_MATCH_NONE.to_i32(),
         combat_enabled_mask: mask,
-        team_spawns: team_spawns,
-        log_decisions: log_decisions,
-        navigation_only: navigation_only,
-        playfighting: playfighting,
+        team_spawns: flags.team_spawns,
+        log_decisions: flags.log_decisions,
+        navigation_only: flags.navigation_only,
+        playfighting: flags.playfighting,
     }
+}
+
+@derive(Copy)
+pub struct BotsApplyLobbyMatchFlags {
+    local_connection: bool,
+    variant_supported: bool,
 }
 
 // bots_initialize_for_new_map's one-shot lobby override: consumed only for a
 // supported local variant, leaving ordinary hosts on configuration defaults.
 pub fn bots_apply_lobby_match(mut local_match: BotLocalMatch,
                               config: BotMatchConfig,
-                              local_connection: bool,
-                              variant_supported: bool) -> BotMatchConfig {
+                              flags: BotsApplyLobbyMatchFlags) -> BotMatchConfig {
     let result = config
     result.lobby_friendly_count = BOT_MATCH_NONE.to_i32()
-    if local_match.pending && local_connection && variant_supported {
+    if local_match.pending && flags.local_connection && flags.variant_supported {
         result.desired_count = local_match.friendly_count + local_match.enemy_count
         result.skill = local_match.skill
         result.lobby_friendly_count = local_match.friendly_count.to_i32()
@@ -274,15 +288,21 @@ pub fn bots_apply_lobby_match(mut local_match: BotLocalMatch,
     result
 }
 
+@derive(Copy)
+pub struct BotsHostMayHaveBotsFlags {
+    variant_supported: bool,
+    game_time_initialized: bool,
+    game_running: bool,
+    showing_postgame: bool,
+    distributed_client: bool,
+}
+
 // bots_host_may_have_bots gate.
-pub fn bots_host_may_have_bots(variant_supported: bool,
-                               game_time_initialized: bool,
-                               game_running: bool, showing_postgame: bool,
-                               distributed_client: bool,
+pub fn bots_host_may_have_bots(flags: BotsHostMayHaveBotsFlags,
                                connection: u32,
                                distributed_clients: i32) -> bool {
-    if !variant_supported || !game_time_initialized || !game_running ||
-        showing_postgame || distributed_client {
+    if !flags.variant_supported || !flags.game_time_initialized || !flags.game_running ||
+        flags.showing_postgame || flags.distributed_client {
         return false
     }
     if connection == BOT_CONNECTION_LOCAL { return true }
@@ -313,14 +333,19 @@ pub fn bots_team_rank(slot: i16, active: [bool],
     rank
 }
 
+@derive(Copy)
+pub struct BotsMatchTeamFlags {
+    scenario_enabled: bool,
+    has_teams: bool,
+}
+
 // bots_match_team: scenarios fix slots; lobby friendlies follow the host's
 // team; otherwise balance the two team counts.
-pub fn bots_match_team(bot_index: i16, scenario_enabled: bool,
-                       has_teams: bool, lobby_friendly_count: i32,
+pub fn bots_match_team(bot_index: i16, flags: BotsMatchTeamFlags, lobby_friendly_count: i32,
                        host_team: i32, team_counts: [u32; 2],
                        scenario_slot_team: i16) -> i16 {
-    if scenario_enabled && has_teams { return scenario_slot_team }
-    if lobby_friendly_count == BOT_MATCH_NONE.to_i32() || !has_teams {
+    if flags.scenario_enabled && flags.has_teams { return scenario_slot_team }
+    if lobby_friendly_count == BOT_MATCH_NONE.to_i32() || !flags.has_teams {
         return bots_choose_team(team_counts)
     }
     let host = if host_team >= 0 && host_team < 2 { host_team } else { 0 }
@@ -331,15 +356,22 @@ pub fn bots_match_team(bot_index: i16, scenario_enabled: bool,
     }
 }
 
+@derive(Copy)
+pub struct BotsStartingLocationRatingFlags {
+    team_spawns: bool,
+    had_bots: bool,
+    has_teams: bool,
+    valid_position: bool,
+}
+
 // bots_starting_location_rating prefers the player's home half; the enemy
 // half remains selectable as a last-resort 0.01 rating.
-pub fn bots_starting_location_rating(team_spawns: bool,
-                                     desired_count: i16, had_bots: bool,
-                                     has_teams: bool, valid_position: bool,
+pub fn bots_starting_location_rating(flags: BotsStartingLocationRatingFlags,
+                                     desired_count: i16,
                                      home: [f32; 3], enemy: [f32; 3],
                                      position: [f32; 3]) -> f32 {
-    if !team_spawns || (desired_count == 0 && !had_bots) || !has_teams ||
-        !valid_position {
+    if !flags.team_spawns || (desired_count == 0 && !flags.had_bots) || !flags.has_teams ||
+        !flags.valid_position {
         return 1.0
     }
     let home_x = position[0] - home[0]
@@ -584,18 +616,25 @@ pub fn bot_attack_safe(input: BotAttackInput) -> bool {
     true
 }
 
+@derive(Copy)
+pub struct BotGrenadeLandingSafeFlags {
+    valid_player: bool,
+    valid_unit: bool,
+    has_teams: bool,
+}
+
 // bot_grenade_landing_safe: the actual arc endpoint must miss the thrower and
 // every living teammate's blast sphere.
-pub fn bot_grenade_landing_safe(valid_player: bool, valid_unit: bool,
-                                landing: [f32; 3], has_teams: bool,
+pub fn bot_grenade_landing_safe(flags: BotGrenadeLandingSafeFlags,
+                                landing: [f32; 3],
                                 own_shape: BotUnitShape,
                                 teammates: [BotFriendlyUnit]) -> bool {
-    if !valid_player || !valid_unit ||
+    if !flags.valid_player || !flags.valid_unit ||
         bot_blast_reaches(landing, landing, own_shape, true,
             [0.0, 0.0, 0.0]) {
         return false
     }
-    if !has_teams { return true }
+    if !flags.has_teams { return true }
     let index: u64 = 0
     while index < teammates.len() {
         if bot_blast_reaches(landing, landing, teammates[index].shape, true,
@@ -761,7 +800,6 @@ pub fn bot_rng32_seed(seed: u64, stream: u64) -> BotRng32 {
     rng
 }
 
-@overflow(wrap)
 pub fn bot_rng32_next(mut rng: BotRng32) -> BotRng32Result {
     if (rng.increment & 1) == 0 {
         return BotRng32Result { status: BOT_RNG32_INVALID, value: 0 }
@@ -823,31 +861,44 @@ pub fn bot_weapon_preference(utility: f32, desirability: f32) -> f32 {
     utility * desirability
 }
 
+@derive(Copy)
+pub struct BotWeaponSwapWantedFlags {
+    has_candidate: bool,
+    parented: bool,
+    can_use: bool,
+    duplicate_held: bool,
+    empty_slot: bool,
+    current_slot_valid: bool,
+}
+
 // bot_wants_weapon: an empty slot is useful; otherwise only a clear upgrade
 // over the currently selected weapon (1.35x preference and can-swap > 0).
-pub fn bot_weapon_swap_wanted(has_candidate: bool, parented: bool,
-                              can_use: bool, candidate_preference: f32,
-                              duplicate_held: bool, empty_slot: bool,
-                              current_slot_valid: bool, held_can_swap: f32,
+pub fn bot_weapon_swap_wanted(flags: BotWeaponSwapWantedFlags, candidate_preference: f32, held_can_swap: f32,
                               held_preference: f32) -> bool {
-    if !has_candidate || parented || !can_use ||
-        !(candidate_preference > 0.0) || duplicate_held {
+    if !flags.has_candidate || flags.parented || !flags.can_use ||
+        !(candidate_preference > 0.0) || flags.duplicate_held {
         return false
     }
-    if empty_slot { return true }
-    current_slot_valid && held_can_swap > 0.0 &&
+    if flags.empty_slot { return true }
+    flags.current_slot_valid && held_can_swap > 0.0 &&
         candidate_preference > held_preference * 1.35
+}
+
+@derive(Copy)
+pub struct BotVehicleTeammateAheadFlags {
+    has_teams: bool,
+    reversing: bool,
 }
 
 // bot_vehicle_teammate_ahead: a living, dismounted, same-team teammate in the
 // vehicle's forward (or reversed) braking corridor, within 2 m vertically.
-pub fn bot_vehicle_teammate_ahead(has_teams: bool, player_team: i32,
+pub fn bot_vehicle_teammate_ahead(flags: BotVehicleTeammateAheadFlags, player_team: i32,
                                   vehicle_position: [f32; 3],
                                   vehicle_forward: [f32; 3],
-                                  velocity: [f32; 3], reversing: bool,
+                                  velocity: [f32; 3],
                                   half_width: f32, half_length: f32,
                                   teammates: [BotVehicleTeammate]) -> bool {
-    if !has_teams { return false }
+    if !flags.has_teams { return false }
     let mut_forward_x = vehicle_forward[0]
     let mut_forward_y = vehicle_forward[1]
     let length = std.f32.sqrt(mut_forward_x * mut_forward_x +
@@ -855,7 +906,7 @@ pub fn bot_vehicle_teammate_ahead(has_teams: bool, player_team: i32,
     if !(length > 0.01) { return false }
     mut_forward_x /= length
     mut_forward_y /= length
-    if reversing {
+    if flags.reversing {
         mut_forward_x = -mut_forward_x
         mut_forward_y = -mut_forward_y
     }
@@ -890,15 +941,20 @@ pub fn bot_vehicle_teammate_ahead(has_teams: bool, player_team: i32,
     false
 }
 
+@derive(Copy)
+pub struct BotVehicleShouldWaitFlags {
+    has_teams: bool,
+    claimed_by_other: bool,
+    teammate_can_board: bool,
+}
+
 // bot_vehicle_should_wait: while a driver's wait window is active, wait for
 // another bot's vehicle claim or a nearby human teammate who can board.
-pub fn bot_vehicle_should_wait(has_teams: bool, wait_until: i32, now: i32,
-                               claimed_by_other: bool,
-                               teammate_can_board: bool) -> bool {
-    if !has_teams || wait_until == BOT_TICK_NONE || now >= wait_until {
+pub fn bot_vehicle_should_wait(flags: BotVehicleShouldWaitFlags, wait_until: i32, now: i32) -> bool {
+    if !flags.has_teams || wait_until == BOT_TICK_NONE || now >= wait_until {
         return false
     }
-    claimed_by_other || teammate_can_board
+    flags.claimed_by_other || flags.teammate_can_board
 }
 
 // bot_open_sky: the vertical segment queried for structure above a point.
@@ -1049,18 +1105,33 @@ test "bots config, names, teams and lobby override" {
     assert !bots_prepare_local_match(mut local_match, -1, 0, 0)
     assert !bots_prepare_local_match(mut local_match, 20, 12, 0)
     assert !bots_prepare_local_match(mut local_match, 0, 0, 4)
-    let config = bots_match_config(40, 2, true, false, true, true, false,
-        true, false, true, true)
+    let config = bots_match_config(40, 2, BotsMatchConfigFlags {
+        log_decisions: true,
+        navigation_only: false,
+        playfighting: true,
+        combat_fight: true,
+        combat_melee: false,
+        combat_grenade: true,
+        combat_avoid: false,
+        combat_disengage: true,
+        team_spawns: true,
+    })
     assert config.desired_count == 31 && config.skill == 2
     assert config.combat_enabled_mask ==
         (BOT_COMBAT_ALL & ~(1 << (BOT_COMBAT_MELEE - 1)) &
          ~(1 << (BOT_COMBAT_AVOID - 1)))
     assert config.team_spawns && config.log_decisions
-    let applied = bots_apply_lobby_match(mut local_match, config, true, true)
+    let applied = bots_apply_lobby_match(mut local_match, config, BotsApplyLobbyMatchFlags {
+        local_connection: true,
+        variant_supported: true,
+    })
     assert applied.desired_count == 5 && applied.skill == 1
     assert applied.lobby_friendly_count == 2
     assert !local_match.pending
-    let ignored = bots_apply_lobby_match(mut local_match, config, false, true)
+    let ignored = bots_apply_lobby_match(mut local_match, config, BotsApplyLobbyMatchFlags {
+        local_connection: false,
+        variant_supported: true,
+    })
     assert ignored.lobby_friendly_count == -1
     assert bot_machine_index(0) == 127 && bot_machine_index(4) == 126
     assert bots_skill_index(b"sPaRtAn") == 3
@@ -1078,15 +1149,45 @@ test "bots config, names, teams and lobby override" {
 }
 
 test "bots host gate, teams, rank and spawn rating" {
-    assert bots_host_may_have_bots(true, true, true, false, false,
+    assert bots_host_may_have_bots(BotsHostMayHaveBotsFlags {
+        variant_supported: true,
+        game_time_initialized: true,
+        game_running: true,
+        showing_postgame: false,
+        distributed_client: false,
+    },
         BOT_CONNECTION_LOCAL, 4)
-    assert !bots_host_may_have_bots(false, true, true, false, false,
+    assert !bots_host_may_have_bots(BotsHostMayHaveBotsFlags {
+        variant_supported: false,
+        game_time_initialized: true,
+        game_running: true,
+        showing_postgame: false,
+        distributed_client: false,
+    },
         BOT_CONNECTION_LOCAL, 4)
-    assert !bots_host_may_have_bots(true, true, true, true, false,
+    assert !bots_host_may_have_bots(BotsHostMayHaveBotsFlags {
+        variant_supported: true,
+        game_time_initialized: true,
+        game_running: true,
+        showing_postgame: true,
+        distributed_client: false,
+    },
         BOT_CONNECTION_LOCAL, 4)
-    assert bots_host_may_have_bots(true, true, true, false, false,
+    assert bots_host_may_have_bots(BotsHostMayHaveBotsFlags {
+        variant_supported: true,
+        game_time_initialized: true,
+        game_running: true,
+        showing_postgame: false,
+        distributed_client: false,
+    },
         BOT_CONNECTION_NETWORK_SERVER, 0)
-    assert !bots_host_may_have_bots(true, true, true, false, false,
+    assert !bots_host_may_have_bots(BotsHostMayHaveBotsFlags {
+        variant_supported: true,
+        game_time_initialized: true,
+        game_running: true,
+        showing_postgame: false,
+        distributed_client: false,
+    },
         BOT_CONNECTION_NETWORK_SERVER, 1)
     assert bots_choose_team([2, 3]) == 0
     assert bots_choose_team([4, 3]) == 1
@@ -1094,19 +1195,51 @@ test "bots host gate, teams, rank and spawn rating" {
     let teams: [i32; 4] = [0, 1, 0, 0]
     assert bots_team_rank(2, active, teams, 0) == 1
     assert bots_team_rank(1, active, teams, 1) == 0
-    assert bots_match_team(0, true, true, -1, 0, [0, 0], 1) == 1
-    assert bots_match_team(1, false, true, 2, 0, [0, 0], 0) == 0
-    assert bots_match_team(2, false, true, 2, 0, [0, 0], 0) == 1
-    assert bots_match_team(0, false, false, 2, 0, [5, 1], 0) == 1
+    assert bots_match_team(0, BotsMatchTeamFlags {
+        scenario_enabled: true,
+        has_teams: true,
+    }, -1, 0, [0, 0], 1) == 1
+    assert bots_match_team(1, BotsMatchTeamFlags {
+        scenario_enabled: false,
+        has_teams: true,
+    }, 2, 0, [0, 0], 0) == 0
+    assert bots_match_team(2, BotsMatchTeamFlags {
+        scenario_enabled: false,
+        has_teams: true,
+    }, 2, 0, [0, 0], 0) == 1
+    assert bots_match_team(0, BotsMatchTeamFlags {
+        scenario_enabled: false,
+        has_teams: false,
+    }, 2, 0, [5, 1], 0) == 1
     let home: [f32; 3] = [0.0, 0.0, 0.0]
     let enemy: [f32; 3] = [100.0, 0.0, 0.0]
-    assert bots_starting_location_rating(true, 1, false, true, true,
+    assert bots_starting_location_rating(BotsStartingLocationRatingFlags {
+        team_spawns: true,
+        had_bots: false,
+        has_teams: true,
+        valid_position: true,
+    }, 1,
         home, enemy, [20.0, 0.0, 0.0]) == 1.0
-    assert bots_starting_location_rating(true, 1, false, true, true,
+    assert bots_starting_location_rating(BotsStartingLocationRatingFlags {
+        team_spawns: true,
+        had_bots: false,
+        has_teams: true,
+        valid_position: true,
+    }, 1,
         home, enemy, [80.0, 0.0, 0.0]) == BOT_ENEMY_HALF_SPAWN_RATING
-    assert bots_starting_location_rating(true, 0, false, true, true,
+    assert bots_starting_location_rating(BotsStartingLocationRatingFlags {
+        team_spawns: true,
+        had_bots: false,
+        has_teams: true,
+        valid_position: true,
+    }, 0,
         home, enemy, [80.0, 0.0, 0.0]) == 1.0
-    assert bots_starting_location_rating(false, 1, false, true, true,
+    assert bots_starting_location_rating(BotsStartingLocationRatingFlags {
+        team_spawns: false,
+        had_bots: false,
+        has_teams: true,
+        valid_position: true,
+    }, 1,
         home, enemy, [80.0, 0.0, 0.0]) == 1.0
 }
 
@@ -1207,11 +1340,23 @@ test "bots geometry, trigger spread and friendly fire safety" {
     let grenade_self: [BotFriendlyUnit; 1] = [BotFriendlyUnit {
         shape: teammate.shape, same_vehicle: false,
     }]
-    assert !bot_grenade_landing_safe(true, true, [5.0, 0.0, 0.0], true,
+    assert !bot_grenade_landing_safe(BotGrenadeLandingSafeFlags {
+        valid_player: true,
+        valid_unit: true,
+        has_teams: true,
+    }, [5.0, 0.0, 0.0],
         attack.own_shape, grenade_self)
-    assert bot_grenade_landing_safe(true, true, [50.0, 0.0, 0.0], true,
+    assert bot_grenade_landing_safe(BotGrenadeLandingSafeFlags {
+        valid_player: true,
+        valid_unit: true,
+        has_teams: true,
+    }, [50.0, 0.0, 0.0],
         attack.own_shape, grenade_self)
-    assert !bot_grenade_landing_safe(true, true, [0.0, 0.0, 0.0], true,
+    assert !bot_grenade_landing_safe(BotGrenadeLandingSafeFlags {
+        valid_player: true,
+        valid_unit: true,
+        has_teams: true,
+    }, [0.0, 0.0, 0.0],
         attack.own_shape, empty)
 }
 
@@ -1271,19 +1416,68 @@ test "bots rng32, angles and weapon choice policy" {
     assert bot_weapon_utility(2000.0, 20.0) == 10000.0
     assert bot_weapon_utility(std.f32.from_bits(0x7fc00000), 1.0) == 0.0
     assert bot_weapon_preference(20.0, 0.5) == 10.0
-    assert bot_weapon_swap_wanted(true, false, true, 5.0, false, true, false,
+    assert bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: true,
+        current_slot_valid: false,
+    }, 5.0,
         0.0, 0.0)
-    assert !bot_weapon_swap_wanted(true, true, true, 5.0, false, true, false,
+    assert !bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: true,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: true,
+        current_slot_valid: false,
+    }, 5.0,
         0.0, 0.0)
-    assert !bot_weapon_swap_wanted(true, false, true, 5.0, true, true, false,
+    assert !bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: true,
+        empty_slot: true,
+        current_slot_valid: false,
+    }, 5.0,
         0.0, 0.0)
-    assert !bot_weapon_swap_wanted(true, false, true, 0.0, false, true, false,
+    assert !bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: true,
+        current_slot_valid: false,
+    }, 0.0,
         0.0, 0.0)
-    assert bot_weapon_swap_wanted(true, false, true, 14.0, false, false, true,
+    assert bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: false,
+        current_slot_valid: true,
+    }, 14.0,
         1.0, 10.0)
-    assert !bot_weapon_swap_wanted(true, false, true, 13.0, false, false, true,
+    assert !bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: false,
+        current_slot_valid: true,
+    }, 13.0,
         1.0, 10.0)
-    assert !bot_weapon_swap_wanted(true, false, true, 20.0, false, false, true,
+    assert !bot_weapon_swap_wanted(BotWeaponSwapWantedFlags {
+        has_candidate: true,
+        parented: false,
+        can_use: true,
+        duplicate_held: false,
+        empty_slot: false,
+        current_slot_valid: true,
+    }, 20.0,
         0.0, 10.0)
 }
 
@@ -1296,25 +1490,37 @@ test "bots vehicle corridor, wait and place policy" {
         BotVehicleTeammate { team_index: 0, alive: true, parented: false,
             position: [3.0, 0.5, 1.0] },
     ]
-    assert bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], false,
+    assert bot_vehicle_teammate_ahead(BotVehicleTeammateAheadFlags {
+        has_teams: true,
+        reversing: false,
+    }, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0],
         BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
         teammates)
-    assert !bot_vehicle_teammate_ahead(false, 0, [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], false,
+    assert !bot_vehicle_teammate_ahead(BotVehicleTeammateAheadFlags {
+        has_teams: false,
+        reversing: false,
+    }, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0],
         BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
         teammates)
     // Reversing flips the corridor away from the teammate ahead.
-    assert !bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0], true,
+    assert !bot_vehicle_teammate_ahead(BotVehicleTeammateAheadFlags {
+        has_teams: true,
+        reversing: true,
+    }, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.5, 0.0, 0.0],
         BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
         teammates)
     let behind: [BotVehicleTeammate; 1] = [BotVehicleTeammate {
         team_index: 0, alive: true, parented: false,
         position: [-2.0, 0.0, 0.0],
     }]
-    assert bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], true,
+    assert bot_vehicle_teammate_ahead(BotVehicleTeammateAheadFlags {
+        has_teams: true,
+        reversing: true,
+    }, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0],
         BOT_VEHICLE_DEFAULT_HALF_WIDTH, BOT_VEHICLE_DEFAULT_HALF_LENGTH,
         behind)
     // A stopped vehicle's reach ends at half_length + stopping distance.
@@ -1322,13 +1528,36 @@ test "bots vehicle corridor, wait and place policy" {
         team_index: 0, alive: true, parented: false,
         position: [3.0, 0.0, 0.0],
     }]
-    assert !bot_vehicle_teammate_ahead(true, 0, [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], false, 0.64, 1.15, far)
-    assert bot_vehicle_should_wait(true, 100, 50, false, true)
-    assert bot_vehicle_should_wait(true, 100, 50, true, false)
-    assert !bot_vehicle_should_wait(false, 100, 50, true, true)
-    assert !bot_vehicle_should_wait(true, BOT_TICK_NONE, 50, true, true)
-    assert !bot_vehicle_should_wait(true, 100, 100, true, true)
+    assert !bot_vehicle_teammate_ahead(BotVehicleTeammateAheadFlags {
+        has_teams: true,
+        reversing: false,
+    }, 0, [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0], [0.0, 0.0, 0.0], 0.64, 1.15, far)
+    assert bot_vehicle_should_wait(BotVehicleShouldWaitFlags {
+        has_teams: true,
+        claimed_by_other: false,
+        teammate_can_board: true,
+    }, 100, 50)
+    assert bot_vehicle_should_wait(BotVehicleShouldWaitFlags {
+        has_teams: true,
+        claimed_by_other: true,
+        teammate_can_board: false,
+    }, 100, 50)
+    assert !bot_vehicle_should_wait(BotVehicleShouldWaitFlags {
+        has_teams: false,
+        claimed_by_other: true,
+        teammate_can_board: true,
+    }, 100, 50)
+    assert !bot_vehicle_should_wait(BotVehicleShouldWaitFlags {
+        has_teams: true,
+        claimed_by_other: true,
+        teammate_can_board: true,
+    }, BOT_TICK_NONE, 50)
+    assert !bot_vehicle_should_wait(BotVehicleShouldWaitFlags {
+        has_teams: true,
+        claimed_by_other: true,
+        teammate_can_board: true,
+    }, 100, 100)
     let ray = bot_open_sky_ray([1.0, 2.0, 3.0])
     assert ray.from[2] == 3.5 && ray.to[2] == 23.0
     let centers: [[f32; 3]; 4] = [

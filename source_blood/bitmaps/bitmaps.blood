@@ -236,11 +236,16 @@ pub fn bitmaps_ceiling_power2(value: u32) -> u32 {
     1u32 << bitmaps_ceiling_log2(value).to_u32()
 }
 
-pub fn bitmaps_flags_for_format(format: i16, has_power_of_two: bool,
-                               linear: bool) -> u16 {
+@derive(Copy)
+pub struct BitmapsFlagsForFormatFlags {
+    has_power_of_two: bool,
+    linear: bool,
+}
+
+pub fn bitmaps_flags_for_format(format: i16, options: BitmapsFlagsForFormatFlags) -> u16 {
     let flags: u16 = 0
-    if has_power_of_two { flags |= BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS }
-    if linear { flags |= BITMAPS_FLAG_LINEAR }
+    if options.has_power_of_two { flags |= BITMAPS_FLAG_HAS_POWER_OF_TWO_DIMENSIONS }
+    if options.linear { flags |= BITMAPS_FLAG_LINEAR }
     if bitmaps_format_is_compressed(format) { flags |= BITMAPS_FLAG_COMPRESSED }
     if bitmaps_format_is_palettized(format) { flags |= BITMAPS_FLAG_PALETTIZED }
     flags
@@ -260,7 +265,10 @@ pub fn bitmaps_new_flags(bitmap_type: i16, width: i16, height: i16,
         (height & (height - 1)) == 0 &&
         (bitmap_type != BITMAPS_TYPE_3D || (depth & (depth - 1)) == 0)
     if bitmap_type == BITMAPS_TYPE_CUBE_MAP && width != height { return 0 }
-    let flags = bitmaps_flags_for_format(format, power_of_two, false)
+    let flags = bitmaps_flags_for_format(format, BitmapsFlagsForFormatFlags {
+        has_power_of_two: power_of_two,
+        linear: false,
+    })
     flags | BITMAPS_FLAG_ALLOCATED
 }
 

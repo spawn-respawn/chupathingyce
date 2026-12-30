@@ -22,8 +22,14 @@ pub fn gl_es_optional_function(name: str, android: bool) -> bool {
     android && name == "glDrawElementsBaseVertex"
 }
 
-pub fn gl_function_load_ok(name: str, resolved: bool, android: bool) -> bool {
-    resolved || gl_optional_function(name) || gl_es_optional_function(name, android)
+@derive(Copy)
+pub struct GlFunctionLoadOkFlags {
+    resolved: bool,
+    android: bool,
+}
+
+pub fn gl_function_load_ok(name: str, flags: GlFunctionLoadOkFlags) -> bool {
+    flags.resolved || gl_optional_function(name) || gl_es_optional_function(name, flags.android)
 }
 
 pub fn gl_legacy_drop(name: str, major: i32, minor: i32, barrier_ext: bool) -> bool {
@@ -33,18 +39,30 @@ pub fn gl_legacy_drop(name: str, major: i32, minor: i32, barrier_ext: bool) -> b
     true
 }
 
-pub fn gl_parallel_compile_available(khr_ext: bool, arb_ext: bool) -> bool {
-    khr_ext || arb_ext
+@derive(Copy)
+pub struct GlParallelCompileAvailableFlags {
+    khr_ext: bool,
+    arb_ext: bool,
+}
+
+pub fn gl_parallel_compile_available(flags: GlParallelCompileAvailableFlags) -> bool {
+    flags.khr_ext || flags.arb_ext
 }
 
 test "OpenGL required and optional resolution policy" {
     assert !gl_optional_function("glDrawArrays")
     assert gl_optional_function("glClipControl")
-    assert !gl_function_load_ok("glDrawArrays", false, false)
-    assert gl_function_load_ok("glDrawArrays", true, false)
-    assert gl_function_load_ok("glClipControl", false, false)
-    assert gl_function_load_ok("glDrawElementsBaseVertex", false, true)
-    assert !gl_function_load_ok("glDrawElementsBaseVertex", false, false)
+    assert !gl_function_load_ok("glDrawArrays", GlFunctionLoadOkFlags { resolved: false, android: false })
+    assert gl_function_load_ok("glDrawArrays", GlFunctionLoadOkFlags { resolved: true, android: false })
+    assert gl_function_load_ok("glClipControl", GlFunctionLoadOkFlags { resolved: false, android: false })
+    assert gl_function_load_ok("glDrawElementsBaseVertex", GlFunctionLoadOkFlags {
+        resolved: false,
+        android: true,
+    })
+    assert !gl_function_load_ok("glDrawElementsBaseVertex", GlFunctionLoadOkFlags {
+        resolved: false,
+        android: false,
+    })
 }
 
 test "OpenGL legacy optional drop and parallel compile detection" {
@@ -53,7 +71,7 @@ test "OpenGL legacy optional drop and parallel compile detection" {
     assert !gl_legacy_drop("glMemoryBarrier", 4, 2, false)
     assert gl_legacy_drop("glMemoryBarrier", 4, 1, false)
     assert !gl_legacy_drop("glMemoryBarrier", 4, 1, true)
-    assert gl_parallel_compile_available(true, false)
-    assert gl_parallel_compile_available(false, true)
-    assert !gl_parallel_compile_available(false, false)
+    assert gl_parallel_compile_available(GlParallelCompileAvailableFlags { khr_ext: true, arb_ext: false })
+    assert gl_parallel_compile_available(GlParallelCompileAvailableFlags { khr_ext: false, arb_ext: true })
+    assert !gl_parallel_compile_available(GlParallelCompileAvailableFlags { khr_ext: false, arb_ext: false })
 }

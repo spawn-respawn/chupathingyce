@@ -291,11 +291,17 @@ pub struct BombArmResult {
     saved: bool,
 }
 
+@derive(Copy)
+pub struct GameEngineBombArmTickFlags {
+    in_goal: bool,
+    defender_saves: bool,
+}
+
 // Host arming while the carrier stands in the goal: increments arm_ticks
 // while in_goal; a defender within save radius saves it; reaching the
 // variant's arm time plants it.
 pub fn game_engine_bomb_arm_tick(arm_ticks: i32, arm_time_seconds: f32,
-                                 in_goal: bool, defender_saves: bool,
+                                 flags: GameEngineBombArmTickFlags,
                                  plant_ticks_remaining: i32)
     -> BombArmResult {
     let result = BombArmResult {
@@ -303,18 +309,18 @@ pub fn game_engine_bomb_arm_tick(arm_ticks: i32, arm_time_seconds: f32,
         saved: false,
     }
     if plant_ticks_remaining > 0 {
-        if defender_saves {
+        if flags.defender_saves {
             result.arm_ticks = 0
             result.planted = false
             result.saved = true
         }
         return result
     }
-    if !in_goal {
+    if !flags.in_goal {
         result.arm_ticks = 0
         return result
     }
-    if defender_saves {
+    if flags.defender_saves {
         result.arm_ticks = 0
         result.saved = true
         return result
@@ -425,18 +431,39 @@ test "bomb carrier traits damage shields and timing" {
 }
 
 test "bomb arming save and plant timing" {
-    let start = game_engine_bomb_arm_tick(0, 1.0, true, false, 0)
+    let start = game_engine_bomb_arm_tick(0, 1.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: false,
+    }, 0)
     assert start.arm_ticks == 1 && !start.planted
-    let saved = game_engine_bomb_arm_tick(10, 1.0, true, true, 0)
+    let saved = game_engine_bomb_arm_tick(10, 1.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: true,
+    }, 0)
     assert saved.saved && saved.arm_ticks == 0 && !saved.planted
-    let reset = game_engine_bomb_arm_tick(10, 1.0, false, false, 0)
+    let reset = game_engine_bomb_arm_tick(10, 1.0, GameEngineBombArmTickFlags {
+        in_goal: false,
+        defender_saves: false,
+    }, 0)
     assert reset.arm_ticks == 0 && !reset.planted
-    let planted = game_engine_bomb_arm_tick(29, 1.0, true, false, 0)
+    let planted = game_engine_bomb_arm_tick(29, 1.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: false,
+    }, 0)
     assert planted.planted && planted.arm_ticks == 30
-    let contact = game_engine_bomb_arm_tick(0, 0.0, true, false, 0)
+    let contact = game_engine_bomb_arm_tick(0, 0.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: false,
+    }, 0)
     assert contact.planted
-    let defensible = game_engine_bomb_arm_tick(0, 1.0, true, false, 10)
+    let defensible = game_engine_bomb_arm_tick(0, 1.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: false,
+    }, 10)
     assert defensible.planted && !defensible.saved
-    let defended = game_engine_bomb_arm_tick(0, 1.0, true, true, 10)
+    let defended = game_engine_bomb_arm_tick(0, 1.0, GameEngineBombArmTickFlags {
+        in_goal: true,
+        defender_saves: true,
+    }, 10)
     assert defended.saved && !defended.planted && defended.arm_ticks == 0
 }

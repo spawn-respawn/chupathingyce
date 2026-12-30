@@ -28,16 +28,22 @@ fn link_base_name(path: str) -> str {
     path[mut_cut..].clone()
 }
 
+@derive(Copy)
+pub struct LinkRegisterProgramOursFlags {
+    exists: bool,
+    named_exists: bool,
+    ignore_case: bool,
+}
+
 pub fn link_register_program_ours(named: str, executable: str,
-                                  exists: bool, named_exists: bool,
-                                  ignore_case: bool) -> bool {
+                                  flags: LinkRegisterProgramOursFlags) -> bool {
     if named.len() == 0 || executable.len() == 0 { return false }
-    if ignore_case && std.text.lower(named) == std.text.lower(executable) { return true }
-    if !ignore_case && named == executable { return true }
+    if flags.ignore_case && std.text.lower(named) == std.text.lower(executable) { return true }
+    if !flags.ignore_case && named == executable { return true }
     let base = link_base_name(named)
     if base == "halo" || base == "halo.exe" || base == "halo.sh" { return true }
     if base.len() >= 12 && std.text.lower(base[0..8]) == "chupathi" { return true }
-    exists && link_register_path_absolute(named) && !named_exists
+    flags.exists && link_register_path_absolute(named) && !flags.named_exists
 }
 
 pub fn link_register_query_answer(text: str) -> Option<str> {
@@ -69,10 +75,26 @@ test "link register absolute paths and program ownership" {
     assert link_register_path_absolute("\\\\server\\share\\chupa")
     assert !link_register_path_absolute("chupa")
     assert !link_register_path_absolute("")
-    assert link_register_program_ours("/a/chupathingy", "/a/chupathingy", true, true, false)
-    assert link_register_program_ours("/a/halo.exe", "/b/chupathingy", true, true, false)
-    assert link_register_program_ours("C:\\old\\halo.sh", "/usr/bin/chupathingy", true, false, true)
-    assert !link_register_program_ours("/gone/tool", "/usr/bin/chupathingy", false, false, false)
+    assert link_register_program_ours("/a/chupathingy", "/a/chupathingy", LinkRegisterProgramOursFlags {
+        exists: true,
+        named_exists: true,
+        ignore_case: false,
+    })
+    assert link_register_program_ours("/a/halo.exe", "/b/chupathingy", LinkRegisterProgramOursFlags {
+        exists: true,
+        named_exists: true,
+        ignore_case: false,
+    })
+    assert link_register_program_ours("C:\\old\\halo.sh", "/usr/bin/chupathingy", LinkRegisterProgramOursFlags {
+        exists: true,
+        named_exists: false,
+        ignore_case: true,
+    })
+    assert !link_register_program_ours("/gone/tool", "/usr/bin/chupathingy", LinkRegisterProgramOursFlags {
+        exists: false,
+        named_exists: false,
+        ignore_case: false,
+    })
 }
 
 test "link register desktop query answer" {

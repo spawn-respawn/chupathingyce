@@ -451,15 +451,21 @@ fn ambient_emitter_lighting_sample_input()
     }
 }
 
+@derive(Copy)
+struct AmbientEmitterLightingProjectileFlags {
+    has_model: bool,
+    owner_present: bool,
+}
+
 fn ambient_emitter_lighting_projectile(owner: i32, definition: i32,
-    has_model: bool, owner_present: bool, x: f32, y: f32, z: f32)
+    options: AmbientEmitterLightingProjectileFlags, x: f32, y: f32, z: f32)
     -> AmbientEmitterProjectile {
     AmbientEmitterProjectile {
         definition_index: definition,
         flags: 0,
-        has_model: has_model,
+        has_model: options.has_model,
         owner_object_index: owner,
-        owner_object_present: owner_present,
+        owner_object_present: options.owner_present,
         render_position: ambient_emitter_lighting_vec(x, y, z),
     }
 }
@@ -597,11 +603,13 @@ test "ambient emitter lighting begin masks caches and bounds flame streams" {
         none_state.identities[0] == 10
 
     let flame_state = ambient_emitter_lighting_state_empty()
-    let invisible_model = ambient_emitter_lighting_projectile(53, 99, true,
-        true, 5.0, 5.0, 5.0)
+    let invisible_model = ambient_emitter_lighting_projectile(53, 99, AmbientEmitterLightingProjectileFlags {
+        has_model: true,
+        owner_present: true,
+    }, 5.0, 5.0, 5.0)
     invisible_model.flags = AMBIENT_EMITTER_OBJECT_INVISIBLE_FLAG
     let invisible_model_less = ambient_emitter_lighting_projectile(54, 99,
-        false, true, 0.0, 2.0, 0.0)
+        AmbientEmitterLightingProjectileFlags { has_model: false, owner_present: true }, 0.0, 2.0, 0.0)
     invisible_model_less.flags = AMBIENT_EMITTER_OBJECT_INVISIBLE_FLAG
     let flames = AmbientEmitterLightingBeginInput {
         config: AmbientEmitterLightingConfig {
@@ -612,19 +620,37 @@ test "ambient emitter lighting begin masks caches and bounds flame streams" {
         profile_identities: [10, 11, 12, 13, 14],
         flame_definition: 99,
         projectiles: [
-            ambient_emitter_lighting_projectile(50, 99, true, true,
+            ambient_emitter_lighting_projectile(50, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 1.0, 2.0, 3.0),
-            ambient_emitter_lighting_projectile(50, 99, false, true,
+            ambient_emitter_lighting_projectile(50, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: false,
+                owner_present: true,
+            },
                 3.0, 4.0, 5.0),
-            ambient_emitter_lighting_projectile(51, 99, true, true,
+            ambient_emitter_lighting_projectile(51, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 10.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(52, 98, true, true,
+            ambient_emitter_lighting_projectile(52, 98, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 1.0, 1.0, 1.0),
             invisible_model,
             invisible_model_less,
             ambient_emitter_lighting_projectile(AMBIENT_EMITTER_NONE, 99,
-                true, true, 1.0, 1.0, 1.0),
-            ambient_emitter_lighting_projectile(55, 99, true, false,
+                AmbientEmitterLightingProjectileFlags {
+                    has_model: true,
+                    owner_present: true,
+                }, 1.0, 1.0, 1.0),
+            ambient_emitter_lighting_projectile(55, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: false,
+            },
                 1.0, 1.0, 1.0),
         ],
     }
@@ -667,23 +693,50 @@ test "ambient emitter lighting begin masks caches and bounds flame streams" {
         profile_identities: [10, 11, 12, 13, 14],
         flame_definition: 99,
         projectiles: [
-            ambient_emitter_lighting_projectile(60, 99, true, true,
+            ambient_emitter_lighting_projectile(60, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(61, 99, true, true,
+            ambient_emitter_lighting_projectile(61, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(62, 99, true, true,
+            ambient_emitter_lighting_projectile(62, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(63, 99, true, true,
+            ambient_emitter_lighting_projectile(63, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(64, 99, true, true,
+            ambient_emitter_lighting_projectile(64, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(65, 99, true, true,
+            ambient_emitter_lighting_projectile(65, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(66, 99, true, true,
+            ambient_emitter_lighting_projectile(66, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(67, 99, true, true,
+            ambient_emitter_lighting_projectile(67, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
-            ambient_emitter_lighting_projectile(68, 99, true, true,
+            ambient_emitter_lighting_projectile(68, 99, AmbientEmitterLightingProjectileFlags {
+                has_model: true,
+                owner_present: true,
+            },
                 0.0, 0.0, 0.0),
         ],
     }

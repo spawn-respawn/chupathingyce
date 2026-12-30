@@ -72,16 +72,27 @@ pub fn port_mods_tag_path(key: str) -> bool {
         (data[4] == 47 || data[4] == 92)
 }
 
-pub fn port_mods_format_playable(present: bool, is_number: bool,
+@derive(Copy)
+pub struct PortModsFormatPlayableFlags {
+    present: bool,
+    is_number: bool,
+}
+
+pub fn port_mods_format_playable(flags: PortModsFormatPlayableFlags,
                                  format: i32) -> bool {
-    if !present { return true }
-    if !is_number { return true }
+    if !flags.present { return true }
+    if !flags.is_number { return true }
     format <= MODS_FORMAT
 }
 
-pub fn port_mods_order_wants_before(one_loads_before: bool,
-                                    other_loads_after: bool) -> bool {
-    one_loads_before || other_loads_after
+@derive(Copy)
+pub struct PortModsOrderWantsBeforeFlags {
+    one_loads_before: bool,
+    other_loads_after: bool,
+}
+
+pub fn port_mods_order_wants_before(flags: PortModsOrderWantsBeforeFlags) -> bool {
+    flags.one_loads_before || flags.other_loads_after
 }
 
 pub fn port_mods_move_target(position: i32, places: i32,
@@ -117,15 +128,24 @@ test "port mods keys names and paths" {
     assert port_mods_tag_path("tags/bitmaps/a.bitmap")
     assert !port_mods_tag_path("sound/")
     assert !port_mods_tag_path("data/bitmap.bitmap")
-    assert port_mods_format_playable(false, false, 99)
-    assert port_mods_format_playable(true, true, 1)
-    assert !port_mods_format_playable(true, true, 2)
+    assert port_mods_format_playable(PortModsFormatPlayableFlags { present: false, is_number: false }, 99)
+    assert port_mods_format_playable(PortModsFormatPlayableFlags { present: true, is_number: true }, 1)
+    assert !port_mods_format_playable(PortModsFormatPlayableFlags { present: true, is_number: true }, 2)
 }
 
 test "port mods ordering moves and scan limits" {
-    assert port_mods_order_wants_before(true, false)
-    assert port_mods_order_wants_before(false, true)
-    assert !port_mods_order_wants_before(false, false)
+    assert port_mods_order_wants_before(PortModsOrderWantsBeforeFlags {
+        one_loads_before: true,
+        other_loads_after: false,
+    })
+    assert port_mods_order_wants_before(PortModsOrderWantsBeforeFlags {
+        one_loads_before: false,
+        other_loads_after: true,
+    })
+    assert !port_mods_order_wants_before(PortModsOrderWantsBeforeFlags {
+        one_loads_before: false,
+        other_loads_after: false,
+    })
     assert port_mods_move_target(1, 5, 4) == 3
     assert port_mods_move_target(1, -5, 4) == 0
     assert port_mods_move_target(1, 2, 4) == 3

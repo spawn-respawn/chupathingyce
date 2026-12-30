@@ -77,12 +77,17 @@ pub fn ml_blue_noise(quality: i32, integrated: bool) -> bool {
     ml_quality_resolve(quality, integrated) != HALO_RT_QUALITY_HIGH
 }
 
-pub fn ml_ray_tracing_effective(wanted: i32, support: i32, tried: bool,
-                                ok: bool) -> i32 {
+@derive(Copy)
+pub struct MlRayTracingEffectiveFlags {
+    tried: bool,
+    ok: bool,
+}
+
+pub fn ml_ray_tracing_effective(wanted: i32, support: i32, flags: MlRayTracingEffectiveFlags) -> i32 {
     let mut_mode = wanted
     if mut_mode > HALO_RT_AO { mut_mode = HALO_RT_AO }
     if mut_mode != HALO_RT_OFF &&
-        (support == 0 || (tried && !ok)) { return HALO_RT_OFF }
+        (support == 0 || (flags.tried && !flags.ok)) { return HALO_RT_OFF }
     mut_mode
 }
 
@@ -178,13 +183,13 @@ test "modern lighting modes qualities and settings" {
 }
 
 test "modern lighting availability clamp and summary" {
-    assert ml_ray_tracing_effective(HALO_RT_AO, 1, false, false) ==
+    assert ml_ray_tracing_effective(HALO_RT_AO, 1, MlRayTracingEffectiveFlags { tried: false, ok: false }) ==
         HALO_RT_AO
-    assert ml_ray_tracing_effective(HALO_RT_AO, 0, false, false) ==
+    assert ml_ray_tracing_effective(HALO_RT_AO, 0, MlRayTracingEffectiveFlags { tried: false, ok: false }) ==
         HALO_RT_OFF
-    assert ml_ray_tracing_effective(HALO_RT_AO, 1, true, false) ==
+    assert ml_ray_tracing_effective(HALO_RT_AO, 1, MlRayTracingEffectiveFlags { tried: true, ok: false }) ==
         HALO_RT_OFF
-    assert ml_ray_tracing_effective(HALO_RT_GI, 1, false, false) ==
+    assert ml_ray_tracing_effective(HALO_RT_GI, 1, MlRayTracingEffectiveFlags { tried: false, ok: false }) ==
         HALO_RT_AO
     assert ml_clamp_glow_intensity(9.0) == 4.0
     assert ml_clamp_glow_intensity(-1.0) == 0.0

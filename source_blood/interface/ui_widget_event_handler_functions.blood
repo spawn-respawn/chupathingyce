@@ -17,21 +17,26 @@ pub const UI_WIDGET_MAIN_MENU_FUNCTIONS: [i16; 19] = [
     87,
 ]
 
+@derive(Copy)
+pub struct UiWidgetFunctionDeniedFlags {
+    trusted_mcc_action: bool,
+    pc_menu_tag: bool,
+    map_name_is_ui: bool,
+    map_name_present: bool,
+}
+
 // ui_widget_function_denied: MCC-owned pause widgets are trusted; the
 // port's PC-menu functions are allowed only on PC menu tags; a map other
 // than ui may not run the profile/settings functions.
-pub fn ui_widget_function_denied(trusted_mcc_action: bool,
-                                 pc_menu_tag: bool,
-                                 map_name_is_ui: bool,
-                                 map_name_present: bool,
+pub fn ui_widget_function_denied(flags: UiWidgetFunctionDeniedFlags,
                                  function_index: i32) -> bool {
-    if trusted_mcc_action { return false }
-    if pc_menu_tag { return false }
+    if flags.trusted_mcc_action { return false }
+    if flags.pc_menu_tag { return false }
     if function_index >= PC_MENU_FUNCTION_BASE &&
         function_index < UI_WIDGET_EVENT_HANDLER_FUNCTION_MAXIMUM {
         return true
     }
-    if map_name_present && !map_name_is_ui {
+    if flags.map_name_present && !flags.map_name_is_ui {
         let index: u64 = 0
         while index < UI_WIDGET_MAIN_MENU_FUNCTIONS.len() {
             if function_index ==
@@ -987,7 +992,12 @@ pub fn ui_widget_event_handler_invoke(mut ctx: UiEventHandlerContext,
         result.result_value = false
         return result
     }
-    if ui_widget_function_denied(false, false, true, false, function_index) {
+    if ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: true,
+        map_name_present: false,
+    }, function_index) {
         result.handled = false
         result.result_value = false
         return result
@@ -2026,17 +2036,72 @@ test "event handler profiles network deletion and controller edges" {
 }
 
 test "event handler denial rules" {
-    assert !ui_widget_function_denied(true, false, false, true, 300)
-    assert !ui_widget_function_denied(false, true, false, false, 300)
-    assert ui_widget_function_denied(false, false, false, true, 300)
-    assert !ui_widget_function_denied(false, false, false, true, 255)
-    assert !ui_widget_function_denied(false, false, true, true, 41)
-    assert ui_widget_function_denied(false, false, false, true, 41)
-    assert ui_widget_function_denied(false, false, false, true, 87)
-    assert !ui_widget_function_denied(false, false, false, true, 42)
-    assert !ui_widget_function_denied(false, false, false, false, 41)
-    assert ui_widget_function_denied(false, false, false, false, 300)
-    assert !ui_widget_function_denied(false, false, false, true, 0x8000)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: true,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 300)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: true,
+        map_name_is_ui: false,
+        map_name_present: false,
+    }, 300)
+    assert ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 300)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 255)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: true,
+        map_name_present: true,
+    }, 41)
+    assert ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 41)
+    assert ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 87)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 42)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: false,
+    }, 41)
+    assert ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: false,
+    }, 300)
+    assert !ui_widget_function_denied(UiWidgetFunctionDeniedFlags {
+        trusted_mcc_action: false,
+        pc_menu_tag: false,
+        map_name_is_ui: false,
+        map_name_present: true,
+    }, 0x8000)
 }
 
 test "event handler index helpers" {

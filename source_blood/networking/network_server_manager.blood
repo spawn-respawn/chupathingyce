@@ -142,18 +142,30 @@ pub fn network_game_server_game_can_start(state: i32,
     state == SERVER_STATE_PREGAME && player_count >= minimum_players
 }
 
+@derive(Copy)
+pub struct NetworkGameServerAcceptsLateJoinsFlags {
+    sent_start_game_message: bool,
+    game_open: bool,
+}
+
 pub fn network_game_server_accepts_late_joins(state: i32,
-                                              sent_start_game_message: bool,
-                                              game_open: bool) -> bool {
+                                              flags: NetworkGameServerAcceptsLateJoinsFlags) -> bool {
     (state == SERVER_STATE_PREGAME &&
-        !sent_start_game_message && game_open) ||
-        (state == SERVER_STATE_INGAME && game_open)
+        !flags.sent_start_game_message && flags.game_open) ||
+        (state == SERVER_STATE_INGAME && flags.game_open)
+}
+
+@derive(Copy)
+pub struct NetworkGameServerRemoveClientMachineFromGamePolicyFlags {
+    server_present: bool,
+    machine_valid: bool,
+    machine_local: bool,
+    machine_virtual: bool,
 }
 
 pub fn network_game_server_remove_client_machine_from_game_policy(
-    server_present: bool, machine_valid: bool, machine_local: bool,
-    machine_virtual: bool) -> bool {
-    server_present && machine_valid && !machine_local && !machine_virtual
+    flags: NetworkGameServerRemoveClientMachineFromGamePolicyFlags) -> bool {
+    flags.server_present && flags.machine_valid && !flags.machine_local && !flags.machine_virtual
 }
 
 pub fn network_game_server_client_machine_is_precached(
@@ -161,11 +173,16 @@ pub fn network_game_server_client_machine_is_precached(
     machine_map_matches
 }
 
+@derive(Copy)
+pub struct NetworkGameServerClientMachineTimedOutFlags {
+    in_game: bool,
+    recent: bool,
+}
+
 pub fn network_game_server_client_machine_timed_out(now: u32,
                                                     last_heard: u32,
-                                                    in_game: bool,
-                                                    recent: bool) -> bool {
-    if !in_game || recent { return false }
+                                                    flags: NetworkGameServerClientMachineTimedOutFlags) -> bool {
+    if !flags.in_game || flags.recent { return false }
     now.wrapping_sub(last_heard) > NETWORK_GAME_SERVER_CLIENT_TIMEOUT
 }
 
@@ -179,28 +196,44 @@ pub fn network_game_server_has_a_player_on_each_machine(
     machine_has_player.len() > 0
 }
 
+@derive(Copy)
+pub struct NetworkGameServerOkToCountdownFlags {
+    every_machine_loaded: bool,
+    every_machine_precached: bool,
+}
+
 pub fn network_game_server_ok_to_countdown(
     state: i32, player_count: i32, minimum_players: i32,
-    machine_has_player: [bool], every_machine_loaded: bool,
-    every_machine_precached: bool) -> bool {
+    machine_has_player: [bool], flags: NetworkGameServerOkToCountdownFlags) -> bool {
     network_game_server_game_can_start(state, player_count, minimum_players) &&
         network_game_server_has_a_player_on_each_machine(
             machine_has_player) &&
-        every_machine_loaded && every_machine_precached
+        flags.every_machine_loaded && flags.every_machine_precached
+}
+
+@derive(Copy)
+pub struct NetworkGameServerMachineIsJoinedFlags {
+    client_machine_present: bool,
+    joined: bool,
 }
 
 pub fn network_game_server_machine_is_joined(machine_index: i32,
-                                             client_machine_present: bool,
-                                             joined: bool) -> bool {
+                                             flags: NetworkGameServerMachineIsJoinedFlags) -> bool {
     machine_index >= 0 && machine_index < NETWORK_SERVER_MAXIMUM_MACHINES &&
-        client_machine_present && joined
+        flags.client_machine_present && flags.joined
 }
 
-pub fn network_game_server_host_may_drop(server_present: bool,
-                                         machine_index: i32,
-                                         joined: bool, local: bool) -> bool {
-    server_present && machine_index >= 0 &&
-        machine_index < NETWORK_SERVER_MAXIMUM_MACHINES && joined && !local
+@derive(Copy)
+pub struct NetworkGameServerHostMayDropFlags {
+    server_present: bool,
+    joined: bool,
+    local: bool,
+}
+
+pub fn network_game_server_host_may_drop(flags: NetworkGameServerHostMayDropFlags,
+                                         machine_index: i32) -> bool {
+    flags.server_present && machine_index >= 0 &&
+        machine_index < NETWORK_SERVER_MAXIMUM_MACHINES && flags.joined && !flags.local
 }
 
 pub fn network_game_server_kick_decision(kept_out: bool,
@@ -334,31 +367,71 @@ test "server state predicates and eligibility" {
     assert network_game_server_game_can_start(SERVER_STATE_PREGAME, 2, 2)
     assert !network_game_server_game_can_start(SERVER_STATE_PREGAME, 1, 2)
     assert network_game_server_accepts_late_joins(SERVER_STATE_PREGAME,
-        false, true)
+        NetworkGameServerAcceptsLateJoinsFlags {
+            sent_start_game_message: false,
+            game_open: true,
+        })
     assert !network_game_server_accepts_late_joins(SERVER_STATE_PREGAME,
-        true, true)
-    assert network_game_server_remove_client_machine_from_game_policy(true,
-        true, false, false)
-    assert !network_game_server_remove_client_machine_from_game_policy(true,
-        true, true, false)
+        NetworkGameServerAcceptsLateJoinsFlags {
+            sent_start_game_message: true,
+            game_open: true,
+        })
+    assert network_game_server_remove_client_machine_from_game_policy(NetworkGameServerRemoveClientMachineFromGamePolicyFlags {
+        server_present: true,
+        machine_valid: true,
+        machine_local: false,
+        machine_virtual: false,
+    })
+    assert !network_game_server_remove_client_machine_from_game_policy(NetworkGameServerRemoveClientMachineFromGamePolicyFlags {
+        server_present: true,
+        machine_valid: true,
+        machine_local: true,
+        machine_virtual: false,
+    })
     assert network_game_server_client_machine_is_precached(true)
-    assert network_game_server_client_machine_timed_out(20000, 1000, true,
-        false)
-    assert !network_game_server_client_machine_timed_out(20000, 1000, false,
-        false)
-    assert !network_game_server_client_machine_timed_out(20000, 1000, true,
-        true)
+    assert network_game_server_client_machine_timed_out(20000, 1000, NetworkGameServerClientMachineTimedOutFlags {
+        in_game: true,
+        recent: false,
+    })
+    assert !network_game_server_client_machine_timed_out(20000, 1000, NetworkGameServerClientMachineTimedOutFlags {
+        in_game: false,
+        recent: false,
+    })
+    assert !network_game_server_client_machine_timed_out(20000, 1000, NetworkGameServerClientMachineTimedOutFlags {
+        in_game: true,
+        recent: true,
+    })
     assert network_game_server_has_a_player_on_each_machine([true, true])
     assert !network_game_server_has_a_player_on_each_machine([true, false])
     assert !network_game_server_has_a_player_on_each_machine([])
     assert network_game_server_ok_to_countdown(SERVER_STATE_PREGAME, 2, 2,
-        [true, true], true, true)
+        [true, true], NetworkGameServerOkToCountdownFlags {
+        every_machine_loaded: true,
+        every_machine_precached: true,
+    })
     assert !network_game_server_ok_to_countdown(SERVER_STATE_PREGAME, 2, 2,
-        [true, true], false, true)
-    assert network_game_server_machine_is_joined(3, true, true)
-    assert !network_game_server_machine_is_joined(3, true, false)
-    assert network_game_server_host_may_drop(true, 3, true, false)
-    assert !network_game_server_host_may_drop(true, 3, true, true)
+        [true, true], NetworkGameServerOkToCountdownFlags {
+        every_machine_loaded: false,
+        every_machine_precached: true,
+    })
+    assert network_game_server_machine_is_joined(3, NetworkGameServerMachineIsJoinedFlags {
+        client_machine_present: true,
+        joined: true,
+    })
+    assert !network_game_server_machine_is_joined(3, NetworkGameServerMachineIsJoinedFlags {
+        client_machine_present: true,
+        joined: false,
+    })
+    assert network_game_server_host_may_drop(NetworkGameServerHostMayDropFlags {
+        server_present: true,
+        joined: true,
+        local: false,
+    }, 3)
+    assert !network_game_server_host_may_drop(NetworkGameServerHostMayDropFlags {
+        server_present: true,
+        joined: true,
+        local: true,
+    }, 3)
     let (kick, code) = network_game_server_kick_decision(true, 6)
     assert kick == KICK_KEPT_OUT && code == 6
     let (kick2, _) = network_game_server_kick_decision(false, 6)

@@ -262,16 +262,21 @@ fn rasterizer_count_unique_sorted_u16(values: [u16], count: i32) -> i32 {
     unique
 }
 
+@derive(Copy)
+pub struct RasterizerFrameStatisticsCountStaticVerticesFlags {
+    triangle_buffer_present: bool,
+    vertex_buffer_present: bool,
+}
+
 pub fn rasterizer_frame_statistics_count_static_vertices(
-    triangle_buffer_present: bool, triangle_buffer_type: i16, triangle_buffer_count: i32,
-    vertex_buffer_present: bool, vertex_buffer_count: i32,
+    flags: RasterizerFrameStatisticsCountStaticVerticesFlags, triangle_buffer_type: i16, triangle_buffer_count: i32, vertex_buffer_count: i32,
     indices_from_xbox: [u16], mut scratch: [u16]) -> i32 {
     let vertex_count: i32 = 0
-    if !triangle_buffer_present || !vertex_buffer_present { return 0 }
+    if !flags.triangle_buffer_present || !flags.vertex_buffer_present { return 0 }
     if triangle_buffer_type == RASTERIZER_TRIANGLE_BUFFER_PRECOMPILED_STRIP {
         vertex_count = triangle_buffer_count + 2
     } else if triangle_buffer_type == RASTERIZER_TRIANGLE_BUFFER_TRIANGLES {
-        if vertex_buffer_present {
+        if flags.vertex_buffer_present {
             vertex_count = vertex_buffer_count
         } else {
             let index_count = triangle_buffer_count * RASTERIZER_NUMBER_OF_VERTICES_PER_TRIANGLE
@@ -413,9 +418,18 @@ test "frame statistics static strip count and summary totals" {
     assert rasterizer_frame_statistics_initialize(mut state, 1024)
     let empty: [u16; 0] = []
     let scratch: [u16; 4] = [0; 4]
-    assert rasterizer_frame_statistics_count_static_vertices(true, 1, 5, true, 7, empty, mut scratch) == 7
-    assert rasterizer_frame_statistics_count_static_vertices(true, 0, 5, true, 7, empty, mut scratch) == 7
-    assert rasterizer_frame_statistics_count_static_vertices(false, 0, 5, true, 7, empty, mut scratch) == 0
+    assert rasterizer_frame_statistics_count_static_vertices(RasterizerFrameStatisticsCountStaticVerticesFlags {
+        triangle_buffer_present: true,
+        vertex_buffer_present: true,
+    }, 1, 5, 7, empty, mut scratch) == 7
+    assert rasterizer_frame_statistics_count_static_vertices(RasterizerFrameStatisticsCountStaticVerticesFlags {
+        triangle_buffer_present: true,
+        vertex_buffer_present: true,
+    }, 0, 5, 7, empty, mut scratch) == 7
+    assert rasterizer_frame_statistics_count_static_vertices(RasterizerFrameStatisticsCountStaticVerticesFlags {
+        triangle_buffer_present: false,
+        vertex_buffer_present: true,
+    }, 0, 5, 7, empty, mut scratch) == 0
     state.stats.model_vertex_count = 4
     state.stats.model_triangle_count = 2
     state.stats.model_draw_count = 1

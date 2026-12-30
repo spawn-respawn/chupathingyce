@@ -48,11 +48,17 @@ pub fn ce_functions_block_valid(count: i32) -> bool {
     count > 0 && count <= CE_FUNCTIONS_MAXIMUM_ELEMENTS
 }
 
+@derive(Copy)
+pub struct CeFunctionsTagsLoadedFlags {
+    indexed: bool,
+    data_ok: bool,
+}
+
 pub fn ce_functions_tags_loaded(tag_count: i32, group_tag: u32,
-    parent_group_tag: u32, indexed: bool, data_ok: bool) -> i32 {
+    parent_group_tag: u32, flags: CeFunctionsTagsLoadedFlags) -> i32 {
     let _ = group_tag
     let _ = parent_group_tag
-    if tag_count <= 0 || indexed || !data_ok { 0 } else { tag_count }
+    if tag_count <= 0 || flags.indexed || !flags.data_ok { 0 } else { tag_count }
 }
 
 test "CE functions field repair and block bounds" {
@@ -69,6 +75,12 @@ test "CE functions field repair and block bounds" {
     assert !ce_functions_block_valid(CE_FUNCTIONS_MAXIMUM_ELEMENTS + 1)
     assert ce_periodic_function(0, true).value == 0
     assert ce_transition_function(5, true).value == 5 && !ce_transition_function(5, true).fixed
-    assert ce_functions_tags_loaded(3, 0, 0, false, true) == 3
-    assert ce_functions_tags_loaded(3, 0, 0, true, true) == 0
+    assert ce_functions_tags_loaded(3, 0, 0, CeFunctionsTagsLoadedFlags {
+        indexed: false,
+        data_ok: true,
+    }) == 3
+    assert ce_functions_tags_loaded(3, 0, 0, CeFunctionsTagsLoadedFlags {
+        indexed: true,
+        data_ok: true,
+    }) == 0
 }

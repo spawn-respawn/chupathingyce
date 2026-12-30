@@ -155,14 +155,20 @@ pub fn control_toggle_desired_value(control_type: i16,
     ControlDesiredValue { valid: false, value: 0.0 }
 }
 
+@derive(Copy)
+struct ControlToggleResultFlags {
+    group_has_position: bool,
+    group_change_accepted: bool,
+}
+
 fn control_toggle_result(definition: ControlDefinitionControlData,
                          current_group_value: f32,
-                         group_has_position: bool,
-                         group_change_accepted: bool)
+                         flags: ControlToggleResultFlags)
     -> ControlToggleResult {
+    let group_change_accepted = flags.group_change_accepted
     let result = control_toggle_result_empty()
-    result.has_position_group = group_has_position
-    if !group_has_position { return result }
+    result.has_position_group = flags.group_has_position
+    if !flags.group_has_position { return result }
     let desired = control_toggle_desired_value(definition.control_type,
         current_group_value, definition.call_value)
     result.valid_definition = desired.valid
@@ -181,28 +187,44 @@ fn control_toggle_result(definition: ControlDefinitionControlData,
     result
 }
 
+@derive(Copy)
+pub struct ControlTouchedFlags {
+    group_has_position: bool,
+    group_change_accepted: bool,
+}
+
 // control_touched toggles only controls configured to trigger when touched.
 pub fn control_touched(definition: ControlDefinitionControlData,
                        current_group_value: f32,
-                       group_has_position: bool,
-                       group_change_accepted: bool) -> ControlToggleResult {
+                       flags: ControlTouchedFlags) -> ControlToggleResult {
     if definition.triggers_when != CONTROL_TRIGGERS_WHEN_TOUCHED {
         return control_toggle_result_empty()
     }
     control_toggle_result(definition, current_group_value,
-        group_has_position, group_change_accepted)
+        ControlToggleResultFlags {
+            group_has_position: flags.group_has_position,
+            group_change_accepted: flags.group_change_accepted,
+        })
+}
+
+@derive(Copy)
+pub struct ControlDestroyedFlags {
+    group_has_position: bool,
+    group_change_accepted: bool,
 }
 
 // control_destroyed toggles only controls configured to trigger on destroy.
 pub fn control_destroyed(definition: ControlDefinitionControlData,
                          current_group_value: f32,
-                         group_has_position: bool,
-                         group_change_accepted: bool) -> ControlToggleResult {
+                         flags: ControlDestroyedFlags) -> ControlToggleResult {
     if definition.triggers_when != CONTROL_TRIGGERS_WHEN_DESTROYED {
         return control_toggle_result_empty()
     }
     control_toggle_result(definition, current_group_value,
-        group_has_position, group_change_accepted)
+        ControlToggleResultFlags {
+            group_has_position: flags.group_has_position,
+            group_change_accepted: flags.group_change_accepted,
+        })
 }
 
 test "control placement flags and custom name" {
@@ -246,24 +268,45 @@ test "control toggle desired values and touch/destroy routing" {
     definition.on_effect_index = 10
     definition.off_effect_index = 11
     definition.denied_effect_index = 12
-    let touched = control_touched(definition, 0.1, true, true)
+    let touched = control_touched(definition, 0.1, ControlTouchedFlags {
+        group_has_position: true,
+        group_change_accepted: true,
+    })
     assert touched.valid_definition && touched.group_change_accepted
     assert touched.desired_value == 1.0 && touched.effect_index == 10
-    let denied = control_touched(definition, 0.9, true, false)
+    let denied = control_touched(definition, 0.9, ControlTouchedFlags {
+        group_has_position: true,
+        group_change_accepted: false,
+    })
     assert denied.desired_value == 0.0 && denied.effect_index == 12
-    assert !control_touched(definition, 0.1, false, true)
+    assert !control_touched(definition, 0.1, ControlTouchedFlags {
+        group_has_position: false,
+        group_change_accepted: true,
+    })
         .valid_definition
     // Touched does not fire for a destroyed-trigger control, and vice versa.
-    let destroy_only = control_destroyed(definition, 0.1, true, true)
+    let destroy_only = control_destroyed(definition, 0.1, ControlDestroyedFlags {
+        group_has_position: true,
+        group_change_accepted: true,
+    })
     assert !destroy_only.valid_definition &&
         destroy_only.effect_index == -1
     definition.triggers_when = CONTROL_TRIGGERS_WHEN_DESTROYED
-    let destroyed = control_destroyed(definition, 0.9, true, true)
+    let destroyed = control_destroyed(definition, 0.9, ControlDestroyedFlags {
+        group_has_position: true,
+        group_change_accepted: true,
+    })
     assert destroyed.valid_definition && destroyed.effect_index == 11
-    assert !control_touched(definition, 0.9, true, true).valid_definition
+    assert !control_touched(definition, 0.9, ControlTouchedFlags {
+        group_has_position: true,
+        group_change_accepted: true,
+    }).valid_definition
     let invalid_type = control_definition_control_data_empty()
     invalid_type.control_type = 42
-    let invalid_result = control_touched(invalid_type, 0.0, true, true)
+    let invalid_result = control_touched(invalid_type, 0.0, ControlTouchedFlags {
+        group_has_position: true,
+        group_change_accepted: true,
+    })
     assert !invalid_result.valid_definition &&
         invalid_result.effect_index == -1
 }

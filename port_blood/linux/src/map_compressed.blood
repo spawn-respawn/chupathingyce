@@ -57,7 +57,7 @@ pub fn refuse(message: str, error_size: i32) -> (i32, str) {
     }
     let limit = (error_size - 1).to_u64()
     let text = if message.len() > limit {
-        message[0..limit].clone()
+        message[0..std.text.floor_char_boundary(message, limit)].clone()
     } else {
         message.clone()
     }
@@ -237,6 +237,8 @@ test "map compressed version recognizes Halo PC compressed headers" {
 }
 
 test "map compressed expand restores header and checks sizes and errors" {
+    assert refuse("aé", 3).1 == "a"
+    assert refuse("aé", 4).1 == "aé"
     let ok = map_compressed_expand(compressed_test_input())
     assert ok.ok && ok.expanded_size == 0x1000
     assert ok.header_version == 609 && ok.error == ""

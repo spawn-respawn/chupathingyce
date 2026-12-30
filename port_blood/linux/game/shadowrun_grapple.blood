@@ -194,9 +194,15 @@ pub fn grapple_fire(mut grapple: ShadowrunGrapple, tech: GrappleTech,
     (grapple, effect)
 }
 
+@derive(Copy)
+pub struct GrappleFlyFlags {
+    hit: bool,
+    hit_bipeds: bool,
+}
+
 pub fn grapple_fly(mut grapple: ShadowrunGrapple, tech: GrappleTech,
-                   hit: bool, hit_point: GrapplePoint, hit_unit: i32,
-                   hit_material: i32, hit_bipeds: bool) -> (ShadowrunGrapple, GrappleEffect) {
+                   flags: GrappleFlyFlags, hit_point: GrapplePoint, hit_unit: i32,
+                   hit_material: i32) -> (ShadowrunGrapple, GrappleEffect) {
     let effect = GrappleEffect {
         unit_index: grapple.unit_index, kind: 2, state: grapple.state,
         time_ms: 0, effect_definition: -1, target_index: hit_unit,
@@ -204,7 +210,7 @@ pub fn grapple_fly(mut grapple: ShadowrunGrapple, tech: GrappleTech,
         delete_line: false, update_velocity: false, release_target: false,
     }
     if grapple.state != GRAPPLE_FLYING { return (grapple, effect) }
-    if !hit {
+    if !flags.hit {
         grapple.state = GRAPPLE_NONE
         effect.state = grapple.state
         effect.kind = 3
@@ -212,7 +218,7 @@ pub fn grapple_fly(mut grapple: ShadowrunGrapple, tech: GrappleTech,
         return (grapple, effect)
     }
     grapple.hook = hit_point
-    if hit_bipeds && hit_unit != -1 && hit_unit != grapple.unit_index {
+    if flags.hit_bipeds && hit_unit != -1 && hit_unit != grapple.unit_index {
         grapple.target_index = hit_unit
         grapple.state = GRAPPLE_PULLING
         effect.kind = 4
@@ -301,8 +307,8 @@ test "grapple fires and releases with typed effects" {
         GrapplePoint { x: 0.0, y: 0.0, z: 1.0 }, false)
     assert fired.1.kind == 1 && fired.1.attach_rope
     assert fired.0.state == GRAPPLE_FLYING
-    let flying = grapple_fly(mut fired.0, tech, true,
-        GrapplePoint { x: 5.0, y: 6.0, z: 7.0 }, -1, 0, false)
+    let flying = grapple_fly(mut fired.0, tech, GrappleFlyFlags { hit: true, hit_bipeds: false },
+        GrapplePoint { x: 5.0, y: 6.0, z: 7.0 }, -1, 0)
     assert flying.0.state == GRAPPLE_PULLED && flying.1.kind == 6
     let released = grapple_release(mut flying.0, tech, tech.release_scale, grapple_empty(-1))
     assert released.0.state == GRAPPLE_NONE && released.1.update_velocity

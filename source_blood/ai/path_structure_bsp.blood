@@ -72,22 +72,27 @@ pub fn ai_bsp_surface_equivalent(width_index: i32, height_index: i32,
     width_index == width_index2 && height_index == height_index2
 }
 
+@derive(Copy)
+pub struct AiBspRayStepFlags {
+    enter_surface_walkable: bool,
+    enter_surface_passable: bool,
+    exit_surface_walkable: bool,
+    exit_surface_passable: bool,
+}
+
 // structure_test_ray2d step decision: entering a walkable passable surface
 // before the requested distance stops on the enter edge; otherwise crossing
 // out of a walkable passable exit surface stops on the exit edge.
-pub fn ai_bsp_ray_step(enter_surface_walkable: bool,
-                       enter_surface_passable: bool,
+pub fn ai_bsp_ray_step(flags: AiBspRayStepFlags,
                        enter_t: f32, enter_edge_index: i32,
-                       exit_surface_walkable: bool,
-                       exit_surface_passable: bool,
                        exit_t: f32, exit_edge_index: i32,
                        distance: f32)
     -> (bool, f32, bool, i32) {
     // returns (hit, hit_distance, hit_enter, hit_edge_index)
-    if distance < enter_t && enter_surface_walkable && enter_surface_passable {
+    if distance < enter_t && flags.enter_surface_walkable && flags.enter_surface_passable {
         return (true, enter_t, true, enter_edge_index)
     }
-    if distance > exit_t && exit_surface_walkable && exit_surface_passable {
+    if distance > exit_t && flags.exit_surface_walkable && flags.exit_surface_passable {
         return (true, exit_t, false, exit_edge_index)
     }
     (false, distance, false, -1)
@@ -120,13 +125,18 @@ pub fn ai_bsp_clip_empty_interval_in_place(empty_t0: f32, empty_t1: f32,
     (mut_empty_t0, mut_empty_t1, mut_empty_t0 > mut_empty_t1)
 }
 
+@derive(Copy)
+pub struct AiBspPillSideCollisionFlags {
+    side_collision: bool,
+    endpoint_near_wall_ok: bool,
+    endpoint_test_collision: bool,
+}
+
 // structure_test_pill2d endpoint-near-wall rule: with the near-wall flag
 // absent, a side collision whose endpoint cannot test back to p1 is cleared.
-pub fn ai_bsp_pill_side_collision(side_collision: bool,
-                                  endpoint_near_wall_ok: bool,
-                                  endpoint_test_collision: bool) -> bool {
-    if !side_collision { return false }
-    endpoint_near_wall_ok || endpoint_test_collision
+pub fn ai_bsp_pill_side_collision(flags: AiBspPillSideCollisionFlags) -> bool {
+    if !flags.side_collision { return false }
+    flags.endpoint_near_wall_ok || flags.endpoint_test_collision
 }
 
 // structure_surface_index_from_point fallback: a query that collided with no
@@ -163,13 +173,33 @@ test "path structure bsp tables and clipping" {
 }
 
 test "path structure bsp ray pill and interval rules" {
-    let enter = ai_bsp_ray_step(true, true, 12.0, 7, true, true, 9.0, 8, 10.0)
+    let enter = ai_bsp_ray_step(AiBspRayStepFlags {
+        enter_surface_walkable: true,
+        enter_surface_passable: true,
+        exit_surface_walkable: true,
+        exit_surface_passable: true,
+    }, 12.0, 7, 9.0, 8, 10.0)
     assert enter.0 && enter.1 == 12.0 && enter.2 && enter.3 == 7
-    let exit = ai_bsp_ray_step(false, true, 4.0, 7, true, true, 2.0, 8, 10.0)
+    let exit = ai_bsp_ray_step(AiBspRayStepFlags {
+        enter_surface_walkable: false,
+        enter_surface_passable: true,
+        exit_surface_walkable: true,
+        exit_surface_passable: true,
+    }, 4.0, 7, 2.0, 8, 10.0)
     assert exit.0 && exit.1 == 2.0 && !exit.2 && exit.3 == 8
-    let blocked_enter = ai_bsp_ray_step(true, false, 4.0, 7, true, false, 2.0, 8, 10.0)
+    let blocked_enter = ai_bsp_ray_step(AiBspRayStepFlags {
+        enter_surface_walkable: true,
+        enter_surface_passable: false,
+        exit_surface_walkable: true,
+        exit_surface_passable: false,
+    }, 4.0, 7, 2.0, 8, 10.0)
     assert !blocked_enter.0 && blocked_enter.1 == 10.0 && blocked_enter.3 == -1
-    let miss = ai_bsp_ray_step(false, true, 4.0, 7, false, true, 2.0, 8, 10.0)
+    let miss = ai_bsp_ray_step(AiBspRayStepFlags {
+        enter_surface_walkable: false,
+        enter_surface_passable: true,
+        exit_surface_walkable: false,
+        exit_surface_passable: true,
+    }, 4.0, 7, 2.0, 8, 10.0)
     assert !miss.0 && miss.1 == 10.0
     let disjoint = ai_bsp_clip_empty_interval_in_place(0.0, 10.0, 20.0, 30.0)
     assert !disjoint.2 && disjoint.0 == 0.0 && disjoint.1 == 10.0
@@ -179,9 +209,21 @@ test "path structure bsp ray pill and interval rules" {
     assert !clipped.2 && clipped.0 == 0.0 && clipped.1 == 10.0
     let tail = ai_bsp_clip_empty_interval_in_place(0.0, 10.0, 3.0, 20.0)
     assert !tail.2 && tail.0 == 0.0 && tail.1 == 3.0
-    assert ai_bsp_pill_side_collision(true, true, false)
-    assert !ai_bsp_pill_side_collision(true, false, false)
-    assert ai_bsp_pill_side_collision(true, false, true)
+    assert ai_bsp_pill_side_collision(AiBspPillSideCollisionFlags {
+        side_collision: true,
+        endpoint_near_wall_ok: true,
+        endpoint_test_collision: false,
+    })
+    assert !ai_bsp_pill_side_collision(AiBspPillSideCollisionFlags {
+        side_collision: true,
+        endpoint_near_wall_ok: false,
+        endpoint_test_collision: false,
+    })
+    assert ai_bsp_pill_side_collision(AiBspPillSideCollisionFlags {
+        side_collision: true,
+        endpoint_near_wall_ok: false,
+        endpoint_test_collision: true,
+    })
     assert ai_bsp_surface_index_fallback(4, -1) == 4
     assert ai_bsp_surface_index_fallback(4, 9) == 9
 }

@@ -85,8 +85,14 @@ pub fn shadowrun_mode_active(pack: str) -> bool {
     pack == SHADOWRUN_MODE_PACK_ID
 }
 
-pub fn shadowrun_mode_map_file(active: bool, map: str, alias_present: bool) -> (bool, str) {
-    if !active || alias_present == false { return (false, "") }
+@derive(Copy)
+pub struct ShadowrunModeMapFileFlags {
+    active: bool,
+    alias_present: bool,
+}
+
+pub fn shadowrun_mode_map_file(flags: ShadowrunModeMapFileFlags, map: str) -> (bool, str) {
+    if !flags.active || flags.alias_present == false { return (false, "") }
     (true, map.clone())
 }
 
@@ -94,8 +100,14 @@ pub fn shadowrun_mode_log(active: bool, message: str) -> bool {
     active && message.len != 0
 }
 
-pub fn shadowrun_mode_pack_present(active: bool, present: bool) -> bool {
-    active && present
+@derive(Copy)
+pub struct ShadowrunModePackPresentFlags {
+    active: bool,
+    present: bool,
+}
+
+pub fn shadowrun_mode_pack_present(flags: ShadowrunModePackPresentFlags) -> bool {
+    flags.active && flags.present
 }
 
 pub fn shadowrun_mode_build(build: str) -> bool {
@@ -209,14 +221,24 @@ pub fn shadowrun_mode_take_map_message(mut state: ShadowrunModeState, size: i32)
     (true, message)
 }
 
-pub fn shadowrun_mode_hud_replaces_stock(state: ShadowrunModeState, shop: bool,
-                                          running: bool, style: i16) -> bool {
-    state.active && style == SHADOWRUN_STYLE_2005 && (shop || !running)
+@derive(Copy)
+pub struct ShadowrunModeHudReplacesStockFlags {
+    shop: bool,
+    running: bool,
 }
 
-pub fn shadowrun_mode_hud_messages_top(state: ShadowrunModeState, shop: bool,
-                                       running: bool, top: i16) -> i16 {
-    if state.active && (shop || !running) && top < SHADOWRUN_MODE_HUD_MESSAGES_TOP {
+pub fn shadowrun_mode_hud_replaces_stock(state: ShadowrunModeState, flags: ShadowrunModeHudReplacesStockFlags, style: i16) -> bool {
+    state.active && style == SHADOWRUN_STYLE_2005 && (flags.shop || !flags.running)
+}
+
+@derive(Copy)
+pub struct ShadowrunModeHudMessagesTopFlags {
+    shop: bool,
+    running: bool,
+}
+
+pub fn shadowrun_mode_hud_messages_top(state: ShadowrunModeState, flags: ShadowrunModeHudMessagesTopFlags, top: i16) -> i16 {
+    if state.active && (flags.shop || !flags.running) && top < SHADOWRUN_MODE_HUD_MESSAGES_TOP {
         SHADOWRUN_MODE_HUD_MESSAGES_TOP
     } else { top }
 }
@@ -225,19 +247,24 @@ pub fn shadowrun_mode_tag_cache_offset(is_2005: bool) -> u32 {
     if is_2005 { 0x4000 } else { 0 }
 }
 
+@derive(Copy)
+pub struct ShadowrunModeCampaignLevelFlags {
+    sp2_readable: bool,
+    missionlet_readable: bool,
+}
+
 pub fn shadowrun_mode_campaign_level(state: ShadowrunModeState, own_version: i16,
-                                     config_wanted: str, sp2_readable: bool,
-                                     missionlet_readable: bool) -> (str, str) {
+                                     config_wanted: str, flags: ShadowrunModeCampaignLevelFlags) -> (str, str) {
     let by_version = own_version == SHADOWRUN_VERSION_2004 || own_version == SHADOWRUN_VERSION_2005
     let mut_sp2 = if config_wanted.len != 0 { config_wanted == "sp2" }
         else if by_version { own_version == SHADOWRUN_VERSION_2004 }
         else { state.menu_build == "2004" }
     let mut_from = if config_wanted.len != 0 { "shadowrun.campaign" }
         else if by_version { "the version" } else { "the menus" }
-    if mut_sp2 && !sp2_readable && missionlet_readable {
+    if mut_sp2 && !flags.sp2_readable && flags.missionlet_readable {
         mut_sp2 = false
         mut_from = "no sp2.map"
-    } else if !mut_sp2 && !missionlet_readable && sp2_readable {
+    } else if !mut_sp2 && !flags.missionlet_readable && flags.sp2_readable {
         mut_sp2 = true
         mut_from = "no missionlet.map"
     }
@@ -380,5 +407,8 @@ test "shadowrun mode versions, styles and message policy" {
     shadowrun_mode_say(mut message, "hello")
     assert message.map_message_length == 5
     assert shadowrun_mode_take_map_message(mut message, 128).0
-    assert shadowrun_mode_campaign_level(state, SHADOWRUN_VERSION_2004, "", true, true).0 == SHADOWRUN_CAMPAIGN_SP2
+    assert shadowrun_mode_campaign_level(state, SHADOWRUN_VERSION_2004, "", ShadowrunModeCampaignLevelFlags {
+        sp2_readable: true,
+        missionlet_readable: true,
+    }).0 == SHADOWRUN_CAMPAIGN_SP2
 }

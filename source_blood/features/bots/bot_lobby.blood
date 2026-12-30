@@ -414,17 +414,24 @@ pub fn bot_lobby_stick_buttons(stick_x: i16, stick_y: i16) -> u32 {
     mask
 }
 
+@derive(Copy)
+pub struct BotLobbyPointerFlags {
+    left_clicks: bool,
+    right_clicks: bool,
+    ctf_enabled: bool,
+}
+
 // bot_lobby_pointer: right click closes; left click hits the footer buttons
 // or selects a list row (start row runs the match, value halves change it).
 pub fn bot_lobby_pointer(mut state: BotLobbyState, click_x: i32,
-                         click_y: i32, left_clicks: bool,
-                         right_clicks: bool, ctf_enabled: bool,
+                         click_y: i32, flags: BotLobbyPointerFlags,
                          now_ms: u32) -> BotLobbyPointerResult {
+    let ctf_enabled = flags.ctf_enabled
     let result = BotLobbyPointerResult {
         action: BOT_LOBBY_ACTION_NONE, target: BOT_LOBBY_TARGET_NONE,
         row: state.row.to_i32(), button: 0,
     }
-    if right_clicks {
+    if flags.right_clicks {
         let action = if state.active {
             bot_lobby_press(mut state, BOT_LOBBY_BUTTON_BACK, now_ms,
                 ctf_enabled)
@@ -434,7 +441,7 @@ pub fn bot_lobby_pointer(mut state: BotLobbyState, click_x: i32,
             row: state.row.to_i32(), button: BOT_LOBBY_BUTTON_BACK,
         }
     }
-    if !state.active || !left_clicks { return result }
+    if !state.active || !flags.left_clicks { return result }
     let footer = bot_lobby_pointer_footer_target(click_x, click_y)
     if footer != BOT_LOBBY_TARGET_NONE {
         let button = if footer == BOT_LOBBY_TARGET_BACK {
@@ -676,16 +683,22 @@ pub fn bot_lobby_match_settings(state: BotLobbyState) -> BotLobbyMatchSettings {
     }
 }
 
+@derive(Copy)
+pub struct BotLobbyPreflightFlags {
+    ctf_enabled: bool,
+    map_present: bool,
+    map_plays_multiplayer: bool,
+}
+
 // start_match's ordered preflight checks; map_present/plays_multiplayer come
 // from the cache adapter. Returns BOT_LOBBY_STATUS_*.
-pub fn bot_lobby_preflight(state: BotLobbyState, ctf_enabled: bool,
-                           map_present: bool, map_plays_multiplayer: bool,
+pub fn bot_lobby_preflight(state: BotLobbyState, flags: BotLobbyPreflightFlags,
                            mut status: [u32]) -> u32 {
-    let code = if state.values[1] == BOT_LOBBY_MODE_CTF && !ctf_enabled {
+    let code = if state.values[1] == BOT_LOBBY_MODE_CTF && !flags.ctf_enabled {
         BOT_LOBBY_STATUS_CTF_DISABLED
     } else if state.values[2] == 0 && state.values[3] == 0 {
         BOT_LOBBY_STATUS_NO_BOTS
-    } else if !map_present || !map_plays_multiplayer {
+    } else if !flags.map_present || !flags.map_plays_multiplayer {
         BOT_LOBBY_STATUS_MAP_UNAVAILABLE
     } else if !bot_lobby_match_settings(state).valid {
         BOT_LOBBY_STATUS_INVALID_SETTINGS
@@ -799,7 +812,11 @@ test "bot lobby press, xml, pointer and map paths" {
 test "bot lobby preflight and match settings" {
     let state = bot_lobby_open(b"odst", 3, 0)
     let status: [u32; 1] = [0]
-    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: true,
+        map_present: true,
+        map_plays_multiplayer: true,
+    }, mut status) ==
         BOT_LOBBY_STATUS_OK
     assert status[0] == BOT_LOBBY_STATUS_OK
     let settings = bot_lobby_match_settings(state)
@@ -808,23 +825,43 @@ test "bot lobby preflight and match settings" {
     assert !settings.custom_loadout && settings.primary_weapon == 2 &&
         settings.secondary_weapon == 3
     state.values[1] = 2
-    assert bot_lobby_preflight(state, false, true, true, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: false,
+        map_present: true,
+        map_plays_multiplayer: true,
+    }, mut status) ==
         BOT_LOBBY_STATUS_CTF_DISABLED
     assert bot_lobby_status_text(status[0]) == b"Experimental CTF is disabled."
     state.values[1] = 1
     state.values[3] = 0
-    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: true,
+        map_present: true,
+        map_plays_multiplayer: true,
+    }, mut status) ==
         BOT_LOBBY_STATUS_NO_BOTS
     assert bot_lobby_status_text(status[0]) == b"Add at least one bot."
     state.values[3] = 2
-    assert bot_lobby_preflight(state, true, false, true, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: true,
+        map_present: false,
+        map_plays_multiplayer: true,
+    }, mut status) ==
         BOT_LOBBY_STATUS_MAP_UNAVAILABLE
-    assert bot_lobby_preflight(state, true, true, false, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: true,
+        map_present: true,
+        map_plays_multiplayer: false,
+    }, mut status) ==
         BOT_LOBBY_STATUS_MAP_UNAVAILABLE
     state.values[2] = 30
     state.values[3] = 2
     assert !bot_lobby_match_settings(state).valid
-    assert bot_lobby_preflight(state, true, true, true, mut status) ==
+    assert bot_lobby_preflight(state, BotLobbyPreflightFlags {
+        ctf_enabled: true,
+        map_present: true,
+        map_plays_multiplayer: true,
+    }, mut status) ==
         BOT_LOBBY_STATUS_INVALID_SETTINGS
     state.values[2] = 0
     state.values[3] = 2
@@ -881,14 +918,25 @@ test "bot lobby value/xml text, events and pointer policy" {
         1 << BOT_LOBBY_BUTTON_RIGHT
     assert bot_lobby_stick_buttons(0, 0) == 0
     state.row = 7
-    let pointer = bot_lobby_pointer(mut state, 500, 460, true, false,
-        true, 1800)
+    let pointer = bot_lobby_pointer(mut state, 500, 460, BotLobbyPointerFlags {
+        left_clicks: true,
+        right_clicks: false,
+        ctf_enabled: true,
+    }, 1800)
     assert pointer.action == BOT_LOBBY_ACTION_START &&
         pointer.target == BOT_LOBBY_TARGET_START
     let clicked = bot_lobby_pointer(mut state, 360, 92 + 25,
-        true, false, true, 1800)
+        BotLobbyPointerFlags {
+            left_clicks: true,
+            right_clicks: false,
+            ctf_enabled: true,
+        }, 1800)
     assert clicked.row == 1 && clicked.target == BOT_LOBBY_TARGET_LEFT
     assert clicked.button == BOT_LOBBY_BUTTON_LEFT
-    let closed = bot_lobby_pointer(mut state, 0, 0, false, true, true, 1800)
+    let closed = bot_lobby_pointer(mut state, 0, 0, BotLobbyPointerFlags {
+        left_clicks: false,
+        right_clicks: true,
+        ctf_enabled: true,
+    }, 1800)
     assert closed.action == BOT_LOBBY_ACTION_CLOSE && !state.active
 }

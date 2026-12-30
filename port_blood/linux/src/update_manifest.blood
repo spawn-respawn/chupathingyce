@@ -203,12 +203,16 @@ pub fn update_release_newer(release: str, made: str,
     !b.prerelease || s > b.serial
 }
 
-pub fn update_feed_newer(feed: str, release: str, made: str,
-                         current: str) -> bool {
-    let (order, comparable) = update_version_compare(feed, release)
+pub struct UpdateRelease {
+    version: str,
+    made: str,
+}
+
+pub fn update_feed_newer(feed: str, release: UpdateRelease, current: str) -> bool {
+    let (order, comparable) = update_version_compare(feed, release.version)
     if !comparable || order > 0 { return true }
     order < 0 && !update_version_release(current) &&
-        !update_release_newer(release, made, feed)
+        !update_release_newer(release.version, release.made, feed)
 }
 
 pub fn manifest_release_tag(tag: str, version: str) -> bool {

@@ -818,7 +818,7 @@ fn ui_map_restore_history(mut rt: UiMapRuntime, map: UiMap, now_ms: u64) -> bool
     if rt.history.len() == 0 { return false }
     let last = rt.history.len() - 1
     let entry = rt.history[last]
-    let _ = try { rt.history.pop()? } catch { _ => return false }
+    let _ = try { rt.history.pop()? } catch { std.NotFound { .. } => return false }
     if ui_map_open_slot(mut rt, map, entry.screen, rt.source, false, now_ms) {
         ui_map_restore_focus(mut rt, map, entry.parent_tag, entry.child_index)
         return true
@@ -889,8 +889,14 @@ fn ui_map_child_focusable(map: UiMap, rt: UiMapRuntime, child: i32) -> bool {
     ui_map_node_focusable(map, n)
 }
 
+@derive(Copy)
+struct UiMapTabFocusFlags {
+    forward: bool,
+    wrap_list_items: bool,
+}
+
 fn ui_map_tab_focus(mut rt: UiMapRuntime, map: UiMap,
-                    parent: i32, forward: bool, wrap_list_items: bool) -> bool {
+                    parent: i32, flags: UiMapTabFocusFlags) -> bool {
     if parent < 0 || parent.to_u64() >= rt.nodes.len() { return false }
     let p = rt.nodes[parent.to_u64()]
     let count: i32 = 0
@@ -907,7 +913,7 @@ fn ui_map_tab_focus(mut rt: UiMapRuntime, map: UiMap,
     if p.focused_child < 0 { current_index = -1 }
     let step: i32 = 0
     while step < count {
-        let target_index = if forward {
+        let target_index = if flags.forward {
             if current_index < 0 { 0 } else { (current_index + 1 + step) % count }
         } else {
             if current_index < 0 { count - 1 } else { (current_index - 1 - step + count * 2) % count }
@@ -921,7 +927,7 @@ fn ui_map_tab_focus(mut rt: UiMapRuntime, map: UiMap,
         if candidate >= 0 && candidate.to_u64() < rt.nodes.len() &&
             rt.nodes[candidate.to_u64()].visible &&
             !rt.nodes[candidate.to_u64()].disabled &&
-            (wrap_list_items || candidate != p.focused_child) {
+            (flags.wrap_list_items || candidate != p.focused_child) {
             ui_map_focus_node(mut rt, candidate)
             return true
         }
@@ -1022,7 +1028,7 @@ fn ui_map_run_function(mut rt: UiMapRuntime, map: UiMap, widget: i32,
                         if function == 1 { 1 } else { -1 })
                 } else {
                     let _ = ui_map_tab_focus(mut rt, map, widget,
-                        function == 1, true)
+                        UiMapTabFocusFlags { forward: function == 1, wrap_list_items: true })
                 }
                 return true
             }
@@ -1243,11 +1249,17 @@ fn ui_map_process_node(mut rt: UiMapRuntime, map: UiMap, node: i32,
     }
     if n.type == UI_MAP_WIDGET_COLUMN_LIST && n.flags & 0x20 != 0 {
         if event == UI_MAP_EVENT_UP {
-            let _ = ui_map_tab_focus(mut rt, map, node, false, true)
+            let _ = ui_map_tab_focus(mut rt, map, node, UiMapTabFocusFlags {
+                forward: false,
+                wrap_list_items: true,
+            })
             return true
         }
         if event == UI_MAP_EVENT_DOWN {
-            let _ = ui_map_tab_focus(mut rt, map, node, true, true)
+            let _ = ui_map_tab_focus(mut rt, map, node, UiMapTabFocusFlags {
+                forward: true,
+                wrap_list_items: true,
+            })
             return true
         }
     }

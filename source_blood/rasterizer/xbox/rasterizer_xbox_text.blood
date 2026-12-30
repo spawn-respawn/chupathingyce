@@ -178,13 +178,18 @@ pub fn rasterizer_text_begin_plan_empty() -> RasterizerTextBeginPlan {
     }
 }
 
+@derive(Copy)
+pub struct RasterizerTextBeginFlags {
+    draw_dynamic_screen_geometry: bool,
+    target_zero: bool,
+}
+
 pub fn rasterizer_text_begin(
     parameters: RasterizerTextBeginParameters,
     window_width: i16, window_height: i16,
-    draw_dynamic_screen_geometry: bool, target_zero: bool
-) -> RasterizerTextBeginPlan {
+    flags: RasterizerTextBeginFlags) -> RasterizerTextBeginPlan {
     let plan = rasterizer_text_begin_plan_empty()
-    if !draw_dynamic_screen_geometry || !target_zero ||
+    if !flags.draw_dynamic_screen_geometry || !flags.target_zero ||
         window_width <= 0 || window_height <= 0 ||
         !parameters.has_map[0] {
         return plan
@@ -304,17 +309,22 @@ pub fn rasterizer_text_begin(
     plan
 }
 
+@derive(Copy)
+pub struct RasterizerTextDrawCharacterFlags {
+    draw_dynamic_screen_geometry: bool,
+    target_zero: bool,
+}
+
 pub fn rasterizer_text_draw_character(
     vertices: [RasterizerTextVertex; 4],
-    draw_dynamic_screen_geometry: bool, target_zero: bool
-) -> RasterizerTextDrawPlan {
+    flags: RasterizerTextDrawCharacterFlags) -> RasterizerTextDrawPlan {
     let plan = RasterizerTextDrawPlan {
         draw: false, vertex_count: 4, vertex_size: 20,
         layout_enabled: false, color_attribute_register: 9,
         texcoord_attribute_register: 4, position_attribute_register: 0,
         frame_alloc_bytes: 4 * 20, error_request: false,
     }
-    if !draw_dynamic_screen_geometry || !target_zero {
+    if !flags.draw_dynamic_screen_geometry || !flags.target_zero {
         plan.draw = false
         return plan
     }
@@ -335,7 +345,10 @@ test "text begin builds viewport scale constants and pixel shader recipe" {
     params.has_texture_offset[0] = true
     params.first_constants = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
     params.second_constants = [7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
-    let plan = rasterizer_text_begin(params, 640, 480, true, true)
+    let plan = rasterizer_text_begin(params, 640, 480, RasterizerTextBeginFlags {
+        draw_dynamic_screen_geometry: true,
+        target_zero: true,
+    })
     assert plan.active && plan.map_count == 1 && plan.has_map_0
     assert plan.samplers[0].enabled && plan.samplers[0].map_index == 7
     assert plan.samplers[0].address_wrap
@@ -344,6 +357,9 @@ test "text begin builds viewport scale constants and pixel shader recipe" {
     assert plan.vertex_shader_pre_permutation == 1
     assert plan.vertex_shader_post_permutation == 0
     let vertex = RasterizerTextVertex { x: 1.0, y: 2.0, u: 0.0, v: 0.0, color: 0xffffffff }
-    let draw = rasterizer_text_draw_character([vertex, vertex, vertex, vertex], true, true)
+    let draw = rasterizer_text_draw_character([vertex, vertex, vertex, vertex], RasterizerTextDrawCharacterFlags {
+        draw_dynamic_screen_geometry: true,
+        target_zero: true,
+    })
     assert draw.draw && draw.vertex_count == 4 && draw.frame_alloc_bytes == 80
 }

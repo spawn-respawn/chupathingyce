@@ -27,8 +27,14 @@ pub fn cast_short_to_long(value: i32) -> i32 {
     return masked
 }
 
-pub fn parse_ai_result(valid_node: bool, source_offset: i32, has_text: bool) -> bool {
-    return valid_node && has_text && source_offset >= 0
+@derive(Copy)
+pub struct ParseAiResultFlags {
+    valid_node: bool,
+    has_text: bool,
+}
+
+pub fn parse_ai_result(flags: ParseAiResultFlags, source_offset: i32) -> bool {
+    return flags.valid_node && flags.has_text && source_offset >= 0
 }
 
 pub fn object_ai_cast_result(desired_type: i32, mask_allows: bool) -> bool {
@@ -43,7 +49,7 @@ test "mcc script casts" {
     assert !can_cast(false, HS_TYPE_SHORT_INTEGER, HS_TYPE_LONG_INTEGER)
     assert cast_short_to_long(0x7FFF) == 32767
     assert cast_short_to_long(0x8000) == -32768
-    assert parse_ai_result(true, 0, true)
-    assert !parse_ai_result(true, -1, true)
+    assert parse_ai_result(ParseAiResultFlags { valid_node: true, has_text: true }, 0)
+    assert !parse_ai_result(ParseAiResultFlags { valid_node: true, has_text: true }, -1)
     assert object_ai_cast_result(HS_TYPE_OBJECT, true)
 }

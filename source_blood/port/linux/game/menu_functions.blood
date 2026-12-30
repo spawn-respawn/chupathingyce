@@ -150,11 +150,16 @@ pub fn menu_functions_setting_value_index(current: str,
     mut_nearest
 }
 
+@derive(Copy)
+pub struct MenuFunctionsSpinnerItemFlags {
+    parent_present: bool,
+    parent_same_definition: bool,
+}
+
 // spinner_item: a child whose definition matches its parent's is one of the
 // spinner's generated string items.
-pub fn menu_functions_spinner_item(parent_present: bool,
-                                   parent_same_definition: bool) -> bool {
-    parent_present && parent_same_definition
+pub fn menu_functions_spinner_item(flags: MenuFunctionsSpinnerItemFlags) -> bool {
+    flags.parent_present && flags.parent_same_definition
 }
 
 // host_port_usable: 1024..65535, else 0.
@@ -233,9 +238,18 @@ test "menu functions number parsing and spinner values" {
     assert menu_functions_setting_value_index("50", values) == 1
     assert menu_functions_setting_value_index("80", values) == 3
     assert menu_functions_setting_value_index("abc", values) == 0
-    assert menu_functions_spinner_item(true, true)
-    assert !menu_functions_spinner_item(false, true)
-    assert !menu_functions_spinner_item(true, false)
+    assert menu_functions_spinner_item(MenuFunctionsSpinnerItemFlags {
+        parent_present: true,
+        parent_same_definition: true,
+    })
+    assert !menu_functions_spinner_item(MenuFunctionsSpinnerItemFlags {
+        parent_present: false,
+        parent_same_definition: true,
+    })
+    assert !menu_functions_spinner_item(MenuFunctionsSpinnerItemFlags {
+        parent_present: true,
+        parent_same_definition: false,
+    })
     assert menu_functions_host_port_usable(1024) == 1024
     assert menu_functions_host_port_usable(65535) == 65535
     assert menu_functions_host_port_usable(80) == 0

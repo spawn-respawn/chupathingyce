@@ -1124,9 +1124,15 @@ pub fn fx_particle_systems_initialize_for_new_map_actions() -> u32 {
         PARTICLE_SYSTEMS_LIFECYCLE_MAKE_PARTICLES_VALID
 }
 
+@derive(Copy)
+pub struct FxParticleSystemsDisposeFromOldMapActionsFlags {
+    systems_present: bool,
+    systems_valid: bool,
+}
+
 pub fn fx_particle_systems_dispose_from_old_map_actions(
-    systems_present: bool, systems_valid: bool) -> u32 {
-    if systems_present && systems_valid {
+    flags: FxParticleSystemsDisposeFromOldMapActionsFlags) -> u32 {
+    if flags.systems_present && flags.systems_valid {
         PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_SYSTEMS |
             PARTICLE_SYSTEMS_LIFECYCLE_INVALIDATE_PARTICLES
     } else {
@@ -1134,10 +1140,16 @@ pub fn fx_particle_systems_dispose_from_old_map_actions(
     }
 }
 
+@derive(Copy)
+pub struct FxParticleSystemsDisposeClearMaskFlags {
+    systems_present: bool,
+    particles_present: bool,
+}
+
 pub fn fx_particle_systems_dispose_clear_mask(
-    systems_present: bool, particles_present: bool) -> u32 {
-    let _ = systems_present
-    let _ = particles_present
+    flags: FxParticleSystemsDisposeClearMaskFlags) -> u32 {
+    let _ = flags.systems_present
+    let _ = flags.particles_present
     0
 }
 
@@ -1679,15 +1691,19 @@ pub fn ffi_particle_systems_initialize_for_new_map() -> u32 {
 @export("chupa_blood_halo_particle_systems_dispose_from_old_map")
 pub fn ffi_particle_systems_dispose_from_old_map(
     systems_present: bool, systems_valid: bool) -> u32 {
-    fx_particle_systems_dispose_from_old_map_actions(systems_present,
-        systems_valid)
+    fx_particle_systems_dispose_from_old_map_actions(FxParticleSystemsDisposeFromOldMapActionsFlags {
+        systems_present: systems_present,
+        systems_valid: systems_valid,
+    })
 }
 
 @export("chupa_blood_halo_particle_systems_dispose")
 pub fn ffi_particle_systems_dispose(
     systems_present: bool, particles_present: bool) -> u32 {
-    fx_particle_systems_dispose_clear_mask(systems_present,
-        particles_present)
+    fx_particle_systems_dispose_clear_mask(FxParticleSystemsDisposeClearMaskFlags {
+        systems_present: systems_present,
+        particles_present: particles_present,
+    })
 }
 
 @export("chupa_blood_halo_particle_systems_disconnect_from_structure_bsp")

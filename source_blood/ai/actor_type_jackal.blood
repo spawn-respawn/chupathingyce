@@ -27,16 +27,22 @@ pub const AI_TYPE_JACKAL_SURPRISE_LEVEL: i32 = 1
 pub const AI_TYPE_JACKAL_PANIC_TRANSITION: i32 = 4
 pub const AI_TYPE_JACKAL_GUARD_COWER_TICKS: i32 = 30
 
+@derive(Copy)
+pub struct AiTypeJackalCowerFromShieldFlags {
+    cower: bool,
+    cower_panicked: bool,
+    cower_from_retreat: bool,
+}
+
 // Same shield-driven cower transition as elite (see actor_type_elite.c).
-pub fn ai_type_jackal_cower_from_shield(cower: bool, cower_panicked: bool,
-                                        cower_from_retreat: bool,
+pub fn ai_type_jackal_cower_from_shield(flags: AiTypeJackalCowerFromShieldFlags,
                                         combat_status: i32, shield_vitality: f32,
                                         shield_fraction_emerge_attack: f32,
                                         shield_fraction_emerge_pursue: f32)
     -> (bool, i32) {
-    let mut_cower = cower
+    let mut_cower = flags.cower
     let mut_ticks = 0
-    if cower && !cower_panicked && !cower_from_retreat {
+    if flags.cower && !flags.cower_panicked && !flags.cower_from_retreat {
         let fraction = if combat_status >= 4 {
             shield_fraction_emerge_attack
         } else {
@@ -65,9 +71,21 @@ test "actor type jackal decision plan" {
     assert plan.grenade == false
     assert plan.danger_avoidance == true
     assert plan.active_cover_seeking == true
-    let low = ai_type_jackal_cower_from_shield(true, false, false, 4, 0.1, 0.4, 0.25)
+    let low = ai_type_jackal_cower_from_shield(AiTypeJackalCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: false,
+        cower_from_retreat: false,
+    }, 4, 0.1, 0.4, 0.25)
     assert low.0 && low.1 == 30
-    let retreat = ai_type_jackal_cower_from_shield(true, false, true, 4, 0.0, 0.4, 0.25)
+    let retreat = ai_type_jackal_cower_from_shield(AiTypeJackalCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: false,
+        cower_from_retreat: true,
+    }, 4, 0.0, 0.4, 0.25)
     assert retreat.0 && retreat.1 == 0
-    assert !ai_type_jackal_cower_from_shield(true, false, false, 1, 0.5, 0.4, 0.25).0
+    assert !ai_type_jackal_cower_from_shield(AiTypeJackalCowerFromShieldFlags {
+        cower: true,
+        cower_panicked: false,
+        cower_from_retreat: false,
+    }, 1, 0.5, 0.4, 0.25).0
 }

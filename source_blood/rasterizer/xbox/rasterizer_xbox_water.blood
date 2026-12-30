@@ -612,13 +612,23 @@ pub fn rasterizer_native_bsp_preload_water(shader: WaterShader,
     }
 }
 
+@derive(Copy)
+pub struct RasterizerWaterDrawNativeFlags {
+    depth_only: bool,
+    needs_update: bool,
+    draw_water: bool,
+    native_water_enabled: bool,
+}
+
 pub fn rasterizer_water_draw_native(group: WaterGroup, water: WaterShader,
-    depth_only: bool, needs_update: bool, draw_water: bool, frame_time: f32,
-    camera: WaterCamera, native_water_enabled: bool,
+    flags: RasterizerWaterDrawNativeFlags, frame_time: f32,
+    camera: WaterCamera,
     visibility: WaterVisibility) -> (bool, WaterNativeResult) {
+    let depth_only = flags.depth_only
+    let draw_water = flags.draw_water
     let mut_result = WaterNativeResult {
         handled: false,
-        needs_update_after: needs_update,
+        needs_update_after: flags.needs_update,
         built_bumpmap: false,
         ripples: 0,
         params: WaterBspParams {
@@ -634,10 +644,10 @@ pub fn rasterizer_water_draw_native(group: WaterGroup, water: WaterShader,
         base_map_index: water.base_map_index,
         reflection_map_index: water.reflection_map_index,
     }
-    if !native_water_enabled || (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) != 0 {
+    if !flags.native_water_enabled || (group.geometry_flags & RASTERIZER_GEOMETRY_SKY_BIT) != 0 {
         return (false, mut_result)
     }
-    let mut_needs_update = needs_update
+    let mut_needs_update = flags.needs_update
     let _ = visibility
     if !depth_only && mut_needs_update {
         mut_result.built_bumpmap = true
@@ -722,8 +732,13 @@ pub fn rasterizer_water_draw(group: WaterGroup, water: WaterShader,
         mut_effect.fog_past_world_applied = fog.applied
     }
     let (handled, native_result) = rasterizer_water_draw_native(group, water,
-        draw_depth_only, mut_visibility.needs_update_flag, options.draw_water,
-        frame_time, camera, native_water_enabled, mut_visibility)
+        RasterizerWaterDrawNativeFlags {
+            depth_only: draw_depth_only,
+            needs_update: mut_visibility.needs_update_flag,
+            draw_water: options.draw_water,
+            native_water_enabled: native_water_enabled,
+        },
+        frame_time, camera, mut_visibility)
     if handled {
         mut_effect.native_handled = true
         mut_effect.built_bumpmap = native_result.built_bumpmap
@@ -990,15 +1005,21 @@ pub fn h2_water_pass_draw(group: WaterGroup, water: WaterShader,
 // represented by updating stage 0's texture index in the pass effect.
 pub fn h2_water_pass_used(effect: H2WaterPassEffect) -> bool { effect.used }
 
+@derive(Copy)
+pub struct H3WaterSpritesDrawFlags {
+    flip: bool,
+    custom_billboards: bool,
+}
+
 pub fn h3_water_sprites_draw(camera: WaterCamera, width: i32, height: i32,
-    time: f32, flip: bool, sprites: [H3WaterSprite], light: [f32; 3],
-    gain_in: f32, custom_billboards: bool) -> H3WaterSpriteEffect {
+    time: f32, flags: H3WaterSpritesDrawFlags, sprites: [H3WaterSprite], light: [f32; 3],
+    gain_in: f32) -> H3WaterSpriteEffect {
     let mut_effect = H3WaterSpriteEffect {
         drawn: false, bitmap: -1, additive: 0, vertex_count: 0,
         parameters: [0.0; 12], gain: gain_in, time: time,
         sprite_count: sprites.len().to_i32(), vertices: [[0.0; 12]; 16],
     }
-    if !custom_billboards { return mut_effect }
+    if !flags.custom_billboards { return mut_effect }
     if gain_in < 0.0 { mut_effect.gain = h2_water_env_value("", 1.0) }
     let tangent = std.f32.tan(camera.vertical_field_of_view * 0.5)
     let aspect = if height > 0 { width.to_f32() / height.to_f32() } else { 1.0 }
@@ -1050,7 +1071,7 @@ pub fn h3_water_sprites_draw(camera: WaterCamera, width: i32, height: i32,
                     corners[mut_vertex_index.to_u64()][1] * cs
                 let v = [
                     x + cx * half / aspect,
-                    (y + cy * half) * (if flip { -1.0 } else { 1.0 }),
+                    (y + cy * half) * (if flags.flip { -1.0 } else { 1.0 }),
                     z, sprite.alpha,
                     if corners[mut_vertex_index.to_u64()][0] < 0.0 { sprite.uv[0] } else { sprite.uv[1] },
                     if corners[mut_vertex_index.to_u64()][1] < 0.0 { sprite.uv[3] } else { sprite.uv[2] },
@@ -1120,12 +1141,18 @@ pub fn rasterizer_halo2_water_program_source(index: i32) -> str {
     ""
 }
 
-pub fn h3_water_stage(stage: i32, wrap: bool, mips: bool) -> WaterStageState {
+@derive(Copy)
+pub struct H3WaterStageFlags {
+    wrap: bool,
+    mips: bool,
+}
+
+pub fn h3_water_stage(stage: i32, flags: H3WaterStageFlags) -> WaterStageState {
     WaterStageState {
-        stage: stage.to_i16(), wrap: wrap, mips: mips,
-        address_u: if wrap { 1 } else { 0 },
-        address_v: if wrap { 1 } else { 0 },
-        mag_linear: true, min_linear: true, mip_linear: mips,
+        stage: stage.to_i16(), wrap: flags.wrap, mips: flags.mips,
+        address_u: if flags.wrap { 1 } else { 0 },
+        address_v: if flags.wrap { 1 } else { 0 },
+        mag_linear: true, min_linear: true, mip_linear: flags.mips,
         max_mip_level: 0, mip_lod_bias: 0,
     }
 }
@@ -1185,17 +1212,23 @@ pub fn h3_water_pass_draw(group: WaterGroup, water: WaterShader,
     (true, mut_effect)
 }
 
+@derive(Copy)
+pub struct RasterizerHalo2WaterBeginFlags {
+    pass_off: bool,
+    copy_screen: bool,
+}
+
 pub fn rasterizer_halo2_water_begin(group: WaterGroup, water: WaterShader,
-    options: WaterOptions, pass_off: bool, copy_screen: bool) -> WaterPassMode {
+    options: WaterOptions, flags: RasterizerHalo2WaterBeginFlags) -> WaterPassMode {
     let _ = group
     let mut_mode = WaterPassMode { halo2_water_pass: false, halo3_water_pass: false }
     if options.halo2_active && water_flag(water, WATER_FLAG_H2_PASS) &&
-        !pass_off && options.custom_fragment_program && copy_screen {
+        !flags.pass_off && options.custom_fragment_program && flags.copy_screen {
         mut_mode.halo2_water_pass = true
     }
     if !mut_mode.halo2_water_pass && water_flag(water, WATER_FLAG_H3_PASS) &&
         options.halo3_active && options.custom_fragment_program &&
-        options.custom_fragment_extra && options.custom_fragment_image && copy_screen {
+        options.custom_fragment_extra && options.custom_fragment_image && flags.copy_screen {
         mut_mode.halo3_water_pass = true
     }
     mut_mode
@@ -1272,8 +1305,12 @@ test "water draw native computes ripple and tint parameters" {
         z_far: 100.0, vertical_field_of_view: 1.0, viewport_x0: 0,
         viewport_y0: 0, viewport_x1: 640, viewport_y1: 480 }
     let visibility = water_visibility_empty()
-    let (handled, result) = rasterizer_water_draw_native(group, shader, false,
-        true, true, 2.0, camera, true, visibility)
+    let (handled, result) = rasterizer_water_draw_native(group, shader, RasterizerWaterDrawNativeFlags {
+        depth_only: false,
+        needs_update: true,
+        draw_water: true,
+        native_water_enabled: true,
+    }, 2.0, camera, visibility)
     assert handled && result.built_bumpmap && !result.needs_update_after
     assert result.params.ripple[0] == 2.0 && result.params.ripple[2] == 2.0
     assert result.params.alpha_mask && result.params.background
@@ -1314,14 +1351,17 @@ test "water helper decisions preserve flags and program selection" {
     assert h2_water_reflection_cube(shader)
     assert rasterizer_halo2_water_program_source(0) == "h2_water_fragment_source"
     assert rasterizer_halo2_water_program_source(2) == "h3_water_fragment_source"
-    let stage = h3_water_stage(2, true, false)
+    let stage = h3_water_stage(2, H3WaterStageFlags { wrap: true, mips: false })
     assert stage.stage == 2 && stage.address_u == 1 && !stage.mip_linear
     let group = water_group_empty()
     let options = WaterOptions { draw_water: true, draw_environment_fog: false,
         drawing_mode: RASTERIZER_DRAWING_MODE_NORMAL, screen_scale: 1.0,
         custom_fragment_program: true, custom_fragment_extra: true,
         custom_fragment_image: true, halo2_active: true, halo3_active: true }
-    let mode = rasterizer_halo2_water_begin(group, shader, options, false, true)
+    let mode = rasterizer_halo2_water_begin(group, shader, options, RasterizerHalo2WaterBeginFlags {
+        pass_off: false,
+        copy_screen: true,
+    })
     assert mode.halo2_water_pass && !mode.halo3_water_pass
     assert rasterizer_water_port_lod_bias(2.0) == 1.0
     assert h2_water_env_value("", 0.25) == 0.25

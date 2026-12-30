@@ -212,18 +212,29 @@ fn hs_globals_external_ascii_equal(a: str, b: str) -> bool {
     true
 }
 
-pub fn hs_external_global_count(custom_edition: bool, mcc: bool) -> i32 {
+@derive(Copy)
+pub struct HsExternalGlobalCountFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
+pub fn hs_external_global_count(flags: HsExternalGlobalCountFlags) -> i32 {
     let mut_count = HS_GLOBALS_EXTERNAL_BASE_COUNT
-    if custom_edition {
+    if flags.custom_edition {
         mut_count += HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT
     }
-    if mcc { mut_count += HS_GLOBALS_EXTERNAL_MCC_COUNT }
+    if flags.mcc { mut_count += HS_GLOBALS_EXTERNAL_MCC_COUNT }
     mut_count
 }
 
+@derive(Copy)
+pub struct HsGlobalsExternalTableIndexFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
 // Maps a build's hs_external_globals[] index to the canonical 486-entry table.
-pub fn hs_globals_external_table_index(index: i32, custom_edition: bool,
-                                       mcc: bool) -> i32 {
+pub fn hs_globals_external_table_index(index: i32, flags: HsGlobalsExternalTableIndexFlags) -> i32 {
     if index < 0 {
         return -1
     }
@@ -231,21 +242,29 @@ pub fn hs_globals_external_table_index(index: i32, custom_edition: bool,
         return index
     }
     let mut_offset = index - HS_GLOBALS_EXTERNAL_BASE_COUNT
-    if custom_edition {
+    if flags.custom_edition {
         if mut_offset < HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT {
             return HS_GLOBALS_EXTERNAL_BASE_COUNT + mut_offset
         }
         mut_offset -= HS_GLOBALS_EXTERNAL_CUSTOM_EDITION_COUNT
     }
-    if mcc && mut_offset >= 0 && mut_offset < HS_GLOBALS_EXTERNAL_MCC_COUNT {
+    if flags.mcc && mut_offset >= 0 && mut_offset < HS_GLOBALS_EXTERNAL_MCC_COUNT {
         return HS_GLOBALS_EXTERNAL_MCC_OFFSET + mut_offset
     }
     -1
 }
 
-pub fn hs_external_global_definition(index: i32, custom_edition: bool,
-                                     mcc: bool) -> HsExternalGlobalDefinition {
-    let canonical = hs_globals_external_table_index(index, custom_edition, mcc)
+@derive(Copy)
+pub struct HsExternalGlobalDefinitionFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
+pub fn hs_external_global_definition(index: i32, flags: HsExternalGlobalDefinitionFlags) -> HsExternalGlobalDefinition {
+    let canonical = hs_globals_external_table_index(index, HsGlobalsExternalTableIndexFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    })
     if canonical < 0 || canonical >= HS_GLOBALS_EXTERNAL_COUNT {
         return HsExternalGlobalDefinition { name: "", type_id: 0 }
     }
@@ -255,23 +274,50 @@ pub fn hs_external_global_definition(index: i32, custom_edition: bool,
     }
 }
 
-pub fn hs_external_global_name(index: i32, custom_edition: bool,
-                               mcc: bool) -> str {
-    hs_external_global_definition(index, custom_edition, mcc).name.clone()
+@derive(Copy)
+pub struct HsExternalGlobalNameFlags {
+    custom_edition: bool,
+    mcc: bool,
 }
 
-pub fn hs_external_global_type(index: i32, custom_edition: bool,
-                               mcc: bool) -> i16 {
-    hs_external_global_definition(index, custom_edition, mcc).type_id
+pub fn hs_external_global_name(index: i32, flags: HsExternalGlobalNameFlags) -> str {
+    hs_external_global_definition(index, HsExternalGlobalDefinitionFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    }).name.clone()
 }
 
-pub fn hs_external_global_find(name: str, custom_edition: bool,
-                               mcc: bool) -> i32 {
-    let count = hs_external_global_count(custom_edition, mcc)
+@derive(Copy)
+pub struct HsExternalGlobalTypeFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
+pub fn hs_external_global_type(index: i32, flags: HsExternalGlobalTypeFlags) -> i16 {
+    hs_external_global_definition(index, HsExternalGlobalDefinitionFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    }).type_id
+}
+
+@derive(Copy)
+pub struct HsExternalGlobalFindFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
+pub fn hs_external_global_find(name: str, flags: HsExternalGlobalFindFlags) -> i32 {
+    let count = hs_external_global_count(HsExternalGlobalCountFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    })
     let mut_index: i32 = 0
     while mut_index < count {
         let canonical = hs_globals_external_table_index(
-            mut_index, custom_edition, mcc)
+            mut_index, HsGlobalsExternalTableIndexFlags {
+                custom_edition: flags.custom_edition,
+                mcc: flags.mcc,
+            })
         if canonical >= 0 &&
             hs_globals_external_ascii_equal(
                 HS_GLOBALS_EXTERNAL_NAMES[canonical.to_u64()], name) {
@@ -295,14 +341,25 @@ pub fn hs_external_global_name_denied_to_maps(name: str) -> bool {
     false
 }
 
+@derive(Copy)
+pub struct HsExternalGlobalSettableByMapsFlags {
+    custom_edition: bool,
+    mcc: bool,
+}
+
 // hs_external_global_settable_by_maps: range-checked index, then a
 // case-sensitive compare of the table name against the denial list.
-pub fn hs_external_global_settable_by_maps(index: i32, custom_edition: bool,
-                                          mcc: bool) -> bool {
-    if index < 0 || index >= hs_external_global_count(custom_edition, mcc) {
+pub fn hs_external_global_settable_by_maps(index: i32, flags: HsExternalGlobalSettableByMapsFlags) -> bool {
+    if index < 0 || index >= hs_external_global_count(HsExternalGlobalCountFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    }) {
         return false
     }
-    let canonical = hs_globals_external_table_index(index, custom_edition, mcc)
+    let canonical = hs_globals_external_table_index(index, HsGlobalsExternalTableIndexFlags {
+        custom_edition: flags.custom_edition,
+        mcc: flags.mcc,
+    })
     if canonical < 0 || canonical >= HS_GLOBALS_EXTERNAL_COUNT {
         return false
     }
@@ -327,46 +384,58 @@ test "hs external global table counts and order" {
     assert HS_GLOBALS_EXTERNAL_BASE_COUNT == 443
     assert HS_GLOBALS_EXTERNAL_NAMES.len() == 486
     assert HS_GLOBALS_EXTERNAL_TYPE_IDS.len() == 486
-    assert hs_external_global_count(false, false) == 443
-    assert hs_external_global_count(false, true) == 472
-    assert hs_external_global_count(true, true) == 486
-    assert hs_external_global_name(0, true, true) ==
+    assert hs_external_global_count(HsExternalGlobalCountFlags { custom_edition: false, mcc: false }) == 443
+    assert hs_external_global_count(HsExternalGlobalCountFlags { custom_edition: false, mcc: true }) == 472
+    assert hs_external_global_count(HsExternalGlobalCountFlags { custom_edition: true, mcc: true }) == 486
+    assert hs_external_global_name(0, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) ==
         "rasterizer_near_clip_distance"
-    assert hs_external_global_type(0, true, true) ==
+    assert hs_external_global_type(0, HsExternalGlobalTypeFlags { custom_edition: true, mcc: true }) ==
         HS_GLOBALS_EXTERNAL_TYPE_REAL
-    assert hs_external_global_name(442, false, true) == "run_game_scripts"
-    assert hs_external_global_type(442, false, true) ==
+    assert hs_external_global_name(442, HsExternalGlobalNameFlags {
+        custom_edition: false,
+        mcc: true,
+    }) == "run_game_scripts"
+    assert hs_external_global_type(442, HsExternalGlobalTypeFlags { custom_edition: false, mcc: true }) ==
         HS_GLOBALS_EXTERNAL_TYPE_BOOLEAN
-    assert hs_external_global_name(443, true, true) ==
+    assert hs_external_global_name(443, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) ==
         "multiplayer_draw_teammates_names"
-    assert hs_external_global_name(443, false, true) ==
+    assert hs_external_global_name(443, HsExternalGlobalNameFlags { custom_edition: false, mcc: true }) ==
         "debug_ice_cream_flavor_status_grunt_birthday_party"
-    assert hs_external_global_name(457, true, true) ==
+    assert hs_external_global_name(457, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) ==
         "debug_ice_cream_flavor_status_grunt_birthday_party"
-    assert hs_external_global_type(485, true, true) ==
+    assert hs_external_global_type(485, HsExternalGlobalTypeFlags { custom_edition: true, mcc: true }) ==
         HS_GLOBALS_EXTERNAL_TYPE_BOOLEAN
-    assert hs_external_global_name(485, true, true) ==
+    assert hs_external_global_name(485, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) ==
         "debug_ice_cream_flavor_status_force_coop"
-    assert hs_external_global_name(471, false, true) ==
+    assert hs_external_global_name(471, HsExternalGlobalNameFlags { custom_edition: false, mcc: true }) ==
         "debug_ice_cream_flavor_status_force_coop"
-    assert hs_external_global_name(472, false, true) == ""
-    assert hs_external_global_name(486, true, true) == ""
-    assert hs_external_global_name(-1, true, true) == ""
-    assert hs_external_global_name(443, false, false) == ""
-    assert hs_external_global_name(472, true, false) == ""
+    assert hs_external_global_name(472, HsExternalGlobalNameFlags { custom_edition: false, mcc: true }) == ""
+    assert hs_external_global_name(486, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) == ""
+    assert hs_external_global_name(-1, HsExternalGlobalNameFlags { custom_edition: true, mcc: true }) == ""
+    assert hs_external_global_name(443, HsExternalGlobalNameFlags {
+        custom_edition: false,
+        mcc: false,
+    }) == ""
+    assert hs_external_global_name(472, HsExternalGlobalNameFlags { custom_edition: true, mcc: false }) == ""
     assert hs_external_global_find("rasterizer_near_clip_distance",
-        false, true) == 0
-    assert hs_external_global_find("RUN_GAME_SCRIPTS", false, true) == 442
+        HsExternalGlobalFindFlags { custom_edition: false, mcc: true }) == 0
+    assert hs_external_global_find("RUN_GAME_SCRIPTS", HsExternalGlobalFindFlags {
+        custom_edition: false,
+        mcc: true,
+    }) == 442
     assert hs_external_global_find(
         "debug_ice_cream_flavor_status_grunt_birthday_party",
-        false, true) == 443
+        HsExternalGlobalFindFlags { custom_edition: false, mcc: true }) == 443
     assert hs_external_global_find(
         "debug_ice_cream_flavor_status_grunt_birthday_party",
-        true, true) == 457
+        HsExternalGlobalFindFlags { custom_edition: true, mcc: true }) == 457
     assert hs_external_global_find(
-        "multiplayer_draw_teammates_names", true, true) == 443
+        "multiplayer_draw_teammates_names", HsExternalGlobalFindFlags {
+            custom_edition: true,
+            mcc: true,
+        }) == 443
     assert hs_external_global_find("multiplayer_draw_teammates_names",
-        false, true) == -1
+        HsExternalGlobalFindFlags { custom_edition: false, mcc: true }) == -1
 }
 
 test "hs external globals denied and settable policy" {
@@ -383,30 +452,54 @@ test "hs external globals denied and settable policy" {
     assert !hs_external_global_name_denied_to_maps("debug_scripting")
     assert !hs_external_global_name_denied_to_maps("rasterizer_mode")
     let console_dump = hs_external_global_find(
-        "console_dump_to_file", false, true)
+        "console_dump_to_file", HsExternalGlobalFindFlags { custom_edition: false, mcc: true })
     assert console_dump >= 0
-    assert !hs_external_global_settable_by_maps(console_dump, false, true)
+    assert !hs_external_global_settable_by_maps(console_dump, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
     let allow_out_of_sync = hs_external_global_find(
-        "allow_out_of_sync", false, true)
+        "allow_out_of_sync", HsExternalGlobalFindFlags { custom_edition: false, mcc: true })
     assert allow_out_of_sync >= 0
     assert !hs_external_global_settable_by_maps(
-        allow_out_of_sync, false, true)
+        allow_out_of_sync, HsExternalGlobalSettableByMapsFlags { custom_edition: false, mcc: true })
     let debug_scripting = hs_external_global_find(
-        "debug_scripting", false, true)
+        "debug_scripting", HsExternalGlobalFindFlags { custom_edition: false, mcc: true })
     assert debug_scripting >= 0
     assert hs_external_global_settable_by_maps(
-        debug_scripting, false, true)
-    assert hs_external_global_settable_by_maps(0, false, true)
-    assert hs_external_global_settable_by_maps(442, false, true)
-    assert !hs_external_global_settable_by_maps(-1, false, true)
-    assert !hs_external_global_settable_by_maps(472, false, true)
-    assert hs_external_global_settable_by_maps(472, true, true)
-    assert !hs_external_global_settable_by_maps(486, true, true)
+        debug_scripting, HsExternalGlobalSettableByMapsFlags { custom_edition: false, mcc: true })
+    assert hs_external_global_settable_by_maps(0, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
+    assert hs_external_global_settable_by_maps(442, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
+    assert !hs_external_global_settable_by_maps(-1, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
+    assert !hs_external_global_settable_by_maps(472, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
+    assert hs_external_global_settable_by_maps(472, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: true,
+        mcc: true,
+    })
+    assert !hs_external_global_settable_by_maps(486, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: true,
+        mcc: true,
+    })
     let skull = hs_external_global_find(
         "debug_ice_cream_flavor_status_grunt_birthday_party",
-        false, true)
+        HsExternalGlobalFindFlags { custom_edition: false, mcc: true })
     assert skull == 443
-    assert hs_external_global_settable_by_maps(skull, false, true)
+    assert hs_external_global_settable_by_maps(skull, HsExternalGlobalSettableByMapsFlags {
+        custom_edition: false,
+        mcc: true,
+    })
     assert hs_developer_mode(4, true) == 4
     assert hs_developer_mode(4, false) == 0
 }

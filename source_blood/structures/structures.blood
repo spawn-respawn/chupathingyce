@@ -612,13 +612,19 @@ pub fn structure_render_surface_from_point_and_leaf(
     (false, 0, 0, -1, 0.0, 0.0)
 }
 
+@derive(Copy)
+pub struct StructureTestVectorPolicyFlags {
+    surface_found: bool,
+    lightmap_bitmap_valid: bool,
+}
+
 // structure_test_vector loop policy: the host supplies collision_test_vector
 // results; this evaluates a hit and produces the two-sided retry point.
 pub fn structure_test_vector_policy(
     collision: StructureVectorCollision, direction: CameraVector3,
-    surface_found: bool, lightmap_bitmap_valid: bool)
+    flags: StructureTestVectorPolicyFlags)
     -> StructureVectorTestStep {
-    if surface_found && lightmap_bitmap_valid {
+    if flags.surface_found && flags.lightmap_bitmap_valid {
         return StructureVectorTestStep {
             found: 1, done: 1, pad: [0, 0], next_point: collision.point,
         }
@@ -839,11 +845,17 @@ test "structures surface lookup and vector test policy" {
         plane_designator: 7, two_sided: 1, pad: [0, 0, 0],
     }
     let step = structure_test_vector_policy(collision,
-        cam_vector3(4096.0, 0.0, 0.0), false, false)
+        cam_vector3(4096.0, 0.0, 0.0), StructureTestVectorPolicyFlags {
+        surface_found: false,
+        lightmap_bitmap_valid: false,
+    })
     assert step.found == 0 && step.done == 0
     assert step.next_point.x == 2.0
     let hit_step = structure_test_vector_policy(collision,
-        cam_vector3(1.0, 0.0, 0.0), true, true)
+        cam_vector3(1.0, 0.0, 0.0), StructureTestVectorPolicyFlags {
+        surface_found: true,
+        lightmap_bitmap_valid: true,
+    })
     assert hit_step.found == 1 && hit_step.done == 1
 }
 

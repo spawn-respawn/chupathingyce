@@ -320,7 +320,10 @@ pub fn network_object_engine_apply(mut engine: NetworkObjectEngine,
     }
     let validity = distributed_object_transform_valid(
         transform.position, transform.forward, transform.up,
-        true, transform.velocity, false, [0.0, 0.0, 0.0])
+        DistributedObjectTransformValidFlags {
+            has_velocity: true,
+            has_angular_velocity: false,
+        }, transform.velocity, [0.0, 0.0, 0.0])
     if !validity.0 { return false }
     let idx = network_object_engine_index(engine, transform.object_id)
     if idx >= 0 {
@@ -445,7 +448,11 @@ pub fn network_damage_engine_apply_pending(mut engine: NetworkDamageEngine,
     let i: u64 = 0
     while i < engine.reports.len() {
         let report = engine.reports[i]
-        if network_damage_deals(engine.is_client, engine.authorized, false) {
+        if network_damage_deals(NetworkDamageDealsFlags {
+            is_client: engine.is_client,
+            authorized: engine.authorized,
+            is_recoil: false,
+        }) {
             let event = DistributedDamageEvent {
                 object_index: report.object_index,
                 damage: report.damage,
@@ -728,12 +735,23 @@ pub fn network_coop_engine_client_lobby_map(
     record.record
 }
 
+@derive(Copy)
+pub struct NetworkCoopEngineSkipVoteTickFlags {
+    skippable: bool,
+    can_skip: bool,
+    saving_map: bool,
+    host_has_local_player: bool,
+}
+
 pub fn network_coop_engine_skip_vote_tick(
-    mut engine: NetworkCoopEngine, skippable: bool, can_skip: bool,
-    saving_map: bool, now_ms: i32, host_has_local_player: bool,
+    mut engine: NetworkCoopEngine, flags: NetworkCoopEngineSkipVoteTickFlags, now_ms: i32,
     client_heard: [i32], client_votes: [i32]) -> bool {
-    let result = coop_host_count_skip_votes(mut engine.skip_vote, skippable,
-        can_skip, saving_map, now_ms, host_has_local_player, client_heard,
+    let result = coop_host_count_skip_votes(mut engine.skip_vote, CoopHostCountSkipVotesFlags {
+        skippable: flags.skippable,
+        can_skip: flags.can_skip,
+        saving_map: flags.saving_map,
+        host_has_local_player: flags.host_has_local_player,
+    }, now_ms, client_heard,
         client_votes)
     engine.skip_vote = result.0
     result.1
@@ -748,8 +766,11 @@ pub fn network_coop_engine_vote_skip(mut engine: NetworkCoopEngine,
 
 pub fn network_coop_engine_skip_vote_status(engine: NetworkCoopEngine)
     -> (bool, i32, i32, bool) {
-    coop_skip_vote_status(engine.skip_vote.offered, engine.skip_vote.voters,
-        engine.skip_vote.votes, engine.skip_vote.voted)
+    coop_skip_vote_status(CoopSkipVoteStatusFlags {
+        offered: engine.skip_vote.offered,
+        voted: engine.skip_vote.voted,
+    }, engine.skip_vote.voters,
+        engine.skip_vote.votes)
 }
 
 pub fn network_coop_engine_enemy_extra_count(engine: NetworkCoopEngine,
@@ -761,7 +782,10 @@ pub fn network_coop_engine_enemy_extra_count(engine: NetworkCoopEngine,
     coop_enemies_extra_count(config,
         if engine.is_host { GAME_CONNECTION_NETWORK_SERVER }
         else { GAME_CONNECTION_NETWORK_CLIENT },
-        engine.active, count, true, player_count, actual_actor_count)
+        CoopEnemiesExtraCountFlags {
+            network_coop_active: engine.active,
+            encounter_is_enemy_player: true,
+        }, count, player_count, actual_actor_count)
 }
 
 pub fn network_coop_engine_spectate_next(
@@ -924,15 +948,23 @@ test "distributed and co-op engines apply state progress and votes" {
         coop.last_record.recorded_players == 1
     let heard: [i32; 2] = [100, -1]
     let votes: [i32; 2] = [100, -1]
-    let offered = network_coop_engine_skip_vote_tick(mut coop, true, true,
-        false, 120, true, heard, votes)
+    let offered = network_coop_engine_skip_vote_tick(mut coop, NetworkCoopEngineSkipVoteTickFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: true,
+    }, 120, heard, votes)
     assert offered
     let status0 = network_coop_engine_skip_vote_status(coop)
     assert status0.0 && status0.1 == 1 && status0.2 == 2 && !status0.3
     assert !coop.skip_vote.requested
     network_coop_engine_vote_skip(mut coop, true)
-    let offered2 = network_coop_engine_skip_vote_tick(mut coop, true, true,
-        false, 120, true, heard, votes)
+    let offered2 = network_coop_engine_skip_vote_tick(mut coop, NetworkCoopEngineSkipVoteTickFlags {
+        skippable: true,
+        can_skip: true,
+        saving_map: false,
+        host_has_local_player: true,
+    }, 120, heard, votes)
     assert offered2
     let status = network_coop_engine_skip_vote_status(coop)
     assert status.0 && status.1 == 2 && status.2 == 2 && status.3

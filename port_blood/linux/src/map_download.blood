@@ -77,9 +77,15 @@ pub fn map_download_finish(state: i32, blocked: bool,
         blocked: blocked }
 }
 
-pub fn map_download_possible(setting_is_never: bool, name_valid: bool,
-                             stock_name: bool) -> bool {
-    !setting_is_never && name_valid && !stock_name
+@derive(Copy)
+pub struct MapDownloadPossibleFlags {
+    setting_is_never: bool,
+    name_valid: bool,
+    stock_name: bool,
+}
+
+pub fn map_download_possible(flags: MapDownloadPossibleFlags) -> bool {
+    !flags.setting_is_never && flags.name_valid && !flags.stock_name
 }
 
 pub fn map_download_repository_count(configured: i32, maximum: i32) -> i32 {
@@ -141,10 +147,26 @@ test "map download refusals labels and install names" {
         blocked.blocked
     let done = map_download_finish(MAP_DOWNLOAD_DONE, false, 0)
     assert done.refusal == MAP_DOWNLOAD_REFUSAL_NONE
-    assert map_download_possible(false, true, false)
-    assert !map_download_possible(true, true, false)
-    assert !map_download_possible(false, true, true)
-    assert !map_download_possible(false, false, false)
+    assert map_download_possible(MapDownloadPossibleFlags {
+        setting_is_never: false,
+        name_valid: true,
+        stock_name: false,
+    })
+    assert !map_download_possible(MapDownloadPossibleFlags {
+        setting_is_never: true,
+        name_valid: true,
+        stock_name: false,
+    })
+    assert !map_download_possible(MapDownloadPossibleFlags {
+        setting_is_never: false,
+        name_valid: true,
+        stock_name: true,
+    })
+    assert !map_download_possible(MapDownloadPossibleFlags {
+        setting_is_never: false,
+        name_valid: false,
+        stock_name: false,
+    })
     assert map_download_repository_count(0, 4) == 3
     assert map_download_repository_count(2, 4) == 2
     assert map_download_repository_count(9, 4) == 4

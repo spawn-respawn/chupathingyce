@@ -257,7 +257,7 @@ pub fn clips_vaapi_find(input: ClipsVaapiFindInput) -> ClipsVaapiFindPlan {
             if mut_index.to_u64() >= input.paths.len() {
                 break
             }
-            input.paths[mut_index.to_u64()]
+            input.paths[mut_index.to_u64()].clone()
         }
         let node = vaapi_node_probe(input, mut_index)
         if !node.accessible || !node.device_create_ok {
@@ -319,17 +319,23 @@ pub fn clips_vaapi_result(mut discovery: ClipsVaapiDiscovery,
     discovery.result
 }
 
-pub fn clips_vaapi_pick(device_present: bool, result: i32, name: str,
-                        h264_available: bool, mpeg4_available: bool,
+@derive(Copy)
+pub struct ClipsVaapiPickFlags {
+    device_present: bool,
+    h264_available: bool,
+    mpeg4_available: bool,
+}
+
+pub fn clips_vaapi_pick(flags: ClipsVaapiPickFlags, result: i32, name: str,
                         line_size: i32) -> ClipsVaapiPickPlan {
-    if device_present && result == CLIPS_VAAPI_FOUND && h264_available {
+    if flags.device_present && result == CLIPS_VAAPI_FOUND && flags.h264_available {
         let line = "clips: H.264 (VAAPI, ${name}), up to 1920x1080 at 60 a second"
         return ClipsVaapiPickPlan {
             encoder: .Some("h264_vaapi"),
             line: vaapi_truncate(line, line_size),
         }
     }
-    if mpeg4_available {
+    if flags.mpeg4_available {
         let reason = if result == CLIPS_VAAPI_NO_LIBVA {
             "no libva"
         } else {
@@ -540,24 +546,41 @@ test "vaapi find chooses render node and caches once" {
 }
 
 test "vaapi pick prepare and send policies" {
-    let pick = clips_vaapi_pick(true, CLIPS_VAAPI_FOUND, "/dev/dri/renderD128",
-        true, true, 120)
+    let pick = clips_vaapi_pick(ClipsVaapiPickFlags {
+        device_present: true,
+        h264_available: true,
+        mpeg4_available: true,
+    }, CLIPS_VAAPI_FOUND, "/dev/dri/renderD128", 120)
     assert pick.encoder is .Some("h264_vaapi")
     assert pick.line.starts_with("clips: H.264 (VAAPI, /dev/dri/renderD128)")
-    let software = clips_vaapi_pick(false, CLIPS_VAAPI_NO_LIBVA, "",
-        true, true, 120)
+    let software = clips_vaapi_pick(ClipsVaapiPickFlags {
+        device_present: false,
+        h264_available: true,
+        mpeg4_available: true,
+    }, CLIPS_VAAPI_NO_LIBVA, "", 120)
     assert software.encoder is .Some("mpeg4")
     assert software.line == "clips: MPEG-4 (software; no libva)"
-    let software_no_encoder = clips_vaapi_pick(false,
-        CLIPS_VAAPI_NO_ENCODER, "", true, true, 120)
+    let software_no_encoder = clips_vaapi_pick(ClipsVaapiPickFlags {
+        device_present: false,
+        h264_available: true,
+        mpeg4_available: true,
+    },
+        CLIPS_VAAPI_NO_ENCODER, "", 120)
     assert software_no_encoder.line ==
         "clips: MPEG-4 (software; no VAAPI H.264 encoder)"
-    let none = clips_vaapi_pick(false, CLIPS_VAAPI_NO_LIBVA, "",
-        false, false, 120)
+    let none = clips_vaapi_pick(ClipsVaapiPickFlags {
+        device_present: false,
+        h264_available: false,
+        mpeg4_available: false,
+    }, CLIPS_VAAPI_NO_LIBVA, "", 120)
     assert none.encoder is .None
     assert none.line ==
         "clips: no VAAPI H.264 encoder and no software one: not on this system"
-    assert clips_vaapi_pick(true, CLIPS_VAAPI_FOUND, "x", true, true, 0).line == ""
+    assert clips_vaapi_pick(ClipsVaapiPickFlags {
+        device_present: true,
+        h264_available: true,
+        mpeg4_available: true,
+    }, CLIPS_VAAPI_FOUND, "x", 0).line == ""
 
     let prepared = clips_vaapi_prepare(ClipsVaapiPrepareInput {
         device_present: true, frames_alloc_ok: true, width: 1920,

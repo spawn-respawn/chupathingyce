@@ -76,8 +76,14 @@ pub fn shadowrun_function_find(active: bool, name: str) -> i32 {
     SHADOWRUN_NONE
 }
 
-pub fn shadowrun_function_evaluate(active: bool, index: i32, argument: i32,
-                                   player_count: i32, cheat_refused: bool) -> ShadowrunFunctionEffect {
+@derive(Copy)
+pub struct ShadowrunFunctionEvaluateFlags {
+    active: bool,
+    cheat_refused: bool,
+}
+
+pub fn shadowrun_function_evaluate(flags: ShadowrunFunctionEvaluateFlags, index: i32, argument: i32,
+                                   player_count: i32) -> ShadowrunFunctionEffect {
     let effect = ShadowrunFunctionEffect {
         function_index: index,
         action: SHADOWRUN_FUNCTION_ACTION_RETURN,
@@ -86,13 +92,13 @@ pub fn shadowrun_function_evaluate(active: bool, index: i32, argument: i32,
         wanted: argument,
         refused: false,
     }
-    if !active || index < 0 || index >= SHADOWRUN_FUNCTION_COUNT {
+    if !flags.active || index < 0 || index >= SHADOWRUN_FUNCTION_COUNT {
         return effect
     }
     if index == SHADOWRUN_FUNCTION_PLACE_NINJAS {
         effect.action = SHADOWRUN_FUNCTION_ACTION_PLACE_NINJAS
         effect.wanted = argument
-        effect.refused = cheat_refused
+        effect.refused = flags.cheat_refused
     } else if index == SHADOWRUN_FUNCTION_PLAYER_CHANGE_MAGIC {
         effect.action = SHADOWRUN_FUNCTION_ACTION_GIVE_MAGIC
         effect.magic = argument
@@ -109,8 +115,14 @@ test "shadowrun functions expose three script entries when active" {
     assert shadowrun_function_find(true, "sr_place_ninjas") == 2
     let got = shadowrun_function_get(true, 1)
     assert got.0 && got.1.name == "player_set_magic"
-    let effect = shadowrun_function_evaluate(true, 2, 5, 4, false)
+    let effect = shadowrun_function_evaluate(ShadowrunFunctionEvaluateFlags {
+        active: true,
+        cheat_refused: false,
+    }, 2, 5, 4)
     assert effect.action == SHADOWRUN_FUNCTION_ACTION_PLACE_NINJAS
     assert effect.wanted == 5 && effect.player_count == 4
-    assert shadowrun_function_evaluate(true, 1, 7, 2, false).magic == 8
+    assert shadowrun_function_evaluate(ShadowrunFunctionEvaluateFlags {
+        active: true,
+        cheat_refused: false,
+    }, 1, 7, 2).magic == 8
 }

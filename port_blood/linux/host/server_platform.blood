@@ -104,24 +104,36 @@ pub fn server_platform_reach_listing_reason(listing: i32) -> str {
     } else { SERVER_PLATFORM_REACH_REASONS[4].clone() }
 }
 
-pub fn server_platform_reach_upnp(internet: bool, upnp: i32,
-                                  upnp_allowed: bool) -> str {
-    if !internet { "off" }
+@derive(Copy)
+pub struct ServerPlatformReachUpnpFlags {
+    internet: bool,
+    upnp_allowed: bool,
+}
+
+pub fn server_platform_reach_upnp(flags: ServerPlatformReachUpnpFlags, upnp: i32) -> str {
+    if !flags.internet { "off" }
     else if upnp == 1 { "forwarded" }
-    else if !upnp_allowed { "off" }
+    else if !flags.upnp_allowed { "off" }
     else if upnp == 2 { "no_router" }
     else if upnp == 3 { "refused" }
     else { "not_asked" }
 }
 
-pub fn server_platform_reach_nat(internet: bool, strict: bool,
-                                 stun_answers: i32,
-                                 settled: bool) -> str {
-    if !internet { "off" }
+@derive(Copy)
+pub struct ServerPlatformReachNatFlags {
+    internet: bool,
+    strict: bool,
+    settled: bool,
+}
+
+pub fn server_platform_reach_nat(flags: ServerPlatformReachNatFlags,
+                                 stun_answers: i32) -> str {
+    let strict = flags.strict
+    if !flags.internet { "off" }
     else if strict { "strict" }
-    else if stun_answers >= 2 || (settled && stun_answers > 0) {
+    else if stun_answers >= 2 || (flags.settled && stun_answers > 0) {
         "open"
-    } else if !settled { "checking" }
+    } else if !flags.settled { "checking" }
     else { "unknown" }
 }
 
@@ -162,13 +174,37 @@ test "server platform reach labels" {
     assert server_platform_reach_listing_name(9) == "no_list"
     assert server_platform_reach_listing_reason(1) ==
         "not hosting on the internet yet"
-    assert server_platform_reach_upnp(false, 1, true) == "off"
-    assert server_platform_reach_upnp(true, 1, true) == "forwarded"
-    assert server_platform_reach_upnp(true, 0, false) == "off"
-    assert server_platform_reach_upnp(true, 2, true) == "no_router"
-    assert server_platform_reach_nat(true, false, 2, true) == "open"
-    assert server_platform_reach_nat(true, false, 0, false) == "checking"
-    assert server_platform_reach_nat(true, false, 0, true) == "unknown"
+    assert server_platform_reach_upnp(ServerPlatformReachUpnpFlags {
+        internet: false,
+        upnp_allowed: true,
+    }, 1) == "off"
+    assert server_platform_reach_upnp(ServerPlatformReachUpnpFlags {
+        internet: true,
+        upnp_allowed: true,
+    }, 1) == "forwarded"
+    assert server_platform_reach_upnp(ServerPlatformReachUpnpFlags {
+        internet: true,
+        upnp_allowed: false,
+    }, 0) == "off"
+    assert server_platform_reach_upnp(ServerPlatformReachUpnpFlags {
+        internet: true,
+        upnp_allowed: true,
+    }, 2) == "no_router"
+    assert server_platform_reach_nat(ServerPlatformReachNatFlags {
+        internet: true,
+        strict: false,
+        settled: true,
+    }, 2) == "open"
+    assert server_platform_reach_nat(ServerPlatformReachNatFlags {
+        internet: true,
+        strict: false,
+        settled: false,
+    }, 0) == "checking"
+    assert server_platform_reach_nat(ServerPlatformReachNatFlags {
+        internet: true,
+        strict: false,
+        settled: true,
+    }, 0) == "unknown"
     assert server_platform_reach_listing_failure(6, 503) == " (HTTP 503)"
     assert server_platform_reach_listing_failure(1, 503) == ""
 }

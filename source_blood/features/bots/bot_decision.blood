@@ -136,9 +136,15 @@ pub fn bot_decision_objective_leaf(kind: u32) -> u32 {
     else { BOT_LEAF_NONE }
 }
 
-pub fn bot_decision_pickup_leaf(vehicle: bool, equipment: bool) -> u32 {
-    if vehicle { BOT_LEAF_ENTER_VEHICLE }
-    else if equipment { BOT_LEAF_ACQUIRE_EQUIPMENT }
+@derive(Copy)
+pub struct BotDecisionPickupLeafFlags {
+    vehicle: bool,
+    equipment: bool,
+}
+
+pub fn bot_decision_pickup_leaf(flags: BotDecisionPickupLeafFlags) -> u32 {
+    if flags.vehicle { BOT_LEAF_ENTER_VEHICLE }
+    else if flags.equipment { BOT_LEAF_ACQUIRE_EQUIPMENT }
     else { BOT_LEAF_ACQUIRE_WEAPON }
 }
 
@@ -178,8 +184,10 @@ pub fn bot_decision_evaluate(inputs: BotDecisionInputs, outputs: [f32]) -> [f32;
         }
     }
     if inputs.opportunity_relevant {
-        let pickup = bot_decision_pickup_leaf(inputs.opportunity_vehicle,
-            inputs.opportunity_powerup)
+        let pickup = bot_decision_pickup_leaf(BotDecisionPickupLeafFlags {
+            vehicle: inputs.opportunity_vehicle,
+            equipment: inputs.opportunity_powerup,
+        })
         let goal = if inputs.opportunity_vehicle { BOT_GOAL_DRIVER_ENTER }
             else if inputs.opportunity_powerup { BOT_GOAL_EQUIPMENT }
             else { BOT_GOAL_WEAPON }
@@ -298,7 +306,7 @@ pub fn ffi_bot_decision_objective_leaf(kind: u32) -> u32 {
 
 @export("chupa_blood_halo_bot_decision_pickup_leaf")
 pub fn ffi_bot_decision_pickup_leaf(vehicle: bool, equipment: bool) -> u32 {
-    bot_decision_pickup_leaf(vehicle, equipment)
+    bot_decision_pickup_leaf(BotDecisionPickupLeafFlags { vehicle: vehicle, equipment: equipment })
 }
 
 @export("chupa_blood_halo_bot_decision_is_objective_leaf")
@@ -430,7 +438,10 @@ test "bot goal policy maps objectives and CE constraints" {
     let carrier = bot_decision_score(inputs)
     assert carrier[BOT_LEAF_ENTER_VEHICLE.to_u64() - 1] == 0.0
     assert carrier[BOT_LEAF_DELIVER.to_u64() - 1] == 0.97
-    assert bot_decision_pickup_leaf(false, true) == BOT_LEAF_ACQUIRE_EQUIPMENT
+    assert bot_decision_pickup_leaf(BotDecisionPickupLeafFlags {
+        vehicle: false,
+        equipment: true,
+    }) == BOT_LEAF_ACQUIRE_EQUIPMENT
     assert bot_decision_objective_leaf(99) == BOT_LEAF_NONE
     assert bot_goal_policy_objective_value(BOT_AMBITION_DELIVER) == 1.0
 }

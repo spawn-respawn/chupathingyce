@@ -210,9 +210,16 @@ pub fn distributed_player_is_local(local_player_index: i32) -> bool {
     local_player_index >= 0
 }
 
-pub fn distributed_living_unit(player_present: bool, has_unit: bool,
-                               unit_exists: bool, unit_dead: bool) -> bool {
-    player_present && has_unit && unit_exists && !unit_dead
+@derive(Copy)
+pub struct DistributedLivingUnitFlags {
+    player_present: bool,
+    has_unit: bool,
+    unit_exists: bool,
+    unit_dead: bool,
+}
+
+pub fn distributed_living_unit(flags: DistributedLivingUnitFlags) -> bool {
+    flags.player_present && flags.has_unit && flags.unit_exists && !flags.unit_dead
 }
 
 pub fn distributed_machine_sees_player(send_flags: u8, sees_bit: u8)
@@ -303,8 +310,18 @@ test "distributed axes identity and wire policy" {
     assert distributed_player_from_byte(DISTRIBUTED_NO_PLAYER) == -1
     assert distributed_player_is_local(0)
     assert !distributed_player_is_local(-1)
-    assert distributed_living_unit(true, true, true, false)
-    assert !distributed_living_unit(true, true, true, true)
+    assert distributed_living_unit(DistributedLivingUnitFlags {
+        player_present: true,
+        has_unit: true,
+        unit_exists: true,
+        unit_dead: false,
+    })
+    assert !distributed_living_unit(DistributedLivingUnitFlags {
+        player_present: true,
+        has_unit: true,
+        unit_exists: true,
+        unit_dead: true,
+    })
     assert distributed_machine_sees_player(1, 0)
     assert !distributed_machine_sees_player(2, 0)
     let stats = DistributedStatistics { corrections: 0, own_corrections: 0 }

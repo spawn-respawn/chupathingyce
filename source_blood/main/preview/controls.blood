@@ -430,13 +430,18 @@ pub fn preview_controls_restore(mut prefs: PreviewPreferences,
     prefs = base
 }
 
+@derive(Copy)
+pub struct PreviewControlsSettingFlags {
+    table_present: bool,
+    env_present: bool,
+}
+
 // preview/controls.c setting(): the TOML number, overridden by a fully
 // parseable environment value, accepted when finite and inside [0, max].
-pub fn preview_controls_setting(table_present: bool, table_value: f64,
-                                env_present: bool, env_text: [u8],
+pub fn preview_controls_setting(flags: PreviewControlsSettingFlags, table_value: f64, env_text: [u8],
                                 fallback: f32, maximum: f32) -> f32 {
-    let value = if table_present { table_value } else { fallback.to_f64() }
-    if env_present && env_text.len() > 0 {
+    let value = if flags.table_present { table_value } else { fallback.to_f64() }
+    if flags.env_present && env_text.len() > 0 {
         let parsed = preview_controls_parse_double(env_text)
         if parsed.0 { value = parsed.1 }
     }
@@ -518,9 +523,15 @@ pub fn preview_controls_sensitivity(value: f32) -> f32 {
     if value == 0.0 { 1.0 } else { value }
 }
 
-pub fn preview_controls_env_bool(current: bool, env_present: bool,
+@derive(Copy)
+pub struct PreviewControlsEnvBoolFlags {
+    current: bool,
+    env_present: bool,
+}
+
+pub fn preview_controls_env_bool(flags: PreviewControlsEnvBoolFlags,
                                  env_text: [u8]) -> bool {
-    if !env_present { return current }
+    if !flags.env_present { return flags.current }
     if env_text.len() == 0 { return false }
     if env_text.len() == 1 && env_text[0] == 48 { return false }
     if preview_controls_name_is(env_text, "false") { return false }
@@ -654,11 +665,16 @@ pub fn preview_controls_action_held(held: u32, action: u32) -> bool {
         (held & (1u32 << action)) != 0
 }
 
+@derive(Copy)
+pub struct PreviewControlsPollResultFlags {
+    f9_down: bool,
+    closed: bool,
+}
+
 // The final chupa_host_input from controls_poll: x/y/rise, action buttons,
 // the fixed F9 guide key and quit.
 pub fn preview_controls_poll_result(held: u32, keys: [u8],
-                                    f9_down: bool,
-                                    closed: bool) -> PreviewHostInput {
+                                    flags: PreviewControlsPollResultFlags) -> PreviewHostInput {
     let e_down = keys.len() > PREVIEW_CONTROLS_SCANCODE_E.to_u64() &&
         keys[PREVIEW_CONTROLS_SCANCODE_E.to_u64()] != 0
     let q_down = keys.len() > PREVIEW_CONTROLS_SCANCODE_Q.to_u64() &&
@@ -679,9 +695,9 @@ pub fn preview_controls_poll_result(held: u32, keys: [u8],
         interact: preview_controls_action_held(held,
             PREVIEW_CONTROLS_ACTION_ACTION),
         walk: preview_controls_action_held(held, PREVIEW_CONTROLS_ACTION_WALK),
-        guide: f9_down,
+        guide: flags.f9_down,
         quit: preview_controls_action_held(held,
-            PREVIEW_CONTROLS_ACTION_PAUSE) || closed,
+            PREVIEW_CONTROLS_ACTION_PAUSE) || flags.closed,
     }
 }
 
@@ -902,23 +918,68 @@ test "preview controls binding names and parsing round trip" {
 }
 
 test "preview controls setting env precedence and range checks" {
-    assert preview_controls_setting(true, 0.5, false, b"", 0.1, 100.0) == 0.5
-    assert preview_controls_setting(false, 0.5, false, b"", 0.1, 100.0) == 0.1
-    assert preview_controls_setting(true, 0.5, true, b"2.25", 0.1, 100.0) == 2.25
-    assert preview_controls_setting(true, 0.5, true, b"101", 0.1, 100.0) == 0.1
-    assert preview_controls_setting(true, 0.5, true, b"-1", 0.1, 100.0) == 0.1
-    assert preview_controls_setting(true, 0.5, true, b"2x", 0.1, 100.0) == 0.5
-    assert preview_controls_setting(false, 0.0, false, b"", -5.0, 100.0) == -5.0
-    assert preview_controls_setting(true, 1.0, true, b"1e2", 0.1, 100.0) == 100.0
-    assert preview_controls_setting(true, 0.5, true, b"+0.25", 0.1, 1.0) == 0.25
-    assert preview_controls_setting(true, 0.5, true, b"nan", 0.1, 100.0) == 0.5
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: false,
+    }, 0.5, b"", 0.1, 100.0) == 0.5
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: false,
+        env_present: false,
+    }, 0.5, b"", 0.1, 100.0) == 0.1
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"2.25", 0.1, 100.0) == 2.25
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"101", 0.1, 100.0) == 0.1
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"-1", 0.1, 100.0) == 0.1
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"2x", 0.1, 100.0) == 0.5
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: false,
+        env_present: false,
+    }, 0.0, b"", -5.0, 100.0) == -5.0
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 1.0, b"1e2", 0.1, 100.0) == 100.0
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"+0.25", 0.1, 1.0) == 0.25
+    assert preview_controls_setting(PreviewControlsSettingFlags {
+        table_present: true,
+        env_present: true,
+    }, 0.5, b"nan", 0.1, 100.0) == 0.5
     assert preview_controls_sensitivity(0.0) == 1.0
     assert preview_controls_sensitivity(2.0) == 2.0
-    assert preview_controls_env_bool(true, false, b"") == true
-    assert preview_controls_env_bool(true, true, b"") == false
-    assert preview_controls_env_bool(true, true, b"0") == false
-    assert preview_controls_env_bool(true, true, b"FALSE") == false
-    assert preview_controls_env_bool(false, true, b"1") == true
+    assert preview_controls_env_bool(PreviewControlsEnvBoolFlags {
+        current: true,
+        env_present: false,
+    }, b"") == true
+    assert preview_controls_env_bool(PreviewControlsEnvBoolFlags {
+        current: true,
+        env_present: true,
+    }, b"") == false
+    assert preview_controls_env_bool(PreviewControlsEnvBoolFlags {
+        current: true,
+        env_present: true,
+    }, b"0") == false
+    assert preview_controls_env_bool(PreviewControlsEnvBoolFlags {
+        current: true,
+        env_present: true,
+    }, b"FALSE") == false
+    assert preview_controls_env_bool(PreviewControlsEnvBoolFlags {
+        current: false,
+        env_present: true,
+    }, b"1") == true
 }
 
 test "preview controls apply override and restore" {
@@ -997,7 +1058,10 @@ test "preview controls binding code and poll projection" {
         PREVIEW_CONTROLS_ACTION_SWITCH_WEAPON)
     assert !preview_controls_action_held(held,
         PREVIEW_CONTROLS_ACTION_FIRE)
-    let input = preview_controls_poll_result(held, state.keys, false, false)
+    let input = preview_controls_poll_result(held, state.keys, PreviewControlsPollResultFlags {
+        f9_down: false,
+        closed: false,
+    })
     assert input.x == 0 && input.y == -1 && input.rise == 0
 }
 
@@ -1012,11 +1076,17 @@ test "preview controls host input action mapping" {
         (1u32 << PREVIEW_CONTROLS_ACTION_ACTION) |
         (1u32 << PREVIEW_CONTROLS_ACTION_WALK) |
         (1u32 << PREVIEW_CONTROLS_ACTION_PAUSE)
-    let input = preview_controls_poll_result(held, keys, true, false)
+    let input = preview_controls_poll_result(held, keys, PreviewControlsPollResultFlags {
+        f9_down: true,
+        closed: false,
+    })
     assert input.x == 1 && input.y == 1 && input.rise == 0
     assert input.jump && input.fire && input.interact && input.walk
     assert input.guide && input.quit
-    let closed = preview_controls_poll_result(0, keys, false, true)
+    let closed = preview_controls_poll_result(0, keys, PreviewControlsPollResultFlags {
+        f9_down: false,
+        closed: true,
+    })
     assert closed.quit && !closed.guide && closed.x == 0 && closed.y == 0
 }
 

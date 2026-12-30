@@ -2352,24 +2352,29 @@ pub fn decal_collision_edge_vertices_valid(vertex_index_0: i16,
         vertex_index_1.to_i32() < vertex_count
 }
 
+@derive(Copy)
+pub struct DecalCheckLinkValidFlags {
+    has_previous: bool,
+    has_next: bool,
+    layer_check: bool,
+}
+
 // decal_check: previous/next neighbors must share the decal's cluster; the
 // layer is checked when layer_check is set.
 pub fn decal_check_link_valid(cluster_index: i16, layer: i16,
-                              has_previous: bool,
+                              flags: DecalCheckLinkValidFlags,
                               previous_cluster_index: i16,
                               previous_layer: i16,
-                              has_next: bool,
                               next_cluster_index: i16,
-                              next_layer: i16,
-                              layer_check: bool) -> bool {
+                              next_layer: i16) -> bool {
     let mut_valid = true
-    if has_previous {
+    if flags.has_previous {
         if previous_cluster_index != cluster_index { mut_valid = false }
-        if layer_check && previous_layer != layer { mut_valid = false }
+        if flags.layer_check && previous_layer != layer { mut_valid = false }
     }
-    if has_next {
+    if flags.has_next {
         if next_cluster_index != cluster_index { mut_valid = false }
-        if layer_check && next_layer != layer { mut_valid = false }
+        if flags.layer_check && next_layer != layer { mut_valid = false }
     }
     mut_valid
 }
@@ -2448,11 +2453,31 @@ test "decal collision edge check and list neighbor links" {
     assert !decal_collision_edge_vertices_valid(-1, 0, 2)
     assert !decal_collision_edge_vertices_valid(2, 3, 2)
 
-    assert decal_check_link_valid(3, 2, true, 3, 2, true, 3, 2, true)
-    assert !decal_check_link_valid(3, 2, true, 3, 1, false, 0, 0, true)
-    assert !decal_check_link_valid(3, 2, true, 4, 2, false, 0, 0, true)
-    assert !decal_check_link_valid(3, 2, false, 0, 0, true, 3, 1, true)
-    assert decal_check_link_valid(3, 2, false, 0, 0, true, 3, 1, false)
+    assert decal_check_link_valid(3, 2, DecalCheckLinkValidFlags {
+        has_previous: true,
+        has_next: true,
+        layer_check: true,
+    }, 3, 2, 3, 2)
+    assert !decal_check_link_valid(3, 2, DecalCheckLinkValidFlags {
+        has_previous: true,
+        has_next: false,
+        layer_check: true,
+    }, 3, 1, 0, 0)
+    assert !decal_check_link_valid(3, 2, DecalCheckLinkValidFlags {
+        has_previous: true,
+        has_next: false,
+        layer_check: true,
+    }, 4, 2, 0, 0)
+    assert !decal_check_link_valid(3, 2, DecalCheckLinkValidFlags {
+        has_previous: false,
+        has_next: true,
+        layer_check: true,
+    }, 0, 0, 3, 1)
+    assert decal_check_link_valid(3, 2, DecalCheckLinkValidFlags {
+        has_previous: false,
+        has_next: true,
+        layer_check: false,
+    }, 0, 0, 3, 1)
 }
 
 test "decal permanent cluster delete and unlink policy" {

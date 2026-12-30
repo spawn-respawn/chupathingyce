@@ -393,9 +393,15 @@ pub fn missing_maps_should_draw(pass: u32) -> bool {
         pass % MISSING_MAPS_DRAW_EVERY.to_u32() == 0
 }
 
-pub fn missing_maps_quit_pressed(escape_down: bool, button_b: bool,
-                                 button_back: bool) -> bool {
-    escape_down || button_b || button_back
+@derive(Copy)
+pub struct MissingMapsQuitPressedFlags {
+    escape_down: bool,
+    button_b: bool,
+    button_back: bool,
+}
+
+pub fn missing_maps_quit_pressed(flags: MissingMapsQuitPressedFlags) -> bool {
+    flags.escape_down || flags.button_b || flags.button_back
 }
 
 // The message block built by missing_maps_screen: title, blank, folder
@@ -484,7 +490,19 @@ test "missing maps wrapped message and rectangle layout" {
     assert !missing_maps_should_draw(3)
     assert missing_maps_should_draw(60)
     assert !missing_maps_should_draw(61)
-    assert missing_maps_quit_pressed(false, false, true)
-    assert missing_maps_quit_pressed(true, false, false)
-    assert !missing_maps_quit_pressed(false, false, false)
+    assert missing_maps_quit_pressed(MissingMapsQuitPressedFlags {
+        escape_down: false,
+        button_b: false,
+        button_back: true,
+    })
+    assert missing_maps_quit_pressed(MissingMapsQuitPressedFlags {
+        escape_down: true,
+        button_b: false,
+        button_back: false,
+    })
+    assert !missing_maps_quit_pressed(MissingMapsQuitPressedFlags {
+        escape_down: false,
+        button_b: false,
+        button_back: false,
+    })
 }

@@ -715,16 +715,22 @@ fn preview_menu_adjust_key(mut menu: PreviewMenu, direction: i32)
     }
 }
 
+@derive(Copy)
+pub struct PreviewMenuPointerFlags {
+    left_click: bool,
+    right_click: bool,
+}
+
 // event()'s mouse motion/click branch after capture handling. Coordinates
 // are already converted into the 1280x720 logical rendering space.
 pub fn preview_menu_pointer(mut menu: PreviewMenu, x: f32, y: f32,
-                            left_click: bool, right_click: bool)
+                            flags: PreviewMenuPointerFlags)
                             -> PreviewMenuAction {
-    if right_click {
+    if flags.right_click {
         return preview_menu_back(mut menu, true)
     }
     if menu.page == PREVIEW_MAIN_SCREEN_QUIT {
-        if !left_click { return PreviewMenuAction {
+        if !flags.left_click { return PreviewMenuAction {
             result: PREVIEW_MAIN_RESULT_WAIT, sound: 0, changed: false,
         } }
         // The entry rects are matched by the caller's quit layout; without
@@ -750,7 +756,7 @@ pub fn preview_menu_pointer(mut menu: PreviewMenu, x: f32, y: f32,
     if menu.page == PREVIEW_MAIN_SCREEN_CONTROLS {
         menu.slot = preview_main_hit_slot(x)
     }
-    if left_click {
+    if flags.left_click {
         if (menu.page == PREVIEW_MAIN_SCREEN_AUDIO ||
             menu.page == PREVIEW_MAIN_SCREEN_MOUSE) && menu.row < 3 {
             let direction = if x > 872.0 { 1 } else { -1 }
@@ -1072,9 +1078,15 @@ test "preview main key and pointer navigation" {
 
     // Pointer selects rows and starts the game on MAPS.
     preview_menu_page(mut menu, PREVIEW_MAIN_SCREEN_MAPS, 0)
-    let motion = preview_menu_pointer(mut menu, 640.0, 360.0, false, false)
+    let motion = preview_menu_pointer(mut menu, 640.0, 360.0, PreviewMenuPointerFlags {
+        left_click: false,
+        right_click: false,
+    })
     assert motion.changed && menu.row == 1
-    let click = preview_menu_pointer(mut menu, 640.0, 360.0, true, false)
+    let click = preview_menu_pointer(mut menu, 640.0, 360.0, PreviewMenuPointerFlags {
+        left_click: true,
+        right_click: false,
+    })
     assert click.sound == PREVIEW_SOUND_MENU_BACK
     assert menu.page == PREVIEW_MAIN_SCREEN_MULTIPLAYER
 
@@ -1082,10 +1094,15 @@ test "preview main key and pointer navigation" {
     preview_menu_page(mut menu, PREVIEW_MAIN_SCREEN_AUDIO, 0)
     menu.prefs.volume = 0.5
     let before = menu.prefs.volume
-    let volume_click = preview_menu_pointer(mut menu, 900.0, 240.0, true,
-        false)
+    let volume_click = preview_menu_pointer(mut menu, 900.0, 240.0, PreviewMenuPointerFlags {
+        left_click: true,
+        right_click: false,
+    })
     assert volume_click.changed && menu.prefs.volume > before
-    let right_click = preview_menu_pointer(mut menu, 640.0, 300.0, false, true)
+    let right_click = preview_menu_pointer(mut menu, 640.0, 300.0, PreviewMenuPointerFlags {
+        left_click: false,
+        right_click: true,
+    })
     assert right_click.sound == PREVIEW_SOUND_MENU_BACK
     assert menu.page == PREVIEW_MAIN_SCREEN_SETTINGS
 
@@ -1240,19 +1257,24 @@ pub fn preview_main_ring_frame_needs_load(loaded: bool,
     !loaded || current_frame != next_frame
 }
 
+@derive(Copy)
+pub struct PreviewMainOpenAssetsOkFlags {
+    title_layout_valid: bool,
+    title_times_valid: bool,
+    ring_frame_ok: bool,
+    logo_present: bool,
+    buttons_present: bool,
+    font_present: bool,
+    dialog_present: bool,
+}
+
 // open_menu's required assets and validation results.
-pub fn preview_main_open_assets_ok(title_layout_valid: bool,
-                                   title_times_valid: bool,
-                                   ring_frame_ok: bool,
-                                   logo_present: bool,
-                                   buttons_present: bool,
-                                   font_present: bool,
-                                   dialog_present: bool,
+pub fn preview_main_open_assets_ok(flags: PreviewMainOpenAssetsOkFlags,
                                    quit_size: u64,
                                    widths_size: u64) -> bool {
-    title_layout_valid && title_times_valid && ring_frame_ok &&
-        logo_present && buttons_present && font_present &&
-        dialog_present && quit_size == PREVIEW_MAIN_QUIT_BYTES.to_u64() &&
+    flags.title_layout_valid && flags.title_times_valid && flags.ring_frame_ok &&
+        flags.logo_present && flags.buttons_present && flags.font_present &&
+        flags.dialog_present && quit_size == PREVIEW_MAIN_QUIT_BYTES.to_u64() &&
         widths_size == PREVIEW_MAIN_WIDTHS_BYTES.to_u64()
 }
 
@@ -1371,8 +1393,14 @@ pub fn preview_main_resolve_root(argument_root: [u8], env_root: [u8],
     preview_main_finish(mut out, mut_at)
 }
 
-pub fn preview_main_should_restart_world(smoke: bool, closed: bool) -> bool {
-    !smoke && !closed
+@derive(Copy)
+pub struct PreviewMainShouldRestartWorldFlags {
+    smoke: bool,
+    closed: bool,
+}
+
+pub fn preview_main_should_restart_world(flags: PreviewMainShouldRestartWorldFlags) -> bool {
+    !flags.smoke && !flags.closed
 }
 
 // main()'s exit code for a menu result.
@@ -1409,16 +1437,51 @@ test "preview main asset paths open conditions and text layout" {
     assert preview_main_ring_frame_needs_load(true, 7, 8)
     assert !preview_main_ring_frame_needs_load(true, 7, 7)
 
-    assert preview_main_open_assets_ok(true, true, true, true, true, true,
-        true, 20, 96)
-    assert !preview_main_open_assets_ok(true, false, true, true, true, true,
-        true, 20, 96)
-    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
-        false, 20, 96)
-    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
-        true, 19, 96)
-    assert !preview_main_open_assets_ok(true, true, true, true, true, true,
-        true, 20, 95)
+    assert preview_main_open_assets_ok(PreviewMainOpenAssetsOkFlags {
+        title_layout_valid: true,
+        title_times_valid: true,
+        ring_frame_ok: true,
+        logo_present: true,
+        buttons_present: true,
+        font_present: true,
+        dialog_present: true,
+    }, 20, 96)
+    assert !preview_main_open_assets_ok(PreviewMainOpenAssetsOkFlags {
+        title_layout_valid: true,
+        title_times_valid: false,
+        ring_frame_ok: true,
+        logo_present: true,
+        buttons_present: true,
+        font_present: true,
+        dialog_present: true,
+    }, 20, 96)
+    assert !preview_main_open_assets_ok(PreviewMainOpenAssetsOkFlags {
+        title_layout_valid: true,
+        title_times_valid: true,
+        ring_frame_ok: true,
+        logo_present: true,
+        buttons_present: true,
+        font_present: true,
+        dialog_present: false,
+    }, 20, 96)
+    assert !preview_main_open_assets_ok(PreviewMainOpenAssetsOkFlags {
+        title_layout_valid: true,
+        title_times_valid: true,
+        ring_frame_ok: true,
+        logo_present: true,
+        buttons_present: true,
+        font_present: true,
+        dialog_present: true,
+    }, 19, 96)
+    assert !preview_main_open_assets_ok(PreviewMainOpenAssetsOkFlags {
+        title_layout_valid: true,
+        title_times_valid: true,
+        ring_frame_ok: true,
+        logo_present: true,
+        buttons_present: true,
+        font_present: true,
+        dialog_present: true,
+    }, 20, 95)
 
     let widths: [u8; 96] = [10; 96]
     assert preview_main_text_width(b"ABC", widths) == 30.0
@@ -1462,9 +1525,18 @@ test "preview main asset paths open conditions and text layout" {
     assert preview_main_bytes_match(root, "base/bg-demo/standalone")
     assert !preview_main_bytes_match(b"base/bg-demo/standalone", "base/")
     assert preview_main_resolve_root(b"", b"", b"", mut root) == 0
-    assert preview_main_should_restart_world(false, false)
-    assert !preview_main_should_restart_world(true, false)
-    assert !preview_main_should_restart_world(false, true)
+    assert preview_main_should_restart_world(PreviewMainShouldRestartWorldFlags {
+        smoke: false,
+        closed: false,
+    })
+    assert !preview_main_should_restart_world(PreviewMainShouldRestartWorldFlags {
+        smoke: true,
+        closed: false,
+    })
+    assert !preview_main_should_restart_world(PreviewMainShouldRestartWorldFlags {
+        smoke: false,
+        closed: true,
+    })
     assert preview_main_exit_code(PREVIEW_MAIN_RESULT_EXIT_APP, false) == 0
     assert preview_main_exit_code(PREVIEW_MAIN_RESULT_EXIT_APP, true) == 1
     assert preview_main_exit_code(PREVIEW_MAIN_RESULT_ERROR_APP, false) == 1

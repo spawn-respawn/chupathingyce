@@ -146,23 +146,32 @@ test "game engine policy predicates" {
 pub fn ffi_remap_weapon(weapon_list_index: i32, shadowrun_active: bool,
                         ce_or_mcc: bool, custom_loadout: bool,
                         weapon_set: i32) -> RemapWeaponResult {
-    remap_weapon(weapon_list_index, shadowrun_active, ce_or_mcc,
-                 custom_loadout, weapon_set)
+    remap_weapon(weapon_list_index, RemapWeaponFlags {
+        shadowrun_active: shadowrun_active,
+        ce_or_mcc: ce_or_mcc,
+        custom_loadout: custom_loadout,
+    }, weapon_set)
 }
 
-pub fn remap_weapon(weapon_list_index: i32, shadowrun_active: bool,
-                    ce_or_mcc: bool, custom_loadout: bool,
+@derive(Copy)
+pub struct RemapWeaponFlags {
+    shadowrun_active: bool,
+    ce_or_mcc: bool,
+    custom_loadout: bool,
+}
+
+pub fn remap_weapon(weapon_list_index: i32, flags: RemapWeaponFlags,
                     weapon_set: i32) -> RemapWeaponResult {
     let index = weapon_list_index
     if (index == WEAPON_LIST_FLAMETHROWER || index == WEAPON_LIST_GRAVITY_RIFLE) &&
-        !shadowrun_active {
-        if ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
-            weapon_set == WEAPON_SET_NO_GRENADES || custom_loadout) {
+        !flags.shadowrun_active {
+        if flags.ce_or_mcc && (weapon_set == WEAPON_SET_NORMAL ||
+            weapon_set == WEAPON_SET_NO_GRENADES || flags.custom_loadout) {
             return RemapWeaponResult { keep_original: true, list_index: index }
         }
         index = WEAPON_LIST_ROCKET_LAUNCHER
     }
-    if custom_loadout {
+    if flags.custom_loadout {
         return RemapWeaponResult { keep_original: false, list_index: index }
     }
     match weapon_set {

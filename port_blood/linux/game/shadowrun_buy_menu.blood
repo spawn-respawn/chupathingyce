@@ -224,9 +224,15 @@ pub fn shadowrun_wheel_item(page: i32, place: i32) -> i32 {
     } else { SHADOWRUN_WHEEL_SLOTS[place.to_u64()] }
 }
 
-pub fn shadowrun_slot_item_owned(item: i32, has_tech: bool, has_magic: bool) -> bool {
-    if item >= SHADOWRUN_SLOT_TECH { has_tech }
-    else { item == 0 || (item > 0 && has_magic) }
+@derive(Copy)
+pub struct ShadowrunSlotItemOwnedFlags {
+    has_tech: bool,
+    has_magic: bool,
+}
+
+pub fn shadowrun_slot_item_owned(item: i32, flags: ShadowrunSlotItemOwnedFlags) -> bool {
+    if item >= SHADOWRUN_SLOT_TECH { flags.has_tech }
+    else { item == 0 || (item > 0 && flags.has_magic) }
 }
 
 pub fn shadowrun_wheel_next_page(page: i32, has_spirit_animal: bool) -> i32 {
@@ -245,8 +251,14 @@ pub fn shadowrun_buy_menu_get(local_player_index: i16) -> (bool, ShadowrunBuyMen
     (true, shadowrun_buy_menu_empty())
 }
 
-pub fn shadowrun_local_player(unit_present: bool, player_present: bool) -> (i32, bool) {
-    if player_present { (0, unit_present) } else { (-1, false) }
+@derive(Copy)
+pub struct ShadowrunLocalPlayerFlags {
+    unit_present: bool,
+    player_present: bool,
+}
+
+pub fn shadowrun_local_player(flags: ShadowrunLocalPlayerFlags) -> (i32, bool) {
+    if flags.player_present { (0, flags.unit_present) } else { (-1, false) }
 }
 
 pub fn shadowrun_buy_menu_prices(item: i32, price: i32, second_price: i32) -> (i32, i32) {
@@ -330,14 +342,25 @@ pub fn shadowrun_buy_menu_close(mut menu: ShadowrunBuyMenu) -> ShadowrunBuyMenu 
     menu
 }
 
-pub fn shadowrun_buy_menu_takes_start(menu: ShadowrunBuyMenu, game_type_shadowrun: bool,
-                                      menus_held: bool) -> bool {
-    menu.open && game_type_shadowrun && !menus_held
+@derive(Copy)
+pub struct ShadowrunBuyMenuTakesStartFlags {
+    game_type_shadowrun: bool,
+    menus_held: bool,
+}
+
+pub fn shadowrun_buy_menu_takes_start(menu: ShadowrunBuyMenu, flags: ShadowrunBuyMenuTakesStartFlags) -> bool {
+    menu.open && flags.game_type_shadowrun && !flags.menus_held
+}
+
+@derive(Copy)
+pub struct ShadowrunBuyMenuOpenForPhaseFlags {
+    buy_phase: bool,
+    menus_held: bool,
 }
 
 pub fn shadowrun_buy_menu_open_for_phase(mut menu: ShadowrunBuyMenu,
-    buy_phase: bool, menus_held: bool, now: i32) -> ShadowrunBuyMenu {
-    if !buy_phase || menus_held { return menu }
+    flags: ShadowrunBuyMenuOpenForPhaseFlags, now: i32) -> ShadowrunBuyMenu {
+    if !flags.buy_phase || flags.menus_held { return menu }
     if !menu.open || now - menu.phase_time > SHADOWRUN_BUY_TICKS {
         menu.shut_this_phase = false
         menu.phase_time = now
@@ -449,7 +472,10 @@ pub fn shadowrun_buy_menu_bot_update(mut menu: ShadowrunBuyMenu, input: Shadowru
     -> (ShadowrunBuyMenu, ShadowrunBuyEffect) {
     let effect = buy_effect_empty()
     if !input.game_type_shadowrun || menu.shut_this_phase { return (menu, effect) }
-    let out = shadowrun_buy_menu_open_for_phase(mut menu, input.buy_phase, input.menus_held, input.now_tick)
+    let out = shadowrun_buy_menu_open_for_phase(mut menu, ShadowrunBuyMenuOpenForPhaseFlags {
+        buy_phase: input.buy_phase,
+        menus_held: input.menus_held,
+    }, input.now_tick)
     if input.move_direction != 0 {
         let moved = shadowrun_buy_menu_move(mut out, input.move_direction)
         effect.action = BUY_ACTION_MOVE
@@ -555,8 +581,10 @@ pub fn shadowrun_buy_menu_player_input(mut menu: ShadowrunBuyMenu,
             effect.sound = SHADOWRUN_SOUND_CLOSE
             return (menu, effect)
         }
-        let phase_open = shadowrun_buy_menu_open_for_phase(mut menu, input.buy_phase,
-            input.menus_held, input.now_tick)
+        let phase_open = shadowrun_buy_menu_open_for_phase(mut menu, ShadowrunBuyMenuOpenForPhaseFlags {
+            buy_phase: input.buy_phase,
+            menus_held: input.menus_held,
+        }, input.now_tick)
         effect.action = BUY_ACTION_OPEN
         effect.open = phase_open.open
         effect.sound = SHADOWRUN_SOUND_OPEN

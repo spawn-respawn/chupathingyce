@@ -152,15 +152,20 @@ fn endpoint_classify_io_error(wsa_error: i32, read_side: bool) -> i32 {
     else { TRANSPORT_ERROR_ENDPOINT_IO.to_i32() }
 }
 
+@derive(Copy)
+pub struct SetEndpointBlockingPolicyFlags {
+    blocking: bool,
+    ioctl_ok: bool,
+}
+
 // set_endpoint_blocking: toggles the nonblocking flag only when the host
 // ioctl succeeded; a transition that matches current state needs no call.
 pub fn set_endpoint_blocking_policy(mut ep: TransportEndpoint,
-                                    blocking: bool,
-                                    ioctl_ok: bool) -> i16 {
+                                    options: SetEndpointBlockingPolicyFlags) -> i16 {
     let is_blocking = endpoint_blocking(ep)
-    if is_blocking == blocking { return TRANSPORT_ERROR_NONE }
-    if ioctl_ok {
-        if blocking {
+    if is_blocking == options.blocking { return TRANSPORT_ERROR_NONE }
+    if options.ioctl_ok {
+        if options.blocking {
             ep.flags = ep.flags & ~TRANSPORT_ENDPOINT_NONBLOCKING
         } else {
             ep.flags = ep.flags | TRANSPORT_ENDPOINT_NONBLOCKING
@@ -210,31 +215,41 @@ pub fn transport_endpoint_encode_address(address: TransportAddress,
     }
 }
 
+@derive(Copy)
+pub struct TransportEndpointLocalPortFlags {
+    network_order_swapped: bool,
+    bound: bool,
+}
+
 // get_endpoint_local_port decode (0 when unbindable/family mismatch).
 pub fn transport_endpoint_local_port(family: u16, network_port: u16,
-                                     network_order_swapped: bool,
-                                     bound: bool) -> u16 {
-    if !bound || family != 2 { return 0 }
-    if network_order_swapped { transport_swap2(network_port) }
+                                     flags: TransportEndpointLocalPortFlags) -> u16 {
+    if !flags.bound || family != 2 { return 0 }
+    if flags.network_order_swapped { transport_swap2(network_port) }
     else { network_port }
+}
+
+@derive(Copy)
+pub struct TransportEndpointAddressResultFlags {
+    socket_valid: bool,
+    peer_known: bool,
+    local_known: bool,
+    network_order_swapped: bool,
 }
 
 // get_endpoint_address policy: returns (error, address). Host supplies
 // whether getpeername/getsockname succeeded and the raw sockaddr fields.
-pub fn transport_endpoint_address_result(socket_valid: bool,
-                                         peer_known: bool,
-                                         local_known: bool,
+pub fn transport_endpoint_address_result(flags: TransportEndpointAddressResultFlags,
                                          family: u16,
                                          network_address: u32,
                                          network_port: u16,
-                                         network_order_swapped: bool,
                                          mut address: TransportAddress)
     -> i16 {
-    if !socket_valid { return TRANSPORT_ERROR_ADDRESS_UNKNOWN }
-    let known = peer_known || local_known
+    if !flags.socket_valid { return TRANSPORT_ERROR_ADDRESS_UNKNOWN }
+    let known = flags.peer_known || flags.local_known
     if known && family == 2 {
         if transport_endpoint_decode_address(family, network_address,
-            network_port, network_order_swapped, mut address) {
+            network_port, flags.network_order_swapped, mut address) {
             return TRANSPORT_ERROR_NONE
         }
     }
@@ -336,12 +351,21 @@ test "endpoint flags and io result classification" {
 
 test "endpoint blocking transition and address codec" {
     let ep = transport_endpoint_new(TRANSPORT_TYPE_UDP.to_i32())
-    assert set_endpoint_blocking_policy(mut ep, true, false) ==
+    assert set_endpoint_blocking_policy(mut ep, SetEndpointBlockingPolicyFlags {
+        blocking: true,
+        ioctl_ok: false,
+    }) ==
         TRANSPORT_ERROR_NONE
-    assert set_endpoint_blocking_policy(mut ep, false, true) ==
+    assert set_endpoint_blocking_policy(mut ep, SetEndpointBlockingPolicyFlags {
+        blocking: false,
+        ioctl_ok: true,
+    }) ==
         TRANSPORT_ERROR_NONE
     assert !endpoint_blocking(ep)
-    assert set_endpoint_blocking_policy(mut ep, true, false) ==
+    assert set_endpoint_blocking_policy(mut ep, SetEndpointBlockingPolicyFlags {
+        blocking: true,
+        ioctl_ok: false,
+    }) ==
         TRANSPORT_ERROR_OPTIONS_FAILED
     assert !endpoint_blocking(ep)
     let address = transport_address_new()
@@ -352,12 +376,27 @@ test "endpoint blocking transition and address codec" {
     let (ip, port) = transport_endpoint_encode_address(address, true)
     assert ip == 0x0100007f && port == 0x9204
     assert !transport_endpoint_decode_address(10, 1, 2, true, mut address)
-    assert transport_endpoint_local_port(2, 0x9204, true, true) == 1170
-    assert transport_endpoint_local_port(2, 0x9204, true, false) == 0
-    assert transport_endpoint_address_result(false, false, false, 2, 0, 0,
-        true, mut address) == TRANSPORT_ERROR_ADDRESS_UNKNOWN
-    assert transport_endpoint_address_result(true, true, false, 2, 0x0100007f,
-        0x9204, true, mut address) == TRANSPORT_ERROR_NONE
+    assert transport_endpoint_local_port(2, 0x9204, TransportEndpointLocalPortFlags {
+        network_order_swapped: true,
+        bound: true,
+    }) == 1170
+    assert transport_endpoint_local_port(2, 0x9204, TransportEndpointLocalPortFlags {
+        network_order_swapped: true,
+        bound: false,
+    }) == 0
+    assert transport_endpoint_address_result(TransportEndpointAddressResultFlags {
+        socket_valid: false,
+        peer_known: false,
+        local_known: false,
+        network_order_swapped: true,
+    }, 2, 0, 0, mut address) == TRANSPORT_ERROR_ADDRESS_UNKNOWN
+    assert transport_endpoint_address_result(TransportEndpointAddressResultFlags {
+        socket_valid: true,
+        peer_known: true,
+        local_known: false,
+        network_order_swapped: true,
+    }, 2, 0x0100007f,
+        0x9204, mut address) == TRANSPORT_ERROR_NONE
     assert transport_address_ipv4(address) == 0x7f000001
 }
 

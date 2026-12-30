@@ -778,17 +778,23 @@ pub fn model_animations_node_flag_count(
     result
 }
 
+@derive(Copy)
+pub struct ModelAnimationsFrameCheckFlags {
+    reads_default_data: bool,
+    compression_enabled: bool,
+}
+
 pub fn model_animations_frame_check(
     animation: AnimationDefinitionAnimation, frame_index: i16,
-    reads_default_data: bool, compression_enabled: bool) -> i32 {
+    flags: ModelAnimationsFrameCheckFlags) -> i32 {
     let frame_offset = model_animations_frame_data_offset(animation,
-        frame_index, compression_enabled)
+        frame_index, flags.compression_enabled)
     let node_count = animation.node_count
     let mut_problem = MODEL_ANIMATIONS_FRAME_PROBLEM_NONE
     if node_count < 0 ||
         node_count > MODEL_ANIMATIONS_MAXIMUM_NODES_PER_ANIMATION.to_i16() {
         mut_problem = MODEL_ANIMATIONS_FRAME_PROBLEM_NODE_COUNT
-    } else if model_animations_is_compressed(animation, compression_enabled) {
+    } else if model_animations_is_compressed(animation, flags.compression_enabled) {
         if !model_animations_data_contains(animation.data_size, frame_offset, 0, 0, 1,
                 MODEL_ANIMATIONS_COMPRESSED_ANIMATION_HEADER_SIZE) ||
             !model_animations_data_contains(animation.data_size,
@@ -814,7 +820,7 @@ pub fn model_animations_frame_check(
         if !model_animations_data_contains(animation.data_size, frame_offset,
             0, 0, 1, frame_bytes) {
             mut_problem = MODEL_ANIMATIONS_FRAME_PROBLEM_FRAME
-        } else if reads_default_data &&
+        } else if flags.reads_default_data &&
             default_bytes > animation.default_data_size {
             mut_problem = MODEL_ANIMATIONS_FRAME_PROBLEM_DEFAULT_DATA
         }
@@ -822,11 +828,19 @@ pub fn model_animations_frame_check(
     mut_problem
 }
 
+@derive(Copy)
+pub struct ModelAnimationsFrameValidFlags {
+    reads_default_data: bool,
+    compression_enabled: bool,
+}
+
 pub fn model_animations_frame_valid(
     animation: AnimationDefinitionAnimation, frame_index: i16,
-    reads_default_data: bool, compression_enabled: bool) -> bool {
-    model_animations_frame_check(animation, frame_index, reads_default_data,
-        compression_enabled) == MODEL_ANIMATIONS_FRAME_PROBLEM_NONE
+    flags: ModelAnimationsFrameValidFlags) -> bool {
+    model_animations_frame_check(animation, frame_index, ModelAnimationsFrameCheckFlags {
+        reads_default_data: flags.reads_default_data,
+        compression_enabled: flags.compression_enabled,
+    }) == MODEL_ANIMATIONS_FRAME_PROBLEM_NONE
 }
 
 pub fn model_animations_set_rest_orientations(
@@ -1317,12 +1331,18 @@ pub fn model_animations_get_keyframe_scale(
     this_scale + (next_scale - this_scale) * fraction
 }
 
+@derive(Copy)
+pub struct ModelAnimationsGetNodeOrientationsFlags {
+    compression_enabled: bool,
+    has_model: bool,
+}
+
 pub fn model_animations_get_node_orientations(
     animation: AnimationDefinitionAnimation, frame_index: i16,
-    data: [u8], default_data: [u8], compression_enabled: bool,
-    has_model: bool, model_node_list_checksum: u32,
+    data: [u8], default_data: [u8], flags: ModelAnimationsGetNodeOrientationsFlags, model_node_list_checksum: u32,
     model_nodes: [ModelsNode], mut node_orientations: [ModelsOrientation]) -> bool {
-    let compatible = !has_model ||
+    let compression_enabled = flags.compression_enabled
+    let compatible = !flags.has_model ||
         (((animation.node_list_checksum == 0 ||
            animation.node_list_checksum == model_node_list_checksum ||
            model_node_list_checksum == 0) &&
@@ -1330,8 +1350,10 @@ pub fn model_animations_get_node_orientations(
     if animation.animation_type == MODEL_ANIMATIONS_TYPE_BASE &&
         compatible && frame_index >= 0 &&
         frame_index < animation.frame_count &&
-        model_animations_frame_valid(animation, frame_index, true,
-            compression_enabled) {
+        model_animations_frame_valid(animation, frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: true,
+            compression_enabled: compression_enabled,
+        }) {
         let compressed = model_animations_is_compressed(animation,
             compression_enabled)
         let mut_data_offset = animation_get_frame_data(animation, frame_index,
@@ -1454,7 +1476,7 @@ pub fn model_animations_get_node_orientations(
         }
         return true
     }
-    if has_model {
+    if flags.has_model {
         let _ = models_get_node_orientations(model_nodes,
             mut node_orientations)
     } else {
@@ -1470,8 +1492,10 @@ pub fn model_animations_replacement_animation_apply(
     mut node_orientations: [ModelsOrientation]) -> bool {
     if animation.animation_type != MODEL_ANIMATIONS_TYPE_REPLACEMENT ||
         frame_index < 0 || frame_index >= animation.frame_count ||
-        !model_animations_frame_valid(animation, frame_index, false,
-            compression_enabled) {
+        !model_animations_frame_valid(animation, frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) {
         return false
     }
     let compressed = model_animations_is_compressed(animation,
@@ -1548,8 +1572,10 @@ pub fn model_animations_overlay_animation_apply_scaled(
     mut node_orientations: [ModelsOrientation]) -> bool {
     if animation.animation_type != MODEL_ANIMATIONS_TYPE_OVERLAY ||
         frame_index < 0 || frame_index >= animation.frame_count ||
-        !model_animations_frame_valid(animation, frame_index, false,
-            compression_enabled) {
+        !model_animations_frame_valid(animation, frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) {
         return false
     }
     let compressed = model_animations_is_compressed(animation,
@@ -1639,8 +1665,10 @@ pub fn model_animations_overlay_animation_apply(
     mut node_orientations: [ModelsOrientation]) -> bool {
     if animation.animation_type != MODEL_ANIMATIONS_TYPE_OVERLAY ||
         frame_index < 0 || frame_index >= animation.frame_count ||
-        !model_animations_frame_valid(animation, frame_index, false,
-            compression_enabled) {
+        !model_animations_frame_valid(animation, frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) {
         return false
     }
     let compressed = model_animations_is_compressed(animation,
@@ -1720,11 +1748,17 @@ pub fn model_animations_overlay_animation_apply(
     true
 }
 
+@derive(Copy)
+struct ModelAnimationsOverlayAnimationApplyContinuousImplFlags {
+    scaled: bool,
+    compression_enabled: bool,
+}
+
 fn model_animations_overlay_animation_apply_continuous_impl(
     animation: AnimationDefinitionAnimation, real_frame_index: f32,
-    animation_scale: f32, scaled: bool, data: [u8],
-    compression_enabled: bool,
+    animation_scale: f32, flags: ModelAnimationsOverlayAnimationApplyContinuousImplFlags, data: [u8],
     mut node_orientations: [ModelsOrientation]) -> bool {
+    let compression_enabled = flags.compression_enabled
     if animation.frame_count <= 0 { return false }
     let mut_fraction = model_animations_fmod1(real_frame_index)
     let mut_frame_index = model_animations_frame_floor(
@@ -1739,10 +1773,14 @@ fn model_animations_overlay_animation_apply_continuous_impl(
         0
     } else { mut_frame_index + 1 }
     if animation.animation_type != MODEL_ANIMATIONS_TYPE_OVERLAY ||
-        !model_animations_frame_valid(animation, mut_frame_index, false,
-            compression_enabled) ||
-        !model_animations_frame_valid(animation, next_frame_index, false,
-            compression_enabled) {
+        !model_animations_frame_valid(animation, mut_frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) ||
+        !model_animations_frame_valid(animation, next_frame_index, ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) {
         return false
     }
     let compressed = model_animations_is_compressed(animation,
@@ -1789,7 +1827,7 @@ fn model_animations_overlay_animation_apply_continuous_impl(
                 models_quaternion_interpolate(this_rotation, next_rotation,
                     mut_fraction)
             }
-            let scaled_rotation = if scaled {
+            let scaled_rotation = if flags.scaled {
                 models_quaternion_interpolate(models_identity_quaternion(),
                     rotation, animation_scale)
             } else { rotation }
@@ -1820,7 +1858,7 @@ fn model_animations_overlay_animation_apply_continuous_impl(
                         mut_fraction,
                 }
             }
-            let amount = if scaled { animation_scale } else { 1.0 }
+            let amount = if flags.scaled { animation_scale } else { 1.0 }
             node_orientations[node_index.to_u64()].translation.x +=
                 translation.x * amount
             node_orientations[node_index.to_u64()].translation.y +=
@@ -1843,7 +1881,7 @@ fn model_animations_overlay_animation_apply_continuous_impl(
                 mut_next_cursor += 4
                 this_scale + (next_scale - this_scale) * mut_fraction
             }
-            let factor = if scaled {
+            let factor = if flags.scaled {
                 scale * animation_scale + inverse_animation_scale
             } else { scale }
             node_orientations[node_index.to_u64()].scale *= factor
@@ -1858,7 +1896,10 @@ pub fn model_animations_overlay_animation_apply_continuous(
     data: [u8], compression_enabled: bool,
     mut node_orientations: [ModelsOrientation]) -> bool {
     model_animations_overlay_animation_apply_continuous_impl(animation,
-        real_frame_index, 1.0, false, data, compression_enabled,
+        real_frame_index, 1.0, ModelAnimationsOverlayAnimationApplyContinuousImplFlags {
+        scaled: false,
+        compression_enabled: compression_enabled,
+    }, data,
         mut node_orientations)
 }
 
@@ -1867,7 +1908,10 @@ pub fn model_animations_overlay_animation_apply_continuous_scaled(
     animation_scale: f32, data: [u8], compression_enabled: bool,
     mut node_orientations: [ModelsOrientation]) -> bool {
     model_animations_overlay_animation_apply_continuous_impl(animation,
-        real_frame_index, animation_scale, true, data, compression_enabled,
+        real_frame_index, animation_scale, ModelAnimationsOverlayAnimationApplyContinuousImplFlags {
+        scaled: true,
+        compression_enabled: compression_enabled,
+    }, data,
         mut node_orientations)
 }
 
@@ -1934,14 +1978,22 @@ pub fn model_animations_aiming_screen_apply(
     let frame_index10 = next_yaw_cell + mut_pitch_frame_index * grid_width
     let frame_index01 = mut_yaw_frame_index + next_pitch_cell * grid_width
     let frame_index11 = next_yaw_cell + next_pitch_cell * grid_width
-    if !model_animations_frame_valid(animation, frame_index00.to_i16(), false,
-            compression_enabled) ||
-        !model_animations_frame_valid(animation, frame_index10.to_i16(), false,
-            compression_enabled) ||
-        !model_animations_frame_valid(animation, frame_index01.to_i16(), false,
-            compression_enabled) ||
-        !model_animations_frame_valid(animation, frame_index11.to_i16(), false,
-            compression_enabled) {
+    if !model_animations_frame_valid(animation, frame_index00.to_i16(), ModelAnimationsFrameValidFlags {
+        reads_default_data: false,
+        compression_enabled: compression_enabled,
+    }) ||
+        !model_animations_frame_valid(animation, frame_index10.to_i16(), ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) ||
+        !model_animations_frame_valid(animation, frame_index01.to_i16(), ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) ||
+        !model_animations_frame_valid(animation, frame_index11.to_i16(), ModelAnimationsFrameValidFlags {
+            reads_default_data: false,
+            compression_enabled: compression_enabled,
+        }) {
         return false
     }
     let compressed = model_animations_is_compressed(animation,
@@ -2195,24 +2247,37 @@ pub fn model_animations_inverse_kinematics_adjust_matrices(
     (mut_desired, mut_shoulder, mut_elbow, mut_hand)
 }
 
+@derive(Copy)
+pub struct ModelAnimationsGetRootMatrixFlags {
+    compression_enabled: bool,
+    has_model: bool,
+}
+
 pub fn model_animations_get_root_matrix(
     animation: AnimationDefinitionAnimation, frame_index: i16,
-    data: [u8], default_data: [u8], compression_enabled: bool,
-    has_model: bool, model_node_list_checksum: u32,
+    data: [u8], default_data: [u8], flags: ModelAnimationsGetRootMatrixFlags, model_node_list_checksum: u32,
     model_nodes: [ModelsNode]) -> CameraMatrix4x3 {
     let orientations: [ModelsOrientation; 64] = [models_orientation_empty();
         64]
     let _ = model_animations_get_node_orientations(animation, frame_index,
-        data, default_data, compression_enabled, has_model,
+        data, default_data, ModelAnimationsGetNodeOrientationsFlags {
+        compression_enabled: flags.compression_enabled,
+        has_model: flags.has_model,
+    },
         model_node_list_checksum, model_nodes, mut orientations)
     models_matrix4x3_from_point_and_quaternion(orientations[0].translation,
         orientations[0].rotation)
 }
 
+@derive(Copy)
+pub struct ModelAnimationsGetRootVelocityFlags {
+    compression_enabled: bool,
+    has_model: bool,
+}
+
 pub fn model_animations_get_root_velocity(
     animation: AnimationDefinitionAnimation, frame_index: i16,
-    data: [u8], default_data: [u8], compression_enabled: bool,
-    has_model: bool, model_node_list_checksum: u32,
+    data: [u8], default_data: [u8], flags: ModelAnimationsGetRootVelocityFlags, model_node_list_checksum: u32,
     model_nodes: [ModelsNode]) -> CameraVector3 {
     if animation.frame_count <= 1 { return cam_zero_vector() }
     let mut_current_frame = frame_index
@@ -2222,12 +2287,16 @@ pub fn model_animations_get_root_velocity(
     let previous_orientations: [ModelsOrientation; 64] =
         [models_orientation_empty(); 64]
     let _ = model_animations_get_node_orientations(animation,
-        mut_current_frame, data, default_data, compression_enabled,
-        has_model, model_node_list_checksum, model_nodes,
+        mut_current_frame, data, default_data, ModelAnimationsGetNodeOrientationsFlags {
+        compression_enabled: flags.compression_enabled,
+        has_model: flags.has_model,
+    }, model_node_list_checksum, model_nodes,
         mut orientations)
     let _ = model_animations_get_node_orientations(animation,
-        mut_current_frame - 1, data, default_data, compression_enabled,
-        has_model, model_node_list_checksum, model_nodes,
+        mut_current_frame - 1, data, default_data, ModelAnimationsGetNodeOrientationsFlags {
+        compression_enabled: flags.compression_enabled,
+        has_model: flags.has_model,
+    }, model_node_list_checksum, model_nodes,
         mut previous_orientations)
     cam_vector_from_points3d(previous_orientations[0].translation,
         orientations[0].translation)
@@ -2718,7 +2787,10 @@ test "model animation compressed keyframes sample all components" {
     let no_default_data: [u8; 0] = []
     let no_model_nodes: [ModelsNode; 0] = []
     assert model_animations_get_node_orientations(animation, 1, data,
-        no_default_data, true, false, 0, no_model_nodes, mut orientations)
+        no_default_data, ModelAnimationsGetNodeOrientationsFlags {
+        compression_enabled: true,
+        has_model: false,
+    }, 0, no_model_nodes, mut orientations)
     assert orientations[0].translation.x == 5.0
     assert orientations[0].scale == 2.0
     assert orientations[0].rotation.w > 0.8
@@ -2778,7 +2850,10 @@ test "model animation uncompressed orientation, overlay and replacement" {
     ]
     let no_model_nodes: [ModelsNode; 0] = []
     assert model_animations_get_node_orientations(animation, 0, data,
-        default_data, true, false, 0, no_model_nodes, mut orientations)
+        default_data, ModelAnimationsGetNodeOrientationsFlags {
+        compression_enabled: true,
+        has_model: false,
+    }, 0, no_model_nodes, mut orientations)
     assert orientations[0].translation.x == 1.0 &&
         orientations[0].scale == 2.0
     assert orientations[0].rotation.w > 0.99
@@ -3014,11 +3089,17 @@ test "model animation graph, root, frame info and byte swap" {
     root_animation.data_size = 72
     let no_model_nodes: [ModelsNode; 0] = []
     let root = model_animations_get_root_matrix(root_animation, 0, data,
-        default_data, true, false, 0, no_model_nodes)
+        default_data, ModelAnimationsGetRootMatrixFlags {
+        compression_enabled: true,
+        has_model: false,
+    }, 0, no_model_nodes)
     assert root.position.x == 1.0 && root.position.y == 2.0 &&
         root.position.z == 3.0
     let velocity = model_animations_get_root_velocity(root_animation, 0,
-        data, default_data, true, false, 0, no_model_nodes)
+        data, default_data, ModelAnimationsGetRootVelocityFlags {
+        compression_enabled: true,
+        has_model: false,
+    }, 0, no_model_nodes)
     assert velocity.i == 1.0 && velocity.j == 2.0 && velocity.k == 3.0
 }
 

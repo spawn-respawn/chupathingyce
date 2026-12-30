@@ -8,10 +8,15 @@ pub const SPV3_MODE_PACK_ID: str = "spv3"
 pub const SPV3_MODE_FOLDER: str = "spv3"
 pub const SPV3_MODE_SAVE_FOLDER: str = "spv3"
 
-pub fn spv3_mode_active(pack_menus: str, window_mapped: bool,
-                        save_ok: bool) -> bool {
-    let _ = save_ok
-    window_mapped && pack_menus == SPV3_MODE_PACK_ID
+@derive(Copy)
+pub struct Spv3ModeActiveFlags {
+    window_mapped: bool,
+    save_ok: bool,
+}
+
+pub fn spv3_mode_active(pack_menus: str, flags: Spv3ModeActiveFlags) -> bool {
+    let _ = flags.save_ok
+    flags.window_mapped && pack_menus == SPV3_MODE_PACK_ID
 }
 
 pub fn spv3_mode_initialize_saves(active: bool) -> bool {
@@ -30,21 +35,32 @@ pub fn spv3_mode_pack_present(pack: str, ui_yelo_exists: bool) -> bool {
     pack == SPV3_MODE_PACK_ID && ui_yelo_exists
 }
 
-pub fn spv3_mode_map_path(active: bool, file: str, exists_yelo: bool,
-                          exists_map: bool) -> Option<str> {
-    if !active || file == "" || file.contains("\\") ||
+@derive(Copy)
+pub struct Spv3ModeMapPathFlags {
+    active: bool,
+    exists_yelo: bool,
+    exists_map: bool,
+}
+
+pub fn spv3_mode_map_path(flags: Spv3ModeMapPathFlags, file: str) -> Option<str> {
+    if !flags.active || file == "" || file.contains("\\") ||
         file.contains("/") || file.contains(":") ||
         file.contains("@") { return .None }
-    if exists_yelo { return .Some("d:\\${SPV3_MODE_FOLDER}\\${file}.yelo") }
-    if exists_map { return .Some("d:\\${SPV3_MODE_FOLDER}\\${file}.map") }
+    if flags.exists_yelo { return .Some("d:\\${SPV3_MODE_FOLDER}\\${file}.yelo") }
+    if flags.exists_map { return .Some("d:\\${SPV3_MODE_FOLDER}\\${file}.map") }
     .None
 }
 
-pub fn spv3_mode_resource_path(active: bool, name: str,
-                               exists: bool) -> (bool, str) {
-    if !active { return (false, "") }
+@derive(Copy)
+pub struct Spv3ModeResourcePathFlags {
+    active: bool,
+    exists: bool,
+}
+
+pub fn spv3_mode_resource_path(flags: Spv3ModeResourcePathFlags, name: str) -> (bool, str) {
+    if !flags.active { return (false, "") }
     let path = "d:\\${SPV3_MODE_FOLDER}\\${name}.map"
-    (exists, if exists { path } else { "" })
+    (flags.exists, if flags.exists { path } else { "" })
 }
 
 pub fn spv3_mode_is_ui(map_name: str, active: bool) -> bool {
@@ -53,9 +69,14 @@ pub fn spv3_mode_is_ui(map_name: str, active: bool) -> bool {
 
 pub struct Spv3UiState { own_ui_open: bool }
 
-pub fn spv3_mode_note_map_opened(map_name: str, path: str, active: bool,
-    pack_ok: bool) -> (Spv3UiState, str) {
-    if !spv3_mode_is_ui(map_name, active) && !(active && pack_ok) {
+@derive(Copy)
+pub struct Spv3ModeNoteMapOpenedFlags {
+    active: bool,
+    pack_ok: bool,
+}
+
+pub fn spv3_mode_note_map_opened(map_name: str, path: str, flags: Spv3ModeNoteMapOpenedFlags) -> (Spv3UiState, str) {
+    if !spv3_mode_is_ui(map_name, flags.active) && !(flags.active && flags.pack_ok) {
         return (Spv3UiState { own_ui_open: false }, "")
     }
     let own = "d:\\${SPV3_MODE_FOLDER}\\ui.yelo"
@@ -93,19 +114,31 @@ pub fn spv3_level_name_valid(file: str) -> bool {
     true
 }
 
-pub fn spv3_mode_level_find(active: bool, file: str, path_exists: bool)
+@derive(Copy)
+pub struct Spv3ModeLevelFindFlags {
+    active: bool,
+    path_exists: bool,
+}
+
+pub fn spv3_mode_level_find(flags: Spv3ModeLevelFindFlags, file: str)
     -> Option<str> {
-    if spv3_level_name_valid(file) && active && path_exists {
+    if spv3_level_name_valid(file) && flags.active && flags.path_exists {
         .Some("${file}@ce")
     } else { .None }
 }
 
-pub fn spv3_mode_level_name(active: bool, file: str, path_exists: bool)
+@derive(Copy)
+pub struct Spv3ModeLevelNameFlags {
+    active: bool,
+    path_exists: bool,
+}
+
+pub fn spv3_mode_level_name(flags: Spv3ModeLevelNameFlags, file: str)
     -> (Option<str>, str) {
-    if spv3_level_name_valid(file) && active && path_exists {
+    if spv3_level_name_valid(file) && flags.active && flags.path_exists {
         return (.Some("${file}@ce"), "")
     }
-    let log = if spv3_level_name_valid(file) && active {
+    let log = if spv3_level_name_valid(file) && flags.active {
         "ui: map_name ${file} is not a level in ${SPV3_MODE_FOLDER}: dropped"
     } else { "" }
     (.None, log.clone())
@@ -122,35 +155,65 @@ pub struct Spv3Registration {
     pack_present: bool,
 }
 
-pub fn spv3_mode_register(active: bool, path_ok: bool) -> Spv3Registration {
-    Spv3Registration { kind: "spv3", map_path_first: active && path_ok,
-        resource_path: active, pack_present: active }
+@derive(Copy)
+pub struct Spv3ModeRegisterFlags {
+    active: bool,
+    path_ok: bool,
+}
+
+pub fn spv3_mode_register(flags: Spv3ModeRegisterFlags) -> Spv3Registration {
+    Spv3Registration { kind: "spv3", map_path_first: flags.active && flags.path_ok,
+        resource_path: flags.active, pack_present: flags.active }
 }
 
 test "SPV3 mode pack map resource and level names" {
-    assert spv3_mode_active("spv3", true, true)
-    assert !spv3_mode_active("other", true, true)
-    assert !spv3_mode_active("spv3", false, true)
+    assert spv3_mode_active("spv3", Spv3ModeActiveFlags { window_mapped: true, save_ok: true })
+    assert !spv3_mode_active("other", Spv3ModeActiveFlags { window_mapped: true, save_ok: true })
+    assert !spv3_mode_active("spv3", Spv3ModeActiveFlags { window_mapped: false, save_ok: true })
     assert spv3_mode_initialize_saves(true)
     assert spv3_mode_log(true, "hi") == "spv3: hi"
     assert spv3_mode_log(false, "hi") == ""
     assert spv3_mode_pack_present("spv3", true)
     assert !spv3_mode_pack_present("spv3", false)
-    assert spv3_mode_map_path(true, "a10", true, false) is .Some("d:\\spv3\\a10.yelo")
-    assert spv3_mode_map_path(true, "a/b", true, false) is .None
-    assert spv3_mode_map_path(false, "a10", true, false) is .None
-    let resource = spv3_mode_resource_path(true, "bitmaps", true)
+    assert spv3_mode_map_path(Spv3ModeMapPathFlags {
+        active: true,
+        exists_yelo: true,
+        exists_map: false,
+    }, "a10") is .Some("d:\\spv3\\a10.yelo")
+    assert spv3_mode_map_path(Spv3ModeMapPathFlags {
+        active: true,
+        exists_yelo: true,
+        exists_map: false,
+    }, "a/b") is .None
+    assert spv3_mode_map_path(Spv3ModeMapPathFlags {
+        active: false,
+        exists_yelo: true,
+        exists_map: false,
+    }, "a10") is .None
+    let resource = spv3_mode_resource_path(Spv3ModeResourcePathFlags {
+        active: true,
+        exists: true,
+    }, "bitmaps")
     assert resource.0 && resource.1 == "d:\\spv3\\bitmaps.map"
     assert spv3_mode_is_ui("UI", true) == false
     assert spv3_mode_is_ui("ui", true)
-    let note = spv3_mode_note_map_opened("ui", "d:\\spv3\\ui.yelo", true, true)
+    let note = spv3_mode_note_map_opened("ui", "d:\\spv3\\ui.yelo", Spv3ModeNoteMapOpenedFlags {
+        active: true,
+        pack_ok: true,
+    })
     assert note.0.own_ui_open && note.1 == ""
-    let other = spv3_mode_note_map_opened("ui", "d:\\other\\ui.map", true, true)
+    let other = spv3_mode_note_map_opened("ui", "d:\\other\\ui.map", Spv3ModeNoteMapOpenedFlags {
+        active: true,
+        pack_ok: true,
+    })
     assert !other.0.own_ui_open && other.1.contains("not")
     assert spv3_mode_own_ui_open(note.0, "ui", true)
     assert spv3_level_name_valid("a10")
     assert !spv3_level_name_valid("ui")
     assert !spv3_level_name_valid("a-b")
-    assert spv3_mode_level_find(true, "a10", true) is .Some("a10@ce")
-    assert spv3_mode_level_find(true, "a10", false) is .None
+    assert spv3_mode_level_find(Spv3ModeLevelFindFlags {
+        active: true,
+        path_exists: true,
+    }, "a10") is .Some("a10@ce")
+    assert spv3_mode_level_find(Spv3ModeLevelFindFlags { active: true, path_exists: false }, "a10") is .None
 }

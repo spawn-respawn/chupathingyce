@@ -83,12 +83,17 @@ pub struct AiFiringDiscardedEntries {
     last_firing_position: i32,
 }
 
+@derive(Copy)
+pub struct AiFiringPositionGroupIndexFlags {
+    searching: bool,
+    currently_defending: bool,
+}
+
 // actor_get_firing_position_group selection (group index before the squad's
 // table lookup).
-pub fn ai_firing_position_group_index(evaluation_mode: i32, searching: bool,
-                                      group_selection_mode: i32,
-                                      currently_defending: bool) -> i32 {
-    let mut_searching = searching
+pub fn ai_firing_position_group_index(evaluation_mode: i32, flags: AiFiringPositionGroupIndexFlags,
+                                      group_selection_mode: i32) -> i32 {
+    let mut_searching = flags.searching
     if group_selection_mode == AI_FIRING_GROUP_WHEN_SEARCHING {
         mut_searching = true
     } else if group_selection_mode == AI_FIRING_GROUP_WHEN_NOT_SEARCHING {
@@ -97,14 +102,14 @@ pub fn ai_firing_position_group_index(evaluation_mode: i32, searching: bool,
     if evaluation_mode == AI_FIRING_EVAL_PANIC {
         AI_FIRING_GROUP_DEFENDING_GUARD
     } else if evaluation_mode == AI_FIRING_EVAL_GUARD {
-        if currently_defending {
+        if flags.currently_defending {
             AI_FIRING_GROUP_DEFENDING_GUARD
         } else {
             AI_FIRING_GROUP_ATTACKING_GUARD
         }
     } else if evaluation_mode == AI_FIRING_EVAL_PURSUE {
         AI_FIRING_GROUP_PURSUING
-    } else if currently_defending {
+    } else if flags.currently_defending {
         if mut_searching {
             AI_FIRING_GROUP_DEFENDING_SEARCH
         } else {
@@ -249,25 +254,55 @@ pub fn ai_firing_forced_evaluation_score(rejected: bool, evaluation: f32,
 
 test "firing position groups and guard range" {
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_NORMAL, false) == 0
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_NORMAL) == 0
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_NORMAL, false) == 1
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: true,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_NORMAL) == 1
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_WHEN_SEARCHING, false) == 1
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_WHEN_SEARCHING) == 1
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_WHEN_NOT_SEARCHING, false) == 0
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: true,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_WHEN_NOT_SEARCHING) == 0
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, false, AI_FIRING_GROUP_NORMAL, true) == 3
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: true,
+        }, AI_FIRING_GROUP_NORMAL) == 3
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_FIGHT, true, AI_FIRING_GROUP_NORMAL, true) == 4
+        AI_FIRING_EVAL_FIGHT, AiFiringPositionGroupIndexFlags {
+            searching: true,
+            currently_defending: true,
+        }, AI_FIRING_GROUP_NORMAL) == 4
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_PANIC, false, AI_FIRING_GROUP_NORMAL, false) == 5
+        AI_FIRING_EVAL_PANIC, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_NORMAL) == 5
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_GUARD, false, AI_FIRING_GROUP_NORMAL, true) == 5
+        AI_FIRING_EVAL_GUARD, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: true,
+        }, AI_FIRING_GROUP_NORMAL) == 5
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_GUARD, false, AI_FIRING_GROUP_NORMAL, false) == 2
+        AI_FIRING_EVAL_GUARD, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_NORMAL) == 2
     assert ai_firing_position_group_index(
-        AI_FIRING_EVAL_PURSUE, false, AI_FIRING_GROUP_NORMAL, false) == 6
+        AI_FIRING_EVAL_PURSUE, AiFiringPositionGroupIndexFlags {
+            searching: false,
+            currently_defending: false,
+        }, AI_FIRING_GROUP_NORMAL) == 6
     assert ai_firing_guard_range_evaluation(4.0, 16.0) == 8.0
     assert ai_firing_guard_range_evaluation(12.0, 16.0) == 4.0
     assert std.f32.abs(ai_firing_guard_range_evaluation(8.0, 16.0) - 8.0) < 0.001

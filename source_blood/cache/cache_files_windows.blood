@@ -398,16 +398,21 @@ pub fn cache_win_find_map_slot(map_name: [u8],
     CACHE_WIN_NONE
 }
 
+@derive(Copy)
+pub struct CacheWinSlotNameRewriteFlags {
+    is_xbox_family: bool,
+    shadowrun_map_file: bool,
+    slot_header_name_empty: bool,
+}
+
 // cached_map_file_name_family: after a copy, a slot is renamed to the map's
 // requested name when that is not a plain Xbox map's name (a pack's map names
 // itself <file>@<pack>: its header's name in memory and on the drive), the
 // slot already holds a name, and the name fits the 0x20-byte field.
-pub fn cache_win_slot_name_rewrite(is_xbox_family: bool,
-                                   shadowrun_map_file: bool,
-                                   slot_header_name_empty: bool,
+pub fn cache_win_slot_name_rewrite(flags: CacheWinSlotNameRewriteFlags,
                                    map_name_length: u64) -> bool {
-    if is_xbox_family && !shadowrun_map_file { return false }
-    if slot_header_name_empty { return false }
+    if flags.is_xbox_family && !flags.shadowrun_map_file { return false }
+    if flags.slot_header_name_empty { return false }
     map_name_length < CACHE_FILES_NAME_BYTES
 }
 
@@ -642,22 +647,29 @@ pub struct CacheWinReadRequest {
     pending: bool,
 }
 
+@derive(Copy)
+pub struct CacheWinReadRequestFlags {
+    is_halo_pc_map: bool,
+    map_open: bool,
+    buffer_present: bool,
+    completion_flag_present: bool,
+    blocking: bool,
+}
+
 // cache_file_read: validates the request (an open map, caller buffers and a
 // free request index), refuses a negative offset or size at once with the
 // failed completion flag, otherwise rounds the size up to whole sectors and
 // starts a pending request.
 pub fn cache_win_read_request(offset: i32, size: i32,
-                              is_halo_pc_map: bool, map_open: bool,
-                              buffer_present: bool,
-                              completion_flag_present: bool,
-                              next_free_index: i32, blocking: bool)
+                              flags: CacheWinReadRequestFlags,
+                              next_free_index: i32)
     -> CacheWinReadRequest {
     let invalid = CacheWinReadRequest {
         valid: false, completion_flag: CACHE_WIN_READ_PENDING,
         request_index: CACHE_WIN_NONE, offset: 0, size: 0, blocking: false,
         pending: false,
     }
-    if !map_open || !buffer_present || !completion_flag_present ||
+    if !flags.map_open || !flags.buffer_present || !flags.completion_flag_present ||
         !cache_win_request_index_valid(next_free_index) {
         return invalid
     }
@@ -668,14 +680,14 @@ pub fn cache_win_read_request(offset: i32, size: i32,
             blocking: false, pending: false,
         }
     }
-    let rounded = cache_files_sector_round_size(size, is_halo_pc_map)
+    let rounded = cache_files_sector_round_size(size, flags.is_halo_pc_map)
     CacheWinReadRequest {
         valid: true,
         completion_flag: CACHE_WIN_READ_PENDING,
         request_index: next_free_index,
         offset: offset,
         size: rounded,
-        blocking: blocking,
+        blocking: flags.blocking,
         pending: true,
     }
 }
@@ -916,11 +928,31 @@ test "windows cache map path and header name policy" {
     assert cache_win_find_map_slot(b"BloodGulch", slots) == 1
     assert cache_win_find_map_slot(b"carousel", slots) == CACHE_WIN_NONE
     // A pack's map names its slot <file>@<pack>; a plain Xbox map does not.
-    assert !cache_win_slot_name_rewrite(true, false, false, 10)
-    assert cache_win_slot_name_rewrite(true, true, false, 10)
-    assert cache_win_slot_name_rewrite(false, false, false, 10)
-    assert !cache_win_slot_name_rewrite(false, false, true, 10)
-    assert !cache_win_slot_name_rewrite(false, false, false, 32)
+    assert !cache_win_slot_name_rewrite(CacheWinSlotNameRewriteFlags {
+        is_xbox_family: true,
+        shadowrun_map_file: false,
+        slot_header_name_empty: false,
+    }, 10)
+    assert cache_win_slot_name_rewrite(CacheWinSlotNameRewriteFlags {
+        is_xbox_family: true,
+        shadowrun_map_file: true,
+        slot_header_name_empty: false,
+    }, 10)
+    assert cache_win_slot_name_rewrite(CacheWinSlotNameRewriteFlags {
+        is_xbox_family: false,
+        shadowrun_map_file: false,
+        slot_header_name_empty: false,
+    }, 10)
+    assert !cache_win_slot_name_rewrite(CacheWinSlotNameRewriteFlags {
+        is_xbox_family: false,
+        shadowrun_map_file: false,
+        slot_header_name_empty: true,
+    }, 10)
+    assert !cache_win_slot_name_rewrite(CacheWinSlotNameRewriteFlags {
+        is_xbox_family: false,
+        shadowrun_map_file: false,
+        slot_header_name_empty: false,
+    }, 32)
 }
 
 test "windows cache map admission and precache status" {
@@ -1026,27 +1058,64 @@ test "windows cache request and map currency policy" {
     assert blocking[2]
     assert !cache_win_request_promote_read(mut blocking,
         CACHE_WIN_MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS.to_i32())
-    let ok = cache_win_read_request(0x10, 0x10, false, true, true, true,
-        5, false)
+    let ok = cache_win_read_request(0x10, 0x10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: true,
+        buffer_present: true,
+        completion_flag_present: true,
+        blocking: false,
+    },
+        5)
     assert ok.valid && ok.completion_flag == CACHE_WIN_READ_PENDING
     assert ok.request_index == 5 && ok.size == CACHE_WIN_SECTOR_SIZE
     assert ok.pending && !ok.blocking
-    let pc = cache_win_read_request(0x10, 3, true, true, true, true, 5,
-        true)
+    let pc = cache_win_read_request(0x10, 3, CacheWinReadRequestFlags {
+        is_halo_pc_map: true,
+        map_open: true,
+        buffer_present: true,
+        completion_flag_present: true,
+        blocking: true,
+    }, 5)
     assert pc.valid && pc.size == 3 && pc.blocking
-    let negative = cache_win_read_request(-1, 10, false, true, true, true,
-        5, false)
+    let negative = cache_win_read_request(-1, 10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: true,
+        buffer_present: true,
+        completion_flag_present: true,
+        blocking: false,
+    },
+        5)
     assert !negative.valid &&
         negative.completion_flag == CACHE_WIN_READ_FAILED &&
         negative.request_index == CACHE_WIN_NONE
-    assert !cache_win_read_request(0, 10, false, false, true, true, 5,
-        false).valid
-    assert !cache_win_read_request(0, 10, false, true, false, true, 5,
-        false).valid
-    assert !cache_win_read_request(0, 10, false, true, true, false, 5,
-        false).valid
-    assert !cache_win_read_request(0, 10, false, true, true, true, -1,
-        false).valid
+    assert !cache_win_read_request(0, 10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: false,
+        buffer_present: true,
+        completion_flag_present: true,
+        blocking: false,
+    }, 5).valid
+    assert !cache_win_read_request(0, 10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: true,
+        buffer_present: false,
+        completion_flag_present: true,
+        blocking: false,
+    }, 5).valid
+    assert !cache_win_read_request(0, 10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: true,
+        buffer_present: true,
+        completion_flag_present: false,
+        blocking: false,
+    }, 5).valid
+    assert !cache_win_read_request(0, 10, CacheWinReadRequestFlags {
+        is_halo_pc_map: false,
+        map_open: true,
+        buffer_present: true,
+        completion_flag_present: true,
+        blocking: false,
+    }, -1).valid
     assert cache_win_open_precondition(2, CACHE_WIN_NONE)
     assert !cache_win_open_precondition(CACHE_WIN_NONE, CACHE_WIN_NONE)
     assert !cache_win_open_precondition(2, 4)

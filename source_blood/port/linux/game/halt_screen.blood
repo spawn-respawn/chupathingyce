@@ -52,35 +52,43 @@ pub fn halt_log_row_new() -> HaltLogRow {
     }
 }
 
+@derive(Copy)
+pub struct HaltScreenChooseFlags {
+    on_event_thread: bool,
+    run_unwatched: bool,
+    test_input_active: bool,
+    overlay_available: bool,
+    launcher: bool,
+    send_available: bool,
+    folder_offered: bool,
+}
+
 // halt_screen_choose: guarded runs exit, no overlay falls back to plain,
 // otherwise the ways are built in RESTART (if launcher), SEND MY LOGS (if
 // available), OPEN LOGS FOLDER (if offered) and QUIT order.
-pub fn halt_screen_choose(on_event_thread: bool, run_unwatched: bool,
-                          test_input_active: bool, overlay_available: bool,
-                          launcher: bool, send_available: bool,
-                          folder_offered: bool) -> HaltScreenChoice {
+pub fn halt_screen_choose(flags: HaltScreenChooseFlags) -> HaltScreenChoice {
     let none = HaltScreenChoice {
         mode: HALT_SCREEN_EXIT, ways: [0, 0, 0, 0], way_count: 0,
     }
-    if !on_event_thread || run_unwatched || test_input_active {
+    if !flags.on_event_thread || flags.run_unwatched || flags.test_input_active {
         return none
     }
-    if !overlay_available {
+    if !flags.overlay_available {
         let mut_plain = none
         mut_plain.mode = HALT_SCREEN_PLAIN
         return mut_plain
     }
     let mut_ways: [i32; 4] = [0, 0, 0, 0]
     let mut_count: i32 = 0
-    if launcher {
+    if flags.launcher {
         mut_ways[mut_count.to_u64()] = HALT_WAY_RESTART
         mut_count += 1
     }
-    if send_available {
+    if flags.send_available {
         mut_ways[mut_count.to_u64()] = HALT_WAY_SEND
         mut_count += 1
     }
-    if folder_offered {
+    if flags.folder_offered {
         mut_ways[mut_count.to_u64()] = HALT_WAY_FOLDER
         mut_count += 1
     }
@@ -181,38 +189,86 @@ pub fn halt_screen_log_rows_layout(line_count: i32, counts: [i32],
     mut_row_count
 }
 
+@derive(Copy)
+pub struct HaltScreenPanelHeightFlags {
+    place_present: bool,
+    status_present: bool,
+}
+
 // halt_screen_frame's panel height formula.
-pub fn halt_screen_panel_height(reason_lines: i32, place_present: bool,
-                                box_rows: i32, status_present: bool)
+pub fn halt_screen_panel_height(reason_lines: i32, flags: HaltScreenPanelHeightFlags,
+                                box_rows: i32)
     -> f32 {
     let rows = if box_rows > 0 { box_rows } else { 1 }
     let box_height = rows.to_f32() * 12.0 + 12.0
     let height: f32 = 20.0 + 26.0 + reason_lines.to_f32() * 14.0 +
-        (if place_present { 12.0 } else { 0.0 }) + 8.0 + 2.0 * 13.0 +
+        (if flags.place_present { 12.0 } else { 0.0 }) + 8.0 + 2.0 * 13.0 +
         8.0 + 13.0 + box_height + 14.0 + 26.0 +
-        (if status_present { 10.0 + 12.0 } else { 0.0 }) + 10.0 + 12.0 +
+        (if flags.status_present { 10.0 + 12.0 } else { 0.0 }) + 10.0 + 12.0 +
         20.0
     height
 }
 
 test "halt screen ways and guarded choose paths" {
-    let choice = halt_screen_choose(true, false, false, true, true, true,
-        true)
+    let choice = halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: true,
+        run_unwatched: false,
+        test_input_active: false,
+        overlay_available: true,
+        launcher: true,
+        send_available: true,
+        folder_offered: true,
+    })
     assert choice.mode == HALT_SCREEN_SHOWN && choice.way_count == 4
     assert choice.ways[0] == HALT_WAY_RESTART && choice.ways[3] ==
         HALT_WAY_QUIT
-    let no_launcher = halt_screen_choose(true, false, false, true, false,
-        false, true)
+    let no_launcher = halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: true,
+        run_unwatched: false,
+        test_input_active: false,
+        overlay_available: true,
+        launcher: false,
+        send_available: false,
+        folder_offered: true,
+    })
     assert no_launcher.way_count == 2 && no_launcher.ways[0] ==
         HALT_WAY_FOLDER && no_launcher.ways[1] == HALT_WAY_QUIT
-    assert halt_screen_choose(false, false, false, true, true, true,
-        true).mode == HALT_SCREEN_EXIT
-    assert halt_screen_choose(true, true, false, true, true, true,
-        true).mode == HALT_SCREEN_EXIT
-    assert halt_screen_choose(true, false, true, true, true, true,
-        true).mode == HALT_SCREEN_EXIT
-    assert halt_screen_choose(true, false, false, false, true, true,
-        true).mode == HALT_SCREEN_PLAIN
+    assert halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: false,
+        run_unwatched: false,
+        test_input_active: false,
+        overlay_available: true,
+        launcher: true,
+        send_available: true,
+        folder_offered: true,
+    }).mode == HALT_SCREEN_EXIT
+    assert halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: true,
+        run_unwatched: true,
+        test_input_active: false,
+        overlay_available: true,
+        launcher: true,
+        send_available: true,
+        folder_offered: true,
+    }).mode == HALT_SCREEN_EXIT
+    assert halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: true,
+        run_unwatched: false,
+        test_input_active: true,
+        overlay_available: true,
+        launcher: true,
+        send_available: true,
+        folder_offered: true,
+    }).mode == HALT_SCREEN_EXIT
+    assert halt_screen_choose(HaltScreenChooseFlags {
+        on_event_thread: true,
+        run_unwatched: false,
+        test_input_active: false,
+        overlay_available: false,
+        launcher: true,
+        send_available: true,
+        folder_offered: true,
+    }).mode == HALT_SCREEN_PLAIN
 }
 
 test "halt screen input wrap pointer and log rows" {
@@ -249,7 +305,16 @@ test "halt screen input wrap pointer and log rows" {
     let row_count2 = halt_screen_log_rows_layout(10, counts2, important2,
         mut rows2)
     assert row_count2 == 16 && rows2[0].line_index == 2
-    assert halt_screen_panel_height(2, true, 4, false) > 100.0
-    assert halt_screen_panel_height(2, true, 4, true) >
-        halt_screen_panel_height(2, true, 4, false)
+    assert halt_screen_panel_height(2, HaltScreenPanelHeightFlags {
+        place_present: true,
+        status_present: false,
+    }, 4) > 100.0
+    assert halt_screen_panel_height(2, HaltScreenPanelHeightFlags {
+        place_present: true,
+        status_present: true,
+    }, 4) >
+        halt_screen_panel_height(2, HaltScreenPanelHeightFlags {
+            place_present: true,
+            status_present: false,
+        }, 4)
 }

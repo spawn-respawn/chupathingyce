@@ -364,6 +364,12 @@ pub fn game_sound_location_potentially_audible(
         game_sound_combined_pas_test(combined_pas, cluster_index.to_i32())
 }
 
+@derive(Copy)
+pub struct GameSoundComputeObstructionFlags {
+    pvs_visible: bool,
+    ray_obstructed: bool,
+}
+
 // compute_sound_obstruction's pure policy. The caller supplies the results of
 // the structure BSP cluster lookup, PVS test and collision ray test; the
 // default muffle applies whenever the sound cannot be connected or its cluster
@@ -373,8 +379,7 @@ pub fn game_sound_compute_obstruction(
     camera_cluster_index: i16,
     cluster_count: i32,
     encoded_cluster_distance: u8,
-    pvs_visible: bool,
-    ray_obstructed: bool,
+    flags: GameSoundComputeObstructionFlags,
     distance: f32) -> (f32, f32) {
     let obstruction = GAME_SOUND_OBSTRUCTION_DEFAULT
     let occlusion = GAME_SOUND_OCCLUSION_DEFAULT
@@ -390,9 +395,9 @@ pub fn game_sound_compute_obstruction(
         if cluster_distance < GAME_SOUND_MAXIMUM_CLUSTER_SOUND_DISTANCE {
             let mut_obstruction = obstruction
             let mut_occlusion = occlusion
-            if pvs_visible {
+            if flags.pvs_visible {
                 mut_obstruction = GAME_SOUND_OBSTRUCTION_OBSTRUCTED
-                if !ray_obstructed {
+                if !flags.ray_obstructed {
                     mut_obstruction = 0.0
                     mut_occlusion = 0.0
                 }
@@ -682,21 +687,26 @@ pub fn game_sound_object_impulse_begin(
     (true, request)
 }
 
+@derive(Copy)
+pub struct GameSoundImpulseTrackedSourceFlags {
+    tracked: bool,
+    local_player_sound: bool,
+}
+
 pub fn game_sound_impulse_tracked_source(
     request: GameSoundImpulseSource,
-    tracked: bool,
+    flags: GameSoundImpulseTrackedSourceFlags,
     tracked_location: GameSoundLocation,
     tracked_forward: GameSoundVector3,
-    tracked_velocity: GameSoundVector3,
-    local_player_sound: bool) -> (bool, GameSoundSource) {
+    tracked_velocity: GameSoundVector3) -> (bool, GameSoundSource) {
     let source = request.source
-    if !tracked { return (false, source) }
+    if !flags.tracked { return (false, source) }
     source.location.position = tracked_location.position
     source.location.forward = tracked_forward
     source.location.translational_velocity = tracked_velocity
     source.location.game_location = tracked_location.game_location
     source.scale = request.scale
-    if local_player_sound {
+    if flags.local_player_sound {
         source.spatialization_mode = GAME_SOUND_SPATIALIZATION_NONE
     }
     (true, source)
@@ -776,9 +786,15 @@ pub fn game_sound_initialize_for_new_map_policy(has_data: bool) -> GameSoundGlob
     }
 }
 
+@derive(Copy)
+pub struct GameSoundDisposeFromOldMapPolicyFlags {
+    has_data: bool,
+    data_valid: bool,
+}
+
 pub fn game_sound_dispose_from_old_map_policy(
-    has_data: bool, data_valid: bool) -> bool {
-    has_data && data_valid
+    flags: GameSoundDisposeFromOldMapPolicyFlags) -> bool {
+    flags.has_data && flags.data_valid
 }
 
 pub fn game_sound_clear_action(
@@ -1077,10 +1093,16 @@ pub fn game_sound_scripted_source_object(
     }
 }
 
+@derive(Copy)
+pub struct GameSoundSetMouthApertureAllowedFlags {
+    looping_data_valid: bool,
+    object_is_unit: bool,
+}
+
 // game_sound_set_mouth_aperture only writes a live map's unit objects.
 pub fn game_sound_set_mouth_aperture_allowed(
-    looping_data_valid: bool, object_is_unit: bool) -> bool {
-    looping_data_valid && object_is_unit
+    flags: GameSoundSetMouthApertureAllowedFlags) -> bool {
+    flags.looping_data_valid && flags.object_is_unit
 }
 
 // update_entry_branch's third branch needs the sound's object to still be
@@ -1119,7 +1141,10 @@ pub fn ffi_game_sound_initialize_for_new_map_policy(
 @export("chupa_blood_halo_game_sound_dispose_from_old_map_policy")
 pub fn ffi_game_sound_dispose_from_old_map_policy(
     has_data: bool, data_valid: bool) -> bool {
-    game_sound_dispose_from_old_map_policy(has_data, data_valid)
+    game_sound_dispose_from_old_map_policy(GameSoundDisposeFromOldMapPolicyFlags {
+        has_data: has_data,
+        data_valid: data_valid,
+    })
 }
 
 @export("chupa_blood_halo_game_sound_clear_action")
@@ -1532,7 +1557,10 @@ pub fn ffi_game_sound_obstruction_policy(
     if out.len() == 0 { return }
     let result = game_sound_compute_obstruction(source_cluster_index,
         camera_cluster_index, cluster_count, encoded_distance,
-        pvs_visible, ray_obstructed, distance)
+        GameSoundComputeObstructionFlags {
+            pvs_visible: pvs_visible,
+            ray_obstructed: ray_obstructed,
+        }, distance)
     out[0] = GameSoundObstruction {
         obstruction: result.0,
         occlusion: result.1,
@@ -1595,22 +1623,22 @@ test "game sound cluster distance and combined pas" {
 
 test "game sound obstruction policy and cache" {
     let unobstructed = game_sound_compute_obstruction(
-        2, 1, 4, 40, true, false, 10.0)
+        2, 1, 4, 40, GameSoundComputeObstructionFlags { pvs_visible: true, ray_obstructed: false }, 10.0)
     assert unobstructed.0 == 0.0 && unobstructed.1 == 0.0
     let obstructed = game_sound_compute_obstruction(
-        2, 1, 4, 40, true, true, 10.0)
+        2, 1, 4, 40, GameSoundComputeObstructionFlags { pvs_visible: true, ray_obstructed: true }, 10.0)
     assert obstructed.0 == GAME_SOUND_OBSTRUCTION_OBSTRUCTED
     assert obstructed.1 > 0.0 && obstructed.1 <= 1.0
     let hidden = game_sound_compute_obstruction(
-        2, 1, 4, 40, false, false, 10.0)
+        2, 1, 4, 40, GameSoundComputeObstructionFlags { pvs_visible: false, ray_obstructed: false }, 10.0)
     assert hidden.0 == GAME_SOUND_OBSTRUCTION_DEFAULT
     assert hidden.1 > 0.0 && hidden.1 <= 1.0
     let far = game_sound_compute_obstruction(
-        2, 1, 4, 127, true, false, 10.0)
+        2, 1, 4, 127, GameSoundComputeObstructionFlags { pvs_visible: true, ray_obstructed: false }, 10.0)
     assert far.0 == GAME_SOUND_OBSTRUCTION_DEFAULT
     assert far.1 == GAME_SOUND_OCCLUSION_DEFAULT
     let invalid = game_sound_compute_obstruction(
-        5, 1, 4, 40, true, false, 10.0)
+        5, 1, 4, 40, GameSoundComputeObstructionFlags { pvs_visible: true, ray_obstructed: false }, 10.0)
     assert invalid.0 == GAME_SOUND_OBSTRUCTION_DEFAULT
     assert invalid.1 == GAME_SOUND_OCCLUSION_DEFAULT
 
@@ -1779,15 +1807,21 @@ test "game sound impulse source construction and scripted timing" {
         game_location: game_sound_game_location(4),
     }
     let tracked = game_sound_impulse_tracked_source(
-        begin.1, true, tracked_location, fwd,
-        game_sound_vector3(2.0, 0.0, 0.0), true)
+        begin.1, GameSoundImpulseTrackedSourceFlags {
+            tracked: true,
+            local_player_sound: true,
+        }, tracked_location, fwd,
+        game_sound_vector3(2.0, 0.0, 0.0))
     assert tracked.0
     assert tracked.1.spatialization_mode == GAME_SOUND_SPATIALIZATION_NONE
     assert tracked.1.location.game_location.cluster_index == 4
     assert tracked.1.location.position.x == 11.0
     assert !game_sound_impulse_tracked_source(
-        begin.1, false, tracked_location, fwd,
-        game_sound_vector3(0.0, 0.0, 0.0), false).0
+        begin.1, GameSoundImpulseTrackedSourceFlags {
+            tracked: false,
+            local_player_sound: false,
+        }, tracked_location, fwd,
+        game_sound_vector3(0.0, 0.0, 0.0)).0
 
     let attachment = game_sound_attachment_data(2, pos, fwd)
     assert attachment.function_index == 0 && attachment.node_index == 2
@@ -1822,9 +1856,18 @@ test "game sound lifecycle, restore and clear policy" {
     let new_map = game_sound_initialize_for_new_map_policy(true)
     assert new_map.update_index == 0 &&
         new_map.music_looping_sound_index == -1
-    assert game_sound_dispose_from_old_map_policy(true, true)
-    assert !game_sound_dispose_from_old_map_policy(true, false)
-    assert !game_sound_dispose_from_old_map_policy(false, true)
+    assert game_sound_dispose_from_old_map_policy(GameSoundDisposeFromOldMapPolicyFlags {
+        has_data: true,
+        data_valid: true,
+    })
+    assert !game_sound_dispose_from_old_map_policy(GameSoundDisposeFromOldMapPolicyFlags {
+        has_data: true,
+        data_valid: false,
+    })
+    assert !game_sound_dispose_from_old_map_policy(GameSoundDisposeFromOldMapPolicyFlags {
+        has_data: false,
+        data_valid: true,
+    })
 
     let clear_definition = game_sound_clear_action(
         7, 7, GAME_SOUND_LOOPING_FLAG_SCRIPTED)
@@ -1979,9 +2022,18 @@ test "game sound scripted source and music stop policies" {
     assert game_sound_scripted_source_object(true, 7) == 7
     assert game_sound_scripted_source_object(false, 7) == -1
     assert game_sound_scripted_source_object(true, -1) == -1
-    assert game_sound_set_mouth_aperture_allowed(true, true)
-    assert !game_sound_set_mouth_aperture_allowed(false, true)
-    assert !game_sound_set_mouth_aperture_allowed(true, false)
+    assert game_sound_set_mouth_aperture_allowed(GameSoundSetMouthApertureAllowedFlags {
+        looping_data_valid: true,
+        object_is_unit: true,
+    })
+    assert !game_sound_set_mouth_aperture_allowed(GameSoundSetMouthApertureAllowedFlags {
+        looping_data_valid: false,
+        object_is_unit: true,
+    })
+    assert !game_sound_set_mouth_aperture_allowed(GameSoundSetMouthApertureAllowedFlags {
+        looping_data_valid: true,
+        object_is_unit: false,
+    })
     assert game_sound_update_object_branch(-1, 0, false) ==
         GAME_SOUND_UPDATE_BRANCH_UNATTACHED
     assert game_sound_update_object_branch(3, 0, false) ==
@@ -2207,21 +2259,27 @@ pub fn game_sound_listener_camera_empty()
     }
 }
 
+@derive(Copy)
+pub struct GameSoundListenerFromCameraFlags {
+    underwater: bool,
+    hrtf_enabled: bool,
+    reverb_enabled: bool,
+}
+
 pub fn game_sound_listener_from_camera(
     local_player_index: i16, cluster_index: i16,
     position: GameSoundPoint3, forward: GameSoundVector3,
     up: GameSoundVector3, velocity: GameSoundVector3,
-    underwater: bool, environment: SoundEnvironmentDefinition,
-    hrtf_enabled: bool, reverb_enabled: bool,
+    flags: GameSoundListenerFromCameraFlags, environment: SoundEnvironmentDefinition,
     window_x0: i16, window_y0: i16, window_x1: i16, window_y1: i16)
     -> GameSoundListenerCamera {
     GameSoundListenerCamera {
         valid: local_player_index >= 0 && local_player_index < 4,
         local_player_index: local_player_index,
-        cluster_index: cluster_index, underwater: underwater,
+        cluster_index: cluster_index, underwater: flags.underwater,
         position: position, forward: forward, up: up,
         velocity: velocity, environment: environment,
-        hrtf_enabled: hrtf_enabled, reverb_enabled: reverb_enabled,
+        hrtf_enabled: flags.hrtf_enabled, reverb_enabled: flags.reverb_enabled,
         window_x0: window_x0, window_y0: window_y0,
         window_x1: window_x1, window_y1: window_y1,
     }
@@ -2421,7 +2479,10 @@ pub fn game_sound_obstruction_with_ray(
         camera_position)
     let computed = game_sound_compute_obstruction(
         source_cluster_index, camera_cluster_index, cluster_count,
-        encoded_cluster_distance, pvs_visible, ray.hit, ray.distance)
+        encoded_cluster_distance, GameSoundComputeObstructionFlags {
+        pvs_visible: pvs_visible,
+        ray_obstructed: ray.hit,
+    }, ray.distance)
     GameSoundRayResult {
         hit: ray.hit, obstructed: ray.hit, distance: ray.distance,
         surface_index: ray.surface_index,
@@ -3226,8 +3287,12 @@ test "game sound tag lookup marker listener and obstruction ray" {
         game_sound_point3(1.0, 2.0, 3.0),
         game_sound_vector3(0.0, 1.0, 0.0),
         game_sound_vector3(0.0, 0.0, 1.0),
-        game_sound_vector3(0.5, 0.0, 0.0), true,
-        sound_environment_default(), true, true, 0, 0, 640, 480)
+        game_sound_vector3(0.5, 0.0, 0.0), GameSoundListenerFromCameraFlags {
+        underwater: true,
+        hrtf_enabled: true,
+        reverb_enabled: true,
+    },
+        sound_environment_default(), 0, 0, 640, 480)
     assert listener.valid && listener.hrtf_enabled &&
         listener.reverb_enabled && listener.underwater
     let manager_listener = game_sound_listener_to_manager(listener)
@@ -3268,8 +3333,12 @@ test "game sound runtime queues loops details music and emits snapshots" {
         game_sound_point3(0.0, 0.0, 0.0),
         game_sound_vector3(0.0, 1.0, 0.0),
         game_sound_vector3(0.0, 0.0, 1.0),
-        game_sound_vector3(0.0, 0.0, 0.0), false,
-        sound_environment_default(), true, true, 0, 0, 640, 480)
+        game_sound_vector3(0.0, 0.0, 0.0), GameSoundListenerFromCameraFlags {
+        underwater: false,
+        hrtf_enabled: true,
+        reverb_enabled: true,
+    },
+        sound_environment_default(), 0, 0, 640, 480)
     game_sound_runtime_set_listener(mut runtime, camera)
     assert game_sound_runtime_valid_listener_mask(runtime) == 1
     let source = game_sound_source_empty()

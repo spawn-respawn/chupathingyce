@@ -241,12 +241,20 @@ pub fn render_tuning_state_empty() -> RenderTuningState {
     }
 }
 
+@derive(Copy)
+pub struct RenderTuningUpdateFlags {
+    network_game: bool,
+    replay: bool,
+}
+
 // render_tuning_update: read knobs, enforce network-game holds, switch pass
 // bitmasks, and count the frame's held passes. Returns whether the pass mask
 // changed (the host logs when the held-value signature changes).
 pub fn render_tuning_update(
     mut state: RenderTuningState, knobs: RenderTuningKnobs,
-    network_game: bool, replay: bool) -> bool {
+    flags: RenderTuningUpdateFlags) -> bool {
+    let network_game = flags.network_game
+    let replay = flags.replay
     state.particle_thinning = knobs.particle_thinning
     state.effects = knobs.effects
     state.shadow_pixels = knobs.shadow_pixels
@@ -469,7 +477,10 @@ test "render tuning network holds and pass masks" {
     assert render_tuning_effects_from_name(82) == 1
     assert render_tuning_effects_from_name(120) == 0
     let state = render_tuning_state_empty()
-    assert render_tuning_update(mut state, knobs, false, false)
+    assert render_tuning_update(mut state, knobs, RenderTuningUpdateFlags {
+        network_game: false,
+        replay: false,
+    })
     assert state.passes_left_out ==
         (RENDER_TUNING_SPECULAR_BIT | RENDER_TUNING_REFLECTIONS_BIT |
          RENDER_TUNING_DETAIL_OBJECTS_BIT | RENDER_TUNING_DECALS_BIT |
@@ -477,7 +488,10 @@ test "render tuning network holds and pass masks" {
     assert !render_tuning_draws(state, 0) && !render_tuning_draws(state, 4)
     assert render_tuning_particle_thinning(state, 1000) == 4
     let held = render_tuning_state_empty()
-    let _ = render_tuning_update(mut held, knobs, true, false)
+    let _ = render_tuning_update(mut held, knobs, RenderTuningUpdateFlags {
+        network_game: true,
+        replay: false,
+    })
     assert held.network_game == 1
     // Grass/weather held; decals/specular/reflections remain left out.
     assert render_tuning_draws(held, 2)
@@ -491,7 +505,10 @@ test "render tuning network holds and pass masks" {
     assert !render_tuning_object_type_culled(held, RENDER_OBJECT_TYPE_WEAPON)
     assert !render_tuning_object_type_culled(held, RENDER_OBJECT_TYPE_BIPED)
     let local = render_tuning_state_empty()
-    let _ = render_tuning_update(mut local, knobs, false, false)
+    let _ = render_tuning_update(mut local, knobs, RenderTuningUpdateFlags {
+        network_game: false,
+        replay: false,
+    })
     assert render_tuning_object_type_culled(local, RENDER_OBJECT_TYPE_WEAPON)
     assert !render_tuning_object_type_culled(local, RENDER_OBJECT_TYPE_PROJECTILE)
 }
@@ -777,20 +794,33 @@ pub fn render_nonplayer_frame_suppress_clear(window_type: i32) -> bool {
     window_type == 0
 }
 
+@derive(Copy)
+pub struct RenderSkyLatePolicyFlags {
+    device_supported: bool,
+    setting_enabled: bool,
+}
+
 // render_sky_late_enabled: device support and the optional switch.
-pub fn render_sky_late_policy(device_supported: bool,
-                              setting_enabled: bool) -> bool {
-    device_supported && setting_enabled
+pub fn render_sky_late_policy(flags: RenderSkyLatePolicyFlags) -> bool {
+    flags.device_supported && flags.setting_enabled
+}
+
+@derive(Copy)
+pub struct RenderSkyLateActiveFlags {
+    device_supported: bool,
+    setting_enabled: bool,
+    halo3_mode_sky_depth: bool,
 }
 
 // render_window's late-sky gate: primary target, no Halo 3 sky depth test.
-pub fn render_sky_late_active(device_supported: bool,
-                              setting_enabled: bool,
-                              rasterizer_target: i32,
-                              halo3_mode_sky_depth: bool) -> bool {
-    render_sky_late_policy(device_supported, setting_enabled) &&
+pub fn render_sky_late_active(flags: RenderSkyLateActiveFlags,
+                              rasterizer_target: i32) -> bool {
+    render_sky_late_policy(RenderSkyLatePolicyFlags {
+        device_supported: flags.device_supported,
+        setting_enabled: flags.setting_enabled,
+    }) &&
         rasterizer_target == RENDER_TARGET_PRIMARY &&
-        !halo3_mode_sky_depth
+        !flags.halo3_mode_sky_depth
 }
 
 // render_reference_opaque_lighting's ordered pass list.
@@ -807,21 +837,27 @@ pub fn render_world_opaque_plan(decals: bool) -> RenderWorldOpaquePlan {
     }
 }
 
+@derive(Copy)
+pub struct RenderWorldFinishPlanFlags {
+    decals: bool,
+    specular: bool,
+    reflections: bool,
+    primary: bool,
+}
+
 // render_reference_world_finish's ordered pass list.
-pub fn render_world_finish_plan(decals: bool, specular: bool,
-                                reflections: bool,
-                                primary: bool) -> RenderWorldFinishPlan {
+pub fn render_world_finish_plan(flags: RenderWorldFinishPlanFlags) -> RenderWorldFinishPlan {
     RenderWorldFinishPlan {
-        decals_primary: if decals { 1 } else { 0 },
-        decals_secondary: if decals { 1 } else { 0 },
-        modern_lighting_opaque: if primary { 1 } else { 0 },
-        lights_specular: if specular { 1 } else { 0 },
-        modern_lighting_shine: if primary { 1 } else { 0 },
-        specular_lightmaps: if specular { 1 } else { 0 },
-        reflection_masks: if reflections { 1 } else { 0 },
-        reflection_mirrors: if reflections { 1 } else { 0 },
-        reflections: if reflections { 1 } else { 0 },
-        modern_lighting_reflections: if primary { 1 } else { 0 },
+        decals_primary: if flags.decals { 1 } else { 0 },
+        decals_secondary: if flags.decals { 1 } else { 0 },
+        modern_lighting_opaque: if flags.primary { 1 } else { 0 },
+        lights_specular: if flags.specular { 1 } else { 0 },
+        modern_lighting_shine: if flags.primary { 1 } else { 0 },
+        specular_lightmaps: if flags.specular { 1 } else { 0 },
+        reflection_masks: if flags.reflections { 1 } else { 0 },
+        reflection_mirrors: if flags.reflections { 1 } else { 0 },
+        reflections: if flags.reflections { 1 } else { 0 },
+        modern_lighting_reflections: if flags.primary { 1 } else { 0 },
         transparent_queue: 1,
         fog: 1,
         pad: [0, 0, 0, 0],
@@ -832,13 +868,18 @@ pub fn render_decal_layer_valid(layer: i32) -> bool {
     layer >= 0 && layer < RENDER_DECAL_LAYER_COUNT
 }
 
+@derive(Copy)
+pub struct RenderWindowPassPlanFlags {
+    bink_playback_in_progress: bool,
+    halo3_mode_sky_depth: bool,
+    sky_late_device_supported: bool,
+    sky_late_setting_enabled: bool,
+}
+
 // render_window's frame-level tuning/bink/target gates.
 pub fn render_window_pass_plan(state: RenderTuningState,
-                               bink_playback_in_progress: bool,
-                               rasterizer_target: i32,
-                               halo3_mode_sky_depth: bool,
-                               sky_late_device_supported: bool,
-                               sky_late_setting_enabled: bool)
+                               flags: RenderWindowPassPlanFlags,
+                               rasterizer_target: i32)
     -> RenderWindowPassPlan {
     let decals = render_tuning_draws(state,
         RENDER_TUNING_DECALS_PASS)
@@ -848,10 +889,14 @@ pub fn render_window_pass_plan(state: RenderTuningState,
         RENDER_TUNING_REFLECTIONS_PASS)
     let detail_objects = render_tuning_draws(state,
         RENDER_TUNING_DETAIL_OBJECTS_PASS)
-    let draw_scene = !bink_playback_in_progress
+    let draw_scene = !flags.bink_playback_in_progress
     let sky_late = draw_scene && render_sky_late_active(
-        sky_late_device_supported, sky_late_setting_enabled,
-        rasterizer_target, halo3_mode_sky_depth)
+        RenderSkyLateActiveFlags {
+            device_supported: flags.sky_late_device_supported,
+            setting_enabled: flags.sky_late_setting_enabled,
+            halo3_mode_sky_depth: flags.halo3_mode_sky_depth,
+        },
+        rasterizer_target)
     RenderWindowPassPlan {
         decals: if decals { 1 } else { 0 },
         specular: if specular { 1 } else { 0 },
@@ -974,34 +1019,68 @@ test "render world pass plans and window gates" {
     assert opaque_no_decals.decals_light == 0 &&
         opaque_no_decals.decals_alpha_tested == 0 &&
         opaque_no_decals.baked_lightmaps == 1
-    let finish = render_world_finish_plan(true, true, true, true)
+    let finish = render_world_finish_plan(RenderWorldFinishPlanFlags {
+        decals: true,
+        specular: true,
+        reflections: true,
+        primary: true,
+    })
     assert finish.decals_primary == 1 && finish.decals_secondary == 1 &&
         finish.modern_lighting_opaque == 1 && finish.lights_specular == 1 &&
         finish.modern_lighting_shine == 1 && finish.specular_lightmaps == 1 &&
         finish.reflection_masks == 1 && finish.reflection_mirrors == 1 &&
         finish.reflections == 1 && finish.modern_lighting_reflections == 1 &&
         finish.transparent_queue == 1 && finish.fog == 1
-    let secondary = render_world_finish_plan(false, false, false, false)
+    let secondary = render_world_finish_plan(RenderWorldFinishPlanFlags {
+        decals: false,
+        specular: false,
+        reflections: false,
+        primary: false,
+    })
     assert secondary.decals_primary == 0 && secondary.modern_lighting_opaque == 0 &&
         secondary.lights_specular == 0 && secondary.reflections == 0 &&
         secondary.transparent_queue == 1 && secondary.fog == 1
     assert render_decal_layer_valid(RENDER_DECAL_LAYER_WATER)
     assert !render_decal_layer_valid(5)
     let tuning = render_tuning_state_empty()
-    let plan = render_window_pass_plan(tuning, false, RENDER_TARGET_PRIMARY,
-        false, true, true)
+    let plan = render_window_pass_plan(tuning, RenderWindowPassPlanFlags {
+        bink_playback_in_progress: false,
+        halo3_mode_sky_depth: false,
+        sky_late_device_supported: true,
+        sky_late_setting_enabled: true,
+    }, RENDER_TARGET_PRIMARY)
     assert plan.draw_scene == 1 && plan.sky_late == 1 && plan.sky_first == 0
     assert plan.primary_target == 1 && plan.decals == 1
-    let bink = render_window_pass_plan(tuning, true, RENDER_TARGET_SECONDARY,
-        false, true, true)
+    let bink = render_window_pass_plan(tuning, RenderWindowPassPlanFlags {
+        bink_playback_in_progress: true,
+        halo3_mode_sky_depth: false,
+        sky_late_device_supported: true,
+        sky_late_setting_enabled: true,
+    }, RENDER_TARGET_SECONDARY)
     assert bink.draw_scene == 0 && bink.sky_late == 0 && bink.primary_target == 0
-    let sky_first = render_window_pass_plan(tuning, false,
-        RENDER_TARGET_PRIMARY, false, false, true)
+    let sky_first = render_window_pass_plan(tuning, RenderWindowPassPlanFlags {
+        bink_playback_in_progress: false,
+        halo3_mode_sky_depth: false,
+        sky_late_device_supported: false,
+        sky_late_setting_enabled: true,
+    },
+        RENDER_TARGET_PRIMARY)
     assert sky_first.sky_late == 0 && sky_first.sky_first == 1
-    assert render_sky_late_policy(true, true)
-    assert !render_sky_late_policy(false, true)
-    assert !render_sky_late_active(true, true, RENDER_TARGET_SECONDARY, false)
-    assert !render_sky_late_active(true, true, RENDER_TARGET_PRIMARY, true)
+    assert render_sky_late_policy(RenderSkyLatePolicyFlags { device_supported: true, setting_enabled: true })
+    assert !render_sky_late_policy(RenderSkyLatePolicyFlags {
+        device_supported: false,
+        setting_enabled: true,
+    })
+    assert !render_sky_late_active(RenderSkyLateActiveFlags {
+        device_supported: true,
+        setting_enabled: true,
+        halo3_mode_sky_depth: false,
+    }, RENDER_TARGET_SECONDARY)
+    assert !render_sky_late_active(RenderSkyLateActiveFlags {
+        device_supported: true,
+        setting_enabled: true,
+        halo3_mode_sky_depth: true,
+    }, RENDER_TARGET_PRIMARY)
     assert render_nonplayer_frame_suppress_clear(0)
     assert !render_nonplayer_frame_suppress_clear(1)
 }

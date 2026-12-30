@@ -241,12 +241,17 @@ pub fn bot_navigation_distance(a: BotNavigationPoint,
     std.f32.sqrt(x * x + y * y + z * z)
 }
 
+@derive(Copy)
+pub struct BotNavigationTeamBasesFlags {
+    anchor_home_ok: bool,
+    anchor_enemy_ok: bool,
+}
+
 // bot_navigation_team_bases: map anchors first, else the average of each
 // team's starting locations; FALSE for a team other than 0/1 or missing sides.
 pub fn bot_navigation_team_bases(team_index: i32,
-                                 anchor_home_ok: bool,
+                                 flags: BotNavigationTeamBasesFlags,
                                  anchor_home: [f32; 3],
-                                 anchor_enemy_ok: bool,
                                  anchor_enemy: [f32; 3],
                                  starts: [BotNavigationStart])
     -> BotNavigationBasesResult {
@@ -254,7 +259,7 @@ pub fn bot_navigation_team_bases(team_index: i32,
         ok: false, home: [0.0, 0.0, 0.0], enemy: [0.0, 0.0, 0.0],
     }
     if team_index != 0 && team_index != 1 { return invalid }
-    if anchor_home_ok && anchor_enemy_ok {
+    if flags.anchor_home_ok && flags.anchor_enemy_ok {
         return BotNavigationBasesResult {
             ok: true, home: anchor_home, enemy: anchor_enemy,
         }
@@ -689,15 +694,21 @@ pub fn bot_navigation_search_begin(mut agent: BotNavigationAgent,
     true
 }
 
+@derive(Copy)
+pub struct BotNavigationRoutePreludeFlags {
+    patrol: bool,
+    refresh_available: bool,
+}
+
 // bot_nav_route_step's state prelude: mode change resets, tactical arrival
 // clears and returns ARRIVED, a queued search takes the moved goal, a moved
 // goal beyond 12 m replans, and otherwise the result selects search/follow.
 pub fn bot_navigation_route_prelude(mut agent: BotNavigationAgent,
                                     origin: BotNavigationPoint,
                                     goal: BotNavigationPoint,
-                                    patrol: bool, arrival_distance: f32,
-                                    refresh_available: bool)
+                                    flags: BotNavigationRoutePreludeFlags, arrival_distance: f32)
     -> BotNavigationRouteDecision {
+    let patrol = flags.patrol
     let proceed = BotNavigationRouteDecision {
         result: 0, needs_search: false, needs_follow: false,
         goal_updated: false, reset: false,
@@ -724,7 +735,7 @@ pub fn bot_navigation_route_prelude(mut agent: BotNavigationAgent,
             goal_updated: mut_updated, reset: true,
         }
     }
-    if agent.searching && refresh_available {
+    if agent.searching && flags.refresh_available {
         agent.goal = goal
         mut_updated = true
     } else if (agent.searching || agent.following) &&
@@ -778,18 +789,28 @@ test "navigation team bases average starts and lane axis points to enemy" {
         BotNavigationStart { team_index: 1, position: [40.0, 0.0, 0.0] },
         BotNavigationStart { team_index: 1, position: [60.0, 20.0, 0.0] },
     ]
-    let bases = bot_navigation_team_bases(0, false, [0.0, 0.0, 0.0],
-        false, [0.0, 0.0, 0.0], starts)
+    let bases = bot_navigation_team_bases(0, BotNavigationTeamBasesFlags {
+        anchor_home_ok: false,
+        anchor_enemy_ok: false,
+    }, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], starts)
     assert bases.ok
     assert bases.home[0] == 5.0 && bases.home[1] == 0.0
     assert bases.enemy[0] == 50.0 && bases.enemy[1] == 10.0
-    let anchored = bot_navigation_team_bases(0, true, [1.0, 2.0, 0.0],
-        true, [9.0, 2.0, 0.0], starts)
+    let anchored = bot_navigation_team_bases(0, BotNavigationTeamBasesFlags {
+        anchor_home_ok: true,
+        anchor_enemy_ok: true,
+    }, [1.0, 2.0, 0.0], [9.0, 2.0, 0.0], starts)
     assert anchored.ok && anchored.home[0] == 1.0 && anchored.enemy[0] == 9.0
-    assert !bot_navigation_team_bases(2, true, [0.0, 0.0, 0.0], true,
+    assert !bot_navigation_team_bases(2, BotNavigationTeamBasesFlags {
+        anchor_home_ok: true,
+        anchor_enemy_ok: true,
+    }, [0.0, 0.0, 0.0],
         [1.0, 0.0, 0.0], starts).ok
     let no_starts: [BotNavigationStart; 0] = []
-    assert !bot_navigation_team_bases(0, false, [0.0, 0.0, 0.0], false,
+    assert !bot_navigation_team_bases(0, BotNavigationTeamBasesFlags {
+        anchor_home_ok: false,
+        anchor_enemy_ok: false,
+    }, [0.0, 0.0, 0.0],
         [0.0, 0.0, 0.0], no_starts).ok
     let axis = bot_navigation_lane_axis(anchored)
     assert axis.ok && axis.length == 8.0
@@ -989,10 +1010,10 @@ test "navigation stuck polygon and search gate/route prelude" {
     let origin = BotNavigationPoint { x: 0.0, y: 0.0, z: 1.0 }
     let near = BotNavigationPoint { x: 0.5, y: 0.0, z: 1.2 }
     let arrived = bot_navigation_route_prelude(mut walker, origin, near,
-        false, 0.6, false)
+        BotNavigationRoutePreludeFlags { patrol: false, refresh_available: false }, 0.6)
     assert arrived.result == BOT_NAVIGATION_RESULT_ARRIVED
     let route = bot_navigation_route_prelude(mut walker, origin,
-        BotNavigationPoint { x: 10.0, y: 0.0, z: 1.0 }, false, 0.6, false)
+        BotNavigationPoint { x: 10.0, y: 0.0, z: 1.0 }, BotNavigationRoutePreludeFlags { patrol: false, refresh_available: false }, 0.6)
     assert route.result == 0 && route.needs_search && route.goal_updated
     assert walker.goal.x == 10.0 && walker.goal_valid && !walker.searching
     // A queued search takes the moved target without resetting.
@@ -1000,13 +1021,13 @@ test "navigation stuck polygon and search gate/route prelude" {
     walker.search_tick = 40
     let moved = BotNavigationPoint { x: 20.0, y: 0.0, z: 1.0 }
     let refreshed = bot_navigation_route_prelude(mut walker, origin, moved,
-        false, 0.6, true)
+        BotNavigationRoutePreludeFlags { patrol: false, refresh_available: true }, 0.6)
     assert refreshed.result == 0 && refreshed.needs_search && !refreshed.reset
     assert walker.goal.x == 20.0 && walker.searching
     // A far moved target without refresh resets and starts a fresh search.
     let far = BotNavigationPoint { x: 60.0, y: 0.0, z: 1.0 }
     let replanned = bot_navigation_route_prelude(mut walker, origin, far,
-        false, 0.6, false)
+        BotNavigationRoutePreludeFlags { patrol: false, refresh_available: false }, 0.6)
     assert replanned.reset && replanned.needs_search &&
         replanned.goal_updated && walker.goal.x == 60.0
     assert !walker.searching

@@ -189,15 +189,20 @@ pub fn player_ui_edit_profile_is_default_profile(edit_profile_index: i32,
             (1 << SAVED_FILE_INDEX_READ_ONLY_BIT)) != 0
 }
 
+@derive(Copy)
+pub struct PlayerUiEditProfileIsDirtyFlags {
+    editing: bool,
+    variant_options_or_modes_differ: bool,
+}
+
 // player_ui_edit_profile_is_dirty compares the editable bodies (flags
 // excluded), and for a variant also its option bytes/modes.
-pub fn player_ui_edit_profile_is_dirty(editing: bool,
+pub fn player_ui_edit_profile_is_dirty(flags: PlayerUiEditProfileIsDirtyFlags,
                                        original_body: [i32],
-                                       current_body: [i32],
-                                       variant_options_or_modes_differ: bool)
+                                       current_body: [i32])
     -> bool {
-    if !editing { return false }
-    if variant_options_or_modes_differ { return true }
+    if !flags.editing { return false }
+    if flags.variant_options_or_modes_differ { return true }
     if original_body.len() != current_body.len() { return true }
     let index: u64 = 0
     while index < original_body.len() {
@@ -343,10 +348,22 @@ test "player ui profile dirty default autolevel and layouts" {
     let original: [i32; 2] = [10, 20]
     let current: [i32; 2] = [10, 20]
     let changed: [i32; 2] = [10, 21]
-    assert !player_ui_edit_profile_is_dirty(false, original, changed, true)
-    assert !player_ui_edit_profile_is_dirty(true, original, current, false)
-    assert player_ui_edit_profile_is_dirty(true, original, changed, false)
-    assert player_ui_edit_profile_is_dirty(true, original, current, true)
+    assert !player_ui_edit_profile_is_dirty(PlayerUiEditProfileIsDirtyFlags {
+        editing: false,
+        variant_options_or_modes_differ: true,
+    }, original, changed)
+    assert !player_ui_edit_profile_is_dirty(PlayerUiEditProfileIsDirtyFlags {
+        editing: true,
+        variant_options_or_modes_differ: false,
+    }, original, current)
+    assert player_ui_edit_profile_is_dirty(PlayerUiEditProfileIsDirtyFlags {
+        editing: true,
+        variant_options_or_modes_differ: false,
+    }, original, changed)
+    assert player_ui_edit_profile_is_dirty(PlayerUiEditProfileIsDirtyFlags {
+        editing: true,
+        variant_options_or_modes_differ: true,
+    }, original, current)
     let name_a: [u16; 4] = [65, 66, 67, 0]
     let name_b: [u16; 4] = [65, 66, 67, 0]
     let name_c: [u16; 4] = [65, 66, 99, 0]

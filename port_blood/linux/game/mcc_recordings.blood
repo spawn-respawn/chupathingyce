@@ -114,9 +114,14 @@ fn mcc_recording_event_sizes(stream: [u8], offset: u32, size: u32,
     (true, header_size, payload_size, event_type)
 }
 
+@derive(Copy)
+pub struct MccRecordingWalkFlags {
+    write: bool,
+    track_weapon_only: bool,
+}
+
 pub fn mcc_recording_walk(mut stream: [u8], size: u32, version: u32,
-                          control_version: u32, write: bool,
-                          track_weapon_only: bool) -> MccRecordingWalkResult {
+                          control_version: u32, flags: MccRecordingWalkFlags) -> MccRecordingWalkResult {
     if size.to_u64() > stream.len() {
         return mcc_recording_failed_walk()
     }
@@ -138,8 +143,8 @@ pub fn mcc_recording_walk(mut stream: [u8], size: u32, version: u32,
         return mcc_recording_failed_walk()
     }
     let mut_stationary = mcc_recording_weapon_only_stationary(
-        stream, track_weapon_only, version, control_version)
-    let mut_changes: u32 = mcc_recording_weapon(mut stream, 4, write)
+        stream, flags.track_weapon_only, version, control_version)
+    let mut_changes: u32 = mcc_recording_weapon(mut stream, 4, flags.write)
     let mut_weapon_event = false
     let mut_header_size: u32 = 0
     while mut_offset < size {
@@ -167,7 +172,7 @@ pub fn mcc_recording_walk(mut stream: [u8], size: u32, version: u32,
             }
         }
         if event_type == MCC_RECORDING_EVENT_WEAPON {
-            mut_changes += mcc_recording_weapon(mut stream, mut_offset, write)
+            mut_changes += mcc_recording_weapon(mut stream, mut_offset, flags.write)
             mut_weapon_event = true
         } else if event_type != 0 {
             mut_stationary = false
@@ -181,13 +186,13 @@ pub fn mcc_recording_prepare(mut stream: [u8], size: u32, version: u32,
                              control_version: u32)
     -> MccRecordingPrepareResult {
     let first = mcc_recording_walk(mut stream, size, version,
-        control_version, false, false)
+        control_version, MccRecordingWalkFlags { write: false, track_weapon_only: false })
     if !first.ok {
         return MccRecordingPrepareResult { ok: false, corrected: 0 }
     }
     if first.corrected != 0 {
         let second = mcc_recording_walk(mut stream, size, version,
-            control_version, true, false)
+            control_version, MccRecordingWalkFlags { write: true, track_weapon_only: false })
         return MccRecordingPrepareResult {
             ok: second.ok,
             corrected: if second.ok { second.corrected } else { 0 },
@@ -199,7 +204,7 @@ pub fn mcc_recording_prepare(mut stream: [u8], size: u32, version: u32,
 pub fn mcc_recording_weapon_only(mut stream: [u8], size: u32, version: u32,
                                  control_version: u32) -> bool {
     let result = mcc_recording_walk(mut stream, size, version,
-        control_version, false, true)
+        control_version, MccRecordingWalkFlags { write: false, track_weapon_only: true })
     result.ok && result.weapon_only
 }
 

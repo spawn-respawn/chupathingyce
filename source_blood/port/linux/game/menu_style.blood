@@ -180,19 +180,24 @@ pub fn menu_style_rules_lines(headhunter: bool, headhunter_skulls: i32,
     4
 }
 
+@derive(Copy)
+pub struct MenuStyleGametypeRulesFlags {
+    chupathingy: bool,
+    headhunter: bool,
+}
+
 // menu_style_gametype_rules: append a blank line when there is room beyond
 // the four rules, then up to the remaining rows' rules.
 pub fn menu_style_gametype_rules(mut text: [u16], size: i32,
-                                 chupathingy: bool,
-                                 headhunter: bool,
+                                 flags: MenuStyleGametypeRulesFlags,
                                  headhunter_skulls: i32,
                                  score_to_win: i32, lives: i32,
                                  respawn_time: i32, weapon_set: i32)
     -> i32 {
-    if !chupathingy || size <= 0 { return 0 }
+    if !flags.chupathingy || size <= 0 { return 0 }
     let mut_room = menu_style_room_for_rules(text, size)
     let rules: [u8; 192] = [0; 192]
-    menu_style_rules_lines(headhunter, headhunter_skulls, score_to_win,
+    menu_style_rules_lines(flags.headhunter, headhunter_skulls, score_to_win,
         lives, respawn_time, weapon_set, mut rules)
     if mut_room > MENU_STYLE_MAX_RULES {
         menu_style_line_add(mut text, size, b"")
@@ -243,7 +248,10 @@ test "menu style card appends respecting seven lines" {
     text[0] = 68; text[1] = 10; text[2] = 65; text[3] = 10
     text[4] = 0
     assert menu_style_room_for_rules(text, 512) == 4
-    let added = menu_style_gametype_rules(mut text, 512, true, false, 0,
+    let added = menu_style_gametype_rules(mut text, 512, MenuStyleGametypeRulesFlags {
+        chupathingy: true,
+        headhunter: false,
+    }, 0,
         25, 5, 0, 2)
     assert added == 4
     // The first appended character is a CR after the description.
@@ -252,7 +260,10 @@ test "menu style card appends respecting seven lines" {
     // Short description leaves room > 4: a blank line then four rules.
     let roomy: [u16; 512] = [0; 512]
     roomy[0] = 68; roomy[1] = 0
-    let added2 = menu_style_gametype_rules(mut roomy, 512, true, true, 20,
+    let added2 = menu_style_gametype_rules(mut roomy, 512, MenuStyleGametypeRulesFlags {
+        chupathingy: true,
+        headhunter: true,
+    }, 20,
         0, 0, 30, 1)
     assert added2 == 4
     assert roomy[1] == 13 && roomy[2] == 10 && roomy[3] == 13 &&
@@ -260,7 +271,10 @@ test "menu style card appends respecting seven lines" {
     assert roomy[5] == 83 && roomy[6] == 107 // "Sk"
     // Off or NONE profile does nothing.
     let untouched: [u16; 512] = [0; 512]
-    assert menu_style_gametype_rules(mut untouched, 512, false, false, 0,
+    assert menu_style_gametype_rules(mut untouched, 512, MenuStyleGametypeRulesFlags {
+        chupathingy: false,
+        headhunter: false,
+    }, 0,
         25, 5, 0, 2) == 0
     assert untouched[0] == 0
 }

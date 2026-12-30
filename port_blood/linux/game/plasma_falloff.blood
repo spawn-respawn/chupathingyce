@@ -41,8 +41,14 @@ pub fn plasma_specular_color(material: u32, tint: [f32; 3]) -> u32 {
     mut_result
 }
 
-pub fn plasma_falloff_bind_allowed(selected: bool, texture_created: bool) -> bool {
-    selected && texture_created
+@derive(Copy)
+pub struct PlasmaFalloffBindAllowedFlags {
+    selected: bool,
+    texture_created: bool,
+}
+
+pub fn plasma_falloff_bind_allowed(flags: PlasmaFalloffBindAllowedFlags) -> bool {
+    flags.selected && flags.texture_created
 }
 
 test "plasma falloff reaches zero smoothly at radius" {
@@ -62,6 +68,12 @@ test "plasma specular normalizes tint and preserves alpha" {
     assert (color & 0xff000000) == 0x80000000
     assert (color & 255) == 16
     assert plasma_specular_tint(0.0, 0.0, 0.0) == [1.0, 1.0, 1.0]
-    assert plasma_falloff_bind_allowed(true, true)
-    assert !plasma_falloff_bind_allowed(true, false)
+    assert plasma_falloff_bind_allowed(PlasmaFalloffBindAllowedFlags {
+        selected: true,
+        texture_created: true,
+    })
+    assert !plasma_falloff_bind_allowed(PlasmaFalloffBindAllowedFlags {
+        selected: true,
+        texture_created: false,
+    })
 }

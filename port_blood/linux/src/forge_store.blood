@@ -102,15 +102,21 @@ pub fn forge_store_rename(map_name: str, file_name: str, title: str,
         title != "" && ok
 }
 
+@derive(Copy)
+pub struct ForgeStoreLoadFlags {
+    exists: bool,
+    clean: bool,
+}
+
 pub fn forge_store_load(map_name: str, file_name: str, size: i32,
-                        exists: bool, clean: bool)
+                        flags: ForgeStoreLoadFlags)
     -> ForgeStoreResult {
     let path = forge_store_file_path(map_name, file_name)
-    if path is .None || !exists {
+    if path is .None || !flags.exists {
         return ForgeStoreResult { ok: false, path: "",
             why: "missing" }
     }
-    if size < 0 || !clean {
+    if size < 0 || !flags.clean {
         return ForgeStoreResult { ok: false, path: "",
             why: "invalid layout" }
     }
@@ -118,19 +124,25 @@ pub fn forge_store_load(map_name: str, file_name: str, size: i32,
         path: match path { .Some(v) => v, .None => "" }, why: "" }
 }
 
+@derive(Copy)
+pub struct ForgeStoreSaveFlags {
+    parent_ok: bool,
+    write_ok: bool,
+}
+
 pub fn forge_store_save(map_name: str, file_name: str, size: i32,
-                        parent_ok: bool, write_ok: bool)
+                        flags: ForgeStoreSaveFlags)
     -> ForgeStoreResult {
     let path = forge_store_file_path(map_name, file_name)
     if path is .None || size <= 0 {
         return ForgeStoreResult { ok: false, path: "",
             why: "invalid save" }
     }
-    if !parent_ok {
+    if !flags.parent_ok {
         return ForgeStoreResult { ok: false, path: "",
             why: "missing folder" }
     }
-    if !write_ok {
+    if !flags.write_ok {
         return ForgeStoreResult { ok: false, path: "",
             why: "write failed" }
     }
@@ -196,11 +208,11 @@ test "forge store sorting load save and date" {
     let sorted = forge_store_list(entries)
     assert sorted[0].name == "a" && sorted[1].name == "b"
     assert forge_store_compare_text("a", "b") == -1
-    let loaded = forge_store_load("m", "f", 10, true, true)
+    let loaded = forge_store_load("m", "f", 10, ForgeStoreLoadFlags { exists: true, clean: true })
     assert loaded.ok && loaded.path == "forge/m/f.bin"
-    assert !forge_store_load("m", "f", 10, false, true).ok
-    assert forge_store_save("m", "f", 10, true, true).ok
-    assert !forge_store_save("m", "f", 10, true, false).ok
+    assert !forge_store_load("m", "f", 10, ForgeStoreLoadFlags { exists: false, clean: true }).ok
+    assert forge_store_save("m", "f", 10, ForgeStoreSaveFlags { parent_ok: true, write_ok: true }).ok
+    assert !forge_store_save("m", "f", 10, ForgeStoreSaveFlags { parent_ok: true, write_ok: false }).ok
     assert forge_store_date_now(0) == "-"
     assert forge_store_date_now(10) == "10"
     assert forge_store_prev_good("m", "f", 3, true) is .Some(_)

@@ -340,25 +340,31 @@ pub fn preview_world_eye(center: PreviewWorldPoint) -> PreviewWorldPoint {
     }
 }
 
+@derive(Copy)
+pub struct PreviewWorldTickEventsFlags {
+    before_equipped: bool,
+    after_equipped: bool,
+    input_fire: bool,
+    trigger_held: bool,
+}
+
 // The sound transitions in tick(): pickup on gaining the weapon, shot when
 // rounds decrease, empty on firing the last empty trigger, hit when
 // shield+health dropped. The returned trigger_held is next frame's state.
-pub fn preview_world_tick_events(before_equipped: bool,
+pub fn preview_world_tick_events(flags: PreviewWorldTickEventsFlags,
                                  before_rounds: u32,
                                  before_vitality: f64,
-                                 after_equipped: bool,
                                  after_rounds: u32, after_health: f64,
-                                 after_shield: f64, input_fire: bool,
-                                 trigger_held: bool)
+                                 after_shield: f64)
                                  -> PreviewWorldSoundEvents {
-    let pickup = after_equipped && !before_equipped
+    let pickup = flags.after_equipped && !flags.before_equipped
     let shot = after_rounds < before_rounds
-    let empty = before_equipped && before_rounds == 0 && input_fire &&
-        !trigger_held
+    let empty = flags.before_equipped && before_rounds == 0 && flags.input_fire &&
+        !flags.trigger_held
     let hit = after_health + after_shield < before_vitality
     PreviewWorldSoundEvents {
         pickup: pickup, shot: shot, empty: empty, hit: hit,
-        trigger_held: input_fire,
+        trigger_held: flags.input_fire,
     }
 }
 
@@ -498,22 +504,47 @@ test "preview world tick motion and sound transitions" {
     preview_world_tick_motion(mut mut_clamp, 0, 0, 0, 1000, false)
     assert mut_clamp.pitch == PREVIEW_WORLD_TICK_PITCH_LIMIT
 
-    let pickup_event = preview_world_tick_events(false, 0, 100.0, true, 0,
-        100.0, 100.0, false, false)
+    let pickup_event = preview_world_tick_events(PreviewWorldTickEventsFlags {
+        before_equipped: false,
+        after_equipped: true,
+        input_fire: false,
+        trigger_held: false,
+    }, 0, 100.0, 0,
+        100.0, 100.0)
     assert pickup_event.pickup && !pickup_event.shot &&
         !pickup_event.empty && !pickup_event.hit
-    let shot_event = preview_world_tick_events(true, 60, 100.0, true, 59,
-        100.0, 100.0, true, false)
+    let shot_event = preview_world_tick_events(PreviewWorldTickEventsFlags {
+        before_equipped: true,
+        after_equipped: true,
+        input_fire: true,
+        trigger_held: false,
+    }, 60, 100.0, 59,
+        100.0, 100.0)
     assert shot_event.shot && !shot_event.empty && !shot_event.hit
     assert shot_event.trigger_held
-    let empty_event = preview_world_tick_events(true, 0, 100.0, true, 0,
-        100.0, 100.0, true, false)
+    let empty_event = preview_world_tick_events(PreviewWorldTickEventsFlags {
+        before_equipped: true,
+        after_equipped: true,
+        input_fire: true,
+        trigger_held: false,
+    }, 0, 100.0, 0,
+        100.0, 100.0)
     assert empty_event.empty && !empty_event.shot
-    let held_empty = preview_world_tick_events(true, 0, 100.0, true, 0,
-        100.0, 100.0, true, true)
+    let held_empty = preview_world_tick_events(PreviewWorldTickEventsFlags {
+        before_equipped: true,
+        after_equipped: true,
+        input_fire: true,
+        trigger_held: true,
+    }, 0, 100.0, 0,
+        100.0, 100.0)
     assert !held_empty.empty
-    let hit_event = preview_world_tick_events(true, 10, 100.0, true, 9,
-        90.0, 5.0, false, true)
+    let hit_event = preview_world_tick_events(PreviewWorldTickEventsFlags {
+        before_equipped: true,
+        after_equipped: true,
+        input_fire: false,
+        trigger_held: true,
+    }, 10, 100.0, 9,
+        90.0, 5.0)
     assert hit_event.hit && !hit_event.trigger_held
     let eye = preview_world_eye(PreviewWorldPoint { x: 1.0, y: 2.0, z: 3.0 })
     assert eye.z == 3.23
@@ -560,9 +591,14 @@ pub fn preview_world_spawn_index_valid(spawns_bytes: u64,
     index < preview_world_spawn_count(spawns_bytes)
 }
 
-pub fn preview_world_guide_enabled(encounter_active: bool,
-                                   input_guide: bool) -> bool {
-    encounter_active && input_guide
+@derive(Copy)
+pub struct PreviewWorldGuideEnabledFlags {
+    encounter_active: bool,
+    input_guide: bool,
+}
+
+pub fn preview_world_guide_enabled(flags: PreviewWorldGuideEnabledFlags) -> bool {
+    flags.encounter_active && flags.input_guide
 }
 
 pub fn preview_world_tick_speed(input_x: i32, input_y: i32,
@@ -586,11 +622,16 @@ pub fn preview_world_tick_sound_mask(events: PreviewWorldSoundEvents) -> u32 {
     mask
 }
 
+@derive(Copy)
+pub struct PreviewWorldSmokePickupOkFlags {
+    equipped_before: bool,
+    equipped_after: bool,
+}
+
 // encounter_smoke's post-step checks: pickup equipped the weapon, and a
 // guided fire reduced rounds by exactly one and dropped target vitality.
-pub fn preview_world_smoke_pickup_ok(equipped_before: bool,
-                                     equipped_after: bool) -> bool {
-    !equipped_before && equipped_after
+pub fn preview_world_smoke_pickup_ok(flags: PreviewWorldSmokePickupOkFlags) -> bool {
+    !flags.equipped_before && flags.equipped_after
 }
 
 pub fn preview_world_smoke_fire_ok(rounds_before: u32, rounds_after: u32,
@@ -614,13 +655,20 @@ pub fn preview_world_smoke_ground_attempts() -> u32 {
     PREVIEW_WORLD_SMOKE_GROUND_TICKS
 }
 
+@derive(Copy)
+pub struct PreviewWorldRoomPlanFlags {
+    loaded: bool,
+    host_ok: bool,
+    renderer_ok: bool,
+    smoke: bool,
+}
+
 // room_world's host/renderer/controls/sound startup gating.
-pub fn preview_world_room_plan(loaded: bool, host_ok: bool,
-                               renderer_ok: bool, smoke: bool)
+pub fn preview_world_room_plan(flags: PreviewWorldRoomPlanFlags)
                                -> PreviewWorldRoomPlan {
-    let open_host = loaded
-    let open_renderer = open_host && host_ok && renderer_ok
-    let interactive = open_renderer && !smoke
+    let open_host = flags.loaded
+    let open_renderer = open_host && flags.host_ok && flags.renderer_ok
+    let interactive = open_renderer && !flags.smoke
     PreviewWorldRoomPlan {
         open_host: open_host,
         open_renderer: open_renderer,
@@ -638,9 +686,18 @@ test "preview world orchestration sound mask and smoke checks" {
     assert preview_world_spawn_count(71 * 28 + 27) == 71
     assert preview_world_spawn_index_valid(71 * 28, 70)
     assert !preview_world_spawn_index_valid(71 * 28, 71)
-    assert preview_world_guide_enabled(true, true)
-    assert !preview_world_guide_enabled(true, false)
-    assert !preview_world_guide_enabled(false, true)
+    assert preview_world_guide_enabled(PreviewWorldGuideEnabledFlags {
+        encounter_active: true,
+        input_guide: true,
+    })
+    assert !preview_world_guide_enabled(PreviewWorldGuideEnabledFlags {
+        encounter_active: true,
+        input_guide: false,
+    })
+    assert !preview_world_guide_enabled(PreviewWorldGuideEnabledFlags {
+        encounter_active: false,
+        input_guide: true,
+    })
     assert preview_world_tick_speed(0, -1, false) == 1.5
     assert preview_world_tick_speed(1, -1, false) == 1.06
     assert preview_world_tick_speed(0, -1, true) == 0.75
@@ -655,8 +712,14 @@ test "preview world orchestration sound mask and smoke checks" {
     assert (mask & PREVIEW_WORLD_SOUND_SHOT) != 0
     assert (mask & PREVIEW_WORLD_SOUND_EMPTY) == 0
     assert (mask & PREVIEW_WORLD_SOUND_HIT) != 0
-    assert preview_world_smoke_pickup_ok(false, true)
-    assert !preview_world_smoke_pickup_ok(true, true)
+    assert preview_world_smoke_pickup_ok(PreviewWorldSmokePickupOkFlags {
+        equipped_before: false,
+        equipped_after: true,
+    })
+    assert !preview_world_smoke_pickup_ok(PreviewWorldSmokePickupOkFlags {
+        equipped_before: true,
+        equipped_after: true,
+    })
     assert preview_world_smoke_fire_ok(60, 59, 100.0, 95.0)
     assert !preview_world_smoke_fire_ok(60, 58, 100.0, 95.0)
     assert !preview_world_smoke_fire_ok(60, 59, 100.0, 100.0)
@@ -667,16 +730,36 @@ test "preview world orchestration sound mask and smoke checks" {
     assert !preview_world_smoke_jump_ok(true, 2.0, 2.02)
     assert preview_world_smoke_ground_attempts() == 30
 
-    let smoke_plan = preview_world_room_plan(true, true, true, true)
+    let smoke_plan = preview_world_room_plan(PreviewWorldRoomPlanFlags {
+        loaded: true,
+        host_ok: true,
+        renderer_ok: true,
+        smoke: true,
+    })
     assert smoke_plan.open_host && smoke_plan.open_renderer &&
         !smoke_plan.load_controls && !smoke_plan.open_sound &&
         smoke_plan.run_play
-    let interactive = preview_world_room_plan(true, true, true, false)
+    let interactive = preview_world_room_plan(PreviewWorldRoomPlanFlags {
+        loaded: true,
+        host_ok: true,
+        renderer_ok: true,
+        smoke: false,
+    })
     assert interactive.load_controls && interactive.open_sound
-    let no_renderer = preview_world_room_plan(true, true, false, false)
+    let no_renderer = preview_world_room_plan(PreviewWorldRoomPlanFlags {
+        loaded: true,
+        host_ok: true,
+        renderer_ok: false,
+        smoke: false,
+    })
     assert no_renderer.open_host && !no_renderer.open_renderer &&
         !no_renderer.run_play
-    let not_loaded = preview_world_room_plan(false, true, true, false)
+    let not_loaded = preview_world_room_plan(PreviewWorldRoomPlanFlags {
+        loaded: false,
+        host_ok: true,
+        renderer_ok: true,
+        smoke: false,
+    })
     assert !not_loaded.open_host && !not_loaded.open_renderer
     let level = preview_world_level_new()
     assert !preview_world_level_ready(level)

@@ -249,18 +249,23 @@ pub fn model_geometry_part_block_clear(uncompressed_count: i32,
     }
 }
 
+@derive(Copy)
+pub struct ModelGeometryPartCheckBoundsFlags {
+    vertex_type_valid: bool,
+    vertices_present: bool,
+    indices_present: bool,
+}
+
 pub fn model_geometry_part_check_bounds(vertex_count: i32,
                                         triangle_count: i32,
-                                        vertex_type_valid: bool,
-                                        vertices_present: bool,
-                                        indices_present: bool) -> bool {
-    if !vertices_present || !indices_present { return false }
+                                        flags: ModelGeometryPartCheckBoundsFlags) -> bool {
+    if !flags.vertices_present || !flags.indices_present { return false }
     if vertex_count < 0 || vertex_count > UNSIGNED_SHORT_MAX ||
         triangle_count < 0 ||
         triangle_count > UNSIGNED_SHORT_MAX / 3 {
         return false
     }
-    vertex_type_valid
+    flags.vertex_type_valid
 }
 
 pub fn animation_check_problem(problem: str) -> bool {

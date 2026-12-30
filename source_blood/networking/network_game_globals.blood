@@ -71,29 +71,39 @@ pub fn network_game_should_accept_remote_connections(
     state.accept_remote_connections
 }
 
+@derive(Copy)
+pub struct NetworkGameHostCheatsRefusedFlags {
+    public_internet_host: bool,
+    password_set: bool,
+    host_cheats: bool,
+}
+
 // network_game_host_cheats_refused: public internet game with another
 // machine and host_cheats off refuses host console changes.
-pub fn network_game_host_cheats_refused(public_internet_host: bool,
-                                        password_set: bool,
-                                        machine_count: i32,
-                                        host_cheats: bool) -> bool {
-    public_internet_host && !password_set && machine_count > 1 &&
-        !host_cheats
+pub fn network_game_host_cheats_refused(flags: NetworkGameHostCheatsRefusedFlags,
+                                        machine_count: i32) -> bool {
+    flags.public_internet_host && !flags.password_set && machine_count > 1 &&
+        !flags.host_cheats
 }
 
 pub fn network_game_solo_game(config_start_with_one_player: bool) -> bool {
     config_start_with_one_player
 }
 
-pub fn network_game_player_is_local(client_present: bool,
+@derive(Copy)
+pub struct NetworkGamePlayerIsLocalFlags {
+    client_present: bool,
+    film_local_machine_bit: bool,
+}
+
+pub fn network_game_player_is_local(flags: NetworkGamePlayerIsLocalFlags,
                                     player_machine_index: i32,
                                     client_machine_index: i32,
-                                    connection: i32,
-                                    film_local_machine_bit: bool) -> bool {
-    if client_present {
+                                    connection: i32) -> bool {
+    if flags.client_present {
         player_machine_index == client_machine_index
     } else if connection == NETWORK_GAME_CONNECTION_FILM_PLAYBACK {
-        !film_local_machine_bit
+        !flags.film_local_machine_bit
     } else {
         true
     }
@@ -114,16 +124,21 @@ pub fn network_game_client_state_name(state: i32) -> str {
     }
 }
 
+@derive(Copy)
+pub struct NetworkGameClientFrameActionFlags {
+    client_started: bool,
+    client_present: bool,
+    idle_result: bool,
+}
+
 // start_frame state logging and error flow policy.
-pub fn network_game_client_frame_action(client_started: bool,
-                                        client_present: bool,
-                                        idle_result: bool,
+pub fn network_game_client_frame_action(flags: NetworkGameClientFrameActionFlags,
                                         client_error: i32,
                                         state: i32,
                                         previous_state: i32) -> i32 {
-    if client_started { return NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME }
-    if !client_present { return NETWORK_GAME_CLIENT_FRAME_ACTION_NONE }
-    if !idle_result { return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR }
+    if flags.client_started { return NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME }
+    if !flags.client_present { return NETWORK_GAME_CLIENT_FRAME_ACTION_NONE }
+    if !flags.idle_result { return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR }
     if client_error != 0 { return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR }
     if !network_game_client_state_valid(state) {
         return NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
@@ -151,31 +166,79 @@ test "network game globals predicates and frame actions" {
     assert network_game_should_accept_remote_connections(state)
     assert network_game_distributed_client(NETWORK_GAME_CONNECTION_NETWORK_CLIENT)
     assert !network_game_distributed_client(NETWORK_GAME_CONNECTION_LOCAL)
-    assert network_game_host_cheats_refused(true, false, 2, false)
-    assert !network_game_host_cheats_refused(true, true, 2, false)
-    assert !network_game_host_cheats_refused(true, false, 2, true)
+    assert network_game_host_cheats_refused(NetworkGameHostCheatsRefusedFlags {
+        public_internet_host: true,
+        password_set: false,
+        host_cheats: false,
+    }, 2)
+    assert !network_game_host_cheats_refused(NetworkGameHostCheatsRefusedFlags {
+        public_internet_host: true,
+        password_set: true,
+        host_cheats: false,
+    }, 2)
+    assert !network_game_host_cheats_refused(NetworkGameHostCheatsRefusedFlags {
+        public_internet_host: true,
+        password_set: false,
+        host_cheats: true,
+    }, 2)
     assert network_game_solo_game(true)
-    assert network_game_player_is_local(true, 2, 2, 1, false)
-    assert !network_game_player_is_local(true, 2, 3, 1, false)
-    assert network_game_player_is_local(false, 0, 0, 0, false)
-    assert !network_game_player_is_local(false, 0, 0,
-        NETWORK_GAME_CONNECTION_FILM_PLAYBACK, true)
+    assert network_game_player_is_local(NetworkGamePlayerIsLocalFlags {
+        client_present: true,
+        film_local_machine_bit: false,
+    }, 2, 2, 1)
+    assert !network_game_player_is_local(NetworkGamePlayerIsLocalFlags {
+        client_present: true,
+        film_local_machine_bit: false,
+    }, 2, 3, 1)
+    assert network_game_player_is_local(NetworkGamePlayerIsLocalFlags {
+        client_present: false,
+        film_local_machine_bit: false,
+    }, 0, 0, 0)
+    assert !network_game_player_is_local(NetworkGamePlayerIsLocalFlags {
+        client_present: false,
+        film_local_machine_bit: true,
+    }, 0, 0,
+        NETWORK_GAME_CONNECTION_FILM_PLAYBACK)
     assert network_game_client_state_name(0) ==
         "searching for a network game ..."
     assert network_game_client_state_name(3) ==
         "client signalled to begin loading for network game"
     assert network_game_client_state_name(99) ==
         "client is in an unknown state"
-    assert network_game_client_frame_action(false, false, true, 0, 0, 0) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: false,
+        client_present: false,
+        idle_result: true,
+    }, 0, 0, 0) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_NONE
-    assert network_game_client_frame_action(true, true, true, 0, 0, 0) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: true,
+        client_present: true,
+        idle_result: true,
+    }, 0, 0, 0) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_END_GAME
-    assert network_game_client_frame_action(false, true, false, 0, 0, 0) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: false,
+        client_present: true,
+        idle_result: false,
+    }, 0, 0, 0) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
-    assert network_game_client_frame_action(false, true, true, 2, 0, 0) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: false,
+        client_present: true,
+        idle_result: true,
+    }, 2, 0, 0) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_ERROR
-    assert network_game_client_frame_action(false, true, true, 0, 2, 1) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: false,
+        client_present: true,
+        idle_result: true,
+    }, 0, 2, 1) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_LOG
-    assert network_game_client_frame_action(false, true, true, 0, 2, 2) ==
+    assert network_game_client_frame_action(NetworkGameClientFrameActionFlags {
+        client_started: false,
+        client_present: true,
+        idle_result: true,
+    }, 0, 2, 2) ==
         NETWORK_GAME_CLIENT_FRAME_ACTION_NONE
 }

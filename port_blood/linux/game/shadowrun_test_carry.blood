@@ -101,12 +101,18 @@ pub fn carry_surface_below(point: ShadowrunCarryPoint, hit: bool,
     (surface_index, ground)
 }
 
-pub fn carry_find_artifact(unit_has_flag: bool, artifact_ground_found: bool,
+@derive(Copy)
+pub struct CarryFindArtifactFlags {
+    unit_has_flag: bool,
+    artifact_ground_found: bool,
+}
+
+pub fn carry_find_artifact(flags: CarryFindArtifactFlags,
                            artifact_position: ShadowrunCarryPoint) -> (bool, bool, ShadowrunCarryPoint) {
-    if unit_has_flag {
+    if flags.unit_has_flag {
         return (true, true, ShadowrunCarryPoint { x: 0.0, y: 0.0, z: 0.0 })
     }
-    if artifact_ground_found {
+    if flags.artifact_ground_found {
         return (true, false, artifact_position)
     }
     (false, false, ShadowrunCarryPoint { x: 0.0, y: 0.0, z: 0.0 })
@@ -139,7 +145,10 @@ pub fn shadowrun_test_carry_input(mut state: ShadowrunCarryState,
        !input.has_player || !input.has_unit {
         return (state, effect, false)
     }
-    let artifact = carry_find_artifact(input.artifact_carried, input.artifact_on_ground, input.artifact_position)
+    let artifact = carry_find_artifact(CarryFindArtifactFlags {
+        unit_has_flag: input.artifact_carried,
+        artifact_ground_found: input.artifact_on_ground,
+    }, input.artifact_position)
     if !artifact.0 { return (state, effect, false) }
     let carried = artifact.1 || input.goal_mode
     let target = if carried { input.goal_position } else { artifact.2 }

@@ -339,6 +339,12 @@ fn contrail_points_equal(a: CameraPoint3, b: CameraPoint3) -> bool {
     a.x == b.x && a.y == b.y && a.z == b.z
 }
 
+@derive(Copy)
+pub struct ContrailAddMarkerPointsFlags {
+    has_previous: bool,
+    force: bool,
+}
+
 // contrail_add_marker_points: generates the point records for one object
 // marker. When a previous point exists its position is interpolated across
 // the burst; otherwise a single marker point is emitted. Returns the number
@@ -350,15 +356,14 @@ pub fn contrail_add_marker_points(
     marker: ContrailMarkerInput,
     object_velocity: CameraVector3,
     previous: ContrailPointDatum,
-    has_previous: bool,
+    options: ContrailAddMarkerPointsFlags,
     point_count: i16,
-    force: bool,
     density: f32,
     definition: ContrailDefinition) -> i32 {
     if point_count <= 0 { return 0 }
-    let new_count = if has_previous { point_count.to_i32() } else { 1 }
+    let new_count = if options.has_previous { point_count.to_i32() } else { 1 }
     if new_count <= 0 || new_count.to_u64() > out.len() { return -1 }
-    if has_previous && !force &&
+    if options.has_previous && !options.force &&
         contrail_points_equal(marker.position, previous.position) {
         return 0
     }
@@ -540,11 +545,16 @@ fn contrail_flag_update(flags: u16, bit: i16, value: bool) -> u16 {
     }
 }
 
-pub fn contrails_initialize_result(contrail_allocated: bool,
-                                   point_allocated: bool) -> i32 {
-    if contrail_allocated && point_allocated {
+@derive(Copy)
+pub struct ContrailsInitializeResultFlags {
+    contrail_allocated: bool,
+    point_allocated: bool,
+}
+
+pub fn contrails_initialize_result(flags: ContrailsInitializeResultFlags) -> i32 {
+    if flags.contrail_allocated && flags.point_allocated {
         CONTRAIL_INITIALIZE_SUCCESS
-    } else if point_allocated {
+    } else if flags.point_allocated {
         CONTRAIL_INITIALIZE_ERROR_DROP_POINT
     } else {
         CONTRAIL_INITIALIZE_ERROR
@@ -563,13 +573,18 @@ pub fn contrails_dispose_from_old_map_actions() -> u32 {
         CONTRAIL_LIFECYCLE_INVALIDATE_CONTRAIL
 }
 
-pub fn contrails_dispose_clear_mask(contrail_present: bool,
-                                    point_present: bool) -> u32 {
+@derive(Copy)
+pub struct ContrailsDisposeClearMaskFlags {
+    contrail_present: bool,
+    point_present: bool,
+}
+
+pub fn contrails_dispose_clear_mask(flags: ContrailsDisposeClearMaskFlags) -> u32 {
     let mut_mask: u32 = 0
-    if contrail_present {
+    if flags.contrail_present {
         mut_mask = mut_mask | CONTRAIL_LIFECYCLE_CLEAR_CONTRAIL
     }
-    if point_present {
+    if flags.point_present {
         mut_mask = mut_mask | CONTRAIL_LIFECYCLE_CLEAR_POINT
     }
     mut_mask
@@ -628,18 +643,25 @@ pub fn contrail_new_datum(mut contrail: ContrailDatum,
     }
 }
 
+@derive(Copy)
+pub struct ContrailUpdateActivityFlags {
+    has_object: bool,
+    active_input: bool,
+}
+
 pub fn contrail_update_activity(mut contrail: ContrailDatum,
                                 definition: ContrailDefinition,
-                                has_object: bool, active_input: bool,
+                                options: ContrailUpdateActivityFlags,
                                 density: f32, emit_dt: f32)
     -> ContrailUpdateActions {
+    let active_input = options.active_input
     let old_active = (contrail.flags & CONTRAIL_FLAG_ACTIVE) != 0
     let mut_changed = false
     let mut_active = old_active
     let mut_emitted = false
     let mut_new_point_count: i16 = 0
     contrail.expired_dt = 0.0
-    if has_object {
+    if options.has_object {
         contrail.density = density
         if active_input != old_active {
             mut_changed = true
@@ -825,7 +847,10 @@ pub fn ffi_contrail_scale_random_value(mut rng_state: [u32], value: f32,
 @export("chupa_blood_halo_contrails_initialize")
 pub fn ffi_contrails_initialize(contrail_allocated: bool,
                                 point_allocated: bool) -> i32 {
-    contrails_initialize_result(contrail_allocated, point_allocated)
+    contrails_initialize_result(ContrailsInitializeResultFlags {
+        contrail_allocated: contrail_allocated,
+        point_allocated: point_allocated,
+    })
 }
 
 @export("chupa_blood_halo_contrails_initialize_for_new_map")
@@ -841,7 +866,10 @@ pub fn ffi_contrails_dispose_from_old_map() -> u32 {
 @export("chupa_blood_halo_contrails_dispose")
 pub fn ffi_contrails_dispose(contrail_present: bool,
                              point_present: bool) -> u32 {
-    contrails_dispose_clear_mask(contrail_present, point_present)
+    contrails_dispose_clear_mask(ContrailsDisposeClearMaskFlags {
+        contrail_present: contrail_present,
+        point_present: point_present,
+    })
 }
 
 @export("chupa_blood_halo_contrails_disconnect_from_structure_bsp")
@@ -903,7 +931,10 @@ pub fn ffi_contrail_update_activities(
     }
     let value = contrail[0]
     let actions = contrail_update_activity(mut value, definition[0],
-        has_object, active_input, density, emit_dt)
+        ContrailUpdateActivityFlags {
+            has_object: has_object,
+            active_input: active_input,
+        }, density, emit_dt)
     contrail[0] = value
     out[0] = actions
 }
@@ -1087,7 +1118,10 @@ test "contrail spawn interpolation and dedup" {
         contrail_point_datum_new(),
     ]
     let count = contrail_add_marker_points(mut rng, mut out, marker,
-        cam_vector3(2.0, 0.0, 0.0), previous, true, 3, true, 0.5,
+        cam_vector3(2.0, 0.0, 0.0), previous, ContrailAddMarkerPointsFlags {
+            has_previous: true,
+            force: true,
+        }, 3, 0.5,
         definition)
     assert count == 3
     assert std.f32.abs(out[0].position.x - (10.0 / 3.0)) < 0.001
@@ -1104,10 +1138,16 @@ test "contrail spawn interpolation and dedup" {
         cam_point3(0.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0),
         ScenarioLocation { leaf_index: 0, cluster_index: 1, bonus: 0 })
     assert contrail_add_marker_points(mut rng, mut small, same,
-        cam_zero_vector(), previous, true, 1, false, 1.0, definition) == 0
+        cam_zero_vector(), previous, ContrailAddMarkerPointsFlags {
+            has_previous: true,
+            force: false,
+        }, 1, 1.0, definition) == 0
     // Without a previous point only one point is emitted.
     let one = contrail_add_marker_points(mut rng, mut small, marker,
-        cam_zero_vector(), previous, false, 3, false, 1.0, definition)
+        cam_zero_vector(), previous, ContrailAddMarkerPointsFlags {
+            has_previous: false,
+            force: false,
+        }, 3, 1.0, definition)
     assert one == 1
     assert small[0].position.x == 10.0
 }
@@ -1144,19 +1184,34 @@ test "contrail frame animation and texture offsets" {
 }
 
 test "contrail lifecycle actions and tick clock" {
-    assert contrails_initialize_result(true, true) ==
+    assert contrails_initialize_result(ContrailsInitializeResultFlags {
+        contrail_allocated: true,
+        point_allocated: true,
+    }) ==
         CONTRAIL_INITIALIZE_SUCCESS
-    assert contrails_initialize_result(false, true) ==
+    assert contrails_initialize_result(ContrailsInitializeResultFlags {
+        contrail_allocated: false,
+        point_allocated: true,
+    }) ==
         CONTRAIL_INITIALIZE_ERROR_DROP_POINT
-    assert contrails_initialize_result(true, false) ==
+    assert contrails_initialize_result(ContrailsInitializeResultFlags {
+        contrail_allocated: true,
+        point_allocated: false,
+    }) ==
         CONTRAIL_INITIALIZE_ERROR
     assert (contrails_initialize_for_new_map_actions() &
         CONTRAIL_LIFECYCLE_MAKE_CONTRAIL_VALID) != 0
     assert (contrails_dispose_from_old_map_actions() &
         CONTRAIL_LIFECYCLE_INVALIDATE_POINT) != 0
-    assert contrails_dispose_clear_mask(true, false) ==
+    assert contrails_dispose_clear_mask(ContrailsDisposeClearMaskFlags {
+        contrail_present: true,
+        point_present: false,
+    }) ==
         CONTRAIL_LIFECYCLE_CLEAR_CONTRAIL
-    assert contrails_dispose_clear_mask(false, true) ==
+    assert contrails_dispose_clear_mask(ContrailsDisposeClearMaskFlags {
+        contrail_present: false,
+        point_present: true,
+    }) ==
         CONTRAIL_LIFECYCLE_CLEAR_POINT
     assert !contrail_reconnect_point_needs_location(
         ScenarioLocation { leaf_index: 0, cluster_index: -1, bonus: 0 })
@@ -1186,13 +1241,15 @@ test "contrail new datum, activity and point generation" {
     assert contrail.sequence_index >= 1 && contrail.sequence_index <= 2
     assert contrail.frame_index == 0
     assert contrail.density == 0.5
-    let actions = contrail_update_activity(mut contrail, definition, true,
-        false, 0.25, 0.1)
+    let actions = contrail_update_activity(mut contrail, definition, ContrailUpdateActivityFlags {
+        has_object: true,
+        active_input: false,
+    }, 0.25, 0.1)
     assert actions.changed == 1 && actions.active == 0
     assert actions.emitted == 1 && actions.new_point_count == 0
     assert contrail.expired_dt == 0.0 && contrail.density == 0.25
     let active_actions = contrail_update_activity(mut contrail, definition,
-        true, true, 0.5, 0.1)
+        ContrailUpdateActivityFlags { has_object: true, active_input: true }, 0.5, 0.1)
     assert active_actions.changed == 1 && active_actions.active == 1
     assert active_actions.new_point_count == 3
     let previous = contrail_point_datum_new()

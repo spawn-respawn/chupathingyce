@@ -113,7 +113,7 @@ pub fn mcc_progress_path(profile: i32, has_directory: bool,
     }
     // The C caller fills a 257-byte buffer and forces its last byte to 0.
     let directory_text = if directory.len() > 256 {
-        directory[0..256].clone()
+        directory[0..std.text.floor_char_boundary(directory, 256)].clone()
     } else {
         directory.clone()
     }
@@ -160,12 +160,18 @@ fn progress_level_matches(record: [u8], offset: u64, length: u64,
     true
 }
 
-pub fn mcc_progress_carry(profile_file: str, has_profile_file: bool,
-                          new_directory: str, has_new_directory: bool,
+@derive(Copy)
+pub struct MccProgressCarryFlags {
+    has_profile_file: bool,
+    has_new_directory: bool,
+}
+
+pub fn mcc_progress_carry(profile_file: str, flags: MccProgressCarryFlags,
+                          new_directory: str,
                           name: str, probe: MccProgressCarryProbe)
     -> MccProgressCarryPlan {
     let failed = MccProgressCarryPlan { ok: false, old_path: "", new_path: "" }
-    if !has_profile_file || !has_new_directory ||
+    if !flags.has_profile_file || !flags.has_new_directory ||
         profile_file.len() >= 257 || new_directory.len() >= 257 {
         return failed
     }
@@ -225,8 +231,10 @@ pub fn mcc_progress_copy(input: MccProgressCopyInput)
             MccProgressCarryProbe { attributes: 0, last_error: 0, copy_ok: true }
         }
         let carry = mcc_progress_carry(input.profile_file,
-            input.has_profile_file, input.new_directory,
-            input.has_new_directory, name, probe)
+            MccProgressCarryFlags {
+                has_profile_file: input.has_profile_file,
+                has_new_directory: input.has_new_directory,
+            }, input.new_directory, name, probe)
         let carry_ok = carry.ok
         carries.push(carry)
         if !carry_ok {
@@ -482,27 +490,39 @@ test "mcc progress carry and copy preserve companions" {
         last_error: 0,
         copy_ok: true,
     }
-    let carry = mcc_progress_carry("d:\\old\\profile.cfg", true,
-        "d:\\new", true, "mcc_completed.dat", probe)
+    let carry = mcc_progress_carry("d:\\old\\profile.cfg", MccProgressCarryFlags {
+        has_profile_file: true,
+        has_new_directory: true,
+    },
+        "d:\\new", "mcc_completed.dat", probe)
     assert carry.ok
     assert carry.old_path == "d:\\old\\mcc_completed.dat"
     assert carry.new_path == "d:\\new\\mcc_completed.dat"
 
-    let missing = mcc_progress_carry("d:\\old\\profile.cfg", true,
-        "d:\\new", true, "titles.txt", MccProgressCarryProbe {
+    let missing = mcc_progress_carry("d:\\old\\profile.cfg", MccProgressCarryFlags {
+        has_profile_file: true,
+        has_new_directory: true,
+    },
+        "d:\\new", "titles.txt", MccProgressCarryProbe {
             attributes: MCC_PROGRESS_INVALID_FILE_ATTRIBUTES,
             last_error: MCC_PROGRESS_ERROR_FILE_NOT_FOUND,
             copy_ok: false,
         })
     assert missing.ok
-    let directory = mcc_progress_carry("d:\\old\\profile.cfg", true,
-        "d:\\new", true, "titles.txt", MccProgressCarryProbe {
+    let directory = mcc_progress_carry("d:\\old\\profile.cfg", MccProgressCarryFlags {
+        has_profile_file: true,
+        has_new_directory: true,
+    },
+        "d:\\new", "titles.txt", MccProgressCarryProbe {
             attributes: MCC_PROGRESS_FILE_ATTRIBUTE_DIRECTORY,
             last_error: 0,
             copy_ok: false,
         })
     assert !directory.ok
-    let no_slash = mcc_progress_carry("profile.cfg", true, "d:\\new", true,
+    let no_slash = mcc_progress_carry("profile.cfg", MccProgressCarryFlags {
+        has_profile_file: true,
+        has_new_directory: true,
+    }, "d:\\new",
         "titles.txt", probe)
     assert !no_slash.ok
 

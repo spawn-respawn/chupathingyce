@@ -113,9 +113,15 @@ fn obj_dec(mut out: [u8], pos: u64, write: bool, value: u64) -> u64 {
     glb_dec(mut out, pos, write, value)
 }
 
-fn obj_signed(mut out: [u8], pos: u64, write: bool, magnitude: u64, negative: bool) -> u64 {
-    let p = if negative { obj_ch(mut out, pos, 45, write) } else { pos }
-    obj_dec(mut out, p, write, magnitude)
+@derive(Copy)
+struct ObjSignedFlags {
+    write: bool,
+    negative: bool,
+}
+
+fn obj_signed(mut out: [u8], pos: u64, flags: ObjSignedFlags, magnitude: u64) -> u64 {
+    let p = if flags.negative { obj_ch(mut out, pos, 45, flags.write) } else { pos }
+    obj_dec(mut out, p, flags.write, magnitude)
 }
 
 fn obj_hex(mut out: [u8], pos: u64, write: bool, digest: [u8; 32]) -> u64 {
@@ -638,14 +644,14 @@ fn obj_struct(tags: [u8], base: u32, schema: [u8], sv: ObjSchema,
                 fail CatalogError.Malformed { at: f_at }
             }
             let b = tags[f_at]
-            if b >= 128 { mut_p = obj_signed(mut out, mut_p, write, (256u64 - b.to_u64()), true) }
+            if b >= 128 { mut_p = obj_signed(mut out, mut_p, ObjSignedFlags { write: write, negative: true }, (256u64 - b.to_u64())) }
             else { mut_p = obj_dec(mut out, mut_p, write, b.to_u64()) }
         } else if ft == 4 {
             if !chupa.assets.span_valid(tags.len(), f_at, 2) {
                 fail CatalogError.Malformed { at: f_at }
             }
             let v = word16(tags, f_at)?
-            if v >= 32768 { mut_p = obj_signed(mut out, mut_p, write, (65536u64 - v.to_u64()), true) }
+            if v >= 32768 { mut_p = obj_signed(mut out, mut_p, ObjSignedFlags { write: write, negative: true }, (65536u64 - v.to_u64())) }
             else { mut_p = obj_dec(mut out, mut_p, write, v.to_u64()) }
         } else if ft == 6 {
             if !chupa.assets.span_valid(tags.len(), f_at, 4) {
@@ -653,7 +659,10 @@ fn obj_struct(tags: [u8], base: u32, schema: [u8], sv: ObjSchema,
             }
             let v = word(tags, f_at)?
             if v >= 0x80000000 {
-                mut_p = obj_signed(mut out, mut_p, write, 0x100000000u64 - v.to_u64(), true)
+                mut_p = obj_signed(mut out, mut_p, ObjSignedFlags {
+                    write: write,
+                    negative: true,
+                }, 0x100000000u64 - v.to_u64())
             } else { mut_p = obj_dec(mut out, mut_p, write, v.to_u64()) }
         } else if ft == 7 {
             if !chupa.assets.span_valid(tags.len(), f_at, 4) {
@@ -761,7 +770,10 @@ fn obj_struct(tags: [u8], base: u32, schema: [u8], sv: ObjSchema,
                 mut_p = obj_lit(mut out, mut_p, [44,34,118,97,108,117,101,34,58], write)
             }
             if raw_signed < 0 {
-                mut_p = obj_signed(mut out, mut_p, write, (-raw_signed.to_i64()).to_u64(), true)
+                mut_p = obj_signed(mut out, mut_p, ObjSignedFlags {
+                    write: write,
+                    negative: true,
+                }, (-raw_signed.to_i64()).to_u64())
             } else {
                 mut_p = obj_dec(mut out, mut_p, write, raw_signed.to_u64())
             }

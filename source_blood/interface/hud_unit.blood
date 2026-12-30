@@ -1900,8 +1900,11 @@ pub fn hud_render_unit_interface(
             }
             let corner = hud_draw_calculate_point(HUD_ANCHOR_BOTTOM_LEFT,
                 hud_definition.blip_placement.offset_x,
-                hud_definition.blip_placement.offset_y, multiplayer, 0.0,
-                input.safe_bounds, input.viewport, input.window, false, 0, 0,
+                hud_definition.blip_placement.offset_y, HudDrawCalculatePointFlags {
+                    in_multiplayer: multiplayer,
+                    has_bitmap: false,
+                }, 0.0,
+                input.safe_bounds, input.viewport, input.window, 0, 0,
                 0, 0)
             let command = hud_unit_draw_command_new()
             command.kind = HUD_UNIT_DRAW_KIND_MOTION_SENSOR

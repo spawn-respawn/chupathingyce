@@ -39,11 +39,18 @@ fn game_list_claims_empty() -> GameListClaims {
     GameListClaims { count: 0, names: [[0; 16]; 4] }
 }
 
+@derive(Copy)
+pub struct GameListClaimsGameOverFlags {
+    running: bool,
+    can_score: bool,
+    server: bool,
+    client: bool,
+}
+
 // A network game that has ended: running and scoring is over, on the host or
 // on a machine that joined it.
-pub fn game_list_claims_game_over(running: bool, can_score: bool,
-                                  server: bool, client: bool) -> bool {
-    running && !can_score && (server || client)
+pub fn game_list_claims_game_over(flags: GameListClaimsGameOverFlags) -> bool {
+    flags.running && !flags.can_score && (flags.server || flags.client)
 }
 
 pub fn game_list_claims_collect(players: [GameListClaimPlayer])
@@ -67,14 +74,26 @@ pub fn game_list_claims_collect(players: [GameListClaimPlayer])
     claims
 }
 
+@derive(Copy)
+pub struct GameListClaimsUpdateFlags {
+    running: bool,
+    can_score: bool,
+    server: bool,
+    client: bool,
+}
+
 // Mirrors game_list_claims_update: claims only on the transition into a
 // finished network game and updates game_over_seen every call.
 pub fn game_list_claims_update(mut state: GameListClaimsState,
-                               running: bool, can_score: bool,
-                               server: bool, client: bool,
+                               flags: GameListClaimsUpdateFlags,
                                players: [GameListClaimPlayer])
     -> GameListClaims {
-    let over = game_list_claims_game_over(running, can_score, server, client)
+    let over = game_list_claims_game_over(GameListClaimsGameOverFlags {
+        running: flags.running,
+        can_score: flags.can_score,
+        server: flags.server,
+        client: flags.client,
+    })
     let claims = if over && !state.game_over_seen {
         game_list_claims_collect(players)
     } else {
@@ -125,29 +144,62 @@ test "game list claims update triggers once per finished-game transition" {
             name: claim_name(66, 0) },
     ]
     // Not running, no network, and still scoring never claim.
-    let idle = game_list_claims_update(mut state, false, false, true, false,
+    let idle = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: false,
+        can_score: false,
+        server: true,
+        client: false,
+    },
         players)
     assert idle.count == 0 && !state.game_over_seen
-    let no_network = game_list_claims_update(mut state, true, false, false,
-        false, players)
+    let no_network = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: false,
+        server: false,
+        client: false,
+    }, players)
     assert no_network.count == 0 && !state.game_over_seen
-    let scoring = game_list_claims_update(mut state, true, true, true, false,
+    let scoring = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: true,
+        server: true,
+        client: false,
+    },
         players)
     assert scoring.count == 0 && !state.game_over_seen
     // Host finishes: the local non-guest player is claimed once.
-    let host = game_list_claims_update(mut state, true, false, true, false,
+    let host = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: false,
+        server: true,
+        client: false,
+    },
         players)
     assert host.count == 1 && state.game_over_seen
     assert host.names[0][0] == 65 && host.names[0][1] == 0
-    let duplicate = game_list_claims_update(mut state, true, false, true,
-        false, players)
+    let duplicate = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: false,
+        server: true,
+        client: false,
+    }, players)
     assert duplicate.count == 0 && state.game_over_seen
     // Leaving the finished state resets the transition edge.
-    let live = game_list_claims_update(mut state, true, true, true, false,
+    let live = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: true,
+        server: true,
+        client: false,
+    },
         players)
     assert live.count == 0 && !state.game_over_seen
     // A joined client finishing later claims again.
-    let client = game_list_claims_update(mut state, true, false, false, true,
+    let client = game_list_claims_update(mut state, GameListClaimsUpdateFlags {
+        running: true,
+        can_score: false,
+        server: false,
+        client: true,
+    },
         players)
     assert client.count == 1 && state.game_over_seen
     assert client.names[0][0] == 65

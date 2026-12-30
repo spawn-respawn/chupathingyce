@@ -124,8 +124,14 @@ pub fn p2p_signal_listing_fits(size: i32) -> bool {
     size >= 0 && size <= MAXIMUM_LISTING_SIZE
 }
 
-pub fn p2p_signal_broker_used(doorbell_only: bool, ours: bool) -> bool {
-    !doorbell_only || ours
+@derive(Copy)
+pub struct P2pSignalBrokerUsedFlags {
+    doorbell_only: bool,
+    ours: bool,
+}
+
+pub fn p2p_signal_broker_used(flags: P2pSignalBrokerUsedFlags) -> bool {
+    !flags.doorbell_only || flags.ours
 }
 
 pub fn p2p_signal_topic_size(hex_chars: i32) -> i32 {
@@ -147,9 +153,9 @@ test "p2p signal brokers doorbell and versions" {
     assert p2p_signal_our_broker("MQTT.CHUPATHINGY.ORG")
     assert !p2p_signal_our_broker("chupathingy.org")
     assert !p2p_signal_our_broker("broker.emqx.io")
-    assert p2p_signal_broker_used(true, true)
-    assert !p2p_signal_broker_used(true, false)
-    assert p2p_signal_broker_used(false, false)
+    assert p2p_signal_broker_used(P2pSignalBrokerUsedFlags { doorbell_only: true, ours: true })
+    assert !p2p_signal_broker_used(P2pSignalBrokerUsedFlags { doorbell_only: true, ours: false })
+    assert p2p_signal_broker_used(P2pSignalBrokerUsedFlags { doorbell_only: false, ours: false })
     assert p2p_signal_topic_size(32) <= TOPIC_SIZE
     assert p2p_signal_listing_fits(MAXIMUM_LISTING_SIZE)
     assert !p2p_signal_listing_fits(MAXIMUM_LISTING_SIZE + 1)

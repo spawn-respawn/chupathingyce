@@ -265,7 +265,7 @@ pub fn save_storage_delete(mut storage: SaveStorage,
         storage.files[mut_cursor] = next_file
         mut_cursor += 1
     }
-    let _ = try { storage.files.pop()? } catch { _ => return false }
+    let _ = try { storage.files.pop()? } catch { std.NotFound { .. } => return false }
     storage.free_bytes += freed
     true
 }
@@ -441,7 +441,7 @@ pub fn save_runtime_create_entry(mut runtime: SaveRuntime,
     let file_index = save_runtime_next_file_index(runtime, file_type)
     if file_index >= SAVE_RUNTIME_MAX_PROFILE_FILES { return -1 }
     let packed = saved_game_file_build_index(file_type, memory_unit,
-        file_index, false, true)
+        file_index, SavedGameFileBuildIndexFlags { read_only: false, valid: true })
     let path = if file_type == SAVED_GAME_FILE_TYPE_PLAYER_PROFILE {
         save_runtime_profile_path(file_index)
     } else {
@@ -474,7 +474,10 @@ pub fn save_runtime_enumerate(runtime: SaveRuntime, file_type: u32,
             (include_default_profiles || entry.read_only == 0) {
             out[mut_count.to_u64()] = saved_game_file_build_index(
                 file_type, 0, entry.index.to_u32(),
-                entry.read_only != 0, entry.valid != 0)
+                SavedGameFileBuildIndexFlags {
+                    read_only: entry.read_only != 0,
+                    valid: entry.valid != 0,
+                })
             mut_count += 1
         }
         i += 1
@@ -506,7 +509,7 @@ pub fn save_runtime_delete_entry(mut runtime: SaveRuntime,
         runtime.entries[mut_cursor] = runtime.entries[mut_cursor + 1]
         mut_cursor += 1
     }
-    let _ = try { runtime.entries.pop()? } catch { _ => return false }
+    let _ = try { runtime.entries.pop()? } catch { std.NotFound { .. } => return false }
     // Indices after the removed entry shift down within the same type.
     let i: u64 = 0
     while i < runtime.entries.len() {
@@ -1004,8 +1007,10 @@ test "save runtime playlist roundtrip and options decoding" {
     let variant_name: [u16; 12] = [84, 101, 115, 116, 0, 0, 0, 0,
         0, 0, 0, 0]
     playlist_profile_set_variant_name(mut variant, variant_name)
-    let options = playlist_profile_options_default(variant, true,
-        false)
+    let options = playlist_profile_options_default(variant, PlaylistProfileOptionsDefaultFlags {
+        has_variant: true,
+        game_browser: false,
+    })
     let modes = playlist_profile_default_modes()
     modes[PLAYLIST_PROFILE_OPTION_ZOMBIE_RESPAWN] = 5
     let index = save_runtime_create_playlist(mut runtime, display,

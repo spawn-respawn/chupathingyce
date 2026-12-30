@@ -606,19 +606,24 @@ pub fn hs_name_listed_any_case(name: str, list: [str]) -> bool {
     false
 }
 
+@derive(Copy)
+pub struct HsNameDeniedToMapScriptsFlags {
+    downloaded: bool,
+    external_global_denied: bool,
+}
+
 // hs_name_denied_to_map_scripts. external_global_denied stands in for
 // hs_external_global_name_denied_to_maps(name).
 pub fn hs_name_denied_to_map_scripts(
-    name: str, downloaded: bool, external_global_denied: bool
-) -> bool {
+    name: str, flags: HsNameDeniedToMapScriptsFlags) -> bool {
     if name.len() == 0 || hs_core_string_equals_ci(name, "cond") {
         return false
     }
     if hs_name_listed_any_case(name, HS_CORE_FUNCTIONS_DENIED_TO_MAPS) ||
-        external_global_denied {
+        flags.external_global_denied {
         return true
     }
-    downloaded && (
+    flags.downloaded && (
         hs_name_listed_any_case(
             name, HS_CORE_FUNCTIONS_DENIED_TO_DOWNLOADED_MAPS) ||
         hs_name_listed_any_case(
@@ -2562,15 +2567,36 @@ test "hs core name lists and distances" {
     assert hs_name_listed_any_case(
         "PRINT", HS_CORE_EXPRESSION_ALLOWED_NAMES)
     assert hs_name_listed("cond", HS_CORE_FUNCTIONS_DENIED_TO_MAPS)
-    assert !hs_name_denied_to_map_scripts("cond", false, false)
-    assert hs_name_denied_to_map_scripts("CRASH", false, false)
-    assert hs_name_denied_to_map_scripts("print", false, true)
-    assert !hs_name_denied_to_map_scripts("sv_say", false, false)
-    assert hs_name_denied_to_map_scripts("sv_say", true, false)
+    assert !hs_name_denied_to_map_scripts("cond", HsNameDeniedToMapScriptsFlags {
+        downloaded: false,
+        external_global_denied: false,
+    })
+    assert hs_name_denied_to_map_scripts("CRASH", HsNameDeniedToMapScriptsFlags {
+        downloaded: false,
+        external_global_denied: false,
+    })
+    assert hs_name_denied_to_map_scripts("print", HsNameDeniedToMapScriptsFlags {
+        downloaded: false,
+        external_global_denied: true,
+    })
+    assert !hs_name_denied_to_map_scripts("sv_say", HsNameDeniedToMapScriptsFlags {
+        downloaded: false,
+        external_global_denied: false,
+    })
+    assert hs_name_denied_to_map_scripts("sv_say", HsNameDeniedToMapScriptsFlags {
+        downloaded: true,
+        external_global_denied: false,
+    })
     assert hs_name_denied_to_map_scripts(
-        "CHEAT_DEATHLESS_PLAYER", true, false)
+        "CHEAT_DEATHLESS_PLAYER", HsNameDeniedToMapScriptsFlags {
+        downloaded: true,
+        external_global_denied: false,
+    })
     assert !hs_name_denied_to_map_scripts(
-        "CHEAT_DEATHLESS_PLAYER", false, false)
+        "CHEAT_DEATHLESS_PLAYER", HsNameDeniedToMapScriptsFlags {
+        downloaded: false,
+        external_global_denied: false,
+    })
     assert hs_node_refusal_reason(
         HS_CORE_REFUSAL_FUNCTION, "crash") ==
         "calls crash, which a map's scripts may not"

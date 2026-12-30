@@ -14,11 +14,17 @@ pub fn mcc_memory_request_valid(address: u32, size: u32) -> bool {
         address >= MCC_MEMORY_MIN_ADDRESS && address <= MCC_MEMORY_MAX_ADDRESS
 }
 
+@derive(Copy)
+pub struct MccMemoryReserveResultFlags {
+    heap_reserved: bool,
+    mapped_ok: bool,
+}
+
 pub fn mcc_memory_reserve_result(address: u32, size: u32,
-                                 heap_reserved: bool, mapped_ok: bool) -> i32 {
+                                 flags: MccMemoryReserveResultFlags) -> i32 {
     if !mcc_memory_request_valid(address, size) { return 22 }
-    if !heap_reserved { return 16 }
-    if !mapped_ok { return 12 }
+    if !flags.heap_reserved { return 16 }
+    if !flags.mapped_ok { return 12 }
     0
 }
 
@@ -26,8 +32,14 @@ pub fn mcc_memory_release_allowed(allocation_present: bool, size: u32) -> bool {
     allocation_present && size == MCC_MEMORY_WINDOW_SIZE
 }
 
-pub fn mcc_memory_windows_release_result(was_window: bool, decommit_ok: bool) -> bool {
-    !was_window || decommit_ok
+@derive(Copy)
+pub struct MccMemoryWindowsReleaseResultFlags {
+    was_window: bool,
+    decommit_ok: bool,
+}
+
+pub fn mcc_memory_windows_release_result(flags: MccMemoryWindowsReleaseResultFlags) -> bool {
+    !flags.was_window || flags.decommit_ok
 }
 
 pub fn mcc_memory_android_release_result(error: i32) -> bool {
@@ -40,19 +52,40 @@ test "MCC memory window request validation" {
     assert !mcc_memory_request_valid(0x50000000, 0x2000000)
     assert !mcc_memory_request_valid(0x30000000, MCC_MEMORY_WINDOW_SIZE)
     assert !mcc_memory_request_valid(0x80000000, MCC_MEMORY_WINDOW_SIZE)
-    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, true, true) == 0
-    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, false, true) == 16
-    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, true, false) == 12
-    assert mcc_memory_reserve_result(1, MCC_MEMORY_WINDOW_SIZE, true, true) == 22
+    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, MccMemoryReserveResultFlags {
+        heap_reserved: true,
+        mapped_ok: true,
+    }) == 0
+    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, MccMemoryReserveResultFlags {
+        heap_reserved: false,
+        mapped_ok: true,
+    }) == 16
+    assert mcc_memory_reserve_result(0x50000000, MCC_MEMORY_WINDOW_SIZE, MccMemoryReserveResultFlags {
+        heap_reserved: true,
+        mapped_ok: false,
+    }) == 12
+    assert mcc_memory_reserve_result(1, MCC_MEMORY_WINDOW_SIZE, MccMemoryReserveResultFlags {
+        heap_reserved: true,
+        mapped_ok: true,
+    }) == 22
 }
 
 test "MCC memory release policy" {
     assert mcc_memory_release_allowed(true, MCC_MEMORY_WINDOW_SIZE)
     assert !mcc_memory_release_allowed(false, MCC_MEMORY_WINDOW_SIZE)
     assert !mcc_memory_release_allowed(true, 1)
-    assert mcc_memory_windows_release_result(false, false)
-    assert mcc_memory_windows_release_result(true, true)
-    assert !mcc_memory_windows_release_result(true, false)
+    assert mcc_memory_windows_release_result(MccMemoryWindowsReleaseResultFlags {
+        was_window: false,
+        decommit_ok: false,
+    })
+    assert mcc_memory_windows_release_result(MccMemoryWindowsReleaseResultFlags {
+        was_window: true,
+        decommit_ok: true,
+    })
+    assert !mcc_memory_windows_release_result(MccMemoryWindowsReleaseResultFlags {
+        was_window: true,
+        decommit_ok: false,
+    })
     assert mcc_memory_android_release_result(0)
     assert !mcc_memory_android_release_result(-1)
 }

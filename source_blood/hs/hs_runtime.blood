@@ -432,10 +432,15 @@ pub fn hs_runtime_equality(type_id: i32, first_bits: i32,
     if not_equal { !equal } else { equal }
 }
 
-pub fn hs_runtime_set_target_valid(is_primitive: bool,
-                                   is_global_variable: bool,
+@derive(Copy)
+pub struct HsRuntimeSetTargetValidFlags {
+    is_primitive: bool,
+    is_global_variable: bool,
+}
+
+pub fn hs_runtime_set_target_valid(flags: HsRuntimeSetTargetValidFlags,
                                    global_type: i32) -> bool {
-    is_primitive && is_global_variable &&
+    flags.is_primitive && flags.is_global_variable &&
         global_type != HS_COMPILE_TYPE_UNPARSED
 }
 
@@ -508,14 +513,26 @@ pub fn hs_runtime_arithmetic_apply(function_index: i32, accumulated_bits: i32,
     std.f32.to_bits(result).to_i32()
 }
 
-pub fn hs_runtime_logical_continue(has_more: bool, is_and: bool,
-                                   result: bool) -> bool {
-    has_more && result == is_and
+@derive(Copy)
+pub struct HsRuntimeLogicalContinueFlags {
+    has_more: bool,
+    is_and: bool,
+    result: bool,
 }
 
-pub fn hs_runtime_logical_combine(is_and: bool, current: bool,
-                                  argument: bool) -> bool {
-    if is_and { current && argument } else { current || argument }
+pub fn hs_runtime_logical_continue(flags: HsRuntimeLogicalContinueFlags) -> bool {
+    flags.has_more && flags.result == flags.is_and
+}
+
+@derive(Copy)
+pub struct HsRuntimeLogicalCombineFlags {
+    is_and: bool,
+    current: bool,
+    argument: bool,
+}
+
+pub fn hs_runtime_logical_combine(flags: HsRuntimeLogicalCombineFlags) -> bool {
+    if flags.is_and { flags.current && flags.argument } else { flags.current || flags.argument }
 }
 
 // begin_random picks the first unevaluated argument from random onward,
@@ -542,11 +559,16 @@ pub fn hs_runtime_begin_random_mark(evaluated_mask: u64, choice: i32) -> u64 {
     evaluated_mask | (1u64 << choice.to_u32())
 }
 
-pub fn hs_runtime_sleep_until_should_return(condition: bool,
-                                            timeout_valid: bool,
+@derive(Copy)
+pub struct HsRuntimeSleepUntilShouldReturnFlags {
+    condition: bool,
+    timeout_valid: bool,
+}
+
+pub fn hs_runtime_sleep_until_should_return(flags: HsRuntimeSleepUntilShouldReturnFlags,
                                             timeout: i32, start_time: i32,
                                             now: i32) -> bool {
-    condition || (timeout_valid && now >= timeout + start_time)
+    flags.condition || (flags.timeout_valid && now >= timeout + start_time)
 }
 
 pub fn hs_runtime_sleep_until_wake(now: i32, ticks: i32,
@@ -560,9 +582,15 @@ pub fn hs_runtime_sleep_until_wake(now: i32, ticks: i32,
     mut_sleep
 }
 
+@derive(Copy)
+pub struct HsRuntimeSleepUpdateFlags {
+    target_found: bool,
+    same_thread: bool,
+}
+
 // hs_evaluate_sleep setting its own or another script thread's sleep time.
 pub fn hs_runtime_sleep_update(target: HsRuntimeThreadSummary,
-                               target_found: bool, same_thread: bool,
+                               options: HsRuntimeSleepUpdateFlags,
                                now: i32, sleep_ticks: i32) -> HsRuntimeSleepUpdate {
     let mut_result = HsRuntimeSleepUpdate {
         applied: false,
@@ -570,14 +598,14 @@ pub fn hs_runtime_sleep_update(target: HsRuntimeThreadSummary,
         previous_sleep_until: target.previous_sleep_until,
         flags: target.flags,
     }
-    if !target_found || sleep_ticks == 0 { return mut_result }
+    if !options.target_found || sleep_ticks == 0 { return mut_result }
     if target.sleep_until == HS_RUNTIME_NONE { return mut_result }
     let new_sleep = if sleep_ticks < 0 {
         HS_RUNTIME_DORMANT_SLEEP
     } else {
         now + sleep_ticks
     }
-    if !same_thread &&
+    if !options.same_thread &&
         (mut_result.flags & HS_RUNTIME_THREAD_FLAG_SLEEPING) == 0 {
         mut_result.flags |= HS_RUNTIME_THREAD_FLAG_SLEEPING
         mut_result.previous_sleep_until = target.sleep_until
@@ -587,10 +615,15 @@ pub fn hs_runtime_sleep_update(target: HsRuntimeThreadSummary,
     mut_result
 }
 
+@derive(Copy)
+pub struct HsRuntimeWakeFlags {
+    stack_expr_is_sleep_until: bool,
+    previous_expr_is_sleep_until: bool,
+}
+
 // hs_wake: restore a suspended sleep, else step off a sleep_until frame.
 pub fn hs_runtime_wake(sleep_until: i32, previous_sleep_until: i32,
-                       flags: u16, stack_expr_is_sleep_until: bool,
-                       previous_expr_is_sleep_until: bool) -> HsRuntimeWakeResult {
+                       flags: u16, options: HsRuntimeWakeFlags) -> HsRuntimeWakeResult {
     let mut_result = HsRuntimeWakeResult {
         sleep_until: sleep_until,
         previous_sleep_until: previous_sleep_until,
@@ -604,11 +637,11 @@ pub fn hs_runtime_wake(sleep_until: i32, previous_sleep_until: i32,
         mut_result.flags &= ~HS_RUNTIME_THREAD_FLAG_SLEEPING
         return mut_result
     }
-    if stack_expr_is_sleep_until {
+    if options.stack_expr_is_sleep_until {
         mut_result.pops = 1
         return mut_result
     }
-    if previous_expr_is_sleep_until {
+    if options.previous_expr_is_sleep_until {
         mut_result.pops = 2
         mut_result.flags &= ~HS_RUNTIME_THREAD_FLAG_IN_FUNCTION_CALL
         return mut_result
@@ -653,11 +686,16 @@ pub fn hs_runtime_thread_is_console(type_id: i32) -> bool {
     type_id == HS_RUNTIME_THREAD_CONSOLE_COMMAND
 }
 
-pub fn hs_runtime_waiting_on_call(executing_thread: bool,
-                                  frame_has_previous: bool,
-                                  caller_is_script: bool,
+@derive(Copy)
+pub struct HsRuntimeWaitingOnCallFlags {
+    executing_thread: bool,
+    frame_has_previous: bool,
+    caller_is_script: bool,
+}
+
+pub fn hs_runtime_waiting_on_call(flags: HsRuntimeWaitingOnCallFlags,
                                   caller_function_index: i32) -> bool {
-    executing_thread && frame_has_previous && !caller_is_script &&
+    flags.executing_thread && flags.frame_has_previous && !flags.caller_is_script &&
         caller_function_index == HS_COMPILE_FUNCTION_SLEEP_UNTIL
 }
 
@@ -834,21 +872,32 @@ pub fn hs_runtime_evaluate_begin_step(has_more_arguments: bool,
     if has_more_arguments { (true, result_bits) } else { (false, result_bits) }
 }
 
+@derive(Copy)
+pub struct HsRuntimeEvaluateIfBranchFlags {
+    condition: bool,
+    has_else: bool,
+}
+
 // hs_evaluate_if branch choice: 0 = then expression, 1 = else expression,
 // 2 = return zero (no else arm).
-pub fn hs_runtime_evaluate_if_branch(condition: bool, has_else: bool) -> i32 {
-    if condition { 0 }
-    else if has_else { 1 }
+pub fn hs_runtime_evaluate_if_branch(flags: HsRuntimeEvaluateIfBranchFlags) -> i32 {
+    if flags.condition { 0 }
+    else if flags.has_else { 1 }
     else { 2 }
 }
 
+@derive(Copy)
+pub struct HsRuntimeSetObjectListReferencesFlags {
+    global_type_is_object_list: bool,
+    is_initializing: bool,
+}
+
 // hs_evaluate_set reference policy for object_list globals.
-pub fn hs_runtime_set_object_list_references(global_type_is_object_list: bool,
-                                             is_initializing: bool)
+pub fn hs_runtime_set_object_list_references(flags: HsRuntimeSetObjectListReferencesFlags)
     -> (bool, bool) {
     // returns (remove_old_reference, add_new_reference)
-    if !global_type_is_object_list { (false, false) }
-    else if is_initializing { (true, false) }
+    if !flags.global_type_is_object_list { (false, false) }
+    else if flags.is_initializing { (true, false) }
     else { (false, true) }
 }
 
@@ -869,44 +918,67 @@ pub fn hs_runtime_argument_slot(argument_index: i32, maximum: i32) -> i32 {
     if argument_index < maximum { argument_index } else { -1 }
 }
 
+@derive(Copy)
+pub struct HsRuntimeThreadRunResultFlags {
+    initialized: bool,
+    alive: bool,
+    alive_after_run: bool,
+    waiting_command_script: bool,
+}
+
 // hs_runtime_thread_run_if_due result codes (0 dead/not run, 1 waiting on a
 // command script, 2 ran and remains alive).
-pub fn hs_runtime_thread_run_result(initialized: bool, alive: bool,
-                                    sleep_until: i32, now: i32,
-                                    alive_after_run: bool,
-                                    waiting_command_script: bool) -> i32 {
-    if !initialized || !alive { return 0 }
+pub fn hs_runtime_thread_run_result(flags: HsRuntimeThreadRunResultFlags,
+                                    sleep_until: i32, now: i32) -> i32 {
+    if !flags.initialized || !flags.alive { return 0 }
     let mut_sleep = sleep_until
     if mut_sleep == -3 { mut_sleep = 0 }
     if mut_sleep < 0 || mut_sleep > now { return 0 }
-    if !alive_after_run { 0 }
-    else if waiting_command_script { 1 }
+    if !flags.alive_after_run { 0 }
+    else if flags.waiting_command_script { 1 }
     else { 2 }
 }
 
+@derive(Copy)
+pub struct HsRuntimeThreadEndEligibleFlags {
+    alive: bool,
+    is_console: bool,
+    is_executing: bool,
+}
+
 // hs_runtime_thread_end eligibility for a console-command thread.
-pub fn hs_runtime_thread_end_eligible(alive: bool, is_console: bool,
-                                      is_executing: bool) -> bool {
-    alive && is_console && !is_executing
+pub fn hs_runtime_thread_end_eligible(flags: HsRuntimeThreadEndEligibleFlags) -> bool {
+    flags.alive && flags.is_console && !flags.is_executing
+}
+
+@derive(Copy)
+pub struct HsRuntimeCommandScriptNewResultFlags {
+    initialized: bool,
+    script_valid: bool,
+    thread_allocated: bool,
+    pushed_frame: bool,
 }
 
 // hs_runtime_command_script_new result: a simple/constant script returns none.
-pub fn hs_runtime_command_script_new_result(initialized: bool,
-                                            script_valid: bool,
-                                            thread_allocated: bool,
-                                            pushed_frame: bool) -> i32 {
+pub fn hs_runtime_command_script_new_result(flags: HsRuntimeCommandScriptNewResultFlags) -> i32 {
     // 0 none, 1 created; caller maps to thread index
-    if !initialized || !script_valid || !thread_allocated || !pushed_frame {
+    if !flags.initialized || !flags.script_valid || !flags.thread_allocated || !flags.pushed_frame {
         0
     } else { 1 }
 }
 
+@derive(Copy)
+pub struct HsRuntimeEndAllThreadsPolicyFlags {
+    is_console: bool,
+    sleeping: bool,
+}
+
 // hs_runtime_end_all_threads / sleep_all_script_threads policy.
 // returns (counted, delete_thread, set_sleeping_false, new_sleep_until)
-pub fn hs_runtime_end_all_threads_policy(is_console: bool,
-                                         sleep_until: i32,
-                                         sleeping: bool) -> (bool, bool, bool, i32) {
-    if is_console { (true, true, false, sleep_until) }
+pub fn hs_runtime_end_all_threads_policy(flags: HsRuntimeEndAllThreadsPolicyFlags,
+                                         sleep_until: i32) -> (bool, bool, bool, i32) {
+    let sleeping = flags.sleeping
+    if flags.is_console { (true, true, false, sleep_until) }
     else {
         let counted = sleep_until >= 0 || sleeping
         (counted, false, sleeping, HS_RUNTIME_DORMANT_SLEEP)
@@ -1008,9 +1080,18 @@ test "hs runtime inspectors and comparisons" {
     assert hs_runtime_values_equal(HS_COMPILE_TYPE_REAL, one_half, one_half)
     assert hs_runtime_equality(HS_COMPILE_TYPE_BOOLEAN, 1, 2, true)
     assert !hs_runtime_equality(HS_COMPILE_TYPE_BOOLEAN, 1, 1, true)
-    assert hs_runtime_set_target_valid(true, true, HS_COMPILE_TYPE_REAL)
-    assert !hs_runtime_set_target_valid(true, false, HS_COMPILE_TYPE_REAL)
-    assert !hs_runtime_set_target_valid(true, true, HS_COMPILE_TYPE_UNPARSED)
+    assert hs_runtime_set_target_valid(HsRuntimeSetTargetValidFlags {
+        is_primitive: true,
+        is_global_variable: true,
+    }, HS_COMPILE_TYPE_REAL)
+    assert !hs_runtime_set_target_valid(HsRuntimeSetTargetValidFlags {
+        is_primitive: true,
+        is_global_variable: false,
+    }, HS_COMPILE_TYPE_REAL)
+    assert !hs_runtime_set_target_valid(HsRuntimeSetTargetValidFlags {
+        is_primitive: true,
+        is_global_variable: true,
+    }, HS_COMPILE_TYPE_UNPARSED)
     let two_bits = std.f32.to_bits(2.0).to_i32()
     assert hs_runtime_inequality(HS_COMPILE_FUNCTION_LT, HS_COMPILE_TYPE_REAL,
         one_half, two_bits)
@@ -1045,12 +1126,36 @@ test "hs runtime arithmetic logical and evaluation steps" {
     let maximum = hs_runtime_arithmetic_apply(
         HS_COMPILE_FUNCTION_MAX, a, b)
     assert std.f32.from_bits(maximum.to_u32()) == 10.0
-    assert hs_runtime_logical_combine(true, true, false) == false
-    assert hs_runtime_logical_combine(false, false, true) == true
-    assert hs_runtime_logical_continue(true, true, true)
-    assert !hs_runtime_logical_continue(true, true, false)
-    assert hs_runtime_logical_continue(true, false, false)
-    assert !hs_runtime_logical_continue(false, false, false)
+    assert hs_runtime_logical_combine(HsRuntimeLogicalCombineFlags {
+        is_and: true,
+        current: true,
+        argument: false,
+    }) == false
+    assert hs_runtime_logical_combine(HsRuntimeLogicalCombineFlags {
+        is_and: false,
+        current: false,
+        argument: true,
+    }) == true
+    assert hs_runtime_logical_continue(HsRuntimeLogicalContinueFlags {
+        has_more: true,
+        is_and: true,
+        result: true,
+    })
+    assert !hs_runtime_logical_continue(HsRuntimeLogicalContinueFlags {
+        has_more: true,
+        is_and: true,
+        result: false,
+    })
+    assert hs_runtime_logical_continue(HsRuntimeLogicalContinueFlags {
+        has_more: true,
+        is_and: false,
+        result: false,
+    })
+    assert !hs_runtime_logical_continue(HsRuntimeLogicalContinueFlags {
+        has_more: false,
+        is_and: false,
+        result: false,
+    })
     assert hs_runtime_begin_random_pick(3, 2, 0) == 2
     assert hs_runtime_begin_random_pick(3, 2, 1u64 << 2) == 0
     assert hs_runtime_begin_random_pick(3, 2,
@@ -1058,9 +1163,18 @@ test "hs runtime arithmetic logical and evaluation steps" {
     assert hs_runtime_begin_random_pick(3, 2, 7) == -1
     assert hs_runtime_begin_random_mark(0, 2) == 4
     assert hs_runtime_begin_random_pick(0, 0, 0) == -1
-    assert hs_runtime_sleep_until_should_return(true, false, -1, 10, 10)
-    assert !hs_runtime_sleep_until_should_return(false, true, 20, 10, 29)
-    assert hs_runtime_sleep_until_should_return(false, true, 20, 10, 30)
+    assert hs_runtime_sleep_until_should_return(HsRuntimeSleepUntilShouldReturnFlags {
+        condition: true,
+        timeout_valid: false,
+    }, -1, 10, 10)
+    assert !hs_runtime_sleep_until_should_return(HsRuntimeSleepUntilShouldReturnFlags {
+        condition: false,
+        timeout_valid: true,
+    }, 20, 10, 29)
+    assert hs_runtime_sleep_until_should_return(HsRuntimeSleepUntilShouldReturnFlags {
+        condition: false,
+        timeout_valid: true,
+    }, 20, 10, 30)
     assert hs_runtime_sleep_until_wake(100, 30, false, -1, 0) == 130
     assert hs_runtime_sleep_until_wake(100, 0, false, -1, 0) == 101
     assert hs_runtime_sleep_until_wake(100, 50, true, 20, 100) == 120
@@ -1070,38 +1184,56 @@ test "hs runtime arithmetic logical and evaluation steps" {
         sleep_until: 500, previous_sleep_until: 50,
     }
     let self_sleep = hs_runtime_sleep_update(
-        target, true, true, 100, 20)
+        target, HsRuntimeSleepUpdateFlags { target_found: true, same_thread: true }, 100, 20)
     assert self_sleep.applied && self_sleep.sleep_until == 120
     assert self_sleep.flags == 0
     let other_sleep = hs_runtime_sleep_update(
-        target, true, false, 100, 20)
+        target, HsRuntimeSleepUpdateFlags { target_found: true, same_thread: false }, 100, 20)
     assert other_sleep.applied && other_sleep.sleep_until == 120
     assert other_sleep.flags == HS_RUNTIME_THREAD_FLAG_SLEEPING
     assert other_sleep.previous_sleep_until == 500
-    let negative = hs_runtime_sleep_update(target, true, true, 100, -5)
+    let negative = hs_runtime_sleep_update(target, HsRuntimeSleepUpdateFlags {
+        target_found: true,
+        same_thread: true,
+    }, 100, -5)
     assert negative.sleep_until == HS_RUNTIME_DORMANT_SLEEP
-    let zero = hs_runtime_sleep_update(target, true, true, 100, 0)
+    let zero = hs_runtime_sleep_update(target, HsRuntimeSleepUpdateFlags {
+        target_found: true,
+        same_thread: true,
+    }, 100, 0)
     assert !zero.applied && zero.sleep_until == 500
     let ended = hs_runtime_sleep_update(
         HsRuntimeThreadSummary {
             type_id: 0, flags: 0, script_index: 3,
             sleep_until: HS_RUNTIME_NONE, previous_sleep_until: 0,
-        }, true, true, 100, 10)
+        }, HsRuntimeSleepUpdateFlags { target_found: true, same_thread: true }, 100, 10)
     assert !ended.applied
 }
 
 test "hs runtime wake scheduling and thread lookup" {
     let restored = hs_runtime_wake(500, 100,
-        HS_RUNTIME_THREAD_FLAG_SLEEPING, false, false)
+        HS_RUNTIME_THREAD_FLAG_SLEEPING, HsRuntimeWakeFlags {
+        stack_expr_is_sleep_until: false,
+        previous_expr_is_sleep_until: false,
+    })
     assert restored.sleep_until == 100
     assert (restored.flags & HS_RUNTIME_THREAD_FLAG_SLEEPING) == 0
     assert restored.pops == 0
-    let popped_one = hs_runtime_wake(500, 100, 0, true, false)
+    let popped_one = hs_runtime_wake(500, 100, 0, HsRuntimeWakeFlags {
+        stack_expr_is_sleep_until: true,
+        previous_expr_is_sleep_until: false,
+    })
     assert popped_one.sleep_until == 0 && popped_one.pops == 1
-    let popped_two = hs_runtime_wake(500, 100, 1, false, true)
+    let popped_two = hs_runtime_wake(500, 100, 1, HsRuntimeWakeFlags {
+        stack_expr_is_sleep_until: false,
+        previous_expr_is_sleep_until: true,
+    })
     assert popped_two.sleep_until == 0 && popped_two.pops == 2
     assert (popped_two.flags & HS_RUNTIME_THREAD_FLAG_IN_FUNCTION_CALL) == 0
-    let ended = hs_runtime_wake(HS_RUNTIME_NONE, 100, 0, true, true)
+    let ended = hs_runtime_wake(HS_RUNTIME_NONE, 100, 0, HsRuntimeWakeFlags {
+        stack_expr_is_sleep_until: true,
+        previous_expr_is_sleep_until: true,
+    })
     assert ended.sleep_until == HS_RUNTIME_NONE && ended.pops == 0
     assert hs_runtime_thread_due(0, 0)
     assert hs_runtime_thread_due(10, 11)
@@ -1125,10 +1257,26 @@ test "hs runtime wake scheduling and thread lookup" {
         "foo") == "[console command]"
     assert hs_runtime_thread_is_console(HS_RUNTIME_THREAD_CONSOLE_COMMAND)
     assert !hs_runtime_thread_is_console(HS_RUNTIME_THREAD_SCRIPT)
-    assert hs_runtime_waiting_on_call(true, true, false, 20)
-    assert !hs_runtime_waiting_on_call(true, false, false, 20)
-    assert !hs_runtime_waiting_on_call(true, true, true, 20)
-    assert !hs_runtime_waiting_on_call(true, true, false, 19)
+    assert hs_runtime_waiting_on_call(HsRuntimeWaitingOnCallFlags {
+        executing_thread: true,
+        frame_has_previous: true,
+        caller_is_script: false,
+    }, 20)
+    assert !hs_runtime_waiting_on_call(HsRuntimeWaitingOnCallFlags {
+        executing_thread: true,
+        frame_has_previous: false,
+        caller_is_script: false,
+    }, 20)
+    assert !hs_runtime_waiting_on_call(HsRuntimeWaitingOnCallFlags {
+        executing_thread: true,
+        frame_has_previous: true,
+        caller_is_script: true,
+    }, 20)
+    assert !hs_runtime_waiting_on_call(HsRuntimeWaitingOnCallFlags {
+        executing_thread: true,
+        frame_has_previous: true,
+        caller_is_script: false,
+    }, 19)
     assert hs_runtime_shift_sleep_time(100, 30) == 130
     assert hs_runtime_shift_sleep_time(-1, 30) == -1
     assert hs_runtime_shift_sleep_time(0, 30) == 0
@@ -1215,36 +1363,118 @@ test "hs runtime stack layout and global reconciliation" {
 test "hs runtime evaluation thread and sleep helpers" {
     assert hs_runtime_evaluate_begin_step(true, 7) == (true, 7)
     assert hs_runtime_evaluate_begin_step(false, 7) == (false, 7)
-    assert hs_runtime_evaluate_if_branch(true, false) == 0
-    assert hs_runtime_evaluate_if_branch(false, true) == 1
-    assert hs_runtime_evaluate_if_branch(false, false) == 2
-    assert hs_runtime_set_object_list_references(true, true) == (true, false)
-    assert hs_runtime_set_object_list_references(true, false) == (false, true)
-    assert hs_runtime_set_object_list_references(false, false) == (false, false)
+    assert hs_runtime_evaluate_if_branch(HsRuntimeEvaluateIfBranchFlags {
+        condition: true,
+        has_else: false,
+    }) == 0
+    assert hs_runtime_evaluate_if_branch(HsRuntimeEvaluateIfBranchFlags {
+        condition: false,
+        has_else: true,
+    }) == 1
+    assert hs_runtime_evaluate_if_branch(HsRuntimeEvaluateIfBranchFlags {
+        condition: false,
+        has_else: false,
+    }) == 2
+    assert hs_runtime_set_object_list_references(HsRuntimeSetObjectListReferencesFlags {
+        global_type_is_object_list: true,
+        is_initializing: true,
+    }) == (true, false)
+    assert hs_runtime_set_object_list_references(HsRuntimeSetObjectListReferencesFlags {
+        global_type_is_object_list: true,
+        is_initializing: false,
+    }) == (false, true)
+    assert hs_runtime_set_object_list_references(HsRuntimeSetObjectListReferencesFlags {
+        global_type_is_object_list: false,
+        is_initializing: false,
+    }) == (false, false)
     assert hs_runtime_sleep_ticks_from_long(30) == 30
     assert hs_runtime_sleep_ticks_from_long(0xffff) == -1
     assert hs_runtime_sleep_target_index(-1, 3, 5) == 3
     assert hs_runtime_sleep_target_index(2, 3, 5) == 5
     assert hs_runtime_argument_slot(0, 4) == 0
     assert hs_runtime_argument_slot(4, 4) == -1
-    assert hs_runtime_thread_run_result(false, true, 0, 10, true, false) == 0
-    assert hs_runtime_thread_run_result(true, false, 0, 10, true, false) == 0
-    assert hs_runtime_thread_run_result(true, true, 20, 10, true, false) == 0
-    assert hs_runtime_thread_run_result(true, true, 0, 10, false, false) == 0
-    assert hs_runtime_thread_run_result(true, true, 0, 10, true, true) == 1
-    assert hs_runtime_thread_run_result(true, true, 0, 10, true, false) == 2
-    assert hs_runtime_thread_end_eligible(true, true, false)
-    assert !hs_runtime_thread_end_eligible(true, true, true)
-    assert !hs_runtime_thread_end_eligible(true, false, false)
-    assert hs_runtime_command_script_new_result(true, true, true, true) == 1
-    assert hs_runtime_command_script_new_result(true, true, true, false) == 0
-    assert hs_runtime_end_all_threads_policy(true, 5, false) ==
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: false,
+        alive: true,
+        alive_after_run: true,
+        waiting_command_script: false,
+    }, 0, 10) == 0
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: true,
+        alive: false,
+        alive_after_run: true,
+        waiting_command_script: false,
+    }, 0, 10) == 0
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: true,
+        alive: true,
+        alive_after_run: true,
+        waiting_command_script: false,
+    }, 20, 10) == 0
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: true,
+        alive: true,
+        alive_after_run: false,
+        waiting_command_script: false,
+    }, 0, 10) == 0
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: true,
+        alive: true,
+        alive_after_run: true,
+        waiting_command_script: true,
+    }, 0, 10) == 1
+    assert hs_runtime_thread_run_result(HsRuntimeThreadRunResultFlags {
+        initialized: true,
+        alive: true,
+        alive_after_run: true,
+        waiting_command_script: false,
+    }, 0, 10) == 2
+    assert hs_runtime_thread_end_eligible(HsRuntimeThreadEndEligibleFlags {
+        alive: true,
+        is_console: true,
+        is_executing: false,
+    })
+    assert !hs_runtime_thread_end_eligible(HsRuntimeThreadEndEligibleFlags {
+        alive: true,
+        is_console: true,
+        is_executing: true,
+    })
+    assert !hs_runtime_thread_end_eligible(HsRuntimeThreadEndEligibleFlags {
+        alive: true,
+        is_console: false,
+        is_executing: false,
+    })
+    assert hs_runtime_command_script_new_result(HsRuntimeCommandScriptNewResultFlags {
+        initialized: true,
+        script_valid: true,
+        thread_allocated: true,
+        pushed_frame: true,
+    }) == 1
+    assert hs_runtime_command_script_new_result(HsRuntimeCommandScriptNewResultFlags {
+        initialized: true,
+        script_valid: true,
+        thread_allocated: true,
+        pushed_frame: false,
+    }) == 0
+    assert hs_runtime_end_all_threads_policy(HsRuntimeEndAllThreadsPolicyFlags {
+        is_console: true,
+        sleeping: false,
+    }, 5) ==
         (true, true, false, 5)
-    assert hs_runtime_end_all_threads_policy(false, 5, false) ==
+    assert hs_runtime_end_all_threads_policy(HsRuntimeEndAllThreadsPolicyFlags {
+        is_console: false,
+        sleeping: false,
+    }, 5) ==
         (true, false, false, HS_RUNTIME_DORMANT_SLEEP)
-    assert hs_runtime_end_all_threads_policy(false, -2, true) ==
+    assert hs_runtime_end_all_threads_policy(HsRuntimeEndAllThreadsPolicyFlags {
+        is_console: false,
+        sleeping: true,
+    }, -2) ==
         (true, false, true, HS_RUNTIME_DORMANT_SLEEP)
-    assert hs_runtime_end_all_threads_policy(false, -2, false) ==
+    assert hs_runtime_end_all_threads_policy(HsRuntimeEndAllThreadsPolicyFlags {
+        is_console: false,
+        sleeping: false,
+    }, -2) ==
         (false, false, false, HS_RUNTIME_DORMANT_SLEEP)
     assert hs_runtime_script_name_match("mission_start", "mission_start")
     assert !hs_runtime_script_name_match("mission_start", "Mission_Start")

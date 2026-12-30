@@ -18,21 +18,30 @@ fn parse_frames(text: str) -> u64 {
     value
 }
 
+@derive(Copy)
+struct StartFlags {
+    scenario: bool,
+    campaign: bool,
+    menu: bool,
+    smoke: bool,
+    hidden: bool,
+    auto_win: bool,
+}
+
 // source/shell/shell_xbox.c: the native command line also supports headless
 // map probes. These deliberately skip all window, renderer and audio devices.
-fn start(root: str, world: str, audio_path: str, definitions_path: str,
-         raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
-         frames: u64, capture: str, save_path: str, auto_win: bool,
+fn start(paths: WorldPaths, raw_map: str, flags: StartFlags,
+         frames: u64, capture: str, save_path: str,
          net_config: NetworkLaunchConfig) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
             chupa.halo.MapCompression, chupa.halo_banks.ScnHost, WindowFocus,
             Overlay, chupa.app.AppHost, std.os.Libc }
     fails { std.sys.IoError } {
     let game = if raw_map.len() != 0 {
-        try { open_raw_world(raw_map, campaign)? }
+        try { open_raw_world(raw_map, flags.campaign)? }
             catch { LoadError.Invalid => return false, _ => ? }
     } else {
-        try { open_world(root, world, audio_path, definitions_path, scenario, campaign)? }
+        try { open_world(paths, OpenWorldFlags { scenario: flags.scenario, campaign: flags.campaign })? }
             catch { LoadError.Invalid => return false, _ => ? }
     }
     if net_config.role != MULTIPLAYER_ROLE_NONE {
@@ -52,28 +61,30 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
             }
         }
     }
-    let ok = if smoke {
+    let ok = if flags.smoke {
         if net_config.role != MULTIPLAYER_ROLE_NONE {
             network_smoke_loop(mut game, frames)?
-        } else if scenario { scenario_smoke(mut game, save_path)? }
+        } else if flags.scenario { scenario_smoke(mut game, save_path)? }
         else { encounter_smoke(mut game)? }
     } else {
-        let shell = shell_initialize(game, hidden, capture.len() > 0)
+        let shell = shell_initialize(game, ShellInitializeFlags {
+            hidden: flags.hidden, capture: capture.len() > 0,
+        })
         if shell.host == 0 {
             close_world(mut game)
             out("native: shell initialization failed\n")?
             return false
         }
         let success = try {
-            main_loop(mut shell, mut game, hidden, frames, capture, menu,
-                std.path.join(root, "frontend"), "build/campaign/ui", raw_map,
-                save_path, auto_win)?
+            main_loop(mut shell, mut game, frames, capture,
+                MainLoopFlags { hidden: flags.hidden, menu: flags.menu, auto_win: flags.auto_win },
+                std.path.join(paths.root, "frontend"), raw_map, save_path)?
         } catch { std.sys.IoError { .. } => false }
         shell_dispose(shell)
         success
     }
     close_world(mut game)
-    if ok && (audio_path.len() > 0 || raw_map.len() > 0) { out("audio: map playback drained\n")? }
+    if ok && (paths.audio.len() > 0 || raw_map.len() > 0) { out("audio: map playback drained\n")? }
     ok
 }
 
@@ -240,9 +251,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let ok = provide { chupa.platform.GlbHost, std.Unsafe, chupa.app.AppHost,
                        chupa.halo.MapCompression, chupa.halo_banks.ScnHost,
                        WindowFocus, Overlay, std.os.Libc } {
-        start(mut_root, mut_world, audio_path, definitions_path, raw_map,
-            scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture,
-            mut_save_path, mut_auto_win, mut_net)?
+        start(WorldPaths {
+            root: move mut_root, world: move mut_world,
+            audio: move audio_path, definitions: move definitions_path,
+        }, raw_map, StartFlags {
+            scenario: scenario,
+            campaign: campaign,
+            menu: menu,
+            smoke: mut_smoke,
+            hidden: mut_hidden,
+            auto_win: mut_auto_win,
+        }, mut_frames, mut_capture,
+            mut_save_path, mut_net)?
     }
     if ok { 0 } else { 1 }
 }

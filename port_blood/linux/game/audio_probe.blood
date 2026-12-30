@@ -167,9 +167,14 @@ pub fn audio_probe_line_keyword(line: str) -> str {
     audio_probe_leaf(line)
 }
 
-pub fn audio_probe_environment_changed_logged(state_active: bool,
-                                              in_spots: bool) -> bool {
-    state_active && in_spots
+@derive(Copy)
+pub struct AudioProbeEnvironmentChangedLoggedFlags {
+    state_active: bool,
+    in_spots: bool,
+}
+
+pub fn audio_probe_environment_changed_logged(flags: AudioProbeEnvironmentChangedLoggedFlags) -> bool {
+    flags.state_active && flags.in_spots
 }
 
 test "audio probe tokens and paths" {
@@ -200,6 +205,12 @@ test "audio probe sound order and angle" {
     assert audio_probe_sound_angle("12@45.5") == 45.5
     assert audio_probe_sound_angle("12@-90") == -90.0
     assert audio_probe_sound_angle("12") == 0.0
-    assert audio_probe_environment_changed_logged(true, true)
-    assert !audio_probe_environment_changed_logged(false, true)
+    assert audio_probe_environment_changed_logged(AudioProbeEnvironmentChangedLoggedFlags {
+        state_active: true,
+        in_spots: true,
+    })
+    assert !audio_probe_environment_changed_logged(AudioProbeEnvironmentChangedLoggedFlags {
+        state_active: false,
+        in_spots: true,
+    })
 }

@@ -4,7 +4,7 @@ namespace chupa.halo_banks
 // Records are the portable 28-byte little-endian layout consumed by the world
 // loaders: position xyz, facing yaw, team, bsp index and four mode shorts.
 
-fn spawn_pass(tags: [u8], section_index: u32, mut out: [u8], write: bool) -> u64 fails { CatalogError, chupa.serialization.ReadError } {
+fn spawn_pass(tags: [u8], section_index: u32, mut out: [u8], write: bool) -> u64 fails { CatalogError } {
     if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
         fail CatalogError.Malformed { at: 32 }
     }
@@ -102,12 +102,12 @@ pub fn ffi_world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
 pub fn world_spawns(tags: [u8], section_index: u32, mut out: [u8]) -> u64 {
     let empty: [u8; 0] = []
         let required = try { spawn_pass(tags, section_index, mut empty, false)? }
-            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+            catch { CatalogError.Malformed { .. } =>
                 return 0xffffffffffffffff }
         if out.len() < required { return required }
         if required == 0 { return 0 }
         let written = try { spawn_pass(tags, section_index, mut out, true)? }
-            catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } =>
+            catch { CatalogError.Malformed { .. } =>
                 return 0xffffffffffffffff }
         if written != required { return 0xffffffffffffffff }
         required

@@ -275,16 +275,21 @@ pub fn bitmap_drawing_fill_rectangle_r5g6b5(mut pixels: [u16], width: i32,
     fill_width > 0
 }
 
+@derive(Copy)
+pub struct BitmapDrawingCopyPlanFlags {
+    has_destination_point: bool,
+    has_destination_clip: bool,
+    has_source_rectangle: bool,
+}
+
 pub fn bitmap_drawing_copy_plan(source_width: i32, source_height: i32,
                                 destination_width: i32,
                                 destination_height: i32,
                                 destination_point_x: i32,
                                 destination_point_y: i32,
-                                has_destination_point: bool,
+                                flags: BitmapDrawingCopyPlanFlags,
                                 destination_clip: BitmapDrawingRect,
-                                has_destination_clip: bool,
-                                source_rectangle: BitmapDrawingRect,
-                                has_source_rectangle: bool) -> BitmapDrawingCopyPlan {
+                                source_rectangle: BitmapDrawingRect) -> BitmapDrawingCopyPlan {
     let invalid = BitmapDrawingCopyPlan {
         valid: false, source_x0: 0, source_y0: 0, source_x1: 0, source_y1: 0,
         destination_x: 0, destination_y: 0,
@@ -297,7 +302,7 @@ pub fn bitmap_drawing_copy_plan(source_width: i32, source_height: i32,
         x0: 0, y0: 0, x1: source_width, y1: source_height,
     }
     let mut_source_bounds = source_bounds
-    if has_source_rectangle {
+    if flags.has_source_rectangle {
         mut_source_bounds = bitmap_drawing_intersect(source_rectangle,
             mut_source_bounds)
     }
@@ -307,11 +312,11 @@ pub fn bitmap_drawing_copy_plan(source_width: i32, source_height: i32,
         x0: 0, y0: 0, x1: destination_width, y1: destination_height,
     }
     let mut_destination_bounds = destination_bounds
-    if has_destination_clip {
+    if flags.has_destination_clip {
         mut_destination_bounds = bitmap_drawing_intersect(destination_clip,
             mut_destination_bounds)
     }
-    if has_destination_point {
+    if flags.has_destination_point {
         mut_source_bounds = bitmap_drawing_offset_rect(mut_source_bounds,
             destination_point_x, destination_point_y)
     }
@@ -322,7 +327,7 @@ pub fn bitmap_drawing_copy_plan(source_width: i32, source_height: i32,
     if bitmap_drawing_rect_empty(mut_source_bounds) { return invalid }
     let adjusted_destination_x = mut_source_bounds.x0
     let adjusted_destination_y = mut_source_bounds.y0
-    if has_destination_point {
+    if flags.has_destination_point {
         mut_source_bounds = bitmap_drawing_offset_rect(mut_source_bounds,
             -destination_point_x, -destination_point_y)
     }
@@ -415,6 +420,13 @@ pub fn bitmap_drawing_modulate_a8r8g8b8(source_pixel: u32,
     (alpha << 24) | (red << 16) | (green << 8) | blue
 }
 
+@derive(Copy)
+pub struct BitmapDrawingCopyA8r8g8b8Flags {
+    has_destination_point: bool,
+    has_destination_clip: bool,
+    has_source_rectangle: bool,
+}
+
 pub fn bitmap_drawing_copy_a8r8g8b8(mut destination: [u32],
                                     destination_width: i32,
                                     destination_height: i32,
@@ -422,11 +434,9 @@ pub fn bitmap_drawing_copy_a8r8g8b8(mut destination: [u32],
                                     source_height: i32,
                                     destination_point_x: i32,
                                     destination_point_y: i32,
-                                    has_destination_point: bool,
+                                    options: BitmapDrawingCopyA8r8g8b8Flags,
                                     destination_clip: BitmapDrawingRect,
-                                    has_destination_clip: bool,
                                     source_rectangle: BitmapDrawingRect,
-                                    has_source_rectangle: bool,
                                     flags: i32, color: u32) -> bool {
     if flags < 0 || flags >= BITMAP_DRAWING_COPY_FLAG_COUNT {
         return false
@@ -439,8 +449,11 @@ pub fn bitmap_drawing_copy_a8r8g8b8(mut destination: [u32],
     }
     let plan = bitmap_drawing_copy_plan(source_width, source_height,
         destination_width, destination_height, destination_point_x,
-        destination_point_y, has_destination_point, destination_clip,
-        has_destination_clip, source_rectangle, has_source_rectangle)
+        destination_point_y, BitmapDrawingCopyPlanFlags {
+        has_destination_point: options.has_destination_point,
+        has_destination_clip: options.has_destination_clip,
+        has_source_rectangle: options.has_source_rectangle,
+    }, destination_clip, source_rectangle)
     if !plan.valid { return false }
     let y = plan.source_y0
     while y < plan.source_y1 {
@@ -715,6 +728,13 @@ fn bitmap_drawing_write_u32(mut bytes: [u8], at: u64, value: u32) {
     bytes[at + 3] = ((value >> 24) & 0xFF).to_u8()
 }
 
+@derive(Copy)
+pub struct BitmapDrawingCopyFlags {
+    has_destination_point: bool,
+    has_destination_clip: bool,
+    has_source_rectangle: bool,
+}
+
 // bitmap_copy: the full translation-table copy across caller-owned pixel
 // buffers. Source and destination formats select the translation mode from
 // bitmap_drawing_translation_mode; the plan clips the source/destination
@@ -726,9 +746,9 @@ pub fn bitmap_drawing_copy(
     destination_format: i16, source: [u8], source_width: i32,
     source_height: i32, source_format: i16,
     destination_point_x: i32, destination_point_y: i32,
-    has_destination_point: bool,
-    destination_clip: BitmapDrawingRect, has_destination_clip: bool,
-    source_rectangle: BitmapDrawingRect, has_source_rectangle: bool,
+    options: BitmapDrawingCopyFlags,
+    destination_clip: BitmapDrawingRect,
+    source_rectangle: BitmapDrawingRect,
     flags: i32, color: u32) -> bool {
     let source_bpp = bitmap_drawing_bytes_per_pixel(source_format)
     let destination_bpp = bitmap_drawing_bytes_per_pixel(destination_format)
@@ -749,8 +769,11 @@ pub fn bitmap_drawing_copy(
     if translation == BITMAP_DRAWING_COPY_NONE { return false }
     let plan = bitmap_drawing_copy_plan(source_width, source_height,
         destination_width, destination_height, destination_point_x,
-        destination_point_y, has_destination_point, destination_clip,
-        has_destination_clip, source_rectangle, has_source_rectangle)
+        destination_point_y, BitmapDrawingCopyPlanFlags {
+        has_destination_point: options.has_destination_point,
+        has_destination_clip: options.has_destination_clip,
+        has_source_rectangle: options.has_source_rectangle,
+    }, destination_clip, source_rectangle)
     if !plan.valid { return false }
     let y = plan.source_y0
     while y < plan.source_y1 {
@@ -1072,15 +1095,23 @@ test "bitmap drawing rect intersection clip and fill" {
 }
 
 test "bitmap drawing copy plan and a8r8g8b8 copy modes" {
-    let plan = bitmap_drawing_copy_plan(4, 4, 8, 8, 2, 2, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 8, y1: 8 }, true,
-        BitmapDrawingRect { x0: 1, y0: 1, x1: 4, y1: 4 }, true)
+    let plan = bitmap_drawing_copy_plan(4, 4, 8, 8, 2, 2, BitmapDrawingCopyPlanFlags {
+        has_destination_point: true,
+        has_destination_clip: true,
+        has_source_rectangle: true,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 8, y1: 8 },
+        BitmapDrawingRect { x0: 1, y0: 1, x1: 4, y1: 4 })
     assert plan.valid && plan.source_x0 == 1 && plan.source_y0 == 1
     assert plan.source_x1 == 4 && plan.source_y1 == 4
     assert plan.destination_x == 2 && plan.destination_y == 2
-    let clipped = bitmap_drawing_copy_plan(4, 4, 4, 4, 0, 0, true,
-        BitmapDrawingRect { x0: 2, y0: 0, x1: 4, y1: 4 }, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, true)
+    let clipped = bitmap_drawing_copy_plan(4, 4, 4, 4, 0, 0, BitmapDrawingCopyPlanFlags {
+        has_destination_point: true,
+        has_destination_clip: true,
+        has_source_rectangle: true,
+    },
+        BitmapDrawingRect { x0: 2, y0: 0, x1: 4, y1: 4 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 })
     assert clipped.valid && clipped.source_x0 == 2 && clipped.source_x1 == 4
     assert clipped.destination_x == 2
     let source: [u32; 16] = [
@@ -1091,29 +1122,45 @@ test "bitmap drawing copy plan and a8r8g8b8 copy modes" {
     ]
     let destination: [u32; 16] = [0; 16]
     assert bitmap_drawing_copy_a8r8g8b8(mut destination, 4, 4, source, 4, 4,
-        0, 0, true, BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false, 0, 0)
+        0, 0, BitmapDrawingCopyA8r8g8b8Flags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    }, BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, 0, 0)
     assert destination[0] == 1 && destination[5] == 6 && destination[15] == 16
     let blended: [u32; 16] = [0; 16]
     let blend_ok = bitmap_drawing_copy_a8r8g8b8(mut blended, 4, 4, source, 4,
-        4, 0, 0, true, BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false, 1,
+        4, 0, 0, BitmapDrawingCopyA8r8g8b8Flags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    }, BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, 1,
         0xFFFFFFFF)
     assert blend_ok && blended[0] == 0 && blended[15] == 0
     let modulated: [u32; 16] = [0; 16]
     let source_white: [u32; 16] = [0xFFFFFFFF; 16]
     let mod_ok = bitmap_drawing_copy_a8r8g8b8(mut modulated, 4, 4,
-        source_white, 4, 4, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false, 2,
+        source_white, 4, 4, 0, 0, BitmapDrawingCopyA8r8g8b8Flags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, 2,
         0x80808080)
     assert mod_ok && modulated[0] == 0x7F7F7F7F
     let source_red: [u32; 16] = [0xFF000000; 16]
     let blended_red: [u32; 16] = [0xFFFFFFFF; 16]
     let mod_blend_ok = bitmap_drawing_copy_a8r8g8b8(mut blended_red, 4, 4,
-        source_red, 4, 4, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, false, 3,
+        source_red, 4, 4, 0, 0, BitmapDrawingCopyA8r8g8b8Flags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 4, y1: 4 }, 3,
         0xFFFFFFFF)
     assert mod_blend_ok && blended_red[0] == 0xFF000000
 }
@@ -1183,9 +1230,13 @@ test "bitmap drawing generic copy across formats" {
     ]
     let dest32: [u8; 16] = [0; 16]
     assert bitmap_drawing_copy(mut dest32, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
-        source_bytes, 2, 2, BITMAPS_FORMAT_R5G6B5, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+        source_bytes, 2, 2, BITMAPS_FORMAT_R5G6B5, 0, 0, BitmapDrawingCopyFlags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, 0, 0)
     assert dest32[0] == 0 && dest32[1] == 0 && dest32[2] == 0xFF &&
         dest32[3] == 0xFF
     assert dest32[4] == 0 && dest32[5] == 0xFF && dest32[6] == 0 &&
@@ -1196,9 +1247,13 @@ test "bitmap drawing generic copy across formats" {
     ]
     let dest16: [u8; 8] = [0; 8]
     assert bitmap_drawing_copy(mut dest16, 2, 2, BITMAPS_FORMAT_R5G6B5,
-        source32_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+        source32_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, BitmapDrawingCopyFlags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, 0, 0)
     let red = dest16[0].to_u32() | (dest16[1].to_u32() << 8)
     let green = dest16[2].to_u32() | (dest16[3].to_u32() << 8)
     assert red == 0xF800 && green == 0x07E0
@@ -1212,20 +1267,32 @@ test "bitmap drawing generic copy across formats" {
         0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0xFF, 0xFF,
     ]
     assert bitmap_drawing_copy(mut blended, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
-        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 1, 0)
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, BitmapDrawingCopyFlags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, 1, 0)
     assert blended[2] == 0xFE && blended[3] == 0xFF
     // Unsupported pair and short buffer fail.
     assert !bitmap_drawing_copy(mut blended, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
-        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8, 0, 0, BitmapDrawingCopyFlags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, 0, 0)
     let short: [u8; 4] = [0; 4]
     assert !bitmap_drawing_copy(mut short, 2, 2, BITMAPS_FORMAT_A8R8G8B8,
-        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, true,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false,
-        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, false, 0, 0)
+        source_red_bytes, 2, 2, BITMAPS_FORMAT_A8R8G8B8, 0, 0, BitmapDrawingCopyFlags {
+        has_destination_point: true,
+        has_destination_clip: false,
+        has_source_rectangle: false,
+    },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 },
+        BitmapDrawingRect { x0: 0, y0: 0, x1: 2, y1: 2 }, 0, 0)
     // Silence unused warning for the u16 fixture.
     assert source16.len() == 4
 }

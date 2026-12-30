@@ -217,8 +217,14 @@ fn convert_yuv(format: TexelFormat, source: [u8], pair_at: u64, x: u64) -> u32 {
         yuv_channel(298 * c + 516 * d + 128))
 }
 
-fn decode_linear(layout: TexelLayout, stride: u64, rows: u64, paired: bool,
-    source: [u8], palette: [u8], mut output: [u8], full_range: bool) {
+@derive(Copy)
+struct DecodeLinearFlags {
+    paired: bool,
+    full_range: bool,
+}
+
+fn decode_linear(layout: TexelLayout, stride: u64, rows: u64, flags: DecodeLinearFlags,
+    source: [u8], palette: [u8], mut output: [u8]) {
     let source_at: u64 = 0
     let remaining = source.len()
     let output_at: u64 = 0
@@ -226,17 +232,17 @@ fn decode_linear(layout: TexelLayout, stride: u64, rows: u64, paired: bool,
     while row < rows {
         let row_bytes = if remaining < layout.pitch_bytes { remaining } else { layout.pitch_bytes }
         let mut_texels = row_bytes / stride
-        if paired {
+        if flags.paired {
             mut_texels = mut_texels - (mut_texels & 1)
         }
         let texels = if mut_texels > layout.width.to_u64() { layout.width.to_u64() } else { mut_texels }
         let x: u64 = 0
         while x < texels {
-            let texel = if paired {
+            let texel = if flags.paired {
                 let pair_at = source_at + (x & 0xfffffffffffffffe) * stride
                 convert_yuv(layout.format, source, pair_at, x)
             } else {
-                convert_texel(layout.format, source, source_at + x * stride, palette, full_range)
+                convert_texel(layout.format, source, source_at + x * stride, palette, flags.full_range)
             }
             write_u32(mut output, output_at + x * 4, texel)
             x += 1
@@ -325,7 +331,10 @@ fn decode_texel_mode(layout: TexelLayout, source: [u8], palette: [u8],
     let stride = texel_bytes(layout.format)
     let paired = layout.format == .YUY2 || layout.format == .UYVY
     if layout.order == .Linear && layout.pitch_bytes != 0 {
-        decode_linear(layout, stride, rows, paired, source, palette, mut destination, full_range)
+        decode_linear(layout, stride, rows, DecodeLinearFlags {
+            paired: paired,
+            full_range: full_range,
+        }, source, palette, mut destination)
         return true
     }
     if layout.order == .Morton && !paired && power_of_two(layout.width) &&

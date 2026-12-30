@@ -351,29 +351,34 @@ pub fn mpbots_squads_help_goal(mut bots: Vec<MpBotsSquadBot>,
 
 fn point_zero() -> Point3 { mpbots_point(0.0, 0.0, 0.0) }
 
+@derive(Copy)
+pub struct MpbotsSquadsFollowGoalFlags {
+    operator_on_foot: bool,
+    leader_on_foot: bool,
+    ground_ok: bool,
+    enabled: bool,
+}
+
 pub fn mpbots_squads_follow_goal(mut bots: Vec<MpBotsSquadBot>,
                                  mut squads: MpBotsSquadsState,
                                  bot_index: i32, position: Point3,
                                  leader_position: Point3,
-                                 operator_on_foot: bool,
-                                 leader_on_foot: bool,
-                                 ground_ok: bool, ground: Point3,
-                                 ground_surface: i32,
-                                 enabled: bool) -> MpBotsGoal {
+                                 flags: MpbotsSquadsFollowGoalFlags, ground: Point3,
+                                 ground_surface: i32) -> MpBotsGoal {
     let none = MpBotsGoal { ok: false, goal: point_zero(),
         surface: NONE }
     if bot_index < 0 || bot_index >= MPBOTS_MAXIMUM ||
-        bot_index.to_u64() >= bots.len() || !enabled { return none }
+        bot_index.to_u64() >= bots.len() || !flags.enabled { return none }
     let idx = bot_index.to_u64()
     if bots[idx].squad == NONE || bots[idx].leader ||
         bots[idx].role != MPBOTS_ROLE_ROAMER { return none }
-    let _ = operator_on_foot
-    if !leader_on_foot || mpbots_squads_distance2d(position,
+    let _ = flags.operator_on_foot
+    if !flags.leader_on_foot || mpbots_squads_distance2d(position,
         leader_position) < MPBOTS_FOLLOW_DISTANCE { return none }
     if bots[idx].follow_surface == NONE ||
         mpbots_squads_distance2d(bots[idx].follow_point, leader_position) >
             MPBOTS_FOLLOW_MOVED {
-        if !ground_ok || ground_surface == NONE { return none }
+        if !flags.ground_ok || ground_surface == NONE { return none }
         bots[idx].follow_point = ground
         bots[idx].follow_surface = ground_surface
         squads.follows += 1
@@ -400,11 +405,16 @@ pub fn mpbots_squads_partner_of(bots: Vec<MpBotsSquadBot>,
     }
 }
 
+@derive(Copy)
+pub struct MpbotsSquadsPaceGoalFlags {
+    enabled: bool,
+    is_ctf: bool,
+}
+
 pub fn mpbots_squads_pace_goal(mut bots: Vec<MpBotsSquadBot>,
                                mut squads: MpBotsSquadsState,
                                bot_index: i32, input: MpBotsSquadInput,
-                               now: i32, enabled: bool,
-                               is_ctf: bool) -> MpBotsGoal {
+                               now: i32, flags: MpbotsSquadsPaceGoalFlags) -> MpBotsGoal {
     let none = MpBotsGoal { ok: false, goal: point_zero(),
         surface: NONE }
     if bot_index < 0 || bot_index >= MPBOTS_MAXIMUM ||
@@ -412,7 +422,7 @@ pub fn mpbots_squads_pace_goal(mut bots: Vec<MpBotsSquadBot>,
     let idx = bot_index.to_u64()
     let state = bots[idx]
     if state.squad == NONE || state.partner == NONE ||
-        state.role != MPBOTS_ROLE_ATTACKER || !enabled || !is_ctf ||
+        state.role != MPBOTS_ROLE_ATTACKER || !flags.enabled || !flags.is_ctf ||
         state.team < 0 || state.team > 1 ||
         state.pace_ticks >= MPBOTS_PACE_TICKS ||
         mpbots_squads_distance2d(input.objective, input.enemy_stand) >
@@ -500,6 +510,11 @@ test "mpbots squads callouts focus and partner" {
     assert mpbots_squads_partner_of(bots, 1, 1, true)
     let follow = mpbots_squads_follow_goal(mut bots, mut squads, 1,
         mpbots_point(0.0, 0.0, 0.0), mpbots_point(20.0, 0.0, 0.0),
-        true, true, true, mpbots_point(20.0, 0.0, 0.0), 9, true)
+        MpbotsSquadsFollowGoalFlags {
+            operator_on_foot: true,
+            leader_on_foot: true,
+            ground_ok: true,
+            enabled: true,
+        }, mpbots_point(20.0, 0.0, 0.0), 9)
     assert follow.ok && follow.surface == 9 && squads.follows == 1
 }

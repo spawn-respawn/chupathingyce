@@ -221,10 +221,15 @@ pub fn map_share_host_download_limit(size: u32) -> u32 {
     }
 }
 
-pub fn map_share_host_upload_rate(kilobytes: i32, dedicated: bool,
-                                  chosen: bool) -> f64 {
+@derive(Copy)
+pub struct MapShareHostUploadRateFlags {
+    dedicated: bool,
+    chosen: bool,
+}
+
+pub fn map_share_host_upload_rate(kilobytes: i32, flags: MapShareHostUploadRateFlags) -> f64 {
     let mut_kilobytes = kilobytes
-    if !dedicated && !chosen {
+    if !flags.dedicated && !flags.chosen {
         mut_kilobytes = MAP_SHARE_HOST_LISTEN_HOST_UPLOAD
     }
     if mut_kilobytes < 16 {
@@ -249,11 +254,16 @@ pub fn map_share_host_cooling(cooldowns: [MapShareHostCooldown],
     false
 }
 
+@derive(Copy)
+pub struct MapShareHostAddressCooldownFlags {
+    answered: bool,
+    offered_once: bool,
+}
+
 // host_machine_left: an unfinished download puts its address on cooldown.
 pub fn map_share_host_address_cooldown(
-    mut cooldowns: [MapShareHostCooldown], address: u32, answered: bool,
-    offered_once: bool, served: u32, total: u32, now: u32) -> bool {
-    if !answered || !offered_once || served >= total { return false }
+    mut cooldowns: [MapShareHostCooldown], address: u32, flags: MapShareHostAddressCooldownFlags, served: u32, total: u32, now: u32) -> bool {
+    if !flags.answered || !flags.offered_once || served >= total { return false }
     if cooldowns.len() == 0 { return false }
     let mut_oldest: i32 = 0
     let index: i32 = 0
@@ -375,18 +385,29 @@ pub fn map_share_host_should_answer(mut machine: MapShareHostMachine,
     }
 }
 
+@derive(Copy)
+pub struct MapShareHostOfferDecisionFlags {
+    sharing_enabled: bool,
+    halo1_title: bool,
+    level_matches: bool,
+    wanted_map: bool,
+    current_file_ok: bool,
+    hash_matches: bool,
+    offered_once: bool,
+    room_for: bool,
+    cooling: bool,
+}
+
 // host_answer's offer result decision.
 pub fn map_share_host_offer_decision(
-    sharing_enabled: bool, halo1_title: bool, level_matches: bool,
-    wanted_map: bool, current_file_ok: bool, hash_matches: bool,
-    offered_once: bool, room_for: bool, cooling: bool) -> u8 {
-    if !sharing_enabled || !halo1_title {
+    flags: MapShareHostOfferDecisionFlags) -> u8 {
+    if !flags.sharing_enabled || !flags.halo1_title {
         return MAP_SHARE_HOST_OFFER_SHARING_OFF
     }
-    if !level_matches || !wanted_map || !current_file_ok || !hash_matches {
+    if !flags.level_matches || !flags.wanted_map || !flags.current_file_ok || !flags.hash_matches {
         return MAP_SHARE_HOST_OFFER_UNAVAILABLE
     }
-    if !offered_once && (!room_for || cooling) {
+    if !flags.offered_once && (!flags.room_for || flags.cooling) {
         return MAP_SHARE_HOST_OFFER_UNAVAILABLE
     }
     MAP_SHARE_HOST_OFFER_OK
@@ -687,22 +708,35 @@ test "map share host download limits and cooldowns" {
         (1000000u64 * 1000 / 16384 + 120000).to_u32()
     assert map_share_host_download_limit(0xffffffff) ==
         MAP_SHARE_HOST_DOWNLOAD_LONGEST
-    assert map_share_host_upload_rate(1024, false, false) ==
+    assert map_share_host_upload_rate(1024, MapShareHostUploadRateFlags {
+        dedicated: false,
+        chosen: false,
+    }) ==
         256.0 * 1024.0
-    assert map_share_host_upload_rate(8, true, true) == 16.0 * 1024.0
-    assert map_share_host_upload_rate(999999, true, true) ==
+    assert map_share_host_upload_rate(8, MapShareHostUploadRateFlags {
+        dedicated: true,
+        chosen: true,
+    }) == 16.0 * 1024.0
+    assert map_share_host_upload_rate(999999, MapShareHostUploadRateFlags {
+        dedicated: true,
+        chosen: true,
+    }) ==
         20480.0 * 1024.0
     let cooldowns: [MapShareHostCooldown; 2] = [
         map_share_host_cooldown_empty(), map_share_host_cooldown_empty(),
     ]
-    assert map_share_host_address_cooldown(mut cooldowns, 0xA000001, true,
-        true, 5, 10, 1000)
+    assert map_share_host_address_cooldown(mut cooldowns, 0xA000001, MapShareHostAddressCooldownFlags {
+        answered: true,
+        offered_once: true,
+    }, 5, 10, 1000)
     assert map_share_host_cooling(cooldowns, 0xA000001, 2000)
     assert !map_share_host_cooling(cooldowns, 0xA000002, 2000)
     assert !map_share_host_cooling(cooldowns, 0xA000001,
         1000 + MAP_SHARE_HOST_ADDRESS_COOLDOWN + 1)
-    assert !map_share_host_address_cooldown(mut cooldowns, 0xA000001, true,
-        true, 10, 10, 2000)
+    assert !map_share_host_address_cooldown(mut cooldowns, 0xA000001, MapShareHostAddressCooldownFlags {
+        answered: true,
+        offered_once: true,
+    }, 10, 10, 2000)
 }
 
 test "map share host machine download and room accounting" {
@@ -754,14 +788,50 @@ test "map share host machine download and room accounting" {
 }
 
 test "map share host offer, stream requests and timeouts" {
-    assert map_share_host_offer_decision(false, true, true, true, true, true,
-        false, true, false) == MAP_SHARE_HOST_OFFER_SHARING_OFF
-    assert map_share_host_offer_decision(true, true, false, true, true, true,
-        false, true, false) == MAP_SHARE_HOST_OFFER_UNAVAILABLE
-    assert map_share_host_offer_decision(true, true, true, true, true, true,
-        false, false, false) == MAP_SHARE_HOST_OFFER_UNAVAILABLE
-    assert map_share_host_offer_decision(true, true, true, true, true, true,
-        true, false, true) == MAP_SHARE_HOST_OFFER_OK
+    assert map_share_host_offer_decision(MapShareHostOfferDecisionFlags {
+        sharing_enabled: false,
+        halo1_title: true,
+        level_matches: true,
+        wanted_map: true,
+        current_file_ok: true,
+        hash_matches: true,
+        offered_once: false,
+        room_for: true,
+        cooling: false,
+    }) == MAP_SHARE_HOST_OFFER_SHARING_OFF
+    assert map_share_host_offer_decision(MapShareHostOfferDecisionFlags {
+        sharing_enabled: true,
+        halo1_title: true,
+        level_matches: false,
+        wanted_map: true,
+        current_file_ok: true,
+        hash_matches: true,
+        offered_once: false,
+        room_for: true,
+        cooling: false,
+    }) == MAP_SHARE_HOST_OFFER_UNAVAILABLE
+    assert map_share_host_offer_decision(MapShareHostOfferDecisionFlags {
+        sharing_enabled: true,
+        halo1_title: true,
+        level_matches: true,
+        wanted_map: true,
+        current_file_ok: true,
+        hash_matches: true,
+        offered_once: false,
+        room_for: false,
+        cooling: false,
+    }) == MAP_SHARE_HOST_OFFER_UNAVAILABLE
+    assert map_share_host_offer_decision(MapShareHostOfferDecisionFlags {
+        sharing_enabled: true,
+        halo1_title: true,
+        level_matches: true,
+        wanted_map: true,
+        current_file_ok: true,
+        hash_matches: true,
+        offered_once: true,
+        room_for: false,
+        cooling: true,
+    }) == MAP_SHARE_HOST_OFFER_OK
     let machine = map_share_host_machine_empty()
     map_share_host_offer_state_apply(mut machine, 1000, 50,
         MAP_SHARE_HOST_OFFER_OK)
@@ -914,13 +984,21 @@ fn map_share_host_cstring_equal(first: [u8], second: [u8]) -> bool {
     false
 }
 
+@derive(Copy)
+pub struct MapShareHostCurrentFileAllowedFlags {
+    file_ok: bool,
+    archive_stock_name: bool,
+    spv3_active: bool,
+    version_found: bool,
+    path_shared: bool,
+}
+
 // host_current_file's gates: custom_maps path, not an archive stock name, no
 // SPV3 mode, a found version and a shared path.
 pub fn map_share_host_current_file_allowed(
-    version: u32, file_ok: bool, archive_stock_name: bool,
-    spv3_active: bool, version_found: bool, path_shared: bool) -> bool {
-    version != 0 && file_ok && !archive_stock_name && !spv3_active &&
-        version_found && path_shared
+    version: u32, flags: MapShareHostCurrentFileAllowedFlags) -> bool {
+    version != 0 && flags.file_ok && !flags.archive_stock_name && !flags.spv3_active &&
+        flags.version_found && flags.path_shared
 }
 
 // host_offer's offer body: 68 bytes (and 108 with the one map file) with the
@@ -1360,20 +1438,55 @@ test "map share host request queue, piece math and frame handling" {
 }
 
 test "map share host machine update, bind, serving and file gates" {
-    assert map_share_host_current_file_allowed(1, true, false, false, true,
-        true)
-    assert !map_share_host_current_file_allowed(0, true, false, false,
-        true, true)
-    assert !map_share_host_current_file_allowed(1, false, false, false,
-        true, true)
-    assert !map_share_host_current_file_allowed(1, true, true, false, true,
-        true)
-    assert !map_share_host_current_file_allowed(1, true, false, true, true,
-        true)
-    assert !map_share_host_current_file_allowed(1, true, false, false,
-        false, true)
-    assert !map_share_host_current_file_allowed(1, true, false, false,
-        true, false)
+    assert map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: false,
+        spv3_active: false,
+        version_found: true,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(0, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: false,
+        spv3_active: false,
+        version_found: true,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: false,
+        archive_stock_name: false,
+        spv3_active: false,
+        version_found: true,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: true,
+        spv3_active: false,
+        version_found: true,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: false,
+        spv3_active: true,
+        version_found: true,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: false,
+        spv3_active: false,
+        version_found: false,
+        path_shared: true,
+    })
+    assert !map_share_host_current_file_allowed(1, MapShareHostCurrentFileAllowedFlags {
+        file_ok: true,
+        archive_stock_name: false,
+        spv3_active: false,
+        version_found: true,
+        path_shared: false,
+    })
     let machine = map_share_host_machine_empty()
     assert map_share_host_machine_bind(mut machine, 0x0a000001, true)
     assert machine.known == 1 && machine.address == 0x0a000001 &&

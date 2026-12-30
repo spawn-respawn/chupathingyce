@@ -156,24 +156,30 @@ pub fn bot_combat_reset(mut state: BotCombatState, tick: i64,
     state.was_grenade = false
 }
 
+@derive(Copy)
+pub struct BotCombatObserveFlags {
+    melee_active: bool,
+    grenade_active: bool,
+}
+
 // Call every simulation tick, even if no target or another goal is running.
 // Only observed falling edges start full cooldowns. Callers sample the two
 // supplied delays on the corresponding edge; no heap/RNG here.
 pub fn bot_combat_observe(mut state: BotCombatState, tick: i64,
-                          melee_active: bool, grenade_active: bool,
+                          flags: BotCombatObserveFlags,
                           melee_delay: u32, grenade_delay: u32) {
     if tick < 0 { return }
     if !state.initialized || tick < state.last_tick {
         bot_combat_reset(mut state, tick, 0)
     }
-    if state.was_melee && !melee_active {
+    if state.was_melee && !flags.melee_active {
         state.melee_ready_tick = combat_deadline(tick, melee_delay)
     }
-    if state.was_grenade && !grenade_active {
+    if state.was_grenade && !flags.grenade_active {
         state.grenade_ready_tick = combat_deadline(tick, grenade_delay)
     }
-    state.was_melee = melee_active
-    state.was_grenade = grenade_active
+    state.was_melee = flags.melee_active
+    state.was_grenade = flags.grenade_active
     state.last_tick = tick
 }
 
@@ -297,7 +303,10 @@ pub fn ffi_bot_combat_observe(mut state: [BotCombatState], tick: i64,
                               melee_delay: u32, grenade_delay: u32) {
     if state.len() == 0 || tick < 0 { return }
     let value = state[0]
-    bot_combat_observe(mut value, tick, melee_active, grenade_active,
+    bot_combat_observe(mut value, tick, BotCombatObserveFlags {
+        melee_active: melee_active,
+        grenade_active: grenade_active,
+    },
         melee_delay, grenade_delay)
     state[0] = value
 }
@@ -336,17 +345,32 @@ test "bot combat reset, observe and retry cooldowns" {
     assert state.melee_retry_tick == 0 && state.grenade_retry_tick == 0
 
     bot_combat_reset(mut state, 100, 30)
-    bot_combat_observe(mut state, 105, true, false, 10, 20)
+    bot_combat_observe(mut state, 105, BotCombatObserveFlags {
+        melee_active: true,
+        grenade_active: false,
+    }, 10, 20)
     assert state.was_melee && !state.was_grenade
-    bot_combat_observe(mut state, 108, false, false, 10, 20)
+    bot_combat_observe(mut state, 108, BotCombatObserveFlags {
+        melee_active: false,
+        grenade_active: false,
+    }, 10, 20)
     assert !state.was_melee && state.melee_ready_tick == 118
-    bot_combat_observe(mut state, 109, true, true, 10, 20)
-    bot_combat_observe(mut state, 110, true, false, 10, 20)
+    bot_combat_observe(mut state, 109, BotCombatObserveFlags {
+        melee_active: true,
+        grenade_active: true,
+    }, 10, 20)
+    bot_combat_observe(mut state, 110, BotCombatObserveFlags {
+        melee_active: true,
+        grenade_active: false,
+    }, 10, 20)
     assert state.grenade_ready_tick == 130
 
     let rewound = bot_combat_empty_state()
     bot_combat_reset(mut rewound, 50, 5)
-    bot_combat_observe(mut rewound, 40, false, false, 10, 20)
+    bot_combat_observe(mut rewound, 40, BotCombatObserveFlags {
+        melee_active: false,
+        grenade_active: false,
+    }, 10, 20)
     assert rewound.last_tick == 40 && rewound.melee_ready_tick == 40 &&
         rewound.grenade_ready_tick == 40
 
@@ -362,7 +386,10 @@ test "bot combat reset, observe and retry cooldowns" {
 
     bot_combat_reset(mut state, COMBAT_I64_MAX - 1, 10)
     assert state.grenade_ready_tick == COMBAT_I64_MAX
-    bot_combat_observe(mut state, COMBAT_I64_MAX, false, false, 0, 0)
+    bot_combat_observe(mut state, COMBAT_I64_MAX, BotCombatObserveFlags {
+        melee_active: false,
+        grenade_active: false,
+    }, 0, 0)
     assert state.melee_ready_tick == COMBAT_I64_MAX - 1 &&
         state.grenade_ready_tick == COMBAT_I64_MAX
 }

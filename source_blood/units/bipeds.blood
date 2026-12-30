@@ -94,16 +94,22 @@ pub fn biped_physics_pill(origin: CameraPoint3,
     BipedPhysicsPill { base: base, height: height, width: collision_radius }
 }
 
+@derive(Copy)
+pub struct BipedAutoaimPillFlags {
+    use_nodes: bool,
+    spherical: bool,
+}
+
 // biped_get_autoaim_pill: explicit pelvis/head node positions when present,
 // otherwise derived from the physics pill.
-pub fn biped_autoaim_pill(use_nodes: bool, spherical: bool,
+pub fn biped_autoaim_pill(flags: BipedAutoaimPillFlags,
                           pelvis_position: CameraPoint3,
                           head_position: CameraPoint3,
                           physics: BipedPhysicsPill,
                           global_up: CameraVector3,
                           autoaim_width: f32) -> BipedAutoaimPill {
-    if use_nodes {
-        if spherical {
+    if flags.use_nodes {
+        if flags.spherical {
             let base = CameraPoint3 {
                 x: (pelvis_position.x + head_position.x) * 0.5,
                 y: (pelvis_position.y + head_position.y) * 0.5,
@@ -215,14 +221,20 @@ pub fn biped_build_flying_axes(forward: CameraVector3,
     BipedFlyingAxes { left: mut_left, up: mut_up2 }
 }
 
+@derive(Copy)
+pub struct BipedAccelerateFlags {
+    dead: bool,
+    unit_special: bool,
+}
+
 // biped_accelerate: halves acceleration for living units, adds it to the
 // velocity and marks airborne/slipping. The caller supplies the angular
 // random scale (real_random() * pi/2 equivalent) and global up axis.
 pub fn biped_accelerate(mut state: BipedAccelerateState,
-                        acceleration: CameraVector3, dead: bool,
-                        unit_special: bool, angular_velocity_scale: f32,
+                        acceleration: CameraVector3, flags: BipedAccelerateFlags, angular_velocity_scale: f32,
                         global_up: CameraVector3) -> BipedAccelerateState {
-    if unit_special { return state }
+    let dead = flags.dead
+    if flags.unit_special { return state }
     let scaled = if dead {
         acceleration
     } else {
@@ -338,12 +350,20 @@ pub fn biped_reset_defaults(support_surface_index: i32,
         last_falling_communication_time)
 }
 
+@derive(Copy)
+pub struct BipedStartLimpBodyPhysicsFlags {
+    definition_uses_limp_body: bool,
+    debug_disabled: bool,
+    at_rest: bool,
+    airborne: bool,
+    already_active: bool,
+}
+
 pub fn biped_start_limp_body_physics(
-    definition_uses_limp_body: bool, debug_disabled: bool,
-    at_rest: bool, airborne: bool, already_active: bool,
+    flags: BipedStartLimpBodyPhysicsFlags,
     max_relaxation_iterations: i32) -> BipedLimpStart {
-    let start = !debug_disabled && definition_uses_limp_body && at_rest &&
-        !airborne && !already_active
+    let start = !flags.debug_disabled && flags.definition_uses_limp_body && flags.at_rest &&
+        !flags.airborne && !flags.already_active
     BipedLimpStart {
         start: start,
         relaxation_iterations: if start { max_relaxation_iterations } else { 0 },
@@ -364,30 +384,37 @@ pub fn biped_bump_ticks(current_ticks: i8, object_index: i32,
     } else { (current_ticks, false) }
 }
 
+@derive(Copy)
+pub struct BipedFallingDamageDecisionFlags {
+    flying: bool,
+    immune: bool,
+    replaying: bool,
+    jetpack_player: bool,
+}
+
 // biped_falling_damage decision: immune units take none; a collision above
 // min damage scales floating damage, otherwise a non-flying unit below max
 // falling velocity takes maximum-distance damage.
 pub fn biped_falling_damage_decision(
     collision_velocity: f32, falling_velocity: f32,
     minimum_damage_velocity: f32, maximum_damage_velocity: f32,
-    maximum_falling_velocity: f32, flying: bool, immune: bool,
-    replaying: bool, jetpack_player: bool) -> BipedFallingDecision {
+    maximum_falling_velocity: f32, flags: BipedFallingDamageDecisionFlags) -> BipedFallingDecision {
     let result = BipedFallingDecision {
-        applies: false, maximum_distance: false, immune: immune, scale: 0.0,
+        applies: false, maximum_distance: false, immune: flags.immune, scale: 0.0,
     }
-    if replaying || jetpack_player { return result }
+    if flags.replaying || flags.jetpack_player { return result }
     if collision_velocity > minimum_damage_velocity {
         let denominator = maximum_damage_velocity - minimum_damage_velocity
         result.scale = if denominator != 0.0 {
             cam_pin((collision_velocity - minimum_damage_velocity) /
                 denominator, 0.0, 1.0)
         } else { 1.0 }
-        result.applies = !immune
+        result.applies = !flags.immune
         return result
     }
-    if !flying && falling_velocity < -maximum_falling_velocity {
+    if !flags.flying && falling_velocity < -maximum_falling_velocity {
         result.maximum_distance = true
-        result.applies = !immune
+        result.applies = !flags.immune
     }
     result
 }
@@ -442,15 +469,20 @@ pub fn biped_sight_position(estimate_mode: i32,
     result
 }
 
+@derive(Copy)
+pub struct BipedJumpPolicyFlags {
+    airborne: bool,
+    super_jump: bool,
+}
+
 // biped_jump: can only jump when grounded and not hard-landing; applies
 // stun and super-jump scaling to the jump magnitude.
-pub fn biped_jump_policy(airborne: bool, landing: i16, base_jump_velocity: f32,
-                         body_stun: f32, stun_jumping_penalty: f32,
-                         super_jump: bool) -> (bool, f32) {
-    if airborne || landing == 1 { return (false, 0.0) }
+pub fn biped_jump_policy(flags: BipedJumpPolicyFlags, landing: i16, base_jump_velocity: f32,
+                         body_stun: f32, stun_jumping_penalty: f32) -> (bool, f32) {
+    if flags.airborne || landing == 1 { return (false, 0.0) }
     let mut_magnitude = base_jump_velocity *
         (1.0 - body_stun * stun_jumping_penalty)
-    if super_jump { mut_magnitude = mut_magnitude * 4.0 }
+    if flags.super_jump { mut_magnitude = mut_magnitude * 4.0 }
     (true, mut_magnitude)
 }
 
@@ -474,12 +506,17 @@ pub fn biped_slipping_step(slipping_ticks: i16, speed_squared: f32)
         speed_squared > BIPEDS_MINIMUM_SLIPPING_VELOCITY_SQUARED)
 }
 
-pub fn biped_discard_bad_place(outside_of_map: bool,
-                               cluster_none: bool, position_z: f32,
-                               network_may_delete: bool,
-                               game_engine_running: bool) -> bool {
-    !game_engine_running && (outside_of_map || cluster_none) &&
-        position_z < -2000.0 && network_may_delete
+@derive(Copy)
+pub struct BipedDiscardBadPlaceFlags {
+    outside_of_map: bool,
+    cluster_none: bool,
+    network_may_delete: bool,
+    game_engine_running: bool,
+}
+
+pub fn biped_discard_bad_place(flags: BipedDiscardBadPlaceFlags, position_z: f32) -> bool {
+    !flags.game_engine_running && (flags.outside_of_map || flags.cluster_none) &&
+        position_z < -2000.0 && flags.network_may_delete
 }
 
 // biped_snap_facing bank: when a flying living biped banks, apply the bank
@@ -533,13 +570,22 @@ test "biped autoaim pill uses nodes or physics fallback" {
     let physics = biped_physics_pill(cam_point3(0.0, 0.0, 0.0), 0, 0.3,
         1.2, 0.6, 0.0, true)
     let up = cam_vector3(0.0, 0.0, 1.0)
-    let pill = biped_autoaim_pill(true, false, pelvis, head, physics, up, 0.4)
+    let pill = biped_autoaim_pill(BipedAutoaimPillFlags {
+        use_nodes: true,
+        spherical: false,
+    }, pelvis, head, physics, up, 0.4)
     assert pill.base.z == 1.0 && std.f32.abs(pill.height.k - 0.8) < 0.0001
     assert pill.width == 0.4
-    let sphere = biped_autoaim_pill(true, true, pelvis, head, physics, up, 0.5)
+    let sphere = biped_autoaim_pill(BipedAutoaimPillFlags {
+        use_nodes: true,
+        spherical: true,
+    }, pelvis, head, physics, up, 0.5)
     assert std.f32.abs(sphere.base.z - 1.4) < 0.0001
     assert sphere.height.k == 0.0
-    let fallback = biped_autoaim_pill(false, false, pelvis, head, physics, up, 0.3)
+    let fallback = biped_autoaim_pill(BipedAutoaimPillFlags {
+        use_nodes: false,
+        spherical: false,
+    }, pelvis, head, physics, up, 0.3)
     assert std.f32.abs(fallback.base.z - physics.base.z - physics.height * 0.5) < 0.0001
     assert std.f32.abs(fallback.height.k - physics.height * 0.5) < 0.0001
 }
@@ -601,7 +647,7 @@ test "biped acceleration, jump velocity and landing step" {
     }
     let state2 = state
     let accelerated = biped_accelerate(mut state2,
-        cam_vector3(2.0, 0.0, 0.0), false, false, 0.5,
+        cam_vector3(2.0, 0.0, 0.0), BipedAccelerateFlags { dead: false, unit_special: false }, 0.5,
         cam_vector3(0.0, 0.0, 1.0))
     // Living units halve the acceleration before adding it.
     assert std.f32.abs(accelerated.velocity.i - 1.0) < 0.0001
@@ -613,7 +659,7 @@ test "biped acceleration, jump velocity and landing step" {
     // Special units ignore acceleration entirely.
     let state3 = state
     let ignored = biped_accelerate(mut state3, cam_vector3(2.0, 0.0, 0.0),
-        false, true, 0.5, cam_vector3(0.0, 0.0, 1.0))
+        BipedAccelerateFlags { dead: false, unit_special: true }, 0.5, cam_vector3(0.0, 0.0, 1.0))
     assert ignored.velocity.i == 0.0 && ignored.at_rest
     // Jump raises upward velocity to at least the jump magnitude.
     let up = cam_vector3(0.0, 0.0, 1.0)
@@ -636,36 +682,88 @@ test "biped acceleration, jump velocity and landing step" {
 
 test "biped physics support helpers and sight positions" {
     assert biped_foot_frame_index(7) == 7
-    let limp = biped_start_limp_body_physics(true, false, true, false, false,
+    let limp = biped_start_limp_body_physics(BipedStartLimpBodyPhysicsFlags {
+        definition_uses_limp_body: true,
+        debug_disabled: false,
+        at_rest: true,
+        airborne: false,
+        already_active: false,
+    },
         20)
     assert limp.start && limp.relaxation_iterations == 20
-    assert !biped_start_limp_body_physics(false, false, true, false, false,
+    assert !biped_start_limp_body_physics(BipedStartLimpBodyPhysicsFlags {
+        definition_uses_limp_body: false,
+        debug_disabled: false,
+        at_rest: true,
+        airborne: false,
+        already_active: false,
+    },
         20).start
-    assert !biped_start_limp_body_physics(true, true, true, false, false,
+    assert !biped_start_limp_body_physics(BipedStartLimpBodyPhysicsFlags {
+        definition_uses_limp_body: true,
+        debug_disabled: true,
+        at_rest: true,
+        airborne: false,
+        already_active: false,
+    },
         20).start
-    assert !biped_start_limp_body_physics(true, false, false, false, false,
+    assert !biped_start_limp_body_physics(BipedStartLimpBodyPhysicsFlags {
+        definition_uses_limp_body: true,
+        debug_disabled: false,
+        at_rest: false,
+        airborne: false,
+        already_active: false,
+    },
         20).start
     assert biped_bump_ticks(-2, -1, false) == (-1, false)
     assert biped_bump_ticks(-2, 5, false) == (-15, false)
     assert biped_bump_ticks(0, 5, true) == (1, false)
     assert biped_bump_ticks(3, 5, true) == (-15, true)
     let fall = biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0,
-        false, false, false, false)
+        BipedFallingDamageDecisionFlags {
+            flying: false,
+            immune: false,
+            replaying: false,
+            jetpack_player: false,
+        })
     assert fall.applies && !fall.maximum_distance &&
         std.f32.abs(fall.scale - 0.375) < 0.001
     let immune = biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0,
-        false, true, false, false)
+        BipedFallingDamageDecisionFlags {
+            flying: false,
+            immune: true,
+            replaying: false,
+            jetpack_player: false,
+        })
     assert !immune.applies && immune.immune
     let max_fall = biped_falling_damage_decision(1.0, -25.0, 2.0, 10.0, 20.0,
-        false, false, false, false)
+        BipedFallingDamageDecisionFlags {
+            flying: false,
+            immune: false,
+            replaying: false,
+            jetpack_player: false,
+        })
     assert max_fall.applies && max_fall.maximum_distance
     let flying = biped_falling_damage_decision(1.0, -25.0, 2.0, 10.0, 20.0,
-        true, false, false, false)
+        BipedFallingDamageDecisionFlags {
+            flying: true,
+            immune: false,
+            replaying: false,
+            jetpack_player: false,
+        })
     assert !flying.applies && !flying.maximum_distance
-    assert !biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0, false,
-        false, true, false).applies
-    assert !biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0, false,
-        false, false, true).applies
+    assert !biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0, BipedFallingDamageDecisionFlags {
+        flying: false,
+        immune: false,
+        replaying: true,
+        jetpack_player: false,
+    }).applies
+    assert !biped_falling_damage_decision(5.0, -5.0, 2.0, 10.0, 20.0, BipedFallingDamageDecisionFlags {
+        flying: false,
+        immune: false,
+        replaying: false,
+        jetpack_player: true,
+    }).applies
     let adjusted = biped_adjust_placement(cam_point3(0.0, 0.0, 0.0),
         cam_vector3(0.0, 0.0, 1.0), 0.5, BIPEDS_FLAG_PILL_CENTERED_AT_ORIGIN)
     assert adjusted.z == 0.5
@@ -686,19 +784,40 @@ test "biped physics support helpers and sight positions" {
         cam_vector3(1.0, 0.0, 0.0), cam_vector3(2.0, 3.0, 4.0), 0.0, 2.0,
         1.0, 1.0)
     assert gun.x == 2.0 && gun.y == 3.0 && gun.z == 4.0
-    assert biped_jump_policy(true, 0, 10.0, 0.0, 0.0, false) == (false, 0.0)
-    assert biped_jump_policy(false, 1, 10.0, 0.0, 0.0, false) == (false, 0.0)
-    let (jumped, magnitude) = biped_jump_policy(false, 0, 10.0, 0.5, 0.5,
-        false)
+    assert biped_jump_policy(BipedJumpPolicyFlags {
+        airborne: true,
+        super_jump: false,
+    }, 0, 10.0, 0.0, 0.0) == (false, 0.0)
+    assert biped_jump_policy(BipedJumpPolicyFlags {
+        airborne: false,
+        super_jump: false,
+    }, 1, 10.0, 0.0, 0.0) == (false, 0.0)
+    let (jumped, magnitude) = biped_jump_policy(BipedJumpPolicyFlags {
+        airborne: false,
+        super_jump: false,
+    }, 0, 10.0, 0.5, 0.5)
     assert jumped && std.f32.abs(magnitude - 7.5) < 0.001
-    let (_, super) = biped_jump_policy(false, 0, 10.0, 0.0, 0.0, true)
+    let (_, super) = biped_jump_policy(BipedJumpPolicyFlags {
+        airborne: false,
+        super_jump: true,
+    }, 0, 10.0, 0.0, 0.0)
     assert super == 40.0
     assert biped_landing_update_step(1, 3, 1) == (2, 1, BIPED_STATE_LAND_HARD)
     assert biped_landing_update_step(2, 3, 1) == (3, -1, BIPED_STATE_LAND_SOFT)
     assert biped_slipping_step(3, 0.01).1
     assert !biped_slipping_step(2, 0.01).1
-    assert biped_discard_bad_place(true, false, -2001.0, true, false)
-    assert !biped_discard_bad_place(true, false, -2001.0, false, false)
+    assert biped_discard_bad_place(BipedDiscardBadPlaceFlags {
+        outside_of_map: true,
+        cluster_none: false,
+        network_may_delete: true,
+        game_engine_running: false,
+    }, -2001.0)
+    assert !biped_discard_bad_place(BipedDiscardBadPlaceFlags {
+        outside_of_map: true,
+        cluster_none: false,
+        network_may_delete: false,
+        game_engine_running: false,
+    }, -2001.0)
     let (left, up) = biped_flying_banked_up(cam_vector3(1.0, 0.0, 0.0),
         cam_vector3(0.0, 0.0, 1.0), cam_vector3(0.0, 1.0, 0.0), 0.0)
     assert std.f32.abs(left.j + 1.0) < 0.001 && std.f32.abs(up.k - 1.0) < 0.001
@@ -841,8 +960,10 @@ pub fn biped_runtime_autoaim_pill(biped: BipedRuntime, use_nodes: bool,
                                   global_up: CameraVector3, width: f32)
     -> BipedAutoaimPill {
     let physical = biped_runtime_pill(biped, biped.position, true)
-    biped_autoaim_pill(use_nodes,
-        (biped.definition_flags & BIPEDS_FLAG_SPHERICAL) != 0,
+    biped_autoaim_pill(BipedAutoaimPillFlags {
+        use_nodes: use_nodes,
+        spherical: (biped.definition_flags & BIPEDS_FLAG_SPHERICAL) != 0,
+    },
         pelvis, head, physical, global_up, width)
 }
 
@@ -941,8 +1062,12 @@ pub fn biped_update_runtime(biped: BipedRuntime, input: BipedUpdateInput)
             input.landing_velocity, -input.landing_velocity,
             input.minimum_damage_velocity, input.maximum_damage_velocity,
             input.maximum_falling_velocity,
-            (mut_rt.definition_flags & BIPEDS_FLAG_FLYING) != 0,
-            immune, false, false)
+            BipedFallingDamageDecisionFlags {
+                flying: (mut_rt.definition_flags & BIPEDS_FLAG_FLYING) != 0,
+                immune: immune,
+                replaying: false,
+                jetpack_player: false,
+            })
         result.falling_damage_applies = decision.applies
         result.falling_damage_scale = decision.scale
         result.maximum_falling_distance = decision.maximum_distance
@@ -975,9 +1100,13 @@ pub fn biped_update_runtime(biped: BipedRuntime, input: BipedUpdateInput)
         // Limp body starts only at rest and clears once the biped moves or
         // lands; existing algorithm keeps the relaxed configuration.
         let limp = biped_start_limp_body_physics(
-            input.limp_body_allowed, input.debug_disabled_limp,
-            mut_rt.at_rest, mut_rt.airborne_ticks > 0,
-            mut_rt.limp_body_active, input.max_relaxation_iterations)
+            BipedStartLimpBodyPhysicsFlags {
+                definition_uses_limp_body: input.limp_body_allowed,
+                debug_disabled: input.debug_disabled_limp,
+                at_rest: mut_rt.at_rest,
+                airborne: mut_rt.airborne_ticks > 0,
+                already_active: mut_rt.limp_body_active,
+            }, input.max_relaxation_iterations)
         if limp.start {
             mut_rt.limp_body_active = true
             mut_rt.limp_relaxation_iterations = limp.relaxation_iterations
@@ -1012,7 +1141,10 @@ pub fn biped_update_runtime(biped: BipedRuntime, input: BipedUpdateInput)
             slipping: false, snapped_facing: false,
         }
         let updated = biped_accelerate(mut accelerate, input.acceleration,
-            false, false, input.angular_velocity_scale, input.global_up)
+            BipedAccelerateFlags {
+                dead: false,
+                unit_special: false,
+            }, input.angular_velocity_scale, input.global_up)
         mut_rt.velocity = updated.velocity
         mut_rt.angular_velocity = updated.angular_velocity
         mut_rt.forward = updated.forward

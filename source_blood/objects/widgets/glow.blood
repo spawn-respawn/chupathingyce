@@ -570,14 +570,19 @@ pub fn glow_trailing_generation(accumulated_ticks: i32,
     (count, accumulated_ticks - count * period)
 }
 
+@derive(Copy)
+pub struct GlowEffectVelocityFlags {
+    attachment_present: bool,
+    function_active: bool,
+}
+
 // glow_update's effect velocity scaling from an attached function value (or
 // none -> 0 scale).
 pub fn glow_effect_velocity(base: f32, lower_bound: f32, upper_bound: f32,
-                            attachment_present: bool,
-                            function_active: bool, function_value: f32)
+                            flags: GlowEffectVelocityFlags, function_value: f32)
     -> f32 {
-    if !attachment_present { return base }
-    let scale = if function_active { function_value } else { 0.0 }
+    if !flags.attachment_present { return base }
+    let scale = if flags.function_active { function_value } else { 0.0 }
     ((upper_bound - lower_bound) * scale + lower_bound) * base
 }
 
@@ -765,7 +770,16 @@ test "glow marker ordering, trailing generation and effect velocity" {
     assert slow.0 == 2 && slow.1 == 1
     let off = glow_trailing_generation(7, 0.0)
     assert off.0 == 0 && off.1 == 7
-    assert glow_effect_velocity(2.0, 0.5, 1.5, false, false, 0.0) == 2.0
-    assert glow_effect_velocity(2.0, 0.5, 1.5, true, false, 1.0) == 1.0
-    assert glow_effect_velocity(2.0, 0.5, 1.5, true, true, 1.0) == 3.0
+    assert glow_effect_velocity(2.0, 0.5, 1.5, GlowEffectVelocityFlags {
+        attachment_present: false,
+        function_active: false,
+    }, 0.0) == 2.0
+    assert glow_effect_velocity(2.0, 0.5, 1.5, GlowEffectVelocityFlags {
+        attachment_present: true,
+        function_active: false,
+    }, 1.0) == 1.0
+    assert glow_effect_velocity(2.0, 0.5, 1.5, GlowEffectVelocityFlags {
+        attachment_present: true,
+        function_active: true,
+    }, 1.0) == 3.0
 }

@@ -49,17 +49,29 @@ pub struct XinputKeyboardState {
     f2: bool,
 }
 
-pub fn xinput_keyboard_stick_x(d: bool, a: bool) -> i32 {
+@derive(Copy)
+pub struct XinputKeyboardStickXFlags {
+    d: bool,
+    a: bool,
+}
+
+pub fn xinput_keyboard_stick_x(flags: XinputKeyboardStickXFlags) -> i32 {
     let mut_x: i32 = 0
-    if d { mut_x += 1 }
-    if a { mut_x -= 1 }
+    if flags.d { mut_x += 1 }
+    if flags.a { mut_x -= 1 }
     mut_x
 }
 
-pub fn xinput_keyboard_stick_y(w: bool, s: bool) -> i32 {
+@derive(Copy)
+pub struct XinputKeyboardStickYFlags {
+    w: bool,
+    s: bool,
+}
+
+pub fn xinput_keyboard_stick_y(flags: XinputKeyboardStickYFlags) -> i32 {
     let mut_y: i32 = 0
-    if w { mut_y += 1 }
-    if s { mut_y -= 1 }
+    if flags.w { mut_y += 1 }
+    if flags.s { mut_y -= 1 }
     mut_y
 }
 
@@ -87,19 +99,30 @@ pub fn xinput_keyboard_buttons(state: XinputKeyboardState) -> u32 {
     mut_mask
 }
 
-pub fn xinput_keyboard_analog_mask(space: bool, enter: bool,
-                                   escape: bool, backspace: bool,
-                                   mouse_x1: bool, delete: bool, e: bool,
-                                   tab: bool, c: bool, q: bool,
-                                   x_key: bool) -> u32 {
+@derive(Copy)
+pub struct XinputKeyboardAnalogMaskFlags {
+    space: bool,
+    enter: bool,
+    escape: bool,
+    backspace: bool,
+    mouse_x1: bool,
+    delete: bool,
+    e: bool,
+    tab: bool,
+    c: bool,
+    q: bool,
+    x_key: bool,
+}
+
+pub fn xinput_keyboard_analog_mask(flags: XinputKeyboardAnalogMaskFlags) -> u32 {
     let mut_mask: u32 = 0
-    if space || enter { mut_mask |= ANALOG_A }
-    if escape || backspace || mouse_x1 { mut_mask |= ANALOG_B }
-    if delete || e { mut_mask |= ANALOG_X }
-    if tab { mut_mask |= ANALOG_Y }
-    if c { mut_mask |= ANALOG_BLACK }
-    if q { mut_mask |= ANALOG_WHITE }
-    if x_key { mut_mask |= ANALOG_RIGHT_TRIGGER }
+    if flags.space || flags.enter { mut_mask |= ANALOG_A }
+    if flags.escape || flags.backspace || flags.mouse_x1 { mut_mask |= ANALOG_B }
+    if flags.delete || flags.e { mut_mask |= ANALOG_X }
+    if flags.tab { mut_mask |= ANALOG_Y }
+    if flags.c { mut_mask |= ANALOG_BLACK }
+    if flags.q { mut_mask |= ANALOG_WHITE }
+    if flags.x_key { mut_mask |= ANALOG_RIGHT_TRIGGER }
     mut_mask
 }
 
@@ -112,11 +135,16 @@ pub fn xinput_mouse_vertical(config_value: f32,
     if config_value <= 0.0 { sensitivity } else { config_value }
 }
 
-pub fn xinput_capture_scancode(scancode: i32, printscreen: bool,
-                               screenshot_key: bool,
-                               clip_key: bool) -> bool {
-    printscreen || (screenshot_key && scancode >= 0) ||
-        (clip_key && scancode >= 0)
+@derive(Copy)
+pub struct XinputCaptureScancodeFlags {
+    printscreen: bool,
+    screenshot_key: bool,
+    clip_key: bool,
+}
+
+pub fn xinput_capture_scancode(scancode: i32, flags: XinputCaptureScancodeFlags) -> bool {
+    flags.printscreen || (flags.screenshot_key && scancode >= 0) ||
+        (flags.clip_key && scancode >= 0)
 }
 
 pub fn xinput_wheel_repeat_ok(elapsed_since_scroll: u32) -> bool {
@@ -132,11 +160,11 @@ pub fn xinput_port_valid(port: i32) -> bool {
 }
 
 test "xinput keyboard stick and button mapping" {
-    assert xinput_keyboard_stick_x(true, false) == 1
-    assert xinput_keyboard_stick_x(false, true) == -1
-    assert xinput_keyboard_stick_x(true, true) == 0
-    assert xinput_keyboard_stick_y(true, false) == 1
-    assert xinput_keyboard_stick_y(false, true) == -1
+    assert xinput_keyboard_stick_x(XinputKeyboardStickXFlags { d: true, a: false }) == 1
+    assert xinput_keyboard_stick_x(XinputKeyboardStickXFlags { d: false, a: true }) == -1
+    assert xinput_keyboard_stick_x(XinputKeyboardStickXFlags { d: true, a: true }) == 0
+    assert xinput_keyboard_stick_y(XinputKeyboardStickYFlags { w: true, s: false }) == 1
+    assert xinput_keyboard_stick_y(XinputKeyboardStickYFlags { w: false, s: true }) == -1
     assert xinput_stick_value(1, 0) == STICK_MAXIMUM
     assert xinput_stick_value(-1, 0) == -STICK_MAXIMUM
     assert xinput_stick_value(1, 1) == STICK_DIAGONAL
@@ -155,8 +183,19 @@ test "xinput keyboard stick and button mapping" {
 }
 
 test "xinput analog mask mouse and capture policy" {
-    let mask = xinput_keyboard_analog_mask(true, false, false, true, false,
-        false, true, true, true, true, true)
+    let mask = xinput_keyboard_analog_mask(XinputKeyboardAnalogMaskFlags {
+        space: true,
+        enter: false,
+        escape: false,
+        backspace: true,
+        mouse_x1: false,
+        delete: false,
+        e: true,
+        tab: true,
+        c: true,
+        q: true,
+        x_key: true,
+    })
     assert (mask & ANALOG_A) != 0
     assert (mask & ANALOG_B) != 0
     assert (mask & ANALOG_X) != 0
@@ -168,8 +207,16 @@ test "xinput analog mask mouse and capture policy" {
     assert xinput_mouse_sensitivity(0.5) == 0.5
     assert xinput_mouse_vertical(0.0, 0.7) == 0.7
     assert xinput_mouse_vertical(0.3, 0.7) == 0.3
-    assert xinput_capture_scancode(5, true, false, false)
-    assert !xinput_capture_scancode(5, false, false, false)
+    assert xinput_capture_scancode(5, XinputCaptureScancodeFlags {
+        printscreen: true,
+        screenshot_key: false,
+        clip_key: false,
+    })
+    assert !xinput_capture_scancode(5, XinputCaptureScancodeFlags {
+        printscreen: false,
+        screenshot_key: false,
+        clip_key: false,
+    })
     assert xinput_wheel_repeat_ok(WHEEL_SCROLL_GAP_MS)
     assert !xinput_wheel_repeat_ok(WHEEL_SCROLL_GAP_MS - 1)
     assert xinput_wheel_press_settled(WHEEL_PRESS_MS)

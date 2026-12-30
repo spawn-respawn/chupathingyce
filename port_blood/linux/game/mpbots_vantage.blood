@@ -118,19 +118,27 @@ pub fn mpbots_vantage_consider(mut candidates: Vec<VantageSpot>,
     mut_count
 }
 
+@derive(Copy)
+pub struct MpbotsVantageCandidateAllowedFlags {
+    claimed: bool,
+    failed: bool,
+    last: bool,
+    sees_objective: bool,
+}
+
 // Choosing a point: claims of another bot, failed vantages, the last one,
 // objective visibility/distance and maximum distance exclude it; nearest
 // score wins.
 pub fn mpbots_vantage_candidate_allowed(
-    claimed: bool, failed: bool, last: bool, count: i32,
-    objective_place: i32, sees_objective: bool,
+    flags: MpbotsVantageCandidateAllowedFlags, count: i32,
+    objective_place: i32,
     objective_distance: f32, bot_distance: f32,
     maximum_distance: f32) -> bool {
-    if claimed { return false }
-    if failed { return false }
-    if last && count > 1 { return false }
+    if flags.claimed { return false }
+    if flags.failed { return false }
+    if flags.last && count > 1 { return false }
     if objective_place >= 0 &&
-        (!sees_objective || objective_distance > 40.0) {
+        (!flags.sees_objective || objective_distance > 40.0) {
         return false
     }
     bot_distance <= maximum_distance
@@ -181,12 +189,24 @@ test "vantage candidate and post policy" {
         score: 0.9, sees: 0, sees_count: 0, open: 8 }
     assert mpbots_vantage_consider(mut candidates, count, closer) == 1
     assert candidates[0].first_score == 0.9
-    assert mpbots_vantage_candidate_allowed(false, false, false, 2, -1,
-        false, 0.0, 10.0, 40.0)
-    assert !mpbots_vantage_candidate_allowed(true, false, false, 2, -1,
-        false, 0.0, 10.0, 40.0)
-    assert !mpbots_vantage_candidate_allowed(false, false, false, 2, 1,
-        false, 0.0, 10.0, 40.0)
+    assert mpbots_vantage_candidate_allowed(MpbotsVantageCandidateAllowedFlags {
+        claimed: false,
+        failed: false,
+        last: false,
+        sees_objective: false,
+    }, 2, -1, 0.0, 10.0, 40.0)
+    assert !mpbots_vantage_candidate_allowed(MpbotsVantageCandidateAllowedFlags {
+        claimed: true,
+        failed: false,
+        last: false,
+        sees_objective: false,
+    }, 2, -1, 0.0, 10.0, 40.0)
+    assert !mpbots_vantage_candidate_allowed(MpbotsVantageCandidateAllowedFlags {
+        claimed: false,
+        failed: false,
+        last: false,
+        sees_objective: false,
+    }, 2, 1, 0.0, 10.0, 40.0)
     assert mpbots_vantage_score(1.0, 10.0, 0) == 0.0
     assert mpbots_vantage_post_index(0, 4, [true, false], [3, 0]) == 1
     assert mpbots_vantage_post_index(1, 0, [true, false], [3, 0]) == -1

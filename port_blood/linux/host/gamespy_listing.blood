@@ -152,12 +152,18 @@ pub fn gamespy_reply_allowed(now: i64, address: u32,
     [1, mut_global + 1]
 }
 
-pub fn gamespy_status_pairs_count(fixed: i32, player_flags: bool,
-                                  game_flags: bool, mode: bool) -> i32 {
+@derive(Copy)
+pub struct GamespyStatusPairsCountFlags {
+    player_flags: bool,
+    game_flags: bool,
+    mode: bool,
+}
+
+pub fn gamespy_status_pairs_count(fixed: i32, flags: GamespyStatusPairsCountFlags) -> i32 {
     let mut_count = 15 + fixed
-    if player_flags { mut_count += 2 }
-    if game_flags { mut_count += 1 }
-    if mode { mut_count += 1 }
+    if flags.player_flags { mut_count += 2 }
+    if flags.game_flags { mut_count += 1 }
+    if flags.mode { mut_count += 1 }
     if mut_count > GAMESPY_MAXIMUM_PAIRS { GAMESPY_MAXIMUM_PAIRS }
     else { mut_count }
 }
@@ -187,6 +193,14 @@ test "gamespy keys values and reply limits" {
         GamespyReplyAddress { address: 0, second: 0, replies: 0 })
     let first = gamespy_reply_allowed(100, 7, 0, 100, mut table)
     assert first[0] == 1 && first[1] == 1
-    assert gamespy_status_pairs_count(0, false, false, false) == 15
-    assert gamespy_status_pairs_count(4, true, true, true) == 23
+    assert gamespy_status_pairs_count(0, GamespyStatusPairsCountFlags {
+        player_flags: false,
+        game_flags: false,
+        mode: false,
+    }) == 15
+    assert gamespy_status_pairs_count(4, GamespyStatusPairsCountFlags {
+        player_flags: true,
+        game_flags: true,
+        mode: true,
+    }) == 23
 }

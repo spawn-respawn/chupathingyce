@@ -914,8 +914,10 @@ pub fn sound_manager_source_audible(
         context.camera_cluster_index,
         context.cluster_count,
         context.encoded_sound_distance,
-        context.pvs_visible,
-        context.ray_obstructed,
+        GameSoundComputeObstructionFlags {
+            pvs_visible: context.pvs_visible,
+            ray_obstructed: context.ray_obstructed,
+        },
         std.f32.sqrt(best_distance_squared))
     result.obstruction = computed.0
     result.occlusion = computed.1
@@ -1537,23 +1539,28 @@ pub fn sound_manager_looping_channel_properties(
     }
 }
 
+@derive(Copy)
+pub struct SoundManagerRefreshSoundPolicyFlags {
+    looping_sound_exists: bool,
+    has_track_proc: bool,
+    track_proc_result: bool,
+    sound_class_speech: bool,
+}
+
 pub fn sound_manager_refresh_sound_policy(
     sound_type: i16,
-    looping_sound_exists: bool,
+    options: SoundManagerRefreshSoundPolicyFlags,
     flags: u32,
-    has_track_proc: bool,
     start_time: i32,
-    render_time: i32,
-    track_proc_result: bool,
-    sound_class_speech: bool) -> (bool, bool) {
-    if sound_type != SND_MANAGER_SOUND_IMPULSE && !looping_sound_exists {
+    render_time: i32) -> (bool, bool) {
+    if sound_type != SND_MANAGER_SOUND_IMPULSE && !options.looping_sound_exists {
         return (false, false)
     }
     if (flags & SND_MANAGER_DATUM_FLAG_DELAYED) != 0 ||
-        !has_track_proc || start_time >= render_time || track_proc_result {
+        !options.has_track_proc || start_time >= render_time || options.track_proc_result {
         return (true, false)
     }
-    if sound_type == SND_MANAGER_SOUND_IMPULSE && !sound_class_speech {
+    if sound_type == SND_MANAGER_SOUND_IMPULSE && !options.sound_class_speech {
         return (true, true)
     }
     return (false, false)
@@ -2128,13 +2135,28 @@ test "sound manager channel properties and attenuation" {
         5.0, 0.0, 0.0, 0.0, 10.0, 0.8) < 0.401
 
     let refreshed = sound_manager_refresh_sound_policy(
-        SND_MANAGER_SOUND_IMPULSE, true, 0, true, 10, 20, false, false)
+        SND_MANAGER_SOUND_IMPULSE, SoundManagerRefreshSoundPolicyFlags {
+        looping_sound_exists: true,
+        has_track_proc: true,
+        track_proc_result: false,
+        sound_class_speech: false,
+    }, 0, 10, 20)
     assert refreshed.0 && refreshed.1
     let scheduled = sound_manager_refresh_sound_policy(
-        SND_MANAGER_SOUND_IMPULSE, true, 0, true, 20, 20, false, false)
+        SND_MANAGER_SOUND_IMPULSE, SoundManagerRefreshSoundPolicyFlags {
+        looping_sound_exists: true,
+        has_track_proc: true,
+        track_proc_result: false,
+        sound_class_speech: false,
+    }, 0, 20, 20)
     assert scheduled.0 && !scheduled.1
     let gone_track = sound_manager_refresh_sound_policy(
-        SND_MANAGER_SOUND_LOOP_TRACK, false, 0, true, 0, 20, false, true)
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerRefreshSoundPolicyFlags {
+        looping_sound_exists: false,
+        has_track_proc: true,
+        track_proc_result: false,
+        sound_class_speech: true,
+    }, 0, 0, 20)
     assert !gone_track.0 && !gone_track.1
 }
 
@@ -2325,18 +2347,24 @@ pub fn sound_manager_definition_promote_policy(
     SND_MANAGER_PROMOTION_DONT
 }
 
+@derive(Copy)
+pub struct SoundManagerImpulseFormatSupportedFlags {
+    allow_pcm: bool,
+    mono_44k_enabled: bool,
+}
+
 pub fn sound_manager_impulse_format_supported(
     compression: i16, encoding: i16, sample_rate: i16,
-    allow_pcm: bool, mono_44k_enabled: bool) -> bool {
+    flags: SoundManagerImpulseFormatSupportedFlags) -> bool {
     let compression_ok = compression == SND_MANAGER_COMPRESSION_XBOX_ADPCM ||
-        (allow_pcm && compression == SND_MANAGER_COMPRESSION_NONE)
+        (flags.allow_pcm && compression == SND_MANAGER_COMPRESSION_NONE)
     if !compression_ok {
         return false
     }
     if encoding == SND_MANAGER_ENCODING_MONO && sample_rate == 0 {
         return true
     }
-    if encoding == SND_MANAGER_ENCODING_MONO && mono_44k_enabled &&
+    if encoding == SND_MANAGER_ENCODING_MONO && flags.mono_44k_enabled &&
         compression == SND_MANAGER_COMPRESSION_XBOX_ADPCM {
         return true
     }
@@ -2443,19 +2471,26 @@ pub fn sound_manager_refresh_stop_for_channel(
         sound_type != SND_MANAGER_SOUND_STOPPING_TRACK
 }
 
+@derive(Copy)
+pub struct SoundManagerRefreshSoundActionsFlags {
+    all_players_dead: bool,
+    playing_channel_is_none: bool,
+    listener_found: bool,
+    stop_sound_input: bool,
+}
+
 pub fn sound_manager_refresh_sound_actions(
-    sound_class: i16, all_players_dead: bool,
-    playing_channel_is_none: bool, listener_found: bool,
-    flags: u32, stop_sound_input: bool) -> SndManagerRefreshAction {
+    sound_class: i16, options: SoundManagerRefreshSoundActionsFlags,
+    flags: u32) -> SndManagerRefreshAction {
     let action = SndManagerRefreshAction {
-        stop_sound: if stop_sound_input { 1 } else { 0 },
+        stop_sound: if options.stop_sound_input { 1 } else { 0 },
         start_inaudible_fade_out: 0,
         start_audible_fade_in: 0,
         dialog_playing: 0,
         start_player_fade_out: 0,
         pad: [0, 0, 0],
     }
-    if stop_sound_input {
+    if options.stop_sound_input {
         return action
     }
     if sound_class == SNDCLASS_SCRIPTED_DIALOG_TO_PLAYER ||
@@ -2463,22 +2498,22 @@ pub fn sound_manager_refresh_sound_actions(
         sound_class == SNDCLASS_SCRIPTED_DIALOG_FORCE_UNSPATIALIZED {
         action.dialog_playing = 1
     }
-    if !listener_found {
+    if !options.listener_found {
         if (flags & SND_MANAGER_DATUM_FLAG_INAUDIBLE) == 0 {
             action.start_inaudible_fade_out = 1
         }
     } else if (flags & SND_MANAGER_DATUM_FLAG_INAUDIBLE) != 0 {
         action.start_audible_fade_in = 1
     }
-    if all_players_dead {
+    if options.all_players_dead {
         if sound_class == SNDCLASS_SCRIPTED_DIALOG_TO_PLAYER {
-            if playing_channel_is_none {
+            if options.playing_channel_is_none {
                 action.stop_sound = 1
             } else {
                 action.start_player_fade_out = 1
             }
         } else if sound_class == SNDCLASS_SCRIPTED_DIALOG_TO_OTHER &&
-            playing_channel_is_none {
+            options.playing_channel_is_none {
             action.stop_sound = 1
         }
     }
@@ -2673,14 +2708,20 @@ pub fn sound_manager_channel_attenuation_fade(
         relative.z, minimum_distance, maximum_distance, fade)
 }
 
+@derive(Copy)
+pub struct SoundManagerListenerSplashSlotFlags {
+    was_underwater: bool,
+    underwater: bool,
+}
+
 // refresh_listener's underwater splash sound selection: slot 0 when entering
 // water, slot 1 when leaving it, or NONE when there is no splash or the state
 // did not change.
 pub fn sound_manager_listener_splash_slot(
-    was_underwater: bool, underwater: bool,
+    flags: SoundManagerListenerSplashSlotFlags,
     game_sound_count: i32) -> i32 {
-    if was_underwater == underwater { return -1 }
-    if underwater {
+    if flags.was_underwater == flags.underwater { return -1 }
+    if flags.underwater {
         if game_sound_count > 0 { 0 } else { -1 }
     } else if game_sound_count > 1 { 1 } else { -1 }
 }
@@ -2792,9 +2833,15 @@ pub fn sound_manager_process_detail_due(
     play_time < render_time && sound_present
 }
 
+@derive(Copy)
+pub struct SoundManagerLoopingFlipFlopExpiredFlags {
+    looping_flip_flop: bool,
+    manager_flip_flop: bool,
+}
+
 pub fn sound_manager_looping_flip_flop_expired(
-    looping_flip_flop: bool, manager_flip_flop: bool) -> bool {
-    looping_flip_flop != manager_flip_flop
+    flags: SoundManagerLoopingFlipFlopExpiredFlags) -> bool {
+    flags.looping_flip_flop != flags.manager_flip_flop
 }
 
 // A detail source starts relative when its loop is 2D (or absolute
@@ -2888,18 +2935,31 @@ pub fn sound_manager_set_definition_end_select(
     SND_MANAGER_SET_DEFINITION_KEEP
 }
 
+@derive(Copy)
+pub struct SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+    channel_is_primary: bool,
+    idling: bool,
+}
+
 // update_channel_for_looping_sound's pitch-range crossfade gate.
 pub fn sound_manager_looping_pitch_range_should_crossfade(
     sound_type: i16, fade_start_time: i32, fade_stop_time: i32,
     fade_interpolation_end: f32, current_range_index: i16,
-    selected_range_index: i16, channel_is_primary: bool,
-    idling: bool) -> bool {
+    selected_range_index: i16, flags: SoundManagerLoopingPitchRangeShouldCrossfadeFlags) -> bool {
     sound_type == SND_MANAGER_SOUND_LOOP_TRACK &&
         (fade_start_time == fade_stop_time ||
             fade_interpolation_end != 0.0) &&
         selected_range_index != current_range_index &&
         selected_range_index != -1 &&
-        channel_is_primary && !idling
+        flags.channel_is_primary && !flags.idling
+}
+
+@derive(Copy)
+pub struct SoundManagerLoopingShouldAdvanceFlags {
+    track_fade_in_at_start: bool,
+    waiting_for_cache: bool,
+    playing_next_permutation_none: bool,
+    next_definition_present: bool,
 }
 
 // update_channel_for_looping_sound's next-permutation gate: stop tracks never
@@ -2907,28 +2967,31 @@ pub fn sound_manager_looping_pitch_range_should_crossfade(
 // channels only advance when waiting for cache or when a next definition is
 // pending after the current chain ends.
 pub fn sound_manager_looping_should_advance(
-    sound_type: i16, track_fade_in_at_start: bool,
-    channel_state: i16, waiting_for_cache: bool,
-    playing_next_permutation_none: bool,
-    next_definition_present: bool) -> bool {
+    sound_type: i16, flags: SoundManagerLoopingShouldAdvanceFlags,
+    channel_state: i16) -> bool {
     if sound_type == SND_MANAGER_SOUND_STOP_TRACK { return false }
     if sound_type == SND_MANAGER_SOUND_START_TRACK &&
-        track_fade_in_at_start {
+        flags.track_fade_in_at_start {
         return false
     }
     channel_state != SND_MANAGER_CHANNEL_STATE_QUEUED ||
-        waiting_for_cache ||
+        flags.waiting_for_cache ||
         (channel_state == SND_MANAGER_CHANNEL_STATE_QUEUED &&
-            playing_next_permutation_none && next_definition_present)
+            flags.playing_next_permutation_none && flags.next_definition_present)
+}
+
+@derive(Copy)
+pub struct SoundManagerLoopingAdvanceTypeFlags {
+    next_definition_absent: bool,
+    next_permutation_absent: bool,
 }
 
 // When a queued permutation has no linked next index and no next definition
 // is pending, start tracks become loop tracks and stopping tracks become
 // stop tracks.
 pub fn sound_manager_looping_advance_type(
-    sound_type: i16, next_definition_absent: bool,
-    next_permutation_absent: bool) -> i16 {
-    if !next_definition_absent || !next_permutation_absent {
+    sound_type: i16, flags: SoundManagerLoopingAdvanceTypeFlags) -> i16 {
+    if !flags.next_definition_absent || !flags.next_permutation_absent {
         return sound_type
     }
     if sound_type == SND_MANAGER_SOUND_START_TRACK {
@@ -2940,22 +3003,27 @@ pub fn sound_manager_looping_advance_type(
     }
 }
 
+@derive(Copy)
+pub struct SoundManagerSplitLoaderNextFlags {
+    has_playing_permutation: bool,
+    has_queued_permutation: bool,
+    cache_request_succeeded: bool,
+}
+
 // update_channel_for_impulse_sound's split-by-loader continuation gate.
 pub fn sound_manager_split_loader_next(
-    definition_flags: u32, has_playing_permutation: bool,
-    has_queued_permutation: bool, pitch_range_count: i32,
+    definition_flags: u32, flags: SoundManagerSplitLoaderNextFlags, pitch_range_count: i32,
     pitch_range_index: i16, permutation_count: i32,
-    playing_next_permutation_index: i16,
-    cache_request_succeeded: bool) -> i16 {
+    playing_next_permutation_index: i16) -> i16 {
     if (definition_flags &
             SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER) == 0 ||
-        !has_playing_permutation || has_queued_permutation ||
+        !flags.has_playing_permutation || flags.has_queued_permutation ||
         pitch_range_count <= 0 || pitch_range_index < 0 ||
         pitch_range_index.to_i32() >= pitch_range_count ||
         permutation_count <= 0 ||
         playing_next_permutation_index < 0 ||
         playing_next_permutation_index.to_i32() >= permutation_count ||
-        !cache_request_succeeded {
+        !flags.cache_request_succeeded {
         return -1
     }
     playing_next_permutation_index
@@ -3488,8 +3556,13 @@ pub fn ffi_sound_manager_refresh_sound_policy(
     track_proc_result: bool, sound_class_speech: bool,
     mut out: [u8]) {
     let result = sound_manager_refresh_sound_policy(sound_type,
-        looping_sound_exists, flags, has_track_proc, start_time,
-        render_time, track_proc_result, sound_class_speech)
+        SoundManagerRefreshSoundPolicyFlags {
+            looping_sound_exists: looping_sound_exists,
+            has_track_proc: has_track_proc,
+            track_proc_result: track_proc_result,
+            sound_class_speech: sound_class_speech,
+        }, flags, start_time,
+        render_time)
     if out.len() > 0 { out[0] = if result.0 { 1 } else { 0 } }
     if out.len() > 1 { out[1] = if result.1 { 1 } else { 0 } }
 }
@@ -3510,7 +3583,10 @@ pub fn ffi_sound_manager_impulse_format_supported(
     compression: i16, encoding: i16, sample_rate: i16,
     allow_pcm: bool, mono_44k_enabled: bool) -> bool {
     sound_manager_impulse_format_supported(compression, encoding,
-        sample_rate, allow_pcm, mono_44k_enabled)
+        sample_rate, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: allow_pcm,
+        mono_44k_enabled: mono_44k_enabled,
+    })
 }
 
 @export("chupa_blood_halo_sound_manager_impulse_gate")
@@ -3592,8 +3668,12 @@ pub fn ffi_sound_manager_refresh_sound_actions(
     stop_sound: bool, mut out: [SndManagerRefreshAction]) {
     if out.len() == 0 { return }
     out[0] = sound_manager_refresh_sound_actions(sound_class,
-        all_players_dead, playing_channel_is_none, listener_found, flags,
-        stop_sound)
+        SoundManagerRefreshSoundActionsFlags {
+            all_players_dead: all_players_dead,
+            playing_channel_is_none: playing_channel_is_none,
+            listener_found: listener_found,
+            stop_sound_input: stop_sound,
+        }, flags)
 }
 
 test "sound manager state transitions and dialog expiry" {
@@ -3642,12 +3722,30 @@ test "sound manager channel table and impulse policy" {
     assert channels[2].type_flags == 9
     assert channels[5].type_flags == 10
     assert channels[6].type_flags == 14
-    assert sound_manager_impulse_format_supported(1, 0, 0, false, false)
-    assert !sound_manager_impulse_format_supported(0, 0, 0, false, false)
-    assert sound_manager_impulse_format_supported(0, 0, 0, true, false)
-    assert sound_manager_impulse_format_supported(1, 0, 0, true, true)
-    assert sound_manager_impulse_format_supported(1, 0, 1, false, true)
-    assert !sound_manager_impulse_format_supported(1, 0, 1, false, false)
+    assert sound_manager_impulse_format_supported(1, 0, 0, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: false,
+        mono_44k_enabled: false,
+    })
+    assert !sound_manager_impulse_format_supported(0, 0, 0, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: false,
+        mono_44k_enabled: false,
+    })
+    assert sound_manager_impulse_format_supported(0, 0, 0, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: true,
+        mono_44k_enabled: false,
+    })
+    assert sound_manager_impulse_format_supported(1, 0, 0, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: true,
+        mono_44k_enabled: true,
+    })
+    assert sound_manager_impulse_format_supported(1, 0, 1, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: false,
+        mono_44k_enabled: true,
+    })
+    assert !sound_manager_impulse_format_supported(1, 0, 1, SoundManagerImpulseFormatSupportedFlags {
+        allow_pcm: false,
+        mono_44k_enabled: false,
+    })
     assert sound_manager_impulse_gate(1.0, 0.0)
     assert !sound_manager_impulse_gate(0.0, 0.0)
     assert sound_manager_impulse_gate(0.0, 0.5)
@@ -3686,11 +3784,21 @@ test "sound manager detail and refresh policies" {
     assert !sound_manager_refresh_stop_for_channel(
         true, SND_MANAGER_CHANNEL_STATE_PLAYING, SND_MANAGER_SOUND_IMPULSE)
     let action = sound_manager_refresh_sound_actions(
-        44, false, false, false, 0, false)
+        44, SoundManagerRefreshSoundActionsFlags {
+        all_players_dead: false,
+        playing_channel_is_none: false,
+        listener_found: false,
+        stop_sound_input: false,
+    }, 0)
     assert action.start_inaudible_fade_out == 1
     assert action.dialog_playing == 1 && action.stop_sound == 0
     let dead = sound_manager_refresh_sound_actions(
-        44, true, true, true, 0, false)
+        44, SoundManagerRefreshSoundActionsFlags {
+        all_players_dead: true,
+        playing_channel_is_none: true,
+        listener_found: true,
+        stop_sound_input: false,
+    }, 0)
     assert dead.stop_sound == 1 && dead.dialog_playing == 1
     let forced = sound_manager_channel_cache_miss_policy(
         SND_MANAGER_CACHE_MISS_DISCARD, 3, -1, false,
@@ -3807,11 +3915,26 @@ test "sound manager listener transforms and channel locations" {
         snd_manager_point3(3.0, 4.0, 0.0), 0.0, 10.0, 0.8)
     assert relative_fade > 0.399 && relative_fade < 0.401
 
-    assert sound_manager_listener_splash_slot(false, true, 2) == 0
-    assert sound_manager_listener_splash_slot(false, true, 0) == -1
-    assert sound_manager_listener_splash_slot(true, false, 2) == 1
-    assert sound_manager_listener_splash_slot(true, false, 1) == -1
-    assert sound_manager_listener_splash_slot(true, true, 2) == -1
+    assert sound_manager_listener_splash_slot(SoundManagerListenerSplashSlotFlags {
+        was_underwater: false,
+        underwater: true,
+    }, 2) == 0
+    assert sound_manager_listener_splash_slot(SoundManagerListenerSplashSlotFlags {
+        was_underwater: false,
+        underwater: true,
+    }, 0) == -1
+    assert sound_manager_listener_splash_slot(SoundManagerListenerSplashSlotFlags {
+        was_underwater: true,
+        underwater: false,
+    }, 2) == 1
+    assert sound_manager_listener_splash_slot(SoundManagerListenerSplashSlotFlags {
+        was_underwater: true,
+        underwater: false,
+    }, 1) == -1
+    assert sound_manager_listener_splash_slot(SoundManagerListenerSplashSlotFlags {
+        was_underwater: true,
+        underwater: true,
+    }, 2) == -1
 }
 
 test "sound manager detail geometry schedule and clipping" {
@@ -3843,8 +3966,14 @@ test "sound manager detail geometry schedule and clipping" {
     assert sound_manager_process_detail_due(99, 100, true)
     assert !sound_manager_process_detail_due(100, 100, true)
     assert !sound_manager_process_detail_due(99, 100, false)
-    assert sound_manager_looping_flip_flop_expired(true, false)
-    assert !sound_manager_looping_flip_flop_expired(true, true)
+    assert sound_manager_looping_flip_flop_expired(SoundManagerLoopingFlipFlopExpiredFlags {
+        looping_flip_flop: true,
+        manager_flip_flop: false,
+    })
+    assert !sound_manager_looping_flip_flop_expired(SoundManagerLoopingFlipFlopExpiredFlags {
+        looping_flip_flop: true,
+        manager_flip_flop: true,
+    })
     let detail = sound_manager_detail_source(
         SND_MANAGER_SPATIALIZATION_NONE, 0.25, 0.75)
     assert detail.spatialization_mode == SND_MANAGER_SPATIALIZATION_RELATIVE
@@ -3929,62 +4058,139 @@ test "sound manager track loop sources and looping voice policy" {
         SND_MANAGER_SET_DEFINITION_LIKE_SOURCE
 
     assert sound_manager_looping_pitch_range_should_crossfade(
-        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, true, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+        channel_is_primary: true,
+        idling: false,
+    })
     assert !sound_manager_looping_pitch_range_should_crossfade(
-        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, true, true)
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 2, SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+        channel_is_primary: true,
+        idling: true,
+    })
     assert !sound_manager_looping_pitch_range_should_crossfade(
-        SND_MANAGER_SOUND_LOOP_TRACK, 10, 20, 0.0, 1, 2, true, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 20, 0.0, 1, 2, SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+        channel_is_primary: true,
+        idling: false,
+    })
     assert !sound_manager_looping_pitch_range_should_crossfade(
-        SND_MANAGER_SOUND_IMPULSE, 10, 10, 1.0, 1, 2, true, false)
+        SND_MANAGER_SOUND_IMPULSE, 10, 10, 1.0, 1, 2, SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+        channel_is_primary: true,
+        idling: false,
+    })
     assert !sound_manager_looping_pitch_range_should_crossfade(
-        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 1, true, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, 10, 10, 1.0, 1, 1, SoundManagerLoopingPitchRangeShouldCrossfadeFlags {
+        channel_is_primary: true,
+        idling: false,
+    })
     assert !sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_STOP_TRACK, false,
-        SND_MANAGER_CHANNEL_STATE_QUEUED, true, true, true)
+        SND_MANAGER_SOUND_STOP_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: false,
+        waiting_for_cache: true,
+        playing_next_permutation_none: true,
+        next_definition_present: true,
+    },
+        SND_MANAGER_CHANNEL_STATE_QUEUED)
     assert !sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_START_TRACK, true,
-        SND_MANAGER_CHANNEL_STATE_PLAYING, false, false, false)
+        SND_MANAGER_SOUND_START_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: true,
+        waiting_for_cache: false,
+        playing_next_permutation_none: false,
+        next_definition_present: false,
+    },
+        SND_MANAGER_CHANNEL_STATE_PLAYING)
     assert !sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_LOOP_TRACK, false,
-        SND_MANAGER_CHANNEL_STATE_QUEUED, false, true, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: false,
+        waiting_for_cache: false,
+        playing_next_permutation_none: true,
+        next_definition_present: false,
+    },
+        SND_MANAGER_CHANNEL_STATE_QUEUED)
     assert sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_LOOP_TRACK, false,
-        SND_MANAGER_CHANNEL_STATE_QUEUED, false, true, true)
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: false,
+        waiting_for_cache: false,
+        playing_next_permutation_none: true,
+        next_definition_present: true,
+    },
+        SND_MANAGER_CHANNEL_STATE_QUEUED)
     assert sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_LOOP_TRACK, false,
-        SND_MANAGER_CHANNEL_STATE_QUEUED, true, false, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: false,
+        waiting_for_cache: true,
+        playing_next_permutation_none: false,
+        next_definition_present: false,
+    },
+        SND_MANAGER_CHANNEL_STATE_QUEUED)
     assert sound_manager_looping_should_advance(
-        SND_MANAGER_SOUND_LOOP_TRACK, false,
-        SND_MANAGER_CHANNEL_STATE_PLAYING, false, false, false)
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerLoopingShouldAdvanceFlags {
+        track_fade_in_at_start: false,
+        waiting_for_cache: false,
+        playing_next_permutation_none: false,
+        next_definition_present: false,
+    },
+        SND_MANAGER_CHANNEL_STATE_PLAYING)
     assert sound_manager_looping_advance_type(
-        SND_MANAGER_SOUND_START_TRACK, true, true) ==
+        SND_MANAGER_SOUND_START_TRACK, SoundManagerLoopingAdvanceTypeFlags {
+        next_definition_absent: true,
+        next_permutation_absent: true,
+    }) ==
         SND_MANAGER_SOUND_LOOP_TRACK
     assert sound_manager_looping_advance_type(
-        SND_MANAGER_SOUND_STOPPING_TRACK, true, true) ==
+        SND_MANAGER_SOUND_STOPPING_TRACK, SoundManagerLoopingAdvanceTypeFlags {
+        next_definition_absent: true,
+        next_permutation_absent: true,
+    }) ==
         SND_MANAGER_SOUND_STOP_TRACK
     assert sound_manager_looping_advance_type(
-        SND_MANAGER_SOUND_START_TRACK, false, true) ==
+        SND_MANAGER_SOUND_START_TRACK, SoundManagerLoopingAdvanceTypeFlags {
+        next_definition_absent: false,
+        next_permutation_absent: true,
+    }) ==
         SND_MANAGER_SOUND_START_TRACK
     assert sound_manager_looping_advance_type(
-        SND_MANAGER_SOUND_LOOP_TRACK, true, true) ==
+        SND_MANAGER_SOUND_LOOP_TRACK, SoundManagerLoopingAdvanceTypeFlags {
+        next_definition_absent: true,
+        next_permutation_absent: true,
+    }) ==
         SND_MANAGER_SOUND_LOOP_TRACK
 }
 
 test "sound manager impulse selection split loader and voice log" {
     assert sound_manager_split_loader_next(
-        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
-        2, 1, true) == 1
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, SoundManagerSplitLoaderNextFlags {
+        has_playing_permutation: true,
+        has_queued_permutation: false,
+        cache_request_succeeded: true,
+    }, 2, 0,
+        2, 1) == 1
     assert sound_manager_split_loader_next(
-        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
-        2, 1, false) == -1
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, SoundManagerSplitLoaderNextFlags {
+        has_playing_permutation: true,
+        has_queued_permutation: false,
+        cache_request_succeeded: false,
+    }, 2, 0,
+        2, 1) == -1
     assert sound_manager_split_loader_next(
-        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, true, 2, 0,
-        2, 1, true) == -1
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, SoundManagerSplitLoaderNextFlags {
+        has_playing_permutation: true,
+        has_queued_permutation: true,
+        cache_request_succeeded: true,
+    }, 2, 0,
+        2, 1) == -1
     assert sound_manager_split_loader_next(
-        0, true, false, 2, 0, 2, 1, true) == -1
+        0, SoundManagerSplitLoaderNextFlags {
+        has_playing_permutation: true,
+        has_queued_permutation: false,
+        cache_request_succeeded: true,
+    }, 2, 0, 2, 1) == -1
     assert sound_manager_split_loader_next(
-        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, true, false, 2, 0,
-        2, 2, true) == -1
+        SND_MANAGER_SOUND_DEFINITION_SPLIT_BY_LOADER, SoundManagerSplitLoaderNextFlags {
+        has_playing_permutation: true,
+        has_queued_permutation: false,
+        cache_request_succeeded: true,
+    }, 2, 0,
+        2, 2) == -1
 
     let sounds = [snd_manager_sound_snapshot_empty(); 3]
     sounds[0].definition_index = 4
@@ -4162,8 +4368,14 @@ pub fn snd_manager_tag_cache_find(cache: SndManagerTagCache,
     -1
 }
 
+@derive(Copy)
+pub struct SndManagerTagCacheAcquireFlags {
+    pin: bool,
+    lock: bool,
+}
+
 pub fn snd_manager_tag_cache_acquire(mut cache: SndManagerTagCache,
-    tag_index: i32, now: i32, pin: bool, lock: bool) -> (bool, i32) {
+    tag_index: i32, now: i32, flags: SndManagerTagCacheAcquireFlags) -> (bool, i32) {
     let index = snd_manager_tag_cache_find(cache, tag_index)
     if index < 0 {
         cache.lookup_misses += 1
@@ -4173,8 +4385,8 @@ pub fn snd_manager_tag_cache_acquire(mut cache: SndManagerTagCache,
     let entry = cache.entries[i]
     entry.reference_count += 1
     entry.last_access_time = now
-    if pin { entry.pinned = true }
-    if lock && entry.lock_count < 32767 { entry.lock_count += 1 }
+    if flags.pin { entry.pinned = true }
+    if flags.lock && entry.lock_count < 32767 { entry.lock_count += 1 }
     cache.entries[i] = entry
     if entry.loaded { cache.lookup_hits += 1 }
     (entry.loaded, index)
@@ -4983,8 +5195,10 @@ pub fn sound_manager_runtime_render_pass(
         let mut_acquired = false
         if tag_index >= 0 {
             let (loaded, cache_index) = snd_manager_tag_cache_acquire(
-                mut runtime.tag_cache, tag_index, render_time, false,
-                false)
+                mut runtime.tag_cache, tag_index, render_time, SndManagerTagCacheAcquireFlags {
+                    pin: false,
+                    lock: false,
+                })
             if loaded {
                 mut_acquired = true
             } else if cache_index >= 0 {
@@ -5228,8 +5442,10 @@ test "sound manager tag cache load pin lock stream and eviction" {
     let stats = snd_manager_tag_cache_stats(cache)
     assert stats.0 == 3 && stats.1 == 2 && stats.2 == 1024 &&
         stats.4 == 1024
-    let acquired = snd_manager_tag_cache_acquire(mut cache, 10, 50, true,
-        true)
+    let acquired = snd_manager_tag_cache_acquire(mut cache, 10, 50, SndManagerTagCacheAcquireFlags {
+        pin: true,
+        lock: true,
+    })
     assert acquired.0 && acquired.1 == 0
     assert cache.entries[0].reference_count == 1 &&
         cache.entries[0].lock_count == 1
@@ -5244,7 +5460,7 @@ test "sound manager tag cache load pin lock stream and eviction" {
     let released = snd_manager_tag_cache_release(mut cache, a, true)
     assert released && cache.entries[0].reference_count == 0
     let (loaded, idx) = snd_manager_tag_cache_acquire(mut cache, 11, 70,
-        false, false)
+        SndManagerTagCacheAcquireFlags { pin: false, lock: false })
     assert !loaded && idx == 1
 }
 

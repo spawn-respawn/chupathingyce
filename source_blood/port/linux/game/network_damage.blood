@@ -125,22 +125,32 @@ pub fn distributed_damage_point_near(point: [f32; 3], other: [f32; 3],
             distance * distance
 }
 
+@derive(Copy)
+pub struct NetworkDamageClientRunsShieldsFlags {
+    static_target: bool,
+    has_body: bool,
+    has_shield: bool,
+}
+
 pub fn network_damage_client_runs_shields(version: u32,
-                                          static_target: bool,
-                                          has_body: bool,
-                                          has_shield: bool) -> bool {
-    version >= NETWORK_RULES_STATIC_SHIELDS_VERSION && static_target &&
-        (has_body || has_shield)
+                                          flags: NetworkDamageClientRunsShieldsFlags) -> bool {
+    version >= NETWORK_RULES_STATIC_SHIELDS_VERSION && flags.static_target &&
+        (flags.has_body || flags.has_shield)
+}
+
+@derive(Copy)
+pub struct DistributedDamageIsRecoilFlags {
+    unit_valid: bool,
+    from_weapon: bool,
+    area_of_effect: bool,
 }
 
 // distributed_damage_is_recoil: a weapon's own recoil at its firing unit.
 pub fn distributed_damage_is_recoil(damage: DistributedDamage,
-                                    unit_valid: bool,
-                                    unit_position: [f32; 3],
-                                    from_weapon: bool,
-                                    area_of_effect: bool) -> bool {
-    unit_valid && damage.owner_player_index == DISTRIBUTED_NO_PLAYER &&
-        damage.owner_object_index == -1 && from_weapon && !area_of_effect &&
+                                    flags: DistributedDamageIsRecoilFlags,
+                                    unit_position: [f32; 3]) -> bool {
+    flags.unit_valid && damage.owner_player_index == DISTRIBUTED_NO_PLAYER &&
+        damage.owner_object_index == -1 && flags.from_weapon && !flags.area_of_effect &&
         damage.origin[0] == damage.epicenter[0] &&
         damage.origin[1] == damage.epicenter[1] &&
         damage.origin[2] == damage.epicenter[2] &&
@@ -149,13 +159,19 @@ pub fn distributed_damage_is_recoil(damage: DistributedDamage,
         damage.epicenter[2] == unit_position[2]
 }
 
+@derive(Copy)
+pub struct NetworkDamageDealsFlags {
+    is_client: bool,
+    authorized: bool,
+    is_recoil: bool,
+}
+
 // network_damage_deals: a client deals none except the host's authorized
 // word (and its own weapon's recoil effect, handled as an effect).
-pub fn network_damage_deals(is_client: bool, authorized: bool,
-                            is_recoil: bool) -> bool {
-    if !is_client { true }
-    else if authorized { true }
-    else { is_recoil }
+pub fn network_damage_deals(flags: NetworkDamageDealsFlags) -> bool {
+    if !flags.is_client { true }
+    else if flags.authorized { true }
+    else { flags.is_recoil }
 }
 
 pub fn network_damage_player_of_object(unit_player_index: i32,
@@ -167,10 +183,15 @@ pub fn network_damage_player_of_object(unit_player_index: i32,
     else { -1 }
 }
 
-pub fn network_damage_report_recipients(owner_player_local: bool,
-                                        target_is_static_shield: bool,
-                                        version_counted: bool) -> bool {
-    !(owner_player_local && target_is_static_shield && version_counted)
+@derive(Copy)
+pub struct NetworkDamageReportRecipientsFlags {
+    owner_player_local: bool,
+    target_is_static_shield: bool,
+    version_counted: bool,
+}
+
+pub fn network_damage_report_recipients(flags: NetworkDamageReportRecipientsFlags) -> bool {
+    !(flags.owner_player_local && flags.target_is_static_shield && flags.version_counted)
 }
 
 test "network damage bounds checks and sizes" {
@@ -210,10 +231,26 @@ test "network damage bounds checks and sizes" {
 }
 
 test "network damage shields recoil deals and recipients" {
-    assert !network_damage_client_runs_shields(33, true, true, false)
-    assert network_damage_client_runs_shields(34, true, true, false)
-    assert network_damage_client_runs_shields(34, true, false, true)
-    assert !network_damage_client_runs_shields(34, false, true, true)
+    assert !network_damage_client_runs_shields(33, NetworkDamageClientRunsShieldsFlags {
+        static_target: true,
+        has_body: true,
+        has_shield: false,
+    })
+    assert network_damage_client_runs_shields(34, NetworkDamageClientRunsShieldsFlags {
+        static_target: true,
+        has_body: true,
+        has_shield: false,
+    })
+    assert network_damage_client_runs_shields(34, NetworkDamageClientRunsShieldsFlags {
+        static_target: true,
+        has_body: false,
+        has_shield: true,
+    })
+    assert !network_damage_client_runs_shields(34, NetworkDamageClientRunsShieldsFlags {
+        static_target: false,
+        has_body: true,
+        has_shield: true,
+    })
     let damage = DistributedDamage {
         definition_index: 1, flags: 0, owner_player_index: 0xff,
         owner_team_index: 0, owner_object_index: -1,
@@ -221,21 +258,58 @@ test "network damage shields recoil deals and recipients" {
         direction: [0.0, 0.0, 1.0], scale: 0.0, multiplier: 1.0,
         material_effect_scale: 1.0, material_type: 0,
     }
-    assert distributed_damage_is_recoil(damage, true, [1.0, 2.0, 3.0], true,
-        false)
-    assert !distributed_damage_is_recoil(damage, true, [1.0, 2.0, 3.0], true,
-        true)
-    assert !distributed_damage_is_recoil(damage, false, [1.0, 2.0, 3.0],
-        true, false)
-    assert network_damage_deals(false, false, false)
-    assert network_damage_deals(true, true, false)
-    assert !network_damage_deals(true, false, false)
-    assert network_damage_deals(true, false, true)
+    assert distributed_damage_is_recoil(damage, DistributedDamageIsRecoilFlags {
+        unit_valid: true,
+        from_weapon: true,
+        area_of_effect: false,
+    }, [1.0, 2.0, 3.0])
+    assert !distributed_damage_is_recoil(damage, DistributedDamageIsRecoilFlags {
+        unit_valid: true,
+        from_weapon: true,
+        area_of_effect: true,
+    }, [1.0, 2.0, 3.0])
+    assert !distributed_damage_is_recoil(damage, DistributedDamageIsRecoilFlags {
+        unit_valid: false,
+        from_weapon: true,
+        area_of_effect: false,
+    }, [1.0, 2.0, 3.0])
+    assert network_damage_deals(NetworkDamageDealsFlags {
+        is_client: false,
+        authorized: false,
+        is_recoil: false,
+    })
+    assert network_damage_deals(NetworkDamageDealsFlags {
+        is_client: true,
+        authorized: true,
+        is_recoil: false,
+    })
+    assert !network_damage_deals(NetworkDamageDealsFlags {
+        is_client: true,
+        authorized: false,
+        is_recoil: false,
+    })
+    assert network_damage_deals(NetworkDamageDealsFlags {
+        is_client: true,
+        authorized: false,
+        is_recoil: true,
+    })
     assert network_damage_player_of_object(3, 2, 1) == 3
     assert network_damage_player_of_object(-1, 2, 1) == 2
     assert network_damage_player_of_object(-1, -1, 1) == 1
     assert network_damage_player_of_object(-1, -1, -1) == -1
-    assert !network_damage_report_recipients(true, true, true)
-    assert network_damage_report_recipients(false, true, true)
-    assert network_damage_report_recipients(true, false, true)
+    assert !network_damage_report_recipients(NetworkDamageReportRecipientsFlags {
+        owner_player_local: true,
+        target_is_static_shield: true,
+        version_counted: true,
+    })
+    assert network_damage_report_recipients(NetworkDamageReportRecipientsFlags {
+        owner_player_local: false,
+        target_is_static_shield: true,
+        version_counted: true,
+    })
+    assert network_damage_report_recipients(NetworkDamageReportRecipientsFlags {
+        owner_player_local: true,
+        target_is_static_shield: false,
+        version_counted: true,
+    })
 }

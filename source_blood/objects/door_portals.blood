@@ -317,12 +317,17 @@ pub fn door_portals_new_map() -> DoorPortalsState {
     door_portals_state_new()
 }
 
+@derive(Copy)
+pub struct DoorPortalsFrameBeginFlags {
+    structure_present: bool,
+    doors_block_light: bool,
+}
+
 // door_portals_update's first phase: clears per-frame masks, increments frame
 // and returns whether door tracking is active. Turning doors_block_light off
 // forgets every pairing.
 pub fn door_portals_frame_begin(mut state: DoorPortalsState,
-                                structure_present: bool,
-                                doors_block_light: bool) -> bool {
+                                flags: DoorPortalsFrameBeginFlags) -> bool {
     let word_index: u64 = 0
     while word_index < 128 {
         state.shut[word_index] = 0
@@ -336,7 +341,7 @@ pub fn door_portals_frame_begin(mut state: DoorPortalsState,
     state.shut_count = 0
     state.blocked_count = 0
     state.frame = state.frame + 1
-    if !structure_present || !doors_block_light {
+    if !flags.structure_present || !flags.doors_block_light {
         state.door_count = 0
         return false
     }
@@ -670,7 +675,10 @@ test "door portal pairing, rest ticks and shut mask" {
         polygons, portals, mut selected)
     assert count == 1 && selected[0] == 0
     let state = door_portals_state_new()
-    assert door_portals_frame_begin(mut state, true, true)
+    assert door_portals_frame_begin(mut state, DoorPortalsFrameBeginFlags {
+        structure_present: true,
+        doors_block_light: true,
+    })
     assert state.frame == 1
     // Door 0 appears at rest closed; needs three ticks of rest.
     assert !door_portals_update_machine(mut state, 10, 20,
@@ -689,20 +697,29 @@ test "door portal pairing, rest ticks and shut mask" {
     assert state.shut_count == 1 && state.shut[0] == 1
     assert (state.doors[0].rest_end == 0)
     // A second frame re-marks the shut portal without pairing again.
-    door_portals_frame_begin(mut state, true, true)
+    door_portals_frame_begin(mut state, DoorPortalsFrameBeginFlags {
+        structure_present: true,
+        doors_block_light: true,
+    })
     assert state.shut_count == 0
     assert !door_portals_update_machine(mut state, 10, 20,
         cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
         4, 0.0, polygons, portals)
     assert state.shut_count == 1 && state.doors[0].paired[0]
     // Moving the door (position value between ends) is open.
-    door_portals_frame_begin(mut state, true, true)
+    door_portals_frame_begin(mut state, DoorPortalsFrameBeginFlags {
+        structure_present: true,
+        doors_block_light: true,
+    })
     door_portals_update_machine(mut state, 10, 20,
         cam_point3(0.5, 0.5, 0.0), 1.0, cam_point3(2.0, 3.0, 4.0), 1,
         5, 0.5, polygons, portals)
     assert state.shut_count == 0
     // Disabling the display setting forgets all tracked doors.
-    assert !door_portals_frame_begin(mut state, true, false)
+    assert !door_portals_frame_begin(mut state, DoorPortalsFrameBeginFlags {
+        structure_present: true,
+        doors_block_light: false,
+    })
     assert state.door_count == 0
 }
 

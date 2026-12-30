@@ -42,7 +42,7 @@ pub fn net_address_empty() -> NetAddress {
 
 pub fn net_ipv4_localhost_bits() -> u32 {
     try { std.sys.Ipv4Addr.parse("127.0.0.1")?.bits() } catch {
-        _ => 0x0100007f
+        std.Malformed { .. } => 0x0100007f
     }
 }
 
@@ -96,20 +96,20 @@ pub fn net_socket_memory(local: NetAddress) -> NetSocket {
 pub fn net_socket_bind(addr: NetAddress) -> NetSocket needs { std.os.Libc } {
     let empty = net_socket_empty()
     let raw = try { std.os.socket_of(std.os.SOCK_DGRAM)? } catch {
-        _ => return empty
+        std.os.Errno { .. } => return empty
     }
     let fd = std.os.from_raw(raw)
     let mut_ok = true
-    try { std.os.set_nonblocking(fd)? } catch { _ => mut_ok = false }
+    try { std.os.set_nonblocking(fd)? } catch { std.os.Errno { .. } => mut_ok = false }
     if mut_ok {
         let sys = net_address_to_sys(addr)
-        try { std.os.bind(fd, sys)? } catch { _ => mut_ok = false }
+        try { std.os.bind(fd, sys)? } catch { std.os.Errno { .. } => mut_ok = false }
     }
     if !mut_ok {
         std.os.close_quiet(fd)
         return empty
     }
-    let bound_port = try { std.os.port_of(fd)? } catch { _ => addr.port }
+    let bound_port = try { std.os.port_of(fd)? } catch { std.os.Errno { .. } => addr.port }
     let _ = std.os.into_raw(move fd)
     let local = NetAddress { ip: addr.ip, port: bound_port, pad: 0 }
     NetSocket {
@@ -137,7 +137,7 @@ pub fn net_socket_send(socket: NetSocket, dest: NetAddress, bytes: [u8])
     let mut_sent: u64 = 0
     try {
         mut_sent = std.os.send_to(fd, net_address_to_sys(dest), bytes)?
-    } catch { _ => mut_failed = true }
+    } catch { std.os.Errno { .. } => mut_failed = true }
     let _ = std.os.into_raw(move fd)
     !mut_failed && mut_sent == bytes.len()
 }
@@ -154,7 +154,7 @@ pub fn net_socket_poll(socket: NetSocket,
         let info = try {
             std.os.recv_from_slice(fd, mut buffer)?
         } catch {
-            _ => {
+            std.os.Errno { .. } => {
                 mut_failed = true
                 std.sys.DatagramInfo {
                     addr: net_address_to_sys(socket.local), len: 0,

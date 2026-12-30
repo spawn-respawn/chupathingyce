@@ -59,17 +59,24 @@ pub fn loading_picture_initialize_due(embedded_size: u32) -> bool {
     embedded_size != 0
 }
 
+@derive(Copy)
+pub struct LoadingPictureChooseFlags {
+    xbox_setting: bool,
+    usable_xbox_d: bool,
+    usable_disc_z: bool,
+    usable_disc_d: bool,
+    usable_chup_z: bool,
+}
+
 // loading_picture_path's ordered choice from the usability of each
 // candidate; the final fallback is always selected.
-pub fn loading_picture_choose(xbox_setting: bool, usable_xbox_d: bool,
-                              usable_disc_z: bool, usable_disc_d: bool,
-                              usable_chup_z: bool) -> i32 {
-    if xbox_setting {
-        if usable_xbox_d { return LOADING_PICTURE_CANDIDATE_XBOX }
-        if usable_disc_z { return LOADING_PICTURE_CANDIDATE_DISC_Z }
-        if usable_disc_d { return LOADING_PICTURE_CANDIDATE_DISC_D }
+pub fn loading_picture_choose(flags: LoadingPictureChooseFlags) -> i32 {
+    if flags.xbox_setting {
+        if flags.usable_xbox_d { return LOADING_PICTURE_CANDIDATE_XBOX }
+        if flags.usable_disc_z { return LOADING_PICTURE_CANDIDATE_DISC_Z }
+        if flags.usable_disc_d { return LOADING_PICTURE_CANDIDATE_DISC_D }
     }
-    if usable_chup_z { return LOADING_PICTURE_CANDIDATE_CHUP }
+    if flags.usable_chup_z { return LOADING_PICTURE_CANDIDATE_CHUP }
     LOADING_PICTURE_CANDIDATE_DISC_FALLBACK
 }
 
@@ -132,17 +139,53 @@ test "loading picture header validation" {
 }
 
 test "loading picture choice order and path formatting" {
-    assert loading_picture_choose(true, true, true, true, true) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: true,
+        usable_xbox_d: true,
+        usable_disc_z: true,
+        usable_disc_d: true,
+        usable_chup_z: true,
+    }) ==
         LOADING_PICTURE_CANDIDATE_XBOX
-    assert loading_picture_choose(true, false, true, true, true) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: true,
+        usable_xbox_d: false,
+        usable_disc_z: true,
+        usable_disc_d: true,
+        usable_chup_z: true,
+    }) ==
         LOADING_PICTURE_CANDIDATE_DISC_Z
-    assert loading_picture_choose(true, false, false, true, true) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: true,
+        usable_xbox_d: false,
+        usable_disc_z: false,
+        usable_disc_d: true,
+        usable_chup_z: true,
+    }) ==
         LOADING_PICTURE_CANDIDATE_DISC_D
-    assert loading_picture_choose(true, false, false, false, true) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: true,
+        usable_xbox_d: false,
+        usable_disc_z: false,
+        usable_disc_d: false,
+        usable_chup_z: true,
+    }) ==
         LOADING_PICTURE_CANDIDATE_CHUP
-    assert loading_picture_choose(false, true, true, true, true) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: false,
+        usable_xbox_d: true,
+        usable_disc_z: true,
+        usable_disc_d: true,
+        usable_chup_z: true,
+    }) ==
         LOADING_PICTURE_CANDIDATE_CHUP
-    assert loading_picture_choose(false, false, false, false, false) ==
+    assert loading_picture_choose(LoadingPictureChooseFlags {
+        xbox_setting: false,
+        usable_xbox_d: false,
+        usable_disc_z: false,
+        usable_disc_d: false,
+        usable_chup_z: false,
+    }) ==
         LOADING_PICTURE_CANDIDATE_DISC_FALLBACK
     let path: [u8; 64] = [0; 64]
     let length = loading_picture_path(LOADING_PICTURE_CANDIDATE_XBOX,

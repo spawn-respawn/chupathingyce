@@ -120,39 +120,58 @@ pub fn lobby_room_text(spots: i32, mut out: [u8]) -> u64 {
     mut_at
 }
 
-// start_by_button: "button" (default) waits for START; "auto" or a test
-// host starts by itself.
-pub fn lobby_start_by_button(setting_is_auto: bool,
-                             test_host_active: bool) -> bool {
-    if test_host_active { return false }
-    !setting_is_auto
+@derive(Copy)
+pub struct LobbyStartByButtonFlags {
+    setting_is_auto: bool,
+    test_host_active: bool,
 }
 
-pub fn lobby_covered(guide_active: bool, profile_active: bool,
-                     controls_active: bool, moderation_active: bool,
-                     invite_active: bool, dialog_open: bool) -> bool {
-    guide_active || profile_active || controls_active ||
-        moderation_active || invite_active || dialog_open
+// start_by_button: "button" (default) waits for START; "auto" or a test
+// host starts by itself.
+pub fn lobby_start_by_button(flags: LobbyStartByButtonFlags) -> bool {
+    if flags.test_host_active { return false }
+    !flags.setting_is_auto
+}
+
+@derive(Copy)
+pub struct LobbyCoveredFlags {
+    guide_active: bool,
+    profile_active: bool,
+    controls_active: bool,
+    moderation_active: bool,
+    invite_active: bool,
+    dialog_open: bool,
+}
+
+pub fn lobby_covered(flags: LobbyCoveredFlags) -> bool {
+    flags.guide_active || flags.profile_active || flags.controls_active ||
+        flags.moderation_active || flags.invite_active || flags.dialog_open
+}
+
+@derive(Copy)
+pub struct LobbyStepPaneFlags {
+    has_rows: bool,
+    has_blue: bool,
+    two_columns: bool,
 }
 
 // step_pane: move pane left/right skipping an absent list/right column/menu;
 // returns the pane reached (unchanged when no valid pane is that way).
-pub fn lobby_step_pane(current: i16, pane_move: i16, has_rows: bool,
-                       has_blue: bool, two_columns: bool) -> i16 {
+pub fn lobby_step_pane(current: i16, pane_move: i16, flags: LobbyStepPaneFlags) -> i16 {
     let mut_pane = current
     let mut_steps: i16 = 0
     while mut_steps < LOBBY_NUMBER_OF_PANES {
         mut_pane += pane_move
         if mut_pane < 0 || mut_pane >= LOBBY_NUMBER_OF_PANES { return current }
-        if mut_pane == LOBBY_PANE_LIST_RIGHT && !two_columns {
+        if mut_pane == LOBBY_PANE_LIST_RIGHT && !flags.two_columns {
             mut_steps += 1
             continue
         }
-        if mut_pane == LOBBY_PANE_LIST && !has_rows {
+        if mut_pane == LOBBY_PANE_LIST && !flags.has_rows {
             mut_steps += 1
             continue
         }
-        if mut_pane == LOBBY_PANE_LIST_RIGHT && !has_blue {
+        if mut_pane == LOBBY_PANE_LIST_RIGHT && !flags.has_blue {
             mut_steps += 1
             continue
         }
@@ -175,16 +194,22 @@ pub fn lobby_pane_selection(current_selected: i16, new_pane: i16,
     } else { current_selected }
 }
 
+@derive(Copy)
+pub struct LobbyHeldStepShouldActFlags {
+    same_button: bool,
+    repeating: bool,
+}
+
 // A held direction repeats after the first delay, then at the interval; a
 // gap longer than release gap is a fresh press.
-pub fn lobby_held_step_should_act(same_button: bool, since_release: u32,
-                                  since_event: u32, repeating: bool,
+pub fn lobby_held_step_should_act(flags: LobbyHeldStepShouldActFlags, since_release: u32,
+                                  since_event: u32,
                                   first_delay: u32,
                                   repeat_interval: u32) -> (bool, bool) {
-    if !same_button || since_release > 150 {
+    if !flags.same_button || since_release > 150 {
         return (true, false)
     }
-    if !repeating {
+    if !flags.repeating {
         if since_event >= first_delay { (true, true) } else { (false, false) }
     } else if since_event >= repeat_interval { (true, true) } else {
         (false, true)
@@ -205,39 +230,99 @@ test "lobby preview room and text" {
     assert lobby_room_text(1, mut out) == 29
     assert out[0] == 79 && out[5] == 49 && out[6] == 32 && out[9] == 111
     assert lobby_room_text(5, mut out) == 30
-    assert lobby_start_by_button(false, false)
-    assert !lobby_start_by_button(true, false)
-    assert !lobby_start_by_button(false, true)
+    assert lobby_start_by_button(LobbyStartByButtonFlags { setting_is_auto: false, test_host_active: false })
+    assert !lobby_start_by_button(LobbyStartByButtonFlags { setting_is_auto: true, test_host_active: false })
+    assert !lobby_start_by_button(LobbyStartByButtonFlags { setting_is_auto: false, test_host_active: true })
 }
 
 test "lobby coverage panes and held repeat" {
-    assert !lobby_covered(false, false, false, false, false, false)
-    assert lobby_covered(false, false, false, false, false, true)
-    assert lobby_covered(true, false, false, false, false, false)
-    assert lobby_step_pane(LOBBY_PANE_MENU, -1, true, true, true) ==
+    assert !lobby_covered(LobbyCoveredFlags {
+        guide_active: false,
+        profile_active: false,
+        controls_active: false,
+        moderation_active: false,
+        invite_active: false,
+        dialog_open: false,
+    })
+    assert lobby_covered(LobbyCoveredFlags {
+        guide_active: false,
+        profile_active: false,
+        controls_active: false,
+        moderation_active: false,
+        invite_active: false,
+        dialog_open: true,
+    })
+    assert lobby_covered(LobbyCoveredFlags {
+        guide_active: true,
+        profile_active: false,
+        controls_active: false,
+        moderation_active: false,
+        invite_active: false,
+        dialog_open: false,
+    })
+    assert lobby_step_pane(LOBBY_PANE_MENU, -1, LobbyStepPaneFlags {
+        has_rows: true,
+        has_blue: true,
+        two_columns: true,
+    }) ==
         LOBBY_PANE_LIST_RIGHT
-    assert lobby_step_pane(LOBBY_PANE_MENU, -1, true, false, true) ==
+    assert lobby_step_pane(LOBBY_PANE_MENU, -1, LobbyStepPaneFlags {
+        has_rows: true,
+        has_blue: false,
+        two_columns: true,
+    }) ==
         LOBBY_PANE_LIST
-    assert lobby_step_pane(LOBBY_PANE_MENU, -1, true, false, false) ==
+    assert lobby_step_pane(LOBBY_PANE_MENU, -1, LobbyStepPaneFlags {
+        has_rows: true,
+        has_blue: false,
+        two_columns: false,
+    }) ==
         LOBBY_PANE_LIST
-    assert lobby_step_pane(LOBBY_PANE_LIST, -1, true, true, true) ==
+    assert lobby_step_pane(LOBBY_PANE_LIST, -1, LobbyStepPaneFlags {
+        has_rows: true,
+        has_blue: true,
+        two_columns: true,
+    }) ==
         LOBBY_PANE_LIST
-    assert lobby_step_pane(LOBBY_PANE_LIST, 1, false, true, true) ==
+    assert lobby_step_pane(LOBBY_PANE_LIST, 1, LobbyStepPaneFlags {
+        has_rows: false,
+        has_blue: true,
+        two_columns: true,
+    }) ==
         LOBBY_PANE_LIST_RIGHT
-    assert lobby_step_pane(LOBBY_PANE_LIST, 1, true, false, false) ==
+    assert lobby_step_pane(LOBBY_PANE_LIST, 1, LobbyStepPaneFlags {
+        has_rows: true,
+        has_blue: false,
+        two_columns: false,
+    }) ==
         LOBBY_PANE_MENU
     assert lobby_pane_selection(0, LOBBY_PANE_LIST_RIGHT, 3, true) == 3
     assert lobby_pane_selection(5, LOBBY_PANE_LIST, 3, true) == 2
     assert lobby_pane_selection(5, LOBBY_PANE_LIST, 0, true) == 0
-    let fresh = lobby_held_step_should_act(false, 0, 0, false, 350, 110)
+    let fresh = lobby_held_step_should_act(LobbyHeldStepShouldActFlags {
+        same_button: false,
+        repeating: false,
+    }, 0, 0, 350, 110)
     assert fresh.0 && !fresh.1
-    let waiting = lobby_held_step_should_act(true, 100, 200, false, 350,
+    let waiting = lobby_held_step_should_act(LobbyHeldStepShouldActFlags {
+        same_button: true,
+        repeating: false,
+    }, 100, 200, 350,
         110)
     assert !waiting.0 && !waiting.1
-    let first = lobby_held_step_should_act(true, 100, 350, false, 350, 110)
+    let first = lobby_held_step_should_act(LobbyHeldStepShouldActFlags {
+        same_button: true,
+        repeating: false,
+    }, 100, 350, 350, 110)
     assert first.0 && first.1
-    let repeat = lobby_held_step_should_act(true, 100, 110, true, 350, 110)
+    let repeat = lobby_held_step_should_act(LobbyHeldStepShouldActFlags {
+        same_button: true,
+        repeating: true,
+    }, 100, 110, 350, 110)
     assert repeat.0 && repeat.1
-    let release = lobby_held_step_should_act(true, 151, 10, true, 350, 110)
+    let release = lobby_held_step_should_act(LobbyHeldStepShouldActFlags {
+        same_button: true,
+        repeating: true,
+    }, 151, 10, 350, 110)
     assert release.0 && !release.1
 }

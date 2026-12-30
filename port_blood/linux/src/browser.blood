@@ -102,22 +102,33 @@ pub fn browser_show_all_games(debug_flag: bool) -> bool {
     debug_flag
 }
 
-pub fn browser_game_shown(show_all: bool, joinable: bool) -> bool {
-    show_all || joinable
+@derive(Copy)
+pub struct BrowserGameShownFlags {
+    show_all: bool,
+    joinable: bool,
+}
+
+pub fn browser_game_shown(flags: BrowserGameShownFlags) -> bool {
+    flags.show_all || flags.joinable
 }
 
 pub fn browser_game_host_cheats(capabilities: u32) -> bool {
     (capabilities & (1u32 << BROWSER_HOST_CHEATS_BIT)) != 0
 }
 
-pub fn browser_announce_due(now_ms: u32, announce_ms: u32, listed: bool,
-                            changed: bool) -> bool {
-    if !listed {
+@derive(Copy)
+pub struct BrowserAnnounceDueFlags {
+    listed: bool,
+    changed: bool,
+}
+
+pub fn browser_announce_due(now_ms: u32, announce_ms: u32, flags: BrowserAnnounceDueFlags) -> bool {
+    if !flags.listed {
         if announce_ms == 0 { return true }
         return now_ms - announce_ms >= RETRY_INTERVAL
     }
     if now_ms - announce_ms >= ANNOUNCE_INTERVAL { return true }
-    changed && now_ms - announce_ms >= CHANGE_INTERVAL
+    flags.changed && now_ms - announce_ms >= CHANGE_INTERVAL
 }
 
 pub fn browser_host_reported(now_ms: u32, report_ms: u32,
@@ -177,17 +188,24 @@ pub fn browser_list_status(input: BrowserListInput) -> i32 {
     BROWSER_LIST_ANSWERED
 }
 
-pub fn browser_host_listing_state(hosting: bool, online: bool,
-                                  public_game: bool,
-                                  list_hosted_on: bool,
-                                  list_url_set: bool, listed: bool,
-                                  failed: bool) -> i32 {
-    if !hosting || !online { return BROWSER_HOST_NOT_HOSTING }
-    if !public_game { return BROWSER_HOST_PRIVATE }
-    if !list_hosted_on { return BROWSER_HOST_OFF }
-    if !list_url_set { return BROWSER_HOST_NO_LIST }
-    if listed { return BROWSER_HOST_LISTED }
-    if failed { return BROWSER_HOST_FAILED }
+@derive(Copy)
+pub struct BrowserHostListingStateFlags {
+    hosting: bool,
+    online: bool,
+    public_game: bool,
+    list_hosted_on: bool,
+    list_url_set: bool,
+    listed: bool,
+    failed: bool,
+}
+
+pub fn browser_host_listing_state(flags: BrowserHostListingStateFlags) -> i32 {
+    if !flags.hosting || !flags.online { return BROWSER_HOST_NOT_HOSTING }
+    if !flags.public_game { return BROWSER_HOST_PRIVATE }
+    if !flags.list_hosted_on { return BROWSER_HOST_OFF }
+    if !flags.list_url_set { return BROWSER_HOST_NO_LIST }
+    if flags.listed { return BROWSER_HOST_LISTED }
+    if flags.failed { return BROWSER_HOST_FAILED }
     BROWSER_HOST_WAITING
 }
 
@@ -195,8 +213,14 @@ pub fn browser_dedicated(playlist_setting: str) -> bool {
     playlist_setting != ""
 }
 
-pub fn browser_headless(dedicated: bool, probe: bool) -> bool {
-    dedicated || probe
+@derive(Copy)
+pub struct BrowserHeadlessFlags {
+    dedicated: bool,
+    probe: bool,
+}
+
+pub fn browser_headless(flags: BrowserHeadlessFlags) -> bool {
+    flags.dedicated || flags.probe
 }
 
 pub fn browser_roster_kept(count: i32) -> i32 {
@@ -219,8 +243,8 @@ test "browser invites shows cheats and filters" {
         "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef")
     assert browser_show_all_games(true)
     assert !browser_show_all_games(false)
-    assert browser_game_shown(true, false)
-    assert !browser_game_shown(false, false)
+    assert browser_game_shown(BrowserGameShownFlags { show_all: true, joinable: false })
+    assert !browser_game_shown(BrowserGameShownFlags { show_all: false, joinable: false })
     assert browser_game_host_cheats(1u32 << 18)
     assert !browser_game_host_cheats(1u32 << 17)
     assert browser_list_filter_allows(BROWSER_LIST_FILTER_ALL, true)
@@ -237,12 +261,12 @@ test "browser invites shows cheats and filters" {
 }
 
 test "browser timing status and limits" {
-    assert browser_announce_due(0, 0, false, false)
-    assert !browser_announce_due(14999, 1000, false, false)
-    assert browser_announce_due(16000, 1000, false, false)
-    assert !browser_announce_due(20000, 1000, true, false)
-    assert browser_announce_due(21000, 1000, true, false)
-    assert browser_announce_due(4000, 1000, true, true)
+    assert browser_announce_due(0, 0, BrowserAnnounceDueFlags { listed: false, changed: false })
+    assert !browser_announce_due(14999, 1000, BrowserAnnounceDueFlags { listed: false, changed: false })
+    assert browser_announce_due(16000, 1000, BrowserAnnounceDueFlags { listed: false, changed: false })
+    assert !browser_announce_due(20000, 1000, BrowserAnnounceDueFlags { listed: true, changed: false })
+    assert browser_announce_due(21000, 1000, BrowserAnnounceDueFlags { listed: true, changed: false })
+    assert browser_announce_due(4000, 1000, BrowserAnnounceDueFlags { listed: true, changed: true })
     assert browser_host_reported(1000, 1000, true)
     assert !browser_host_reported(4000, 1000, true)
     assert !browser_host_reported(1000, 1000, false)
@@ -277,25 +301,74 @@ test "browser list states host status and limits" {
     let offline = BrowserListInput { list_url_set: true, online: false,
         asked: true, failed: false, list_age_ms: 0 }
     assert browser_list_status(offline) == BROWSER_LIST_OFF
-    assert browser_host_listing_state(false, true, true, true, true, false,
-        false) == BROWSER_HOST_NOT_HOSTING
-    assert browser_host_listing_state(true, true, false, true, true, false,
-        false) == BROWSER_HOST_PRIVATE
-    assert browser_host_listing_state(true, true, true, false, true, false,
-        false) == BROWSER_HOST_OFF
-    assert browser_host_listing_state(true, true, true, true, false, false,
-        false) == BROWSER_HOST_NO_LIST
-    assert browser_host_listing_state(true, true, true, true, true, true,
-        false) == BROWSER_HOST_LISTED
-    assert browser_host_listing_state(true, true, true, true, true, false,
-        true) == BROWSER_HOST_FAILED
-    assert browser_host_listing_state(true, true, true, true, true, false,
-        false) == BROWSER_HOST_WAITING
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: false,
+        online: true,
+        public_game: true,
+        list_hosted_on: true,
+        list_url_set: true,
+        listed: false,
+        failed: false,
+    }) == BROWSER_HOST_NOT_HOSTING
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: false,
+        list_hosted_on: true,
+        list_url_set: true,
+        listed: false,
+        failed: false,
+    }) == BROWSER_HOST_PRIVATE
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: true,
+        list_hosted_on: false,
+        list_url_set: true,
+        listed: false,
+        failed: false,
+    }) == BROWSER_HOST_OFF
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: true,
+        list_hosted_on: true,
+        list_url_set: false,
+        listed: false,
+        failed: false,
+    }) == BROWSER_HOST_NO_LIST
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: true,
+        list_hosted_on: true,
+        list_url_set: true,
+        listed: true,
+        failed: false,
+    }) == BROWSER_HOST_LISTED
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: true,
+        list_hosted_on: true,
+        list_url_set: true,
+        listed: false,
+        failed: true,
+    }) == BROWSER_HOST_FAILED
+    assert browser_host_listing_state(BrowserHostListingStateFlags {
+        hosting: true,
+        online: true,
+        public_game: true,
+        list_hosted_on: true,
+        list_url_set: true,
+        listed: false,
+        failed: false,
+    }) == BROWSER_HOST_WAITING
     assert browser_dedicated("slayer.txt")
     assert !browser_dedicated("")
-    assert browser_headless(true, false)
-    assert browser_headless(false, true)
-    assert !browser_headless(false, false)
+    assert browser_headless(BrowserHeadlessFlags { dedicated: true, probe: false })
+    assert browser_headless(BrowserHeadlessFlags { dedicated: false, probe: true })
+    assert !browser_headless(BrowserHeadlessFlags { dedicated: false, probe: false })
     assert browser_roster_kept(99) == BROWSER_LISTED_ROSTER
     assert browser_roster_kept(-1) == 0
     assert browser_response_fits(RESPONSE_SIZE)

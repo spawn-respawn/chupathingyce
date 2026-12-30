@@ -149,14 +149,21 @@ pub fn player_name(name: [u16], size: i32) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn conduct_tell(ce_player: bool, ce_tell_ok: bool,
-                    notice_ok: bool, chat_ok: bool, title: str, text: str)
+@derive(Copy)
+pub struct ConductTellFlags {
+    ce_player: bool,
+    ce_tell_ok: bool,
+    notice_ok: bool,
+    chat_ok: bool,
+}
+
+pub fn conduct_tell(flags: ConductTellFlags, title: str, text: str)
     -> (bool, str) {
     let heading = if title != "" { title } else { "Server warning" }
     let line = "${heading}: ${text}"
-    if ce_player { return (ce_tell_ok, line) }
-    if notice_ok { return (true, line) }
-    (chat_ok, line)
+    if flags.ce_player { return (flags.ce_tell_ok, line) }
+    if flags.notice_ok { return (true, line) }
+    (flags.chat_ok, line)
 }
 
 fn conduct_hex8(value: u32) -> str {
@@ -170,14 +177,20 @@ fn conduct_hex8(value: u32) -> str {
     std.text.from_utf8_slice(out.view_of()) ?? ""
 }
 
-pub fn machine_key(ce_player: bool, ce_address: u32, hardware_id: str,
-                   moderator_key: [u8; 16], moderator_ok: bool,
+@derive(Copy)
+pub struct MachineKeyFlags {
+    ce_player: bool,
+    moderator_ok: bool,
+}
+
+pub fn machine_key(flags: MachineKeyFlags, ce_address: u32, hardware_id: str,
+                   moderator_key: [u8; 16],
                    address: u32, size: i32) -> str {
-    let mut_key = if ce_player {
+    let mut_key = if flags.ce_player {
         "c:${conduct_hex8(ce_address)}"
     } else if hardware_id != "" {
         "h:${hardware_id}"
-    } else if moderator_ok {
+    } else if flags.moderator_ok {
         let k = std.bytes.Bytes.new()
         let mut_i: u64 = 0
         while mut_i < 16 {
@@ -330,13 +343,19 @@ pub fn server_conduct_set_team_damage_limit(mut state: ConductState,
         else { hits }
 }
 
+@derive(Copy)
+pub struct ServerConductTeamDamageFlags {
+    valid: bool,
+    game_teams: bool,
+}
+
 pub fn server_conduct_team_damage(mut state: ConductState,
                                   owner_player_index: i32,
                                   victim_player_index: i32,
                                   owner_team: i32, victim_team: i32,
-                                  valid: bool, game_teams: bool) {
+                                  flags: ServerConductTeamDamageFlags) {
     if state.team_damage_limit == 0 || owner_player_index == NONE ||
-        !valid || !game_teams || victim_player_index == NONE ||
+        !flags.valid || !flags.game_teams || victim_player_index == NONE ||
         owner_player_index == victim_player_index ||
         owner_team != victim_team { return }
     let mut_i: u64 = 0
@@ -416,8 +435,11 @@ pub fn server_conduct_update(mut state: ConductState, now: u32,
                 turns.push(p.player_index)
                 cleans.push(false)
             } else if action == CONDUCT_KICK {
-                let key = machine_key(p.ce_player, p.ce_address,
-                    p.hardware_id, [0; 16], false, 0, CONDUCT_KEY_SIZE)
+                let key = machine_key(MachineKeyFlags {
+                    ce_player: p.ce_player,
+                    moderator_ok: false,
+                }, p.ce_address,
+                    p.hardware_id, [0; 16], 0, CONDUCT_KEY_SIZE)
                 state.slots[slot].kick_ban =
                     conduct_note_automatic_kick(mut state.history, key, now.to_i64())
                 state.slots[slot].kick_time = if now != 0 { now } else { 1 }
@@ -438,8 +460,11 @@ pub fn server_conduct_update(mut state: ConductState, now: u32,
                 turns.push(p.player_index)
                 cleans.push(false)
             } else if action == CONDUCT_KICK {
-                let key = machine_key(p.ce_player, p.ce_address,
-                    p.hardware_id, [0; 16], false, 0, CONDUCT_KEY_SIZE)
+                let key = machine_key(MachineKeyFlags {
+                    ce_player: p.ce_player,
+                    moderator_ok: false,
+                }, p.ce_address,
+                    p.hardware_id, [0; 16], 0, CONDUCT_KEY_SIZE)
                 state.slots[slot].kick_ban =
                     conduct_note_automatic_kick(mut state.history, key, now.to_i64())
                 state.slots[slot].kick_time = if now != 0 { now } else { 1 }
@@ -501,10 +526,16 @@ test "conduct limits actions and input activity" {
 
 test "conduct keys limits and update actions" {
     let state = server_conduct_empty()
-    assert machine_key(false, 0, "abc", [0; 16], false, 0, 80) == "h:abc"
-    assert machine_key(true, 0x1234abcd, "", [0; 16], false, 0, 80) ==
+    assert machine_key(MachineKeyFlags {
+        ce_player: false,
+        moderator_ok: false,
+    }, 0, "abc", [0; 16], 0, 80) == "h:abc"
+    assert machine_key(MachineKeyFlags {
+        ce_player: true,
+        moderator_ok: false,
+    }, 0x1234abcd, "", [0; 16], 0, 80) ==
         "c:1234abcd"
-    assert machine_key(false, 0, "", [0; 16], true, 0, 80) ==
+    assert machine_key(MachineKeyFlags { ce_player: false, moderator_ok: true }, 0, "", [0; 16], 0, 80) ==
         "k:00000000000000000000000000000000"
     assert machine_moderator(true, 1) && !machine_moderator(false, 1)
     let mut_state = state

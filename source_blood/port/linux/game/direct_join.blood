@@ -45,21 +45,28 @@ pub const DIRECT_ADDRESS_IPV4: i32 = 1
 pub const DIRECT_ADDRESS_IPV6: i32 = 2
 pub const DIRECT_ADDRESS_NAME: i32 = 3
 
+@derive(Copy)
+pub struct DirectJoinStartStatusFlags {
+    empty: bool,
+    port_valid: bool,
+    in_game: bool,
+    network_ready: bool,
+    busy: bool,
+}
+
 // direct_join_start's validation and status message.
-pub fn direct_join_start_status(address_kind: i32, empty: bool,
-                                port_valid: bool, in_game: bool,
-                                network_ready: bool, busy: bool) -> str {
-    if busy { return DIRECT_JOIN_STATUS_BUSY }
-    if in_game { return DIRECT_JOIN_STATUS_IN_GAME }
-    if empty { return DIRECT_JOIN_STATUS_EMPTY }
+pub fn direct_join_start_status(address_kind: i32, flags: DirectJoinStartStatusFlags) -> str {
+    if flags.busy { return DIRECT_JOIN_STATUS_BUSY }
+    if flags.in_game { return DIRECT_JOIN_STATUS_IN_GAME }
+    if flags.empty { return DIRECT_JOIN_STATUS_EMPTY }
     if address_kind == DIRECT_ADDRESS_IPV6 {
         return DIRECT_JOIN_STATUS_IPV6
     }
     if address_kind == DIRECT_ADDRESS_NONE {
         return DIRECT_JOIN_STATUS_BAD
     }
-    if !port_valid { return DIRECT_JOIN_STATUS_BAD_PORT }
-    if !network_ready { return DIRECT_JOIN_STATUS_NO_NETWORK }
+    if !flags.port_valid { return DIRECT_JOIN_STATUS_BAD_PORT }
+    if !flags.network_ready { return DIRECT_JOIN_STATUS_NO_NETWORK }
     ""
 }
 
@@ -101,22 +108,62 @@ pub fn direct_join_saved_line_valid(text_length: i32, parse_ok: bool)
 }
 
 test "direct join start status validation" {
-    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, true, true, false,
-        true, false) == DIRECT_JOIN_STATUS_EMPTY
-    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, false, false, false,
-        true, false) == DIRECT_JOIN_STATUS_BAD_PORT
-    assert direct_join_start_status(DIRECT_ADDRESS_IPV6, false, true, false,
-        true, false) == DIRECT_JOIN_STATUS_IPV6
-    assert direct_join_start_status(DIRECT_ADDRESS_NONE, false, true, false,
-        true, false) == DIRECT_JOIN_STATUS_BAD
-    assert direct_join_start_status(DIRECT_ADDRESS_NAME, false, true, false,
-        false, false) == DIRECT_JOIN_STATUS_NO_NETWORK
-    assert direct_join_start_status(DIRECT_ADDRESS_NAME, false, true, true,
-        true, false) == DIRECT_JOIN_STATUS_IN_GAME
-    assert direct_join_start_status(DIRECT_ADDRESS_NAME, false, true, false,
-        true, true) == DIRECT_JOIN_STATUS_BUSY
-    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, false, true, false,
-        true, false) == ""
+    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, DirectJoinStartStatusFlags {
+        empty: true,
+        port_valid: true,
+        in_game: false,
+        network_ready: true,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_EMPTY
+    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: false,
+        in_game: false,
+        network_ready: true,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_BAD_PORT
+    assert direct_join_start_status(DIRECT_ADDRESS_IPV6, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: false,
+        network_ready: true,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_IPV6
+    assert direct_join_start_status(DIRECT_ADDRESS_NONE, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: false,
+        network_ready: true,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_BAD
+    assert direct_join_start_status(DIRECT_ADDRESS_NAME, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: false,
+        network_ready: false,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_NO_NETWORK
+    assert direct_join_start_status(DIRECT_ADDRESS_NAME, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: true,
+        network_ready: true,
+        busy: false,
+    }) == DIRECT_JOIN_STATUS_IN_GAME
+    assert direct_join_start_status(DIRECT_ADDRESS_NAME, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: false,
+        network_ready: true,
+        busy: true,
+    }) == DIRECT_JOIN_STATUS_BUSY
+    assert direct_join_start_status(DIRECT_ADDRESS_IPV4, DirectJoinStartStatusFlags {
+        empty: false,
+        port_valid: true,
+        in_game: false,
+        network_ready: true,
+        busy: false,
+    }) == ""
 }
 
 test "direct join timeouts and saved retention" {

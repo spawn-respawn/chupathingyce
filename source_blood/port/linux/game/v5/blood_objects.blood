@@ -17,12 +17,19 @@ pub struct BloodObjectsPlan {
     bytes: u64,
 }
 
+@derive(Copy)
+pub struct BloodObjectsRequestFlags {
+    tags_present: bool,
+    digest_present: bool,
+    out_present: bool,
+}
+
 // Inputs gate: tags, source SHA-256 and output storage must be present, and
 // the digest length is exactly one SHA-256 block (32 bytes).
-pub fn blood_objects_request(tags_present: bool, digest_present: bool,
-                             digest_bytes: u64, out_present: bool) -> bool {
-    tags_present && digest_present && digest_bytes == BLOOD_OBJECTS_DIGEST_BYTES &&
-        out_present
+pub fn blood_objects_request(flags: BloodObjectsRequestFlags,
+                             digest_bytes: u64) -> bool {
+    flags.tags_present && flags.digest_present && digest_bytes == BLOOD_OBJECTS_DIGEST_BYTES &&
+        flags.out_present
 }
 
 // The wrap call returns UINT64_MAX for an over-budget/sizing refusal, zero for
@@ -47,12 +54,36 @@ pub fn blood_objects_complete(plan: BloodObjectsPlan, written: u64) -> BloodObje
 }
 
 test "blood objects catalog validates digest, sentinel and exact fill" {
-    assert blood_objects_request(true, true, 32, true)
-    assert !blood_objects_request(true, true, 31, true)
-    assert !blood_objects_request(true, true, 33, true)
-    assert !blood_objects_request(false, true, 32, true)
-    assert !blood_objects_request(true, false, 32, true)
-    assert !blood_objects_request(true, true, 32, false)
+    assert blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: true,
+        digest_present: true,
+        out_present: true,
+    }, 32)
+    assert !blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: true,
+        digest_present: true,
+        out_present: true,
+    }, 31)
+    assert !blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: true,
+        digest_present: true,
+        out_present: true,
+    }, 33)
+    assert !blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: false,
+        digest_present: true,
+        out_present: true,
+    }, 32)
+    assert !blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: true,
+        digest_present: false,
+        out_present: true,
+    }, 32)
+    assert !blood_objects_request(BloodObjectsRequestFlags {
+        tags_present: true,
+        digest_present: true,
+        out_present: false,
+    }, 32)
 
     assert !blood_objects_plan(0, 4096).ok
     assert !blood_objects_plan(BLOOD_OBJECTS_INVALID_BYTES, 4096).ok

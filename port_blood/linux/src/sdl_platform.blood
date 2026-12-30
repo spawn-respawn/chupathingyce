@@ -123,9 +123,15 @@ pub fn platform_present_area_valid(area: PlatformPresentArea) -> bool {
         area.y + area.height <= 1.0
 }
 
-pub fn platform_capture_mouse(want_capture: bool, released: bool,
-                              ui_pointer: bool) -> bool {
-    want_capture && !released && !ui_pointer
+@derive(Copy)
+pub struct PlatformCaptureMouseFlags {
+    want_capture: bool,
+    released: bool,
+    ui_pointer: bool,
+}
+
+pub fn platform_capture_mouse(flags: PlatformCaptureMouseFlags) -> bool {
+    flags.want_capture && !flags.released && !flags.ui_pointer
 }
 
 test "platform sizes modes and fullscreen policy" {
@@ -176,7 +182,19 @@ test "platform timing input and pointer policy" {
     let bad = PlatformPresentArea { x: 0.5, y: 0.5, width: 0.6,
         height: 0.6 }
     assert !platform_present_area_valid(bad)
-    assert platform_capture_mouse(true, false, false)
-    assert !platform_capture_mouse(true, true, false)
-    assert !platform_capture_mouse(true, false, true)
+    assert platform_capture_mouse(PlatformCaptureMouseFlags {
+        want_capture: true,
+        released: false,
+        ui_pointer: false,
+    })
+    assert !platform_capture_mouse(PlatformCaptureMouseFlags {
+        want_capture: true,
+        released: true,
+        ui_pointer: false,
+    })
+    assert !platform_capture_mouse(PlatformCaptureMouseFlags {
+        want_capture: true,
+        released: false,
+        ui_pointer: true,
+    })
 }

@@ -164,16 +164,20 @@ fn shadow_dot_position(a: RasterizerShadowVector3, p: RasterizerShadowPoint3) ->
 
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadows_begin() -> bool { true }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxShadowsRasterizerEnvironmentShadowBeginFlags {
+    target_primary: bool,
+    draw_environment_shadows: bool,
+    statistics_mode: bool,
+}
+
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_begin(
     mut state: RasterizerShadowState,
     object_index: i32,
-    target_primary: bool,
-    draw_environment_shadows: bool,
+    flags: XboxRasterizerXboxShadowsRasterizerEnvironmentShadowBeginFlags,
     shadow_matrix: RasterizerShadowMatrix4x3,
     shadow_color: RasterizerShadowRgb,
-    object_bounding_radius: f32,
-    statistics_mode: bool
-) -> (bool, f32, RasterizerShadowBeginPlan) {
+    object_bounding_radius: f32) -> (bool, f32, RasterizerShadowBeginPlan) {
     let plan = RasterizerShadowBeginPlan {
         active: false, bounding_radius: object_bounding_radius,
         inverse_radius: 0.0, cull_counterclockwise: true,
@@ -183,7 +187,7 @@ pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_begin(
         vertex_constants: [0.0; 20], target_index: 0,
         stencil_mode: 0, shadow_count_inc: false,
     }
-    if !target_primary || !draw_environment_shadows || object_bounding_radius <= 0.0 {
+    if !flags.target_primary || !flags.draw_environment_shadows || object_bounding_radius <= 0.0 {
         return (true, object_bounding_radius, plan)
     }
     let inverse_radius = 1.0 / object_bounding_radius
@@ -218,30 +222,41 @@ pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_begin(
         alpha_test_enabled: true, alpha_reference: 0x7f, z_enabled: false,
         zbias: 0, pixel_shader: pixel, vertex_constants: constants,
         target_index: 2, stencil_mode: 0,
-        shadow_count_inc: statistics_mode,
+        shadow_count_inc: flags.statistics_mode,
     }
     (true, object_bounding_radius, apply_plan)
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelBeginFlags {
+    active_pass: bool,
+    statistics_mode: bool,
+}
+
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_begin(
-    mut state: RasterizerShadowState, active_pass: bool, statistics_mode: bool
-) -> (bool, bool) {
-    if !active_pass { return (false, false) }
+    mut state: RasterizerShadowState, flags: XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelBeginFlags) -> (bool, bool) {
+    if !flags.active_pass { return (false, false) }
     state.parameters_present = true
     state.shadow_used = true
-    (true, statistics_mode)
+    (true, flags.statistics_mode)
 }
 
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_end(mut state: RasterizerShadowState) {
     state.parameters_present = false
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelDrawFlags {
+    target_primary: bool,
+    draw_environment_shadows: bool,
+    statistics_mode: bool,
+}
+
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_draw(
     state: RasterizerShadowState,
-    target_primary: bool, draw_environment_shadows: bool,
+    flags: XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelDrawFlags,
     shader_type: i16, model_flags: u16, bitmap_index: i16,
-    base_map_index: i32, triangle_count: i32, statistics_mode: bool
-) -> RasterizerShadowModelDrawPlan {
+    base_map_index: i32, triangle_count: i32) -> RasterizerShadowModelDrawPlan {
     let plan = RasterizerShadowModelDrawPlan {
         draw: false, cull_counterclockwise: true, alpha_test_enabled: true,
         texture_modes: 1, texture_group_index: base_map_index,
@@ -251,7 +266,7 @@ pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_draw(
         detail_map_scale: 0.0, detail_map_v_scale: 0.0, triangle_count: triangle_count,
         model_shadow_count: false,
     }
-    if !target_primary || !draw_environment_shadows ||
+    if !flags.target_primary || !flags.draw_environment_shadows ||
         shader_type != RASTERIZER_SHADOW_SHADER_TYPE_MODEL ||
         !state.parameters_present {
         return plan
@@ -264,17 +279,22 @@ pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_draw(
     } else {
         plan.texture_modes = 1
     }
-    plan.model_shadow_count = statistics_mode
+    plan.model_shadow_count = flags.statistics_mode
     plan
+}
+
+@derive(Copy)
+pub struct XboxRasterizerXboxShadowsRasterizerEnvironmentShadowEndFlags {
+    target_primary: bool,
+    draw_environment_shadows: bool,
+    editor_shadow_enabled: bool,
 }
 
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_end(
     mut state: RasterizerShadowState,
-    target_primary: bool, draw_environment_shadows: bool,
-    editor_shadow_enabled: bool
-) -> (bool, bool) {
-    if !target_primary || !draw_environment_shadows { return (false, false) }
-    let empty_warning = !state.shadow_used && editor_shadow_enabled
+    flags: XboxRasterizerXboxShadowsRasterizerEnvironmentShadowEndFlags) -> (bool, bool) {
+    if !flags.target_primary || !flags.draw_environment_shadows { return (false, false) }
+    let empty_warning = !state.shadow_used && flags.editor_shadow_enabled
     if !state.shadow_restored {
         state.shadow_restored = true
     }
@@ -312,8 +332,14 @@ pub fn shadow_receiver_projection(
     v
 }
 
+@derive(Copy)
+pub struct RasterizerShadowConvolveFlags {
+    draw_environment_shadows: bool,
+    convolution_enabled: bool,
+}
+
 pub fn rasterizer_shadow_convolve(
-    draw_environment_shadows: bool, convolution_enabled: bool,
+    flags: RasterizerShadowConvolveFlags,
     map_scale: i32
 ) -> RasterizerShadowConvolvePlan {
     let plan = RasterizerShadowConvolvePlan {
@@ -331,7 +357,7 @@ pub fn rasterizer_shadow_convolve(
             [0.9921875, -0.9921875], [-1.0078125, -0.9921875]],
         extra_passes: 0,
     }
-    if !draw_environment_shadows || !convolution_enabled { return plan }
+    if !flags.draw_environment_shadows || !flags.convolution_enabled { return plan }
     let scale = if map_scale > 1 { map_scale } else { 1 }
     let c: [f32; 32] = [0.0; 32]
     c[0] = 1.0; c[3] = -0.00390625
@@ -396,11 +422,16 @@ pub fn rasterizer_shadow_convolve_pass(
     }
 }
 
+@derive(Copy)
+pub struct XboxRasterizerXboxShadowsRasterizerEnvironmentShadowDrawFlags {
+    target_primary: bool,
+    draw_environment_shadows: bool,
+    convolution_enabled: bool,
+}
+
 pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_draw(
     mut state: RasterizerShadowState,
-    target_primary: bool, draw_environment_shadows: bool,
-    convolution_enabled: bool
-) -> RasterizerShadowReceiverPlan {
+    flags: XboxRasterizerXboxShadowsRasterizerEnvironmentShadowDrawFlags) -> RasterizerShadowReceiverPlan {
     let plan = RasterizerShadowReceiverPlan {
         active: false, restored_shadow_target: false, need_convolve: false,
         texture_stage_boundaries: true, texture_stage_linear: true,
@@ -409,12 +440,12 @@ pub fn xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_draw(
         vertex_shader_type: 8, vertex_shader_permutation: 0,
         receiver_constants: [0.0; 20],
         shadow_color_pixel: 0,
-        convolved_target: if convolution_enabled { 3 } else { 2 },
+        convolved_target: if flags.convolution_enabled { 3 } else { 2 },
     }
-    if !target_primary || !draw_environment_shadows { return plan }
+    if !flags.target_primary || !flags.draw_environment_shadows { return plan }
     plan.active = true
     if !state.shadow_restored {
-        plan.need_convolve = convolution_enabled
+        plan.need_convolve = flags.convolution_enabled
         state.shadow_restored = true
         plan.restored_shadow_target = true
     }
@@ -437,21 +468,39 @@ test "shadow begin builds inverse-radius constants and receiver projection" {
     }
     let color = RasterizerShadowRgb { red: 0.5, green: 0.25, blue: 0.0 }
     let (ok, radius, plan) = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_begin(
-        mut state, 7, true, true, matrix, color, 4.0, true)
+        mut state, 7, XboxRasterizerXboxShadowsRasterizerEnvironmentShadowBeginFlags {
+        target_primary: true,
+        draw_environment_shadows: true,
+        statistics_mode: true,
+    }, matrix, color, 4.0)
     assert ok && radius == 4.0 && plan.active
     assert plan.inverse_radius == 0.25 && plan.alpha_reference == 0x7f
     assert plan.vertex_constants[0] == 0.25 && plan.vertex_constants[11] == 0.5
     assert plan.pixel_shader.texture_modes == 1
-    let (model_ok, stats) = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_begin(mut state, true, true)
+    let (model_ok, stats) = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_begin(mut state, XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelBeginFlags {
+        active_pass: true,
+        statistics_mode: true,
+    })
     assert model_ok && stats && state.shadow_used
-    let draw = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_draw(state, true, true, 4, 0, 3, 9, 12, true)
+    let draw = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_model_draw(state, XboxRasterizerXboxShadowsRasterizerEnvironmentShadowModelDrawFlags {
+        target_primary: true,
+        draw_environment_shadows: true,
+        statistics_mode: true,
+    }, 4, 0, 3, 9, 12)
     assert draw.draw && draw.cull_counterclockwise && draw.alpha_test_enabled
     assert draw.texture_group_index == 9 && draw.triangle_count == 12
-    let receiver = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_draw(mut state, true, true, true)
+    let receiver = xbox_rasterizer_xbox_shadows_rasterizer_environment_shadow_draw(mut state, XboxRasterizerXboxShadowsRasterizerEnvironmentShadowDrawFlags {
+        target_primary: true,
+        draw_environment_shadows: true,
+        convolution_enabled: true,
+    })
     assert receiver.active && receiver.restored_shadow_target && receiver.need_convolve
     assert receiver.convolved_target == 3
     assert receiver.receiver_constants[0] == 0.125
-    let conv = rasterizer_shadow_convolve(true, true, 4)
+    let conv = rasterizer_shadow_convolve(RasterizerShadowConvolveFlags {
+        draw_environment_shadows: true,
+        convolution_enabled: true,
+    }, 4)
     assert conv.active && conv.vertex_shader_index == 0x26
     assert conv.vertex_constants[3] == -0.00390625 / 4.0
     assert conv.extra_passes == 4

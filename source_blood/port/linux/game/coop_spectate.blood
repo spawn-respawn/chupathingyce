@@ -100,14 +100,20 @@ pub fn coop_spectate_player_fact(player_index: i32, present: bool,
     }
 }
 
-pub fn coop_spectate_rider_fact(unit_index: i32, is_passenger: bool,
-                                driver_index: i32, driver_is_player: bool)
+@derive(Copy)
+pub struct CoopSpectateRiderFactFlags {
+    is_passenger: bool,
+    driver_is_player: bool,
+}
+
+pub fn coop_spectate_rider_fact(unit_index: i32, flags: CoopSpectateRiderFactFlags,
+                                driver_index: i32)
     -> CoopSpectateRiderFact {
     CoopSpectateRiderFact {
         unit_index: unit_index,
-        is_passenger: is_passenger,
+        is_passenger: flags.is_passenger,
         driver_is_none: driver_index == COOP_SPECTATE_NONE,
-        driver_is_player: driver_is_player,
+        driver_is_player: flags.driver_is_player,
     }
 }
 
@@ -166,17 +172,22 @@ pub fn coop_spectate_next_living_player(players: [CoopSpectatePlayerFact],
     first
 }
 
+@derive(Copy)
+pub struct CoopSpectateNextPressedFlags {
+    gamepad_button_down: bool,
+    port_accept_down: bool,
+}
+
 // next_pressed: true once per press of A/jump, however long it is held.
 pub fn coop_spectate_next_pressed(mut state: CoopSpectateState,
                                   controller_index: i16,
-                                  gamepad_button_down: bool,
-                                  port_accept_down: bool) -> bool {
+                                  flags: CoopSpectateNextPressedFlags) -> bool {
     if controller_index < 0 ||
         controller_index >= COOP_SPECTATE_MAXIMUM_GAMEPADS.to_i16() {
         return false
     }
     let index = controller_index
-    let down = gamepad_button_down || port_accept_down
+    let down = flags.gamepad_button_down || flags.port_accept_down
     let pressed = down && !state.held[index.to_u64()]
     state.held[index.to_u64()] = down
     pressed
@@ -195,6 +206,12 @@ pub fn coop_spectate_showing_own_body(mut death: CoopSpectateDeath,
     now - death.dead_since < COOP_SPECTATE_DEATH_TICKS
 }
 
+@derive(Copy)
+pub struct CoopSpectateUnitFlags {
+    gamepad_button_down: bool,
+    port_accept_down: bool,
+}
+
 // coop_spectate_unit: keeps `watched` while alive; after the own-body wait
 // picks the next living teammate, advancing on a fresh A press.
 pub fn coop_spectate_unit(mut state: CoopSpectateState,
@@ -202,8 +219,7 @@ pub fn coop_spectate_unit(mut state: CoopSpectateState,
                           self_player_index: i32,
                           self_player: CoopSpectatePlayerFact,
                           players: [CoopSpectatePlayerFact], now: i32,
-                          gamepad_button_down: bool,
-                          port_accept_down: bool) -> i32 {
+                          flags: CoopSpectateUnitFlags) -> i32 {
     if local_player_index < 0 ||
         local_player_index >=
             COOP_SPECTATE_MAXIMUM_LOCAL_PLAYERS.to_i16() ||
@@ -211,7 +227,10 @@ pub fn coop_spectate_unit(mut state: CoopSpectateState,
         return COOP_SPECTATE_NONE
     }
     let next = coop_spectate_next_pressed(mut state,
-        self_player.controller_index, gamepad_button_down, port_accept_down)
+        self_player.controller_index, CoopSpectateNextPressedFlags {
+        gamepad_button_down: flags.gamepad_button_down,
+        port_accept_down: flags.port_accept_down,
+    })
     if self_player.unit_index != COOP_SPECTATE_NONE {
         return COOP_SPECTATE_NONE
     }
@@ -296,14 +315,19 @@ pub fn coop_spectate_nothing_to_watch(
             COOP_SPECTATE_NONE) == COOP_SPECTATE_NONE
 }
 
+@derive(Copy)
+pub struct CoopSpectateCameraFlags {
+    unit_found: bool,
+    unit_is_passenger: bool,
+    player_input_enabled: bool,
+}
+
 // coop_spectate_camera: follows/passenger/held view and turn easing.
-pub fn coop_spectate_camera(mut camera: DeadCamera, unit_found: bool,
-                            unit_forward: CameraVector3,
-                            unit_is_passenger: bool,
-                            player_input_enabled: bool) {
-    if !unit_found { return }
+pub fn coop_spectate_camera(mut camera: DeadCamera, flags: CoopSpectateCameraFlags,
+                            unit_forward: CameraVector3) {
+    if !flags.unit_found { return }
     let yaw = cam_atan2(unit_forward.j, unit_forward.i)
-    if unit_is_passenger {
+    if flags.unit_is_passenger {
         camera.facing.yaw = yaw + CAM_PI
         camera.facing.pitch = COOP_SPECTATE_PASSENGER_PITCH
         camera.distance = COOP_SPECTATE_PASSENGER_DISTANCE
@@ -311,7 +335,7 @@ pub fn coop_spectate_camera(mut camera: DeadCamera, unit_found: bool,
         return
     }
     camera.field_of_view = COOP_SPECTATE_FIELD_OF_VIEW
-    if !player_input_enabled {
+    if !flags.player_input_enabled {
         camera.facing.yaw = yaw + CAM_PI
         camera.facing.pitch = COOP_SPECTATE_HELD_PITCH
         camera.distance = COOP_SPECTATE_HELD_DISTANCE
@@ -391,13 +415,18 @@ pub fn coop_spectate_keyboard_button_name(keys: [u8], mut out: [u8]) -> i64 {
     mut_out_limit.to_i64()
 }
 
+@derive(Copy)
+pub struct CoopSpectateDrawPlanFlags {
+    watched_player_present: bool,
+    nothing_to_watch: bool,
+    waiting_to_start: bool,
+}
+
 // coop_spectate_draw's decision logic (text drawing stays in the adapter).
 pub fn coop_spectate_draw_plan(mut state: CoopSpectateState,
                               local_player_index: i16,
                               self_dead_unit_index: i32, now: i32,
-                              watched_player_present: bool,
-                              nothing_to_watch: bool,
-                              waiting_to_start: bool)
+                              flags: CoopSpectateDrawPlanFlags)
     -> CoopSpectateDrawPlan {
     let none_plan = CoopSpectateDrawPlan {
         draw: false, joining_message: false, waiting_to_start: false,
@@ -415,8 +444,8 @@ pub fn coop_spectate_draw_plan(mut state: CoopSpectateState,
     state.deaths[local] = death
     if own_body { return none_plan }
     let watched = state.watched[local]
-    if watched == COOP_SPECTATE_NONE || !watched_player_present {
-        if nothing_to_watch {
+    if watched == COOP_SPECTATE_NONE || !flags.watched_player_present {
+        if flags.nothing_to_watch {
             return CoopSpectateDrawPlan {
                 draw: true, joining_message: true, waiting_to_start: false,
                 use_next_button: false,
@@ -426,25 +455,31 @@ pub fn coop_spectate_draw_plan(mut state: CoopSpectateState,
     }
     CoopSpectateDrawPlan {
         draw: true, joining_message: false,
-        waiting_to_start: waiting_to_start, use_next_button: true,
+        waiting_to_start: flags.waiting_to_start, use_next_button: true,
     }
+}
+
+@derive(Copy)
+pub struct CoopSkipVoteDrawPlanFlags {
+    status_available: bool,
+    voted: bool,
 }
 
 // coop_skip_vote_draw's once-per-frame state decision.
 pub fn coop_skip_vote_draw_plan(local_player_index: i16,
                                 next_local_player: i16,
-                                status_available: bool, votes: i16,
-                                voters: i16, voted: bool)
+                                flags: CoopSkipVoteDrawPlanFlags, votes: i16,
+                                voters: i16)
     -> CoopSkipVoteDrawPlan {
-    if local_player_index != next_local_player || !status_available {
+    if local_player_index != next_local_player || !flags.status_available {
         return CoopSkipVoteDrawPlan {
             draw: false, voted: false, votes: 0, voters: 0,
             use_next_button: false,
         }
     }
     CoopSkipVoteDrawPlan {
-        draw: true, voted: voted, votes: votes, voters: voters,
-        use_next_button: !voted,
+        draw: true, voted: flags.voted, votes: votes, voters: voters,
+        use_next_button: !flags.voted,
     }
 }
 
@@ -467,13 +502,34 @@ test "coop spectate next living player and presses" {
     let only_one: [CoopSpectatePlayerFact; 1] = [players[0]]
     assert coop_spectate_next_living_player(only_one, 10, -1) == -1
     let state = coop_spectate_state_new()
-    assert coop_spectate_next_pressed(mut state, 0, true, false)
-    assert !coop_spectate_next_pressed(mut state, 0, true, false)
-    assert !coop_spectate_next_pressed(mut state, 0, false, false)
-    assert coop_spectate_next_pressed(mut state, 0, false, true)
-    assert !coop_spectate_next_pressed(mut state, 0, true, true)
-    assert !coop_spectate_next_pressed(mut state, -1, true, true)
-    assert !coop_spectate_next_pressed(mut state, 4, true, true)
+    assert coop_spectate_next_pressed(mut state, 0, CoopSpectateNextPressedFlags {
+        gamepad_button_down: true,
+        port_accept_down: false,
+    })
+    assert !coop_spectate_next_pressed(mut state, 0, CoopSpectateNextPressedFlags {
+        gamepad_button_down: true,
+        port_accept_down: false,
+    })
+    assert !coop_spectate_next_pressed(mut state, 0, CoopSpectateNextPressedFlags {
+        gamepad_button_down: false,
+        port_accept_down: false,
+    })
+    assert coop_spectate_next_pressed(mut state, 0, CoopSpectateNextPressedFlags {
+        gamepad_button_down: false,
+        port_accept_down: true,
+    })
+    assert !coop_spectate_next_pressed(mut state, 0, CoopSpectateNextPressedFlags {
+        gamepad_button_down: true,
+        port_accept_down: true,
+    })
+    assert !coop_spectate_next_pressed(mut state, -1, CoopSpectateNextPressedFlags {
+        gamepad_button_down: true,
+        port_accept_down: true,
+    })
+    assert !coop_spectate_next_pressed(mut state, 4, CoopSpectateNextPressedFlags {
+        gamepad_button_down: true,
+        port_accept_down: true,
+    })
 }
 
 test "coop spectate death timer and watched selection" {
@@ -493,34 +549,34 @@ test "coop spectate death timer and watched selection" {
     let self_fact = players[0]
     // Alive: keeps watched, returns NONE.
     assert coop_spectate_unit(mut state, 0, 10, self_fact, players, 0,
-        false, false) == -1
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false }) == -1
     // Dead but still within own-body window.
     let dead_self = coop_spectate_player_fact(10, true, -1, 500, 0)
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 100,
-        false, false) == -1
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false }) == -1
     assert state.watched[0] == -1
     // Own-body wait ends at 220: picks the next living teammate (30).
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 220,
-        false, false) == 300
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false }) == 300
     assert state.watched[0] == 30
     // Fresh press advances to 40; held does not.
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 221,
-        true, false) == 400
+        CoopSpectateUnitFlags { gamepad_button_down: true, port_accept_down: false }) == 400
     assert state.watched[0] == 40
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 222,
-        true, false) == 400
+        CoopSpectateUnitFlags { gamepad_button_down: true, port_accept_down: false }) == 400
     // Releasing then pressing advances wrapping to 30.
     coop_spectate_unit(mut state, 0, 10, dead_self, players, 223,
-        false, false)
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false })
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 224,
-        true, false) == 300
+        CoopSpectateUnitFlags { gamepad_button_down: true, port_accept_down: false }) == 300
     // Invalid watched player recomputes.
     state.watched[0] = 99
     assert coop_spectate_unit(mut state, 0, 10, dead_self, players, 225,
-        false, false) == 300
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false }) == 300
     let single: [CoopSpectatePlayerFact; 1] = [dead_self]
     assert coop_spectate_unit(mut state, 0, 10, dead_self, single, 500,
-        false, false) == -1
+        CoopSpectateUnitFlags { gamepad_button_down: false, port_accept_down: false }) == -1
     assert coop_spectate_nothing_to_watch(10, dead_self, single)
     assert !coop_spectate_nothing_to_watch(10, self_fact, players)
 }
@@ -531,8 +587,14 @@ test "coop spectate rider detection and camera" {
     let state = coop_spectate_state_new()
     state.watched[0] = 30
     let riders: [CoopSpectateRiderFact; 2] = [
-        coop_spectate_rider_fact(300, true, -1, false),
-        coop_spectate_rider_fact(400, true, 77, true),
+        coop_spectate_rider_fact(300, CoopSpectateRiderFactFlags {
+            is_passenger: true,
+            driver_is_player: false,
+        }, -1),
+        coop_spectate_rider_fact(400, CoopSpectateRiderFactFlags {
+            is_passenger: true,
+            driver_is_player: true,
+        }, 77),
     ]
     assert coop_spectate_watching_rider(state, 0, 10, dead_self, players,
         riders)
@@ -540,7 +602,10 @@ test "coop spectate rider detection and camera" {
     assert !coop_spectate_watching_rider(state, 0, 10, dead_self, players,
         riders)
     assert !coop_spectate_watching_rider(state, 0, 10, dead_self, players,
-        [coop_spectate_rider_fact(400, false, -1, false); 1])
+        [coop_spectate_rider_fact(400, CoopSpectateRiderFactFlags {
+            is_passenger: false,
+            driver_is_player: false,
+        }, -1); 1])
     assert !coop_spectate_watching_rider(state, 0, 10, players[0], players,
         riders)
     assert coop_spectate_unit_is_passenger(300, 90, true, 91)
@@ -550,24 +615,36 @@ test "coop spectate rider detection and camera" {
 
     let camera = dead_camera_empty()
     camera.facing.yaw = 0.0
-    coop_spectate_camera(mut camera, false, cam_vector3(1.0, 0.0, 0.0),
-        false, true)
+    coop_spectate_camera(mut camera, CoopSpectateCameraFlags {
+        unit_found: false,
+        unit_is_passenger: false,
+        player_input_enabled: true,
+    }, cam_vector3(1.0, 0.0, 0.0))
     assert camera.distance == 0.0
-    coop_spectate_camera(mut camera, true, cam_vector3(0.0, 1.0, 0.0),
-        true, true)
+    coop_spectate_camera(mut camera, CoopSpectateCameraFlags {
+        unit_found: true,
+        unit_is_passenger: true,
+        player_input_enabled: true,
+    }, cam_vector3(0.0, 1.0, 0.0))
     assert camera.distance == COOP_SPECTATE_PASSENGER_DISTANCE
     assert camera.facing.pitch == COOP_SPECTATE_PASSENGER_PITCH
     assert camera.field_of_view == COOP_SPECTATE_PASSENGER_FIELD_OF_VIEW
     assert camera.facing.yaw == cam_atan2(1.0, 0.0) + CAM_PI
-    coop_spectate_camera(mut camera, true, cam_vector3(1.0, 0.0, 0.0),
-        false, false)
+    coop_spectate_camera(mut camera, CoopSpectateCameraFlags {
+        unit_found: true,
+        unit_is_passenger: false,
+        player_input_enabled: false,
+    }, cam_vector3(1.0, 0.0, 0.0))
     assert camera.distance == COOP_SPECTATE_HELD_DISTANCE
     assert camera.facing.pitch == COOP_SPECTATE_HELD_PITCH
     assert camera.field_of_view == COOP_SPECTATE_FIELD_OF_VIEW
     let easing = dead_camera_empty()
     easing.facing.yaw = 3.0
-    coop_spectate_camera(mut easing, true, cam_vector3(-1.0, 0.0, 0.0),
-        false, true)
+    coop_spectate_camera(mut easing, CoopSpectateCameraFlags {
+        unit_found: true,
+        unit_is_passenger: false,
+        player_input_enabled: true,
+    }, cam_vector3(-1.0, 0.0, 0.0))
     let yaw = cam_atan2(0.0, -1.0)
     let turn = yaw - 3.0
     assert easing.facing.yaw == 3.0 + turn * COOP_SPECTATE_TURN
@@ -595,26 +672,50 @@ test "coop spectate button names and draw plans" {
 
     let state = coop_spectate_state_new()
     let dead_self = coop_spectate_player_fact(10, true, -1, 500, 0)
-    let own = coop_spectate_draw_plan(mut state, 0, 500, 100, false, true,
-        false)
+    let own = coop_spectate_draw_plan(mut state, 0, 500, 100, CoopSpectateDrawPlanFlags {
+        watched_player_present: false,
+        nothing_to_watch: true,
+        waiting_to_start: false,
+    })
     assert !own.draw
     state.watched[0] = 30
-    let joining = coop_spectate_draw_plan(mut state, 0, 500, 220, false, true,
-        true)
+    let joining = coop_spectate_draw_plan(mut state, 0, 500, 220, CoopSpectateDrawPlanFlags {
+        watched_player_present: false,
+        nothing_to_watch: true,
+        waiting_to_start: true,
+    })
     assert joining.draw && joining.joining_message
-    let spectating = coop_spectate_draw_plan(mut state, 0, 500, 221, true,
-        false, false)
+    let spectating = coop_spectate_draw_plan(mut state, 0, 500, 221, CoopSpectateDrawPlanFlags {
+        watched_player_present: true,
+        nothing_to_watch: false,
+        waiting_to_start: false,
+    })
     assert spectating.draw && !spectating.joining_message &&
         spectating.use_next_button && !spectating.waiting_to_start
-    let waiting = coop_spectate_draw_plan(mut state, 0, 500, 222, true,
-        false, true)
+    let waiting = coop_spectate_draw_plan(mut state, 0, 500, 222, CoopSpectateDrawPlanFlags {
+        watched_player_present: true,
+        nothing_to_watch: false,
+        waiting_to_start: true,
+    })
     assert waiting.draw && waiting.waiting_to_start
-    let skip = coop_skip_vote_draw_plan(0, 0, true, 2, 3, false)
+    let skip = coop_skip_vote_draw_plan(0, 0, CoopSkipVoteDrawPlanFlags {
+        status_available: true,
+        voted: false,
+    }, 2, 3)
     assert skip.draw && !skip.voted && skip.use_next_button
     assert skip.votes == 2 && skip.voters == 3
-    let voted = coop_skip_vote_draw_plan(0, 0, true, 3, 3, true)
+    let voted = coop_skip_vote_draw_plan(0, 0, CoopSkipVoteDrawPlanFlags {
+        status_available: true,
+        voted: true,
+    }, 3, 3)
     assert voted.draw && voted.voted && !voted.use_next_button
-    assert !coop_skip_vote_draw_plan(1, 0, true, 2, 3, false).draw
-    assert !coop_skip_vote_draw_plan(0, 0, false, 2, 3, false).draw
+    assert !coop_skip_vote_draw_plan(1, 0, CoopSkipVoteDrawPlanFlags {
+        status_available: true,
+        voted: false,
+    }, 2, 3).draw
+    assert !coop_skip_vote_draw_plan(0, 0, CoopSkipVoteDrawPlanFlags {
+        status_available: false,
+        voted: false,
+    }, 2, 3).draw
     let _ = dead_self
 }

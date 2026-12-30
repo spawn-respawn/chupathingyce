@@ -154,13 +154,19 @@ pub fn mcc_preview_components(relative: str) -> MccPreviewComponents {
     MccPreviewComponents { ok: true, parts: parts }
 }
 
-pub fn mcc_preview_read_limits(root_present: bool, relative_present: bool,
-                               buffer_present: bool, capacity: u64,
-                               regular_file: bool, size: u64,
-                               link_free: bool) -> bool {
-    root_present && relative_present && buffer_present && capacity != 0 &&
-        capacity <= MCC_PREVIEW_MAX_CAPACITY && regular_file && size > 0 &&
-        size <= capacity && link_free
+@derive(Copy)
+pub struct MccPreviewReadLimitsFlags {
+    root_present: bool,
+    relative_present: bool,
+    buffer_present: bool,
+    regular_file: bool,
+    link_free: bool,
+}
+
+pub fn mcc_preview_read_limits(flags: MccPreviewReadLimitsFlags, capacity: u64, size: u64) -> bool {
+    flags.root_present && flags.relative_present && flags.buffer_present && capacity != 0 &&
+        capacity <= MCC_PREVIEW_MAX_CAPACITY && flags.regular_file && size > 0 &&
+        size <= capacity && flags.link_free
 }
 
 fn preview_read_failed(parts: Vec<str>) -> MccPreviewReadPlan {
@@ -308,7 +314,13 @@ test "MCC preview read resolves each component to one open name" {
     assert plan.parts.len() == 2 && plan.parts[0] == "assets"
     assert plan.opened.len() == 2 && plan.opened[0] == "Assets"
     assert plan.opened[1] == "preview.png"
-    assert mcc_preview_read_limits(true, true, true, 1024, true, 512, true)
+    assert mcc_preview_read_limits(MccPreviewReadLimitsFlags {
+        root_present: true,
+        relative_present: true,
+        buffer_present: true,
+        regular_file: true,
+        link_free: true,
+    }, 1024, 512)
 }
 
 test "MCC preview read refuses bad probes and file bounds" {

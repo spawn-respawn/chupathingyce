@@ -287,18 +287,24 @@ pub fn object_garbage_active_due(network_coop: bool, now: i32,
     (due, mut_retry)
 }
 
+@derive(Copy)
+pub struct ObjectGarbageCollectionModeFlags {
+    force_collection: bool,
+    network_coop: bool,
+}
+
 // objects_garbage_collection mode decision through the active-garbage due
 // predicate. Compaction is requested when the pool tail crosses the critical
 // memory threshold, matching the C branch.
 pub fn object_garbage_collection_mode(
-    force_collection: bool, pool_tail: i32, object_count: i32,
-    active_garbage_count: i32, player_count: i32, network_coop: bool,
+    flags: ObjectGarbageCollectionModeFlags, pool_tail: i32, object_count: i32,
+    active_garbage_count: i32, player_count: i32,
     now: i32, retry_time: i32) -> ObjectGarbageStatus {
     let result = ObjectGarbageStatus {
         mode: OBJECTS_GARBAGE_MODE_NONE, retry_time: retry_time,
         should_compact: false,
     }
-    if force_collection {
+    if flags.force_collection {
         result.mode = OBJECTS_GARBAGE_MODE_EVERYTHING
         return result
     }
@@ -317,7 +323,7 @@ pub fn object_garbage_collection_mode(
     let trigger = object_active_garbage_limit(
         OBJECTS_GARBAGE_ACTIVE_TRIGGER.to_i32(), player_count)
     if active_garbage_count >= trigger {
-        let due = object_garbage_active_due(network_coop, now, retry_time)
+        let due = object_garbage_active_due(flags.network_coop, now, retry_time)
         result.retry_time = due.1
         if due.0 { result.mode = OBJECTS_GARBAGE_MODE_ACTIVE }
     }
@@ -622,27 +628,43 @@ test "object garbage limits and collection mode" {
     assert !object_garbage_active_due(true, 100, 130).0
     // Retry timestamp more than a second old resets to due now.
     assert object_garbage_active_due(true, 100, 40).0
-    let forced = object_garbage_collection_mode(true, 100, 1, 0, 16, false,
+    let forced = object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: true,
+        network_coop: false,
+    }, 100, 1, 0, 16,
         100, -1)
     assert forced.mode == OBJECTS_GARBAGE_MODE_EVERYTHING
-    let critical = object_garbage_collection_mode(false,
-        OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL.to_i32() - 1, 1, 0, 16, false,
+    let critical = object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: false,
+        network_coop: false,
+    },
+        OBJECTS_GARBAGE_FREE_MEMORY_CRITICAL.to_i32() - 1, 1, 0, 16,
         100, -1)
     assert critical.should_compact &&
         critical.mode == OBJECTS_GARBAGE_MODE_FOR_SPACE
-    let low_memory = object_garbage_collection_mode(false,
-        OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER.to_i32() + 1, 1, 0, 16, false,
+    let low_memory = object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: false,
+        network_coop: false,
+    },
+        OBJECTS_GARBAGE_FREE_MEMORY_TRIGGER.to_i32() + 1, 1, 0, 16,
         100, -1)
     assert !low_memory.should_compact &&
         low_memory.mode == OBJECTS_GARBAGE_MODE_NONE
-    let many = object_garbage_collection_mode(false,
-        2000000, 8192 - 100, 0, 16, false, 100, -1)
+    let many = object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: false,
+        network_coop: false,
+    },
+        2000000, 8192 - 100, 0, 16, 100, -1)
     assert many.mode == OBJECTS_GARBAGE_MODE_FOR_SPACE
-    let active = object_garbage_collection_mode(false, 2000000, 100, 60, 16,
-        false, 100, -1)
+    let active = object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: false,
+        network_coop: false,
+    }, 2000000, 100, 60, 16, 100, -1)
     assert active.mode == OBJECTS_GARBAGE_MODE_ACTIVE
-    assert object_garbage_collection_mode(false, 2000000, 100, 40, 16,
-        false, 100, -1).mode == OBJECTS_GARBAGE_MODE_NONE
+    assert object_garbage_collection_mode(ObjectGarbageCollectionModeFlags {
+        force_collection: false,
+        network_coop: false,
+    }, 2000000, 100, 40, 16, 100, -1).mode == OBJECTS_GARBAGE_MODE_NONE
 }
 
 test "object cluster, visibility and flags policy" {

@@ -260,8 +260,8 @@ pub fn text_hires_enabled(mut state: TextHiresState, config_changes: u32,
 }
 
 fn text_hires_ensure_atlas_len(mut state: TextHiresState, length: u64) -> () {
-    while state.atlas.len() < length {
-        state.atlas.push(0)
+    if state.atlas.len() < length {
+        state.atlas.resize_u8(length, 0)
     }
 }
 
@@ -324,7 +324,7 @@ pub fn embedded_font(embedded: [TextHiresEmbeddedFont],
     let mut_index: u64 = 0
     while mut_index < embedded.len() {
         if embedded[mut_index].tag.len() > 0 &&
-            !names_differ(embedded[mut_index].tag.clone(), tag_name.clone()) {
+            !names_differ(embedded[mut_index].tag, tag_name) {
             return .Some(mut_index)
         }
         mut_index += 1
@@ -385,10 +385,15 @@ fn embedded_role_large(embedded: [TextHiresEmbeddedFont], tag: str) -> bool {
     }
 }
 
+@derive(Copy)
+pub struct PlayerFontsCheckFlags {
+    small_data_present: bool,
+    large_data_present: bool,
+}
+
 pub fn player_fonts_check(mut state: TextHiresState, config_changes: u32,
                           small_path: str, large_path: str,
-                          small_data_present: bool,
-                          large_data_present: bool) -> bool {
+                          flags: PlayerFontsCheckFlags) -> bool {
     if state.player_read_at == config_changes { return false }
     state.player_read_at = config_changes
     let changed = state.player_small_path != small_path ||
@@ -396,27 +401,32 @@ pub fn player_fonts_check(mut state: TextHiresState, config_changes: u32,
     if !changed { return false }
     state.player_small_path = small_path.clone()
     state.player_large_path = large_path.clone()
-    state.player_small_data = small_data_present
-    state.player_large_data = large_data_present
+    state.player_small_data = flags.small_data_present
+    state.player_large_data = flags.large_data_present
     state.atlas_scale = -1.0f32
     true
+}
+
+@derive(Copy)
+pub struct TextHiresFontFlags {
+    enabled_value: bool,
+    font_enabled: bool,
+    embedded_present: bool,
 }
 
 pub fn text_hires_font(mut state: TextHiresState,
                        embedded: [TextHiresEmbeddedFont],
                        tag_name: str, cap_height: f32, oversample: f32,
-                       config_changes: u32, enabled_value: bool,
-                       font_enabled: bool, player_probe: TextHiresFontProbe,
-                       embedded_probe: TextHiresFontProbe,
-                       embedded_present: bool) -> i32 {
-    if !text_hires_enabled(mut state, config_changes, enabled_value) ||
-        tag_name.len() == 0 || cap_height <= 0.0f32 || !font_enabled {
+                       config_changes: u32, flags: TextHiresFontFlags, player_probe: TextHiresFontProbe,
+                       embedded_probe: TextHiresFontProbe) -> i32 {
+    if !text_hires_enabled(mut state, config_changes, flags.enabled_value) ||
+        tag_name.len() == 0 || cap_height <= 0.0f32 || !flags.font_enabled {
         return -1
     }
     let mut_oversample = if oversample < 1.0f32 { 1.0f32 } else { oversample }
     let mut_index: u64 = 0
     while mut_index < state.fonts.len() {
-        if !names_differ(state.fonts[mut_index].tag.clone(), tag_name.clone()) &&
+        if !names_differ(state.fonts[mut_index].tag, tag_name) &&
             state.fonts[mut_index].oversample == mut_oversample {
             return if state.fonts[mut_index].scale > 0.0f32 {
                 mut_index.to_i32()
@@ -434,7 +444,7 @@ pub fn text_hires_font(mut state: TextHiresState,
     })
     let font_index = (state.fonts.len() - 1).to_i32()
     let log = text_hires_font_load(mut state, font_index, embedded,
-        player_probe, embedded_probe, embedded_present)
+        player_probe, embedded_probe, flags.embedded_present)
     let _ = log
     if state.fonts[font_index.to_u64()].scale > 0.0f32 { font_index } else { -1 }
 }
@@ -754,7 +764,7 @@ test "high-res text fonts load player file or embedded fallback" {
         width: 1.2f32, size: 10,
     }]
     assert player_fonts_check(mut state, 1u32, "small.ttf", "large.ttf",
-        true, true)
+        PlayerFontsCheckFlags { small_data_present: true, large_data_present: true })
     let player_probe = TextHiresFontProbe {
         offset_ok: true, init_ok: true, box_ok: true,
         x0: 0, y0: -10, x1: 10, y1: 10,
@@ -764,15 +774,27 @@ test "high-res text fonts load player file or embedded fallback" {
         x0: 0, y0: -8, x1: 8, y1: 8,
     }
     let first = text_hires_font(mut state, embedded, "UI\\LARGE_UI",
-        10.0f32, 1.0f32, 1, true, true, player_probe, embedded_probe, true)
+        10.0f32, 1.0f32, 1, TextHiresFontFlags {
+        enabled_value: true,
+        font_enabled: true,
+        embedded_present: true,
+    }, player_probe, embedded_probe)
     assert first == 0
     assert state.fonts[0].scale == 0.5f32
     assert state.fonts[0].width == 1.0f32
     let again = text_hires_font(mut state, embedded, "ui\\large_ui",
-        10.0f32, 1.0f32, 1, true, true, player_probe, embedded_probe, true)
+        10.0f32, 1.0f32, 1, TextHiresFontFlags {
+        enabled_value: true,
+        font_enabled: true,
+        embedded_present: true,
+    }, player_probe, embedded_probe)
     assert again == 0
     let player_only = text_hires_font(mut state, embedded, "ui\\large_ui",
-        10.0f32, 2.0f32, 1, true, false, player_probe, embedded_probe, true)
+        10.0f32, 2.0f32, 1, TextHiresFontFlags {
+        enabled_value: true,
+        font_enabled: false,
+        embedded_present: true,
+    }, player_probe, embedded_probe)
     assert player_only == -1
 }
 
@@ -787,7 +809,11 @@ test "high-res text glyph cache packs and detects full atlas" {
         x0: 0, y0: -8, x1: 8, y1: 8,
     }
     let font = text_hires_font(mut state, embedded, "ui\\large_ui",
-        10.0f32, 1.0f32, 1, true, true, probe, probe, true)
+        10.0f32, 1.0f32, 1, TextHiresFontFlags {
+        enabled_value: true,
+        font_enabled: true,
+        embedded_present: true,
+    }, probe, probe)
     assert font == 0
     text_hires_register_atlas(mut state, 7u32, 512u32, 512u32)
     let glyph_probe = TextHiresGlyphProbe {

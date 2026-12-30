@@ -438,12 +438,18 @@ pub fn preview_encounter_can_fire(encounter: PreviewEncounter,
         encounter.delay == 0
 }
 
+@derive(Copy)
+pub struct PreviewEncounterStepPolicyFlags {
+    interact: bool,
+    fire: bool,
+    pickup_reachable: bool,
+    projectile_hits: bool,
+}
+
 // encounter_step's state machine with the collision/target boundary
 // supplied as caller-computed flags. Mirrors the fallback C path.
 pub fn preview_encounter_step_policy(mut encounter: PreviewEncounter,
-                                     interact: bool, fire: bool,
-                                     pickup_reachable: bool,
-                                     projectile_hits: bool)
+                                     flags: PreviewEncounterStepPolicyFlags)
                                      -> PreviewEncounterStep {
     if !encounter.active {
         return PreviewEncounterStep {
@@ -452,11 +458,11 @@ pub fn preview_encounter_step_policy(mut encounter: PreviewEncounter,
     }
     if encounter.delay > 0 { encounter.delay -= 1 }
     let picked_up = false
-    if !encounter.equipped && interact && pickup_reachable {
+    if !encounter.equipped && flags.interact && flags.pickup_reachable {
         encounter.equipped = true
         picked_up = true
     }
-    if !preview_encounter_can_fire(encounter, fire) {
+    if !preview_encounter_can_fire(encounter, flags.fire) {
         return PreviewEncounterStep {
             ok: true, picked_up: picked_up, shot: false, hit: false,
         }
@@ -468,7 +474,7 @@ pub fn preview_encounter_step_policy(mut encounter: PreviewEncounter,
             ok: true, picked_up: picked_up, shot: true, hit: false,
         }
     }
-    if !projectile_hits {
+    if !flags.projectile_hits {
         return PreviewEncounterStep {
             ok: true, picked_up: picked_up, shot: true, hit: false,
         }
@@ -629,39 +635,86 @@ test "preview encounter step policy fires and applies damage" {
     mut_e.damage = 10.0
     mut_e.shield = 30.0
     mut_e.health = 70.0
-    let step = preview_encounter_step_policy(mut mut_e, true, false, true, false)
+    let step = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: true,
+        fire: false,
+        pickup_reachable: true,
+        projectile_hits: false,
+    })
     assert step.ok && step.picked_up && !step.shot && mut_e.equipped
-    let first = preview_encounter_step_policy(mut mut_e, false, true, false, true)
+    let first = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert first.shot && first.hit && mut_e.rounds == 59
     assert mut_e.delay == 20 && mut_e.shield == 20.0 && mut_e.health == 70.0
-    let blocked = preview_encounter_step_policy(mut mut_e, false, true, false, true)
+    let blocked = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert !blocked.shot && mut_e.rounds == 59
     let mut_tick: u32 = 0
     while mut_tick < 18 {
-        let waiting = preview_encounter_step_policy(mut mut_e, false, true, false,
-            true)
+        let waiting = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+            interact: false,
+            fire: true,
+            pickup_reachable: false,
+            projectile_hits: true,
+        })
         assert !waiting.shot
         mut_tick += 1
     }
     assert mut_e.delay == 1
-    let second = preview_encounter_step_policy(mut mut_e, false, true, false, true)
+    let second = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert second.shot && second.hit && mut_e.rounds == 58
     assert mut_e.shield == 10.0 && mut_e.health == 70.0
-    let third = preview_encounter_step_policy(mut mut_e, false, true, false, true)
+    let third = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert !third.shot
     mut_e.delay = 0
-    let third_shot = preview_encounter_step_policy(mut mut_e, false, true, false,
-        true)
+    let third_shot = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert third_shot.shot && third_shot.hit
     assert mut_e.shield == 0.0 && mut_e.health == 70.0
     mut_e.delay = 0
-    let fourth = preview_encounter_step_policy(mut mut_e, false, true, false, true)
+    let fourth = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: true,
+    })
     assert fourth.shot && fourth.hit && mut_e.health == 60.0
-    let miss = preview_encounter_step_policy(mut mut_e, false, true, false, false)
+    let miss = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: false,
+    })
     assert !miss.shot
     mut_e.delay = 0
-    let missed_shot = preview_encounter_step_policy(mut mut_e, false, true, false,
-        false)
+    let missed_shot = preview_encounter_step_policy(mut mut_e, PreviewEncounterStepPolicyFlags {
+        interact: false,
+        fire: true,
+        pickup_reachable: false,
+        projectile_hits: false,
+    })
     assert missed_shot.shot && !missed_shot.hit && mut_e.health == 60.0
 }
 
@@ -769,10 +822,15 @@ pub fn preview_encounter_aim_direction(yaw: f64, pitch: f64)
     }
 }
 
+@derive(Copy)
+pub struct PreviewEncounterPickupAllowedFlags {
+    in_reach: bool,
+    wall_hit: bool,
+}
+
 // encounter_step's pickup gate: within reach and the wall sweep clear.
-pub fn preview_encounter_pickup_allowed(in_reach: bool,
-                                        wall_hit: bool) -> bool {
-    in_reach && !wall_hit
+pub fn preview_encounter_pickup_allowed(flags: PreviewEncounterPickupAllowedFlags) -> bool {
+    flags.in_reach && !flags.wall_hit
 }
 
 // encounter_step's synchronous short-range projectile march: up to 256
@@ -816,12 +874,20 @@ pub fn preview_encounter_apply_shot(mut encounter: PreviewEncounter,
     preview_encounter_apply_damage(mut encounter)
 }
 
+@derive(Copy)
+pub struct PreviewEncounterStepFullFlags {
+    interact: bool,
+    fire: bool,
+    pickup_in_reach: bool,
+    pickup_wall_hit: bool,
+    projectile_hits: bool,
+    projectile_wall_hit: bool,
+}
+
 // encounter.c encounter_step with host-computed geometry facts: pickup
 // reach/wall, target ray distance and march wall status.
 pub fn preview_encounter_step_full(
-    mut encounter: PreviewEncounter, interact: bool, fire: bool,
-    pickup_in_reach: bool, pickup_wall_hit: bool,
-    projectile_hits: bool, projectile_wall_hit: bool) -> PreviewEncounterStep {
+    mut encounter: PreviewEncounter, flags: PreviewEncounterStepFullFlags) -> PreviewEncounterStep {
     if !encounter.active {
         return PreviewEncounterStep {
             ok: true, picked_up: false, shot: false, hit: false,
@@ -829,12 +895,15 @@ pub fn preview_encounter_step_full(
     }
     if encounter.delay > 0 { encounter.delay -= 1 }
     let picked_up = false
-    if !encounter.equipped && interact &&
-        preview_encounter_pickup_allowed(pickup_in_reach, pickup_wall_hit) {
+    if !encounter.equipped && flags.interact &&
+        preview_encounter_pickup_allowed(PreviewEncounterPickupAllowedFlags {
+            in_reach: flags.pickup_in_reach,
+            wall_hit: flags.pickup_wall_hit,
+        }) {
         encounter.equipped = true
         picked_up = true
     }
-    if !preview_encounter_can_fire(encounter, fire) {
+    if !preview_encounter_can_fire(encounter, flags.fire) {
         return PreviewEncounterStep {
             ok: true, picked_up: picked_up, shot: false, hit: false,
         }
@@ -846,7 +915,7 @@ pub fn preview_encounter_step_full(
             ok: true, picked_up: picked_up, shot: true, hit: false,
         }
     }
-    if !projectile_hits || projectile_wall_hit {
+    if !flags.projectile_hits || flags.projectile_wall_hit {
         return PreviewEncounterStep {
             ok: true, picked_up: picked_up, shot: true, hit: false,
         }
@@ -891,9 +960,18 @@ test "preview encounter sim conversion and projectile march" {
         std.f64.abs(direction.z) < 0.0001
     let up = preview_encounter_aim_direction(0.0, 1.57079633)
     assert std.f64.abs(up.x) < 0.0001 && up.z > 0.999
-    assert preview_encounter_pickup_allowed(true, false)
-    assert !preview_encounter_pickup_allowed(true, true)
-    assert !preview_encounter_pickup_allowed(false, false)
+    assert preview_encounter_pickup_allowed(PreviewEncounterPickupAllowedFlags {
+        in_reach: true,
+        wall_hit: false,
+    })
+    assert !preview_encounter_pickup_allowed(PreviewEncounterPickupAllowedFlags {
+        in_reach: true,
+        wall_hit: true,
+    })
+    assert !preview_encounter_pickup_allowed(PreviewEncounterPickupAllowedFlags {
+        in_reach: false,
+        wall_hit: false,
+    })
 
     let start = PreviewEncounterPoint { x: 0.0, y: 0.0, z: 0.0 }
     let march = preview_encounter_march_projectile(start,
@@ -925,15 +1003,33 @@ test "preview encounter sim conversion and projectile march" {
     let mut_full = mut_shot
     mut_full.equipped = false
     mut_full.pickup = PreviewEncounterPoint { x: 0.0, y: 0.0, z: 0.0 }
-    let picked = preview_encounter_step_full(mut mut_full, true, false,
-        true, false, false, false)
+    let picked = preview_encounter_step_full(mut mut_full, PreviewEncounterStepFullFlags {
+        interact: true,
+        fire: false,
+        pickup_in_reach: true,
+        pickup_wall_hit: false,
+        projectile_hits: false,
+        projectile_wall_hit: false,
+    })
     assert picked.picked_up && mut_full.equipped
-    let fired = preview_encounter_step_full(mut mut_full, false, true,
-        false, false, true, false)
+    let fired = preview_encounter_step_full(mut mut_full, PreviewEncounterStepFullFlags {
+        interact: false,
+        fire: true,
+        pickup_in_reach: false,
+        pickup_wall_hit: false,
+        projectile_hits: true,
+        projectile_wall_hit: false,
+    })
     assert fired.shot && fired.hit && mut_full.rounds == 4 &&
         mut_full.shield == 20.0
-    let blocked_fire = preview_encounter_step_full(mut mut_full, false, true,
-        false, false, true, true)
+    let blocked_fire = preview_encounter_step_full(mut mut_full, PreviewEncounterStepFullFlags {
+        interact: false,
+        fire: true,
+        pickup_in_reach: false,
+        pickup_wall_hit: false,
+        projectile_hits: true,
+        projectile_wall_hit: true,
+    })
     assert !blocked_fire.shot
     let shot_dir = PreviewEncounterPoint { x: 0.0, y: 0.0, z: -1.0 }
     let mut_aim = preview_encounter_empty()

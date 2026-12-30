@@ -133,11 +133,17 @@ pub fn server_matchmaking_reserved_places_open(
     mut_open
 }
 
-pub fn server_matchmaking_ticket_wait(playing: bool, full: bool,
-                                      refused: bool) -> u32 {
-    let mut_wait = if playing { PLAYING_WAIT } else { TICKET_WAIT }
-    if full && mut_wait > FULL_WAIT { mut_wait = FULL_WAIT }
-    if refused && mut_wait > REFUSED_WAIT { mut_wait = REFUSED_WAIT }
+@derive(Copy)
+pub struct ServerMatchmakingTicketWaitFlags {
+    playing: bool,
+    full: bool,
+    refused: bool,
+}
+
+pub fn server_matchmaking_ticket_wait(flags: ServerMatchmakingTicketWaitFlags) -> u32 {
+    let mut_wait = if flags.playing { PLAYING_WAIT } else { TICKET_WAIT }
+    if flags.full && mut_wait > FULL_WAIT { mut_wait = FULL_WAIT }
+    if flags.refused && mut_wait > REFUSED_WAIT { mut_wait = REFUSED_WAIT }
     mut_wait
 }
 
@@ -157,22 +163,34 @@ pub fn server_matchmaking_crowded(maximum_players: i32, players: i32,
         unticketed_players > open_places
 }
 
-pub fn server_matchmaking_no_show(arrived: bool, waited_whole: bool,
-                                  kept_out: bool) -> bool {
-    !arrived && waited_whole && !kept_out
+@derive(Copy)
+pub struct ServerMatchmakingNoShowFlags {
+    arrived: bool,
+    waited_whole: bool,
+    kept_out: bool,
+}
+
+pub fn server_matchmaking_no_show(flags: ServerMatchmakingNoShowFlags) -> bool {
+    !flags.arrived && flags.waited_whole && !flags.kept_out
 }
 
 pub fn server_matchmaking_kept_out(held_ms: u32) -> bool {
     held_ms >= KEPT_OUT
 }
 
+@derive(Copy)
+pub struct ServerMatchmakingRoomNoteFlags {
+    full: bool,
+    crowded: bool,
+}
+
 pub fn server_matchmaking_room_note(held: [u32; 16],
                                     open_flags: [bool; 16],
-                                    full: bool, crowded: bool,
+                                    flags: ServerMatchmakingRoomNoteFlags,
                                     now: u32, last: u32)
     -> [u32; 16] {
     let mut_out = held
-    if !full || crowded { return mut_out }
+    if !flags.full || flags.crowded { return mut_out }
     let elapsed = now.wrapping_sub(last)
     let mut_index: u64 = 0
     while mut_index < 16 {
@@ -207,21 +225,48 @@ test "matchmaking admission and waits" {
         [0, 1], [2, 3], [true, false], [-1, 1]) == 0
     assert server_matchmaking_reserved_places_open(
         [0, 1], [2, 3], [false, false], [-1, -1]) == 5
-    assert server_matchmaking_ticket_wait(false, false, false) == 10000
-    assert server_matchmaking_ticket_wait(true, false, false) == 3000
-    assert server_matchmaking_ticket_wait(false, true, false) == 5000
-    assert server_matchmaking_ticket_wait(false, true, true) == 2000
+    assert server_matchmaking_ticket_wait(ServerMatchmakingTicketWaitFlags {
+        playing: false,
+        full: false,
+        refused: false,
+    }) == 10000
+    assert server_matchmaking_ticket_wait(ServerMatchmakingTicketWaitFlags {
+        playing: true,
+        full: false,
+        refused: false,
+    }) == 3000
+    assert server_matchmaking_ticket_wait(ServerMatchmakingTicketWaitFlags {
+        playing: false,
+        full: true,
+        refused: false,
+    }) == 5000
+    assert server_matchmaking_ticket_wait(ServerMatchmakingTicketWaitFlags {
+        playing: false,
+        full: true,
+        refused: true,
+    }) == 2000
     assert server_matchmaking_identity_wait(true) == 12000
     assert server_matchmaking_full(16, 12, 4)
     assert !server_matchmaking_full(16, 11, 4)
     assert server_matchmaking_crowded(16, 12, 5, 4)
     assert !server_matchmaking_crowded(16, 12, 4, 4)
-    assert server_matchmaking_no_show(false, true, false)
-    assert !server_matchmaking_no_show(false, true, true)
+    assert server_matchmaking_no_show(ServerMatchmakingNoShowFlags {
+        arrived: false,
+        waited_whole: true,
+        kept_out: false,
+    })
+    assert !server_matchmaking_no_show(ServerMatchmakingNoShowFlags {
+        arrived: false,
+        waited_whole: true,
+        kept_out: true,
+    })
     let held = server_matchmaking_room_note(
         [0u32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [true, false, false, false, false, false, false, false, false,
-         false, false, false, false, false, false, false], true, false,
+         false, false, false, false, false, false, false], ServerMatchmakingRoomNoteFlags {
+             full: true,
+             crowded: false,
+         },
         200, 100)
     assert held[0] == 100 && held[1] == 0
     assert server_matchmaking_kept_out(KEPT_OUT)

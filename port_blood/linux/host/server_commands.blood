@@ -82,10 +82,16 @@ pub fn server_command_console_only_allowed(via: str) -> bool {
     via == "console"
 }
 
-pub fn server_command_lua_event_checked(via_lua: bool, json: bool,
-                                        event_allowed: bool) -> bool {
-    if via_lua || json { return true }
-    event_allowed
+@derive(Copy)
+pub struct ServerCommandLuaEventCheckedFlags {
+    via_lua: bool,
+    json: bool,
+    event_allowed: bool,
+}
+
+pub fn server_command_lua_event_checked(flags: ServerCommandLuaEventCheckedFlags) -> bool {
+    if flags.via_lua || flags.json { return true }
+    flags.event_allowed
 }
 
 pub fn server_command_help_group_valid(group: i32) -> bool {
@@ -158,10 +164,26 @@ test "server commands output listings and name timing" {
     assert server_command_word_count_ok(1, 1, 2)
     assert !server_command_word_count_ok(0, 1, 2)
     assert !server_command_word_count_ok(3, 1, 2)
-    assert !server_command_lua_event_checked(false, false, false)
-    assert server_command_lua_event_checked(false, false, true)
-    assert server_command_lua_event_checked(true, false, false)
-    assert server_command_lua_event_checked(false, true, false)
+    assert !server_command_lua_event_checked(ServerCommandLuaEventCheckedFlags {
+        via_lua: false,
+        json: false,
+        event_allowed: false,
+    })
+    assert server_command_lua_event_checked(ServerCommandLuaEventCheckedFlags {
+        via_lua: false,
+        json: false,
+        event_allowed: true,
+    })
+    assert server_command_lua_event_checked(ServerCommandLuaEventCheckedFlags {
+        via_lua: true,
+        json: false,
+        event_allowed: false,
+    })
+    assert server_command_lua_event_checked(ServerCommandLuaEventCheckedFlags {
+        via_lua: false,
+        json: true,
+        event_allowed: false,
+    })
     assert server_command_help_group_valid(6)
     assert !server_command_help_group_valid(7)
     let bans = ServerCommandLimit { count: MAXIMUM_LISTED_BANS,

@@ -823,9 +823,15 @@ pub fn hud_waypoint_rotate_offscreen(waypoint_type: i16,
             (1u32 << HUD_WAYPOINT_DONT_ROTATE_OFFSCREEN_BIT.to_u32())) == 0
 }
 
+@derive(Copy)
+pub struct HudNavPointSpriteUsableFlags {
+    has_bitmap: bool,
+    has_clip: bool,
+}
+
 // A sprite is usable only when both the bitmap and its bounding clip exist.
-pub fn hud_nav_point_sprite_usable(has_bitmap: bool, has_clip: bool) -> bool {
-    has_bitmap && has_clip
+pub fn hud_nav_point_sprite_usable(flags: HudNavPointSpriteUsableFlags) -> bool {
+    flags.has_bitmap && flags.has_clip
 }
 
 // OpenSauce label overlap rejection: a candidate label is dropped when it
@@ -1417,8 +1423,10 @@ fn hud_nav_point_find_sprite(sprites: [HudNavPointSprite],
     while index < sprites.len() {
         let sprite = sprites[index]
         if sprite.sequence_index == sequence_index {
-            if hud_nav_point_sprite_usable(sprite.has_bitmap,
-                sprite.has_clip) {
+            if hud_nav_point_sprite_usable(HudNavPointSpriteUsableFlags {
+                has_bitmap: sprite.has_bitmap,
+                has_clip: sprite.has_clip,
+            }) {
                 return (true, sprite)
             }
             return (false, hud_nav_point_sprite_new())
@@ -1645,13 +1653,18 @@ pub fn hud_nav_point_labels_draw(mut queue: HudNavPointLabelQueue,
 
 // --- render commands --------------------------------------------------------
 
+@derive(Copy)
+pub struct HudRenderNavPointFlags {
+    in_view_only: bool,
+    has_fallback: bool,
+}
+
 // custom_render_nav_point / hud_render_nav_point: projection, sprite
 // selection, fade/color and label layout as a draw-command plan. The host
 // resolves the bitmap group and executes bitmap_command and label_command.
 pub fn hud_render_nav_point(
     local_player_index: i16, position: RealPoint3D, nav_index: i16,
-    waypoint_type: i16, in_view_only: bool,
-    has_fallback: bool, fallback_name: str,
+    waypoint_type: i16, options: HudRenderNavPointFlags, fallback_name: str,
     camera: HudNavPointCamera, globals: HudNavPointGlobals,
     arrows: [HudWaypointArrow], arrow_names: [[u8; 32]],
     sprites: [HudNavPointSprite]) -> HudNavPointRenderPlan {
@@ -1663,12 +1676,12 @@ pub fn hud_render_nav_point(
     let projection = hud_nav_point_project_to_screen(camera, globals,
         position, waypoint_type, initial_arrow.flags)
     plan.projection = projection
-    if !hud_nav_point_draw_allowed(projection.waypoint_type, in_view_only) {
+    if !hud_nav_point_draw_allowed(projection.waypoint_type, options.in_view_only) {
         plan.in_view_dropped = true
         return plan
     }
     let sprite = hud_nav_point_select_sprite(nav_index,
-        projection.waypoint_type, arrows, arrow_names, has_fallback,
+        projection.waypoint_type, arrows, arrow_names, options.has_fallback,
         fallback_name, sprites)
     plan.sprite = sprite
     if !sprite.found || !sprite.has_hardware_format {
@@ -1719,7 +1732,10 @@ pub fn custom_render_nav_point(
     arrow_names: [[u8; 32]], sprites: [HudNavPointSprite])
     -> HudNavPointRenderPlan {
     hud_render_nav_point(local_player_index, position, nav_index,
-        waypoint_type, false, false, "", camera, globals, arrows,
+        waypoint_type, HudRenderNavPointFlags {
+            in_view_only: false,
+            has_fallback: false,
+        }, "", camera, globals, arrows,
         arrow_names, sprites)
 }
 
@@ -1879,7 +1895,10 @@ pub fn hud_render_nav_points(
             datum.nav_points[index.to_u64()].screen_type = screen_type
         }
         let plan = hud_render_nav_point(local_player_index, position,
-            point.nav_index, screen_type, false, false, "", input.camera,
+            point.nav_index, screen_type, HudRenderNavPointFlags {
+                in_view_only: false,
+                has_fallback: false,
+            }, "", input.camera,
             input.globals, arrows, arrow_names, sprites)
         if plan.drawn {
             batch.slot_drawn[index.to_u64()] = true
@@ -1976,8 +1995,8 @@ test "nav point activation lookup and occlusion" {
     arrow.flags = 1
     assert !hud_waypoint_rotate_offscreen(WAYPOINT_OFF_SCREEN, arrow)
     assert !hud_waypoint_rotate_offscreen(WAYPOINT_ON_SCREEN, arrow)
-    assert hud_nav_point_sprite_usable(true, true)
-    assert !hud_nav_point_sprite_usable(true, false)
+    assert hud_nav_point_sprite_usable(HudNavPointSpriteUsableFlags { has_bitmap: true, has_clip: true })
+    assert !hud_nav_point_sprite_usable(HudNavPointSpriteUsableFlags { has_bitmap: true, has_clip: false })
     assert hud_nav_point_label_overlaps(10, 10, 15, 12, 10.0, 10.0)
     assert !hud_nav_point_label_overlaps(10, 10, 25, 12, 10.0, 10.0)
 }

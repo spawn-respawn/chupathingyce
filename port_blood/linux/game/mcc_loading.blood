@@ -38,12 +38,18 @@ pub fn mcc_loading_shown(st: MccLoadingState, now: u32) -> f32 {
     if mut_held < st.progress { mut_held } else { st.progress }
 }
 
-pub fn mcc_loading_begin(mut st: MccLoadingState, name_valid: bool,
-                         device_available: bool, null_renderer: bool,
-                         progress_active: bool, now: u32) -> bool {
+@derive(Copy)
+pub struct MccLoadingBeginFlags {
+    name_valid: bool,
+    device_available: bool,
+    null_renderer: bool,
+    progress_active: bool,
+}
+
+pub fn mcc_loading_begin(mut st: MccLoadingState, flags: MccLoadingBeginFlags, now: u32) -> bool {
     let hold = st.next_hold
     st.next_hold = 0
-    if st.active || !name_valid || !device_available || null_renderer || progress_active {
+    if st.active || !flags.name_valid || !flags.device_available || flags.null_renderer || flags.progress_active {
         return false
     }
     st.active = true
@@ -94,9 +100,19 @@ pub fn mcc_loading_end_success(mut st: MccLoadingState) {
 test "MCC loading begin stage and progress" {
     let st = mcc_loading_empty()
     mcc_loading_hold(mut st, 500)
-    assert mcc_loading_begin(mut st, true, true, false, false, 1000)
+    assert mcc_loading_begin(mut st, MccLoadingBeginFlags {
+        name_valid: true,
+        device_available: true,
+        null_renderer: false,
+        progress_active: false,
+    }, 1000)
     assert st.active && st.hold == 500 && st.hold_start == 1000
-    assert !mcc_loading_begin(mut st, true, true, false, false, 1000)
+    assert !mcc_loading_begin(mut st, MccLoadingBeginFlags {
+        name_valid: true,
+        device_available: true,
+        null_renderer: false,
+        progress_active: false,
+    }, 1000)
     assert !mcc_loading_stage(mut st, -1)
     assert mcc_loading_stage(mut st, 1)
     assert st.progress == MCC_LOADING_LIMITS[1]
@@ -112,7 +128,12 @@ test "MCC loading begin stage and progress" {
 test "MCC loading hold shows slower of time and progress" {
     let st = mcc_loading_empty()
     mcc_loading_hold(mut st, 400)
-    assert mcc_loading_begin(mut st, true, true, false, false, 100)
+    assert mcc_loading_begin(mut st, MccLoadingBeginFlags {
+        name_valid: true,
+        device_available: true,
+        null_renderer: false,
+        progress_active: false,
+    }, 100)
     st.progress = 0.8
     assert mcc_loading_shown(st, 200) == 0.25
     st.progress = 0.1

@@ -22,12 +22,24 @@ pub fn save_folder_path(root: str, subfolder: str) -> Option<str> {
     .Some("${root}/${subfolder}".clone())
 }
 
-pub fn save_folder_fallback(env_root_valid: bool, local_root_valid: bool) -> i32 {
-    if env_root_valid { 0 } else if local_root_valid { 1 } else { 2 }
+@derive(Copy)
+pub struct SaveFolderFallbackFlags {
+    env_root_valid: bool,
+    local_root_valid: bool,
 }
 
-pub fn save_folder_create_ok(first_ok: bool, second_ok: bool) -> bool {
-    first_ok && second_ok
+pub fn save_folder_fallback(flags: SaveFolderFallbackFlags) -> i32 {
+    if flags.env_root_valid { 0 } else if flags.local_root_valid { 1 } else { 2 }
+}
+
+@derive(Copy)
+pub struct SaveFolderCreateOkFlags {
+    first_ok: bool,
+    second_ok: bool,
+}
+
+pub fn save_folder_create_ok(flags: SaveFolderCreateOkFlags) -> bool {
+    flags.first_ok && flags.second_ok
 }
 
 test "save folder root selection and path validation" {
@@ -36,9 +48,18 @@ test "save folder root selection and path validation" {
     assert !save_folder_name_valid("a/b")
     assert save_folder_path("/save", "profiles") is .Some("/save/profiles")
     assert save_folder_path("/save", "../x") is .None
-    assert save_folder_fallback(true, false) == 0
-    assert save_folder_fallback(false, true) == 1
-    assert save_folder_fallback(false, false) == 2
-    assert save_folder_create_ok(true, true)
-    assert !save_folder_create_ok(true, false)
+    assert save_folder_fallback(SaveFolderFallbackFlags {
+        env_root_valid: true,
+        local_root_valid: false,
+    }) == 0
+    assert save_folder_fallback(SaveFolderFallbackFlags {
+        env_root_valid: false,
+        local_root_valid: true,
+    }) == 1
+    assert save_folder_fallback(SaveFolderFallbackFlags {
+        env_root_valid: false,
+        local_root_valid: false,
+    }) == 2
+    assert save_folder_create_ok(SaveFolderCreateOkFlags { first_ok: true, second_ok: true })
+    assert !save_folder_create_ok(SaveFolderCreateOkFlags { first_ok: true, second_ok: false })
 }

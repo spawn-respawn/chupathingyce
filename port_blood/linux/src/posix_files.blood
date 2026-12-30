@@ -36,10 +36,17 @@ pub fn posix_file_write_bounds(capacity: u64, offset: u64,
     offset <= capacity && size <= capacity - offset
 }
 
-pub fn posix_file_write_atomic_steps(open_ok: bool, write_ok: bool,
-                                     flush_ok: bool, close_ok: bool,
-                                     rename_ok: bool) -> bool {
-    open_ok && write_ok && flush_ok && close_ok && rename_ok
+@derive(Copy)
+pub struct PosixFileWriteAtomicStepsFlags {
+    open_ok: bool,
+    write_ok: bool,
+    flush_ok: bool,
+    close_ok: bool,
+    rename_ok: bool,
+}
+
+pub fn posix_file_write_atomic_steps(flags: PosixFileWriteAtomicStepsFlags) -> bool {
+    flags.open_ok && flags.write_ok && flags.flush_ok && flags.close_ok && flags.rename_ok
 }
 
 pub fn posix_directory_entry_allowed(name: str) -> bool {
@@ -99,10 +106,16 @@ pub fn posix_move_link_target(target: str, levels: i32) -> Option<str> {
     .None
 }
 
+@derive(Copy)
+pub struct PosixMoveLinkVerifiedFlags {
+    same_device: bool,
+    same_inode: bool,
+}
+
 // posix_move_link validates that the moved link still resolves to the same
 // device/inode pair before removing the source.
-pub fn posix_move_link_verified(same_device: bool, same_inode: bool) -> bool {
-    same_device && same_inode
+pub fn posix_move_link_verified(flags: PosixMoveLinkVerifiedFlags) -> bool {
+    flags.same_device && flags.same_inode
 }
 
 // Directory stream handle table on LP64 (C uses 64 fixed handle slots):
@@ -147,8 +160,20 @@ test "posix file path and bounds policy" {
     assert !posix_file_read_bounds(100, -1)
     assert posix_file_write_bounds(100, 50, 50)
     assert !posix_file_write_bounds(100, 51, 50)
-    assert posix_file_write_atomic_steps(true, true, true, true, true)
-    assert !posix_file_write_atomic_steps(true, false, true, true, true)
+    assert posix_file_write_atomic_steps(PosixFileWriteAtomicStepsFlags {
+        open_ok: true,
+        write_ok: true,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: true,
+    })
+    assert !posix_file_write_atomic_steps(PosixFileWriteAtomicStepsFlags {
+        open_ok: true,
+        write_ok: false,
+        flush_ok: true,
+        close_ok: true,
+        rename_ok: true,
+    })
     assert posix_directory_entry_allowed("file")
     assert !posix_directory_entry_allowed(".")
     assert posix_set_read_only_mode(0o644, true) == 0o444
@@ -169,8 +194,8 @@ test "posix symlink move targets and directory handles" {
     assert posix_move_link_target("../target", 0) == .Some("target")
     assert posix_move_link_target("relative", 0) is .None
     assert posix_move_link_target("", 1) is .None
-    assert posix_move_link_verified(true, true)
-    assert !posix_move_link_verified(true, false)
+    assert posix_move_link_verified(PosixMoveLinkVerifiedFlags { same_device: true, same_inode: true })
+    assert !posix_move_link_verified(PosixMoveLinkVerifiedFlags { same_device: true, same_inode: false })
     let handles = [0u8; 64]
     let occupied = [false; 64]
     let first = posix_directory_handle_alloc(mut handles, mut occupied)

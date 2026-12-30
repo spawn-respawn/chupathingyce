@@ -25,9 +25,15 @@ pub fn host_audio_format_supported(rate: u32, channels: u32) -> bool {
         (channels == HOST_AUDIO_CHANNELS_MONO || channels == HOST_AUDIO_CHANNELS_STEREO)
 }
 
-pub fn host_audio_play_admitted(stream_present: bool, pcm_present: bool,
+@derive(Copy)
+pub struct HostAudioPlayAdmittedFlags {
+    stream_present: bool,
+    pcm_present: bool,
+}
+
+pub fn host_audio_play_admitted(flags: HostAudioPlayAdmittedFlags,
                                 samples: u64) -> bool {
-    stream_present && pcm_present && samples != 0
+    flags.stream_present && flags.pcm_present && samples != 0
 }
 
 // The bridge submits `samples` signed 16-bit scalars (interleaved when
@@ -44,10 +50,22 @@ test "audio host format and play admission" {
     assert !host_audio_format_supported(48000, 1)
     assert !host_audio_format_supported(22050, 3)
     assert !host_audio_format_supported(0, 0)
-    assert host_audio_play_admitted(true, true, 1)
-    assert !host_audio_play_admitted(false, true, 1)
-    assert !host_audio_play_admitted(true, false, 1)
-    assert !host_audio_play_admitted(true, true, 0)
+    assert host_audio_play_admitted(HostAudioPlayAdmittedFlags {
+        stream_present: true,
+        pcm_present: true,
+    }, 1)
+    assert !host_audio_play_admitted(HostAudioPlayAdmittedFlags {
+        stream_present: false,
+        pcm_present: true,
+    }, 1)
+    assert !host_audio_play_admitted(HostAudioPlayAdmittedFlags {
+        stream_present: true,
+        pcm_present: false,
+    }, 1)
+    assert !host_audio_play_admitted(HostAudioPlayAdmittedFlags {
+        stream_present: true,
+        pcm_present: true,
+    }, 0)
     assert host_audio_pcm_bytes(0) == 0
     assert host_audio_pcm_bytes(7) == 14
     assert host_audio_pcm_bytes(4096) == 8192

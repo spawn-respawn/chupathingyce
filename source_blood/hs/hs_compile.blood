@@ -1546,19 +1546,30 @@ pub fn hs_compile_parse_macro_arguments(
     }
 }
 
+@derive(Copy)
+pub struct HsCompileValidateCondArgumentFlags {
+    is_primitive: bool,
+    has_result: bool,
+}
+
 // cond argument classification: a clause must be a nonprimitive expression
 // with a result after its condition.
-pub fn hs_compile_validate_cond_argument(is_primitive: bool,
-                                         has_result: bool) -> i32 {
-    if is_primitive { HS_COMPILE_ERROR_EXPECTED_COND_PAIR }
-    else if !has_result { HS_COMPILE_ERROR_COND_NEEDS_RESULT }
+pub fn hs_compile_validate_cond_argument(flags: HsCompileValidateCondArgumentFlags) -> i32 {
+    if flags.is_primitive { HS_COMPILE_ERROR_EXPECTED_COND_PAIR }
+    else if !flags.has_result { HS_COMPILE_ERROR_COND_NEEDS_RESULT }
     else { HS_COMPILE_ERROR_NONE }
+}
+
+@derive(Copy)
+pub struct HsCompilePassthroughArgumentsValidFlags {
+    first_is_primitive: bool,
+    first_is_variable: bool,
 }
 
 // hs_postprocess_passthrough_arguments policy over parsed argument types.
 pub fn hs_compile_passthrough_arguments_valid(
     function_index: i32, node_type: i32, argument_types: [i32],
-    first_is_primitive: bool, first_is_variable: bool) -> bool {
+    flags: HsCompilePassthroughArgumentsValidFlags) -> bool {
     if function_index == HS_COMPILE_FUNCTION_BEGIN {
         let count = argument_types.len()
         let mut_at: u64 = 0
@@ -1591,8 +1602,8 @@ pub fn hs_compile_passthrough_arguments_valid(
         }
         true
     } else if function_index == HS_COMPILE_FUNCTION_SET {
-        if argument_types.len() != 2 || !first_is_primitive ||
-            !first_is_variable || !hs_compile_type_valid(argument_types[0]) ||
+        if argument_types.len() != 2 || !flags.first_is_primitive ||
+            !flags.first_is_variable || !hs_compile_type_valid(argument_types[0]) ||
             !hs_can_cast(argument_types[0], node_type) ||
             argument_types[1] != argument_types[0] {
             return false
@@ -1682,30 +1693,42 @@ pub fn hs_compile_parse_variable_type(expression_type: i32,
     else { (true, expression_type) }
 }
 
+@derive(Copy)
+pub struct HsCompileAddGlobalCheckFlags {
+    shape_valid: bool,
+    type_valid: bool,
+    name_exists: bool,
+}
+
 // hs_add_global shape/name/duplicate validation.
 // error codes: 0 ok, 1 bad shape, 2 invalid type, 3 bad name length,
 // 4 duplicate name.
-pub fn hs_compile_add_global_check(shape_valid: bool, type_valid: bool,
-                                   name_length: i32, name_exists: bool) -> i32 {
-    if !shape_valid { 1 }
-    else if !type_valid { 2 }
+pub fn hs_compile_add_global_check(flags: HsCompileAddGlobalCheckFlags,
+                                   name_length: i32) -> i32 {
+    if !flags.shape_valid { 1 }
+    else if !flags.type_valid { 2 }
     else if name_length <= 0 || name_length > 31 { 3 }
-    else if name_exists { 4 }
+    else if flags.name_exists { 4 }
     else { 0 }
 }
 
+@derive(Copy)
+pub struct HsCompileAddScriptCheckFlags {
+    script_type_valid: bool,
+    static_or_stub: bool,
+    return_type_valid: bool,
+    name_exists: bool,
+}
+
 // hs_add_script static/stub return type requirement and name validation.
-pub fn hs_compile_add_script_check(script_type_valid: bool,
-                                   static_or_stub: bool,
-                                   return_type_valid: bool,
-                                   name_length: i32,
-                                   name_exists: bool) -> i32 {
+pub fn hs_compile_add_script_check(flags: HsCompileAddScriptCheckFlags,
+                                   name_length: i32) -> i32 {
     // 0 ok, 1 invalid script type, 2 missing return type, 3 bad name,
     // 4 duplicate name
-    if !script_type_valid { 1 }
-    else if static_or_stub && !return_type_valid { 2 }
+    if !flags.script_type_valid { 1 }
+    else if flags.static_or_stub && !flags.return_type_valid { 2 }
     else if name_length <= 0 || name_length > 31 { 3 }
-    else if name_exists { 4 }
+    else if flags.name_exists { 4 }
     else { 0 }
 }
 
@@ -2053,33 +2076,60 @@ test "hs compile parser argument and type policies" {
     ]
     assert hs_compile_parse_macro_arguments(params, random_bad).ok
     assert !hs_compile_parse_macro_arguments(params, logical).ok
-    assert hs_compile_validate_cond_argument(false, true) ==
+    assert hs_compile_validate_cond_argument(HsCompileValidateCondArgumentFlags {
+        is_primitive: false,
+        has_result: true,
+    }) ==
         HS_COMPILE_ERROR_NONE
-    assert hs_compile_validate_cond_argument(true, true) ==
+    assert hs_compile_validate_cond_argument(HsCompileValidateCondArgumentFlags {
+        is_primitive: true,
+        has_result: true,
+    }) ==
         HS_COMPILE_ERROR_EXPECTED_COND_PAIR
-    assert hs_compile_validate_cond_argument(false, false) ==
+    assert hs_compile_validate_cond_argument(HsCompileValidateCondArgumentFlags {
+        is_primitive: false,
+        has_result: false,
+    }) ==
         HS_COMPILE_ERROR_COND_NEEDS_RESULT
     let begin_pass: [i32; 2] = [
         HS_COMPILE_TYPE_VOID, HS_COMPILE_TYPE_REAL,
     ]
     assert hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_BEGIN, HS_COMPILE_TYPE_REAL, begin_pass,
-        false, false)
+        HsCompilePassthroughArgumentsValidFlags {
+            first_is_primitive: false,
+            first_is_variable: false,
+        })
     assert !hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_BEGIN, HS_COMPILE_TYPE_REAL, logical,
-        false, false)
+        HsCompilePassthroughArgumentsValidFlags {
+            first_is_primitive: false,
+            first_is_variable: false,
+        })
     assert hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_IF, HS_COMPILE_TYPE_REAL,
-        [HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL], false, false)
+        [HS_COMPILE_TYPE_BOOLEAN, HS_COMPILE_TYPE_REAL], HsCompilePassthroughArgumentsValidFlags {
+        first_is_primitive: false,
+        first_is_variable: false,
+    })
     assert !hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_IF, HS_COMPILE_TYPE_REAL, equal_types,
-        false, false)
+        HsCompilePassthroughArgumentsValidFlags {
+            first_is_primitive: false,
+            first_is_variable: false,
+        })
     assert hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_SET, HS_COMPILE_TYPE_SHORT_INTEGER,
-        equal_types, true, true)
+        equal_types, HsCompilePassthroughArgumentsValidFlags {
+        first_is_primitive: true,
+        first_is_variable: true,
+    })
     assert !hs_compile_passthrough_arguments_valid(
         HS_COMPILE_FUNCTION_SET, HS_COMPILE_TYPE_SHORT_INTEGER,
-        equal_types, false, true)
+        equal_types, HsCompilePassthroughArgumentsValidFlags {
+        first_is_primitive: false,
+        first_is_variable: true,
+    })
     assert hs_compile_script_override_policy(
         false, 0, 0, HS_COMPILE_SCRIPT_STATIC, HS_COMPILE_TYPE_VOID) == 0
     assert hs_compile_script_override_policy(
@@ -2101,17 +2151,66 @@ test "hs compile variable global script and stubbs policy" {
     assert hs_compile_parse_variable_type(6, 6, true) == (true, 6)
     assert hs_compile_parse_variable_type(6, 5, false) == (false, 6)
     assert hs_compile_parse_variable_type(6, -1, false) == (false, 6)
-    assert hs_compile_add_global_check(true, true, 5, false) == 0
-    assert hs_compile_add_global_check(false, true, 5, false) == 1
-    assert hs_compile_add_global_check(true, false, 5, false) == 2
-    assert hs_compile_add_global_check(true, true, 0, false) == 3
-    assert hs_compile_add_global_check(true, true, 32, false) == 3
-    assert hs_compile_add_global_check(true, true, 5, true) == 4
-    assert hs_compile_add_script_check(true, false, false, 5, false) == 0
-    assert hs_compile_add_script_check(false, false, false, 5, false) == 1
-    assert hs_compile_add_script_check(true, true, false, 5, false) == 2
-    assert hs_compile_add_script_check(true, true, true, 0, false) == 3
-    assert hs_compile_add_script_check(true, true, true, 5, true) == 4
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: true,
+        type_valid: true,
+        name_exists: false,
+    }, 5) == 0
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: false,
+        type_valid: true,
+        name_exists: false,
+    }, 5) == 1
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: true,
+        type_valid: false,
+        name_exists: false,
+    }, 5) == 2
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: true,
+        type_valid: true,
+        name_exists: false,
+    }, 0) == 3
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: true,
+        type_valid: true,
+        name_exists: false,
+    }, 32) == 3
+    assert hs_compile_add_global_check(HsCompileAddGlobalCheckFlags {
+        shape_valid: true,
+        type_valid: true,
+        name_exists: true,
+    }, 5) == 4
+    assert hs_compile_add_script_check(HsCompileAddScriptCheckFlags {
+        script_type_valid: true,
+        static_or_stub: false,
+        return_type_valid: false,
+        name_exists: false,
+    }, 5) == 0
+    assert hs_compile_add_script_check(HsCompileAddScriptCheckFlags {
+        script_type_valid: false,
+        static_or_stub: false,
+        return_type_valid: false,
+        name_exists: false,
+    }, 5) == 1
+    assert hs_compile_add_script_check(HsCompileAddScriptCheckFlags {
+        script_type_valid: true,
+        static_or_stub: true,
+        return_type_valid: false,
+        name_exists: false,
+    }, 5) == 2
+    assert hs_compile_add_script_check(HsCompileAddScriptCheckFlags {
+        script_type_valid: true,
+        static_or_stub: true,
+        return_type_valid: true,
+        name_exists: false,
+    }, 0) == 3
+    assert hs_compile_add_script_check(HsCompileAddScriptCheckFlags {
+        script_type_valid: true,
+        static_or_stub: true,
+        return_type_valid: true,
+        name_exists: true,
+    }, 5) == 4
     assert hs_compile_parse_script_index(4) == (true, 4)
     assert hs_compile_parse_script_index(-1) == (false, -1)
     assert hs_compile_stubbs_type_to_halo(30) == 30

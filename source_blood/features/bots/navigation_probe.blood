@@ -243,19 +243,25 @@ pub fn navigation_probe_action(origin: BotNavigationPoint,
     NavigationProbeAction { valid: true, yaw: yaw, throttle_i: throttle }
 }
 
+@derive(Copy)
+pub struct NavigationProbeFollowStepFlags {
+    route_current: bool,
+    clear: bool,
+}
+
 // One follow evaluation combining waypoint advance, progress/replan and the
 // current action when a route and clear target exist. The adapter owns the
 // actual collision probe, polygon block and query restart indicated here.
 pub fn navigation_probe_follow_step(mut state: NavigationProbeState,
                                     origin: BotNavigationPoint,
                                     points: [BotNavigationPoint],
-                                    route_current: bool, clear: bool,
+                                    flags: NavigationProbeFollowStepFlags,
                                     now: i32, mut action: NavigationProbeAction)
     -> NavigationProbeStepResult {
     action = NavigationProbeAction {
         valid: false, yaw: 0.0, throttle_i: 0.0,
     }
-    if !route_current {
+    if !flags.route_current {
         return NavigationProbeStepResult {
             result: NAVIGATION_PROBE_PROGRESS_OK,
             needs_route_query: true, blocked_polygon: NAVIGATION_PROBE_NO_POLYGON,
@@ -291,7 +297,7 @@ pub fn navigation_probe_follow_step(mut state: NavigationProbeState,
             finished: state.finished,
         }
     }
-    action = navigation_probe_action(origin, points[waypoint.to_u64()], clear)
+    action = navigation_probe_action(origin, points[waypoint.to_u64()], flags.clear)
     NavigationProbeStepResult {
         result: NAVIGATION_PROBE_PROGRESS_OK, needs_route_query: false,
         blocked_polygon: NAVIGATION_PROBE_NO_POLYGON, finished: false,
@@ -338,8 +344,10 @@ test "navigation probe selects candidates and follows waypoints" {
     let step_action = NavigationProbeAction {
         valid: false, yaw: 0.0, throttle_i: 0.0,
     }
-    let step = navigation_probe_follow_step(mut runner, start, route, true,
-        true, 150, mut step_action)
+    let step = navigation_probe_follow_step(mut runner, start, route, NavigationProbeFollowStepFlags {
+        route_current: true,
+        clear: true,
+    }, 150, mut step_action)
     assert step.result == NAVIGATION_PROBE_PROGRESS_OK
     assert step_action.valid
 }
@@ -356,8 +364,10 @@ test "navigation probe replans and stops on route completion" {
     let replan = navigation_probe_progress_check(mut state, origin, 161)
     assert replan == NAVIGATION_PROBE_PROGRESS_REPLAN
     assert state.replans == 1
-    let still = navigation_probe_follow_step(mut state, origin, route, true,
-        true, 162, mut action)
+    let still = navigation_probe_follow_step(mut state, origin, route, NavigationProbeFollowStepFlags {
+        route_current: true,
+        clear: true,
+    }, 162, mut action)
     assert still.needs_route_query && still.blocked_polygon == 0
     assert state.replans == 2
     // Progress refreshes the stopwatch.
@@ -383,6 +393,6 @@ test "navigation probe replans and stops on route completion" {
     assert navigation_probe_advance_waypoint(mut done, origin, at_end) == 1
     assert done.finished
     let done_step = navigation_probe_follow_step(mut done, origin, at_end,
-        true, true, 10, mut action)
+        NavigationProbeFollowStepFlags { route_current: true, clear: true }, 10, mut action)
     assert done_step.finished && !done_step.needs_route_query
 }

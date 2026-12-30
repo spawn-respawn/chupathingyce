@@ -392,12 +392,18 @@ pub fn models_get_node_matrices(
         origin, forward, up, mut node_matrices)
 }
 
+@derive(Copy)
+pub struct ModelsBuildMarkerInstancesFlags {
+    use_region_permutations: bool,
+    use_node_remapping: bool,
+    mirrored: bool,
+}
+
 pub fn models_build_marker_instances(
     instances: [ModelsMarkerInstance], instance_start: i32,
     instance_count: i32, region_permutations: [u8],
-    use_region_permutations: bool, node_remapping: [i16],
-    use_node_remapping: bool, node_count: i32,
-    node_matrices: [CameraMatrix4x3], mirrored: bool,
+    flags: ModelsBuildMarkerInstancesFlags, node_remapping: [i16], node_count: i32,
+    node_matrices: [CameraMatrix4x3],
     mut markers: [ModelsObjectMarker], maximum_marker_count: i32) -> i32 {
     let result: i32 = 0
     if instance_start < 0 || instance_count <= 0 { return 0 }
@@ -414,7 +420,7 @@ pub fn models_build_marker_instances(
         if instance_index < 0 ||
             instance_index.to_u64() >= instances.len() { break }
         let instance = instances[instance_index.to_u64()]
-        if use_region_permutations &&
+        if flags.use_region_permutations &&
             (instance.region_index.to_u32() >=
                 MODELS_MAXIMUM_REGIONS_PER_OBJECT ||
              instance.region_index.to_u64() >= region_permutations.len()) {
@@ -426,13 +432,13 @@ pub fn models_build_marker_instances(
             index += 1
             continue
         }
-        if use_region_permutations &&
+        if flags.use_region_permutations &&
             region_permutations[instance.region_index.to_u64()] !=
                 instance.permutation_index {
             index += 1
             continue
         }
-        let remapped = if use_node_remapping {
+        let remapped = if flags.use_node_remapping {
             if instance.node_index.to_u64() >= node_remapping.len() {
                 index += 1
                 continue
@@ -451,7 +457,7 @@ pub fn models_build_marker_instances(
         let world = cam_matrix4x3_multiply(
             node_matrices[remapped.to_u64()], local_matrix)
         let mut_world = world
-        if mirrored {
+        if flags.mirrored {
             mut_world.left = cam_vec_neg(mut_world.left)
         }
         markers[result.to_u64()] = ModelsObjectMarker {
@@ -673,7 +679,11 @@ test "models node matrices traverse hierarchy and markers" {
     let permutations: [u8; 1] = [1]
     let no_remap: [i16; 0] = []
     let count = models_build_marker_instances(instances, 0, 2, permutations,
-        true, no_remap, false, 2, matrices, true, mut markers, 2)
+        ModelsBuildMarkerInstancesFlags {
+            use_region_permutations: true,
+            use_node_remapping: false,
+            mirrored: true,
+        }, no_remap, 2, matrices, mut markers, 2)
     assert count == 1
     assert markers[0].node_index == 1
     assert markers[0].matrix.position.y == 5.0
@@ -1505,21 +1515,31 @@ pub fn models_find_marker_cached(mut state: ModelsMarkerLookupState,
     found
 }
 
+@derive(Copy)
+pub struct ModelsGetMarkerByNameFlags {
+    use_region_permutations: bool,
+    use_node_remapping: bool,
+    mirrored: bool,
+}
+
 pub fn models_get_marker_by_name(
     marker_names: [u8], marker_name_stride: u64, marker_count: i32,
     target: [u8], marker_instances: [ModelsMarkerInstance],
     instance_start: i32, instance_count: i32,
-    region_permutations: [u8], use_region_permutations: bool,
-    node_remapping: [i16], use_node_remapping: bool, node_count: i32,
-    node_matrices: [CameraMatrix4x3], mirrored: bool,
+    region_permutations: [u8], flags: ModelsGetMarkerByNameFlags,
+    node_remapping: [i16], node_count: i32,
+    node_matrices: [CameraMatrix4x3],
     mut markers: [ModelsObjectMarker], maximum_marker_count: i32) -> i32 {
     let marker_index = models_find_marker(marker_names, marker_name_stride,
         marker_count, target)
     if marker_index < 0 { return 0 }
     models_build_marker_instances(marker_instances, instance_start,
-        instance_count, region_permutations, use_region_permutations,
-        node_remapping, use_node_remapping, node_count, node_matrices,
-        mirrored, mut markers, maximum_marker_count)
+        instance_count, region_permutations, ModelsBuildMarkerInstancesFlags {
+        use_region_permutations: flags.use_region_permutations,
+        use_node_remapping: flags.use_node_remapping,
+        mirrored: flags.mirrored,
+    },
+        node_remapping, node_count, node_matrices, mut markers, maximum_marker_count)
 }
 
 pub fn models_get_default_inverse_matrix(
@@ -1657,10 +1677,16 @@ pub fn models_render_model_geometry_flags(flags: u32,
         (flags & MODELS_RENDER_MODEL_FIRST_PERSON_BIT) != 0)
 }
 
+@derive(Copy)
+pub struct ModelsRenderModelRegionPermutationCountFlags {
+    has_region_permutation_indices: bool,
+    stubbs_mode_active: bool,
+}
+
 pub fn models_render_model_region_permutation_count(
-    has_region_permutation_indices: bool, stubbs_mode_active: bool) -> i32 {
-    if has_region_permutation_indices {
-        if stubbs_mode_active {
+    flags: ModelsRenderModelRegionPermutationCountFlags) -> i32 {
+    if flags.has_region_permutation_indices {
+        if flags.stubbs_mode_active {
             MODELS_STUBBS_MAXIMUM_REGIONS_PER_OBJECT.to_i32()
         } else { MODELS_DEFAULT_MAXIMUM_REGIONS_PER_OBJECT.to_i32() }
     } else { MODELS_MAXIMUM_REGIONS_PER_MODEL.to_i32() }
@@ -1701,18 +1727,26 @@ pub fn models_render_model_relative_node_matrices(
     mut_count
 }
 
+@derive(Copy)
+pub struct ModelsRenderModelPlanFlags {
+    has_node_matrices: bool,
+    has_region_permutation_indices: bool,
+    stubbs_mode_active: bool,
+    scenario_cortana_hack: bool,
+    full_model_detail: bool,
+    halo3_mode_sky_depth: bool,
+    has_centroid: bool,
+    custom_edition: bool,
+}
+
 // render_model's pure plan: LOD selection, node/region counts, geometry flags,
 // centroid fallback and debug switches. Rasterizer begin/end/part submission
 // and profile/perf counters remain host boundaries.
 pub fn models_render_model_plan(
     descriptor: ModelsRenderModelDescriptor,
-    level_of_detail_pixels: f32, has_node_matrices: bool,
-    has_region_permutation_indices: bool, stubbs_mode_active: bool,
-    scenario_cortana_hack: bool, full_model_detail: bool,
-    debug_model_lod: i32, flags: u32, halo3_mode_sky_depth: bool,
-    has_centroid: bool, centroid: CameraPoint3,
+    level_of_detail_pixels: f32, options: ModelsRenderModelPlanFlags,
+    debug_model_lod: i32, flags: u32, centroid: CameraPoint3,
     node_matrix_position: CameraPoint3, radius: f32,
-    custom_edition: bool,
     debug_flags: ModelsRenderModelDebugFlags) -> ModelsRenderModelPlan {
     let shadow = (flags & MODELS_RENDER_MODEL_SHADOW_BIT) != 0
     let immediate = (flags & MODELS_RENDER_MODEL_IMMEDIATE_BIT) != 0
@@ -1725,18 +1759,21 @@ pub fn models_render_model_plan(
         shadow
     let detail_level = models_select_detail_level(
         descriptor.detail_cutoff_pixels, level_of_detail_pixels,
-        full_model_detail, debug_model_lod)
+        options.full_model_detail, debug_model_lod)
     let region_permutation_count =
         models_render_model_region_permutation_count(
-            has_region_permutation_indices, stubbs_mode_active)
+            ModelsRenderModelRegionPermutationCountFlags {
+                has_region_permutation_indices: options.has_region_permutation_indices,
+                stubbs_mode_active: options.stubbs_mode_active,
+            })
     let geometry_flags = models_render_model_geometry_flags(flags,
-        halo3_mode_sky_depth)
-    let skinning_node_count = if custom_edition {
+        options.halo3_mode_sky_depth)
+    let skinning_node_count = if options.custom_edition {
         if mut_node_count > MODELS_RASTERIZER_MAXIMUM_NODES_PER_MODEL.to_i32() - 1 {
             MODELS_RASTERIZER_MAXIMUM_NODES_PER_MODEL.to_i32() - 1
         } else { mut_node_count }
     } else { mut_node_count }
-    let resolved_centroid = if has_centroid {
+    let resolved_centroid = if options.has_centroid {
         centroid
     } else { node_matrix_position }
     ModelsRenderModelPlan {
@@ -1751,7 +1788,7 @@ pub fn models_render_model_plan(
         radius: radius,
         base_map_scale: descriptor.base_map_scale,
         cortana_hack: if models_render_model_cortana_hack(
-            descriptor.node_list_checksum, scenario_cortana_hack) { 1 } else { 0 },
+            descriptor.node_list_checksum, options.scenario_cortana_hack) { 1 } else { 0 },
         immediate: if immediate { 1 } else { 0 },
         shadow: if shadow { 1 } else { 0 },
         first_person: if first_person { 1 } else { 0 },
@@ -2070,9 +2107,18 @@ test "models screen box grow and render model plan" {
     let depth_flags = models_render_model_geometry_flags(
         MODELS_RENDER_MODEL_IMMEDIATE_BIT, false)
     assert (depth_flags & MODELS_RASTERIZER_GEOMETRY_NO_ZBUFFER_FLAG) != 0
-    assert models_render_model_region_permutation_count(true, false) == 8
-    assert models_render_model_region_permutation_count(true, true) == 16
-    assert models_render_model_region_permutation_count(false, true) == 32
+    assert models_render_model_region_permutation_count(ModelsRenderModelRegionPermutationCountFlags {
+        has_region_permutation_indices: true,
+        stubbs_mode_active: false,
+    }) == 8
+    assert models_render_model_region_permutation_count(ModelsRenderModelRegionPermutationCountFlags {
+        has_region_permutation_indices: true,
+        stubbs_mode_active: true,
+    }) == 16
+    assert models_render_model_region_permutation_count(ModelsRenderModelRegionPermutationCountFlags {
+        has_region_permutation_indices: false,
+        stubbs_mode_active: true,
+    }) == 32
 
     let descriptor = models_render_model_descriptor_empty()
     descriptor.node_list_checksum = MODELS_CORTANA_MODEL_NODE_LIST_CHECKSUM.to_u32()
@@ -2082,10 +2128,18 @@ test "models screen box grow and render model plan" {
     let debug = models_render_model_debug_flags_empty()
     debug.nodes = 1
     debug.markers = 1
-    let plan = models_render_model_plan(descriptor, 35.0, true, true, false,
-        true, false, MODELS_DEBUG_MODEL_LOD_NONE,
-        MODELS_RENDER_MODEL_FIRST_PERSON_BIT, false, false, cam_point3(0.0, 0.0, 0.0),
-        cam_point3(7.0, 8.0, 9.0), 12.0, true, debug)
+    let plan = models_render_model_plan(descriptor, 35.0, ModelsRenderModelPlanFlags {
+        has_node_matrices: true,
+        has_region_permutation_indices: true,
+        stubbs_mode_active: false,
+        scenario_cortana_hack: true,
+        full_model_detail: false,
+        halo3_mode_sky_depth: false,
+        has_centroid: false,
+        custom_edition: true,
+    }, MODELS_DEBUG_MODEL_LOD_NONE,
+        MODELS_RENDER_MODEL_FIRST_PERSON_BIT, cam_point3(0.0, 0.0, 0.0),
+        cam_point3(7.0, 8.0, 9.0), 12.0, debug)
     assert plan.draw == 1 && plan.detail_level == 2
     assert plan.node_count == 64 && plan.skinning_node_count == 43
     assert plan.region_permutation_count == 8
@@ -2094,10 +2148,18 @@ test "models screen box grow and render model plan" {
     assert plan.debug_nodes == 1 && plan.debug_markers == 1
     assert plan.debug_vertex_counts == 0
     assert (plan.geometry_flags & MODELS_RASTERIZER_GEOMETRY_FIRST_PERSON_FLAG) != 0
-    let shadow_plan = models_render_model_plan(descriptor, 0.0, true, true,
-        false, false, false, MODELS_DEBUG_MODEL_LOD_NONE,
-        MODELS_RENDER_MODEL_SHADOW_BIT, false, true, cam_point3(1.0, 2.0, 3.0),
-        cam_point3(7.0, 8.0, 9.0), 2.0, false, debug)
+    let shadow_plan = models_render_model_plan(descriptor, 0.0, ModelsRenderModelPlanFlags {
+        has_node_matrices: true,
+        has_region_permutation_indices: true,
+        stubbs_mode_active: false,
+        scenario_cortana_hack: false,
+        full_model_detail: false,
+        halo3_mode_sky_depth: false,
+        has_centroid: true,
+        custom_edition: false,
+    }, MODELS_DEBUG_MODEL_LOD_NONE,
+        MODELS_RENDER_MODEL_SHADOW_BIT, cam_point3(1.0, 2.0, 3.0),
+        cam_point3(7.0, 8.0, 9.0), 2.0, debug)
     assert shadow_plan.draw == 1 && shadow_plan.detail_level == 0
     assert shadow_plan.shadow == 1 && shadow_plan.debug_nodes == 0
     assert shadow_plan.centroid.x == 1.0
@@ -2214,11 +2276,19 @@ test "models render counts, debug helpers, relative matrices and marker wrapper"
     }]
     let no_remap: [i16; 0] = []
     let marker_count = models_get_marker_by_name(names, 8, 3, b"BETA",
-        marker_instances, 0, 1, [1], true, no_remap, false, 1,
-        marker_matrices, false, mut markers, 1)
+        marker_instances, 0, 1, [1], ModelsGetMarkerByNameFlags {
+        use_region_permutations: true,
+        use_node_remapping: false,
+        mirrored: false,
+    }, no_remap, 1,
+        marker_matrices, mut markers, 1)
     assert marker_count == 1 && markers[0].matrix.position.z == 2.0
     let missing_count = models_get_marker_by_name(names, 8, 3, b"missing",
-        marker_instances, 0, 1, [1], true, no_remap, false, 1,
-        marker_matrices, false, mut markers, 1)
+        marker_instances, 0, 1, [1], ModelsGetMarkerByNameFlags {
+        use_region_permutations: true,
+        use_node_remapping: false,
+        mirrored: false,
+    }, no_remap, 1,
+        marker_matrices, mut markers, 1)
     assert missing_count == 0
 }

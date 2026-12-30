@@ -440,15 +440,21 @@ pub fn snd_dsound_channel_wave_format(
     }
 }
 
+@derive(Copy)
+pub struct SndDsoundMixbinPolicyFlags {
+    stereo: bool,
+    ac3_enabled: bool,
+}
+
 pub fn snd_dsound_mixbin_policy(
-    stereo: bool, ac3_enabled: bool) -> SndDsoundMixbinConfig {
+    flags: SndDsoundMixbinPolicyFlags) -> SndDsoundMixbinConfig {
     let config = SndDsoundMixbinConfig {
         mixbins: 0,
         volumes: [0; 8],
         volume_count: 0,
     }
-    if ac3_enabled {
-        if !stereo {
+    if flags.ac3_enabled {
+        if !flags.stereo {
             config.mixbins = SOUND_DSOUND_DSMIXBIN_FRONT_LEFT |
                 SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT |
                 SOUND_DSOUND_DSMIXBIN_FRONT_CENTER
@@ -471,7 +477,7 @@ pub fn snd_dsound_mixbin_policy(
             config.volumes[5] = snd_dsound_volume_from_gain(0.5, 0)
             config.volume_count = 6
         }
-    } else if !stereo {
+    } else if !flags.stereo {
         config.mixbins = SOUND_DSOUND_DSMIXBIN_FRONT_LEFT |
             SOUND_DSOUND_DSMIXBIN_FRONT_RIGHT
         config.volumes[0] = snd_dsound_volume_from_gain(0.5, 0)
@@ -481,9 +487,14 @@ pub fn snd_dsound_mixbin_policy(
     config
 }
 
-pub fn snd_dsound_i3dl2_source_properties(
+@derive(Copy)
+pub struct SndDsoundI3dl2SourcePropertiesFlags {
     spatialized: bool,
     attenuate_direct_path: bool,
+}
+
+pub fn snd_dsound_i3dl2_source_properties(
+    flags: SndDsoundI3dl2SourcePropertiesFlags,
     obstruction: f32,
     occlusion: f32,
     reverb_attenuation: f32,
@@ -499,10 +510,10 @@ pub fn snd_dsound_i3dl2_source_properties(
         occlusion_hf_level: 0,
         occlusion_lf_ratio: SOUND_DSOUND_I3DL2_DEFAULT_OCCLUSION_LF_RATIO,
     }
-    if spatialized {
+    if flags.spatialized {
         let room_gain = 1.0 - reverb_attenuation
         let mut_room_gain = room_gain
-        if attenuate_direct_path {
+        if flags.attenuate_direct_path {
             i3dl2.direct_hf_level =
                 snd_dsound_volume_from_gain(direct_path_gain, 0)
             i3dl2.direct_level =
@@ -631,18 +642,24 @@ pub fn snd_dsound_listener_update_flags(
     }
 }
 
+@derive(Copy)
+pub struct SndDsoundChannelLocationUpdateFlagInputs {
+    spatialized: bool,
+    attenuate_direct_path: bool,
+    initialized: bool,
+}
+
 pub fn snd_dsound_channel_location_update_flags(
     old: SndDsoundChannelState,
-    spatialized: bool,
+    flags: SndDsoundChannelLocationUpdateFlagInputs,
     location: SndDsoundChannelLocation,
     occlusion: f32,
-    obstruction: f32,
-    attenuate_direct_path: bool,
-    initialized: bool) -> SndDsoundChannelLocationUpdateFlags {
+    obstruction: f32) -> SndDsoundChannelLocationUpdateFlags {
+    let initialized = flags.initialized
     let e = SOUND_DSOUND_POSITION_EPSILON
     let ve = SOUND_DSOUND_VELOCITY_EPSILON
     let oe = SOUND_DSOUND_OCCLUSION_EPSILON
-    let mode = old.spatialized != spatialized || !initialized
+    let mode = old.spatialized != flags.spatialized || !initialized
     let position = !initialized ||
         !snd_dsound_real_close(
             location.position.x, old.position.x, e) ||
@@ -675,22 +692,28 @@ pub fn snd_dsound_channel_location_update_flags(
         i3dl2: !initialized ||
             !snd_dsound_real_close(occlusion, old.occlusion, oe) ||
             !snd_dsound_real_close(obstruction, old.obstruction, oe) ||
-            old.attenuate_direct_path != attenuate_direct_path ||
+            old.attenuate_direct_path != flags.attenuate_direct_path ||
             mode,
     }
+}
+
+@derive(Copy)
+pub struct SndDsoundChannelPropertyUpdateFlagInputs {
+    gain_only: bool,
+    initialized: bool,
 }
 
 pub fn snd_dsound_channel_property_update_flags(
     old: SndDsoundChannelState,
     new_properties: SndDsoundChannelProperties,
     pause_gain: f32,
-    gain_only: bool,
-    initialized: bool) -> SndDsoundChannelPropertyUpdateFlags {
+    flags: SndDsoundChannelPropertyUpdateFlagInputs) -> SndDsoundChannelPropertyUpdateFlags {
+    let initialized = flags.initialized
     let prop_gain = cam_pin(new_properties.gain, 0.0, 1.0)
     let effective_gain = pause_gain * prop_gain
     let gain = !initialized || !snd_dsound_real_close(
         effective_gain, old.gain, SOUND_DSOUND_GAIN_EPSILON)
-    if gain_only {
+    if flags.gain_only {
         return SndDsoundChannelPropertyUpdateFlags {
             gain: gain,
             pitch: false,
@@ -828,18 +851,23 @@ pub fn snd_dsound_callback_status_action(status: u32) -> i16 {
     }
 }
 
+@derive(Copy)
+pub struct SndDsoundChannelCallbackCompleteFlags {
+    flushed: bool,
+    paused: bool,
+}
+
 pub fn snd_dsound_channel_callback_complete(
     channel: SndDsoundChannelState,
-    flushed: bool,
-    paused: bool) -> SndDsoundCallbackResult {
+    flags: SndDsoundChannelCallbackCompleteFlags) -> SndDsoundCallbackResult {
     let updated = channel
     updated.packet_count -= 1
     let negative = updated.packet_count < 0
     let mut_refill = false
-    if !paused && !updated.stopping {
+    if !flags.paused && !updated.stopping {
         if updated.packet_count == 0 {
             updated.state = SOUND_DSOUND_CHANNEL_STATE_IDLE
-        } else if !flushed {
+        } else if !flags.flushed {
             mut_refill = true
         }
     }
@@ -992,20 +1020,25 @@ pub fn snd_dsound_permutation_in_tags(
             (cache_size - permutation_size).to_u64()
 }
 
+@derive(Copy)
+pub struct SndDsoundChannelBadFlags {
+    playing_permutation_valid: bool,
+    queued_permutation_valid: bool,
+}
+
 pub fn snd_dsound_channel_bad(
     channel: SndDsoundChannelState,
-    playing_permutation_valid: bool,
-    queued_permutation_valid: bool) -> SndDsoundChannelBadResult {
+    flags: SndDsoundChannelBadFlags) -> SndDsoundChannelBadResult {
     let updated = channel
     let result = SndDsoundChannelBadResult {
         was_bad: false,
         queued_bad: false,
         channel: channel,
     }
-    if channel.has_playing_permutation && !playing_permutation_valid {
+    if channel.has_playing_permutation && !flags.playing_permutation_valid {
         result.was_bad = true
         result.queued_bad = false
-    } else if channel.has_queued_permutation && !queued_permutation_valid {
+    } else if channel.has_queued_permutation && !flags.queued_permutation_valid {
         result.was_bad = true
         result.queued_bad = true
     } else {
@@ -1097,18 +1130,24 @@ test "dsound wave formats and mixbin selection" {
     assert adpcm_44k_stereo.block_align == 72
     assert adpcm_44k_stereo.avg_bytes_per_sec == 49608
 
-    let ac3_mono = snd_dsound_mixbin_policy(false, true)
+    let ac3_mono = snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags { stereo: false, ac3_enabled: true })
     assert ac3_mono.mixbins == 0x7
     assert ac3_mono.volume_count == 3
     assert ac3_mono.volumes[0] == -602
-    let ac3_stereo = snd_dsound_mixbin_policy(true, true)
+    let ac3_stereo = snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags { stereo: true, ac3_enabled: true })
     assert ac3_stereo.mixbins == 0x1833
     assert ac3_stereo.volume_count == 6
     assert ac3_stereo.volumes[0] == 0
     assert ac3_stereo.volumes[2] == -602
-    let stereo_no_ac3 = snd_dsound_mixbin_policy(true, false)
+    let stereo_no_ac3 = snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags {
+        stereo: true,
+        ac3_enabled: false,
+    })
     assert stereo_no_ac3.mixbins == 0
-    let mono_no_ac3 = snd_dsound_mixbin_policy(false, false)
+    let mono_no_ac3 = snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags {
+        stereo: false,
+        ac3_enabled: false,
+    })
     assert mono_no_ac3.mixbins == 0x3
     assert mono_no_ac3.volume_count == 2
     assert mono_no_ac3.volumes[0] == -602
@@ -1116,7 +1155,10 @@ test "dsound wave formats and mixbin selection" {
 
 test "dsound I3DL2 source and listener properties" {
     let clear = snd_dsound_i3dl2_source_properties(
-        true, true, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+        SndDsoundI3dl2SourcePropertiesFlags {
+            spatialized: true,
+            attenuate_direct_path: true,
+        }, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
     assert clear.direct_level == -1204
     assert clear.direct_hf_level == -1204
     assert clear.room_level == 0
@@ -1127,7 +1169,10 @@ test "dsound I3DL2 source and listener properties" {
     assert clear.occlusion_lf_ratio == 0.2
 
     let halo = snd_dsound_i3dl2_source_properties(
-        true, false, 1.0, 0.5, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+        SndDsoundI3dl2SourcePropertiesFlags {
+            spatialized: true,
+            attenuate_direct_path: false,
+        }, 1.0, 0.5, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
     assert halo.direct_level == 0
     assert halo.room_level == -602
     assert halo.room_hf_level == -602
@@ -1135,7 +1180,10 @@ test "dsound I3DL2 source and listener properties" {
     assert halo.occlusion_hf_level == -602
 
     let non_spatial = snd_dsound_i3dl2_source_properties(
-        false, false, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
+        SndDsoundI3dl2SourcePropertiesFlags {
+            spatialized: false,
+            attenuate_direct_path: false,
+        }, 0.0, 0.0, 0.0, SOUND_DSOUND_DIRECT_PATH_GAIN)
     assert non_spatial.room_level == -10000
     assert non_spatial.room_hf_level == -10000
     assert non_spatial.obstruction_hf_level == 0
@@ -1214,7 +1262,11 @@ test "dsound deferred update gates" {
         translational_velocity: SndDsoundVector3 { i: 4.0, j: 0.0, k: 0.0 },
     }
     let all = snd_dsound_channel_location_update_flags(
-        channel, true, location, 0.2, 0.3, true, false)
+        channel, SndDsoundChannelLocationUpdateFlagInputs {
+        spatialized: true,
+        attenuate_direct_path: true,
+        initialized: false,
+    }, location, 0.2, 0.3)
     assert all.mode && all.position && all.orientation &&
         all.velocity && all.i3dl2
     let applied = channel
@@ -1226,7 +1278,11 @@ test "dsound deferred update gates" {
     applied.obstruction = 0.3
     applied.attenuate_direct_path = true
     let same = snd_dsound_channel_location_update_flags(
-        applied, true, location, 0.2, 0.3, true, true)
+        applied, SndDsoundChannelLocationUpdateFlagInputs {
+        spatialized: true,
+        attenuate_direct_path: true,
+        initialized: true,
+    }, location, 0.2, 0.3)
     assert !same.mode && !same.position && !same.orientation &&
         !same.velocity && !same.i3dl2
     let small_move = SndDsoundChannelLocation {
@@ -1235,12 +1291,20 @@ test "dsound deferred update gates" {
         translational_velocity: location.translational_velocity,
     }
     let no_flags = snd_dsound_channel_location_update_flags(
-        applied, true, small_move, 0.2005, 0.3, true, true)
+        applied, SndDsoundChannelLocationUpdateFlagInputs {
+        spatialized: true,
+        attenuate_direct_path: true,
+        initialized: true,
+    }, small_move, 0.2005, 0.3)
     assert !no_flags.mode && !no_flags.position &&
         !no_flags.orientation && !no_flags.velocity &&
         !no_flags.i3dl2
     let flags = snd_dsound_channel_location_update_flags(
-        applied, false, small_move, 0.202, 0.3, false, true)
+        applied, SndDsoundChannelLocationUpdateFlagInputs {
+        spatialized: false,
+        attenuate_direct_path: false,
+        initialized: true,
+    }, small_move, 0.202, 0.3)
     assert flags.mode && !flags.position && flags.i3dl2
     assert !flags.orientation && !flags.velocity
 
@@ -1263,7 +1327,7 @@ test "dsound deferred update gates" {
     prop_channel.cone_outside_gain = 0.25
     prop_channel.reverb_attenuation = 0.3
     let prop_unchanged = snd_dsound_channel_property_update_flags(
-        prop_channel, props, 1.0, false, true)
+        prop_channel, props, 1.0, SndDsoundChannelPropertyUpdateFlagInputs { gain_only: false, initialized: true })
     assert !prop_unchanged.gain && !prop_unchanged.pitch &&
         !prop_unchanged.maximum_distance &&
         !prop_unchanged.minimum_distance &&
@@ -1274,21 +1338,24 @@ test "dsound deferred update gates" {
     props.pitch = 1.1
     props.cone_inside_angle = 1.05
     let prop_changed = snd_dsound_channel_property_update_flags(
-        prop_channel, props, 1.0, false, true)
+        prop_channel, props, 1.0, SndDsoundChannelPropertyUpdateFlagInputs { gain_only: false, initialized: true })
     assert prop_changed.gain && prop_changed.pitch
     assert prop_changed.cone_angles && !prop_changed.maximum_distance
     let gain_only = snd_dsound_channel_property_update_flags(
-        prop_channel, props, 1.0, true, true)
+        prop_channel, props, 1.0, SndDsoundChannelPropertyUpdateFlagInputs { gain_only: true, initialized: true })
     assert gain_only.gain && !gain_only.pitch && !gain_only.cone_angles
     let non_3d = snd_dsound_channel_state_empty()
     non_3d.type_flags = SOUND_DSOUND_CHANNEL_FLAG_COMPRESSED
     let non_3d_flags = snd_dsound_channel_property_update_flags(
-        non_3d, props, 1.0, false, false)
+        non_3d, props, 1.0, SndDsoundChannelPropertyUpdateFlagInputs {
+        gain_only: false,
+        initialized: false,
+    })
     assert non_3d_flags.gain && non_3d_flags.pitch
     assert !non_3d_flags.maximum_distance &&
         !non_3d_flags.cone_angles && !non_3d_flags.reverb_attenuation
     let paused_gain = snd_dsound_channel_property_update_flags(
-        prop_channel, props, 0.5, false, true)
+        prop_channel, props, 0.5, SndDsoundChannelPropertyUpdateFlagInputs { gain_only: false, initialized: true })
     assert paused_gain.gain
 }
 
@@ -1357,26 +1424,29 @@ test "dsound pause, queue and callback state policies" {
     playing2.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
     playing2.packet_count = 2
     let refill = snd_dsound_channel_callback_complete(
-        playing2, false, false)
+        playing2, SndDsoundChannelCallbackCompleteFlags { flushed: false, paused: false })
     assert refill.unlock_packet && refill.refill
     assert refill.channel.packet_count == 1
     assert refill.channel.state == SOUND_DSOUND_CHANNEL_STATE_PLAYING
     let flushed = snd_dsound_channel_callback_complete(
-        playing2, true, false)
+        playing2, SndDsoundChannelCallbackCompleteFlags { flushed: true, paused: false })
     assert flushed.unlock_packet && !flushed.refill
     let last = snd_dsound_channel_state_empty()
     last.state = SOUND_DSOUND_CHANNEL_STATE_PLAYING
     last.packet_count = 1
     let completed = snd_dsound_channel_callback_complete(
-        last, false, false)
+        last, SndDsoundChannelCallbackCompleteFlags { flushed: false, paused: false })
     assert completed.channel.packet_count == 0
     assert completed.channel.state == SOUND_DSOUND_CHANNEL_STATE_IDLE
     assert !completed.refill
     let paused_callback = snd_dsound_channel_callback_complete(
-        playing2, false, true)
+        playing2, SndDsoundChannelCallbackCompleteFlags { flushed: false, paused: true })
     assert !paused_callback.refill
     let negative = snd_dsound_channel_callback_complete(
-        snd_dsound_channel_state_empty(), false, false)
+        snd_dsound_channel_state_empty(), SndDsoundChannelCallbackCompleteFlags {
+            flushed: false,
+            paused: false,
+        })
     assert negative.packet_count_went_negative
 }
 
@@ -1473,17 +1543,26 @@ test "dsound packet planning, cache range and virtual remap" {
     bad_channel.has_queued_permutation = true
     bad_channel.sample_offset = 100
     let playing_bad = snd_dsound_channel_bad(
-        bad_channel, false, true)
+        bad_channel, SndDsoundChannelBadFlags {
+        playing_permutation_valid: false,
+        queued_permutation_valid: true,
+    })
     assert playing_bad.was_bad && !playing_bad.queued_bad
     assert !playing_bad.channel.has_playing_permutation &&
         !playing_bad.channel.has_queued_permutation
     assert playing_bad.channel.sample_offset == 0
     assert playing_bad.channel.state == SOUND_DSOUND_CHANNEL_STATE_IDLE
     let queued_bad = snd_dsound_channel_bad(
-        bad_channel, true, false)
+        bad_channel, SndDsoundChannelBadFlags {
+        playing_permutation_valid: true,
+        queued_permutation_valid: false,
+    })
     assert queued_bad.was_bad && queued_bad.queued_bad
     let valid = snd_dsound_channel_bad(
-        bad_channel, true, true)
+        bad_channel, SndDsoundChannelBadFlags {
+        playing_permutation_valid: true,
+        queued_permutation_valid: true,
+    })
     assert !valid.was_bad && valid.channel.has_playing_permutation
 }
 
@@ -2019,24 +2098,36 @@ fn snd_dsound_channel_set_i3dl2_properties_impl(
     if !snd_dsound_channel_index_valid(state, index) { return }
     let idx = index.to_u64()
     let channel = state[0].channels[idx]
-    let source = snd_dsound_i3dl2_source_properties(channel.spatialized,
-        channel.attenuate_direct_path, channel.obstruction, channel.occlusion,
+    let source = snd_dsound_i3dl2_source_properties(SndDsoundI3dl2SourcePropertiesFlags {
+        spatialized: channel.spatialized,
+        attenuate_direct_path: channel.attenuate_direct_path,
+    }, channel.obstruction, channel.occlusion,
         channel.reverb_attenuation, SOUND_DSOUND_DIRECT_PATH_GAIN)
     let sources: [SndDsoundI3dl2Source; 1] = [source]
     let _ = DsoundHost.direct_sound_stream_set_i3dl2_source(
         channel.stream, sources, SOUND_DSOUND_DS3D_DEFERRED)
 }
 
+@derive(Copy)
+struct SndDsoundChannelSetLocationImplFlags {
+    spatialized: bool,
+    attenuate_direct_path: bool,
+}
+
 fn snd_dsound_channel_set_location_impl(
-    mut state: [SndDsoundGlobals], channel_index: i32, spatialized: bool,
-    location: SndDsoundChannelLocation, occlusion: f32, obstruction: f32,
-    attenuate_direct_path: bool) needs { DsoundHost } {
+    mut state: [SndDsoundGlobals], channel_index: i32, options: SndDsoundChannelSetLocationImplFlags,
+    location: SndDsoundChannelLocation, occlusion: f32, obstruction: f32) needs { DsoundHost } {
+    let spatialized = options.spatialized
+    let attenuate_direct_path = options.attenuate_direct_path
     if !snd_dsound_channel_index_valid(state, channel_index) { return }
     let idx = channel_index.to_u64()
     let old = snd_dsound_channel_state_from_raw(state[0].channels[idx])
-    let flags = snd_dsound_channel_location_update_flags(old, spatialized,
-        location, occlusion, obstruction, attenuate_direct_path,
-        state[0].initialized)
+    let flags = snd_dsound_channel_location_update_flags(old, SndDsoundChannelLocationUpdateFlagInputs {
+        spatialized: spatialized,
+        attenuate_direct_path: attenuate_direct_path,
+        initialized: state[0].initialized,
+    },
+        location, occlusion, obstruction)
     if flags.mode {
         let mode = if spatialized {
             SOUND_DSOUND_DS3DMODE_NORMAL
@@ -2098,7 +2189,10 @@ fn snd_dsound_channel_set_properties_impl(
     let old = snd_dsound_channel_state_from_raw(state[0].channels[idx])
     let pause_gain = state[0].pause_gain
     let flags = snd_dsound_channel_property_update_flags(old, properties,
-        pause_gain, gain_only, state[0].initialized)
+        pause_gain, SndDsoundChannelPropertyUpdateFlagInputs {
+        gain_only: gain_only,
+        initialized: state[0].initialized,
+    })
     let prop_gain = cam_pin(properties.gain, 0.0, 1.0)
     let gain = pause_gain * prop_gain
     if flags.gain {
@@ -2459,16 +2553,25 @@ fn snd_dsound_virtual_queue_sound_impl(mut state: [SndDsoundGlobals],
     }
 }
 
+@derive(Copy)
+struct SndDsoundVirtualSetLocationImplFlags {
+    spatialized: bool,
+    attenuate_direct_path: bool,
+}
+
 fn snd_dsound_virtual_set_location_impl(
     mut state: [SndDsoundGlobals], virtual_channel_index: i32,
-    spatialized: bool, location: SndDsoundChannelLocation, occlusion: f32,
-    obstruction: f32, attenuate_direct_path: bool) needs { DsoundHost } {
+    flags: SndDsoundVirtualSetLocationImplFlags, location: SndDsoundChannelLocation, occlusion: f32,
+    obstruction: f32) needs { DsoundHost } {
     let channel_index = snd_dsound_virtual_touch_impl(mut state,
         virtual_channel_index)
     if channel_index != SOUND_DSOUND_NONE {
         snd_dsound_channel_set_location_impl(mut state,
-            channel_index.to_i32(), spatialized, location, occlusion,
-            obstruction, attenuate_direct_path)
+            channel_index.to_i32(), SndDsoundChannelSetLocationImplFlags {
+            spatialized: flags.spatialized,
+            attenuate_direct_path: flags.attenuate_direct_path,
+        }, location, occlusion,
+            obstruction)
     }
 }
 
@@ -2628,13 +2731,19 @@ fn snd_dsound_initialize_channel_impl(
                 },
             }
             snd_dsound_channel_set_location_impl(mut state, channel_index,
-                false, location, 0.0, 0.0, false)
+                SndDsoundChannelSetLocationImplFlags {
+                    spatialized: false,
+                    attenuate_direct_path: false,
+                }, location, 0.0, 0.0)
         } else {
             let speaker_config = DsoundHost.direct_sound_get_speaker_config(
                 state[0].direct_sound)
             let stereo = (type_flags & SOUND_DSOUND_CHANNEL_FLAG_STEREO) != 0
             let ac3 = (speaker_config & SOUND_DSOUND_DSSPEAKER_ENABLE_AC3) != 0
-            let config = snd_dsound_mixbin_policy(stereo, ac3)
+            let config = snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags {
+                stereo: stereo,
+                ac3_enabled: ac3,
+            })
             if config.mixbins != 0 {
                 let _ = DsoundHost.direct_sound_stream_set_mix_bins(
                     state[0].channels[idx].stream, config.mixbins)
@@ -3045,8 +3154,11 @@ pub fn ffi_sound_dsound_set_channel_location(
     needs { DsoundHost } {
     if state.len() == 0 || location.len() == 0 { return }
     snd_dsound_virtual_set_location_impl(mut state,
-        virtual_channel_index.to_i32(), spatialized, location[0], occlusion,
-        obstruction, attenuate_direct_path)
+        virtual_channel_index.to_i32(), SndDsoundVirtualSetLocationImplFlags {
+        spatialized: spatialized,
+        attenuate_direct_path: attenuate_direct_path,
+    }, location[0], occlusion,
+        obstruction)
 }
 
 @export("chupa_blood_halo_sound_dsound_set_channel_properties")
@@ -3111,7 +3223,7 @@ pub fn ffi_sound_dsound_channel_wave_format(
 @export("chupa_blood_halo_sound_dsound_mixbin_policy")
 pub fn ffi_sound_dsound_mixbin_policy(stereo: bool,
                                       ac3_enabled: bool) -> SndDsoundMixbinConfig {
-    snd_dsound_mixbin_policy(stereo, ac3_enabled)
+    snd_dsound_mixbin_policy(SndDsoundMixbinPolicyFlags { stereo: stereo, ac3_enabled: ac3_enabled })
 }
 
 @export("chupa_blood_halo_sound_dsound_i3dl2_source_properties")
@@ -3119,7 +3231,10 @@ pub fn ffi_sound_dsound_i3dl2_source_properties(
     spatialized: bool, attenuate_direct_path: bool, obstruction: f32,
     occlusion: f32, reverb_attenuation: f32, direct_path_gain: f32)
     -> SndDsoundI3dl2Source {
-    snd_dsound_i3dl2_source_properties(spatialized, attenuate_direct_path,
+    snd_dsound_i3dl2_source_properties(SndDsoundI3dl2SourcePropertiesFlags {
+        spatialized: spatialized,
+        attenuate_direct_path: attenuate_direct_path,
+    },
         obstruction, occlusion, reverb_attenuation, direct_path_gain)
 }
 

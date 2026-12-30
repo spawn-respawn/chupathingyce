@@ -64,9 +64,14 @@ pub fn effects_part_base_class_valid(group: u32) -> bool {
         group == GROUP_DECA || group == GROUP_JPT || group == GROUP_LIGH
 }
 
-pub fn effects_sound_split_flag_ok(pc_header: bool,
-                                   flag_set: bool) -> bool {
-    pc_header || !flag_set
+@derive(Copy)
+pub struct EffectsSoundSplitFlagOkFlags {
+    pc_header: bool,
+    flag_set: bool,
+}
+
+pub fn effects_sound_split_flag_ok(flags: EffectsSoundSplitFlagOkFlags) -> bool {
+    flags.pc_header || !flags.flag_set
 }
 
 pub fn effects_sound_promotion_ok(present: bool, promotion_count: i32,
@@ -82,10 +87,15 @@ pub fn effects_sound_pitch_count_ok(count: i32, actual: i32) -> bool {
     actual >= 1 && actual <= count
 }
 
-pub fn effects_sound_sample_size_ok(size: i32, stereo: bool,
-                                    compressed: bool) -> bool {
-    if !compressed || size <= 0 { return true }
-    let block = SOUND_COMPRESSED_BLOCK_SIZE * (if stereo { 2 } else { 1 })
+@derive(Copy)
+pub struct EffectsSoundSampleSizeOkFlags {
+    stereo: bool,
+    compressed: bool,
+}
+
+pub fn effects_sound_sample_size_ok(size: i32, flags: EffectsSoundSampleSizeOkFlags) -> bool {
+    if !flags.compressed || size <= 0 { return true }
+    let block = SOUND_COMPRESSED_BLOCK_SIZE * (if flags.stereo { 2 } else { 1 })
     size >= block
 }
 
@@ -157,9 +167,9 @@ test "effects parts sounds and font bounds" {
     assert effects_part_base_class_valid(GROUP_SND)
     assert effects_part_base_class_valid(GROUP_LIGH)
     assert !effects_part_base_class_valid(0x6269746D)
-    assert effects_sound_split_flag_ok(false, false)
-    assert !effects_sound_split_flag_ok(false, true)
-    assert effects_sound_split_flag_ok(true, true)
+    assert effects_sound_split_flag_ok(EffectsSoundSplitFlagOkFlags { pc_header: false, flag_set: false })
+    assert !effects_sound_split_flag_ok(EffectsSoundSplitFlagOkFlags { pc_header: false, flag_set: true })
+    assert effects_sound_split_flag_ok(EffectsSoundSplitFlagOkFlags { pc_header: true, flag_set: true })
     assert effects_sound_promotion_ok(false, -1, -1)
     assert effects_sound_promotion_ok(true, 10, 100)
     assert !effects_sound_promotion_ok(true, 2147483647, 2)
@@ -168,11 +178,23 @@ test "effects parts sounds and font bounds" {
     assert effects_sound_pitch_count_ok(4, 2)
     assert !effects_sound_pitch_count_ok(4, 0)
     assert !effects_sound_pitch_count_ok(4, 5)
-    assert effects_sound_sample_size_ok(10, false, false)
-    assert !effects_sound_sample_size_ok(35, false, true)
-    assert effects_sound_sample_size_ok(36, false, true)
-    assert !effects_sound_sample_size_ok(71, true, true)
-    assert effects_sound_sample_size_ok(72, true, true)
+    assert effects_sound_sample_size_ok(10, EffectsSoundSampleSizeOkFlags {
+        stereo: false,
+        compressed: false,
+    })
+    assert !effects_sound_sample_size_ok(35, EffectsSoundSampleSizeOkFlags {
+        stereo: false,
+        compressed: true,
+    })
+    assert effects_sound_sample_size_ok(36, EffectsSoundSampleSizeOkFlags {
+        stereo: false,
+        compressed: true,
+    })
+    assert !effects_sound_sample_size_ok(71, EffectsSoundSampleSizeOkFlags {
+        stereo: true,
+        compressed: true,
+    })
+    assert effects_sound_sample_size_ok(72, EffectsSoundSampleSizeOkFlags { stereo: true, compressed: true })
     assert effects_font_character_ok(16, 16, 0, 512)
     assert !effects_font_character_ok(16, 16, 500, 512)
     assert effects_font_character_ok(-2, -2, 0, 0)

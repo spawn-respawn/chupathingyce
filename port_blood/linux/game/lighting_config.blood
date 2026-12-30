@@ -39,12 +39,18 @@ fn part_level(name: str) -> i32 {
     else { -1 }
 }
 
-pub fn lighting_config_parse_level(value: str, software: bool, weak: bool) -> i32 {
+@derive(Copy)
+pub struct LightingConfigParseLevelFlags {
+    software: bool,
+    weak: bool,
+}
+
+pub fn lighting_config_parse_level(value: str, flags: LightingConfigParseLevelFlags) -> i32 {
     if value == "high" { return LIGHTING_LEVEL_HIGH }
     if value == "low" { return LIGHTING_LEVEL_LOW }
     if value == "off" { return LIGHTING_LEVEL_OFF }
-    if software { return LIGHTING_LEVEL_OFF }
-    if weak { return LIGHTING_LEVEL_LOW }
+    if flags.software { return LIGHTING_LEVEL_OFF }
+    if flags.weak { return LIGHTING_LEVEL_LOW }
     LIGHTING_LEVEL_HIGH
 }
 
@@ -54,37 +60,83 @@ pub fn lighting_config_boolean_for(level: i32, name: str, fallback: bool) -> boo
     level != LIGHTING_LEVEL_OFF && level >= required
 }
 
+@derive(Copy)
+pub struct LightingConfigUpdateFlags {
+    software: bool,
+    weak: bool,
+}
+
 // Mirrors the static cache: recompute only when config changes or renderer
 // capability changes.
 pub fn lighting_config_update(mut cache: LightingConfigCache, changes: u32,
-                              software: bool, weak: bool, setting: str) -> i32 {
-    let key: i32 = (if software { 2 } else { 0 }) + (if weak { 1 } else { 0 })
+                              flags: LightingConfigUpdateFlags, setting: str) -> i32 {
+    let key: i32 = (if flags.software { 2 } else { 0 }) + (if flags.weak { 1 } else { 0 })
     if !cache.ready || cache.changes != changes || cache.renderer_key != key {
         cache.changes = changes
         cache.renderer_key = key
-        cache.level = lighting_config_parse_level(setting, software, weak)
+        cache.level = lighting_config_parse_level(setting, LightingConfigParseLevelFlags {
+            software: flags.software,
+            weak: flags.weak,
+        })
         cache.ready = true
     }
     cache.level
 }
 
-pub fn lighting_config_level_with(setting: str, software: bool, weak: bool) -> i32 {
-    lighting_config_parse_level(setting, software, weak)
+@derive(Copy)
+pub struct LightingConfigLevelWithFlags {
+    software: bool,
+    weak: bool,
 }
 
-pub fn lighting_config_boolean_with(setting: str, software: bool, weak: bool,
-                                    name: str, fallback: bool) -> bool {
-    let level = lighting_config_level_with(setting, software, weak)
-    lighting_config_boolean_for(level, name, fallback)
+pub fn lighting_config_level_with(setting: str, flags: LightingConfigLevelWithFlags) -> i32 {
+    lighting_config_parse_level(setting, LightingConfigParseLevelFlags {
+        software: flags.software,
+        weak: flags.weak,
+    })
+}
+
+@derive(Copy)
+pub struct LightingConfigBooleanWithFlags {
+    software: bool,
+    weak: bool,
+    fallback: bool,
+}
+
+pub fn lighting_config_boolean_with(setting: str, flags: LightingConfigBooleanWithFlags,
+                                    name: str) -> bool {
+    let level = lighting_config_level_with(setting, LightingConfigLevelWithFlags {
+        software: flags.software,
+        weak: flags.weak,
+    })
+    lighting_config_boolean_for(level, name, flags.fallback)
 }
 
 test "lighting config level parsing matches auto fallbacks" {
-    assert lighting_config_parse_level("high", true, true) == LIGHTING_LEVEL_HIGH
-    assert lighting_config_parse_level("low", true, false) == LIGHTING_LEVEL_LOW
-    assert lighting_config_parse_level("off", false, false) == LIGHTING_LEVEL_OFF
-    assert lighting_config_parse_level("auto", true, false) == LIGHTING_LEVEL_OFF
-    assert lighting_config_parse_level("auto", false, true) == LIGHTING_LEVEL_LOW
-    assert lighting_config_parse_level("weird", false, false) == LIGHTING_LEVEL_HIGH
+    assert lighting_config_parse_level("high", LightingConfigParseLevelFlags {
+        software: true,
+        weak: true,
+    }) == LIGHTING_LEVEL_HIGH
+    assert lighting_config_parse_level("low", LightingConfigParseLevelFlags {
+        software: true,
+        weak: false,
+    }) == LIGHTING_LEVEL_LOW
+    assert lighting_config_parse_level("off", LightingConfigParseLevelFlags {
+        software: false,
+        weak: false,
+    }) == LIGHTING_LEVEL_OFF
+    assert lighting_config_parse_level("auto", LightingConfigParseLevelFlags {
+        software: true,
+        weak: false,
+    }) == LIGHTING_LEVEL_OFF
+    assert lighting_config_parse_level("auto", LightingConfigParseLevelFlags {
+        software: false,
+        weak: true,
+    }) == LIGHTING_LEVEL_LOW
+    assert lighting_config_parse_level("weird", LightingConfigParseLevelFlags {
+        software: false,
+        weak: false,
+    }) == LIGHTING_LEVEL_HIGH
 }
 
 test "lighting config parts depend on level and unknown falls back" {
@@ -99,9 +151,21 @@ test "lighting config parts depend on level and unknown falls back" {
 
 test "lighting config cache tracks change counters and renderer key" {
     let cache = lighting_config_cache_empty()
-    assert lighting_config_update(mut cache, 1, false, false, "high") == LIGHTING_LEVEL_HIGH
+    assert lighting_config_update(mut cache, 1, LightingConfigUpdateFlags {
+        software: false,
+        weak: false,
+    }, "high") == LIGHTING_LEVEL_HIGH
     assert cache.ready && cache.changes == 1
-    assert lighting_config_update(mut cache, 1, false, false, "off") == LIGHTING_LEVEL_HIGH
-    assert lighting_config_update(mut cache, 2, false, false, "off") == LIGHTING_LEVEL_OFF
-    assert lighting_config_update(mut cache, 2, true, false, "auto") == LIGHTING_LEVEL_OFF
+    assert lighting_config_update(mut cache, 1, LightingConfigUpdateFlags {
+        software: false,
+        weak: false,
+    }, "off") == LIGHTING_LEVEL_HIGH
+    assert lighting_config_update(mut cache, 2, LightingConfigUpdateFlags {
+        software: false,
+        weak: false,
+    }, "off") == LIGHTING_LEVEL_OFF
+    assert lighting_config_update(mut cache, 2, LightingConfigUpdateFlags {
+        software: true,
+        weak: false,
+    }, "auto") == LIGHTING_LEVEL_OFF
 }

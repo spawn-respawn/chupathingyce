@@ -79,14 +79,20 @@ pub fn pp_activation_control_value(state: i32, invert: bool,
     if invert { !mut_value } else { mut_value }
 }
 
-pub fn pp_instance_draws(active: bool, any_operation: bool,
+@derive(Copy)
+pub struct PpInstanceDrawsFlags {
+    active: bool,
+    any_operation: bool,
+}
+
+pub fn pp_instance_draws(flags: PpInstanceDrawsFlags,
                          control_count: i32, true_mask: u32) -> bool {
-    if !active { return false }
+    if !flags.active { return false }
     if control_count <= 0 { return true }
     let bits = if control_count >= 32 { 0xFFFFFFFF } else {
         (1u32 << control_count.to_u32()) - 1 }
     let matched = true_mask & bits
-    if any_operation { matched != 0 } else { matched == bits }
+    if flags.any_operation { matched != 0 } else { matched == bits }
 }
 
 pub fn pp_bloom_enabled(flags: u32) -> bool {
@@ -119,11 +125,11 @@ test "opensauce postprocess parameter interpolation and activation" {
     assert pp_activation_control_value(PP_ACTIVATION_IN_CUTSCENE, false, scene)
     assert !pp_activation_control_value(PP_ACTIVATION_IN_CUTSCENE, true, scene)
     assert pp_activation_control_value(PP_ACTIVATION_PLAYER_ZOOMED, true, scene)
-    assert pp_instance_draws(true, false, 3, 0b111)
-    assert !pp_instance_draws(true, false, 3, 0b110)
-    assert pp_instance_draws(true, true, 3, 0b001)
-    assert !pp_instance_draws(false, true, 3, 0b111)
-    assert pp_instance_draws(true, false, 0, 0)
+    assert pp_instance_draws(PpInstanceDrawsFlags { active: true, any_operation: false }, 3, 0b111)
+    assert !pp_instance_draws(PpInstanceDrawsFlags { active: true, any_operation: false }, 3, 0b110)
+    assert pp_instance_draws(PpInstanceDrawsFlags { active: true, any_operation: true }, 3, 0b001)
+    assert !pp_instance_draws(PpInstanceDrawsFlags { active: false, any_operation: true }, 3, 0b111)
+    assert pp_instance_draws(PpInstanceDrawsFlags { active: true, any_operation: false }, 0, 0)
 }
 
 test "opensauce postprocess bloom flags and collection bounds" {

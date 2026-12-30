@@ -23,13 +23,20 @@ pub fn blood_texture_variant_valid(variant: u32) -> bool {
     variant < BLOOD_TEXTURE_VARIANT_COUNT
 }
 
+@derive(Copy)
+pub struct BloodTextureRequestFlags {
+    out_present: bool,
+    tags_present: bool,
+    pixels_present: bool,
+}
+
 // A missing buffer pointer is only consistent with a zero byte length; the
 // output pointer must be present for either variant.
-pub fn blood_texture_request(out_present: bool, tags_present: bool,
-                             tags_bytes: u64, pixels_present: bool,
+pub fn blood_texture_request(flags: BloodTextureRequestFlags,
+                             tags_bytes: u64,
                              pixels_bytes: u64) -> bool {
-    out_present && (tags_present || tags_bytes == 0) &&
-        (pixels_present || pixels_bytes == 0)
+    flags.out_present && (flags.tags_present || tags_bytes == 0) &&
+        (flags.pixels_present || pixels_bytes == 0)
 }
 
 // First converter pass: zero or oversized output is refused.
@@ -57,12 +64,36 @@ test "blood texture export gates slices and exact KTX2 fills" {
     assert blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_RGBA8)
     assert blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_BC1)
     assert !blood_texture_variant_valid(BLOOD_TEXTURE_VARIANT_COUNT)
-    assert blood_texture_request(true, true, 16, true, 32)
-    assert blood_texture_request(true, false, 0, false, 0)
-    assert blood_texture_request(true, true, 0, true, 0)
-    assert !blood_texture_request(false, true, 16, true, 32)
-    assert !blood_texture_request(true, false, 16, true, 32)
-    assert !blood_texture_request(true, true, 16, false, 32)
+    assert blood_texture_request(BloodTextureRequestFlags {
+        out_present: true,
+        tags_present: true,
+        pixels_present: true,
+    }, 16, 32)
+    assert blood_texture_request(BloodTextureRequestFlags {
+        out_present: true,
+        tags_present: false,
+        pixels_present: false,
+    }, 0, 0)
+    assert blood_texture_request(BloodTextureRequestFlags {
+        out_present: true,
+        tags_present: true,
+        pixels_present: true,
+    }, 0, 0)
+    assert !blood_texture_request(BloodTextureRequestFlags {
+        out_present: false,
+        tags_present: true,
+        pixels_present: true,
+    }, 16, 32)
+    assert !blood_texture_request(BloodTextureRequestFlags {
+        out_present: true,
+        tags_present: false,
+        pixels_present: true,
+    }, 16, 32)
+    assert !blood_texture_request(BloodTextureRequestFlags {
+        out_present: true,
+        tags_present: true,
+        pixels_present: false,
+    }, 16, 32)
 
     assert !blood_texture_plan(BLOOD_TEXTURE_VARIANT_COUNT, 64, 1024).ok
     assert !blood_texture_plan(BLOOD_TEXTURE_VARIANT_RGBA8, 0, 1024).ok

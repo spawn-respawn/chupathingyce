@@ -169,19 +169,25 @@ pub fn oddball_reset_sound_plays(ball_spawn_count: i32) -> bool {
     ball_spawn_count <= ODDBALL_MAXIMUM_BALLS_FOR_RESET_SOUND
 }
 
+@derive(Copy)
+pub struct OddballPlayerKilledTransferFlags {
+    friendly_fire: bool,
+    game_can_score: bool,
+}
+
 // oddball_engine_player_killed_player's transfer ownership policy.
 // Returns (new globals, scoring player index, transferred ball index).
 pub fn oddball_player_killed_transfer(mut globals: OddballGlobals,
                                       killing_player_index: i32,
                                       dead_player_index: i32,
-                                      friendly_fire: bool,
+                                      flags: OddballPlayerKilledTransferFlags,
                                       ball_type: i32,
-                                      ball_spawn_count: i32,
-                                      game_can_score: bool)
+                                      ball_spawn_count: i32)
     -> (OddballGlobals, i32, i32) {
+    let game_can_score = flags.game_can_score
     if !oddball_ball_transfer_by_killing(ball_type) ||
         dead_player_index == -1 || killing_player_index == -1 ||
-        friendly_fire {
+        flags.friendly_fire {
         return (globals, -1, -1)
     }
     let scorer = if oddball_player_has_ball(globals, dead_player_index,
@@ -274,16 +280,28 @@ test "oddball scoring timers and transfer" {
     let transfer = oddball_globals_new()
     transfer.current_ball_owner[0] = 2
     let (after, scorer, capture) = oddball_player_killed_transfer(
-        mut transfer, 3, 2, false, ODDBALL_BALL_TERMINATOR, 2, true)
+        mut transfer, 3, 2, OddballPlayerKilledTransferFlags {
+            friendly_fire: false,
+            game_can_score: true,
+        }, ODDBALL_BALL_TERMINATOR, 2)
     assert scorer == 3 && capture == 0
     assert after.current_ball_owner[0] == 3
     let (_, magic_scorer, _) = oddball_player_killed_transfer(
-        mut after, 3, 2, false, ODDBALL_BALL_MAGIC, 2, true)
+        mut after, 3, 2, OddballPlayerKilledTransferFlags {
+            friendly_fire: false,
+            game_can_score: true,
+        }, ODDBALL_BALL_MAGIC, 2)
     assert magic_scorer == -1
-    let friendly = oddball_player_killed_transfer(mut after, 3, 2, true,
-        ODDBALL_BALL_TERMINATOR, 2, true)
+    let friendly = oddball_player_killed_transfer(mut after, 3, 2, OddballPlayerKilledTransferFlags {
+        friendly_fire: true,
+        game_can_score: true,
+    },
+        ODDBALL_BALL_TERMINATOR, 2)
     assert friendly.1 == -1
-    let normal = oddball_player_killed_transfer(mut after, 3, 2, false,
-        ODDBALL_BALL_NORMAL, 2, true)
+    let normal = oddball_player_killed_transfer(mut after, 3, 2, OddballPlayerKilledTransferFlags {
+        friendly_fire: false,
+        game_can_score: true,
+    },
+        ODDBALL_BALL_NORMAL, 2)
     assert normal.1 == -1
 }

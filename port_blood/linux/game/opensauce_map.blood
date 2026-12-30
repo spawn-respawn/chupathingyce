@@ -99,10 +99,15 @@ pub fn opensauce_gelo_flags(active: bool, gelo_flags: Option<u16>) -> u16 {
     }
 }
 
+@derive(Copy)
+pub struct OpensauceHudHiddenFlags {
+    zoomed: bool,
+    local_player_present: bool,
+}
+
 // gelo flags: bits 0/1/2 hide HUD parts while zoomed, bit 3 stuns jumps.
-pub fn opensauce_hud_hidden(flags: u16, zoomed: bool,
-                            local_player_present: bool) -> i32 {
-    if !local_player_present || !zoomed || (flags & 7) == 0 { return 0 }
+pub fn opensauce_hud_hidden(flags: u16, options: OpensauceHudHiddenFlags) -> i32 {
+    if !options.local_player_present || !options.zoomed || (flags & 7) == 0 { return 0 }
     let mut_hidden: i32 = 0
     if (flags & 1) != 0 { mut_hidden |= 1 }
     if (flags & 2) != 0 { mut_hidden |= 2 }
@@ -195,8 +200,14 @@ test "opensauce header parsing and gravity" {
 
 test "opensauce map flags and widgets" {
     let flags: u16 = 1 | 4 | 8
-    assert opensauce_hud_hidden(flags, true, true) == 5
-    assert opensauce_hud_hidden(flags, false, true) == 0
+    assert opensauce_hud_hidden(flags, OpensauceHudHiddenFlags {
+        zoomed: true,
+        local_player_present: true,
+    }) == 5
+    assert opensauce_hud_hidden(flags, OpensauceHudHiddenFlags {
+        zoomed: false,
+        local_player_present: true,
+    }) == 0
     assert opensauce_stun_jumping_penalty(flags)
     assert !opensauce_stun_jumping_penalty(7)
     assert opensauce_drawn_camouflage(2.0, true) == 1.0

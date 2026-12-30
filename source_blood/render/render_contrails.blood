@@ -295,31 +295,36 @@ fn render_contrail_normalize2d(i: f32, j: f32) -> (f32, f32) {
     }
 }
 
+@derive(Copy)
+pub struct RenderContrailPointVerticesFlags {
+    has_previous: bool,
+    has_next: bool,
+    apply_orientation: bool,
+}
+
 // render_contrail_point_vertices: the two ribbon vertices for one point and
 // the orientation vector used to fade it, for the definition's render type.
 pub fn render_contrail_point_vertices(
     render_type: i16,
     position: CameraPoint3,
     previous_position: CameraPoint3,
-    has_previous: bool,
+    flags: RenderContrailPointVerticesFlags,
     next_position: CameraPoint3,
-    has_next: bool,
     half_width: f32,
     camera_position: CameraPoint3,
-    apply_orientation: bool,
     world_up: CameraVector3)
     -> (bool, CameraPoint3, CameraPoint3, CameraVector3) {
     let mut_orientation = cam_zero_vector()
     if render_type == RENDER_CONTRAIL_RENDER_TYPE_VERTICAL {
         let p0 = cam_point3(position.x, position.y, position.z - half_width)
         let p1 = cam_point3(position.x, position.y, position.z + half_width)
-        if apply_orientation {
+        if flags.apply_orientation {
             let mut_i: f32 = 0.0
             let mut_j: f32 = 0.0
-            if has_previous {
+            if flags.has_previous {
                 mut_i = previous_position.y - position.y
                 mut_j = position.x - previous_position.x
-            } else if has_next {
+            } else if flags.has_next {
                 mut_i = position.y - next_position.y
                 mut_j = next_position.x - position.x
             }
@@ -332,10 +337,10 @@ pub fn render_contrail_point_vertices(
         render_type == RENDER_CONTRAIL_RENDER_TYPE_MEDIA {
         let mut_i: f32 = 0.0
         let mut_j: f32 = 0.0
-        if has_previous {
+        if flags.has_previous {
             mut_i = previous_position.y - position.y
             mut_j = position.x - previous_position.x
-        } else if has_next {
+        } else if flags.has_next {
             mut_i = position.y - next_position.y
             mut_j = next_position.x - position.x
         }
@@ -344,7 +349,7 @@ pub fn render_contrail_point_vertices(
             position.y - perp_j * half_width, position.z)
         let p1 = cam_point3(position.x + perp_i * half_width,
             position.y + perp_j * half_width, position.z)
-        if apply_orientation {
+        if flags.apply_orientation {
             mut_orientation = world_up
         }
         return (true, p0, p1, mut_orientation)
@@ -352,10 +357,10 @@ pub fn render_contrail_point_vertices(
     if render_type == RENDER_CONTRAIL_RENDER_TYPE_VIEWER {
         let mut_eye = cam_zero_vector()
         let mut_tangent = cam_zero_vector()
-        if has_previous {
+        if flags.has_previous {
             mut_eye = cam_vector_from_points3d(previous_position, camera_position)
             mut_tangent = cam_vector_from_points3d(previous_position, position)
-        } else if has_next {
+        } else if flags.has_next {
             mut_eye = cam_vector_from_points3d(position, camera_position)
             mut_tangent = cam_vector_from_points3d(position, next_position)
         }
@@ -370,7 +375,7 @@ pub fn render_contrail_point_vertices(
         let p1 = cam_point3(position.x + facing_normal.i * half_width,
             position.y + facing_normal.j * half_width,
             position.z + facing_normal.k * half_width)
-        if apply_orientation {
+        if flags.apply_orientation {
             mut_orientation = cam_vec_normalize(CameraVector3 {
                 i: facing_normal.k * mut_tangent.j -
                     facing_normal.j * mut_tangent.k,
@@ -466,9 +471,12 @@ pub fn render_contrail_build(
             mut_next_position = points[next_index.to_u64()].position
         }
         let placed = render_contrail_point_vertices(definition.render_type,
-            point.position, mut_previous_position, has_previous,
-            mut_next_position, has_next, mut_half_width, camera_position,
-            apply_orientation, world_up)
+            point.position, mut_previous_position, RenderContrailPointVerticesFlags {
+            has_previous: has_previous,
+            has_next: has_next,
+            apply_orientation: apply_orientation,
+        },
+            mut_next_position, mut_half_width, camera_position, world_up)
         if !placed.0 {
             mut_result.valid = 0
             return mut_result

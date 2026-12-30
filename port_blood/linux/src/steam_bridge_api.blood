@@ -62,14 +62,25 @@ pub fn bind_functions(found: i32, required: i32) -> bool {
     found >= required && required >= 0
 }
 
-pub fn find_interfaces(found: bool, required: bool) -> bool {
-    found && required
+@derive(Copy)
+pub struct FindInterfacesFlags {
+    found: bool,
+    required: bool,
 }
 
-pub fn api_connect(state: SteamApiState, steam_running: bool,
-                   init_ok: bool) -> SteamApiState {
+pub fn find_interfaces(flags: FindInterfacesFlags) -> bool {
+    flags.found && flags.required
+}
+
+@derive(Copy)
+pub struct ApiConnectFlags {
+    steam_running: bool,
+    init_ok: bool,
+}
+
+pub fn api_connect(state: SteamApiState, flags: ApiConnectFlags) -> SteamApiState {
     let mut_s = steam_api_copy(state)
-    mut_s.connected = steam_running && init_ok
+    mut_s.connected = flags.steam_running && flags.init_ok
     mut_s.offline = !mut_s.connected
     mut_s.interfaces_found = mut_s.connected
     mut_s
@@ -186,7 +197,7 @@ test "steam bridge api symbols and connection" {
     assert bind_functions(5, 5) && !bind_functions(4, 5)
     let state = steam_bridge_api_empty()
     assert steam_bridge_api_offline(state)
-    let connected = api_connect(state, true, true)
+    let connected = api_connect(state, ApiConnectFlags { steam_running: true, init_ok: true })
     assert connected.connected && !steam_bridge_api_offline(connected)
     let sub = api_subscribe(connected, 9)
     assert api_update(sub, 9) && !api_update(sub, 8)

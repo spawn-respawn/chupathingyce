@@ -66,10 +66,16 @@ pub fn browser_ping_estimate(pings: [i32], anchors: [[str; 8]], counts: [u32],
     if mut_country >= 0 { mut_country } else { mut_continent }
 }
 
-pub fn browser_ping_order(ping_a: i32, estimated_a: bool,
-                          ping_b: i32, estimated_b: bool) -> i32 {
-    let rank_a = if ping_a < 0 { 2 } else if estimated_a { 1 } else { 0 }
-    let rank_b = if ping_b < 0 { 2 } else if estimated_b { 1 } else { 0 }
+@derive(Copy)
+pub struct BrowserPingOrderFlags {
+    estimated_a: bool,
+    estimated_b: bool,
+}
+
+pub fn browser_ping_order(ping_a: i32, flags: BrowserPingOrderFlags,
+                          ping_b: i32) -> i32 {
+    let rank_a = if ping_a < 0 { 2 } else if flags.estimated_a { 1 } else { 0 }
+    let rank_b = if ping_b < 0 { 2 } else if flags.estimated_b { 1 } else { 0 }
     if rank_a != rank_b { return rank_a - rank_b }
     if rank_a == 2 { return 0 }
     if ping_a < ping_b { -1 } else if ping_a > ping_b { 1 } else { 0 }
@@ -96,8 +102,8 @@ test "browser ping estimation and ordering" {
     assert browser_ping_estimate(pings, anchors, counts, 2, "US-CA") == 30
     assert browser_ping_estimate(pings, anchors, counts, 2, "US-TX") == 80
     assert browser_ping_estimate(pings, anchors, counts, 2, "bad") == -1
-    assert browser_ping_order(10, false, 20, true) < 0
-    assert browser_ping_order(-1, false, 50, false) > 0
-    assert browser_ping_order(10, false, 20, false) < 0
-    assert browser_ping_order(-1, false, -1, true) == 0
+    assert browser_ping_order(10, BrowserPingOrderFlags { estimated_a: false, estimated_b: true }, 20) < 0
+    assert browser_ping_order(-1, BrowserPingOrderFlags { estimated_a: false, estimated_b: false }, 50) > 0
+    assert browser_ping_order(10, BrowserPingOrderFlags { estimated_a: false, estimated_b: false }, 20) < 0
+    assert browser_ping_order(-1, BrowserPingOrderFlags { estimated_a: false, estimated_b: true }, -1) == 0
 }

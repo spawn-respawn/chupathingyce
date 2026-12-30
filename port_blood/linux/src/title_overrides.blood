@@ -216,13 +216,19 @@ pub fn title_overrides_update(mut state: TitleOverridesState,
     }
 }
 
+struct OverrideSetting {
+    key: str,
+    value: str,
+    shown: str,
+    reason: str,
+}
+
 fn title_override_entry(title: i32, content: u32, platforms: u32,
-                        renderers: u32, key: str, value: str, shown: str,
-                        reason: str) -> TitleOverride {
+                        renderers: u32, setting: OverrideSetting) -> TitleOverride {
     TitleOverride {
         title: title, content: content, platforms: platforms,
-        renderers: renderers, key: key.clone(), value: value.clone(),
-        shown: shown.clone(), reason: reason.clone(), needed_now: true,
+        renderers: renderers, key: setting.key.clone(), value: setting.value.clone(),
+        shown: setting.shown.clone(), reason: setting.reason.clone(), needed_now: true,
     }
 }
 
@@ -231,8 +237,10 @@ fn title_override_stand_in() -> TitleOverride {
         TITLE_CONTENT_SPV3 | TITLE_CONTENT_OPENSAUCE, TITLE_PLATFORM_ANY,
         TITLE_RENDERER_VULKAN | TITLE_RENDERER_D3D11 |
             TITLE_RENDERER_D3D12 | TITLE_RENDERER_BGFX_GL,
-        "display.anti_aliasing", "off", "OFF",
-        "the test's stand-in (#3005)")
+        OverrideSetting {
+            key: "display.anti_aliasing", value: "off", shown: "OFF",
+            reason: "the test's stand-in (#3005)",
+        })
 }
 
 fn title_overrides_host_vulkan() -> TitleOverridesHost {
@@ -279,7 +287,8 @@ test "title override matching considers title content platform renderer" {
         TITLE_PLATFORM_LINUX, TITLE_RENDERER_METAL)
 
     let any_title = title_override_entry(TITLE_UNKNOWN, 0,
-        TITLE_PLATFORM_LINUX, TITLE_RENDERER_OPENGL, "k", "v", "V", "why")
+        TITLE_PLATFORM_LINUX, TITLE_RENDERER_OPENGL,
+        OverrideSetting { key: "k", value: "v", shown: "V", reason: "why" })
     assert title_override_matches(any_title, 5, 0, TITLE_PLATFORM_LINUX,
         TITLE_RENDERER_OPENGL)
     assert !title_override_matches(any_title, 5, 0, TITLE_PLATFORM_WINDOWS,
