@@ -150,14 +150,12 @@ test "Chupa model catalog opens and looks up rig joint clip" {
         clips: 1 })
     state.clips.push(ChupaClipInfo { frames: 10, frame_bytes: 8,
         joints: 2, bytes: [80, 40, 0] })
-    let rig = chupa_rig_info(state, 0, true) ??
-        chupa_rig_info_empty()
+    let rig = chupa_rig_info(state, 0, true) ?? chupa_rig_info_empty()
     assert rig.rig_type == CHUPA_MODEL_RIG && rig.joints == 2
     assert chupa_rig_info(state, 1, true) is .None
     assert chupa_joint_info(state, 0, 1, true) is .Some
     assert chupa_joint_info(state, 0, 2, true) is .None
-    let clip = chupa_clip_info(state, 0, 0, true) ??
-        chupa_clip_info_empty()
+    let clip = chupa_clip_info(state, 0, 0, true) ?? chupa_clip_info_empty()
     assert clip.frames == 10 && clip.bytes[0] == 80
     assert chupa_clip_read(state, 0, 0, 0, true, 80, true, true)
     assert !chupa_clip_read(state, 0, 0, 0, true, 79, true, true)

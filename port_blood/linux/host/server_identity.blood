@@ -481,10 +481,10 @@ test "server identity addresses hwid and client decision" {
     assert decision.decision == 1 && decision.client == "delta"
     assert decision.account == "000102030405060708090a0b0c0d0e0f"
     assert decision.version == "g1, network 45"
-    assert decide_client(false, 0, 1, 100, true, [0; 16], "", "", 1).decision == -1
-    assert decide_client(false, 1, 1, 100, false, [0; 16], "", "", 1).decision == 0
-    assert decide_client(false, 1, 0, 100, false, [0; 16], "", "", 1).client == "legacy"
-    assert decide_client(true, 0, -1, 0, false, [0; 16], "", "", 0).client == "ce"
+    assert decide_client(false, 0, 1, 100, true, [0u8; 16], "", "", 1).decision == -1
+    assert decide_client(false, 1, 1, 100, false, [0u8; 16], "", "", 1).decision == 0
+    assert decide_client(false, 1, 0, 100, false, [0u8; 16], "", "", 1).client == "legacy"
+    assert decide_client(true, 0, -1, 0, false, [0u8; 16], "", "", 0).client == "ce"
 }
 
 test "server identity history update and text" {

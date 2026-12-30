@@ -1,0 +1,108 @@
+namespace chupa.halo
+
+// Persistent campaign profile file used by the main loop. The 512-byte
+// player profile block is encoded with the existing player_profile codec and
+// deterministic block signature, then written through the host file service.
+// Campaign completion and last-played level survive process restarts.
+
+pub const CAMPAIGN_SAVE_DEFAULT_PATH: str = "build/chupa-save.bin"
+
+pub fn campaign_save_default_profile() -> PlayerProfile {
+    player_profile_new_named([67, 104, 117, 112, 97, 0], false)
+}
+
+pub fn campaign_save_profile_write(path: str, profile: PlayerProfile) -> bool
+    needs { chupa.app.AppHost } {
+    if path.len() == 0 { return false }
+    let block: [u8; 512] = [0; 512]
+    if !player_profile_encode(profile, mut block) { return false }
+    let signature = save_runtime_deterministic_signature(block[0..48])
+    if !player_profile_block_encode(profile, signature, mut block) {
+        return false
+    }
+    let path_bytes = std.bytes.of_str(path)
+    return chupa.app.AppHost.file_write(path_bytes.view_of(), block)
+}
+
+pub fn campaign_save_profile_load(path: str, mut out: [PlayerProfile]) -> bool
+    needs { chupa.app.AppHost } {
+    if path.len() == 0 || out.len() == 0 { return false }
+    let block: [u8; 512] = [0; 512]
+    let path_bytes = std.bytes.of_str(path)
+    let length = chupa.app.AppHost.file_read(path_bytes.view_of(),
+        mut block)
+    if length != 512 { return false }
+    let signature = save_runtime_deterministic_signature(block[0..48])
+    return player_profile_decode(block, signature, mut out)
+}
+
+pub fn campaign_save_profile_load_or_default(path: str) -> PlayerProfile
+    needs { chupa.app.AppHost } {
+    let out: [PlayerProfile; 1] = [player_profile_new()]
+    if campaign_save_profile_load(path, mut out) { return out[0] }
+    campaign_save_default_profile()
+}
+
+pub fn campaign_save_profile_update(mut profile: PlayerProfile,
+                                    p: CampaignProgress,
+                                    difficulty: i16) -> bool {
+    campaign_progress_save_profile(mut profile, p, difficulty)
+}
+
+// Exercise the save_runtime whole-image game-state checkpoint format with the
+// campaign progress payload. This validates header expectations, CRC
+// calculation, payload round-trip and rejection paths end to end.
+pub fn campaign_save_game_state_roundtrip(profile: PlayerProfile,
+    p: CampaignProgress) -> bool {
+    let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
+    let map_name = std.bytes.of_str(campaign_level_name(p.level))
+    let header = game_state_header_initialize(map_name.view_of(),
+        b"01.01.14.2342", 1, 1, 0x12345678u32, 0x9abcdef0u32,
+        0x7ff0000012345678u64)
+    let payload: [u8; 16] = [
+        (p.level & 255).to_u8(),
+        ((p.level >> 8) & 255).to_u8(),
+        (p.completed_mask & 255).to_u8(),
+        ((p.completed_mask >> 8) & 255).to_u8(),
+        ((p.completed_mask >> 16) & 255).to_u8(),
+        ((p.completed_mask >> 24) & 255).to_u8(),
+        (p.unlocked & 255).to_u8(),
+        ((p.unlocked >> 8) & 255).to_u8(),
+        ((p.unlocked >> 16) & 255).to_u8(),
+        ((p.unlocked >> 24) & 255).to_u8(),
+        profile.single_player_map_flags[0],
+        profile.single_player_map_flags[1],
+        profile.single_player_map_flags[2],
+        profile.single_player_map_flags[3],
+        profile.single_player_map_flags[4],
+        profile.single_player_map_flags[5],
+    ]
+    let path = save_runtime_path_from_str(
+        "z:\\saved\\player_profiles\\profile_0\\savegame.bin")
+    if !save_runtime_write_game_state(mut runtime, path, header, payload) {
+        return false
+    }
+    let expect = game_state_header_expectation(map_name.view_of(),
+        b"01.01.14.2342", false, 0x9abcdef0u32, 1, 0x12345678u32)
+    let out_header: [GameStateHeader; 1] = [game_state_header_new()]
+    let out_payload = Vec.new<u8>()
+    if !save_runtime_read_game_state(runtime, path, expect, 1,
+        mut out_header, mut out_payload) {
+        return false
+    }
+    if out_payload.len() != 16 { return false }
+    let completed = out_payload[2].to_u32() |
+        (out_payload[3].to_u32() << 8) |
+        (out_payload[4].to_u32() << 16) |
+        (out_payload[5].to_u32() << 24)
+    return completed == p.completed_mask
+}
+
+test "campaign save game state image roundtrip carries progress" {
+    let profile = player_profile_new()
+    let p = start_progress(3)
+    campaign_progress_mark_complete(mut p)
+    assert campaign_save_profile_update(mut profile, p, 1)
+    assert profile.single_player_map_flags[3] == 2
+    assert campaign_save_game_state_roundtrip(profile, p)
+}

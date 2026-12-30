@@ -1034,7 +1034,7 @@ static boolean network_game_client_handle_message_server_pong(
 }
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
-#include "../../../../port/linux/game/network_game_layout.h"
+#include "../../port/linux/game/network_game_layout.h"
 
 /* port: the machine indices given to the host's players of no machine past
 this build's (a modified host's bots), one game's (network_game_layout.h) */

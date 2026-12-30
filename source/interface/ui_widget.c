@@ -657,7 +657,7 @@ struct widget_instance;
 #include "mcc_maps.h"
 #include "mcc_menu_preview.h" /* port: port/linux/game/mcc_menu_preview.c */
 #ifdef HALO_MAP_LIST
-#include "../../../port/linux/src/menu_text_fit.h" /* port: the map lists' names fitted to their boxes */
+#include "../../port/linux/src/menu_text_fit.h" /* port: the map lists' names fitted to their boxes */
 #endif
 #include "interface/ui_widget_event_handler_functions.h"
 #include "interface/ui_widget_text_search_and_replace_functions.h"
@@ -786,7 +786,7 @@ wchar_t const *guide_pause_label(int32_t string_list_tag);
 #if defined(HALO_GUIDE) && !defined(HALO_CONSOLE_NO_FORGE)
 /* port: the Forge menu (port/linux/game/forge_menu.c): the Multiplayer
 menu's FORGE lobby, and a Forge game's menu, in the Guide's way */
-#include "../../../port/linux/game/forge_menu.h"
+#include "../../port/linux/game/forge_menu.h"
 boolean forge_offered(void);
 #endif
 /* (ONLINE GAMES, below: its list moves focus item by item) */
@@ -8580,7 +8580,7 @@ dims widen to the quarter's edges, not the screen's (#1419) */
 static int32_t ui_widget_view_width = 0;
 
 #ifndef HALO_XBOX_CONSOLE
-#include "../../../port/linux/src/ui_point.h"
+#include "../../port/linux/src/ui_point.h"
 
 /* ---------- the mouse (desktop builds)
 

@@ -905,7 +905,7 @@ void network_rules_settings_layout_copy(unsigned char const *record, unsigned ch
 	int offset, int length, unsigned char *out);
 int network_rules_host_static_damage_reported(unsigned announce, unsigned delta_version);
 void network_rules_extended_options_default(unsigned char *options);
-#include "../../../../port/linux/game/network_rules.h" /* port: the game modes' rules (docs/modes.md) */
+#include "../../port/linux/game/network_rules.h" /* port: the game modes' rules (docs/modes.md) */
 /* (port/linux/src/port_config.c's: network.direct_ip_host, a game search answered at an
 internet address) */
 int config_boolean(char const *name);

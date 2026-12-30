@@ -173,7 +173,7 @@ test "vorbis streams ogg checks and decode" {
     assert mcc_ogg_validate([79, 103, 103, 83], 10, 5, true)
     assert !mcc_ogg_validate([1, 2], 10, 5, true)
     assert mcc_ogg_terminal_page([4, 0, 0, 0], 0)
-    assert mcc_vorbis_decode([0; 8], 8, 2) is .Some(_)
+    assert mcc_vorbis_decode([0u8; 8], 8, 2) is .Some(_)
     assert ce_vorbis_decode(8, 2, 44100, true) is .Some(_)
     assert ce_vorbis_decode(8, 2, 44100, false) is .None
 }

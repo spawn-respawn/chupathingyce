@@ -480,11 +480,11 @@ symbols in this file:
 #include "halo_map_families.h" /* port: map_family_parse */
 #include "opensauce_maps.h" /* port: opensauce_maps_host_needs_delta */
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/game/party_teams.h"
+#include "../../port/linux/src/browser.h"
+#include "../../port/linux/game/party_teams.h"
 #endif
-#include "../../../../port/linux/game/network_rules.h" /* port: the game modes' rules (docs/modes.md; every build's) */
-#include "../../../../source/networking/opence_wire.h" /* port: the OpenCE compatibility wire */
+#include "../../port/linux/game/network_rules.h" /* port: the game modes' rules (docs/modes.md; every build's) */
+#include "opence_wire.h" /* port: the OpenCE compatibility wire */
 #include "interface/player_ui.h"
 #include "tag_files/tag_files.h"
 
@@ -7400,7 +7400,7 @@ uint32_t network_game_server_machine_ipv4_address(
 #endif
 
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/delta_peer.h"
+#include "../../port/linux/src/delta_peer.h"
 
 /* Delta Peer's view of the hosted game (port/linux/src/delta_peer.h): its
 machines joined (the host's own, and each other's address, as

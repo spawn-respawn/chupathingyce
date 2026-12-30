@@ -44,9 +44,9 @@ players are told and bans.txt keeps.
 #include "networking/network_game_globals.h"
 #include "networking/network_game_manager.h"
 #include "networking/network_client_manager.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/delta_moderation.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/browser.h"
+#include "../src/delta_moderation.h"
+#include "../src/ui_overlay.h"
 #include "halo_ui_pointer.h"
 #include "host_rules.h"
 

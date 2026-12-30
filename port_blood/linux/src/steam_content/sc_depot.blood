@@ -145,7 +145,7 @@ test "depot fields names and safety" {
     let parsed = sc_manifest_parse(["a.map".clone(), "b.map".clone()])
     assert parsed.0 && names_unique(parsed.1)
     assert !sc_manifest_parse(["a.map".clone(), "a.map".clone()]).0
-    assert file_name([0; 4], false, [97, 46, 109, 0]) is .Some("a.m")
+    assert file_name([0u8; 4], false, [97, 46, 109, 0]) is .Some("a.m")
 }
 
 test "depot chunks and unzip bounds" {

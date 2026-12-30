@@ -50,11 +50,11 @@ or Custom Edition map has (MCC's or Halo PC's own, a keyboard and a mouse).
 #include "halo_map_packs.h"
 #include "halo_menu_screens.h"
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/ui_overlay.h"
-#include "../../../../port/linux/game/hud_buttons.h" /* port: hud_buttons_view_origin */
+#include "../src/ui_overlay.h"
+#include "./hud_buttons.h" /* port: hud_buttons_view_origin */
 #include "halo_port_features.h"
 #ifdef HALO_PORT_MODERN_LIGHTING
-#include "../../../../port/linux/src/modern_lighting.h"
+#include "../src/modern_lighting.h"
 #endif
 #ifdef HALO_GAME_BROWSER
 #include "gametype_files.h"

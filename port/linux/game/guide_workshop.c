@@ -35,7 +35,7 @@ SPDX-FileCopyrightText: 2026 Milenko x Horrible Dev
 SPDX-License-Identifier: GPL-3.0-or-later
 */
 #ifndef HALO_MCC
-#include "../../../../port/linux/include/halo_port_features.h"
+#include "../include/halo_port_features.h"
 #endif
 #if !defined(HALO_MCC) || HALO_MCC /* Halo MCC maps (halo_port_features.h, above): a console builds this to nothing */
 
@@ -45,14 +45,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifdef HALO_GUIDE
 
-#include "../../../../port/linux/src/ui_overlay.h"
-#include "../../../../port/linux/src/workshop_browser.h"
-#include "../../../../port/linux/src/workshop_decisions.h"
-#include "../../../../port/linux/src/steam_workshop.h"
-#include "../../../../port/linux/src/steam_client_bridge.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/settings_rows.h"
-#include "../../../../port/linux/src/guide_layout.h"
+#include "../src/ui_overlay.h"
+#include "../src/workshop_browser.h"
+#include "../src/workshop_decisions.h"
+#include "../src/steam_workshop.h"
+#include "../src/steam_client_bridge.h"
+#include "../src/browser.h"
+#include "../src/settings_rows.h"
+#include "../src/guide_layout.h"
 #include "guide_workshop.h"
 #include "halo_ui_pointer.h"
 #include "mcc_maps.h"

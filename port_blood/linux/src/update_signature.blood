@@ -333,7 +333,7 @@ test "update signature keys words messages and signature parsing" {
     assert update_signature_required()
     assert update_signature_required_keys([[0; 32], [0; 32]]) == false
     assert update_key_set(UPDATE_PUBLIC_KEYS[0])
-    assert !update_key_set([0; 32])
+    assert !update_key_set([0u8; 32])
     assert update_signature_word("chupathingyce-linux-release.zip")
     assert update_signature_word("0.6.3b")
     assert !update_signature_word("")

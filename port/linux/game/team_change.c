@@ -49,9 +49,9 @@ A player already dead (waiting to respawn) changes at once.
 #include "networking/network_client_manager.h"
 #include "units/units.h"
 #include "network_coop.h"
-#include "../../../../port/linux/src/delta_wire.h"
+#include "../src/delta_wire.h"
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/delta_peer.h"
+#include "../src/delta_peer.h"
 #include "chat.h"
 #endif
 #include "host_rules.h"

@@ -225,8 +225,7 @@ pub fn posix_upnp_forward_udp(input: UpnpForwardInput)
         return upnp_forward_error(mut_state,
             "the router did not say its internet address")
     }
-    let packed = upnp_parse_address(input.external_address_text) ??
-        return upnp_forward_error(mut_state,
+    let packed = upnp_parse_address(input.external_address_text) ?? return upnp_forward_error(mut_state,
             "the router did not say its internet address")
     let internal_text = "${swap_short(input.port)}"
     let mut_try = swap_short(if input.preferred_port != 0 {

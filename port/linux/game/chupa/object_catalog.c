@@ -108,7 +108,7 @@ unsigned char machine_read(int index, struct machine_values *out)
         (uint64_t)(uintptr_t)out) ? 1 : 0;
 }
 #else
-#include "../halo/assets/media/v5/v5_tags.h"
+#include "../v5/v5_tags.h"
 #include <math.h>
 #include <stdlib.h>
 

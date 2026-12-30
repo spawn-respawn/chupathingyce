@@ -54,7 +54,7 @@ void hud_buttons_view_origin(
 
 #ifdef HALO_HD_BUTTONS
 
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/ui_overlay.h"
 
 #include <string.h>
 

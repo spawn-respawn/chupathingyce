@@ -325,7 +325,7 @@ test "map facts bounds tag names and vehicle kinds" {
     assert vehicle_kind("tank") == MAP_FACTS_SCORPION
     assert vehicle_kind("shade") == MAP_FACTS_TURRET
     assert vehicle_kind("pelican") == MAP_FACTS_OTHER_VEHICLE
-    let parsed = parse_tags([0; 4], 0, false)
+    let parsed = parse_tags([0u8; 4], 0, false)
     assert !parsed.0 && !parsed.1.scenario_read
     let expanded = expand_tag_data([0, 1, 2, 3], 1, 2)
     assert expanded is .Some(_)
@@ -344,7 +344,7 @@ test "map facts block and cache states" {
     assert again.0 == MAP_FACTS_LOADING
     let none = map_facts_get(mut cache, "", 1024)
     assert none.0 == MAP_FACTS_NONE
-    let parsed = parse_tags([0; 32], 0, false)
+    let parsed = parse_tags([0u8; 32], 0, false)
     assert !parsed.0
     assert map_facts_empty().state == MAP_FACTS_NONE
 }

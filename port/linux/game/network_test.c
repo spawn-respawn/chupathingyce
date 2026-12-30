@@ -175,13 +175,13 @@ network_test_update, which does nothing there */
 #include "camera/observer.h"
 #include "cache/cache_files.h"
 #include "halo_map_families.h"
-#include "../../../../port/linux/src/map_download.h"
+#include "../src/map_download.h"
 #ifdef HALO_GAME_BROWSER
 #include "map_share.h"
 #include "net_monitor.h"
 #endif
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/browser.h"
+#include "../src/browser.h"
 #endif
 #include "mcc_cache.h"
 #include "mcc_network_messages.h"

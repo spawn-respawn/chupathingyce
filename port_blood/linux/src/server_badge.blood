@@ -154,8 +154,7 @@ pub struct ServerBadgeKeyCheck {
 
 pub fn server_badge_signed(certificate: [u8], size: i32,
                            checks: [ServerBadgeKeyCheck]) -> bool {
-    let message = server_badge_signed_message(certificate, size) ??
-        return false
+    let message = server_badge_signed_message(certificate, size) ?? return false
     let body = size - SERVER_BADGE_SIGNATURE_SIZE
     let mut_signature: [u8; 64] = [0; 64]
     let mut_i: i32 = 0
@@ -195,8 +194,7 @@ pub struct ServerBadgeVerdictResult {
 pub fn server_badge_verdict(certificate: [u8], size: i32, now: u64,
                             checks: [ServerBadgeKeyCheck])
     -> ServerBadgeVerdictResult {
-    let parsed = server_badge_parse(certificate, size) ??
-        return ServerBadgeVerdictResult { verdict: SERVER_BADGE_MALFORMED,
+    let parsed = server_badge_parse(certificate, size) ?? return ServerBadgeVerdictResult { verdict: SERVER_BADGE_MALFORMED,
             badge: server_badge_empty() }
     if !server_badge_signed(certificate, size, checks) {
         return ServerBadgeVerdictResult { verdict: SERVER_BADGE_NOT_SIGNED,
@@ -425,8 +423,7 @@ pub fn server_badge_joined_note(mut set: ServerBadgeJoinedSet,
             server_badge_lower_byte(invite_bytes[mut_i2]))
         mut_i2 += 1
     }
-    let lower_invite = std.text.from_utf8_slice(mut_invite_out.view_of()) ??
-        ""
+    let lower_invite = std.text.from_utf8_slice(mut_invite_out.view_of()) ?? ""
     let mut_badge = if proven_present {
         server_badge_clone(proven)
     } else {
@@ -534,8 +531,7 @@ test "server badge parse tiers and messages" {
         proof[74] == 98 && proof[79] == 10
     assert server_badge_proof_message(nonce, "", 1) is .None
 
-    let announce = server_badge_announce_message("AbC", 12345) ??
-        Vec.new<u8>()
+    let announce = server_badge_announce_message("AbC", 12345) ?? Vec.new<u8>()
     assert announce.len() == 37 + 3 + 1 + 5 + 1
     assert announce[37] == 65 && announce[38] == 98 && announce[39] == 67
     assert announce[40] == 10 && announce[41] == 49 && announce[45] == 53

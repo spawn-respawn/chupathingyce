@@ -153,7 +153,10 @@ structure BSP references, then uses the authored solo start. For maps with
 multiple BSPs the first section whose collision geometry has ground under the
 start is selected. Selection is deterministic; only the first solo record is
 exposed. A missing or invalid start fails loading. All ten campaign levels
-are listed; the map loader validates and selects their starting section.
+load and validate script/encounter tables, cutscene flags and BSP streaming;
+`--smoke` also verifies checkpoint capture/restore and profile save/load.
+Completing a mission updates the player profile and automatically opens the
+next level in sequence.
 
 Original Profiles and Settings screens are assembled from the shipped
 ui.map header, row, panel and gradient bitmaps. The Settings row for Controls

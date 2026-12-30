@@ -9,7 +9,7 @@
 #include "cache/cache_files.h"
 #include "main/main.h"
 #include "math/periodic_functions.h"
-#include "gameplay/game_globals.h"
+#include "game/game_globals.h"
 #include "scenario/scenario.h"
 #include "scenario/fog_definitions.h"
 #include "tag_files/tag_files.h"

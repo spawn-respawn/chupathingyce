@@ -29,6 +29,7 @@ pub struct World {
     animation_pose_capacity: u32,
     skin: Vec<u8>,
     skin_joint_count: u16,
+    checkpoint: CampaignCheckpoint,
 }
 
 pub enum LoadError { Invalid }
@@ -228,8 +229,10 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         scene: scene, collision: world_data.collision.into_vec(),
         physics: halo_physics_world_empty(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
+        checkpoint: campaign_checkpoint_empty(),
     }
     if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
+    if campaign { let _ = world_capture_checkpoint(mut game) }
     game
 }
 
@@ -385,8 +388,10 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         skin_joint_count: if skin_data.len() == 0 { 0 } else { 60 },
         scene: scene, collision: assets.collision, physics: physics_world,
         config: config, state: state, bank: bank, sound: chupa.halo.sound_scene(),
+        checkpoint: campaign_checkpoint_empty(),
     }
     if !settle_player(mut game.state, game.physics.collision, game.collision.view_of(), game.config) { fail LoadError.Invalid }
+    if campaign { let _ = world_capture_checkpoint(mut game) }
     game
 }
 
@@ -443,6 +448,7 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
     } else { game.progress = empty_progress() }
     game.sound = chupa.halo.sound_scene()
     chupa.halo.sound_begin(mut game.sound, game.bank)
+    if game.campaign { let _ = world_capture_checkpoint(mut game) }
     true
 }
 

@@ -485,7 +485,7 @@ fn live_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8]
         mut_c += ic * 4
         pi += 1
     }
-    let image_offsets: [u64; 256] = [0; 256]
+    let image_offsets: [u64; 1024] = [0; 1024]
     let img: u32 = 0
     let mut_img = img
     while mut_img < image_count {
@@ -601,9 +601,9 @@ fn live_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8], mut ou
     let info = try { glb_geometry_info(geometry)? }
         catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
     if !info.live || info.skin_start.to_u64() > info.prims.to_u64() { return 0 }
-    let keys_tag: [u32; 256] = [0; 256]
-    let keys_image: [u32; 256] = [0; 256]
-    let lengths: [u64; 256] = [0; 256]
+    let keys_tag: [u32; 1024] = [0; 1024]
+    let keys_image: [u32; 1024] = [0; 1024]
+    let lengths: [u64; 1024] = [0; 1024]
     let scan = try { glb_scan_prims(tags, pixels, geometry, info,
         mut keys_tag, mut keys_image, mut lengths)? }
         catch { CatalogError.Malformed { .. } => return 0 }

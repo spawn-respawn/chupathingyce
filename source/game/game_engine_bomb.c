@@ -55,7 +55,7 @@ netcode shows them from the host's state (game_engine_bomb_write_network_state).
 
 #ifdef HALO_GAME_BROWSER
 
-#include "../../../port/linux/src/delta_peer.h"
+#include "../../port/linux/src/delta_peer.h"
 #include "halo_map_families.h"
 #include "main/main.h"
 

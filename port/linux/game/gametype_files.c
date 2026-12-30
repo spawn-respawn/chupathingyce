@@ -28,10 +28,10 @@ save as the Xbox has them, so an older build still reads them.
 #include "saved games/saved_game_files.h"
 #include "text/unicode.h"
 
-#include "../../../../port/linux/host/server_config.h"
-#include "../../../../port/linux/host/server_gametype_variant.h"
-#include "../../../../port/linux/src/gametype_folder.h"
-#include "../../../../port/linux/src/port_folders.h"
+#include "../host/server_config.h"
+#include "../host/server_gametype_variant.h"
+#include "../src/gametype_folder.h"
+#include "../src/port_folders.h"
 #include "gametype_files.h"
 
 #include <stdio.h>

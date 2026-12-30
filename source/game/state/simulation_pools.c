@@ -1,5 +1,5 @@
 #include "simulation_pools.h"
-#include "../gameplay/devices/device_group.h"
+#include "../../devices/device_group.h"
 #include "../../../engine/assets/content_bytes.h"
 #include "../../../engine/serialization/schema.h"
 
@@ -149,9 +149,9 @@ int halo_pool_links_valid(const void *context)
     /* With at most one incoming edge, cycles have no head and cannot be
      * reached from another chain. Count all rows reachable from heads. */
     unsigned visited = 0;
-    for (unsigned i = 0; i < nodes->end; ++i) {
-        const unsigned char *row = nodes->records + i*nodes->stride;
-        if (!content_s16(row) || (marks[i] & INCOMING)) continue;
+    for (unsigned j = 0; j < nodes->end; ++j) {
+        const unsigned char *row = nodes->records + j*nodes->stride;
+        if (!content_s16(row) || (marks[j] & INCOMING)) continue;
         while (row) {
             if (++visited > nodes->live) return 0;
             row = chupa_datum_get(nodes, content_u32(row+8));

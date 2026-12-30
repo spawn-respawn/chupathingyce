@@ -62,18 +62,18 @@ pub fn put(mut fit: MenuFitState, text: [u32], length: i32) -> bool {
 
 fn menu_dots_try(fit: MenuFitState, source: [u32], source_start: i32,
                  length: i32) -> Vec<u32> {
-    let try = Vec.with_capacity<u32>((length + MENU_TEXT_DOTS).to_u64())
+    let attempt = Vec.with_capacity<u32>((length + MENU_TEXT_DOTS).to_u64())
     let mut_index: i32 = 0
     while mut_index < length {
-        try.push(source[(source_start + mut_index).to_u64()])
+        attempt.push(source[(source_start + mut_index).to_u64()])
         mut_index += 1
     }
     mut_index = 0
     while mut_index < MENU_TEXT_DOTS {
-        try.push(MENU_TEXT_DOTS_CHAR)
+        attempt.push(MENU_TEXT_DOTS_CHAR)
         mut_index += 1
     }
-    try
+    attempt
 }
 
 pub fn end_with_dots(mut fit: MenuFitState) {
@@ -101,10 +101,10 @@ pub fn end_with_dots(mut fit: MenuFitState) {
         if mut_length > MENU_TEXT_FIT_LENGTH {
             mut_length = MENU_TEXT_FIT_LENGTH
         }
-        let try = menu_dots_try(fit, fit.out.view_of(), fit.line_start,
+        let attempt = menu_dots_try(fit, fit.out.view_of(), fit.line_start,
             mut_length)
         if mut_length == 0 ||
-            fits(fit.measure, fit.width, try.view_of(), mut_length + 3) {
+            fits(fit.measure, fit.width, attempt.view_of(), mut_length + 3) {
             break
         }
         mut_length -= 1
@@ -124,8 +124,8 @@ pub fn put_word(mut fit: MenuFitState, word: [u32], length: i32,
     let mut_keep = length
     while mut_keep > 0 {
         if mut_keep <= MENU_TEXT_FIT_LENGTH {
-            let try = menu_dots_try(fit, word, 0, mut_keep)
-            if fits(fit.measure, fit.width, try.view_of(), mut_keep + 3) {
+            let attempt = menu_dots_try(fit, word, 0, mut_keep)
+            if fits(fit.measure, fit.width, attempt.view_of(), mut_keep + 3) {
                 break
             }
         }
@@ -245,20 +245,20 @@ pub fn menu_text_fit(text: [u32], size: i32, width: i32, lines: i32,
         let line_length = fit.length - fit.line_start
         if line_length > 0 {
             if line_length + 1 + mut_word <= MENU_TEXT_FIT_LENGTH {
-                let try = Vec.with_capacity<u32>(
+                let attempt = Vec.with_capacity<u32>(
                     (line_length + 1 + mut_word).to_u64())
                 let mut_i: i32 = 0
                 while mut_i < line_length {
-                    try.push(fit.out[(fit.line_start + mut_i).to_u64()])
+                    attempt.push(fit.out[(fit.line_start + mut_i).to_u64()])
                     mut_i += 1
                 }
-                try.push(MENU_TEXT_SPACE)
+                attempt.push(MENU_TEXT_SPACE)
                 mut_i = 0
                 while mut_i < mut_word {
-                    try.push(in_view[(mut_at + mut_i).to_u64()])
+                    attempt.push(in_view[(mut_at + mut_i).to_u64()])
                     mut_i += 1
                 }
-                if fits(fit.measure, fit.width, try.view_of(),
+                if fits(fit.measure, fit.width, attempt.view_of(),
                     line_length + 1 + mut_word) {
                     let space: [u32; 1] = [32]
                     let mut_w = Vec.with_capacity<u32>(mut_word.to_u64())

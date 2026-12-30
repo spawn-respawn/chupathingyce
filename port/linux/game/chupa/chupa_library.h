@@ -11,7 +11,7 @@ int chupa_level_open(const char *name, struct chupa_level *level);
 int chupa_level_read(int offset, int size, void *data);
 void chupa_level_close(void);
 
-#include "../halo/assets/media/records.h"
+#include "../records.h"
 int chupa_bitmap_info(uint32_t tag, uint32_t image, struct chupa_bitmap *out);
 int chupa_bitmap_read(uint32_t tag, uint32_t image, void *out, uint32_t capacity);
 

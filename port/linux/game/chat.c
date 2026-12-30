@@ -98,15 +98,15 @@ keeps fewer lines. HALO_CONSOLE_NO_CHAT leaves all of it out.
 #include "network_distributed.h"
 #include "networking/opence_wire.h"
 #include "opence_welcome.h"
-#include "../../../../port/linux/src/delta_chat.h"
-#include "../../../../port/linux/src/delta_chat_bridge.h"
-#include "../../../../port/linux/src/delta_chat_game.h"
-#include "../../../../port/linux/src/delta_moderation.h"
+#include "../src/delta_chat.h"
+#include "../src/delta_chat_bridge.h"
+#include "../src/delta_chat_game.h"
+#include "../src/delta_moderation.h"
 
 #include "chat.h"
 #include "lua_sapp.h"
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/ui_overlay.h"
 #include "lobby_screen.h"
 #endif
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)

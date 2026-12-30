@@ -66,7 +66,7 @@ symbols in this file:
 #include "units/unit_definitions.h"
 #include "units/units.h"
 #include "mcc_skulls.h" /* port: MCC's skulls on MCC maps */
-#include "../multiplayer/game_modes.h" /* port: Hardcore's aim (docs/modes.md) */
+#include "game_modes.h" /* port: Hardcore's aim (docs/modes.md) */
 
 /* ---------- constants */
 

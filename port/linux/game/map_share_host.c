@@ -45,7 +45,7 @@ log_address (a tag for a public one).
 #include "halo_map_families.h"
 #include "map_share.h"
 #include "titles.h"
-#include "../../../../port/linux/src/map_share_files.h"
+#include "../src/map_share_files.h"
 #include "spv3_mode.h"
 
 #include <stdio.h>

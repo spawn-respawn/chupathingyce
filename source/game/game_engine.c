@@ -574,7 +574,7 @@ extern short ui_widget_port_multiplayer_maps(char const *const **names, short *l
 #include "input/input.h"
 #include "input/input_abstraction.h"
 #include "items/equipment_definitions.h"
-#include "../gameplay/objects/definition_values.h"
+#include "../objects/definition_values.h"
 #include "items/item_definitions.h"
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"
@@ -617,10 +617,10 @@ struct network_game *network_game_server_get_game(struct network_game_server *se
 #include "main/console.h"
 #endif
 #ifdef HALO_GAME_BROWSER
-#include "../../../port/linux/src/ui_overlay.h"
+#include "../../port/linux/src/ui_overlay.h"
 #endif
 #ifdef HALO_PORT_GAME_REPORTS
-#include "../../../port/linux/src/browser.h"
+#include "../../port/linux/src/browser.h"
 /* port/linux/game/game_stats.c's */
 void game_stats_player_killed(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
 void game_stats_player_extra(int32_t player_index, char *text, int32_t size, short *multikills);
@@ -637,7 +637,7 @@ void medal_hud_hold(boolean hold);
 boolean cache_file_tags_are_ce(void);
 #endif
 #ifdef HALO_PORT_CONSOLE_LIMITS
-#include "../../../port/linux/game/network_game_layout.h"
+#include "../../port/linux/game/network_game_layout.h"
 #endif
 #include "mcc_cache.h"
 #include "mcc_objects.h"

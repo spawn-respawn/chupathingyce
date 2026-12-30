@@ -28,8 +28,8 @@ reused for another bitmap, or a map unloaded, is a write, which asks again.
 #include "cache/cache_files.h"
 #include "interface/unit_hud_interface_definition.h"
 #include "scenario/scenario_definitions.h"
-#include "../../../../port/linux/src/hud_hires.h"
-#include "../../../../port/linux/src/mcc_texture_bridge.h"
+#include "../src/hud_hires.h"
+#include "../src/mcc_texture_bridge.h"
 #include "mcc_cache.h"
 #include "content_bitmap_format.h"
 

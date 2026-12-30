@@ -79,7 +79,11 @@ saved-game policies: mapfile entry lifecycle and generation tracking, virtual
 storage plus host file command records, profile create/save/load/delete/
 enumerate with backup and signatures, last-used profile storage, playlist
 variant/options save/load, and whole-image game-state checkpoints with header
-expectation and CRC verification.
+expectation and CRC verification. `saved games/campaign_checkpoint.blood`
+captures and restores owned world/campaign state for death respawns, and
+`saved games/campaign_save.blood` persists completion flags through the player
+profile file and durable host file service. The main loop restores checkpoints
+on death and automatically transitions through all ten campaign missions.
 
 Run `blood test source_blood/scenario source_blood/hs source_blood/cutscene
 "source_blood/saved games" --engine vm` for these inline runtime tests.

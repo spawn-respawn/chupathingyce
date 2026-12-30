@@ -195,8 +195,7 @@ test "log paths separators homes matching redaction and whole mode" {
     assert !any_case(false, true)
 
     let homes: [LogHome; 0] = []
-    let home = add_home(homes, "/home/alice") ??
-        LogHome { path: "", windows: false }
+    let home = add_home(homes, "/home/alice") ?? LogHome { path: "", windows: false }
     assert home.path == "/home/alice" && !home.windows
     assert add_home(homes, "") is .None
     let one: [LogHome; 1] = [LogHome { path: home.path.clone(),

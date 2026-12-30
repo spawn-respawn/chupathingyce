@@ -42,7 +42,7 @@ fn glb_add_derived_image(tags: [u8], pixels: [u8], slot: u32, kind: u32,
     count: u32) -> u32 fails { CatalogError } {
     let key = glb_derived_key(slot, kind)
     if glb_find_image(key, 0, keys_tag, keys_image, count) != 0xffffffff { return count }
-    if count >= 256 { fail CatalogError.Malformed { at: count.to_u64() } }
+    if count >= GLB_IMAGE_LIMIT { fail CatalogError.Malformed { at: count.to_u64() } }
     let rec = glb_bitmap_info(tags, pixels, source_tag)?
     if rec.width == 0 || rec.height == 0 { fail CatalogError.Malformed { at: 0 } }
     let plan = try { chupa.render.rgba8_ktx2_plan(rec.width.to_u32(), rec.height.to_u32(), 1, 1)? }
@@ -860,7 +860,7 @@ fn glb_read_u64_out(data: [u8], at: u64) -> u64 fails { CatalogError } {
 
 fn glb_write_baked_image(tags: [u8], pixels: [u8], shader: GlbShader,
     keys_tag: [u32], keys_image: [u32], keys_image_count: u32,
-    image_offsets: [u64; 256], mut out: [u8], image_at: u64, length: u64)
+    image_offsets: [u64; 1024], mut out: [u8], image_at: u64, length: u64)
     -> bool fails { CatalogError } {
     let rec = glb_bitmap_info(tags, pixels, shader.base_tag)?
     let w = rec.width.to_u32()

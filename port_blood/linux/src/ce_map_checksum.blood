@@ -107,8 +107,7 @@ pub fn computed(data: [u8], size: u32) -> Option<u32> {
         if id == scenario_id {
             let address = read_u32(data, base + 20) ?? return .None
             mut_scenario_offset = tag_offset(address, tag_data,
-                tag_data_size, CE_MAP_SCENARIO_BSPS + 12) ??
-                return .None
+                tag_data_size, CE_MAP_SCENARIO_BSPS + 12) ?? return .None
             mut_found = true
         }
         mut_index += 1
@@ -161,8 +160,7 @@ pub fn ce_map_checksum(data: [u8], size: u32, probe_ok: bool,
         return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_NONE,
             checksum: 0 }
     }
-    let header_checksum = read_u32(data, CE_MAP_HEADER_CHECKSUM) ??
-        return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_NONE,
+    let header_checksum = read_u32(data, CE_MAP_HEADER_CHECKSUM) ?? return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_NONE,
             checksum: 0 }
     if computed(data, size) is .Some(value) {
         return CeMapChecksumResult { kind: CE_MAP_CHECKSUM_COMPUTED,

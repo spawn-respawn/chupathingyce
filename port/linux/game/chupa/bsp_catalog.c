@@ -71,8 +71,8 @@ int chupa_bsp_read(uint32_t section, void *out, uint32_t capacity)
         section, (uint64_t)(uintptr_t)out, capacity) ? 1 : 0;
 }
 #else
-#include "../halo/assets/media/v5/v5_tags.h"
-#include "../../engine/physics/bsp_query.h"
+#include "../v5/v5_tags.h"
+#include "../../../../engine/physics/bsp_query.h"
 #include <stdlib.h>
 
 enum { MAX_SECTIONS = 16, REF_BYTES = 32, ROOT_BYTES = 648, MATERIAL_BYTES = 20,

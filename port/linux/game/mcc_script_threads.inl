@@ -2,7 +2,7 @@
  * array in checked, otherwise unused CPU-image space. Inline native stacks,
  * allocation records and Xbox/CE checkpoints keep their original layout. */
 #include "mcc_script_threads.h"
-#include "../campaign/hs/hs_thread_storage.h"
+#include "hs/hs_thread_storage.h"
 #include "memory/data.h"
 #include "mcc_cache.h"
 #include "mcc_checkpoint.h"

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "app_host.h"
@@ -159,4 +160,32 @@ void chupa_app_audio_close(uint64_t handle)
 void chupa_app_audio_device_close(void)
 {
     chupa_audio_device_close();
+}
+
+bool chupa_app_file_write(const unsigned char *path, size_t path_len,
+    const unsigned char *data, size_t data_len)
+{
+    char file[4096];
+    copy_path(path, path_len, file, sizeof(file));
+    if (!file[0]) return false;
+    FILE *stream = fopen(file, "wb");
+    if (!stream) return false;
+    bool ok = data_len == 0 || fwrite(data, 1, data_len, stream) == data_len;
+    if (fclose(stream) != 0) ok = false;
+    return ok;
+}
+
+int64_t chupa_app_file_read(const unsigned char *path, size_t path_len,
+    unsigned char *out, size_t out_len)
+{
+    char file[4096];
+    copy_path(path, path_len, file, sizeof(file));
+    if (!file[0] || (!out && out_len)) return -1;
+    FILE *stream = fopen(file, "rb");
+    if (!stream) return -1;
+    size_t count = out_len ? fread(out, 1, out_len, stream) : 0;
+    int extra = fgetc(stream);
+    fclose(stream);
+    if (extra != EOF) return -2;
+    return (int64_t)count;
 }

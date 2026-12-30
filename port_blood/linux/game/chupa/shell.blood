@@ -272,9 +272,11 @@ pub fn chupa_level_open(mut state: ChupaShellState, name: str,
             level: chupa_level_clone(state.initial_ui), log: "" }
     }
     if state.ui_ready { chupa_level_close(mut state) }
-    let descriptor = chupa_level_clone(input.descriptor ??
-        return ChupaOpenResult { ok: false, level: chupa_level_empty(),
-            log: "" })
+    let descriptor = match input.descriptor {
+        .Some(value) => chupa_level_clone(value),
+        .None => return ChupaOpenResult { ok: false,
+            level: chupa_level_empty(), log: "" },
+    }
     if state.banks[CHUPA_TAGS.to_u64()].data {
         return ChupaOpenResult { ok: false, level: chupa_level_empty(),
             log: "" }
@@ -372,8 +374,7 @@ pub fn chupa_sample_info(tag: u32, range: u32, permutation: u32,
 pub fn chupa_sample_read(tag: u32, range: u32, permutation: u32,
                          capacity: u32, catalog: [ChupaSample],
                          samples_bytes: u32) -> bool {
-    let sample = chupa_sample_info(tag, range, permutation, catalog) ??
-        return false
+    let sample = chupa_sample_info(tag, range, permutation, catalog) ?? return false
     sample.bytes != 0 && capacity >= sample.bytes &&
         sample.offset <= samples_bytes &&
         sample.bytes <= samples_bytes - sample.offset

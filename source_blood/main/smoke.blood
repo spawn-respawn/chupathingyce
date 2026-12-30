@@ -46,8 +46,8 @@ fn smoke_snapshot(mut view: Presentation, game: World, equipped: bool) -> bool
     true
 }
 
-pub fn scenario_smoke(mut game: World) -> bool
-    needs { std.sys.Stdio, std.Unsafe } fails { std.sys.IoError } {
+pub fn scenario_smoke(mut game: World, save_path: str) -> bool
+    needs { std.sys.Stdio, std.Unsafe, chupa.app.AppHost } fails { std.sys.IoError } {
     let before = game.state.player.walker.center
     let interact = zero_input()
     interact.interact = true
@@ -154,8 +154,153 @@ pub fn scenario_smoke(mut game: World) -> bool
     out("scenario: ${choice} selectable starts settled and reset\n")?
     if game.campaign {
         out("campaign: level ${game.progress.level} ${chupa.halo.campaign_level_name(game.progress.level)} progress ok\n")?
+        if !campaign_smoke_validate(mut game, save_path)? { return false }
     }
     out("scenario: tag spawn, walk and camera passed without preview encounter\n")?
+    true
+}
+
+fn campaign_smoke_validate(mut game: World, save_path: str) -> bool
+    needs { std.sys.Stdio, chupa.app.AppHost } fails { std.sys.IoError } {
+    let campaign_encounters = game.campaign_state.encounters.len()
+    let campaign_actors = game.campaign_state.actors.len()
+    let campaign_scripts = game.campaign_state.scripts.len()
+    let campaign_triggers = game.campaign_state.hs.triggers.len()
+    let campaign_flags = game.campaign_state.hs.cutscene_flags.len()
+    let campaign_bsp_count = game.campaign_state.bsp_count
+    if !hs_campaign_loaded(game.campaign_state) ||
+        campaign_encounters == 0 ||
+        campaign_actors == 0 ||
+        campaign_scripts == 0 {
+        out("campaign: script/encounter tables missing\n")?
+        return false
+    }
+    // The scenario runtime must parse the same map tags and queue all BSPs,
+    // placements, player starts and trigger volumes.
+    let tags = game.bank.data[game.bank.tags - 36..game.bank.tag_end]
+    let definition = scenario_runtime_definition_new()
+    if !scenario_runtime_load_definition(tags, mut definition) ||
+        !scenario_runtime_definition_parsed(definition) ||
+        definition.bsp_references.len() == 0 ||
+        definition.bsp_references.len().to_i32() != campaign_bsp_count {
+        out("campaign: scenario BSP definition invalid\n")?
+        return false
+    }
+    let runtime = scenario_runtime_new(0x10000000u64)
+    runtime.definition = definition.clone()
+    let commands = Vec.new<ScenarioRuntimeCommand>()
+    if !scenario_runtime_instantiate(mut runtime, game.bank.data.len(),
+        mut commands) ||
+        !scenario_runtime_instantiated(runtime) ||
+        scenario_runtime_bsp_count(runtime) != campaign_bsp_count {
+        out("campaign: scenario instantiation failed\n")?
+        return false
+    }
+    // Exercise a real multi-BSP focus switch when the map has more than one
+    // section, otherwise validate the single-section residency pass.
+    let initial = scenario_runtime_active_bsp(runtime)
+    let mut_target = initial
+    if scenario_runtime_bsp_count(runtime) > 1 {
+        mut_target = if initial == 0 { 1 } else { 0 }
+    }
+    let _ = scenario_runtime_bsp_mark_loaded(mut runtime, initial, true)
+    let initial_mask = 1u64 << initial.to_u32()
+    let both_mask = initial_mask | (1u64 << mut_target.to_u32())
+    let step1 = scenario_runtime_bsp_update(mut runtime, initial,
+        initial_mask, 1, mut commands)
+    let _ = scenario_runtime_bsp_mark_loaded(mut runtime, mut_target, true)
+    let step2 = scenario_runtime_bsp_update(mut runtime, mut_target,
+        both_mask, 2, mut commands)
+    if !step1.valid || !step2.valid ||
+        scenario_runtime_bsp_count(runtime) != campaign_bsp_count {
+        out("campaign: BSP stream update failed\n")?
+        return false
+    }
+
+    // Cinematic runtime definition/start/update/stop lifecycle.
+    let cine = cutscene_runtime_new()
+    cutscene_runtime_initialize_for_new_map(mut cine)
+    let cdef = cutscene_definition_new()
+    let key = cutscene_camera_key_empty()
+    key.time = 0
+    key.transition_ticks = 1
+    if cutscene_definition_add_camera(mut cdef, key) < 0 {
+        out("campaign: cinematic camera definition failed\n")?
+        return false
+    }
+    cdef.total_ticks = 10
+    cdef.skip_allowed = true
+    let cutscene_commands = Vec.new<CutsceneCommand>()
+    if cutscene_runtime_add_definition(mut cine, cdef) < 0 ||
+        !cutscene_runtime_start(mut cine, 0, 0,
+            mut cutscene_commands) {
+        out("campaign: cinematic start failed\n")?
+        return false
+    }
+    let cs1 = cutscene_runtime_update(mut cine, 1,
+        mut cutscene_commands)
+    let cs2 = cutscene_runtime_update(mut cine, 11,
+        mut cutscene_commands)
+    if !cs1.valid || !cs1.active || !cs2.valid || !cs2.finished {
+        out("campaign: cinematic update failed\n")?
+        return false
+    }
+
+    // Checkpoint capture/restore round trip over live objects, gear, campaign
+    // and player state.
+    if !world_capture_checkpoint(mut game) {
+        out("campaign: checkpoint capture failed\n")?
+        return false
+    }
+    let saved_health = game.gear.health
+    let saved_center = game.state.player.walker.center
+    let saved_ticks = game.campaign_state.ticks
+    game.gear.health = 0.0
+    game.state.player.walker.center.x = saved_center.x + 100.0
+    game.campaign_state.ticks = saved_ticks + 99
+    if !world_restore_checkpoint(mut game) ||
+        game.gear.health != saved_health ||
+        game.state.player.walker.center.x != saved_center.x ||
+        game.campaign_state.ticks != saved_ticks {
+        out("campaign: checkpoint restore failed\n")?
+        return false
+    }
+
+    // Completion and save/load round trip. Every campaign level marks its own
+    // profile bit, computes the next mission, and survives profile encoding.
+    let profile = player_profile_new()
+    let completed = game.progress.clone()
+    campaign_progress_mark_complete(mut completed)
+    if !campaign_progress_save_profile(mut profile, completed, 1) ||
+        profile.single_player_map_flags[completed.level.to_u64()] == 0 {
+        out("campaign: profile completion update failed\n")?
+        return false
+    }
+    let next_level = completed.level + 1
+    if completed.level + 1 < CAMPAIGN_LEVEL_COUNT {
+        if next_level >= CAMPAIGN_LEVEL_COUNT ||
+            campaign_level_name(next_level).len() == 0 {
+            out("campaign: next level mapping failed\n")?
+            return false
+        }
+    }
+    if !campaign_save_game_state_roundtrip(profile, completed) {
+        out("campaign: game state save image failed\n")?
+        return false
+    }
+    if save_path.len() != 0 && save_path != CAMPAIGN_SAVE_DEFAULT_PATH {
+        if !campaign_save_profile_write(save_path, profile) {
+            out("campaign: profile write failed\n")?
+            return false
+        }
+        let loaded: [PlayerProfile; 1] = [player_profile_new()]
+        if !campaign_save_profile_load(save_path, mut loaded) ||
+            loaded[0].single_player_map_flags[completed.level.to_u64()] == 0 {
+            out("campaign: profile read failed\n")?
+            return false
+        }
+    }
+    out("campaign integration: encounters=${campaign_encounters} scripts=${campaign_scripts} triggers=${campaign_triggers} bsp=${campaign_bsp_count} flags=${campaign_flags} checkpoint=ok save=ok\n")?
     true
 }
 

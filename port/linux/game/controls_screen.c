@@ -48,8 +48,8 @@ presses A; a click on a prompt presses its button.
 #include "interface/player_ui.h"
 #include "networking/network_connection.h"
 #include "saved games/player_profile.h"
-#include "../../../../port/linux/src/controller_layout.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/controller_layout.h"
+#include "../src/ui_overlay.h"
 #include "halo_ui_pointer.h"
 
 int config_write(char const *name, char const *value);

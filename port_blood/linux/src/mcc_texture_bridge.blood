@@ -179,8 +179,7 @@ test "MCC texture bridge bucket register find upload and dispose" {
     let texture = mcc_texture_register(mut state, 5, 0, 64, 32, 0, true,
         128, true) ?? 0
     assert texture == 1 && state.entries.len() == 1
-    let found = mcc_texture_bridge_find(state, 5) ??
-        mcc_texture_entry_empty()
+    let found = mcc_texture_bridge_find(state, 5) ?? mcc_texture_entry_empty()
     assert found.width == 64 && found.height == 32 && found.bytes == 128
     assert mcc_texture_bridge_meter(state, 5) == 128
     assert mcc_texture_bridge_find(state, 6) is .None

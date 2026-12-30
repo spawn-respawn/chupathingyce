@@ -24,7 +24,9 @@ HALO_HOST_ROOTS = tuple(HALO_ROOT / name for name in ("state", "assets/media", "
 
 
 def halo_source_roots(legacy_root=LEGACY_ROOT):
-    return Path(legacy_root), ENGINE_ROOT, HALO_ROOT
+    # In the restored single-tree layout LEGACY_ROOT and HALO_ROOT are both
+    # ``source``; keep one copy so generated object paths are unique.
+    return tuple(dict.fromkeys((Path(legacy_root), ENGINE_ROOT, HALO_ROOT)))
 
 
 def engine_sources():

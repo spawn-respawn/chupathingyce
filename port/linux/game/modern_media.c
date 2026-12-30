@@ -1,7 +1,7 @@
 #include "bitmap_catalog.h"
 #include "sample_catalog.h"
-#include "../../../../engine/assets/media.h"
-#include "../../../../engine/render/static_scene.h"
+#include "../../../engine/assets/media.h"
+#include "../../../engine/render/static_scene.h"
 #include <stdlib.h>
 #ifdef CHUPA_BLOOD_ASSETS
 #include <stdint.h>
@@ -132,8 +132,8 @@ bool halo_texture_ktx2(uint32_t key, const void *bytes, size_t size,
     uint8_t *pixels = malloc(total);
     if (!pixels) goto done;
     uint8_t *dst = pixels;
-    for (uint32_t i = 0; i < catalog.count; i++) {
-        const struct chupa_bitmap *m = &catalog.entries[i];
+    for (uint32_t j = 0; j < catalog.count; j++) {
+        const struct chupa_bitmap *m = &catalog.entries[j];
         const uint8_t *src = (const uint8_t *)bytes + m->offset;
         if (cube) cube_atlas(dst, src, m->width);
         else memcpy(dst, src, m->bytes);

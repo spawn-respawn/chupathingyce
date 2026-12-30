@@ -14,7 +14,7 @@ static unsigned char *slot;
 struct chupa_sim_clock *chupa_clock_open(struct chupa_arena *arena, void *checkpoint_slot)
 {
     if (clock_state || !arena || !checkpoint_slot) return NULL;
-    clock_state = chupa_arena_allocate(arena,sizeof(*clock_state),alignof(struct chupa_sim_clock));
+    clock_state = chupa_arena_allocate(arena,sizeof(*clock_state),__alignof__(struct chupa_sim_clock));
     if (!clock_state) return NULL;
     *clock_state = (struct chupa_sim_clock){0};
     slot = checkpoint_slot;

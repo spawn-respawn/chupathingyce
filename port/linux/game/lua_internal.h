@@ -28,8 +28,8 @@ luaconf.h agrees with the library's own build) */
 another version maybe, would come before -idirafter port/third_party/lua.
 The LP64 build's copy of this file, in build/<platform>/lp64, finds them
 through that -idirafter, which comes before the other folders') */
-#include "../../../../port/third_party/lua/lua.h"
-#include "../../../../port/third_party/lua/lauxlib.h"
+#include "../../third_party/lua/lua.h"
+#include "../../third_party/lua/lauxlib.h"
 
 /* the Chimera Lua API version these scripts are run as (Chimera's
 CHIMERA_LUA_VERSION): a script asking for a newer one is warned */

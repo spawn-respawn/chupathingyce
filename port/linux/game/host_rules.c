@@ -39,9 +39,9 @@ by default.
 #include "memory/data.h"
 #include "networking/network_game_globals.h"
 #include "networking/network_game_manager.h"
-#include "../../../../port/linux/src/delta_wire.h"
+#include "../src/delta_wire.h"
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/delta_peer.h"
+#include "../src/delta_peer.h"
 #define HOST_RULES_DELTA
 #endif
 #include "team_change.h"

@@ -30,12 +30,12 @@ Nothing here is sent anywhere, and no other player is shown.
 
 #include "interface/player_ui.h"
 #include "saved games/player_profile.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/delta_profile.h"
-#include "../../../../port/linux/src/medal_icons.h"
-#include "../../../../port/linux/src/medal_rules.h"
-#include "../../../../port/linux/src/service_record.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/browser.h"
+#include "../src/delta_profile.h"
+#include "../src/medal_icons.h"
+#include "../src/medal_rules.h"
+#include "../src/service_record.h"
+#include "../src/ui_overlay.h"
 #include "guide_record.h"
 
 #include <stdio.h>

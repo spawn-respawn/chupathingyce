@@ -939,8 +939,6 @@ fn hc_host_dispatch(mut state: CampaignState,
     } else if function_index == HS_FUNC_GAME_DIFFICULTY_GET ||
         function_index == HS_FUNC_GAME_DIFFICULTY_GET_REAL {
         return hc_result_bits(result_type, 1)
-    } else if function_index == HS_FUNC_STRUCTURE_BSP_INDEX {
-        return hc_result_bits(result_type, 0)
     } else if function_index == HS_FUNC_SOUND_IMPULSE_TIME ||
         function_index == HS_FUNC_CAMERA_TIME ||
         function_index == HS_FUNC_RECORDING_TIME {
@@ -975,6 +973,35 @@ fn hc_host_dispatch(mut state: CampaignState,
         if hc_object_exists(objects, id) {
             object_datum_set_shield_vitality(mut objects, id, value)
         }
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_GAME_WON {
+        state.won_requested = true
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_GAME_SAVE ||
+        function_index == HS_FUNC_GAME_SAVE_NO_TIMEOUT ||
+        function_index == HS_FUNC_GAME_SAVE_TOTALLY_UNSAFE ||
+        function_index == HS_FUNC_CHECKPOINT_SAVE {
+        state.save_requested = true
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_GAME_SAVING {
+        return hc_result_bool(result_type, false)
+    } else if function_index == HS_FUNC_GAME_SAFE_TO_SAVE ||
+        function_index == HS_FUNC_GAME_ALL_QUIET {
+        return hc_result_bool(result_type, true)
+    } else if function_index == HS_FUNC_SWITCH_BSP {
+        let bsp = if arg_count >= 1 { hc_value_i32(args[0]) } else { -1 }
+        return hc_result_bool(result_type,
+            campaign_hs_request_switch_bsp(mut state, bsp))
+    } else if function_index == HS_FUNC_STRUCTURE_BSP_INDEX {
+        return hc_result_bits(result_type, state.current_bsp)
+    } else if function_index == HS_FUNC_CINEMATIC_START {
+        state.cinematic_active = true
+        return hc_result_bits(result_type, 0)
+    } else if function_index == HS_FUNC_CINEMATIC_STOP ||
+        function_index == HS_FUNC_CINEMATIC_ABORT ||
+        function_index == HS_FUNC_CINEMATIC_SKIP_START_INTERNAL ||
+        function_index == HS_FUNC_CINEMATIC_SKIP_STOP_INTERNAL {
+        state.cinematic_active = false
         return hc_result_bits(result_type, 0)
     }
     let _ = gear

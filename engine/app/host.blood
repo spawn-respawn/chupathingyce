@@ -42,4 +42,6 @@ extern service AppHost {
     fn audio_append(stream: u64, pcm: [i16]) -> bool = "chupa_audio_append"
     fn audio_close(handle: u64) -> () = "chupa_app_audio_close"
     fn audio_device_close() -> () = "chupa_app_audio_device_close"
+    fn file_write(path: [u8], data: [u8]) -> bool = "chupa_app_file_write"
+    fn file_read(path: [u8], mut out: [u8]) -> i64 = "chupa_app_file_read"
 }

@@ -213,12 +213,10 @@ test "OpenSauce session flags coop refusal and hosting cache" {
     assert !opensauce_session_map_header("a", 0, true)
     assert !opensauce_session_map_header("a@ce", 4, true)
     assert !opensauce_session_map_header("", 1, true)
-    let flags = opensauce_session_map_flags(true, 1, true, 5) ??
-        OpenSauceMapFlags { flags: 0, multiplayer: false }
+    let flags = opensauce_session_map_flags(true, 1, true, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
     assert flags.flags == 5 && flags.multiplayer
     assert opensauce_session_map_flags(false, 1, true, 5) is .None
-    let no_flags = opensauce_session_map_flags(true, 0, false, 5) ??
-        OpenSauceMapFlags { flags: 0, multiplayer: false }
+    let no_flags = opensauce_session_map_flags(true, 0, false, 5) ?? OpenSauceMapFlags { flags: 0, multiplayer: false }
     assert no_flags.flags == 0 && !no_flags.multiplayer
     assert opensauce_maps_named_flagged("a@ce", 1, true, true, 1, true, 5)
     assert !opensauce_maps_named_flagged("a@ce", 1, true, true, 1, false, 5)

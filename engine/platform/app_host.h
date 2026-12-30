@@ -40,5 +40,9 @@ uint64_t chupa_app_audio_stream(uint32_t rate, uint32_t channels);
 bool chupa_app_audio_play(uint64_t handle, const int16_t *pcm, size_t samples);
 void chupa_app_audio_close(uint64_t handle);
 void chupa_app_audio_device_close(void);
+bool chupa_app_file_write(const unsigned char *path, size_t path_len,
+                          const unsigned char *data, size_t data_len);
+int64_t chupa_app_file_read(const unsigned char *path, size_t path_len,
+                            unsigned char *out, size_t out_len);
 
 #endif

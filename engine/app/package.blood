@@ -24,6 +24,8 @@ Package {
         "chupa_audio_append",
         "chupa_app_audio_close",
         "chupa_app_audio_device_close",
+        "chupa_app_file_write",
+        "chupa_app_file_read",
         "chupa_game_create",
         "chupa_game_tick",
         "chupa_game_shutdown",

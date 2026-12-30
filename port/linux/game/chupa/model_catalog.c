@@ -91,8 +91,8 @@ int chupa_clip_read(uint32_t tag, uint32_t clip, uint32_t stream, void *out,
         (uint64_t)(uintptr_t)out, capacity) ? 1 : 0;
 }
 #else
-#include "../halo/assets/media/v5/v5_tags.h"
-#include "../../engine/assets/asset_source.h"
+#include "../v5/v5_tags.h"
+#include "../../../../engine/assets/asset_source.h"
 #include <math.h>
 #include <stdlib.h>
 

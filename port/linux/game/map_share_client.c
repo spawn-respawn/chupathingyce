@@ -60,9 +60,9 @@ it logs names an address.
 #include "networking/network_client_manager.h"
 #include "map_share.h"
 #include "titles.h"
-#include "../../../../port/linux/src/map_share_files.h"
+#include "../src/map_share_files.h"
 #ifdef HALO_HOST_MAP_DOWNLOADS
-#include "../../../../port/linux/src/map_download.h"
+#include "../src/map_download.h"
 #endif
 
 #include <stdio.h>

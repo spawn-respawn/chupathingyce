@@ -1353,7 +1353,7 @@ test "map share host request queue, piece math and frame handling" {
     assert mut_stream.request_count == 1 && mut_stream.requests[0] == 0
     let bad_hello_stream = map_share_host_stream_empty()
     assert map_share_host_handle_frame(mut bad_hello_stream, serving,
-        MAP_SHARE_HOST_FRAME_HELLO, [0; 4], 4) ==
+        MAP_SHARE_HOST_FRAME_HELLO, [0u8; 4], 4) ==
         MAP_SHARE_HOST_FRAME_ACTION_CLOSE
     assert map_share_host_address_in_game([1, 2, 3], 2)
     assert !map_share_host_address_in_game([1, 2, 3], 4)

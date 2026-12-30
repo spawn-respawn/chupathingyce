@@ -65,9 +65,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "guide.h"
 #include "halo_keyboard.h"
 #include "halo_ui_pointer.h"
-#include "../../../../port/linux/src/forge_store.h"
-#include "../../../../port/linux/src/guide_input.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/forge_store.h"
+#include "../src/guide_input.h"
+#include "../src/ui_overlay.h"
 
 #include <stdio.h>
 #include <string.h>

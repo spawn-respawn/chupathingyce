@@ -224,8 +224,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "forge.h"
 #include "forge_files.h"
-#include "../../../../port/linux/src/forge_store.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/forge_store.h"
+#include "../src/ui_overlay.h"
 #include "forge_menu.h"
 #include "forge_ai_tags.h"
 #include "halo_port_features.h"

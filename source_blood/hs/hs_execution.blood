@@ -190,7 +190,7 @@ pub struct HsExecVm {
     scripts: Vec<HsExecScript>,
     globals: Vec<HsExecGlobal>,
     global_names: Vec<str>,
-    threads: [HsExecThread; 256],
+    threads: Vec<HsExecThread>,
     time: i32,
     rng: u32,
     commands: Vec<HsExecHostCommand>,
@@ -402,12 +402,18 @@ pub fn hs_exec_builder_set(mut builder: HsExecBuilder,
 }
 
 pub fn hs_exec_vm_new(start_time: i32) -> HsExecVm {
+    let threads = Vec.with_capacity<HsExecThread>(HS_EXEC_MAX_THREADS.to_u64())
+    let i: u64 = 0
+    while i < HS_EXEC_MAX_THREADS.to_u64() {
+        threads.push(hs_exec_thread_empty())
+        i += 1
+    }
     HsExecVm {
         code: Vec.new<HsExecInstruction>(),
         scripts: Vec.new<HsExecScript>(),
         globals: Vec.new<HsExecGlobal>(),
         global_names: Vec.new<str>(),
-        threads: [hs_exec_thread_empty(); 256],
+        threads: threads,
         time: start_time,
         rng: 1,
         commands: Vec.new<HsExecHostCommand>(),

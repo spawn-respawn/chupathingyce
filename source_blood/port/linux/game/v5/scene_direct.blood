@@ -191,7 +191,7 @@ fn scn_sample_raw(out: [u8], image_at: u64, sw: u32, sh: u32,
 fn scn_detail_record(tags: [u8], pixels: [u8], record: u64, tag: u32,
     scale: f32, rescale: bool, base_rec: BitmapRecord, function: f32,
     keys_tag: [u32], keys_image: [u32], image_count: u32,
-    pixel_offsets: [u64; 256], dims: [u32; 512], mut out: [u8], pixel_at: u64) -> bool needs { ScnHost } {
+    pixel_offsets: [u64; 1024], dims: [u32; 2048], mut out: [u8], pixel_at: u64) -> bool needs { ScnHost } {
     if tag == 0xffffffff { return true }
     let image = glb_required_image(tag, 0, keys_tag, keys_image, image_count) ?? return false
     let mut_u = scale
@@ -211,7 +211,7 @@ fn scn_detail_record(tags: [u8], pixels: [u8], record: u64, tag: u32,
 
 fn scn_write_baked(tags: [u8], pixels: [u8], shader: GlbShader,
     keys_tag: [u32], keys_image: [u32], image_count: u32,
-    pixel_offsets: [u64; 256], dims: [u32; 512], mut out: [u8], pixel_at: u64) -> bool needs { ScnHost } {
+    pixel_offsets: [u64; 1024], dims: [u32; 2048], mut out: [u8], pixel_at: u64) -> bool needs { ScnHost } {
     let rec = glb_bitmap_info(tags, pixels, shader.base_tag) ?? return false
     let w = rec.width.to_u32()
     let h = rec.height.to_u32()
@@ -588,9 +588,9 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     let tags_base = word(tags, 0) ?? return 0
     if tags_base < 36 { return 0 }
     let tags_base = tags_base - 36
-    let keys_tag: [u32; 256] = [0; 256]
-    let keys_image: [u32; 256] = [0; 256]
-    let lengths: [u64; 256] = [0; 256]
+    let keys_tag: [u32; 1024] = [0; 1024]
+    let keys_image: [u32; 1024] = [0; 1024]
+    let lengths: [u64; 1024] = [0; 1024]
     let scan = scn_scan_prims(tags, pixels, geometry, info,
         mut keys_tag, mut keys_image, mut lengths) ?? return 0
     let env = glb_env_info(environment) ?? return 0
@@ -611,7 +611,7 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     let fx_media = fx_media_images(tags)
     let fx_media_count = fx_media.len().to_u32()
     if fx_media_count != 0 {
-        if mut_image_count + fx_media_count > 256 { return 0 }
+        if mut_image_count + fx_media_count >= GLB_IMAGE_LIMIT { return 0 }
         let mut_shift: u32 = mut_image_count
         while mut_shift > 0 {
             mut_shift -= 1
@@ -652,8 +652,8 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
             si += 1
         }
     }
-    let dims: [u32; 512] = [0; 512]
-    let image_bytes: [u64; 256] = [0; 256]
+    let dims: [u32; 2048] = [0; 2048]
+    let image_bytes: [u64; 1024] = [0; 1024]
     let i: u32 = 0
     let pixel_total: u64 = 0
     while i < image_count {
@@ -779,7 +779,7 @@ fn scn_build(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         icur += ic.to_u64()
         p += 1
     }
-    let pixel_offsets: [u64; 256] = [0; 256]
+    let pixel_offsets: [u64; 1024] = [0; 1024]
     let cursor = pixel_offset
     let img: u32 = 0
     while img < image_count {

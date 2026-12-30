@@ -113,7 +113,7 @@ pub fn glb_memory_cscene(source: [u8], mut out: [GlbScene], mut motion: [GlbMoti
     let program_at = cscn_u64(source, 64)
     let pixel_at = cscn_u64(source, 72)
     if prim_count == 0 || prim_count > 65535 || vert_count == 0 || vert_count > 8000000 ||
-        index_count == 0 || index_count > 24000000 || image_count > 256 ||
+        index_count == 0 || index_count > 24000000 || image_count > 1023 ||
         program_count > 1024 ||
         prim_at + prim_count * 316 > source.len() ||
         vert_at + vert_count * 48 > source.len() ||

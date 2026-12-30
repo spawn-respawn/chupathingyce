@@ -384,8 +384,7 @@ test "CE input control bits throttle facing and state transitions" {
         mut_i += 1
     }
     assert input.ticks == CE_INPUT_TICKS && input.have_action
-    let payload = ce_input_payload(mut input, 64) ??
-        CePayloadResult { data: Vec.new<u8>(), length: 0 }
+    let payload = ce_input_payload(mut input, 64) ?? CePayloadResult { data: Vec.new<u8>(), length: 0 }
     assert payload.length > 0 && payload.length < 64
     let mut_header: u32 = 0
     let mut_bit: i32 = 0
@@ -403,8 +402,7 @@ test "CE input control bits throttle facing and state transitions" {
         input.ticks == 0 && input.last.ticks == CE_INPUT_TICKS.to_u32()
     assert ce_input_payload(mut input, 64) is .None
     ce_input_tick(mut input, true, action)
-    let second = ce_input_payload(mut input, 64) ??
-        CePayloadResult { data: Vec.new<u8>(), length: 0 }
+    let second = ce_input_payload(mut input, 64) ?? CePayloadResult { data: Vec.new<u8>(), length: 0 }
     assert second.length > 0
     ce_input_sent(mut input)
     ce_input_taken(mut input, 1)
@@ -417,8 +415,7 @@ test "CE input facing NaN repeats last and rcon payload framing" {
         forward: 0.0, left: 0.0, primary_trigger: 0, weapon: -1,
         grenade: -1, zoom: -1 }
     ce_input_tick(mut input, true, action)
-    let first = ce_input_payload(mut input, 64) ??
-        CePayloadResult { data: Vec.new<u8>(), length: 0 }
+    let first = ce_input_payload(mut input, 64) ?? CePayloadResult { data: Vec.new<u8>(), length: 0 }
     ce_input_sent(mut input)
     assert input.last.weapon == CE_INPUT_NO_WEAPON &&
         input.last.grenade == CE_INPUT_NO_GRENADE &&
@@ -427,15 +424,13 @@ test "CE input facing NaN repeats last and rcon payload framing" {
         yaw: std.f32.from_bits(0x7FC00000), pitch: 0.0, forward: 0.0,
         left: 0.0, primary_trigger: 0, weapon: 1, grenade: 1, zoom: 0 }
     ce_input_tick(mut input, true, bad_action)
-    let second = ce_input_payload(mut input, 64) ??
-        CePayloadResult { data: Vec.new<u8>(), length: 0 }
+    let second = ce_input_payload(mut input, 64) ?? CePayloadResult { data: Vec.new<u8>(), length: 0 }
     assert second.length > 0 && first.length > 0
     assert input.pending.yaw == input.last.yaw
     assert input.pending.weapon == 1 && input.pending.grenade == 1 &&
         input.pending.zoom == 0
 
-    let rcon = ce_input_rcon_payload("secret", "say hi", 64) ??
-        CePayloadResult { data: Vec.new<u8>(), length: 0 }
+    let rcon = ce_input_rcon_payload("secret", "say hi", 64) ?? CePayloadResult { data: Vec.new<u8>(), length: 0 }
     assert rcon.length > 0 && rcon.length < 64
     let mut_header: u32 = 0
     let mut_bit: i32 = 0

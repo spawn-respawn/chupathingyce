@@ -4,7 +4,7 @@
 #include <string.h> // IWYU pragma: keep
 #include "device_group.h"
 #include "device_group_definition.h"
-#include "../../../../engine/entities/datum.h"
+#include "../../engine/entities/datum.h"
 
 /* A map owns the rows. The legacy data array is only a checkpoint slot. */
 struct device_group_store
@@ -32,7 +32,7 @@ static inline struct device_group_datum *device_group_resolve(struct device_grou
 	return chupa_datum_get(&store->pool, device_group_handle(store, slot));
 }
 
-#include "../../state/simulation_pools.h"
+#include "../game/state/simulation_pools.h"
 enum
 {
 	DEVICE_GROUP_COUNTS = HALO_DATUM_COUNTS,

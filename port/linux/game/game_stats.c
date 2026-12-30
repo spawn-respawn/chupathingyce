@@ -49,18 +49,18 @@ Called each frame from the main loop (main.c).
 #include "networking/network_game_manager.h"
 #include "networking/network_client_manager.h"
 #include "tag_files/tag_files.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/game_report.h"
-#include "../../../../port/linux/src/medal_rules.h"
+#include "../src/browser.h"
+#include "../src/game_report.h"
+#include "../src/medal_rules.h"
 #include "medal_hud.h"
 #include "titles.h"
 #ifdef HALO_MEDAL_ICONS
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/ui_overlay.h"
 #endif
 #ifdef HALO_GAME_BROWSER
 #include "interface/player_ui.h"
 #include "saved games/player_profile.h"
-#include "../../../../port/linux/src/service_record.h"
+#include "../src/service_record.h"
 #endif
 
 #include <limits.h>

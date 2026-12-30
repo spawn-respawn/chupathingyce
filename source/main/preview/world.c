@@ -1,5 +1,5 @@
 #include "world.h"
-#include "../../assets/media/bitmap_catalog.h"
+#include "../../../port/linux/game/bitmap_catalog.h"
 #include "encounter.h"
 #include "controls.h"
 #include <SDL3/SDL.h>

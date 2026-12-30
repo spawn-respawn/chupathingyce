@@ -1,0 +1,70 @@
+chupathingyce: logs folder: ./logs
+chupathingyce: data root: .
+
+chupathingyce: ChupathingyCE 0.9.3a-dev (dev, debug config, commit 6744d6e8, built 2026-12-29) macOS arm64
+chupathingyce: OpenCE network version 41 (joins 11-45); Delta 1, wire chupa-45a, legacy table: serial 9; protocol auto
+chupathingyce: Following OpenCE network version 41 (table 9)
+chupathingyce: cache folder: ~/.local/share/halo-linux/cache
+chupathingyce: maps folder: ~/Development/Github/chupathingyce/assets_halo/maps is not the Xbox maps (ui.map version 0): the launcher opens on Maps
+chupathingyce: networks: home chupathingy.org; list 0; 0 others
+chupathingyce: anti-aliasing: msaa2x
+chupathingyce: screen: 640x480 drawn at 1280x960
+chupathingyce: video: SDL 3.4.18, cocoa driver, a bgfx window
+chupathingyce: renderer: bgfx
+chupathingyce: launcher: the maps folder isn't the Xbox maps: Maps
+chupathingyce: bgfx: 7 threads of ours for its pipelines and shaders
+chupathingyce: bgfx: Metal on Apple M2 Pro (vendor 106b, device 03f0), window 2560x1670
+chupathingyce: Delta: legacy table 16 from Delta List: announcing 44, joining 11 to 47; following OpenCE build-616; 14 layout facts
+chupathingyce: chupathingy maps: index and mirror list from https://maps.chupathingy.org checked
+chupathingyce: settings: ~/Development/Github/chupathingyce/build/reference-main/build/macos/config.toml
+chupathingyce: tuning: at=boot preset=chupathingy lights=0 specular=0 particles=4096 particle_ticks=false shadows=256 aniso=16 model_detail=true aa=msaa2x per_pixel=false light_effects=auto scaling=native thinning=1 effects=full shadow_pixels=30 cull_pixels=0
+chupathingyce: tuning: differs from the defaults: none
+chupathingyce: look: at=boot look=chupathingy shadows=256 aniso=16 model_detail=true lighting=enhanced scoreboard_panel=true high_res_hud=true high_res_text=true safe_zone=auto
+chupathingyce: lighting: at=boot level=enhanced light_effects=auto doors_block_light=true per_pixel=false
+chupathingyce: save root: ~/.local/share/halo-linux
+chupathingyce: Delta: legacy table 16 from the cache: announcing 44, joining 11 to 47; following OpenCE build-616; 14 layout facts
+chupathingyce: no maps/ folder found; set paths.data in config.toml to the folder that holds maps/
+chupathingyce: logs folder: ./logs
+chupathingyce: data root: .
+
+chupathingyce: ChupathingyCE 0.9.3a-dev (dev, debug config, commit 6744d6e8, built 2026-12-29) macOS arm64
+chupathingyce: OpenCE network version 44 (joins 11-47); Delta 1, wire chupa-45a, legacy table: serial 16; protocol auto
+chupathingyce: Following OpenCE build-616 (table 16)
+chupathingyce: cache folder: ~/.local/share/halo-linux/cache
+chupathingyce: maps folder: ~/Development/Github/chupathingyce/assets_halo/maps is not the Xbox maps (ui.map version 0): the launcher opens on Maps
+chupathingyce: networks: home chupathingy.org; list 0; 0 others
+chupathingyce: chupathingy maps: kept index 41 (unexpired)
+chupathingyce: anti-aliasing: msaa2x
+chupathingyce: screen: 640x480 drawn at 1280x960
+chupathingyce: video: SDL 3.4.18, cocoa driver, a bgfx window
+chupathingyce: renderer: bgfx
+chupathingyce: launcher: the maps folder isn't the Xbox maps: Maps
+chupathingyce: bgfx: 7 threads of ours for its pipelines and shaders
+chupathingyce: bgfx: Metal on Apple M2 Pro (vendor 106b, device 03f0), window 2560x1670
+chupathingyce: chupathingy maps: index and mirror list from https://maps.chupathingy.org checked
+chupathingyce: settings: ~/Development/Github/chupathingyce/build/reference-main/build/macos/config.toml
+chupathingyce: tuning: at=boot preset=chupathingy lights=0 specular=0 particles=4096 particle_ticks=false shadows=256 aniso=16 model_detail=true aa=msaa2x per_pixel=false light_effects=auto scaling=native thinning=1 effects=full shadow_pixels=30 cull_pixels=0
+chupathingyce: tuning: differs from the defaults: none
+chupathingyce: look: at=boot look=chupathingy shadows=256 aniso=16 model_detail=true lighting=enhanced scoreboard_panel=true high_res_hud=true high_res_text=true safe_zone=auto
+chupathingyce: lighting: at=boot level=enhanced light_effects=auto doors_block_light=true per_pixel=false
+chupathingyce: save root: ~/.local/share/halo-linux
+chupathingyce: Delta: legacy table 16 from the cache: announcing 44, joining 11 to 47; following OpenCE build-616; 14 layout facts
+chupathingyce: no maps/ folder found; set paths.data in config.toml to the folder that holds maps/
+chupathingyce: logs folder: ./logs
+chupathingyce: data root: .
+
+chupathingyce: ChupathingyCE 0.9.3a-dev (dev, debug config, commit 6744d6e8, built 2026-12-29) macOS arm64
+chupathingyce: OpenCE network version 44 (joins 11-47); Delta 1, wire chupa-45a, legacy table: serial 16; protocol auto
+chupathingyce: Following OpenCE build-616 (table 16)
+chupathingyce: cache folder: ~/.local/share/halo-linux/cache
+chupathingyce: maps folder: ~/Development/Github/chupathingyce/assets_halo/maps is not the Xbox maps (ui.map version 0): the launcher opens on Maps
+chupathingyce: networks: home chupathingy.org; list 0; 0 others
+chupathingyce: chupathingy maps: kept index 41 (unexpired)
+chupathingyce: anti-aliasing: msaa2x
+chupathingyce: screen: 640x480 drawn at 1280x960
+chupathingyce: video: SDL 3.4.18, cocoa driver, a bgfx window
+chupathingyce: renderer: bgfx
+chupathingyce: launcher: the maps folder isn't the Xbox maps: Maps
+chupathingyce: bgfx: 7 threads of ours for its pipelines and shaders
+chupathingyce: bgfx: Metal on Apple M2 Pro (vendor 106b, device 03f0), window 2560x1674
+chupathingyce: chupathingy maps: index and mirror list from https://maps.chupathingy.org checked

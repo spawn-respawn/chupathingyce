@@ -151,10 +151,10 @@ symbols in this file:
 #include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
 #include "stubbs_player.h" /* port: port/linux/game/stubbs_player.c */
 #ifdef HALO_MEDAL_ICONS
-#include "../../../port/linux/game/medal_hud.h" /* port: display.medals */
+#include "../../port/linux/game/medal_hud.h" /* port: display.medals */
 #endif
 #ifdef HALO_HD_BUTTONS
-#include "../../../port/linux/game/hud_buttons.h" /* port: input.hud_buttons */
+#include "../../port/linux/game/hud_buttons.h" /* port: input.hud_buttons */
 #endif
 
 #include <stddef.h>

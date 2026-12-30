@@ -1,5 +1,8 @@
 namespace chupa.halo_banks
 
+pub const GLB_IMAGE_LIMIT: u32 = 1023
+
+
 // Blood-native BSP GLB writer. Geometry is consumed from the CGEO blob; the
 // JPEG? no: JSON and binary chunks are written directly into caller storage.
 
@@ -430,7 +433,7 @@ fn glb_add_image(tags: [u8], pixels: [u8], tag: u32, image: u32,
     mut keys_tag: [u32], mut keys_image: [u32], mut lengths: [u64], count: u32) -> u32 fails { CatalogError } {
     let found = glb_find_image(tag, image, keys_tag, keys_image, count)
     if found != 0xffffffff { return count }
-    if count >= 256 { fail CatalogError.Malformed { at: count.to_u64() } }
+    if count >= GLB_IMAGE_LIMIT { fail CatalogError.Malformed { at: count.to_u64() } }
     let plan = plan_texture(tags, pixels, tag, image)?
     keys_tag[count] = tag
     keys_image[count] = image
@@ -792,7 +795,7 @@ fn glb_write_binary(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
         cursor += ic * 4
         p += 1
     }
-    let image_offsets: [u64; 256] = [0; 256]
+    let image_offsets: [u64; 1024] = [0; 1024]
     let img: u32 = 0
     while img < image_count {
         cursor = glb_align4(cursor)
@@ -911,9 +914,9 @@ fn glb_emit(tags: [u8], pixels: [u8], geometry: [u8], environment: [u8],
     bindings: [u8], mut out: [u8]) -> u64 {
     let info = try { glb_geometry_info(geometry)? }
         catch { CatalogError.Malformed { .. } | chupa.serialization.ReadError.Truncated { .. } => return 0 }
-    let keys_tag: [u32; 256] = [0; 256]
-    let keys_image: [u32; 256] = [0; 256]
-    let lengths: [u64; 256] = [0; 256]
+    let keys_tag: [u32; 1024] = [0; 1024]
+    let keys_image: [u32; 1024] = [0; 1024]
+    let lengths: [u64; 1024] = [0; 1024]
     let scan = try { glb_scan_prims(tags, pixels, geometry, info,
         mut keys_tag, mut keys_image, mut lengths)? }
         catch { CatalogError.Malformed { .. } => return 0 }

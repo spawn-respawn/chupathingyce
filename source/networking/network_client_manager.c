@@ -3874,7 +3874,7 @@ port/linux/src/delta_peer_game.c) */
 /* port/linux/src/delta_peer_game.c's */
 int delta_peer_advertised_wire_matches(unsigned char const *reserved, int size, char *theirs, int theirs_size);
 int delta_peer_game_under_floor(int *oldest);
-#include "../../../../port/linux/src/delta_compat.h"
+#include "../../port/linux/src/delta_compat.h"
 #endif
 
 /* port: why the last advertised game refused was refused, a line short
@@ -4721,7 +4721,7 @@ boolean network_game_client_first_game_preview(
 
 #if defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_DELTA)
 #include "memory/byte_swapping.h"
-#include "../../../../port/linux/src/delta_peer.h"
+#include "../../port/linux/src/delta_peer.h"
 
 /* port: Delta Peer's view of the joined game (port/linux/src/delta_peer.h):
 whether this client is in another machine's game, the host's address (as the

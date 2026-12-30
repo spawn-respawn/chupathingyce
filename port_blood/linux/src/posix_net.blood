@@ -1,45 +1,425 @@
 namespace chupa.port.linux_src_posix_net
-// Port of port/linux/src/posix_net.c: POSIX errno to Winsock error mapping
-// and the game port-base translation for IPv4 addresses.
+
+// Portable policy from port/linux/src/posix_net.c: the complete POSIX errno
+// to Winsock error mapping, Winsock socket-option translation, BSD/Winsock
+// sockaddr conversion, and the test port-base relocation. Host sockets,
+// resolvers and process calls remain explicit inputs/effects.
+
 pub const WSAEINTR: i32 = 10004
+pub const WSAEBADF: i32 = 10009
+pub const WSAEACCES: i32 = 10013
+pub const WSAEFAULT: i32 = 10014
+pub const WSAEINVAL: i32 = 10022
+pub const WSAEMFILE: i32 = 10024
 pub const WSAEWOULDBLOCK: i32 = 10035
+pub const WSAEINPROGRESS: i32 = 10036
+pub const WSAEALREADY: i32 = 10037
+pub const WSAENOTSOCK: i32 = 10038
+pub const WSAEDESTADDRREQ: i32 = 10039
+pub const WSAEMSGSIZE: i32 = 10040
+pub const WSAEPROTOTYPE: i32 = 10041
+pub const WSAENOPROTOOPT: i32 = 10042
+pub const WSAEPROTONOSUPPORT: i32 = 10043
+pub const WSAEOPNOTSUPP: i32 = 10045
+pub const WSAEAFNOSUPPORT: i32 = 10047
+pub const WSAEADDRINUSE: i32 = 10048
+pub const WSAEADDRNOTAVAIL: i32 = 10049
+pub const WSAENETDOWN: i32 = 10050
+pub const WSAENETUNREACH: i32 = 10051
+pub const WSAENETRESET: i32 = 10052
+pub const WSAECONNABORTED: i32 = 10053
 pub const WSAECONNRESET: i32 = 10054
+pub const WSAENOBUFS: i32 = 10055
+pub const WSAEISCONN: i32 = 10056
+pub const WSAENOTCONN: i32 = 10057
+pub const WSAESHUTDOWN: i32 = 10058
 pub const WSAETIMEDOUT: i32 = 10060
 pub const WSAECONNREFUSED: i32 = 10061
-pub const GAME_PORT_COUNT: i32 = 2
-pub const GAME_PORT_FIRST: i32 = 2302
-pub fn posix_errno_to_wsa(kind: i32) -> i32 {
-    if kind == 0 { WSAEINTR }
-    else if kind == 1 { WSAEWOULDBLOCK }
-    else if kind == 2 { WSAECONNRESET }
-    else if kind == 3 { WSAETIMEDOUT }
-    else if kind == 4 { WSAECONNREFUSED }
-    else { 0 }
+pub const WSAEHOSTDOWN: i32 = 10064
+pub const WSAEHOSTUNREACH: i32 = 10065
+
+// Linux errno values used by the host side (asm-generic errno.h).
+pub const EPERM: i32 = 1
+pub const EINTR: i32 = 4
+pub const EBADF: i32 = 9
+pub const EAGAIN: i32 = 11
+pub const ENOMEM: i32 = 12
+pub const EACCES: i32 = 13
+pub const EFAULT: i32 = 14
+pub const EINVAL: i32 = 22
+pub const ENFILE: i32 = 23
+pub const EMFILE: i32 = 24
+pub const EPIPE: i32 = 32
+pub const ENOTSOCK: i32 = 88
+pub const EDESTADDRREQ: i32 = 89
+pub const EMSGSIZE: i32 = 90
+pub const EPROTOTYPE: i32 = 91
+pub const ENOPROTOOPT: i32 = 92
+pub const EPROTONOSUPPORT: i32 = 93
+pub const EOPNOTSUPP: i32 = 95
+pub const EAFNOSUPPORT: i32 = 97
+pub const EADDRINUSE: i32 = 98
+pub const EADDRNOTAVAIL: i32 = 99
+pub const ENETDOWN: i32 = 100
+pub const ENETUNREACH: i32 = 101
+pub const ENETRESET: i32 = 102
+pub const ECONNABORTED: i32 = 103
+pub const ECONNRESET: i32 = 104
+pub const ENOBUFS: i32 = 105
+pub const EISCONN: i32 = 106
+pub const ENOTCONN: i32 = 107
+pub const ESHUTDOWN: i32 = 108
+pub const ETIMEDOUT: i32 = 110
+pub const ECONNREFUSED: i32 = 111
+pub const EHOSTDOWN: i32 = 112
+pub const EHOSTUNREACH: i32 = 113
+pub const EINPROGRESS: i32 = 115
+pub const EALREADY: i32 = 114
+
+pub const AF_INET: u16 = 2
+pub const SOCKADDR_IN_SIZE: u32 = 16
+pub const SOCKADDR_STORAGE_SIZE: u32 = 128
+
+pub const WINSOCK_SOL_SOCKET: i32 = 0xffff
+pub const WINSOCK_SO_REUSEADDR: i32 = 0x0004
+pub const WINSOCK_SO_KEEPALIVE: i32 = 0x0008
+pub const WINSOCK_SO_BROADCAST: i32 = 0x0020
+pub const WINSOCK_SO_LINGER: i32 = 0x0080
+pub const WINSOCK_SO_SNDBUF: i32 = 0x1001
+pub const WINSOCK_SO_RCVBUF: i32 = 0x1002
+pub const WINSOCK_SO_ERROR: i32 = 0x1007
+pub const WINSOCK_SO_TYPE: i32 = 0x1008
+
+pub const GAME_PORT_FIRST: i32 = 5150
+pub const GAME_PORT_COUNT: i32 = 40
+
+// fail() in posix_net.c: map the host errno to the Winsock code the game uses.
+pub fn posix_errno_to_wsa(errno_value: i32) -> i32 {
+    if errno_value == EINTR { WSAEINTR }
+    else if errno_value == EBADF { WSAEBADF }
+    else if errno_value == EACCES || errno_value == EPERM { WSAEACCES }
+    else if errno_value == EFAULT { WSAEFAULT }
+    else if errno_value == EMFILE || errno_value == ENFILE { WSAEMFILE }
+    else if errno_value == EAGAIN { WSAEWOULDBLOCK }
+    else if errno_value == EINPROGRESS { WSAEINPROGRESS }
+    else if errno_value == EALREADY { WSAEALREADY }
+    else if errno_value == ENOTSOCK { WSAENOTSOCK }
+    else if errno_value == EDESTADDRREQ { WSAEDESTADDRREQ }
+    else if errno_value == EMSGSIZE { WSAEMSGSIZE }
+    else if errno_value == EPROTOTYPE { WSAEPROTOTYPE }
+    else if errno_value == ENOPROTOOPT { WSAENOPROTOOPT }
+    else if errno_value == EPROTONOSUPPORT { WSAEPROTONOSUPPORT }
+    else if errno_value == EOPNOTSUPP { WSAEOPNOTSUPP }
+    else if errno_value == EAFNOSUPPORT { WSAEAFNOSUPPORT }
+    else if errno_value == EADDRINUSE { WSAEADDRINUSE }
+    else if errno_value == EADDRNOTAVAIL { WSAEADDRNOTAVAIL }
+    else if errno_value == ENETDOWN { WSAENETDOWN }
+    else if errno_value == ENETUNREACH { WSAENETUNREACH }
+    else if errno_value == ENETRESET { WSAENETRESET }
+    else if errno_value == ECONNABORTED { WSAECONNABORTED }
+    else if errno_value == ECONNRESET || errno_value == EPIPE { WSAECONNRESET }
+    else if errno_value == ESHUTDOWN { WSAESHUTDOWN }
+    else if errno_value == EHOSTDOWN { WSAEHOSTDOWN }
+    else if errno_value == ENOBUFS || errno_value == ENOMEM { WSAENOBUFS }
+    else if errno_value == EISCONN { WSAEISCONN }
+    else if errno_value == ENOTCONN { WSAENOTCONN }
+    else if errno_value == ETIMEDOUT { WSAETIMEDOUT }
+    else if errno_value == ECONNREFUSED { WSAECONNREFUSED }
+    else if errno_value == EHOSTUNREACH { WSAEHOSTUNREACH }
+    else { WSAEINVAL }
 }
-pub fn posix_port_base_valid(base: i32) -> bool {
+
+// posix_socket_set_port_base: 0 turns the test relocation off.
+pub fn posix_socket_port_base_valid(base: i32) -> bool {
     base > 0 && base <= 65535 - GAME_PORT_COUNT
 }
+
+pub fn posix_socket_set_port_base(base: i32) -> i32 {
+    if posix_socket_port_base_valid(base) { base } else { 0 }
+}
+
+// posix_port_base_valid / moved_out / moved_in naming kept for callers that
+// reason about the decoded IPv4 port directly.
+pub fn posix_port_base_valid(base: i32) -> bool {
+    posix_socket_port_base_valid(base)
+}
+
 pub fn posix_port_moved_out(port: i32, base: i32) -> i32 {
-    if !posix_port_base_valid(base) { return port }
-    if port < GAME_PORT_FIRST || port >= GAME_PORT_FIRST + GAME_PORT_COUNT { return port }
+    if !posix_socket_port_base_valid(base) { return port }
+    if port < GAME_PORT_FIRST || port >= GAME_PORT_FIRST + GAME_PORT_COUNT {
+        return port
+    }
     port + base - GAME_PORT_FIRST
 }
+
 pub fn posix_port_moved_in(port: i32, base: i32) -> i32 {
-    if !posix_port_base_valid(base) { return port }
+    if !posix_socket_port_base_valid(base) { return port }
     if port < base || port >= base + GAME_PORT_COUNT { return port }
     port + GAME_PORT_FIRST - base
 }
-test "posix net error mapping and port base" {
-    assert posix_errno_to_wsa(0) == WSAEINTR
-    assert posix_errno_to_wsa(1) == WSAEWOULDBLOCK
-    assert posix_errno_to_wsa(2) == WSAECONNRESET
-    assert posix_errno_to_wsa(4) == WSAECONNREFUSED
-    assert posix_errno_to_wsa(99) == 0
-    assert posix_port_base_valid(2400)
-    assert !posix_port_base_valid(0)
-    assert !posix_port_base_valid(65534)
-    assert posix_port_moved_out(2302, 2400) == 2400
-    assert posix_port_moved_out(2304, 2400) == 2304
-    assert posix_port_moved_in(2400, 2400) == 2302
-    assert posix_port_moved_in(2401, 2400) == 2303
+
+// moved_port_address: an IPv4 sockaddr, in either Winsock (family in bytes
+// 1..2) or host (BSD length in byte 0, family in byte 1) layout.
+pub fn posix_port_address_valid(address: [u8]) -> bool {
+    address.len() >= SOCKADDR_IN_SIZE.to_u64() &&
+        ((address[0] == AF_INET.to_u8() && address[1] == 0) ||
+         address[1] == AF_INET.to_u8())
+}
+
+// to_host_address in posix_net.c under HALO_SOCKADDR_LEN (macOS): rewrite a
+// Winsock sockaddr into the host's length-first layout.
+@derive(Copy)
+pub struct PosixHostAddress {
+    ok: bool,
+    length: i32,
+    bytes: [u8; 128],
+}
+
+pub fn posix_to_host_address(address: [u8]) -> PosixHostAddress {
+    let result = PosixHostAddress { ok: false, length: 0,
+        bytes: [0u8; 128] }
+    if address.len() < 2 || address.len() > SOCKADDR_STORAGE_SIZE.to_u64() {
+        return result
+    }
+    let index: u64 = 0
+    while index < address.len() {
+        result.bytes[index] = address[index]
+        index += 1
+    }
+    result.length = address.len().to_i32()
+    let family: u16 = address[0].to_u16() | (address[1].to_u16() << 8)
+    if family == AF_INET {
+        result.bytes[0] = address.len().to_u8()
+        result.bytes[1] = AF_INET.to_u8()
+    } else if address[0].to_u32() == SOCKADDR_IN_SIZE &&
+        address[1].to_u16() == AF_INET {
+        result.bytes[0] = address[0]
+        result.bytes[1] = address[1]
+    } else {
+        result.bytes[0] = address.len().to_u8()
+        result.bytes[1] = family.to_u8()
+    }
+    result.ok = true
+    result
+}
+
+// from_host_address: rewrite the BSD length-first layout back to Winsock.
+pub fn posix_from_host_address(mut address: PosixHostAddress) -> PosixHostAddress {
+    if !address.ok || address.length < 2 { return address }
+    let family = address.bytes[1]
+    if family == AF_INET.to_u8() {
+        address.bytes[0] = AF_INET.to_u8()
+        address.bytes[1] = 0
+    } else if address.bytes[0] == AF_INET.to_u8() && address.bytes[1] == 0 {
+        // Already Winsock layout.
+    } else {
+        address.bytes[0] = family
+        address.bytes[1] = 0
+    }
+    address
+}
+
+// port_moved_out: copy the address with an in-range game port relocated.
+@derive(Copy)
+pub struct PosixPortMove {
+    changed: bool,
+    bytes: [u8; 128],
+}
+
+pub fn posix_port_moved_out_address(address: [u8], base: i32)
+    -> PosixPortMove {
+    let result = PosixPortMove { changed: false, bytes: [0u8; 128] }
+    let index: u64 = 0
+    while index < address.len() && index < SOCKADDR_STORAGE_SIZE.to_u64() {
+        result.bytes[index] = address[index]
+        index += 1
+    }
+    if base == 0 || address.len() > SOCKADDR_STORAGE_SIZE.to_u64() ||
+        !posix_port_address_valid(address) {
+        return result
+    }
+    let port = address[2].to_i32() * 256 + address[3].to_i32()
+    if port < GAME_PORT_FIRST || port >= GAME_PORT_FIRST + GAME_PORT_COUNT {
+        return result
+    }
+    let moved = port + base - GAME_PORT_FIRST
+    result.bytes[2] = (moved / 256).to_u8()
+    result.bytes[3] = (moved % 256).to_u8()
+    result.changed = true
+    result
+}
+
+pub fn posix_port_moved_in_address(mut address: PosixPortMove, base: i32)
+    -> PosixPortMove {
+    if base == 0 { return address }
+    if !((address.bytes[0] == AF_INET.to_u8() && address.bytes[1] == 0) ||
+         address.bytes[1] == AF_INET.to_u8()) {
+        return address
+    }
+    let port = address.bytes[2].to_i32() * 256 + address.bytes[3].to_i32()
+    if port < base || port >= base + GAME_PORT_COUNT { return address }
+    let moved = port + GAME_PORT_FIRST - base
+    address.bytes[2] = (moved / 256).to_u8()
+    address.bytes[3] = (moved % 256).to_u8()
+    address
+}
+
+pub fn posix_port_moved_in_bytes(mut address: [u8], base: i32) -> bool {
+    if base == 0 || !posix_port_address_valid(address) { return false }
+    let port = address[2].to_i32() * 256 + address[3].to_i32()
+    if port < base || port >= base + GAME_PORT_COUNT { return false }
+    let moved = port + GAME_PORT_FIRST - base
+    address[2] = (moved / 256).to_u8()
+    address[3] = (moved % 256).to_u8()
+    true
+}
+
+@derive(Copy)
+pub struct PosixOptionTranslation {
+    ok: bool,
+    host_level: i32,
+    host_name: i32,
+}
+
+pub const SOL_SOCKET_HOST: i32 = 1
+pub const SO_HOST_REUSEADDR: i32 = 2
+pub const SO_HOST_KEEPALIVE: i32 = 9
+pub const SO_HOST_BROADCAST: i32 = 6
+pub const SO_HOST_LINGER: i32 = 13
+pub const SO_HOST_SNDBUF: i32 = 7
+pub const SO_HOST_RCVBUF: i32 = 8
+pub const SO_HOST_ERROR: i32 = 4
+pub const SO_HOST_TYPE: i32 = 3
+
+// translate_option in posix_net.c. Unknown Xbox-only socket options make
+// setsockopt a successful no-op and getsockopt fail with WSAENOPROTOOPT.
+pub fn posix_translate_option(level: i32, name: i32)
+    -> PosixOptionTranslation {
+    if level != WINSOCK_SOL_SOCKET {
+        return PosixOptionTranslation {
+            ok: true, host_level: level, host_name: name,
+        }
+    }
+    if name == WINSOCK_SO_REUSEADDR {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_REUSEADDR }
+    } else if name == WINSOCK_SO_KEEPALIVE {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_KEEPALIVE }
+    } else if name == WINSOCK_SO_BROADCAST {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_BROADCAST }
+    } else if name == WINSOCK_SO_LINGER {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_LINGER }
+    } else if name == WINSOCK_SO_SNDBUF {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_SNDBUF }
+    } else if name == WINSOCK_SO_RCVBUF {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_RCVBUF }
+    } else if name == WINSOCK_SO_ERROR {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_ERROR }
+    } else if name == WINSOCK_SO_TYPE {
+        PosixOptionTranslation { ok: true, host_level: SOL_SOCKET_HOST,
+            host_name: SO_HOST_TYPE }
+    } else {
+        PosixOptionTranslation { ok: false, host_level: SOL_SOCKET_HOST,
+            host_name: 0 }
+    }
+}
+
+// random_minimum_port in the UPnP retry path: 49152 + sample % 16384.
+pub fn posix_random_port(sample: u16) -> u16 {
+    (49152u32 + sample.to_u32() % 16384u32).to_u16()
+}
+
+test "posix net errno mapping covers the C fail switch" {
+    assert posix_errno_to_wsa(EINTR) == WSAEINTR
+    assert posix_errno_to_wsa(EBADF) == WSAEBADF
+    assert posix_errno_to_wsa(EACCES) == WSAEACCES
+    assert posix_errno_to_wsa(EPERM) == WSAEACCES
+    assert posix_errno_to_wsa(EFAULT) == WSAEFAULT
+    assert posix_errno_to_wsa(EMFILE) == WSAEMFILE
+    assert posix_errno_to_wsa(ENFILE) == WSAEMFILE
+    assert posix_errno_to_wsa(EAGAIN) == WSAEWOULDBLOCK
+    assert posix_errno_to_wsa(EINPROGRESS) == WSAEINPROGRESS
+    assert posix_errno_to_wsa(EALREADY) == WSAEALREADY
+    assert posix_errno_to_wsa(ENOTSOCK) == WSAENOTSOCK
+    assert posix_errno_to_wsa(EDESTADDRREQ) == WSAEDESTADDRREQ
+    assert posix_errno_to_wsa(EMSGSIZE) == WSAEMSGSIZE
+    assert posix_errno_to_wsa(EPROTOTYPE) == WSAEPROTOTYPE
+    assert posix_errno_to_wsa(ENOPROTOOPT) == WSAENOPROTOOPT
+    assert posix_errno_to_wsa(EPROTONOSUPPORT) == WSAEPROTONOSUPPORT
+    assert posix_errno_to_wsa(EOPNOTSUPP) == WSAEOPNOTSUPP
+    assert posix_errno_to_wsa(EAFNOSUPPORT) == WSAEAFNOSUPPORT
+    assert posix_errno_to_wsa(EADDRINUSE) == WSAEADDRINUSE
+    assert posix_errno_to_wsa(EADDRNOTAVAIL) == WSAEADDRNOTAVAIL
+    assert posix_errno_to_wsa(ENETDOWN) == WSAENETDOWN
+    assert posix_errno_to_wsa(ENETUNREACH) == WSAENETUNREACH
+    assert posix_errno_to_wsa(ENETRESET) == WSAENETRESET
+    assert posix_errno_to_wsa(ECONNABORTED) == WSAECONNABORTED
+    assert posix_errno_to_wsa(ECONNRESET) == WSAECONNRESET
+    assert posix_errno_to_wsa(EPIPE) == WSAECONNRESET
+    assert posix_errno_to_wsa(ESHUTDOWN) == WSAESHUTDOWN
+    assert posix_errno_to_wsa(EHOSTDOWN) == WSAEHOSTDOWN
+    assert posix_errno_to_wsa(ENOBUFS) == WSAENOBUFS
+    assert posix_errno_to_wsa(ENOMEM) == WSAENOBUFS
+    assert posix_errno_to_wsa(EISCONN) == WSAEISCONN
+    assert posix_errno_to_wsa(ENOTCONN) == WSAENOTCONN
+    assert posix_errno_to_wsa(ETIMEDOUT) == WSAETIMEDOUT
+    assert posix_errno_to_wsa(ECONNREFUSED) == WSAECONNREFUSED
+    assert posix_errno_to_wsa(EHOSTUNREACH) == WSAEHOSTUNREACH
+    assert posix_errno_to_wsa(EINVAL) == WSAEINVAL
+    assert posix_errno_to_wsa(9999) == WSAEINVAL
+}
+
+test "posix net port base and sockaddr relocation" {
+    assert GAME_PORT_FIRST == 5150 && GAME_PORT_COUNT == 40
+    assert posix_socket_set_port_base(5500) == 5500
+    assert posix_socket_set_port_base(0) == 0
+    assert posix_socket_set_port_base(65535) == 0
+    assert posix_port_base_valid(65535 - GAME_PORT_COUNT)
+    assert !posix_port_base_valid(65535 - GAME_PORT_COUNT + 1)
+    assert posix_port_moved_out(5150, 5500) == 5500
+    assert posix_port_moved_out(5189, 5500) == 5539
+    assert posix_port_moved_out(5150, 0) == 5150
+    assert posix_port_moved_out(5149, 5500) == 5149
+    assert posix_port_moved_in(5500, 5500) == 5150
+    assert posix_port_moved_in(5539, 5500) == 5189
+    assert posix_port_moved_in(5499, 5500) == 5499
+    let sockaddr: [u8; 16] = [2, 0, 0x14, 0x1e, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    assert posix_port_address_valid(sockaddr)
+    let moved = posix_port_moved_out_address(sockaddr, 5500)
+    assert moved.changed
+    assert moved.bytes[2] == 0x15 && moved.bytes[3] == 0x7c
+    let back = moved.bytes
+    assert posix_port_moved_in_bytes(mut back, 5500)
+    assert back[2] == 0x14 && back[3] == 0x1e
+    let unchanged = posix_port_moved_out_address(sockaddr, 0)
+    assert !unchanged.changed && unchanged.bytes[2] == 0x14
+}
+
+test "posix net sockaddr conversion and socket options" {
+    let winsock: [u8; 16] = [2, 0, 0, 80, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]
+    let host = posix_to_host_address(winsock)
+    assert host.ok && host.length == 16
+    assert host.bytes[0] == 16 && host.bytes[1] == 2
+    let back = posix_from_host_address(mut host)
+    assert back.bytes[0] == 2 && back.bytes[1] == 0
+    let host2 = posix_to_host_address(winsock)
+    let roundtrip = posix_from_host_address(mut host2)
+    assert roundtrip.bytes[0] == 2 && roundtrip.bytes[1] == 0
+    let too_short = posix_to_host_address([0u8; 1])
+    assert !too_short.ok
+    assert posix_translate_option(WINSOCK_SOL_SOCKET,
+        WINSOCK_SO_REUSEADDR).ok
+    let unknown = posix_translate_option(WINSOCK_SOL_SOCKET, 0x1234)
+    assert !unknown.ok
+    let other = posix_translate_option(6, 1)
+    assert other.ok && other.host_level == 6 && other.host_name == 1
+    assert posix_random_port(0) == 49152
+    assert posix_random_port(16383) == 65535
+    assert posix_random_port(16384) == 49152
 }

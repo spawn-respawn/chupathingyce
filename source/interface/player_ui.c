@@ -162,10 +162,10 @@ symbols in this file:
 #include "main/main.h"
 #include "tag_files/tag_groups.h"
 #include "player_ui.h"
-#include "../../../port/linux/game/network_rules.h" /* port: the further options' defaults */
+#include "../../port/linux/game/network_rules.h" /* port: the further options' defaults */
 #include "mcc_ui.h"
 #ifndef HALO_CONSOLE_NO_CONTROLS
-#include "../../../port/linux/src/controller_layout.h"
+#include "../../port/linux/src/controller_layout.h"
 
 const char *config_string(const char *name);
 #endif

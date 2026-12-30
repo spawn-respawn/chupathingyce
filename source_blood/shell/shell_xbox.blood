@@ -22,7 +22,7 @@ fn parse_frames(text: str) -> u64 {
 // map probes. These deliberately skip all window, renderer and audio devices.
 fn start(root: str, world: str, audio_path: str, definitions_path: str,
          raw_map: str, scenario: bool, campaign: bool, menu: bool, smoke: bool, hidden: bool,
-         frames: u64, capture: str) -> bool
+         frames: u64, capture: str, save_path: str, auto_win: bool) -> bool
     needs { std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe,
             chupa.halo.MapCompression, chupa.halo_banks.ScnHost, WindowFocus,
             Overlay, chupa.app.AppHost }
@@ -35,7 +35,7 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
             catch { LoadError.Invalid => return false, _ => ? }
     }
     let ok = if smoke {
-        if scenario { scenario_smoke(mut game)? }
+        if scenario { scenario_smoke(mut game, save_path)? }
         else { encounter_smoke(mut game)? }
     } else {
         let shell = shell_initialize(game, hidden, capture.len() > 0)
@@ -46,7 +46,8 @@ fn start(root: str, world: str, audio_path: str, definitions_path: str,
         }
         let success = try {
             main_loop(mut shell, mut game, hidden, frames, capture, menu,
-                std.path.join(root, "frontend"), "build/campaign/ui", raw_map)?
+                std.path.join(root, "frontend"), "build/campaign/ui", raw_map,
+                save_path, auto_win)?
         } catch { std.sys.IoError { .. } => false }
         shell_dispose(shell)
         success
@@ -71,6 +72,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
     let campaign_map = "build/all-maps-bc1-test/source/a10.map"
     let definitions_path = ""
     let mut_smoke = false
+    let mut_save_path = CAMPAIGN_SAVE_DEFAULT_PATH
+    let mut_auto_win = false
     let menu = false
     let direct = false
     let mut_root_set = false
@@ -117,6 +120,11 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
         } else if arg == "--capture" && index + 1 < args.len() {
             index += 1
             mut_capture = args[index].clone()
+        } else if arg == "--save-file" && index + 1 < args.len() {
+            index += 1
+            mut_save_path = args[index].clone()
+        } else if arg == "--auto-win" {
+            mut_auto_win = true
         } else if !mut_root_set {
             mut_root = arg
             mut_root_set = true
@@ -156,7 +164,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }
                        chupa.halo.MapCompression, chupa.halo_banks.ScnHost,
                        WindowFocus, Overlay } {
         start(mut_root, mut_world, audio_path, definitions_path, raw_map,
-            scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture)?
+            scenario, campaign, menu, mut_smoke, mut_hidden, mut_frames, mut_capture,
+            mut_save_path, mut_auto_win)?
     }
     if ok { 0 } else { 1 }
 }

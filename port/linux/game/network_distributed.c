@@ -86,12 +86,12 @@ void ce_replay_check_tick(void);
 #include "mcc_network_messages.h"
 #include "net_monitor.h"
 #include "network_rules.h"
-#include "../../../../port/linux/include/delta.h" /* (the platform numbers, _delta_platform_xbox) */
-#include "../../../../port/linux/game/content_sha256.h"
-#include "../../../../port/linux/src/delta_chat_bridge.h"
+#include "../include/delta.h" /* (the platform numbers, _delta_platform_xbox) */
+#include "./content_sha256.h"
+#include "../src/delta_chat_bridge.h"
 #include "networking/opence_wire.h"
 #ifdef HALO_GAME_BROWSER
-#include "../../../../port/linux/src/server_names.h"
+#include "../src/server_names.h"
 /* (delta_peer_game.c's: a machine's verified accounts, device and handles
 as a ban line's fields; 0 when it has none) */
 int delta_peer_game_machine_identity_text(int machine_index, char *text, int size);
@@ -1037,7 +1037,7 @@ static void distributed_mcc_message(
 never does: a host's decline, a client's note (mcc_network_messages.h) */
 
 #ifndef HALO_MCC
-#include "../../../../port/linux/include/halo_port_features.h"
+#include "../include/halo_port_features.h"
 #endif
 #if defined(HALO_MCC) && HALO_MCC
 #include "mcc_share_rules.h"

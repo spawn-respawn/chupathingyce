@@ -156,7 +156,13 @@ fn plan_texture(tags: [u8], pixels: [u8], tag: u32, image: u32) -> TexturePlan f
     let height = record.height.to_u32()
     let kind = record.type
     let format = record.format
-    if (kind != 0 && kind != 2) || record.depth != 1 || (kind == 2 && width != height) ||
+    // Type 1 is a volume texture. The scene renderer samples 2D RGBA8
+    // images, so expose the first depth slice as a single-level 2D texture
+    // instead of rejecting the whole map.
+    let volume = kind == 1
+    if (kind != 0 && kind != 1 && kind != 2) ||
+        (!volume && record.depth != 1) || (volume && record.depth == 0) ||
+        (kind == 2 && width != height) ||
         width == 0 || height == 0 || width > 16384 || height > 16384 ||
         !format_supported(format) {
         fail CatalogError.Malformed { at: 0 }
@@ -165,9 +171,13 @@ fn plan_texture(tags: [u8], pixels: [u8], tag: u32, image: u32) -> TexturePlan f
     if width.to_u64() * height.to_u64() * faces.to_u64() > 16777216 {
         fail CatalogError.Malformed { at: 0 }
     }
-    let mut_levels = record.mipmaps.to_u32() + 1
+    let mut_levels = if volume { 1u32 } else { record.mipmaps.to_u32() + 1 }
     let extent = if width > height { width } else { height }
+    let first_slice = if volume {
+        width.to_u64() * height.to_u64() * format_stride(format).to_u64()
+    } else { record.bytes.to_u64() }
     if mut_levels > bit_length(extent) || record.bytes % faces != 0 ||
+        (volume && record.bytes.to_u64() < first_slice) ||
         !chupa.assets.span_valid(pixels.len(), record.offset.to_u64(), record.bytes.to_u64()) {
         fail CatalogError.Malformed { at: 0 }
     }
@@ -188,7 +198,8 @@ fn plan_texture(tags: [u8], pixels: [u8], tag: u32, image: u32) -> TexturePlan f
         let cap = bit_length(limit)
         if mut_levels > cap { mut_levels = cap }
     }
-    let face_bytes = record.bytes.to_u64() / faces.to_u64()
+    let face_bytes = if volume { first_slice / faces.to_u64() }
+        else { record.bytes.to_u64() / faces.to_u64() }
     let source_offset: u64 = 0
     let level: u32 = 0
     while level < mut_levels {

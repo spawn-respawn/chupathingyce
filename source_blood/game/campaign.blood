@@ -106,6 +106,12 @@ pub struct CampaignState {
     fx: EffectsRuntime,
     devices: DeviceRuntime,
     scenario_objects: Vec<ScenarioObject>,
+    won_requested: bool,
+    save_requested: bool,
+    current_bsp: i32,
+    bsp_switch_requested: i32,
+    cinematic_active: bool,
+    bsp_count: i32,
 }
 
 pub fn empty_campaign() -> CampaignState {
@@ -121,6 +127,12 @@ pub fn empty_campaign() -> CampaignState {
         fx: effects_runtime_empty(),
         devices: device_runtime_empty(),
         scenario_objects: Vec.new<ScenarioObject>(),
+        won_requested: false,
+        save_requested: false,
+        current_bsp: 0,
+        bsp_switch_requested: -1,
+        cinematic_active: false,
+        bsp_count: 0,
     }
 }
 
@@ -449,6 +461,9 @@ pub fn load_campaign(tags: [u8], mut out: CampaignState) -> bool {
     }
     if global_count != 0 && global_rows == 0 { return false }
     out.globals = global_count.to_u32()
+    let bsp_count = chupa.halo.u32_le(tags, root + 1444).to_i32()
+    if bsp_count <= 0 || bsp_count > 32 { return false }
+    out.bsp_count = bsp_count
     if !hs_campaign_load(tags, root, script_count, script_rows,
         global_count, global_rows, mut out.hs) { return false }
     true
@@ -496,6 +511,11 @@ pub fn campaign_reset(mut state: CampaignState,
     state.shots = 0
     state.kills = 0
     state.script_ticks = 0
+    state.won_requested = false
+    state.save_requested = false
+    state.current_bsp = 0
+    state.bsp_switch_requested = -1
+    state.cinematic_active = false
     hs_campaign_reset(mut state)
     effects_runtime_reset(mut state.fx)
     devices_runtime_reset(mut state.devices)
@@ -1535,6 +1555,32 @@ pub fn campaign_attach_scenario_objects(mut state: CampaignState,
         i += 1
     }
     devices_runtime_bind_scenario_objects(mut state.devices, placements)
+}
+
+pub fn campaign_hs_request_switch_bsp(mut state: CampaignState,
+                                        index: i32) -> bool {
+    if index < 0 || index >= state.bsp_count || index == state.current_bsp {
+        return false
+    }
+    state.bsp_switch_requested = index
+    true
+}
+
+// Consume a pending script BSP switch after the tick commits. The renderer
+// host applies the residency/activation change for the returned index.
+pub fn campaign_take_bsp_switch(mut state: CampaignState) -> i32 {
+    let target = state.bsp_switch_requested
+    state.bsp_switch_requested = -1
+    if target < 0 || target >= state.bsp_count ||
+        target == state.current_bsp { return -1 }
+    state.current_bsp = target
+    target
+}
+
+pub fn campaign_take_save_request(mut state: CampaignState) -> bool {
+    let requested = state.save_requested
+    state.save_requested = false
+    requested
 }
 
 fn campaign_hs_ai_ref_matches(actor: AiActor, ai_value: i32) -> bool {

@@ -198,7 +198,7 @@ struct game_options;
 #include "tag_files/tag_files.h"
 #include "cseries/cseries_windows.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
-#include "../multiplayer/game_modes.h" /* port: the game modes layer (docs/modes.md) */
+#include "game_modes.h" /* port: the game modes layer (docs/modes.md) */
 #include "lua_scripting.h" /* port: mods' Lua scripts (port/linux/game/lua_scripting.c) */
 #include "ragdolls.h" /* port: display.ragdolls (port/linux/game/ragdolls.c) */
 #include "opensauce_transforms.h" /* port: port/linux/game/opensauce_transforms.c */

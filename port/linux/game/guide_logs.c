@@ -23,10 +23,10 @@ under gamescope, the Steam Deck's Game Mode, which has none).
 
 #ifdef HALO_GUIDE
 
-#include "../../../../port/linux/src/ui_overlay.h"
-#include "../../../../port/linux/src/guide_layout.h"
-#include "../../../../port/linux/src/log_send.h"
-#include "../../../../port/linux/src/port_folders.h"
+#include "../src/ui_overlay.h"
+#include "../src/guide_layout.h"
+#include "../src/log_send.h"
+#include "../src/port_folders.h"
 #include "guide_logs.h"
 
 #include <stdint.h>

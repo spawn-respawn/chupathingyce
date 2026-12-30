@@ -42,9 +42,9 @@ carries. A tag names no one; the host learns only which machines share one.
 
 #ifdef HALO_GAME_BROWSER
 #ifndef HALO_CONSOLE_NO_GUIDE
-#include "../../../../port/linux/src/delta_wire.h"
-#include "../../../../port/linux/src/delta_peer.h"
-#include "../../../../port/linux/src/party_teams_plan.h"
+#include "../src/delta_wire.h"
+#include "../src/delta_peer.h"
+#include "../src/party_teams_plan.h"
 #endif
 #endif
 

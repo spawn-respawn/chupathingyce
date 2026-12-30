@@ -66,8 +66,8 @@ invite (JOIN_REASON_PASSWORD_INVITE, network_game_client_rejected_by_game).
 #include "halo_join_reasons.h"
 #include "direct_join.h"
 #include "lobby_screen.h"
-#include "../../../../port/linux/src/direct_address.h"
-#include "../../../../port/linux/src/log_address.h"
+#include "../src/direct_address.h"
+#include "../src/log_address.h"
 
 #include <stdio.h>
 #include <stdlib.h>

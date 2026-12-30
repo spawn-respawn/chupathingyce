@@ -82,8 +82,8 @@ same datum index (identifier and all), so that any message can name one:
 #ifdef HALO_GAME_BROWSER
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
-#include "../../../../port/linux/src/delta_wire.h"
-#include "../../../../port/linux/src/delta_peer.h"
+#include "../src/delta_wire.h"
+#include "../src/delta_peer.h"
 
 /* (Delta Peer's object sync, below) */
 static void delta_host_vitals_pass(int32_t machine_index);

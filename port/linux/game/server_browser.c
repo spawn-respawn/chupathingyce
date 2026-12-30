@@ -21,7 +21,7 @@ main menu, then joins that host again (browser_screen_map_missing).
 #include "game_assets.h"
 #include "halo_server_browser.h"
 #include "halo_ui_map_list.h"
-#include "../../../../port/linux/src/map_download.h"
+#include "../src/map_download.h"
 
 #include <stdio.h>
 #include <string.h>

@@ -106,7 +106,7 @@ symbols in this file:
 #include "objects/widgets/lightning.h"
 #include "objects/widgets/widgets.h"
 #include "state/registry.h"
-#include "../../gameplay/devices/device_group_store.h"
+#include "../devices/device_group_store.h"
 #endif
 #include "game.h"
 #include "cutscene/cinematics.h"

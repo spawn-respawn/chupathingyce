@@ -76,12 +76,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "lua_scripting.h"
 #include "lua_twiddlings.h"
 #include "spv3_mode.h"
-#include "../../../../port/linux/src/posix.h"
-#include "../../../../port/linux/src/spv3_installer.h"
+#include "../src/posix.h"
+#include "../src/spv3_installer.h"
 #ifdef HALO_CUSTOM_EDITION
 #include "halo_map_families.h"
 #endif
-#include "../../../../port/third_party/lua/lualib.h"
+#include "../../third_party/lua/lualib.h"
 
 #include <stdarg.h>
 #include <stdio.h>

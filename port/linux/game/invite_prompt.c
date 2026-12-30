@@ -32,10 +32,10 @@ typing begins again.
 #include "cseries/cseries_windows.h"
 #include "input/input.h"
 #include "interface/event_manager.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/ui_overlay.h"
 #include "halo_ui_pointer.h"
 #include "halo_join_reasons.h"
-#include "../../../../port/linux/src/port_folders.h"
+#include "../src/port_folders.h"
 
 #include <stdio.h>
 

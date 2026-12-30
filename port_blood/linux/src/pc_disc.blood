@@ -253,7 +253,7 @@ test "PC disc names descriptors records and extraction flow" {
     let directory = pc_disc_parse_record(mut_dir, 2048, 0)
     assert directory.valid && directory.directory &&
         directory.name == "MAP.MAP"
-    let padding = pc_disc_parse_record([0; 4], 2048, 0)
+    let padding = pc_disc_parse_record([0u8; 4], 2048, 0)
     assert padding.padding && !padding.damaged
     let truncated = pc_disc_parse_record(record, 10, 0)
     assert truncated.damaged

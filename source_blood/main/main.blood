@@ -3878,7 +3878,8 @@ fn drain_audio(stream: u64, mut scene: chupa.halo.SoundScene, bank: chupa.halo.S
 // widget tree; gameplay pause and confirm screens come from the active raw
 // map's own ui widget collection, just as the original game loads them.
 fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
-             frames: u64, capture_path: str, menu: bool, folder: str, art: str, raw_map: str) -> bool
+             frames: u64, capture_path: str, menu: bool, folder: str, art: str,
+             raw_map: str, save_path: str, auto_win: bool) -> bool
     needs { std.sys.Stdio, std.sys.Fs, std.Unsafe, WindowFocus, Overlay, chupa.app.AppHost,
             chupa.platform.GlbHost, chupa.halo.MapCompression, chupa.halo_banks.ScnHost }
     fails { std.sys.IoError } {
@@ -3911,6 +3912,14 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
     let escape_prev = false
     let dead_frames: u32 = 0
     let spawn_choice: u64 = 0
+    let campaign_transition_frames: u32 = 0
+    let saved_profile = campaign_save_profile_load_or_default(save_path)
+    if game.campaign {
+        game.progress = campaign_progress_from_profile(game.progress.level,
+            saved_profile)
+        if auto_win { game.progress.succeeded = true }
+        let _ = world_capture_checkpoint(mut game)
+    }
     let click = chupa.halo.render_clip(chupa.halo.load_xad(std.path.join(folder, "accept.xad")), 44100)
     let cursor = chupa.halo.render_clip(chupa.halo.load_xad(std.path.join(folder, "cursor.xad")), 44100)
     let input: [chupa.app.AppInput; 1] = [chupa.app.AppInput {
@@ -4083,6 +4092,18 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                 mouse_relative = true
             }
             audio_started = true
+            if solo {
+                game.progress = campaign_progress_from_profile(
+                    game.progress.level, saved_profile)
+                let _ = player_profile_update_last_level_played(
+                    mut saved_profile, game.progress.level.to_i16())
+                if save_path.len() != 0 {
+                    let _ = campaign_save_profile_write(save_path,
+                        saved_profile)
+                }
+                if auto_win { game.progress.succeeded = true }
+                let _ = world_capture_checkpoint(mut game)
+            }
             chupa.halo.sound_begin(mut game.sound, game.bank)
             out("menu: selected ${path}\n")?
         }
@@ -4137,7 +4158,12 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                     dead_frames += 1
                     let limit: u32 = if game.campaign { 45 } else { 150 }
                     if dead_frames >= limit {
-                        if restart_scenario(mut game, spawn_choice) {
+                        if game.campaign && world_restore_checkpoint(mut game) {
+                            dead_frames = 0
+                            wait_release = true
+                            cache[0] = 0xffffffffffffffff
+                            out("campaign: restored checkpoint\n")?
+                        } else if restart_scenario(mut game, spawn_choice) {
                             dead_frames = 0
                             wait_release = true
                             cache[0] = 0xffffffffffffffff
@@ -4160,6 +4186,91 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
                     out("native: audio submission failed\n")?
                     return false
                 }
+                if game.campaign && game.gear.health > 0.0 {
+                    if campaign_take_save_request(mut game.campaign_state) {
+                        let _ = world_capture_checkpoint(mut game)
+                    }
+                    let switched_bsp = campaign_take_bsp_switch(
+                        mut game.campaign_state)
+                    if switched_bsp >= 0 {
+                        out("campaign: switched to BSP ${switched_bsp}\n")?
+                    }
+                    if campaign_checkpoint_due(game, game.checkpoint) {
+                        let _ = world_capture_checkpoint(mut game)
+                    }
+                }
+                if game.campaign && game.gear.health > 0.0 &&
+                    game.progress.succeeded {
+                    if campaign_transition_frames == 0 {
+                        out("campaign: level complete\n")?
+                    }
+                    campaign_transition_frames += 1
+                    if campaign_transition_frames >= 30 {
+                        campaign_transition_frames = 0
+                        let completed = game.progress.clone()
+                        let _ = campaign_progress_save_profile(
+                            mut saved_profile, completed, 1)
+                        if save_path.len() != 0 {
+                            let _ = campaign_save_profile_write(save_path,
+                                saved_profile)
+                        }
+                        let next_level = completed.level + 1
+                        if next_level < CAMPAIGN_LEVEL_COUNT {
+                            let next_path = campaign_map_path(next_level)
+                            let next = try { open_raw_world(next_path, true)? }
+                                catch { LoadError.Invalid => {
+                                    out("campaign: next map unavailable ${next_path}\n")?
+                                    return false
+                                }, _ => ? }
+                            chupa.app.AppHost.renderer_close(shell.renderer)
+                            shell.renderer = 0
+                            close_world(mut game)
+                            game = move next
+                            if game.skin.len() != 0 && game.skin_joint_count != 0 {
+                                shell.renderer = chupa.app.AppHost.renderer_open_skinned(host,
+                                    game.scene, game.skin.view_of(), game.skin_joint_count,
+                                    capture_enabled)
+                            } else {
+                                shell.renderer = chupa.app.AppHost.renderer_open(host,
+                                    game.scene, capture_enabled)
+                            }
+                            if shell.renderer == 0 { return false }
+                            game.progress = campaign_progress_from_profile(
+                                next_level, saved_profile)
+                            if auto_win { game.progress.succeeded = true }
+                            let _ = world_capture_checkpoint(mut game)
+                            view_state = presentation(game)
+                            if !presentation_valid(view_state) { return false }
+                            controls = chupa.halo.controls()
+                            spawn_choice = 0
+                            dead_frames = 0
+                            wait_release = true
+                            dirty = true
+                            cache[0] = 0xffffffffffffffff
+                            chupa.halo.sound_begin(mut game.sound, game.bank)
+                            out("campaign: level ${next_level} ${campaign_level_name(next_level)}\n")?
+                        } else {
+                            out("campaign: all ten levels complete\n")?
+                            ui_map_close(mut ui)
+                            if frontend_map.valid && ui_map_open(mut ui,
+                                frontend_map,
+                                "ui\\shell\\main_menu\\main_menu",
+                                UI_MAP_SOURCE_FRONTEND, false, now_ms) {
+                                ui.buttons = buttons
+                                at_menu = true
+                                dirty = true
+                                mouse_relative = false
+                                if !Overlay.mouse_mode(host, false) { return false }
+                                clear_buttons(mut controls)
+                                chupa.app.app_clock_reset(mut app_clock, now_ns)
+                            } else {
+                                ui.quit_requested = true
+                            }
+                        }
+                    }
+                } else {
+                    campaign_transition_frames = 0
+                }
             }
             if scenario && game.gear.health > 0.0 && !hud(shell.renderer, game, mut cache) {
                 out("native: HUD drawing failed\n")?
@@ -4177,6 +4288,11 @@ fn main_loop(mut shell: Shell, mut game: World, hidden: bool,
         mut_frame += 1
         if frames > 0 && mut_frame >= frames { break }
         chupa.app.AppHost.yield_ms(1)
+    }
+    if save_path.len() != 0 && game.campaign {
+        let _ = campaign_progress_save_profile(mut saved_profile,
+            game.progress, 1)
+        let _ = campaign_save_profile_write(save_path, saved_profile)
     }
     if audio_started && !drain_audio(audio_stream, mut game.sound, game.bank) {
         out("native: audio drain failed\n")?

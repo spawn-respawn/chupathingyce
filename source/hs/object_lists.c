@@ -58,7 +58,7 @@ symbols in this file:
 #include "object_lists.h"
 
 #include "memory/data.h"
-#include "../../gameplay/objects/reference_lists.h"
+#include "../objects/reference_lists.h"
 
 /* ---------- constants */
 
@@ -85,7 +85,7 @@ struct data_array *object_list_data;
 /* ---------- public code */
 
 #ifdef CHUPA_SHELL
-#include "simulation_pools.h"
+#include "../game/state/simulation_pools.h"
 #include "serialization/schema.h"
 
 /* The generation is in the DPM1 handle. Skip the unused word in both

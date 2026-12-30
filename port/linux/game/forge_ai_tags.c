@@ -83,9 +83,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "models/model_definitions.h"
 #include "tag_schema.h"
 #include "forge_ai_tags.h"
-#include "../../../../port/linux/game/content_map_header.h"
+#include "./content_map_header.h"
 #include "map_kind.h"
-#include "../../../../port/third_party/zlib/zlib_prefixed.h"
+#include "../../third_party/zlib/zlib_prefixed.h"
 
 #include <xtl.h>
 #include <stdio.h>

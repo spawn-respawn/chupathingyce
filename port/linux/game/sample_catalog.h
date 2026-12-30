@@ -1,7 +1,7 @@
 #ifndef CHUPA_SAMPLE_CATALOG_H
 #define CHUPA_SAMPLE_CATALOG_H
 
-#include "../../../../engine/assets/asset_source.h"
+#include "../../../engine/assets/asset_source.h"
 #include "records.h"
 
 /* Owns the decoded entries, borrows only the sample bank after open. */

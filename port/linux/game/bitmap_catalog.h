@@ -1,7 +1,7 @@
 #ifndef CHUPA_BITMAP_CATALOG_H
 #define CHUPA_BITMAP_CATALOG_H
 
-#include "../../../../engine/assets/asset_source.h"
+#include "../../../engine/assets/asset_source.h"
 #include "records.h"
 #include <stdbool.h>
 

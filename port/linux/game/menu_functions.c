@@ -65,32 +65,32 @@ their handlers open opens.
 
 #include "halo_menus.h"
 /* (internet play: the platform layer's) */
-#include "../../../../port/linux/src/p2p.h"
-#include "../../../../port/linux/src/controller_layout.h"
+#include "../src/p2p.h"
+#include "../src/controller_layout.h"
 /* (Network Setup's INSTALL UPDATE: the self-updater's) */
-#include "../../../../port/linux/src/update.h"
+#include "../src/update.h"
 #ifdef HALO_GUIDE
 #include "halo_menu_screens.h"
 #include "halo_ui_map_list.h"
 #endif
 #include "networking/network_connection.h"
 /* (the game list's filter and the campaign levels: every build) */
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/launcher.h"
+#include "../src/browser.h"
+#include "../src/launcher.h"
 #include "delta.h"
 #ifdef HALO_GAME_BROWSER
 #include "halo_port_limits.h"
 #endif
 #ifdef HALO_GAME_BROWSER
 #include "direct_join.h"
-#include "../../../../port/linux/src/direct_address.h"
+#include "../src/direct_address.h"
 #endif
 #include "mcc_maps.h"
 #ifdef HALO_GAME_BROWSER
 /* (game type files: the dedicated server's, gametype_files.c) */
-#include "../../../../port/linux/host/server_config.h"
-#include "../../../../port/linux/host/server_gametype_variant.h"
-#include "../../../../port/linux/src/gametype_folder.h"
+#include "../host/server_config.h"
+#include "../host/server_gametype_variant.h"
+#include "../src/gametype_folder.h"
 #include "gametype_files.h"
 #include "halo_port_features.h"
 #ifdef HALO_PORT_MODERN_LIGHTING

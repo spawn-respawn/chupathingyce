@@ -73,7 +73,7 @@ with the check as they load.
 #include "ce_map_checks.h"
 #include "content_sha256.h"
 #include "content_map_header.h"
-#include "../../port/third_party/zlib/zlib_prefixed.h"
+#include "../../third_party/zlib/zlib_prefixed.h"
 #include "map_kind.h"
 #ifdef HALO_HALO2
 #include "ce_map_tags.h"

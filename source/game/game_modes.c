@@ -32,7 +32,7 @@ Where each rule lives:
 #include "objects/objects.h"
 #include "units/units.h"
 #include "networking/network_game_globals.h"
-#include "../../../port/linux/game/network_rules.h"
+#include "../../port/linux/game/network_rules.h"
 
 #include "game_modes.h"
 

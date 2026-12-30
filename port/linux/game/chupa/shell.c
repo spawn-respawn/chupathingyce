@@ -1,11 +1,11 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
-#include "../halo/assets/media/v5/banks.h"
-#include "../halo/assets/media/v5/v5_media.h"
+#include "../v5/banks.h"
+#include "../v5/v5_media.h"
 #include "bsp_catalog.h"
 #include "model_catalog.h"
 #include "object_catalog.h"
-#include "../halo/state/simulation_clock.h"
-#include "../../engine/memory/arena.h"
+#include "../../../../source/game/state/simulation_clock.h"
+#include "../../../../engine/memory/arena.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>

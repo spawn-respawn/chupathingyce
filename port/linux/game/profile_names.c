@@ -30,12 +30,12 @@ without one it proves as the copy's own account.
 #include "text/unicode.h"
 #include "interface/player_ui.h"
 #include "networking/network_game_manager.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/delta_profile.h"
-#include "../../../../port/linux/src/delta_peer.h"
-#include "../../../../port/linux/src/identity.h"
-#include "../../../../port/linux/src/networks.h"
-#include "../../../../port/linux/src/developer_flames_rules.h"
+#include "../src/browser.h"
+#include "../src/delta_profile.h"
+#include "../src/delta_peer.h"
+#include "../src/identity.h"
+#include "../src/networks.h"
+#include "../src/developer_flames_rules.h"
 #include "halo_profile_screen.h"
 
 #include <stdio.h>

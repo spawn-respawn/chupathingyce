@@ -39,9 +39,9 @@ line of the HUD's messages instead (game_stats.c).
 #include "interface/ui_widget.h"
 #include "rasterizer/rasterizer.h"
 #include "render/render.h"
-#include "../../../../port/linux/src/medal_icons.h"
-#include "../../../../port/linux/src/medal_lines.h"
-#include "../../../../port/linux/src/ui_overlay.h"
+#include "../src/medal_icons.h"
+#include "../src/medal_lines.h"
+#include "../src/ui_overlay.h"
 #include "medal_hud.h"
 
 uint32_t system_milliseconds(void);

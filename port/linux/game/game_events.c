@@ -58,12 +58,12 @@ Called each frame from game_stats_update (main.c).
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
 #include "structures/structure_bsp_definitions.h"
-#include "../../../../port/linux/src/browser.h"
-#include "../../../../port/linux/src/event_log.h"
-#include "../../../../port/linux/src/delta_maps.h"
+#include "../src/browser.h"
+#include "../src/event_log.h"
+#include "../src/delta_maps.h"
 #include "delta.h"
-#include "../../../../port/linux/src/map_report.h"
-#include "../../../../port/linux/src/posix.h"
+#include "../src/map_report.h"
+#include "../src/posix.h"
 #if HALO_MPBOTS
 #include "mpbots.h"
 #endif

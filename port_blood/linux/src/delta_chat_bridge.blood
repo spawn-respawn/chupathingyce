@@ -447,8 +447,7 @@ test "delta chat bridge entries config and cleaning" {
     let entry = delta_chat_bridge_write_line(7, 9, "hello")
     assert entry[0] == 7 && entry[1] == 9 && entry[4] == 104 &&
         entry[8] == 111 && entry[9] == 0
-    let line = delta_chat_bridge_read_line(entry, 68) ??
-        DeltaChatBridgeLine { player: 0, flags: 0, text: "" }
+    let line = delta_chat_bridge_read_line(entry, 68) ?? DeltaChatBridgeLine { player: 0, flags: 0, text: "" }
     assert line.player == 7 && line.flags == 9 && line.text == "hello"
     assert delta_chat_bridge_read_line(entry, 67) is .None
     let empty = delta_chat_bridge_write_line(1, 2, "")

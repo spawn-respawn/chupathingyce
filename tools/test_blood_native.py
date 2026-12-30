@@ -155,6 +155,51 @@ class BloodNativeExecutableTest(unittest.TestCase):
         self.assertIn('frontend: main menu', result.stdout)
         self.assertGreater(capture.stat().st_size, 1024 * 1024)
 
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/d40.map').is_file(),
+                         'local campaign maps missing')
+    def test_all_ten_campaign_maps_validate_scripts_cinematics_bsps_checkpoint_and_save(self):
+        levels = ['a10', 'a30', 'a50', 'b30', 'b40', 'c10', 'c20', 'c40', 'd20', 'd40']
+        for index, name in enumerate(levels):
+            save = Path(self.tmp.name) / f'campaign-{name}.bin'
+            result = subprocess.run(
+                [str(self.binary), '--campaign-map',
+                 str(ROOT / f'build/all-maps-bc1-test/source/{name}.map'),
+                 '--smoke', '--save-file', str(save)],
+                cwd=ROOT, capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(f'campaign: level {index} ', result.stdout)
+            self.assertIn('campaign integration:', result.stdout)
+            self.assertIn('checkpoint=ok save=ok', result.stdout)
+            # The profile block records this mission's normal-difficulty bit.
+            self.assertTrue(save.is_file(), name)
+            self.assertEqual(save.read_bytes()[28 + index], 2, name)
+
+    @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/d40.map').is_file(),
+                         'local campaign maps missing')
+    def test_campaign_completion_transitions_all_ten_levels_and_persists_profile(self):
+        save = Path(self.tmp.name) / 'campaign-progress.bin'
+        result = subprocess.run(
+            [str(self.binary), '--campaign-map',
+             str(ROOT / 'build/all-maps-bc1-test/source/a10.map'),
+             '--play', '--hidden', '--auto-win', '--frames', '350',
+             '--save-file', str(save)],
+            cwd=ROOT, capture_output=True, text=True, timeout=180)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('campaign: all ten levels complete', result.stdout)
+        for level in range(1, 10):
+            self.assertIn(f'campaign: level {level} ', result.stdout)
+        self.assertTrue(save.is_file())
+        self.assertEqual(list(save.read_bytes()[28:38]), [2] * 10)
+        # A fresh process loads the completed profile, applies it to the new
+        # map and writes it back without losing the completion bits.
+        again = subprocess.run(
+            [str(self.binary), '--campaign-map',
+             str(ROOT / 'build/all-maps-bc1-test/source/a10.map'),
+             '--play', '--hidden', '--frames', '1', '--save-file', str(save)],
+            cwd=ROOT, capture_output=True, text=True, timeout=120)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertEqual(list(save.read_bytes()[28:38]), [2] * 10)
+
     @unittest.skipUnless((ROOT / 'build/all-maps-bc1-test/source/a10.map').is_file(),
                          'local a10.map missing')
     def test_campaign_map_starts_without_a_converted_package(self):
