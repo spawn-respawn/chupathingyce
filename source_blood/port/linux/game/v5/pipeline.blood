@@ -229,6 +229,13 @@ pub fn live_geometry_pipeline(tags: [u8], structures: [u8],
     live_model_geometry(tags, geometry.view_of(), mut out)
 }
 
+pub fn live_skinned_geometry_pipeline(tags: [u8], structures: [u8],
+    bank_start: u32, mut out: [u8]) -> u64 {
+    let geometry = pipeline_geometry(tags, structures, bank_start)
+    if geometry.len() == 0 { return 0 }
+    live_skinned_model_geometry(tags, geometry.view_of(), mut out)
+}
+
 pub fn live_scene_build(tags: [u8], pixels: [u8], geometry: [u8],
     instances: [u8], instance_count: u32, mut out: [u8]) -> u64 needs { ScnHost } {
     scene_instances(tags, pixels, geometry, instances, instance_count, mut out)

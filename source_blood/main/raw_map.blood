@@ -10,6 +10,82 @@ struct RawWorldAssets {
     structures: Vec<u8>,
     geometry: Vec<u8>,
     collision: Vec<u8>,
+    skin: Vec<u8>,
+}
+
+fn rm_u16le(data: [u8], at: u64) -> u16 {
+    (data[at].to_u32() | (data[at + 1].to_u32() << 8)).to_u16()
+}
+
+fn rm_push_u16(mut out: Vec<u8>, value: u16) {
+    out.push(value.to_u8())
+    out.push((value >> 8).to_u8())
+}
+
+fn rm_push_f32(mut out: Vec<u8>, value: f32) {
+    rm_push_u32(mut out, value.to_bits())
+}
+
+// Build per-vertex skin influences in CSC1 vertex order from CGEO v2. Rigid
+// BSP and fallback model vertices bind fully to root joint 0.
+pub fn raw_world_skin(geometry: [u8]) -> Vec<u8> {
+    let out = Vec.new<u8>()
+    if geometry.len() < 16 || chupa.halo.u32_le(geometry, 0) != 0x4f454743 { return out }
+    if chupa.halo.u32_le(geometry, 4) != 2 { return out }
+    let sections = chupa.halo.u32_le(geometry, 8).to_u64()
+    if sections == 0 || sections > 16 || 16 + sections * 56 > geometry.len() {
+        return out
+    }
+    let mut_prims: u64 = 0
+    let s: u64 = 0
+    while s < sections {
+        mut_prims += chupa.halo.u32_le(geometry, 16 + s * 56 + 4).to_u64()
+        s += 1
+    }
+    let prim_base = 16 + sections * 56
+    let vert_base = prim_base + mut_prims * 32
+    if vert_base > geometry.len() || mut_prims > 2048 { return out }
+    let p: u64 = 0
+    while p < mut_prims {
+        let prim = prim_base + p * 32
+        if prim + 32 > geometry.len() { return Vec.new<u8>() }
+        let first = chupa.halo.u32_le(geometry, prim + 20).to_u64()
+        let count = chupa.halo.u32_le(geometry, prim + 24).to_u64()
+        if count > 65535 || (first + count) * 56 + vert_base > geometry.len() {
+            return Vec.new<u8>()
+        }
+        let vi: u64 = 0
+        while vi < count {
+            let src = vert_base + (first + vi) * 56
+            let j0 = rm_u16le(geometry, src + 32).to_u32()
+            let j1 = rm_u16le(geometry, src + 34).to_u32()
+            let j2 = rm_u16le(geometry, src + 36).to_u32()
+            let j3 = rm_u16le(geometry, src + 38).to_u32()
+            let w0 = chupa.halo.read_f32(geometry, src + 40)
+            let w1 = chupa.halo.read_f32(geometry, src + 44)
+            let w2 = chupa.halo.read_f32(geometry, src + 48)
+            let w3 = chupa.halo.read_f32(geometry, src + 52)
+            let sum = (w0 + w1 + w2 + w3).to_f64()
+            let valid = j0 < 60 && j1 < 60 && j2 < 60 && j3 < 60 &&
+                w0.is_finite() && w1.is_finite() && w2.is_finite() && w3.is_finite() &&
+                w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0 && w3 >= 0.0 &&
+                w0 <= 1.0 && w1 <= 1.0 && w2 <= 1.0 && w3 <= 1.0 &&
+                std.f64.abs(sum - 1.0) <= 0.0001
+            if valid {
+                out.push(j0.to_u8()); out.push(j1.to_u8())
+                out.push(j2.to_u8()); out.push(j3.to_u8())
+                rm_push_f32(mut out, w0); rm_push_f32(mut out, w1)
+                rm_push_f32(mut out, w2); rm_push_f32(mut out, w3)
+            } else {
+                out.push(0); out.push(0); out.push(0); out.push(0)
+                rm_push_f32(mut out, 1.0); rm_push_f32(mut out, 0.0)
+                rm_push_f32(mut out, 0.0); rm_push_f32(mut out, 0.0)
+            }
+            vi += 1
+        }
+        p += 1
+    }
+    out
 }
 
 @derive(Copy)
@@ -202,7 +278,8 @@ fn rm_pick(catalog: [u8]) -> Vec<u8> {
 fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldAssets
     needs { std.sys.Fs, chupa.halo_banks.ScnHost } {
     let empty = RawWorldAssets { tags: Vec.new<u8>(), pixels: Vec.new<u8>(),
-        structures: Vec.new<u8>(), geometry: Vec.new<u8>(), collision: Vec.new<u8>() }
+        structures: Vec.new<u8>(), geometry: Vec.new<u8>(), collision: Vec.new<u8>(),
+        skin: Vec.new<u8>() }
     let raw = bank.data.view_of()
     if bank.tags < 36 { return empty }
     let tag_start = bank.tags - 36
@@ -218,17 +295,29 @@ fn load_raw_world_assets(bank: chupa.halo.SoundBank, map_path: str) -> RawWorldA
     let tags_view = tags.view_of()
     let structures_view = structures.view_of()
     let none: [u8; 0] = []
-    let scene_size = chupa.halo_banks.live_geometry_pipeline(tags_view,
+    let scene_size = chupa.halo_banks.live_skinned_geometry_pipeline(tags_view,
         structures_view, 2048, mut none)
+    let skinned = true
+    if scene_size == 0 || scene_size > 0x20000000 {
+        skinned = false
+        scene_size = chupa.halo_banks.live_geometry_pipeline(tags_view,
+            structures_view, 2048, mut none)
+    }
     if scene_size == 0 || scene_size > 0x20000000 { return empty }
     let geometry = std.Vec.zeroed_u8(scene_size)
-    if chupa.halo_banks.live_geometry_pipeline(tags_view,
+    if skinned {
+        if chupa.halo_banks.live_skinned_geometry_pipeline(tags_view,
+            structures_view, 2048, mut geometry.view_of_mut()) != scene_size {
+            return empty
+        }
+    } else if chupa.halo_banks.live_geometry_pipeline(tags_view,
         structures_view, 2048, mut geometry.view_of_mut()) != scene_size { return empty }
+    let skin = if skinned { raw_world_skin(geometry.view_of()) } else { Vec.new<u8>() }
     let collision = rm_catalog_collision(tags_view, structures_view)
     if collision.len() == 0 { return empty }
     let _ = map_path
     RawWorldAssets { tags: tags, pixels: pixels, structures: structures,
-        geometry: geometry, collision: collision }
+        geometry: geometry, collision: collision, skin: skin }
 }
 
 fn rm_push_u32(mut data: Vec<u8>, value: u32) {
@@ -236,10 +325,6 @@ fn rm_push_u32(mut data: Vec<u8>, value: u32) {
     data.push((value >> 8).to_u8())
     data.push((value >> 16).to_u8())
     data.push((value >> 24).to_u8())
-}
-
-fn rm_push_f32(mut data: Vec<u8>, value: f32) {
-    rm_push_u32(mut data, std.f32.to_bits(value))
 }
 
 fn rm_render_matrix(position: chupa.simulation.SimPoint,

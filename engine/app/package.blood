@@ -9,6 +9,7 @@ Package {
         "chupa_app_open_window",
         "chupa_app_close_window",
         "chupa_app_renderer_open",
+        "chupa_app_renderer_open_skinned",
         "chupa_app_renderer_draw",
         "chupa_app_renderer_capture",
         "chupa_app_renderer_close",

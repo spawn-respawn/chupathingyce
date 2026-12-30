@@ -109,10 +109,10 @@ pub fn prepare_frame(mut p: Presentation, game: World) -> GameCamera needs { std
     p.camera
 }
 
-fn place_model(mut poses: [chupa.render.SubDrawPose], slot: u64,
+fn place_model_with_pose(mut poses: [chupa.render.SubDrawPose], slot: u64,
     bindings: [RawModelBinding], model_index: i32,
     position: chupa.simulation.SimPoint, forward: chupa.simulation.SimPoint,
-    up: chupa.simulation.SimPoint) -> u64 {
+    up: chupa.simulation.SimPoint, pose_addr: u64) -> u64 {
     if model_index == -1 { return slot }
     let found = rm_binding_find(bindings, model_index.to_u32() & 65535)
     if found < 0 { return slot }
@@ -123,7 +123,7 @@ fn place_model(mut poses: [chupa.render.SubDrawPose], slot: u64,
     let k: u64 = 0
     while k < count {
         poses[slot + k].world = chupa.render.Mat4 { m: matrix }
-        poses[slot + k].pose = 0
+        poses[slot + k].pose = pose_addr
         poses[slot + k].primitive = binding.first + k.to_u32() + 1
         poses[slot + k].hidden = false
         k += 1
@@ -131,7 +131,24 @@ fn place_model(mut poses: [chupa.render.SubDrawPose], slot: u64,
     slot + count
 }
 
-fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World) {
+fn place_model(mut poses: [chupa.render.SubDrawPose], slot: u64,
+    bindings: [RawModelBinding], model_index: i32,
+    position: chupa.simulation.SimPoint, forward: chupa.simulation.SimPoint,
+    up: chupa.simulation.SimPoint) -> u64 {
+    place_model_with_pose(mut poses, slot, bindings, model_index,
+        position, forward, up, 0)
+}
+
+fn empty_animation_pose() -> chupa.animation.Pose {
+    chupa.animation.Pose {
+        model: [chupa.animation.Matrix4 { m: [0.0; 16] }; 60],
+        skin: [chupa.animation.Matrix4 { m: [0.0; 16] }; 60],
+        count: 0,
+    }
+}
+
+fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World)
+    needs { std.Unsafe } {
     let bsp = game.bsp_instances.to_u64()
     let i: u64 = 0
     while i < poses.len() {
@@ -141,6 +158,18 @@ fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World) {
         i += 1
     }
     let bindings = game.model_bindings.view_of()
+    let no_animation_tags: [u8; 0] = []
+    let animation_tags: [u8] = if game.bank.tags >= 36 &&
+        game.bank.tags <= game.bank.tag_end &&
+        game.bank.tag_end <= game.bank.data.len() {
+        game.bank.data[game.bank.tags - 36..game.bank.tag_end]
+    } else { no_animation_tags }
+    // Animation advances once per simulation tick (30 Hz). CampaignState.ticks
+    // is incremented by campaign_tick on each simulated tick and reset by
+    // restart_scenario, so the pose clock stays deterministic and cannot drift
+    // with presentation frame count.
+    let pose_seconds = game.campaign_state.ticks.to_f32() / 30.0
+    let mut_pose_slot: u32 = 0
     let mut_slot = bsp
     let id = object_map_first(game.objects)
     while id != 0xffffffff && mut_slot < poses.len() {
@@ -156,8 +185,26 @@ fn update_live_poses(mut poses: [chupa.render.SubDrawPose], game: World) {
             let position = object_datum_position(game.objects, id)
             let forward = object_datum_forward(game.objects, id)
             let up = object_datum_up(game.objects, id)
-            mut_slot = place_model(mut poses, mut_slot, bindings,
-                definition.model_index, position, forward, up)
+            let mut_pose_addr: u64 = 0
+            if definition.animation_graph_index != -1 &&
+                mut_pose_slot < game.animation_pose_capacity &&
+                game.animation_pose_base != 0 {
+                let sampled: [chupa.animation.Pose; 1] = [empty_animation_pose()]
+                if chupa.halo.model_animation_sample_pose(
+                    game.animation_table, animation_tags,
+                    definition.model_index.to_u32() & 65535,
+                    definition.animation_graph_index, pose_seconds, mut sampled) {
+                    let address = game.animation_pose_base +
+                        mut_pose_slot.to_u64() *
+                        std.mem.size_of<chupa.animation.Pose>()
+                    std.ffi.MutPtr.from_raw<chupa.animation.Pose>(address)
+                        .write_at(0, sampled[0])
+                    mut_pose_addr = address
+                    mut_pose_slot += 1
+                }
+            }
+            mut_slot = place_model_with_pose(mut poses, mut_slot, bindings,
+                definition.model_index, position, forward, up, mut_pose_addr)
         }
         let next = object_map_next(game.objects, id)
         if next == id { break }
@@ -343,11 +390,12 @@ test "dynamic model placement fills slots and rejects exhausted or missing range
         world: chupa.render.Mat4 { m: [0.0; 16] },
         pose: 0, primitive: 0, hidden: true,
     }; 3]
-    let next = place_model(mut poses, 1, bindings, 42,
+    let next = place_model_with_pose(mut poses, 1, bindings, 42,
         chupa.simulation.SimPoint { x: 1.0, y: 2.0, z: 3.0 },
         chupa.simulation.SimPoint { x: 1.0, y: 0.0, z: 0.0 },
-        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 })
+        chupa.simulation.SimPoint { x: 0.0, y: 0.0, z: 1.0 }, 0x1234)
     assert next == 3
+    assert poses[1].pose == 0x1234 && poses[2].pose == 0x1234
     assert poses[0].hidden && poses[0].primitive == 0
     assert !poses[1].hidden && poses[1].primitive == 8
     assert !poses[2].hidden && poses[2].primitive == 9

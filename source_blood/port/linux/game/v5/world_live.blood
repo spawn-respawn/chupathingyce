@@ -665,7 +665,7 @@ pub fn world_live_geometry(tags: [u8], bsp_geometry: [u8], environment: [u8],
 // Extract every model tag once into a shared primitive range. Object instances
 // reference these ranges through (model slot, first primitive, count) bindings.
 fn models_pass(tags: [u8], bsp_geometry: [u8], mut out: [u8], write: bool,
-    probe: LivePlan) -> LivePlan fails { CatalogError, chupa.serialization.ReadError } {
+    probe: LivePlan, skinned: bool) -> LivePlan fails { CatalogError, chupa.serialization.ReadError } {
     if tags.len() < 36 || tags.len() > 0x1600000 || !class_at(tags, 32, 115, 103, 97, 116) {
         fail CatalogError.Malformed { at: 32 }
     }
@@ -703,12 +703,31 @@ fn models_pass(tags: [u8], bsp_geometry: [u8], mut out: [u8], write: bool,
         let entry = 36 + t.to_u64() * 32
         if class_at(tags, entry, 101, 100, 111, 109) {
             let before = mut_cursor
-            let next = try {
-                live_model(tags, base, tag_count, t, 0, false, 0,
-                    layout.prim_base, layout.vert_base, layout.index_base,
-                    mut_cursor, mut out, write)?
-            } catch {
-                CatalogError.Malformed { .. } => before
+            let next = if skinned {
+                let first = try {
+                    live_model(tags, base, tag_count, t, 0, true, 0,
+                        layout.prim_base, layout.vert_base, layout.index_base,
+                        mut_cursor, mut out, write)?
+                } catch {
+                    CatalogError.Malformed { .. } => before
+                }
+                if first.prim != before.prim { first } else {
+                    try {
+                        live_model(tags, base, tag_count, t, 0, false, 0,
+                            layout.prim_base, layout.vert_base, layout.index_base,
+                            mut_cursor, mut out, write)?
+                    } catch {
+                        CatalogError.Malformed { .. } => before
+                    }
+                }
+            } else {
+                try {
+                    live_model(tags, base, tag_count, t, 0, false, 0,
+                        layout.prim_base, layout.vert_base, layout.index_base,
+                        mut_cursor, mut out, write)?
+                } catch {
+                    CatalogError.Malformed { .. } => before
+                }
             }
             mut_cursor = next
             let count = mut_cursor.prim - before.prim
@@ -739,14 +758,14 @@ fn models_pass(tags: [u8], bsp_geometry: [u8], mut out: [u8], write: bool,
     plan
 }
 
-pub fn live_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64 {
+fn live_model_geometry_mode(tags: [u8], bsp_geometry: [u8], mut out: [u8], skinned: bool) -> u64 {
     let empty: [u8; 0] = []
     let zero = LivePlan {
         model_prims: 0, model_verts: 0, model_indices: 0,
         total_prims: 0, total_verts: 0, total_indices: 0, skin_start: 0,
         palette: 0, bindings: 0, rigs: 0, total: 0,
     }
-    let probe = try { models_pass(tags, bsp_geometry, mut empty, false, zero)? }
+    let probe = try { models_pass(tags, bsp_geometry, mut empty, false, zero, skinned)? }
         catch {
             CatalogError.Malformed { .. } |
             chupa.serialization.ReadError.Truncated { .. } => return 0
@@ -766,7 +785,7 @@ pub fn live_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64
         skin_start: probe.skin_start, palette: probe.palette,
         bindings: probe.bindings, rigs: probe.rigs, total: layout.total,
     }
-    let written = try { models_pass(tags, bsp_geometry, mut out, true, plan2)? }
+    let written = try { models_pass(tags, bsp_geometry, mut out, true, plan2, skinned)? }
         catch {
             CatalogError.Malformed { .. } |
             chupa.serialization.ReadError.Truncated { .. } => return 0
@@ -781,6 +800,14 @@ pub fn live_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64
         return 0
     }
     layout.total
+}
+
+pub fn live_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64 {
+    live_model_geometry_mode(tags, bsp_geometry, mut out, false)
+}
+
+pub fn live_skinned_model_geometry(tags: [u8], bsp_geometry: [u8], mut out: [u8]) -> u64 {
+    live_model_geometry_mode(tags, bsp_geometry, mut out, true)
 }
 
 pub fn live_model_binding_count(geometry: [u8]) -> u64 {

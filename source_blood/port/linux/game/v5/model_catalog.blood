@@ -520,3 +520,152 @@ pub fn clip_read(blob: [u8], source: [u8], tag: u32, clip: u32,
             }
             true
 }
+
+// Plain Blood accessors over the packed catalog for the runtime animation
+// graph. The FFI accessors above stay the C ABI; these avoid raw addresses so
+// World and presentation can query models and clips directly.
+pub struct CatalogRigInfo {
+    kind: i32,
+    joints: u32,
+    clips: u32,
+}
+
+pub struct CatalogJointInfo {
+    name: [u8; 32],
+    parent: i32,
+    translation: [f32; 3],
+    rotation: [f32; 4],
+}
+
+pub struct CatalogClipInfo {
+    name: [u8; 32],
+    joints: u32,
+    frames: u32,
+    frame_bytes: u32,
+    checksum: u32,
+    bytes: [u32; 3],
+    translation_mask: [u32; 2],
+    rotation_mask: [u32; 2],
+    scale_mask: [u32; 2],
+    compressed_offset: u32,
+    clip_type: u16,
+    flags: u16,
+    frame_info_type: u16,
+    next: i32,
+    offsets: [u32; 3],
+}
+
+fn model_blob_f32(blob: [u8], at: u64) -> f32 {
+    std.f32.from_bits(model_blob_u32(blob, at))
+}
+
+// Build a private, validated catalog blob for one immutable tag bank.
+pub fn catalog_blob(tags: [u8]) -> Vec<u8> {
+    let empty: [u8; 0] = []
+    let required = model_catalog(tags, mut empty)
+    if required == 0 || required > 0x10000000 { return Vec.new<u8>() }
+    let blob = std.Vec.zeroed_u8(required)
+    if model_catalog(tags, mut blob.view_of_mut()) != required ||
+        !model_blob_valid(blob.view_of()) {
+        return Vec.new<u8>()
+    }
+    blob
+}
+
+pub fn catalog_tag_count(blob: [u8]) -> u32 {
+    if !model_blob_valid(blob) { return 0 }
+    model_blob_u32(blob, 0)
+}
+
+pub fn catalog_rig(blob: [u8], tag: u32) -> Option<CatalogRigInfo> {
+    if !model_blob_valid(blob) { return .None }
+    let rig = model_rig_at(blob, tag)
+    if rig == 0xffffffffffffffff { return .None }
+    .Some(CatalogRigInfo {
+        kind: model_blob_u32(blob, rig).to_i32(),
+        joints: model_blob_u32(blob, rig + 4),
+        clips: model_blob_u32(blob, rig + 8),
+    })
+}
+
+pub fn catalog_joint(blob: [u8], tag: u32, joint: u32) -> Option<CatalogJointInfo> {
+    if !model_blob_valid(blob) { return .None }
+    let rig = model_rig_at(blob, tag)
+    if rig == 0xffffffffffffffff { return .None }
+    let joints = model_blob_u32(blob, rig + 4)
+    if joint >= joints { return .None }
+    let first = model_blob_u32(blob, rig + 12)
+    let total = model_blob_u32(blob, 8)
+    if first > total || joint > total - first { return .None }
+    let rigs = model_blob_u32(blob, 4).to_u64()
+    let at = 16 + rigs * 20 + (first + joint).to_u64() * 68
+    if at + 68 > blob.len() { return .None }
+    let name: [u8; 32] = [0; 32]
+    let i: u64 = 0
+    while i < 32 {
+        name[i] = blob[at + i]
+        i += 1
+    }
+    let translation: [f32; 3] = [
+        model_blob_f32(blob, at + 40),
+        model_blob_f32(blob, at + 44),
+        model_blob_f32(blob, at + 48),
+    ]
+    let rotation: [f32; 4] = [
+        model_blob_f32(blob, at + 52),
+        model_blob_f32(blob, at + 56),
+        model_blob_f32(blob, at + 60),
+        model_blob_f32(blob, at + 64),
+    ]
+    .Some(CatalogJointInfo {
+        name: name, parent: model_blob_u32(blob, at + 36).to_i32(),
+        translation: translation, rotation: rotation,
+    })
+}
+
+pub fn catalog_clip(blob: [u8], tag: u32, clip: u32) -> Option<CatalogClipInfo> {
+    if !model_blob_valid(blob) { return .None }
+    let at = model_clip_at(blob, tag, clip)
+    if at == 0xffffffffffffffff || at + 116 > blob.len() { return .None }
+    let name: [u8; 32] = [0; 32]
+    let i: u64 = 0
+    while i < 32 {
+        name[i] = blob[at + i]
+        i += 1
+    }
+    let next_raw = model_blob_u32(blob, at + 100)
+    .Some(CatalogClipInfo {
+        name: name,
+        joints: model_blob_u32(blob, at + 36),
+        frames: model_blob_u32(blob, at + 40),
+        frame_bytes: model_blob_u32(blob, at + 44),
+        checksum: model_blob_u32(blob, at + 48),
+        bytes: [
+            model_blob_u32(blob, at + 52),
+            model_blob_u32(blob, at + 56),
+            model_blob_u32(blob, at + 60),
+        ],
+        translation_mask: [
+            model_blob_u32(blob, at + 64),
+            model_blob_u32(blob, at + 68),
+        ],
+        rotation_mask: [
+            model_blob_u32(blob, at + 72),
+            model_blob_u32(blob, at + 76),
+        ],
+        scale_mask: [
+            model_blob_u32(blob, at + 80),
+            model_blob_u32(blob, at + 84),
+        ],
+        compressed_offset: model_blob_u32(blob, at + 88),
+        clip_type: model_blob_u16(blob, at + 92),
+        flags: model_blob_u16(blob, at + 94),
+        frame_info_type: model_blob_u16(blob, at + 96),
+        next: if next_raw == 0xffffffff { -1 } else { next_raw.to_i32() },
+        offsets: [
+            model_blob_u32(blob, at + 104),
+            model_blob_u32(blob, at + 108),
+            model_blob_u32(blob, at + 112),
+        ],
+    })
+}

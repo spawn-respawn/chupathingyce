@@ -23,6 +23,7 @@ extern service AppHost {
     fn open_window(title: [u8], width: u32, height: u32, hidden: bool) -> u64 = "chupa_app_open_window"
     fn close_window(host: u64) -> () = "chupa_app_close_window"
     fn renderer_open(host: u64, scene: [chupa.platform.GlbScene], readback: bool) -> u64 = "chupa_app_renderer_open"
+    fn renderer_open_skinned(host: u64, scene: [chupa.platform.GlbScene], skin: [u8], joint_count: u16, readback: bool) -> u64 = "chupa_app_renderer_open_skinned"
     fn renderer_draw(renderer: u64, eye_x: f32, eye_y: f32, eye_z: f32,
                      yaw: f32, pitch: f32, fov: f32, near_z: f32, far_z: f32,
                      poses: [chupa.render.SubDrawPose]) -> bool = "chupa_app_renderer_draw"

@@ -16,7 +16,12 @@ fn shell_initialize(game: World, hidden: bool, capture: bool) -> Shell
     let shell = empty
     shell.host = chupa.app.AppHost.open_window(std.bytes.of_str("ChupathingyCE"), 1280, 720, hidden)
     if shell.host == 0 { return empty }
-    shell.renderer = chupa.app.AppHost.renderer_open(shell.host, game.scene, capture)
+    if game.skin.len() != 0 && game.skin_joint_count != 0 {
+        shell.renderer = chupa.app.AppHost.renderer_open_skinned(shell.host,
+            game.scene, game.skin.view_of(), game.skin_joint_count, capture)
+    } else {
+        shell.renderer = chupa.app.AppHost.renderer_open(shell.host, game.scene, capture)
+    }
     if shell.renderer != 0 {
         shell.audio_open = chupa.app.AppHost.audio_open()
         if shell.audio_open {

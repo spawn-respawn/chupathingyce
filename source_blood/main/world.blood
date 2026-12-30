@@ -22,9 +22,44 @@ pub struct World {
     campaign: bool,
     bsp_instances: u32,
     model_bindings: Vec<RawModelBinding>,
+    animation_table: chupa.halo.ModelAnimationTable,
+    animation_arena: u64,
+    animation_pose_base: u64,
+    animation_pose_capacity: u32,
+    skin: Vec<u8>,
+    skin_joint_count: u16,
 }
 
 pub enum LoadError { Invalid }
+
+fn animation_pose_storage_create(capacity: u32) -> (u64, u64) {
+    if capacity == 0 { return (0, 0) }
+    let arena = std.arena.SlabArena.new()
+    match std.hot.try_box_new<std.arena.SlabArena>(move arena) {
+        .Ok(handle) => {
+            let bytes = capacity.to_u64() *
+                std.mem.size_of<chupa.animation.Pose>()
+            let base = std.hot.with_box_mut<std.arena.SlabArena, u64>(handle,
+                { |mut slot| slot.alloc_bytes(bytes, 16) })
+            (handle, base)
+        },
+        .Err(gone) => { gone.free(); (0, 0) },
+    }
+}
+
+fn animation_pose_storage_free(arena: u64) {
+    if arena == 0 { return }
+    match std.hot.try_box_into_inner<std.arena.SlabArena>(arena) {
+        .Some(slot) => slot.free(),
+        .None => {},
+    }
+}
+
+fn animation_pose_capacity_for(scene: chupa.platform.GlbScene) -> u32 {
+    let count = scene.instance_count
+    if count == 0 { return 16 }
+    if count > 512 { 512 } else if count < 16 { 16 } else { count.to_u32() }
+}
 
 pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str, scenario: bool, campaign: bool) -> World needs {
     std.sys.Fs, std.sys.Stdio, chupa.platform.GlbHost, std.Unsafe, chupa.halo.MapCompression
@@ -69,6 +104,15 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         out("audio: invalid or incomplete sound bank\n")?
         fail LoadError.Invalid
     }
+    let no_animation_tags: [u8; 0] = []
+    let animation_tags: [u8] = if bank.tags >= 36 && bank.tags <= bank.tag_end &&
+        bank.tag_end <= bank.data.len() {
+        bank.data[bank.tags - 36..bank.tag_end]
+    } else { no_animation_tags }
+    let animation_table = chupa.halo.model_animation_table_load(animation_tags)
+    let (animation_arena, animation_pose_base) =
+        animation_pose_storage_create(animation_pose_capacity_for(scene[0]))
+    errdefer animation_pose_storage_free(animation_arena)
     let gear = empty_gear()
     let starts = ScenarioStarts { records: Vec.new<u8>(), selected: 0, eligible: 0 }
     if scenario {
@@ -173,6 +217,10 @@ pub fn open_world(root: str, world: str, audio_path: str, definitions_path: str,
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign, bsp_instances: 0,
         model_bindings: Vec.new<RawModelBinding>(),
+        animation_table: animation_table, animation_arena: animation_arena,
+        animation_pose_base: animation_pose_base,
+        animation_pose_capacity: animation_pose_capacity_for(scene[0]),
+        skin: Vec.new<u8>(), skin_joint_count: 0,
         scene: scene, collision: world_data.collision.into_vec(), config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }
@@ -284,6 +332,7 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         fail LoadError.Invalid
     }
     out("scene: ${bsp_instances} BSP instances, ${instance_count - bsp_instances} dynamic slots, ${model_bindings.len()} model bindings\n")?
+    let skin_data = assets.skin
     let scene_data = raw_world_scene(assets.tags.view_of(),
         assets.pixels.view_of(), assets.geometry.view_of(),
         instances.view_of(), instance_count)
@@ -310,6 +359,10 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         out("native: invalid scene submission\n")?
         fail LoadError.Invalid
     }
+    let animation_table = chupa.halo.model_animation_table_load(assets.tags.view_of())
+    let (animation_arena, animation_pose_base) =
+        animation_pose_storage_create(animation_pose_capacity_for(scene[0]))
+    errdefer animation_pose_storage_free(animation_arena)
     let game = World {
         objects: objects, definitions: definitions,
         object_definitions: object_definitions, gear: gear,
@@ -317,6 +370,11 @@ pub fn open_raw_world(map_path: str, campaign: bool) -> World needs {
         campaign_state: campaign_state, vehicles: vehicles, progress: progress,
         spawn_choices: choices, campaign: campaign, bsp_instances: bsp_instances,
         model_bindings: model_bindings,
+        animation_table: animation_table, animation_arena: animation_arena,
+        animation_pose_base: animation_pose_base,
+        animation_pose_capacity: animation_pose_capacity_for(scene[0]),
+        skin: skin_data,
+        skin_joint_count: if skin_data.len() == 0 { 0 } else { 60 },
         scene: scene, collision: assets.collision, config: config, state: state,
         bank: bank, sound: chupa.halo.sound_scene(),
     }
@@ -375,6 +433,8 @@ pub fn restart_scenario(mut game: World, choice: u64) -> bool {
 }
 
 pub fn close_world(mut game: World) needs { std.Unsafe } {
+    animation_pose_storage_free(game.animation_arena)
+    game.animation_arena = 0
     chupa.halo.objects_dispose_from_old_map(mut game.objects)
     chupa.platform.free_scene(game.scene[0])
 }

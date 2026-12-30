@@ -19,6 +19,9 @@ uint64_t chupa_app_open_window(const unsigned char *title, size_t title_len,
 void chupa_app_close_window(uint64_t host);
 uint64_t chupa_app_renderer_open(uint64_t host, const void *scene,
                                  size_t scene_len, bool readback);
+uint64_t chupa_app_renderer_open_skinned(uint64_t host, const void *scene,
+    size_t scene_len, const unsigned char *skin, size_t skin_len,
+    uint16_t joint_count, bool readback);
 bool chupa_app_renderer_draw(uint64_t renderer, float eye_x, float eye_y,
                              float eye_z, float yaw, float pitch, float fov,
                              float near_z, float far_z, const void *poses,

@@ -48,6 +48,21 @@ uint64_t chupa_app_renderer_open(uint64_t host, const void *scene, size_t scene_
         (const struct chupa_scene3 *)scene, readback);
 }
 
+uint64_t chupa_app_renderer_open_skinned(uint64_t host, const void *scene,
+    size_t scene_len, const unsigned char *skin, size_t skin_len,
+    uint16_t joint_count, bool readback)
+{
+    if (!host || !scene || scene_len == 0 || !skin || skin_len == 0 ||
+        joint_count == 0 || joint_count > 60 ||
+        skin_len % sizeof(struct chupa_influence) != 0) return 0;
+    struct chupa_skin_stream stream = {
+        (const struct chupa_influence *)skin,
+        skin_len / sizeof(struct chupa_influence), joint_count };
+    return (uint64_t)(uintptr_t)chupa_renderer3_skinned(
+        (struct chupa_host *)(uintptr_t)host,
+        (const struct chupa_scene3 *)scene, stream, readback);
+}
+
 bool chupa_app_renderer_draw(uint64_t renderer, float eye_x, float eye_y, float eye_z,
     float yaw, float pitch, float fov, float near_z, float far_z,
     const void *poses, size_t pose_count)
