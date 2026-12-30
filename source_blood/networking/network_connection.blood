@@ -205,3 +205,74 @@ test "network connection timing ports and sizes" {
     let broken = network_connection_reliable_stream_broken_bits(0, 0x1001)
     assert (broken & (1u32 << CONNECTION_RELIABLE_STREAM_BROKEN_BIT)) != 0
 }
+
+// Concrete socket-backed connection runtime used by the native netplay loop.
+pub struct NetworkConnectionRuntime {
+    socket: NetSocket,
+    peer: NetPeerState,
+    remote: NetAddress,
+    memory_mode: bool,
+}
+
+pub fn network_connection_runtime_open(remote: NetAddress,
+    memory_mode: bool, now_ms: u32) -> NetworkConnectionRuntime
+    needs { std.os.Libc } {
+    let local = if memory_mode { net_address_loopback(0) }
+        else { net_address_unspecified(0) }
+    let socket = if memory_mode { net_socket_memory(local) }
+        else { net_socket_bind(net_address_unspecified(0)) }
+    NetworkConnectionRuntime {
+        socket: socket, peer: net_peer_new(remote), remote: remote,
+        memory_mode: memory_mode,
+    }
+}
+
+pub fn network_connection_runtime_send(mut connection: NetworkConnectionRuntime,
+    kind: i32, payload: [u8], reliable: bool, now_ms: u32) -> bool
+    needs { std.os.Libc } {
+    let sent = netplay_peer_send_packet(mut connection.peer,
+        connection.socket, kind, payload, reliable, now_ms)
+    let _ = netplay_peer_flush_outbox(mut connection.peer,
+        connection.socket)
+    sent
+}
+
+pub fn network_connection_runtime_tick(mut connection: NetworkConnectionRuntime,
+    now_ms: u32) needs { std.os.Libc } {
+    netplay_peer_tick(mut connection.peer, connection.socket, now_ms)
+    let _ = netplay_peer_flush_outbox(mut connection.peer,
+        connection.socket)
+}
+
+pub fn network_connection_runtime_poll(
+    mut connection: NetworkConnectionRuntime, now_ms: u32,
+    mut out: Vec<NetPacket>, maximum: u32) -> u32
+    needs { std.os.Libc } {
+    let incoming = Vec.new<NetDatagramBytes>()
+    let _ = net_socket_poll(connection.socket, mut incoming,
+        maximum)
+    let count: u32 = 0
+    let i: u64 = 0
+    while i < incoming.len() && count < maximum {
+        let packet: [NetPacket; 1] = [net_packet_empty()]
+        let received = netplay_peer_receive_frame(mut connection.peer,
+            connection.socket, incoming[i].source,
+            incoming[i].bytes.view_of(), now_ms, mut packet)
+        if received > 0 {
+            out.push(net_packet_clone(packet[0]))
+            count += 1
+        }
+        i += 1
+    }
+    count
+}
+
+pub fn network_connection_runtime_take_outbox(
+    mut connection: NetworkConnectionRuntime) -> Vec<NetDatagramBytes> {
+    net_peer_take_outbox(mut connection.peer)
+}
+
+pub fn network_connection_runtime_close(
+    mut connection: NetworkConnectionRuntime) needs { std.os.Libc } {
+    net_socket_close(mut connection.socket)
+}

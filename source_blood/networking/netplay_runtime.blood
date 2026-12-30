@@ -1,0 +1,2150 @@
+namespace chupa.halo
+
+// Concrete netplay runtime: reliable-over-UDP peers, server/client session
+// state machines, join handshake, settings transfer, game updates, scoring,
+// timeouts, and client/server message handlers. It uses the real UDP socket
+// in net_transport.blood and the game-engine callback runtime.
+
+pub const NETPLAY_CLIENT_STATE_SEARCHING: i32 =
+    NETWORK_GAME_CLIENT_STATE_SEARCHING
+pub const NETPLAY_CLIENT_STATE_JOINING: i32 =
+    NETWORK_GAME_CLIENT_STATE_JOINING
+pub const NETPLAY_CLIENT_STATE_PREGAME: i32 =
+    NETWORK_GAME_CLIENT_STATE_PREGAME
+pub const NETPLAY_CLIENT_STATE_INGAME: i32 =
+    NETWORK_GAME_CLIENT_STATE_INGAME
+pub const NETPLAY_CLIENT_STATE_POSTGAME: i32 =
+    NETWORK_GAME_CLIENT_STATE_POSTGAME
+
+pub const NETPLAY_SERVER_RETRY_MS: u32 = 200
+pub const NETPLAY_SERVER_CLIENT_TIMEOUT_MS: u32 = 15000
+pub const NETPLAY_CLIENT_TIMEOUT_MS: u32 = 30000
+pub const NETPLAY_KEEPALIVE_MS: u32 = 1000
+pub const NETPLAY_PING_MS: u32 = 1000
+
+@repr(C) @derive(Copy)
+pub struct NetPendingReliable {
+    sequence: u32,
+    length: u32,
+    bytes: [u8; 4352],
+    last_send_ms: u32,
+    first_send_ms: u32,
+    acked: bool,
+}
+
+pub struct NetPeerState {
+    remote: NetAddress,
+    next_sequence: u32,
+    seen: [u32; 64],
+    seen_count: i32,
+    seen_next: i32,
+    pending: Vec<NetPendingReliable>,
+    outbox: Vec<NetDatagramBytes>,
+    last_received_ms: u32,
+    last_sent_ms: u32,
+    timed_out: bool,
+    connected: bool,
+}
+
+pub fn net_peer_new(remote: NetAddress) -> NetPeerState {
+    NetPeerState {
+        remote: remote, next_sequence: 1, seen: [0; 64],
+        seen_count: 0, seen_next: 0,
+        pending: Vec.new<NetPendingReliable>(),
+        outbox: Vec.new<NetDatagramBytes>(),
+        last_received_ms: 0, last_sent_ms: 0, timed_out: false,
+        connected: false,
+    }
+}
+
+fn netplay_copy_bytes(bytes: [u8]) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(bytes.len())
+    let i: u64 = 0
+    while i < bytes.len() {
+        out.push(bytes[i])
+        i += 1
+    }
+    out
+}
+
+fn netplay_copy_u8_array(source: [u8], mut out: [u8]) {
+    let i: u64 = 0
+    while i < source.len() && i < out.len() {
+        out[i] = source[i]
+        i += 1
+    }
+}
+
+fn netplay_copy_bytes_to_fixed(source: [u8],
+    mut out: [u8; 4352]) -> u32 {
+    let take = if source.len() > 4352 { 4352 } else { source.len() }
+    let i: u64 = 0
+    while i < take {
+        out[i] = source[i]
+        i += 1
+    }
+    take.to_u32()
+}
+
+fn netplay_seen_contains(peer: NetPeerState, sequence: u32) -> bool {
+    let i: i32 = 0
+    while i < peer.seen_count {
+        if peer.seen[i.to_u64()] == sequence { return true }
+        i += 1
+    }
+    false
+}
+
+fn netplay_seen_add(mut peer: NetPeerState, sequence: u32) {
+    peer.seen[peer.seen_next.to_u64()] = sequence
+    peer.seen_next = (peer.seen_next + 1) % 64
+    if peer.seen_count < 64 { peer.seen_count += 1 }
+}
+
+fn netplay_peer_queue_datagram(mut peer: NetPeerState, source: NetAddress,
+    bytes: [u8]) {
+    let copy = netplay_copy_bytes(bytes)
+    peer.outbox.push(NetDatagramBytes {
+        source: source, destination: peer.remote, bytes: copy,
+    })
+}
+
+fn netplay_peer_send_packet(mut peer: NetPeerState, socket: NetSocket,
+    kind: i32, payload: [u8], reliable: bool, now_ms: u32) -> bool {
+    let sequence = peer.next_sequence
+    peer.next_sequence += 1
+    let flags: u8 = if reliable { NETPLAY_PACKET_FLAG_RELIABLE } else { 0 }
+    let encoded = net_packet_encode(kind, sequence, flags, payload)
+    if encoded.len() == 0 { return false }
+    let bytes = encoded.view_of()
+    if reliable {
+        let entry = NetPendingReliable {
+            sequence: sequence, length: 0,
+            bytes: [0; 4352], last_send_ms: now_ms,
+            first_send_ms: now_ms, acked: false,
+        }
+        let length = netplay_copy_bytes_to_fixed(bytes, mut entry.bytes)
+        entry.length = length
+        peer.pending.push(entry)
+    }
+    netplay_peer_queue_datagram(mut peer, socket.local, bytes)
+    peer.last_sent_ms = now_ms
+    true
+}
+
+fn netplay_peer_send_ack(mut peer: NetPeerState, socket: NetSocket,
+    sequence: u32, now_ms: u32) -> bool {
+    let payload = net_payload_u32(sequence)
+    let ack_sequence = peer.next_sequence
+    peer.next_sequence += 1
+    let encoded = net_packet_encode(NETPLAY_PACKET_TYPE_ACK, ack_sequence,
+        NETPLAY_PACKET_FLAG_ACK, payload.view_of())
+    if encoded.len() == 0 { return false }
+    netplay_peer_queue_datagram(mut peer, socket.local, encoded.view_of())
+    peer.last_sent_ms = now_ms
+    true
+}
+
+fn netplay_peer_receive_frame(mut peer: NetPeerState, socket: NetSocket,
+    source: NetAddress, bytes: [u8], now_ms: u32,
+    mut out: [NetPacket; 1]) -> i32 {
+    let packet: [NetPacket; 1] = [net_packet_empty()]
+    if !net_packet_decode(bytes, mut packet) { return -1 }
+    peer.last_received_ms = now_ms
+    peer.timed_out = false
+    peer.connected = true
+    if packet[0].kind == NETPLAY_PACKET_TYPE_ACK {
+        if packet[0].payload.len() >= 4 {
+            let acked = np_read_u32(packet[0].payload.view_of(), 0)
+            if acked.0 {
+                let i: u64 = 0
+                while i < peer.pending.len() {
+                    if peer.pending[i].sequence == acked.1 {
+                        peer.pending[i].acked = true
+                    }
+                    i += 1
+                }
+            }
+        }
+        return 0
+    }
+    if (packet[0].flags & NETPLAY_PACKET_FLAG_RELIABLE) != 0 {
+        if netplay_seen_contains(peer, packet[0].sequence) {
+            let _ = netplay_peer_send_ack(mut peer, socket,
+                packet[0].sequence, now_ms)
+            return 0
+        }
+        netplay_seen_add(mut peer, packet[0].sequence)
+        let _ = netplay_peer_send_ack(mut peer, socket,
+            packet[0].sequence, now_ms)
+    }
+    let _ = source
+    out[0] = net_packet_clone(packet[0])
+    1
+}
+
+fn netplay_peer_tick(mut peer: NetPeerState, socket: NetSocket,
+    now_ms: u32) {
+    let i: u64 = 0
+    while i < peer.pending.len() {
+        if !peer.pending[i].acked {
+            if now_ms.wrapping_sub(peer.pending[i].first_send_ms) >
+                NETWORK_CONNECTION_WRITE_TIMEOUT {
+                peer.timed_out = true
+                peer.connected = false
+            } else if now_ms.wrapping_sub(peer.pending[i].last_send_ms) >=
+                NETPLAY_SERVER_RETRY_MS {
+                peer.pending[i].last_send_ms = now_ms
+                let length = peer.pending[i].length.to_u64()
+                let bytes: [u8] = peer.pending[i].bytes[0..length]
+                netplay_peer_queue_datagram(mut peer, socket.local, bytes)
+            }
+        }
+        i += 1
+    }
+}
+
+pub fn netplay_peer_flush_outbox(mut peer: NetPeerState,
+    socket: NetSocket) -> u32 needs { std.os.Libc } {
+    if socket.mode == NET_TRANSPORT_MEMORY { return 0 }
+    let pending = net_peer_take_outbox(mut peer)
+    let sent: u32 = 0
+    let i: u64 = 0
+    while i < pending.len() {
+        let d = pending[i]
+        if net_socket_send(socket, d.destination, d.bytes.view_of()) {
+            sent += 1
+        }
+        i += 1
+    }
+    sent
+}
+
+pub fn net_peer_take_outbox(mut peer: NetPeerState)
+    -> Vec<NetDatagramBytes> {
+    let result = move peer.outbox
+    peer.outbox = Vec.new<NetDatagramBytes>()
+    result
+}
+
+@repr(C)
+pub struct NetServerClient {
+    peer: NetPeerState,
+    joined: bool,
+    machine_index: i32,
+    machine_name: [u16; 32],
+    hardware_id: [u8; 32],
+    last_actions: Vec<NetAction>,
+    last_heard: u32,
+    last_update_number: u32,
+    precached: bool,
+    loaded: bool,
+}
+
+fn netplay_bool_array_all_true(values: [bool]) -> bool {
+    let i: u64 = 0
+    while i < values.len() {
+        if !values[i] { return false }
+        i += 1
+    }
+    true
+}
+
+fn netplay_settings_token_matches(config: NetMatchSettings,
+    token: [u8; 16]) -> bool {
+    let mut_token_all_zero = true
+    let i: u64 = 0
+    while i < 16 {
+        if token[i] != 0 { mut_token_all_zero = false }
+        i += 1
+    }
+    if mut_token_all_zero { return true }
+    let mut_same = true
+    i = 0
+    while i < 16 {
+        if config.join_token[i] != token[i] { mut_same = false }
+        i += 1
+    }
+    mut_same
+}
+
+fn netplay_settings_password_matches(config: NetMatchSettings,
+    password: [u8; 16]) -> bool {
+    let server_has = false
+    let i: u64 = 0
+    while i < 16 {
+        if config.password[i] != 0 { server_has = true }
+        i += 1
+    }
+    if !server_has { return true }
+    let mut_same = true
+    i = 0
+    while i < 16 {
+        if config.password[i] != password[i] { mut_same = false }
+        i += 1
+    }
+    mut_same
+}
+
+fn netplay_names_equal(a: [u16; 32], b: [u16; 32]) -> bool {
+    let i: u64 = 0
+    while i < 32 {
+        if a[i] != b[i] { return false }
+        i += 1
+    }
+    true
+}
+
+fn netplay_machine_name_to_ascii(name: [u16; 32], mut out: [u8; 32]) {
+    let i: u64 = 0
+    while i < 32 {
+        let ch = name[i]
+        if ch == 0 { break }
+        out[i] = if ch < 128 { ch.to_u8() } else { 63 }
+        i += 1
+    }
+}
+
+fn netplay_set_wide_name(source: str, mut out: [u16; 32]) {
+    let bytes = std.bytes.of_str(source)
+    let i: u64 = 0
+    while i < 31 && i < bytes.len() {
+        out[i] = bytes[i].to_u16()
+        i += 1
+    }
+    out[i] = 0
+}
+
+fn netplay_settings_variant(settings: NetMatchSettings) -> GameVariant {
+    let variant = game_variant_new()
+    variant.game_engine_index = settings.engine_type
+    variant.universal_variant.teams = settings.teams
+    variant.universal_variant.score_to_win = settings.score_to_win
+    variant.game_variant_flags = 0
+    variant.has_variant = true
+    variant
+}
+
+fn netplay_find_config_player(config: NetMatchSettings,
+    machine_index: i32, controller_index: i32) -> i32 {
+    let i: u64 = 0
+    while i < 32 {
+        let player = config.players[i]
+        if player.player_list_index >= 0 &&
+            player.machine_index.to_i32() == machine_index &&
+            player.controller_index.to_i32() == controller_index {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+fn netplay_find_free_player_slot(config: NetMatchSettings) -> i32 {
+    let slot: i32 = 0
+    while slot < 32 {
+        let used = false
+        let i: u64 = 0
+        while i < 32 {
+            if config.players[i].player_list_index.to_i32() == slot { used = true }
+            i += 1
+        }
+        if !used { return slot }
+        slot += 1
+    }
+    -1
+}
+
+fn netplay_update_settings_blob(mut server: NetServerRuntime) {
+    let encoded = net_match_settings_encode(server.config)
+    server.settings_blob.clear()
+    let i: u64 = 0
+    while i < encoded.len() {
+        server.settings_blob.push(encoded[i])
+        i += 1
+    }
+}
+
+fn netplay_server_send(mut server: NetServerRuntime, client_index: i32,
+    kind: i32, payload: [u8], reliable: bool, now_ms: u32) -> bool {
+    if client_index < 0 ||
+        client_index.to_u64() >= server.clients.len() { return false }
+    netplay_peer_send_packet(mut server.clients[client_index.to_u64()].peer,
+        server.socket, kind, payload, reliable, now_ms)
+}
+
+fn netplay_server_send_to_address(mut server: NetServerRuntime,
+    peer_index: i32, source: NetAddress, kind: i32, payload: [u8],
+    reliable: bool, now_ms: u32) -> bool {
+    let _ = source
+    netplay_server_send(mut server, peer_index, kind, payload, reliable,
+        now_ms)
+}
+
+pub struct NetServerRuntime {
+    socket: NetSocket,
+    config: NetMatchSettings,
+    settings_blob: Vec<u8>,
+    state: i32,
+    sent_start_game: bool,
+    random_seed: i32,
+    update_number: u32,
+    game_time: i32,
+    countdown: CountdownTimer,
+    minimum_players: i32,
+    countdown_duration_ms: u32,
+    auto_countdown: bool,
+    next_machine_index: i32,
+    clients: Vec<NetServerClient>,
+    engine: GameEngineRuntime,
+    engine_events: Vec<GameEngineEvent>,
+    running: bool,
+    now_ms: u32,
+    last_advertise_ms: u32,
+    last_keepalive_ms: u32,
+    last_settings_size: i32,
+    host_actions: Vec<NetAction>,
+    packets_processed: u64,
+    packets_sent: u64,
+    joins_accepted: i32,
+    joins_rejected: i32,
+    match_starts: i32,
+    match_ends: i32,
+}
+
+pub fn net_server_create(config: NetMatchSettings, port: u16,
+    memory_mode: bool, now_ms: u32) -> NetServerRuntime
+    needs { std.os.Libc } {
+    let bound_port = if port == 0 { NETWORK_GAME_SERVER_PORT.to_u16() }
+        else { port }
+    let local = if memory_mode { net_address_loopback(bound_port) }
+        else { net_address_unspecified(bound_port) }
+    let socket = if memory_mode { net_socket_memory(local) }
+        else { net_socket_bind(net_address_unspecified(bound_port)) }
+    let settings_blob = net_match_settings_encode(config)
+    let variant = netplay_settings_variant(config)
+    let engine = game_engine_runtime_new(variant)
+    let timer = countdown_timer_new()
+    countdown_timer_set_time_remaining(mut timer, 0, now_ms)
+    NetServerRuntime {
+        socket: socket, config: config, settings_blob: settings_blob,
+        state: SERVER_STATE_PREGAME, sent_start_game: false,
+        random_seed: 0x13579bdf, update_number: 1, game_time: 0,
+        countdown: timer, minimum_players: 1,
+        countdown_duration_ms: NETWORK_GAME_COUNTDOWN_TIME.to_u32(),
+        auto_countdown: true, next_machine_index: 1,
+        clients: Vec.new<NetServerClient>(),
+        engine: engine, engine_events: Vec.new<GameEngineEvent>(),
+        running: socket.valid, now_ms: now_ms, last_advertise_ms: 0,
+        last_keepalive_ms: now_ms, last_settings_size: 0,
+        host_actions: Vec.new<NetAction>(),
+        packets_processed: 0, packets_sent: 0, joins_accepted: 0,
+        joins_rejected: 0, match_starts: 0, match_ends: 0,
+    }
+}
+
+pub fn net_server_set_countdown_duration(mut server: NetServerRuntime,
+    milliseconds: u32) {
+    server.countdown_duration_ms = milliseconds
+}
+
+pub fn net_server_set_minimum_players(mut server: NetServerRuntime,
+    minimum_players: i32) {
+    server.minimum_players = if minimum_players < 0 { 0 }
+        else { minimum_players }
+}
+
+pub fn net_server_set_open(mut server: NetServerRuntime, open: bool) {
+    server.config.open = open
+    netplay_update_settings_blob(mut server)
+}
+
+pub fn net_server_local_address(server: NetServerRuntime) -> NetAddress {
+    server.socket.local
+}
+
+pub fn net_server_client_count(server: NetServerRuntime) -> i32 {
+    server.clients.len().to_i32()
+}
+
+pub fn net_server_joined_client_count(server: NetServerRuntime) -> i32 {
+    let count: i32 = 0
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined { count += 1 }
+        i += 1
+    }
+    count
+}
+
+pub fn net_server_player_count(server: NetServerRuntime) -> i32 {
+    server.config.player_count
+}
+
+pub fn net_server_match_starts(server: NetServerRuntime) -> i32 {
+    server.match_starts
+}
+
+pub fn net_server_state(server: NetServerRuntime) -> i32 {
+    server.state
+}
+
+pub fn net_server_engine(server: NetServerRuntime) -> GameEngineRuntime {
+    let _ = server
+    game_engine_runtime_new(game_variant_new())
+}
+
+fn netplay_server_engine_read(server: NetServerRuntime)
+    -> GameEngineRuntime {
+    // Read-only access helper for tests is intentionally omitted because the
+    // runtime owns the engine; score accessors below expose the state.
+    let _ = server
+    game_engine_runtime_new(game_variant_new())
+}
+
+pub fn net_server_player_score(server: NetServerRuntime,
+    player_index: i32) -> i32 {
+    game_engine_runtime_get_player_score(server.engine, player_index,
+        GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+}
+
+pub fn net_server_team_score(server: NetServerRuntime, team_index: i32)
+    -> i32 {
+    game_engine_runtime_get_team_score(server.engine, team_index)
+}
+
+fn netplay_server_client_index(server: NetServerRuntime,
+    source: NetAddress) -> i32 {
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if net_address_equal(server.clients[i].peer.remote, source) {
+            return i.to_i32()
+        }
+        i += 1
+    }
+    -1
+}
+
+fn netplay_server_ensure_client(mut server: NetServerRuntime,
+    source: NetAddress) -> i32 {
+    let existing = netplay_server_client_index(server, source)
+    if existing >= 0 { return existing }
+    let client = NetServerClient {
+        peer: net_peer_new(source), joined: false, machine_index: -1,
+        machine_name: [0; 32], hardware_id: [0; 32],
+        last_actions: Vec.new<NetAction>(), last_heard: 0,
+        last_update_number: 0, precached: false, loaded: false,
+    }
+    server.clients.push(client)
+    server.clients.len().to_i32() - 1
+}
+
+fn netplay_server_send_settings_to_client(mut server: NetServerRuntime,
+    client_index: i32, now_ms: u32) -> bool {
+    if client_index < 0 ||
+        client_index.to_u64() >= server.clients.len() { return false }
+    let total = server.settings_blob.len().to_u32()
+    let mut_offset: u32 = 0
+    let fragment_size = NETPLAY_SETTINGS_FRAGMENT_SIZE.to_u32()
+    while mut_offset < total {
+        let remaining = total - mut_offset
+        let length = if remaining > fragment_size { fragment_size }
+            else { remaining }
+        let fragment = NetSettingsFragment {
+            total_size: total, offset: mut_offset, length: length,
+            version: NETPLAY_SETTINGS_VERSION,
+        }
+        let encoded = net_settings_fragment_encode(fragment,
+            server.settings_blob[mut_offset.to_u64()..
+                (mut_offset + length).to_u64()])
+        if !netplay_server_send(mut server, client_index,
+            NETWORK_MESSAGE_TYPE_SERVER_GAME_SETTINGS_UPDATE,
+            encoded.view_of(), true, now_ms) {
+            return false
+        }
+        mut_offset += length
+    }
+    server.last_settings_size = total.to_i32()
+    true
+}
+
+fn netplay_server_broadcast_settings(mut server: NetServerRuntime,
+    now_ms: u32) {
+    netplay_update_settings_blob(mut server)
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined {
+            let _ = netplay_server_send_settings_to_client(mut server,
+                i.to_i32(), now_ms)
+        }
+        i += 1
+    }
+}
+
+fn netplay_server_send_countdown(mut server: NetServerRuntime,
+    now_ms: u32) {
+    let remaining = countdown_timer_get_time_remaining(
+        mut server.countdown, now_ms)
+    let seconds = if remaining <= 0 { 0 } else { remaining / 1000 }
+    let payload = net_payload_i16(seconds.to_i16())
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined {
+            let _ = netplay_server_send(mut server, i.to_i32(),
+                NETWORK_MESSAGE_TYPE_SERVER_PREGAME_COUNTDOWN,
+                payload.view_of(), true, now_ms)
+        }
+        i += 1
+    }
+}
+
+fn netplay_server_send_begin(mut server: NetServerRuntime, now_ms: u32) {
+    let payload = net_payload_u32(server.game_time.to_u32())
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined {
+            let _ = netplay_server_send(mut server, i.to_i32(),
+                NETWORK_MESSAGE_TYPE_SERVER_BEGIN_GAME, payload.view_of(),
+                true, now_ms)
+        }
+        i += 1
+    }
+}
+
+fn netplay_server_build_actions(server: NetServerRuntime,
+    mut out: Vec<NetAction>) {
+    let i: u64 = 0
+    while i < server.host_actions.len() {
+        out.push(server.host_actions[i])
+        i += 1
+    }
+    let c: u64 = 0
+    while c < server.clients.len() {
+        let j: u64 = 0
+        while j < server.clients[c].last_actions.len() {
+            out.push(server.clients[c].last_actions[j])
+            j += 1
+        }
+        c += 1
+    }
+    let p: u64 = 0
+    while p < 32 {
+        let player = server.engine.players[p]
+        if player.present {
+            let found: i32 = -1
+            let a: u64 = 0
+            while a < out.len() {
+                if out[a].player_index == player.player_index.to_i16() {
+                    found = a.to_i32()
+                    break
+                }
+                a += 1
+            }
+            let score = game_engine_runtime_get_player_score(server.engine,
+                player.player_index, GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+            let flags: u16 = (if player.alive { 1u16 } else { 0u16 }) |
+                (if player.has_unit { 2u16 } else { 0u16 })
+            if found < 0 {
+                let action = net_action_empty()
+                action.player_index = player.player_index.to_i16()
+                action.controller_index = player.controller_index
+                action.flags = flags
+                action.score = score
+                out.push(action)
+            } else {
+                let action = out[found.to_u64()]
+                action.controller_index = player.controller_index
+                action.flags = flags
+                action.score = score
+                out[found.to_u64()] = action
+            }
+        }
+        p += 1
+    }
+}
+
+fn netplay_server_send_game_update(mut server: NetServerRuntime,
+    now_ms: u32) {
+    let actions = Vec.new<NetAction>()
+    netplay_server_build_actions(server, mut actions)
+    let bundle = net_action_bundle_empty()
+    bundle.update_number = server.update_number
+    bundle.random_seed = server.random_seed
+    bundle.game_time = server.game_time
+    bundle.team_score0 = game_engine_runtime_get_team_score(server.engine, 0)
+    bundle.team_score1 = game_engine_runtime_get_team_score(server.engine, 1)
+    let count = if actions.len() > 32 { 32 } else { actions.len() }
+    bundle.action_count = count.to_i32()
+    let i: u64 = 0
+    while i < count {
+        bundle.actions[i] = actions[i]
+        i += 1
+    }
+    let encoded = net_action_bundle_encode(bundle)
+    server.update_number += 1
+    let c: u64 = 0
+    while c < server.clients.len() {
+        if server.clients[c].joined {
+            let _ = netplay_server_send(mut server, c.to_i32(),
+                NETWORK_MESSAGE_TYPE_SERVER_GAME_UPDATE, encoded.view_of(),
+                false, now_ms)
+        }
+        c += 1
+    }
+}
+
+fn netplay_server_begin_game(mut server: NetServerRuntime, now_ms: u32)
+    -> bool {
+    if server.state != SERVER_STATE_PREGAME || server.sent_start_game {
+        return false
+    }
+    if server.config.player_count < server.minimum_players { return false }
+    server.state = SERVER_STATE_INGAME
+    server.sent_start_game = true
+    server.game_time = 0
+    let variant = netplay_settings_variant(server.config)
+    server.engine = game_engine_runtime_new(variant)
+    game_engine_runtime_initialize_for_new_map(mut server.engine)
+    server.engine_events.clear()
+    let events = Vec.new<GameEngineEvent>()
+    let i: u64 = 0
+    while i < 32 {
+        let player = server.config.players[i]
+        if player.player_list_index >= 0 {
+            let added = game_engine_runtime_player_added(mut server.engine,
+                player.player_list_index.to_i32(), player.team_index,
+                player.controller_index, player.name, false, mut events)
+            if added {
+                game_engine_runtime_player_respawned(mut server.engine,
+                    player.player_list_index.to_i32(), mut events)
+            }
+        }
+        i += 1
+    }
+    server.engine_events = events
+    server.match_starts += 1
+    netplay_server_send_begin(mut server, now_ms)
+    netplay_server_send_game_update(mut server, now_ms)
+    true
+}
+
+fn netplay_server_remove_client_players(mut server: NetServerRuntime,
+    machine_index: i32, now_ms: u32) {
+    let i: u64 = 0
+    while i < 32 {
+        let player = server.config.players[i]
+        if player.player_list_index >= 0 &&
+            player.machine_index.to_i32() == machine_index {
+            server.config.players[i] = net_player_record_empty()
+        }
+        i += 1
+    }
+    let count: i32 = 0
+    i = 0
+    while i < 32 {
+        if server.config.players[i].player_list_index >= 0 { count += 1 }
+        i += 1
+    }
+    server.config.player_count = count
+    if server.state == SERVER_STATE_INGAME {
+        game_engine_runtime_player_removed(mut server.engine,
+            machine_index, mut server.engine_events)
+    }
+    netplay_server_broadcast_settings(mut server, now_ms)
+}
+
+fn netplay_server_add_player(mut server: NetServerRuntime,
+    machine_index: i32, record: NetPlayerRecord, now_ms: u32) -> bool {
+    if server.config.player_count >= server.config.max_players {
+        return false
+    }
+    let mut_record = record
+    mut_record.machine_index = machine_index.to_i16()
+    if mut_record.team_index < 0 || (server.config.teams &&
+        mut_record.team_index >= 2) {
+        mut_record.team_index = 0
+    }
+    let existing = netplay_find_config_player(server.config, machine_index,
+        mut_record.controller_index.to_i32())
+    if existing >= 0 {
+        let slot = server.config.players[existing.to_u64()]
+            .player_list_index
+        if slot >= 0 && slot < 32 {
+            mut_record.player_list_index = slot
+            server.config.players[slot.to_u64()] = mut_record
+        }
+    } else {
+        let slot = netplay_find_free_player_slot(server.config)
+        if slot < 0 { return false }
+        mut_record.player_list_index = slot.to_i16()
+        server.config.players[slot.to_u64()] = mut_record
+        server.config.player_count += 1
+        if server.state == SERVER_STATE_INGAME {
+            let events = Vec.new<GameEngineEvent>()
+            let _ = game_engine_runtime_player_added(mut server.engine, slot,
+                mut_record.team_index, mut_record.controller_index,
+                mut_record.name, false, mut events)
+            let _ = game_engine_runtime_player_respawned(mut server.engine,
+                slot, mut events)
+            let mut_events = Vec.new<GameEngineEvent>()
+            let j: u64 = 0
+            while j < events.len() {
+                mut_events.push(events[j])
+                j += 1
+            }
+            server.engine_events = mut_events
+            let payload = net_player_record_encode(mut_record)
+            let i: u64 = 0
+            while i < server.clients.len() {
+                if server.clients[i].joined {
+                    let _ = netplay_server_send(mut server, i.to_i32(),
+                        NETWORK_MESSAGE_TYPE_SERVER_ADD_PLAYER_INGAME,
+                        payload.view_of(), true, now_ms)
+                }
+                i += 1
+            }
+        }
+    }
+    netplay_server_broadcast_settings(mut server, now_ms)
+    true
+}
+
+fn netplay_server_remove_player(mut server: NetServerRuntime,
+    machine_index: i32, record: NetPlayerRecord, now_ms: u32) -> bool {
+    let slot = netplay_find_config_player(server.config, machine_index,
+        record.controller_index.to_i32())
+    let mut_slot = slot
+    if mut_slot < 0 {
+        // Fall back to player_list_index when the request names a slot.
+        if record.player_list_index >= 0 && record.player_list_index < 32 &&
+            server.config.players[record.player_list_index.to_u64()]
+                .machine_index.to_i32() == machine_index {
+            mut_slot = record.player_list_index.to_i32()
+        }
+    }
+    if mut_slot < 0 { return false }
+    let removed = server.config.players[mut_slot.to_u64()]
+    server.config.players[mut_slot.to_u64()] = net_player_record_empty()
+    if server.config.player_count > 0 { server.config.player_count -= 1 }
+    if server.state == SERVER_STATE_INGAME {
+        game_engine_runtime_player_removed(mut server.engine,
+            removed.player_list_index.to_i32(), mut server.engine_events)
+        let payload = net_player_record_encode(removed)
+        let i: u64 = 0
+        while i < server.clients.len() {
+            if server.clients[i].joined {
+                let _ = netplay_server_send(mut server, i.to_i32(),
+                    NETWORK_MESSAGE_TYPE_SERVER_REMOVE_PLAYER_INGAME,
+                    payload.view_of(), true, now_ms)
+            }
+            i += 1
+        }
+    }
+    netplay_server_broadcast_settings(mut server, now_ms)
+    true
+}
+
+fn netplay_server_handle_join(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) -> bool {
+    let request: [NetJoinRequest; 1] = [net_join_request_empty()]
+    if !net_join_request_decode(payload, mut request) { return false }
+    let req = request[0]
+    let mut_reason: i32 = -1
+    if server.state == SERVER_STATE_POSTGAME ||
+        (!server.config.open && server.state == SERVER_STATE_PREGAME) {
+        mut_reason = SERVER_REJECTION_GAME_IS_CLOSED
+    } else if req.version != NETPLAY_PROTOCOL_VERSION {
+        mut_reason = SERVER_REJECTION_VERSION_TOO_OLD
+    } else if !netplay_settings_token_matches(server.config,
+        req.join_token) {
+        mut_reason = SERVER_REJECTION_BAD_JOIN_TOKEN
+    } else if !netplay_settings_password_matches(server.config,
+        req.password) {
+        mut_reason = SERVER_REJECTION_BAD_PASSWORD
+    } else if server.clients[client_index.to_u64()].joined &&
+        false {
+        mut_reason = SERVER_REJECTION_GAME_IS_FULL
+    } else {
+        let machine_count = net_server_joined_client_count(server)
+        if machine_count >= NETWORK_SERVER_MAXIMUM_MACHINES - 1 {
+            mut_reason = SERVER_REJECTION_ADDRESS_FULL
+        } else {
+            let existing_machine = server.clients[
+                client_index.to_u64()].machine_index
+            if existing_machine < 0 {
+                let used = true
+                let mut_candidate = server.next_machine_index
+                while used {
+                    let found = false
+                    let i: u64 = 0
+                    while i < server.clients.len() {
+                        if server.clients[i].joined &&
+                            server.clients[i].machine_index == mut_candidate {
+                            found = true
+                        }
+                        i += 1
+                    }
+                    if !found { break }
+                    mut_candidate += 1
+                }
+                server.clients[client_index.to_u64()].machine_index =
+                    mut_candidate
+                server.next_machine_index = mut_candidate + 1
+            }
+        }
+    }
+    if mut_reason >= 0 {
+        server.joins_rejected += 1
+        let rejected = net_payload_i16(mut_reason.to_i16())
+        let _ = netplay_server_send(mut server, client_index,
+            NETWORK_MESSAGE_TYPE_SERVER_MACHINE_REJECTED,
+            rejected.view_of(), true, now_ms)
+        return false
+    }
+    let idx = client_index.to_u64()
+    server.clients[idx].joined = true
+    server.clients[idx].machine_name = req.machine_name
+    server.clients[idx].hardware_id = req.hardware_id
+    server.clients[idx].last_heard = now_ms
+    server.joins_accepted += 1
+    let accepted_payload = Vec.with_capacity<u8>(8)
+    np_append_i32(mut accepted_payload, server.random_seed)
+    np_append_i16(mut accepted_payload,
+        server.clients[idx].machine_index.to_i16())
+    np_append_u16(mut accepted_payload, 0)
+    let _ = netplay_server_send(mut server, client_index,
+        NETWORK_MESSAGE_TYPE_SERVER_MACHINE_ACCEPTED,
+        accepted_payload.view_of(), true, now_ms)
+    let _ = netplay_server_send_settings_to_client(mut server, client_index,
+        now_ms)
+    if server.state == SERVER_STATE_PREGAME {
+        let remaining = countdown_timer_get_time_remaining(
+            mut server.countdown, now_ms)
+        let payload = net_payload_i16((remaining / 1000).to_i16())
+        let _ = netplay_server_send(mut server, client_index,
+            NETWORK_MESSAGE_TYPE_SERVER_PREGAME_COUNTDOWN,
+            payload.view_of(), true, now_ms)
+    } else if server.state == SERVER_STATE_INGAME {
+        let begin_payload = net_payload_u32(server.game_time.to_u32())
+        let _ = netplay_server_send(mut server, client_index,
+            NETWORK_MESSAGE_TYPE_SERVER_BEGIN_GAME, begin_payload.view_of(),
+            true, now_ms)
+        netplay_server_send_game_update(mut server, now_ms)
+    }
+    true
+}
+
+fn netplay_server_handle_search(mut server: NetServerRuntime,
+    client_index: i32, source: NetAddress, payload: [u8], now_ms: u32) {
+    let _ = payload
+    if !network_game_server_advertisement_due(server.last_advertise_ms, now_ms) &&
+        server.last_advertise_ms != 0 { return }
+    let advertise = net_advertise_empty()
+    advertise.port = server.socket.local.port
+    advertise.version = NETPLAY_PROTOCOL_VERSION
+    advertise.flags = network_game_server_advertisement_flags(
+        server.config.open, server.config.teams,
+        server.config.engine_type == GAME_ENGINE_ODDBALL,
+        false, false).to_u16()
+    advertise.engine_type = server.config.engine_type.to_i16()
+    advertise.machine_count =
+        (net_server_joined_client_count(server) + 1).to_i16()
+    advertise.player_count = server.config.player_count.to_i16()
+    advertise.maximum_players = server.config.max_players.to_i16()
+    advertise.variant_setting = 0
+    netplay_copy_u8_array(server.config.game_name, mut advertise.game_name)
+    let map_copy_len = server.config.map_name.len()
+    let mut_i: u64 = 0
+    while mut_i < 64 && mut_i < map_copy_len {
+        advertise.map_name[mut_i] = server.config.map_name[mut_i]
+        mut_i += 1
+    }
+    netplay_copy_u8_array(server.config.join_token, mut advertise.join_token)
+    let encoded = net_advertise_encode(advertise)
+    let _ = source
+    let _ = netplay_server_send(mut server, client_index,
+        NETWORK_MESSAGE_TYPE_SERVER_GAME_ADVERTISE, encoded.view_of(), false,
+        now_ms)
+    server.last_advertise_ms = now_ms
+}
+
+fn netplay_server_handle_ping(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() < 4 { return }
+    let timestamp = np_read_u32(payload, 0)
+    if !timestamp.0 { return }
+    let pong = net_payload_u32(timestamp.1)
+    let _ = netplay_server_send(mut server, client_index,
+        NETWORK_MESSAGE_TYPE_SERVER_PONG, pong.view_of(), false, now_ms)
+}
+
+fn netplay_server_handle_add_player(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() < 32 { return }
+    let record: [NetPlayerRecord; 1] = [net_player_record_empty()]
+    if !net_player_record_decode(payload, 0, mut record) { return }
+    let machine_index = server.clients[client_index.to_u64()].machine_index
+    let _ = netplay_server_add_player(mut server, machine_index, record[0],
+        now_ms)
+}
+
+fn netplay_server_handle_remove_player(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() < 32 { return }
+    let record: [NetPlayerRecord; 1] = [net_player_record_empty()]
+    if !net_player_record_decode(payload, 0, mut record) { return }
+    let machine_index = server.clients[client_index.to_u64()].machine_index
+    let _ = netplay_server_remove_player(mut server, machine_index,
+        record[0], now_ms)
+}
+
+fn netplay_server_handle_update_player(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() < 32 { return }
+    let record: [NetPlayerRecord; 1] = [net_player_record_empty()]
+    if !net_player_record_decode(payload, 0, mut record) { return }
+    let machine_index = server.clients[client_index.to_u64()].machine_index
+    let mut_record = record[0]
+    mut_record.machine_index = machine_index.to_i16()
+    let slot = netplay_find_config_player(server.config, machine_index,
+        mut_record.controller_index.to_i32())
+    let mut_slot = slot
+    if mut_slot < 0 && mut_record.player_list_index >= 0 &&
+        mut_record.player_list_index < 32 &&
+        server.config.players[mut_record.player_list_index.to_u64()]
+            .machine_index.to_i32() == machine_index {
+        mut_slot = mut_record.player_list_index.to_i32()
+    }
+    if mut_slot >= 0 {
+        let old = server.config.players[mut_slot.to_u64()]
+        mut_record.player_list_index = old.player_list_index
+        if !server.config.teams || mut_record.team_index < 0 ||
+            mut_record.team_index >= 2 {
+            mut_record.team_index = old.team_index
+        }
+        server.config.players[mut_slot.to_u64()] = mut_record
+        if server.state == SERVER_STATE_INGAME {
+            let engine_slot = mut_record.player_list_index.to_i32()
+            let _ = game_engine_runtime_player_removed(mut server.engine,
+                engine_slot, mut server.engine_events)
+            let mut_events = Vec.new<GameEngineEvent>()
+            let _ = game_engine_runtime_player_added(mut server.engine,
+                engine_slot, mut_record.team_index,
+                mut_record.controller_index, mut_record.name, false,
+                mut mut_events)
+            let _ = game_engine_runtime_player_respawned(mut server.engine,
+                engine_slot, mut mut_events)
+        }
+        netplay_server_broadcast_settings(mut server, now_ms)
+    }
+}
+
+fn netplay_server_handle_settings_request(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    if payload.len() >= 64 {
+        let mut_name: [u16; 32] = [0; 32]
+        let i: u64 = 0
+        while i < 32 {
+            let value = np_read_u16(payload, i * 2)
+            if value.0 { mut_name[i] = value.1 }
+            i += 1
+        }
+        let idx = client_index.to_u64()
+        server.clients[idx].machine_name = mut_name
+    }
+    netplay_server_broadcast_settings(mut server, now_ms)
+}
+
+fn netplay_server_handle_game_update(mut server: NetServerRuntime,
+    client_index: i32, payload: [u8], now_ms: u32) {
+    let bundle: [NetActionBundle; 1] = [net_action_bundle_empty()]
+    if !net_action_bundle_decode(payload, mut bundle) { return }
+    let idx = client_index.to_u64()
+    let mut_actions = Vec.new<NetAction>()
+    let count = bundle[0].action_count
+    let i: u32 = 0
+    while i < count.to_u32() {
+        mut_actions.push(bundle[0].actions[i.to_u64()])
+        i += 1
+    }
+    server.clients[idx].last_actions = mut_actions
+    server.clients[idx].last_heard = now_ms
+    server.clients[idx].last_update_number = bundle[0].update_number
+}
+
+fn netplay_server_handle_client_message(mut server: NetServerRuntime,
+    client_index: i32, source: NetAddress, packet: NetPacket,
+    now_ms: u32) -> bool {
+    let payload = packet.payload.view_of()
+    match packet.kind {
+        NETWORK_MESSAGE_TYPE_CLIENT_BROADCAST_GAME_SEARCH => {
+            netplay_server_handle_search(mut server, client_index, source,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_PING => {
+            netplay_server_handle_ping(mut server, client_index, payload,
+                now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_JOIN_GAME_REQUEST => {
+            netplay_server_handle_join(mut server, client_index, payload,
+                now_ms)
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_ADD_PLAYER_REQUEST_PREGAME |
+        NETWORK_MESSAGE_TYPE_CLIENT_ADD_PLAYER_REQUEST_INGAME => {
+            netplay_server_handle_add_player(mut server, client_index,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_REMOVE_PLAYER_REQUEST_PREGAME |
+        NETWORK_MESSAGE_TYPE_CLIENT_REMOVE_PLAYER_REQUEST_POSTGAME => {
+            netplay_server_handle_remove_player(mut server, client_index,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_SETTINGS_REQUEST => {
+            netplay_server_handle_settings_request(mut server, client_index,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_PLAYER_SETTINGS_REQUEST => {
+            netplay_server_handle_update_player(mut server, client_index,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_GAME_START_REQUEST => {
+            if server.state == SERVER_STATE_PREGAME {
+                if server.sent_start_game {
+                    return true
+                }
+                let _ = netplay_server_begin_game(mut server, now_ms)
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_MAP_IS_PRECACHED_PREGAME => {
+            let idx = client_index.to_u64()
+            server.clients[idx].precached = true
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_LOADED => {
+            let idx = client_index.to_u64()
+            server.clients[idx].loaded = true
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_GAME_UPDATE => {
+            netplay_server_handle_game_update(mut server, client_index,
+                payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_PREGAME |
+        NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_POSTGAME |
+        NETWORK_MESSAGE_TYPE_CLIENT_SWITCH_TO_PREGAME => {
+            let machine_index =
+                server.clients[client_index.to_u64()].machine_index
+            server.clients[client_index.to_u64()].joined = false
+            netplay_server_remove_client_players(mut server, machine_index,
+                now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_CLIENT_HOST_CRASHED_CRY_FOR_HELP |
+        NETWORK_MESSAGE_TYPE_CLIENT_JOIN_NEW_HOST => {
+            true
+        }
+        _ => false,
+    }
+}
+
+pub fn net_server_process_packet(mut server: NetServerRuntime,
+    source: NetAddress, bytes: [u8], now_ms: u32) -> bool {
+    if !server.running { return false }
+    let client_index = netplay_server_ensure_client(mut server, source)
+    let packet: [NetPacket; 1] = [net_packet_empty()]
+    let received = netplay_peer_receive_frame(
+        mut server.clients[client_index.to_u64()].peer, server.socket, source,
+        bytes, now_ms, mut packet)
+    if received < 0 { return false }
+    if received == 0 { return true }
+    server.packets_processed += 1
+    netplay_server_handle_client_message(mut server, client_index, source,
+        packet[0], now_ms)
+}
+
+pub fn net_server_tick(mut server: NetServerRuntime, now_ms: u32)
+    -> bool needs { std.os.Libc } {
+    if !server.running { return false }
+    server.now_ms = now_ms
+    let flush_c: u64 = 0
+    while flush_c < server.clients.len() {
+        let _ = netplay_peer_flush_outbox(
+            mut server.clients[flush_c].peer, server.socket)
+        flush_c += 1
+    }
+    let incoming = Vec.new<NetDatagramBytes>()
+    let _ = net_socket_poll(server.socket, mut incoming, 64)
+    let i: u64 = 0
+    while i < incoming.len() {
+        let datagram = incoming[i]
+        let _ = net_server_process_packet(mut server, datagram.source,
+            datagram.bytes.view_of(), now_ms)
+        i += 1
+    }
+    let c: u64 = 0
+    while c < server.clients.len() {
+        netplay_peer_tick(mut server.clients[c].peer, server.socket, now_ms)
+        if server.clients[c].joined &&
+            now_ms.wrapping_sub(server.clients[c].peer.last_received_ms) >
+                NETPLAY_SERVER_CLIENT_TIMEOUT_MS {
+            let machine_index = server.clients[c].machine_index
+            server.clients[c].joined = false
+            netplay_server_remove_client_players(mut server, machine_index,
+                now_ms)
+        }
+        c += 1
+    }
+    if server.state == SERVER_STATE_PREGAME {
+        if !server.sent_start_game && server.auto_countdown &&
+            server.config.player_count >= server.minimum_players &&
+            net_server_joined_client_count(server) > 0 {
+            if server.countdown.time_remaining == 0 {
+                countdown_timer_set_time_remaining(mut server.countdown,
+                    server.countdown_duration_ms.to_i32(), now_ms)
+            }
+        }
+        if server.countdown.time_remaining > 0 {
+            let remaining = countdown_timer_get_time_remaining(
+                mut server.countdown, now_ms)
+            if (server.packets_processed % 4) == 0 {
+                netplay_server_send_countdown(mut server, now_ms)
+            }
+            if remaining <= 0 {
+                let _ = netplay_server_begin_game(mut server, now_ms)
+            }
+        }
+    } else if server.state == SERVER_STATE_INGAME {
+        let events = Vec.new<GameEngineEvent>()
+        game_engine_runtime_update(mut server.engine, 1, mut events)
+        let j: u64 = 0
+        while j < events.len() {
+            server.engine_events.push(events[j])
+            j += 1
+        }
+        server.game_time += 1
+        netplay_server_send_game_update(mut server, now_ms)
+        if server.engine.match_over ||
+            game_engine_runtime_postgame_mode(server.engine) !=
+                GAME_ENGINE_MODE_ACTIVE {
+            server.state = SERVER_STATE_POSTGAME
+            server.match_ends += 1
+            let payload = net_payload_u32(server.game_time.to_u32())
+            let c2: u64 = 0
+            while c2 < server.clients.len() {
+                if server.clients[c2].joined {
+                    let _ = netplay_server_send(mut server, c2.to_i32(),
+                        NETWORK_MESSAGE_TYPE_SERVER_GAME_OVER,
+                        payload.view_of(), true, now_ms)
+                }
+                c2 += 1
+            }
+        }
+    } else if server.state == SERVER_STATE_POSTGAME {
+        if now_ms.wrapping_sub(server.last_keepalive_ms) >=
+            NETPLAY_KEEPALIVE_MS {
+            let payload = net_payload_u32(now_ms)
+            let c3: u64 = 0
+            while c3 < server.clients.len() {
+                if server.clients[c3].joined {
+                    let _ = netplay_server_send(mut server, c3.to_i32(),
+                        NETWORK_MESSAGE_TYPE_SERVER_POSTGAME_KEEP_ALIVE,
+                        payload.view_of(), false, now_ms)
+                }
+                c3 += 1
+            }
+            server.last_keepalive_ms = now_ms
+        }
+    }
+    true
+}
+
+pub fn net_server_report_kill(mut server: NetServerRuntime,
+    killer_index: i32, victim_index: i32, friendly_fire: bool,
+    now_ms: u32) -> bool {
+    if server.state != SERVER_STATE_INGAME { return false }
+    let events = Vec.new<GameEngineEvent>()
+    let killed = game_engine_runtime_player_killed(mut server.engine,
+        killer_index, victim_index, friendly_fire, mut events)
+    let i: u64 = 0
+    while i < events.len() {
+        server.engine_events.push(events[i])
+        i += 1
+    }
+    if killed {
+        netplay_server_send_game_update(mut server, now_ms)
+    }
+    killed
+}
+
+pub fn net_server_submit_host_action(mut server: NetServerRuntime,
+    action: NetAction) -> bool {
+    let i: u64 = 0
+    while i < server.host_actions.len() {
+        if server.host_actions[i].player_index == action.player_index {
+            server.host_actions[i] = action
+            return true
+        }
+        i += 1
+    }
+    server.host_actions.push(action)
+    true
+}
+
+pub fn net_server_take_outbox(mut server: NetServerRuntime)
+    -> Vec<NetDatagramBytes> {
+    let result = Vec.new<NetDatagramBytes>()
+    let i: u64 = 0
+    while i < server.clients.len() {
+        let q = net_peer_take_outbox(mut server.clients[i].peer)
+        let j: u64 = 0
+        while j < q.len() {
+            result.push(net_datagram_bytes_clone(q[j]))
+            j += 1
+        }
+        i += 1
+    }
+    result
+}
+
+pub fn net_server_dispose(mut server: NetServerRuntime)
+    needs { std.os.Libc } {
+    net_socket_close(mut server.socket)
+    server.running = false
+}
+
+pub struct NetClientRuntime {
+    socket: NetSocket,
+    peer: NetPeerState,
+    host_addr: NetAddress,
+    local_players: u16,
+    machine_name: [u16; 32],
+    hardware_id: [u8; 32],
+    password: [u8; 16],
+    join_token: [u8; 16],
+    state: i32,
+    joined: bool,
+    machine_index: i32,
+    random_seed: i32,
+    settings: NetMatchSettings,
+    settings_stage: [u8; 13136],
+    settings_staged_size: u32,
+    settings_total: u32,
+    settings_version: u32,
+    engine: GameEngineRuntime,
+    engine_events: Vec<GameEngineEvent>,
+    local_actions: Vec<NetAction>,
+    remote_actions: Vec<NetAction>,
+    game_time: i32,
+    update_number: u32,
+    countdown_seconds: i16,
+    ping_average: u16,
+    ping_samples: u32,
+    last_ping_sent_ms: u32,
+    last_ping_timestamp: u32,
+    last_keepalive_ms: u32,
+    refusal_code: i32,
+    last_advertise: NetAdvertise,
+    last_advertise_addr: NetAddress,
+    last_advertise_ms: u32,
+    running: bool,
+    now_ms: u32,
+    matching_start_ms: u32,
+    packets_processed: u64,
+    packets_sent: u64,
+    updates_received: i32,
+    game_over_received: bool,
+}
+
+pub fn net_client_create(host_addr: NetAddress, local_players: u16,
+    machine_name: [u16; 32], password: [u8; 16], memory_mode: bool,
+    now_ms: u32) -> NetClientRuntime needs { std.os.Libc } {
+    let local = if memory_mode { net_address_loopback(0) }
+        else { net_address_unspecified(0) }
+    let socket = if memory_mode { net_socket_memory(local) }
+        else { net_socket_bind(net_address_unspecified(0)) }
+    let peer = net_peer_new(host_addr)
+    let settings = net_match_settings_empty()
+    let variant = netplay_settings_variant(settings)
+    let engine = game_engine_runtime_new(variant)
+    let client = NetClientRuntime {
+        socket: socket, peer: peer, host_addr: host_addr,
+        local_players: if local_players == 0 { 1 } else { local_players },
+        machine_name: machine_name, hardware_id: [0; 32],
+        password: password, join_token: [0; 16],
+        state: NETPLAY_CLIENT_STATE_SEARCHING,
+        joined: false, machine_index: -1, random_seed: 0,
+        settings: settings, settings_stage: [0; 13136],
+        settings_staged_size: 0, settings_total: 0, settings_version: 0,
+        engine: engine, engine_events: Vec.new<GameEngineEvent>(),
+        local_actions: Vec.new<NetAction>(),
+        remote_actions: Vec.new<NetAction>(),
+        game_time: 0, update_number: 0, countdown_seconds: 0,
+        ping_average: 0, ping_samples: 0, last_ping_sent_ms: 0,
+        last_ping_timestamp: 0, last_keepalive_ms: now_ms,
+        refusal_code: -1, last_advertise: net_advertise_empty(),
+        last_advertise_addr: net_address_empty(),
+        last_advertise_ms: 0, running: socket.valid, now_ms: now_ms,
+        matching_start_ms: now_ms, packets_processed: 0, packets_sent: 0,
+        updates_received: 0, game_over_received: false,
+    }
+    let mut_copy = client
+    let mut_i: u64 = 0
+    while mut_i < 32 {
+        mut_copy.hardware_id[mut_i] = (mut_i + 0x41).to_u8()
+        mut_i += 1
+    }
+    let mut_i2: u64 = 0
+    while mut_i2 < 12 && mut_i2 < machine_name.len() {
+        if machine_name[mut_i2] != 0 {
+            mut_copy.hardware_id[mut_i2] = machine_name[mut_i2].to_u8()
+        }
+        mut_i2 += 1
+    }
+    mut_copy
+}
+
+pub fn net_client_local_address(client: NetClientRuntime) -> NetAddress {
+    client.socket.local
+}
+
+pub fn net_client_state(client: NetClientRuntime) -> i32 {
+    client.state
+}
+
+pub fn net_client_machine_index(client: NetClientRuntime) -> i32 {
+    client.machine_index
+}
+
+pub fn net_client_refusal(client: NetClientRuntime) -> i32 {
+    client.refusal_code
+}
+
+pub fn net_client_settings(client: NetClientRuntime) -> NetMatchSettings {
+    client.settings
+}
+
+pub fn net_client_desired_host(client: NetClientRuntime) -> NetAddress {
+    client.host_addr
+}
+
+pub fn net_client_player_score(client: NetClientRuntime,
+    player_index: i32) -> i32 {
+    game_engine_runtime_get_player_score(client.engine, player_index,
+        GAME_ENGINE_GET_SCORE_INDIVIDUAL)
+}
+
+pub fn net_client_team_score(client: NetClientRuntime, team_index: i32)
+    -> i32 {
+    game_engine_runtime_get_team_score(client.engine, team_index)
+}
+
+pub fn net_client_updates_received(client: NetClientRuntime) -> i32 {
+    client.updates_received
+}
+
+fn netplay_client_send(mut client: NetClientRuntime, kind: i32,
+    payload: [u8], reliable: bool, now_ms: u32) -> bool {
+    let sent = netplay_peer_send_packet(mut client.peer, client.socket, kind,
+        payload, reliable, now_ms)
+    if sent { client.packets_sent += 1 }
+    sent
+}
+
+pub fn net_client_send_search(mut client: NetClientRuntime, now_ms: u32)
+    -> bool {
+    if client.state != NETPLAY_CLIENT_STATE_SEARCHING { return false }
+    let payload = Vec.with_capacity<u8>(20)
+    np_append_u16(mut payload, client.socket.local.port)
+    np_append_u16(mut payload, NETPLAY_PROTOCOL_VERSION)
+    let mut_i: u32 = 0
+    while mut_i < 16 {
+        np_append_u8(mut payload, (mut_i * 7 + 3).to_u8())
+        mut_i += 1
+    }
+    let sent = netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_BROADCAST_GAME_SEARCH,
+        payload.view_of(), false, now_ms)
+    client.matching_start_ms = now_ms
+    sent
+}
+
+pub fn net_client_send_ping(mut client: NetClientRuntime, timestamp: u32,
+    now_ms: u32) -> bool {
+    let payload = net_payload_u32(timestamp)
+    client.last_ping_timestamp = timestamp
+    client.last_ping_sent_ms = now_ms
+    netplay_client_send(mut client, NETWORK_MESSAGE_TYPE_CLIENT_PING,
+        payload.view_of(), false, now_ms)
+}
+
+pub fn net_client_set_join_token(mut client: NetClientRuntime,
+    token: [u8; 16]) {
+    netplay_copy_u8_array(token, mut client.join_token)
+}
+
+pub fn net_client_set_remote(mut client: NetClientRuntime,
+    remote: NetAddress) {
+    client.host_addr = remote
+    client.peer.remote = remote
+}
+
+pub fn net_client_advertised_remote(client: NetClientRuntime)
+    -> NetAddress {
+    client.last_advertise_addr
+}
+
+pub fn net_client_request_join(mut client: NetClientRuntime, now_ms: u32)
+    -> bool {
+    let request = net_join_request_empty()
+    let mut_name = client.machine_name
+    let i: u64 = 0
+    while i < 32 {
+        request.machine_name[i] = mut_name[i]
+        i += 1
+    }
+    netplay_copy_u8_array(client.password, mut request.password)
+    netplay_copy_u8_array(client.hardware_id, mut request.hardware_id)
+    netplay_copy_u8_array(client.join_token, mut request.join_token)
+    request.version = NETPLAY_PROTOCOL_VERSION
+    request.local_players = client.local_players
+    let encoded = net_join_request_encode(request)
+    let sent = netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_JOIN_GAME_REQUEST, encoded.view_of(),
+        true, now_ms)
+    if sent {
+        client.state = NETPLAY_CLIENT_STATE_JOINING
+        client.joined = false
+        client.refusal_code = -1
+        client.matching_start_ms = now_ms
+    }
+    sent
+}
+
+pub fn net_client_send_add_player(mut client: NetClientRuntime,
+    controller_index: i16, team_index: i16, now_ms: u32) -> bool {
+    if !client.joined { return false }
+    let record = net_player_record_empty()
+    record.machine_index = client.machine_index.to_i16()
+    record.controller_index = controller_index
+    record.team_index = team_index
+    let mut_name = client.machine_name
+    let i: u64 = 0
+    while i < 12 {
+        record.name[i] = mut_name[i]
+        i += 1
+    }
+    let encoded = net_player_record_encode(record)
+    netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_ADD_PLAYER_REQUEST_PREGAME,
+        encoded.view_of(), true, now_ms)
+}
+
+pub fn net_client_send_remove_player(mut client: NetClientRuntime,
+    controller_index: i16, now_ms: u32) -> bool {
+    if !client.joined { return false }
+    let record = net_player_record_empty()
+    record.machine_index = client.machine_index.to_i16()
+    record.controller_index = controller_index
+    let encoded = net_player_record_encode(record)
+    let kind = if client.state == NETPLAY_CLIENT_STATE_POSTGAME {
+        NETWORK_MESSAGE_TYPE_CLIENT_REMOVE_PLAYER_REQUEST_POSTGAME
+    } else {
+        NETWORK_MESSAGE_TYPE_CLIENT_REMOVE_PLAYER_REQUEST_PREGAME
+    }
+    netplay_client_send(mut client, kind, encoded.view_of(), true, now_ms)
+}
+
+pub fn net_client_update_player_settings(mut client: NetClientRuntime,
+    controller_index: i16, team_index: i16, name: [u16; 12],
+    now_ms: u32) -> bool {
+    if !client.joined { return false }
+    let record = net_player_record_empty()
+    record.machine_index = client.machine_index.to_i16()
+    record.controller_index = controller_index
+    record.team_index = team_index
+    let i: u64 = 0
+    while i < 12 {
+        record.name[i] = name[i]
+        i += 1
+    }
+    let encoded = net_player_record_encode(record)
+    netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_PLAYER_SETTINGS_REQUEST,
+        encoded.view_of(), true, now_ms)
+}
+
+pub fn net_client_request_start(mut client: NetClientRuntime, now_ms: u32)
+    -> bool {
+    if !client.joined || client.state != NETPLAY_CLIENT_STATE_PREGAME {
+        return false
+    }
+    let payload = net_payload_i16(0)
+    netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_GAME_START_REQUEST,
+        payload.view_of(), true, now_ms)
+}
+
+pub fn net_client_request_precache(mut client: NetClientRuntime, now_ms: u32)
+    -> bool {
+    if !client.joined { return false }
+    let empty: [u8; 0] = []
+    netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_MAP_IS_PRECACHED_PREGAME, empty, false,
+        now_ms)
+}
+
+pub fn net_client_send_loaded(mut client: NetClientRuntime, now_ms: u32)
+    -> bool {
+    let payload = net_payload_u32(0)
+    netplay_client_send(mut client, NETWORK_MESSAGE_TYPE_CLIENT_LOADED,
+        payload.view_of(), true, now_ms)
+}
+
+pub fn net_client_submit_action(mut client: NetClientRuntime,
+    action: NetAction) -> bool {
+    if client.state != NETPLAY_CLIENT_STATE_INGAME { return false }
+    let i: u64 = 0
+    while i < client.local_actions.len() {
+        if client.local_actions[i].player_index == action.player_index {
+            client.local_actions[i] = action
+            return true
+        }
+        i += 1
+    }
+    client.local_actions.push(action)
+    true
+}
+
+fn netplay_client_apply_settings(mut client: NetClientRuntime) {
+    let settings: [NetMatchSettings; 1] = [net_match_settings_empty()]
+    if net_match_settings_decode(client.settings_stage, mut settings) {
+        client.settings = settings[0]
+        let variant = netplay_settings_variant(settings[0])
+        if client.state == NETPLAY_CLIENT_STATE_PREGAME ||
+            client.state == NETPLAY_CLIENT_STATE_INGAME {
+            if client.state != NETPLAY_CLIENT_STATE_INGAME {
+                client.engine = game_engine_runtime_new(variant)
+            }
+        }
+    }
+}
+
+fn netplay_client_handle_settings_piece(mut client: NetClientRuntime,
+    payload: [u8]) {
+    let fragment: [NetSettingsFragment; 1] = [net_settings_fragment_empty()]
+    let data: [u8; 2048] = [0; 2048]
+    if !net_settings_fragment_decode(payload, mut fragment, mut data) {
+        return
+    }
+    let piece = fragment[0]
+    if piece.version != NETPLAY_SETTINGS_VERSION ||
+        piece.total_size != NETPLAY_SETTINGS_TOTAL_SIZE.to_u32() ||
+        piece.length > NETPLAY_SETTINGS_FRAGMENT_SIZE.to_u32() {
+        return
+    }
+    if piece.offset == 0 {
+        client.settings_staged_size = 0
+        client.settings_total = piece.total_size
+        client.settings_version = piece.version
+    } else if piece.offset != client.settings_staged_size ||
+        piece.total_size != client.settings_total {
+        return
+    }
+    let i: u64 = 0
+    while i < piece.length.to_u64() {
+        if piece.offset.to_u64() + i < 13136 {
+            client.settings_stage[piece.offset.to_u64() + i] = data[i]
+        }
+        i += 1
+    }
+    client.settings_staged_size = piece.offset + piece.length
+    if client.settings_staged_size == client.settings_total {
+        netplay_client_apply_settings(mut client)
+    }
+}
+
+fn netplay_client_handle_accepted(mut client: NetClientRuntime,
+    payload: [u8], now_ms: u32) {
+    if payload.len() < 8 { return }
+    let seed = np_read_i32(payload, 0)
+    let machine = np_read_i16(payload, 4)
+    if !seed.0 || !machine.0 { return }
+    client.random_seed = seed.1
+    client.machine_index = machine.1.to_i32()
+    client.joined = true
+    client.state = NETPLAY_CLIENT_STATE_PREGAME
+    client.refusal_code = -1
+    // Request one slot per local controller; the server assigns player_list indices.
+    let players = client.local_players
+    let c: u16 = 0
+    while c < players {
+        let team: i16 = if (c & 1) == 0 { 0 } else { 1 }
+        let mut_name = client.machine_name
+        let _ = net_client_send_add_player(mut client, c.to_i16(), team,
+            now_ms)
+        // Local team hint is replaced by the authoritative settings record.
+        c += 1
+    }
+}
+
+fn netplay_client_begin_game(mut client: NetClientRuntime, payload: [u8],
+    now_ms: u32) {
+    let game_time = if payload.len() >= 4 {
+        let value = np_read_u32(payload, 0)
+        if value.0 { value.1.to_i32() } else { 0 }
+    } else { 0 }
+    client.state = NETPLAY_CLIENT_STATE_INGAME
+    client.game_time = game_time
+    client.game_over_received = false
+    let variant = netplay_settings_variant(client.settings)
+    client.engine = game_engine_runtime_new(variant)
+    game_engine_runtime_initialize_for_new_map(mut client.engine)
+    let events = Vec.new<GameEngineEvent>()
+    let i: u64 = 0
+    while i < 32 {
+        let player = client.settings.players[i]
+        if player.player_list_index >= 0 {
+            let is_local = player.machine_index.to_i32() == client.machine_index
+            let added = game_engine_runtime_player_added(mut client.engine,
+                player.player_list_index.to_i32(), player.team_index,
+                player.controller_index, player.name, is_local, mut events)
+            if added {
+                game_engine_runtime_player_respawned(mut client.engine,
+                    player.player_list_index.to_i32(), mut events)
+            }
+        }
+        i += 1
+    }
+    client.engine_events = events
+    let _ = net_client_send_loaded(mut client, now_ms)
+}
+
+fn netplay_client_handle_game_update(mut client: NetClientRuntime,
+    payload: [u8], now_ms: u32) {
+    let bundle: [NetActionBundle; 1] = [net_action_bundle_empty()]
+    if !net_action_bundle_decode(payload, mut bundle) { return }
+    let pkt = bundle[0]
+    client.update_number = pkt.update_number
+    client.game_time = pkt.game_time
+    client.engine.game_time = pkt.game_time
+    client.engine.team_scores[0] = pkt.team_score0
+    client.engine.team_scores[1] = pkt.team_score1
+    let remote = Vec.new<NetAction>()
+    let i: i32 = 0
+    while i < pkt.action_count {
+        let action = pkt.actions[i.to_u64()]
+        remote.push(action)
+        let slot = game_engine_runtime_player_slot(client.engine.players,
+            action.player_index.to_i32())
+        if slot >= 0 {
+            let state = client.engine.players[slot.to_u64()]
+            state.score = action.score
+            state.alive = (action.flags & 1) != 0
+            state.has_unit = (action.flags & 2) != 0
+            client.engine.players[slot.to_u64()] = state
+        }
+        i += 1
+    }
+    client.remote_actions = remote
+    client.updates_received += 1
+    let _ = now_ms
+}
+
+fn netplay_client_handle_server_message(mut client: NetClientRuntime,
+    source: NetAddress, packet: NetPacket, now_ms: u32) -> bool {
+    let payload = packet.payload.view_of()
+    match packet.kind {
+        NETWORK_MESSAGE_TYPE_SERVER_GAME_ADVERTISE => {
+            let ad: [NetAdvertise; 1] = [net_advertise_empty()]
+            if net_advertise_decode(payload, mut ad) {
+                client.last_advertise = ad[0]
+                client.last_advertise_addr =
+                    net_address_from_ip_port(source.ip, ad[0].port)
+                client.last_advertise_ms = now_ms
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_PONG => {
+            if payload.len() >= 4 {
+                let timestamp = np_read_u32(payload, 0)
+                if timestamp.0 {
+                    let updated = network_game_client_ping_average_update(
+                        client.ping_average, client.ping_samples, now_ms,
+                        timestamp.1)
+                    client.ping_average = updated.0
+                    client.ping_samples = updated.1
+                }
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_MACHINE_ACCEPTED => {
+            netplay_client_handle_accepted(mut client, payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_MACHINE_REJECTED => {
+            if payload.len() >= 2 {
+                let reason = np_read_i16(payload, 0)
+                if reason.0 {
+                    client.refusal_code = reason.1.to_i32()
+                }
+            }
+            client.state = NETPLAY_CLIENT_STATE_SEARCHING
+            client.joined = false
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_GAME_SETTINGS_UPDATE => {
+            netplay_client_handle_settings_piece(mut client, payload)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_PREGAME_COUNTDOWN => {
+            if payload.len() >= 2 {
+                let value = np_read_i16(payload, 0)
+                if value.0 {
+                    client.countdown_seconds =
+                        network_game_client_countdown_seconds(value.1)
+                }
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_BEGIN_GAME => {
+            netplay_client_begin_game(mut client, payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_GAME_UPDATE => {
+            netplay_client_handle_game_update(mut client, payload, now_ms)
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_ADD_PLAYER_INGAME => {
+            let record: [NetPlayerRecord; 1] = [net_player_record_empty()]
+            if net_player_record_decode(payload, 0, mut record) {
+                let mut_record = record[0]
+                if mut_record.player_list_index >= 0 &&
+                    mut_record.player_list_index < 32 {
+                    client.settings.players[
+                        mut_record.player_list_index.to_u64()] =
+                        mut_record
+                    let mut_events = Vec.new<GameEngineEvent>()
+                    let _ = game_engine_runtime_player_added(
+                        mut client.engine,
+                        mut_record.player_list_index.to_i32(),
+                        mut_record.team_index, mut_record.controller_index,
+                        mut_record.name,
+                        mut_record.machine_index.to_i32() == client.machine_index,
+                        mut mut_events)
+                    let _ = game_engine_runtime_player_respawned(
+                        mut client.engine,
+                        mut_record.player_list_index.to_i32(), mut mut_events)
+                }
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_REMOVE_PLAYER_INGAME => {
+            let record: [NetPlayerRecord; 1] = [net_player_record_empty()]
+            if net_player_record_decode(payload, 0, mut record) {
+                let slot = record[0].player_list_index
+                if slot >= 0 && slot < 32 {
+                    let old = client.settings.players[slot.to_u64()]
+                    client.settings.players[slot.to_u64()] =
+                        net_player_record_empty()
+                    let _ = game_engine_runtime_player_removed(
+                        mut client.engine, slot.to_i32(),
+                        mut client.engine_events)
+                    let _ = old
+                }
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_GAME_OVER => {
+            client.state = NETPLAY_CLIENT_STATE_POSTGAME
+            client.game_over_received = true
+            if client.engine.match_over == false {
+                client.engine.match_over = true
+                client.engine.mode = GAME_ENGINE_MODE_POSTGAME_DELAY
+            }
+            if payload.len() >= 4 {
+                let t = np_read_u32(payload, 0)
+                if t.0 { client.game_time = t.1.to_i32() }
+            }
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_GRACEFUL_GAME_EXIT_PREGAME |
+        NETWORK_MESSAGE_TYPE_SERVER_GRACEFUL_GAME_EXIT_POSTGAME => {
+            client.state = NETPLAY_CLIENT_STATE_SEARCHING
+            client.joined = false
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_SWITCH_TO_PREGAME => {
+            client.state = NETPLAY_CLIENT_STATE_PREGAME
+            client.game_over_received = false
+            true
+        }
+        NETWORK_MESSAGE_TYPE_SERVER_PREGAME_KEEP_ALIVE |
+        NETWORK_MESSAGE_TYPE_SERVER_POSTGAME_KEEP_ALIVE => {
+            let _ = source
+            true
+        }
+        _ => false,
+    }
+}
+
+pub fn net_client_process_packet(mut client: NetClientRuntime,
+    source: NetAddress, bytes: [u8], now_ms: u32) -> bool {
+    if !client.running { return false }
+    if !net_address_equal(source, client.host_addr) { return false }
+    let packet: [NetPacket; 1] = [net_packet_empty()]
+    let received = netplay_peer_receive_frame(mut client.peer,
+        client.socket, source, bytes, now_ms, mut packet)
+    if received < 0 { return false }
+    if received == 0 { return true }
+    client.packets_processed += 1
+    netplay_client_handle_server_message(mut client, source, packet[0],
+        now_ms)
+}
+
+fn netplay_client_send_game_update(mut client: NetClientRuntime,
+    now_ms: u32) {
+    let bundle = net_action_bundle_empty()
+    bundle.update_number = client.update_number
+    bundle.random_seed = client.random_seed
+    bundle.game_time = client.game_time
+    bundle.team_score0 = game_engine_runtime_get_team_score(client.engine, 0)
+    bundle.team_score1 = game_engine_runtime_get_team_score(client.engine, 1)
+    let count = if client.local_actions.len() > 32 { 32 }
+        else { client.local_actions.len() }
+    bundle.action_count = count.to_i32()
+    let i: u64 = 0
+    while i < count {
+        bundle.actions[i] = client.local_actions[i]
+        i += 1
+    }
+    let encoded = net_action_bundle_encode(bundle)
+    let _ = netplay_client_send(mut client,
+        NETWORK_MESSAGE_TYPE_CLIENT_GAME_UPDATE, encoded.view_of(), false,
+        now_ms)
+}
+
+pub fn net_client_tick(mut client: NetClientRuntime, now_ms: u32)
+    -> bool needs { std.os.Libc } {
+    if !client.running { return false }
+    client.now_ms = now_ms
+    let _ = netplay_peer_flush_outbox(mut client.peer, client.socket)
+    let incoming = Vec.new<NetDatagramBytes>()
+    let _ = net_socket_poll(client.socket, mut incoming, 64)
+    let i: u64 = 0
+    while i < incoming.len() {
+        let datagram = incoming[i]
+        let _ = net_client_process_packet(mut client, datagram.source,
+            datagram.bytes.view_of(), now_ms)
+        i += 1
+    }
+    netplay_peer_tick(mut client.peer, client.socket, now_ms)
+    if client.peer.timed_out { return false }
+    if client.state == NETPLAY_CLIENT_STATE_JOINING &&
+        now_ms.wrapping_sub(client.matching_start_ms) >
+            NETWORK_GAME_CLIENT_CONNECTION_TIMEOUT {
+        client.state = NETPLAY_CLIENT_STATE_SEARCHING
+        client.joined = false
+        client.refusal_code = SERVER_REJECTION_GAME_IS_CLOSED
+    }
+    if client.state == NETPLAY_CLIENT_STATE_PREGAME && client.joined {
+        if now_ms.wrapping_sub(client.last_ping_sent_ms) >=
+            NETPLAY_PING_MS {
+            let _ = net_client_send_ping(mut client, now_ms, now_ms)
+        }
+        if now_ms.wrapping_sub(client.last_keepalive_ms) >=
+            NETPLAY_KEEPALIVE_MS {
+            let payload = net_payload_u32(now_ms)
+            let _ = netplay_client_send(mut client,
+                NETWORK_MESSAGE_TYPE_CLIENT_LOADED, payload.view_of(), false,
+                now_ms)
+            client.last_keepalive_ms = now_ms
+        }
+    } else if client.state == NETPLAY_CLIENT_STATE_INGAME {
+        let events = Vec.new<GameEngineEvent>()
+        game_engine_runtime_update(mut client.engine, 1, mut events)
+        let j: u64 = 0
+        while j < events.len() {
+            client.engine_events.push(events[j])
+            j += 1
+        }
+        client.game_time += 1
+        netplay_client_send_game_update(mut client, now_ms)
+    } else if client.state == NETPLAY_CLIENT_STATE_POSTGAME {
+        if now_ms.wrapping_sub(client.last_keepalive_ms) >=
+            NETPLAY_KEEPALIVE_MS {
+            let payload = net_payload_u32(now_ms)
+            let _ = netplay_client_send(mut client,
+                NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_POSTGAME,
+                payload.view_of(), false, now_ms)
+            client.last_keepalive_ms = now_ms
+        }
+    }
+    let _ = netplay_peer_flush_outbox(mut client.peer, client.socket)
+    true
+}
+
+pub fn net_client_leave(mut client: NetClientRuntime, now_ms: u32) -> bool {
+    if !client.joined { return false }
+    let payload = net_payload_u32(0)
+    let kind = if client.state == NETPLAY_CLIENT_STATE_POSTGAME {
+        NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_POSTGAME
+    } else {
+        NETWORK_MESSAGE_TYPE_CLIENT_GRACEFUL_GAME_EXIT_PREGAME
+    }
+    let sent = netplay_client_send(mut client, kind, payload.view_of(), true,
+        now_ms)
+    client.joined = false
+    client.state = NETPLAY_CLIENT_STATE_SEARCHING
+    sent
+}
+
+pub fn net_client_take_outbox(mut client: NetClientRuntime)
+    -> Vec<NetDatagramBytes> {
+    net_peer_take_outbox(mut client.peer)
+}
+
+pub fn net_client_dispose(mut client: NetClientRuntime)
+    needs { std.os.Libc } {
+    net_socket_close(mut client.socket)
+    client.running = false
+}
+
+// Deterministic in-memory delivery helper used by tests and loopback
+// smoke sessions. The production path uses net_server_tick/client_tick with
+// real UDP sockets.
+pub fn netplay_memory_pump(mut server: NetServerRuntime,
+    mut client: NetClientRuntime, now_ms: u32) -> bool
+    needs { std.os.Libc } {
+    let progressed = false
+    let to_server = net_client_take_outbox(mut client)
+    let i: u64 = 0
+    while i < to_server.len() {
+        let d = to_server[i]
+        if net_address_equal(d.destination, server.socket.local) {
+            let _ = net_server_process_packet(mut server, d.source,
+                d.bytes.view_of(), now_ms)
+            progressed = true
+        }
+        i += 1
+    }
+    let to_clients = net_server_take_outbox(mut server)
+    let j: u64 = 0
+    while j < to_clients.len() {
+        let d = to_clients[j]
+        if net_address_equal(d.destination, client.socket.local) {
+            let _ = net_client_process_packet(mut client, d.source,
+                d.bytes.view_of(), now_ms)
+            progressed = true
+        }
+        j += 1
+    }
+    let _ = net_server_tick(mut server, now_ms)
+    let _ = net_client_tick(mut client, now_ms)
+    progressed
+}
+
+test "netplay memory join handshake starts game and synchronizes score" {
+    provide { std.os.Libc } {
+    let config = net_match_settings_empty()
+    config.map_name[0] = 97
+    config.map_name[1] = 49
+    config.map_name[2] = 48
+    config.engine_type = GAME_ENGINE_SLAYER
+    config.score_to_win = 2
+    config.max_players = 8
+    config.open = true
+    let server = net_server_create(config, 0, true, 1000)
+    server.minimum_players = 1
+    server.countdown_duration_ms = 100
+    let name: [u16; 32] = [80, 49, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let password: [u8; 16] = [0; 16]
+    let client = net_client_create(net_address_loopback(
+        server.socket.local.port), 2, name, password, true, 1000)
+    assert net_client_request_join(mut client, 1000)
+    let now: u32 = 1000
+    let time: i32 = 0
+    while time < 50 {
+        let _ = netplay_memory_pump(mut server, mut client, now)
+        now += 20
+        time += 1
+        if client.state == NETPLAY_CLIENT_STATE_INGAME &&
+            server.state == SERVER_STATE_INGAME { break }
+    }
+    assert client.state == NETPLAY_CLIENT_STATE_INGAME
+    assert server.state == SERVER_STATE_INGAME
+    assert client.settings.engine_type == GAME_ENGINE_SLAYER
+    assert client.settings.player_count == 2
+    assert client.machine_index >= 1
+    assert server.packets_processed > 0
+    assert server.joins_accepted == 1
+    assert server.match_starts == 1
+    assert net_client_updates_received(client) > 0
+    // Server authoritative kill and score update reaches the client.
+    let _ = net_server_report_kill(mut server, 0, 1, false, now)
+    for _ in 0..3 {
+        let _ = netplay_memory_pump(mut server, mut client, now)
+        now += 20
+    }
+    assert net_server_player_score(server, 0) == 1
+    assert net_client_player_score(client, 0) == 1
+    assert net_client_updates_received(client) > 0
+    let _ = net_client_leave(mut client, now)
+    let _ = netplay_memory_pump(mut server, mut client, now);
+    }
+}
+
+test "netplay memory rejects wrong password and handles ping advertise" {
+    provide { std.os.Libc } {
+    let config = net_match_settings_empty()
+    config.engine_type = GAME_ENGINE_CTF
+    config.teams = true
+    config.open = true
+    config.password[0] = 115
+    let server = net_server_create(config, 0, true, 100)
+    let name: [u16; 32] = [80, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let wrong: [u8; 16] = [0; 16]
+    let client = net_client_create(net_address_loopback(
+        server.socket.local.port), 1, name, wrong, true, 100)
+    assert net_client_send_ping(mut client, 100, 100)
+    let _ = netplay_memory_pump(mut server, mut client, 120)
+    assert client.ping_samples == 1 && client.ping_average == 20
+    assert net_client_send_search(mut client, 120)
+    let _ = netplay_memory_pump(mut server, mut client, 140)
+    assert client.last_advertise.port == server.socket.local.port
+    assert client.last_advertise.engine_type == GAME_ENGINE_CTF.to_i16()
+    assert net_client_request_join(mut client, 140)
+    let now: u32 = 140
+    for _ in 0..5 {
+        let _ = netplay_memory_pump(mut server, mut client, now)
+        now += 20
+    }
+    assert client.state == NETPLAY_CLIENT_STATE_SEARCHING
+    assert client.refusal_code == SERVER_REJECTION_BAD_PASSWORD
+    assert server.joins_rejected == 1
+    }
+}
+
+test "netplay protocol bundle action carrying score round trip" {
+    let bundle = net_action_bundle_empty()
+    bundle.action_count = 1
+    bundle.actions[0] = net_action_empty()
+    bundle.actions[0].player_index = 2
+    bundle.actions[0].score = 7
+    bundle.actions[0].flags = 3
+    let encoded = net_action_bundle_encode(bundle)
+    let decoded: [NetActionBundle; 1] = [net_action_bundle_empty()]
+    assert net_action_bundle_decode(encoded.view_of(), mut decoded)
+    assert decoded[0].actions[0].player_index == 2
+    assert decoded[0].actions[0].score == 7
+    assert decoded[0].actions[0].flags == 3
+}

@@ -232,3 +232,11 @@ test "client handler message type eligibility and unsupported modes" {
     assert network_game_client_countdown_seconds(-3) == 0
     assert network_game_client_countdown_seconds(18) == 18
 }
+
+// Runtime message entry point (socket/game-state handling lives in
+// netplay_runtime.blood; this façade keeps the handler module callable by
+// the client manager and tests).
+pub fn network_game_client_handle_message(mut client: NetClientRuntime,
+    source: NetAddress, bytes: [u8], now_ms: u32) -> bool {
+    net_client_process_packet(mut client, source, bytes, now_ms)
+}

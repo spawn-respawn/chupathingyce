@@ -280,3 +280,16 @@ test "server message advertisement logs and join word" {
     assert network_game_server_advertisement_due(100, 350)
     assert !network_game_server_advertisement_due(100, 349)
 }
+
+// Runtime message entry point (actual socket/session handling lives in
+// netplay_runtime.blood; this façade keeps the handler module callable by
+// the server manager and tests).
+pub fn network_game_server_handle_datagram(mut server: NetServerRuntime,
+    source: NetAddress, bytes: [u8], now_ms: u32) -> bool {
+    net_server_process_packet(mut server, source, bytes, now_ms)
+}
+
+pub fn network_game_server_handle_message(mut server: NetServerRuntime,
+    source: NetAddress, bytes: [u8], now_ms: u32) -> bool {
+    net_server_process_packet(mut server, source, bytes, now_ms)
+}

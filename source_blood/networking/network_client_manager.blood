@@ -308,3 +308,61 @@ test "client record validation ping and version notes" {
     assert !network_game_client_connection_timeout(0, 29999)
     assert unstrip_player_index(5, [7, 5]) == 5
 }
+
+// Concrete native client runtime facade: joins the policy state above to the
+// socket/game-engine runtime in netplay_runtime.blood.
+pub fn network_game_client_start_frame(mut client: NetClientRuntime,
+    now_ms: u32) -> bool needs { std.os.Libc } {
+    net_client_tick(mut client, now_ms)
+}
+
+pub fn network_game_client_runtime_state(client: NetClientRuntime) -> i32 {
+    net_client_state(client)
+}
+
+pub fn network_game_client_runtime_error(client: NetClientRuntime) -> i32 {
+    net_client_refusal(client)
+}
+
+pub fn network_game_client_runtime_machine_index(client: NetClientRuntime)
+    -> i32 {
+    net_client_machine_index(client)
+}
+
+pub fn network_game_client_runtime_score(client: NetClientRuntime,
+    player_index: i32) -> i32 {
+    net_client_player_score(client, player_index)
+}
+
+pub fn network_game_client_join_first_available(mut client: NetClientRuntime,
+    now_ms: u32) -> bool {
+    if client.last_advertise_ms == 0 { return false }
+    let ad = client.last_advertise
+    let open_bit = 1u32 << GAME_ADVERTISEMENT_OPEN_BIT.to_u32()
+    let teams_bit = 1u32 << GAME_ADVERTISEMENT_HAS_TEAMS_BIT.to_u32()
+    let game = NetworkAdvertisedGameState {
+        valid: true, update_time: client.last_advertise_ms,
+        machine_count: ad.machine_count.to_i32(),
+        player_count: ad.player_count.to_i32(),
+        maximum_player_count: ad.maximum_players.to_i32(),
+        open: (ad.flags.to_u32() & open_bit) != 0,
+        in_progress: false,
+        has_teams: (ad.flags.to_u32() & teams_bit) != 0,
+        network_version: ad.version.to_u32(),
+        map_version: 1,
+    }
+    if !network_game_client_advertised_game_is_valid(game, now_ms) ||
+        !network_game_client_advertised_game_is_open(game) ||
+        network_game_client_advertised_game_in_progress(game) ||
+        !network_game_client_advertised_game_has_room(game) ||
+        !network_game_client_advertised_game_compatible(
+            NETPLAY_PROTOCOL_VERSION.to_u32(), game) {
+        return false
+    }
+    net_client_set_join_token(mut client, ad.join_token)
+    let advertised = net_client_advertised_remote(client)
+    if advertised.port != 0 {
+        net_client_set_remote(mut client, advertised)
+    }
+    net_client_request_join(mut client, now_ms)
+}

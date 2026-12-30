@@ -392,3 +392,61 @@ test "server names join token and join word" {
         [65, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], default_name)
     assert kept[0] == 65 && kept[1] == 66
 }
+
+// Concrete native server runtime facade over the policy above.
+pub fn network_game_server_start_frame(mut server: NetServerRuntime,
+    now_ms: u32) -> bool needs { std.os.Libc } {
+    net_server_tick(mut server, now_ms)
+}
+
+pub fn network_game_server_open_game_runtime(mut server: NetServerRuntime,
+    open: bool) {
+    net_server_set_open(mut server, open)
+}
+
+pub fn network_game_server_set_countdown(mut server: NetServerRuntime,
+    milliseconds: u32) {
+    net_server_set_countdown_duration(mut server, milliseconds)
+}
+
+pub fn network_game_server_get_state_runtime(server: NetServerRuntime)
+    -> i32 {
+    net_server_state(server)
+}
+
+pub fn network_game_server_graceful_shutdown_runtime(
+    mut server: NetServerRuntime, now_ms: u32) -> bool
+    needs { std.os.Libc } {
+    let payload = net_payload_u32(now_ms)
+    let i: u64 = 0
+    while i < server.clients.len() {
+        if server.clients[i].joined {
+            let kind = if server.state == SERVER_STATE_POSTGAME {
+                NETWORK_MESSAGE_TYPE_SERVER_GRACEFUL_GAME_EXIT_POSTGAME
+            } else {
+                NETWORK_MESSAGE_TYPE_SERVER_GRACEFUL_GAME_EXIT_PREGAME
+            }
+            let _ = netplay_server_send(mut server, i.to_i32(), kind,
+                payload.view_of(), true, now_ms)
+        }
+        i += 1
+    }
+    i = 0
+    while i < server.clients.len() {
+        let _ = netplay_peer_flush_outbox(
+            mut server.clients[i].peer, server.socket)
+        server.clients[i].joined = false
+        i += 1
+    }
+    server.running = false
+    true
+}
+
+pub fn network_game_server_local_port_runtime(server: NetServerRuntime)
+    -> u16 {
+    server.socket.local.port
+}
+
+pub fn network_game_server_joined_machines(server: NetServerRuntime) -> i32 {
+    net_server_joined_client_count(server)
+}

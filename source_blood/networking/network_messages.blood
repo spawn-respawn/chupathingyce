@@ -189,3 +189,14 @@ test "network event rate limit keeps 64 lines a second" {
         network_message_event_allowed(mut state, 1100)
     assert allowed_next && flushed_next == 1
 }
+
+// Wire encode/decode entry points backed by the netplay packet framing.
+pub fn network_game_message_encode(kind: i32, sequence: u32, flags: u8,
+    payload: [u8]) -> Vec<u8> {
+    net_packet_encode(kind, sequence, flags, payload)
+}
+
+pub fn network_game_message_decode(bytes: [u8], mut out: [NetPacket; 1])
+    -> bool {
+    net_packet_decode(bytes, mut out)
+}

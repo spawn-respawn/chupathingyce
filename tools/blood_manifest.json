@@ -17625,6 +17625,141 @@
       "pins": {
         "source/tool/intermediate_geometry.h": "22cd0756cd4375472865749e80e69be74bc42a6b"
       }
+    },
+    "source_blood/networking/net_transport.blood": {
+      "kind": "implementation",
+      "status": "no-c-reference",
+      "c_reference": [],
+      "reference": [],
+      "pins": {}
+    },
+    "source_blood/networking/netplay_protocol.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/memory/data_encoding.c",
+        "source/memory/data_encoding.h",
+        "source/memory/data_packet_groups.c",
+        "source/memory/data_packet_groups.h",
+        "source/memory/data_packets.c",
+        "source/memory/data_packets.h",
+        "source/networking/network_messages.c",
+        "source/networking/network_messages.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/memory/data_encoding.c": "8d0b9f9ccc36ca44cc1ca027d4a3c0ad8bfb2d11",
+        "source/memory/data_encoding.h": "262ce0dacceb3b02d27e79e59d7281cf29c62c0a",
+        "source/memory/data_packet_groups.c": "6e8a4716012210605b9707cfe2059d5df379c615",
+        "source/memory/data_packet_groups.h": "4dd8db24a40ffcc8562a0d7a3bd456a2c6e3f4bf",
+        "source/memory/data_packets.c": "388b0aed53a257e0dc5a3b3f40472a49bb706d57",
+        "source/memory/data_packets.h": "ffd3a9f7187543c652abdd53de8fe4c523273dbd",
+        "source/networking/network_messages.c": "f7abbb63639b2e147c602dc03573e4ae5ad920aa",
+        "source/networking/network_messages.h": "3bae6faeb7b510338e8f926b2bc4c8301f993fad"
+      }
+    },
+    "source_blood/networking/netplay_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/networking/network_connection.c",
+        "source/networking/network_connection.h",
+        "source/networking/network_client_manager.c",
+        "source/networking/network_client_manager.h",
+        "source/networking/network_server_manager.c",
+        "source/networking/network_server_manager.h",
+        "source/networking/network_client_message_handler.c",
+        "source/networking/network_client_message_handler.h",
+        "source/networking/network_server_message_handler.c",
+        "source/networking/network_server_message_handler.h",
+        "source/networking/network_messages.c",
+        "source/networking/network_messages.h"
+      ],
+      "reference": [],
+      "pins": {
+        "source/networking/network_connection.c": "65b9b32d537579260fbd7d3728808c961bf63418",
+        "source/networking/network_connection.h": "f8a7e8518ee6e2d610b22dcea269e3ae90b382fd",
+        "source/networking/network_client_manager.c": "6ba789cfbe229d681a2517db5336d9a3c710deb5",
+        "source/networking/network_client_manager.h": "9ea5f26624b634f41c831401ed0603bc6b82dd88",
+        "source/networking/network_server_manager.c": "1a524cfc02815dc4f2786c2c343cf0625a32d774",
+        "source/networking/network_server_manager.h": "264440110da5b3911d33a61c09d28a708241f725",
+        "source/networking/network_client_message_handler.c": "5bb1aa468676a73cd783e2d8b082973e1e2be774",
+        "source/networking/network_client_message_handler.h": "00b600b75d244ba78675fb6c0ae6d6c89bb94c44",
+        "source/networking/network_server_message_handler.c": "a51b1f53fe4b4ae8601fb2500f3d22b8ae37b0ee",
+        "source/networking/network_server_message_handler.h": "e0c8e0ad988e45aaef06e0184224b7bf47265918",
+        "source/networking/network_messages.c": "f7abbb63639b2e147c602dc03573e4ae5ad920aa",
+        "source/networking/network_messages.h": "3bae6faeb7b510338e8f926b2bc4c8301f993fad"
+      }
+    },
+    "source_blood/game/game_engine_runtime.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "source/game/game_engine.c",
+        "source/game/game_engine.h",
+        "source/game/game_engine_slayer.c",
+        "source/game/game_engine_slayer.h",
+        "source/game/game_engine_ctf.c",
+        "source/game/game_engine_king.c",
+        "source/game/game_engine_king.h",
+        "source/game/game_engine_oddball.c",
+        "source/game/game_engine_race.c",
+        "source/game/game_engine_race.h",
+        "source/game/game_engine_bomb.c",
+        "source/game/game_engine_shadowrun.c"
+      ],
+      "reference": [],
+      "pins": {
+        "source/game/game_engine.c": "199d62c1df1150b9b2a18c208b0a0e9fb0ad3ff7",
+        "source/game/game_engine.h": "34c9c918793e1a33607e57e8adb8e57a4f3abba9",
+        "source/game/game_engine_slayer.c": "c454901e09a7a082533fcb71e51401ed3214357e",
+        "source/game/game_engine_slayer.h": "d2685ac4d2ee86860443a2037e65ebf5d556ce8d",
+        "source/game/game_engine_ctf.c": "69963d0a6dce1b9bba9f56845281c9723008a973",
+        "source/game/game_engine_king.c": "a3cff9c71ef8d80aa48e9364a562e08422bb57f4",
+        "source/game/game_engine_king.h": "8aeef97b6c538ed0a2cbf092a6689f31945bd214",
+        "source/game/game_engine_oddball.c": "bbac9a7c16f4520232092a08b85c137af7e43879",
+        "source/game/game_engine_race.c": "ad1c76e3b2506c7ca889dbc8eb2019c8e5ddd516",
+        "source/game/game_engine_race.h": "63d2d471bdfe878be7a715abc1813f80cdfdecf0",
+        "source/game/game_engine_bomb.c": "3eff5b6a7872f46b0790fb6b5f454168c603df12",
+        "source/game/game_engine_shadowrun.c": "b53ac5d3a9ef1d7891c49fbf69c2597851254ec3"
+      }
+    },
+    "source_blood/port/linux/game/network_engine.blood": {
+      "kind": "implementation",
+      "status": "not-extracted",
+      "c_reference": [
+        "port/linux/game/network_actors.c",
+        "port/linux/game/network_objects.c",
+        "port/linux/game/network_damage.c",
+        "port/linux/game/network_distributed.c",
+        "port/linux/game/network_distributed.h",
+        "port/linux/game/network_coop.c",
+        "port/linux/game/network_coop.h",
+        "port/linux/game/coop_enemies.c",
+        "port/linux/game/coop_enemies.h",
+        "port/linux/game/coop_progress.c",
+        "port/linux/game/coop_spectate.c",
+        "port/linux/game/coop_spectate.h",
+        "port/linux/game/coop_scripts.c",
+        "port/linux/game/coop_scripts.h"
+      ],
+      "reference": [],
+      "pins": {
+        "port/linux/game/network_actors.c": "530f27507597d2fe72f5e8ed137f56b8e6f2d60f",
+        "port/linux/game/network_objects.c": "18f7f66def876ea5aa96590e7023ed8f66988f03",
+        "port/linux/game/network_damage.c": "0a2365f4f3d5f7c502101fd0670b13ecf77c0644",
+        "port/linux/game/network_distributed.c": "04885eb0812ce220824135841f33568b594e47d3",
+        "port/linux/game/network_distributed.h": "426177948eddccb736c5701e1472ebdbe3b63f77",
+        "port/linux/game/network_coop.c": "c93a64782638623944a5f95a6f678555af224db0",
+        "port/linux/game/network_coop.h": "16aa61dcbcaeddbe926ad4fe90e39748206bbe2e",
+        "port/linux/game/coop_enemies.c": "0e694c37a5df6d334c05da956d6e33b57c6ea0da",
+        "port/linux/game/coop_enemies.h": "34d0334a912740780c63ba2f7e6d29806bf17e8c",
+        "port/linux/game/coop_progress.c": "a8e43c0fcd65c348b5b04b09eac9b12e5edfd6e1",
+        "port/linux/game/coop_spectate.c": "53a8258aa3c4f1000062d05f8c415620e6f53a36",
+        "port/linux/game/coop_spectate.h": "fef15c0d56d82e4395d97178c62d794b0158cca0",
+        "port/linux/game/coop_scripts.c": "1e09ca918863f467de4cfed7cfc7936dcff2ab63",
+        "port/linux/game/coop_scripts.h": "e61ae2fbda42ee60c41eea5a1d2c26386b8af4bf"
+      }
     }
   }
 }
