@@ -17,7 +17,7 @@ pub const GAMESPY_KEY_NAMES: [str; 19] = ["", "hostname", "gamename",
     "roundlimit"]
 
 pub fn gamespy_clean_text(text: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: u64 = 0
     while mut_index < text.len() && out.len() < (size - 1).to_u64() {
@@ -31,7 +31,7 @@ pub fn gamespy_clean_text(text: str, size: i32) -> str {
 }
 
 pub fn gamespy_map_name(map: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let mut_base: u64 = 0
     let mut_index: u64 = 0
     while mut_index < map.len() {
@@ -69,10 +69,10 @@ pub fn gamespy_map_name(map: str, size: i32) -> str {
 pub fn gamespy_key_name(number: i32) -> Option<str> {
     if number > 0 && number < 19 {
         .Some(GAMESPY_KEY_NAMES[number.to_u64()].clone())
-    } else if number == 51 { .Some("dedicated".clone()) }
-    else if number == 52 { .Some("player_flags".clone()) }
-    else if number == 53 { .Some("game_flags".clone()) }
-    else if number == 54 { .Some("game_classic".clone()) }
+    } else if number == 51 { .Some("dedicated") }
+    else if number == 52 { .Some("player_flags") }
+    else if number == 53 { .Some("game_flags") }
+    else if number == 54 { .Some("game_classic") }
     else { .None }
 }
 

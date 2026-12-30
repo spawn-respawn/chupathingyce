@@ -229,7 +229,7 @@ static boolean mcc_hud_hd_button(struct icon_hud_element_definition const *icon,
 #endif
 }
 
-boolean mcc_hud_icon_draw(long bitmap_group_index, struct bitmap_data const *bitmap,
+boolean mcc_hud_icon_draw(int32_t bitmap_group_index, struct bitmap_data const *bitmap,
     real_rectangle2d const *clip, rectangle2d *cursor, pixel32 color,
     struct icon_hud_element_definition const *icon, boolean menu)
 {

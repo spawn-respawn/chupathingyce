@@ -155,17 +155,17 @@ pub fn xgpu_shader_cache_compile(state: XgpuShaderCache, r#type: u64,
     let hash = text_hash(r#type, source)
     if shader_find(state, hash) is .Some(_) {
         return XgpuShaderResult { ok: true, id: hash,
-            cache: xgpu_shader_cache_copy(state), message: "cached".clone() }
+            cache: xgpu_shader_cache_copy(state), message: "cached" }
     }
     if !compile_ok {
         return XgpuShaderResult { ok: false, id: 0,
             cache: xgpu_shader_cache_copy(state),
-            message: "compile failed".clone() }
+            message: "compile failed" }
     }
     let added = shader_add(state, hash, r#type)
     if added is .None {
         return XgpuShaderResult { ok: false, id: 0,
-            cache: xgpu_shader_cache_copy(state), message: "cache full".clone() }
+            cache: xgpu_shader_cache_copy(state), message: "cache full" }
     }
     XgpuShaderResult { ok: true, id: hash,
         cache: match added { .Some(v) => v, .None => xgpu_shader_cache_copy(state) },

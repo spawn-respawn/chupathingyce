@@ -4,8 +4,8 @@ CACHE_FILES.H
 header included in hcex build.
 */
 
-#ifndef __CACHE_FILES_H
-#define __CACHE_FILES_H
+#ifndef CACHE_FILES_H
+#define CACHE_FILES_H
 #pragma once
 
 /* ---------- headers */
@@ -100,7 +100,7 @@ boolean cache_file_tags_are_ce(void);
 #define CACHE_FILE_TAGS_ARE_CE() cache_file_tags_are_ce()
 /* port: the loaded Custom Edition map's own tags, as its file has them
 (the game adds its menus' after them): 0 for another map */
-int32_t cache_file_ce_own_tag_count(void);
+long cache_file_ce_own_tag_count(void);
 #else
 #define CACHE_FILE_TAGS_ARE_CE() FALSE
 #endif

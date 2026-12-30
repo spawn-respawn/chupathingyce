@@ -140,7 +140,7 @@ pub fn guide_switch_activate(mut state: GuideSwitchState,
     let play = playing(input.in_game, input.mode)
     if play && !state.armed {
         state.armed = true
-        messages.push("Press again to switch.".clone())
+        messages.push("Press again to switch.")
         return GuideSwitchActivatePlan {
             messages: messages,
             restart_requested: false,
@@ -148,7 +148,7 @@ pub fn guide_switch_activate(mut state: GuideSwitchState,
     }
     state.armed = false
     if !input.launcher_restart_ok {
-        messages.push("The setup screen didn't start.".clone())
+        messages.push("The setup screen didn't start.")
     }
     GuideSwitchActivatePlan {
         messages: messages,

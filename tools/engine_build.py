@@ -85,7 +85,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
         description="ENGINE AR $out",
     )
 
-    banks = Path("source_blood/assets/media/v5")
+    banks = Path("source_blood/port/linux/game/v5")
     blood_archives = []
     blood_headers = []
     if with_blood:
@@ -116,7 +116,7 @@ def generate_engine_build(n, build_dir, launcher=None, with_blood=False):
                 implicit=[Path("tools/blood_build.py"), Path("workspace.blood")])
         blood_headers = [header]
         # Halo game policy is a separate consumer archive, never engine inputs.
-        multiplayer = Path("source/game")
+        multiplayer = Path("source_blood/game_engine")
         if (multiplayer / "package.blood").is_file():
             package_archive(n, name="chupa.game_engine", package=multiplayer,
                             output=output / "libchupa_halo_blood.a",

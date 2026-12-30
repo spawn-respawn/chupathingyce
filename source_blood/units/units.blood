@@ -994,7 +994,7 @@ pub struct UnitRuntimeVitality {
     dead: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct UnitRuntimeDamage {
     state: UnitRuntimeVitality,
     applied: bool,
@@ -1594,7 +1594,7 @@ test "unit seats, projectile ray and spawn policy" {
 // and control/actor indices. This runtime is the portable Blood counterpart
 // used by bipeds, vehicles and gameplay adapters.
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct UnitRuntime {
     object_id: u32,
     definition_index: i32,

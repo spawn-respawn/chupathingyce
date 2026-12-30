@@ -44,7 +44,7 @@ test "render media initializes and disposes" {
 // source/render/render_media.c. Render-target allocation and GPU frame
 // submission are host boundaries; the C entry points themselves return FALSE
 // and do nothing, which the policy below mirrors.
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderMediaLevelOfDetail {
     level_count: i32,
     base_fraction: f32,

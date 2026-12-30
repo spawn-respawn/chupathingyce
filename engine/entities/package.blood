@@ -2,6 +2,9 @@ Package {
     name: "chupa_entities_blood"
     version: "0.1.0"
     entry: "chupa.entities"
+    deps: [
+        Dep { name: "chupa_serialization_blood", source: .Path { path: "../serialization" }, allow_ffi: true }
+    ]
     ffi: Ffi { symbols: [
         "chupa_blood_entities_datum_init",
         "chupa_blood_entities_datum_reset",

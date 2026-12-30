@@ -304,7 +304,7 @@ pub fn discord_game_look(input: DiscordLookInput,
         } else {
             0
         }
-        mut_game.server_name = "".clone()
+        mut_game.server_name = ""
     } else {
         mut_game.screen = DISCORD_SCREEN_MULTIPLAYER
         let map_info = multiplayer_map(input.multiplayer_map_input)

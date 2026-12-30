@@ -72,7 +72,7 @@ pub fn refuse(state: CeGameState, delta_type: i32, why: str)
     mut_state.refused += 1
     let log = if mut_state.refused <= 16 {
         "ce game: delta ${delta_type} refused: ${why}"
-    } else { "".clone() }
+    } else { "" }
     (mut_state, log)
 }
 

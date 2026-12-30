@@ -160,7 +160,7 @@ pub struct AiDebugLineOfSightPair {
     reference_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiDebugLineOfSightTracker {
     points: [AiDebugLineOfSightPoint; 8],
     pairs: [AiDebugLineOfSightPair; 4],
@@ -169,7 +169,7 @@ pub struct AiDebugLineOfSightTracker {
     overflowed: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiDebugLineOfFire {
     valid: bool,
     success: bool,
@@ -180,7 +180,7 @@ pub struct AiDebugLineOfFire {
     pill_radius: [f32; 16],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiDebugIdleLook {
     valid: bool,
     unit_index: i32,

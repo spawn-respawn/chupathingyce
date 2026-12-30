@@ -27,7 +27,7 @@ pub struct RasterizerWidgetRectangle { x0: i16, y0: i16, x1: i16, y1: i16 }
 pub struct RasterizerWidgetViewMatrix { rows: [[f32; 4]; 3] }
 @repr(C) @derive(Copy)
 pub struct RasterizerWidgetProjection { values: [[f32; 4]; 4] }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerWidgetView {
     viewport: RasterizerWidgetRectangle,
     world_to_view: RasterizerWidgetViewMatrix,
@@ -46,7 +46,7 @@ pub struct RasterizerWidgetPixelShaderRecipe {
     final_combiner_inputs_efg: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerWidgetBeginPlan {
     supported: bool,
     widget_type: i16,
@@ -79,7 +79,7 @@ pub struct RasterizerWidgetTexturePlan {
     fallback_border_linear: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerWidgetSpritePlan {
     draw: bool,
     world_space: bool,
@@ -89,7 +89,7 @@ pub struct RasterizerWidgetSpritePlan {
     projected: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerWidgetOcclusionPlan {
     pixel_count: i32,
     query_begin: bool,

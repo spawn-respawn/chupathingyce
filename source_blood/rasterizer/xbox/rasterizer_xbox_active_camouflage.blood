@@ -54,7 +54,7 @@ pub struct CamouflageSampler {
     mip: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CamouflagePixelShader {
     texture_modes: u32,
     combiner_count: u32,
@@ -82,7 +82,7 @@ pub struct CamouflageOptions {
     multipass_enabled: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CamouflageCacheEffect {
     copied: bool,
     has_device: bool,
@@ -129,7 +129,7 @@ pub struct CamouflageModelProjection {
     detail_map_v_scale: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CamouflageGroup {
     shader_type: i16,
     shader_permutation_index: i16,
@@ -178,7 +178,7 @@ pub struct CamouflageGlobals {
     hyper_stealth_tint_blue: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CamouflageDrawEffect {
     draw: bool,
     full_cloak: bool,
@@ -208,7 +208,7 @@ pub struct CamouflageDrawEffect {
     restore_frustum_z: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CamouflageCopyEffect {
     copied: bool,
     screen_projection: [[f32; 4]; 5],

@@ -21,7 +21,6 @@ pub struct RocketLight {
     rasterizer_index: i32,
 }
 
-@derive(Copy)
 pub struct RocketLightingState {
     lights: [RocketLight; 8],
 }

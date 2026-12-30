@@ -62,7 +62,7 @@ pub fn menu_file_path_inside_folder(path: str, folder: str) -> bool {
 
 // copy_length: copy text excluding CR, capped to size - 1.
 pub fn menu_file_copy_text(text: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: u64 = 0
     while mut_index < text.len() && out.len() < (size - 1).to_u64() {
@@ -140,9 +140,9 @@ pub fn menu_file_has_xml_suffix(path: str) -> bool {
 }
 
 test "menu files lookup and paths" {
-    let entries = [MenuFileEntry { path: "main.xml".clone(), data_size: 10,
+    let entries = [MenuFileEntry { path: "main.xml", data_size: 10,
         loaded: true, embedded: true },
-        MenuFileEntry { path: "quit.xml".clone(), data_size: 0,
+        MenuFileEntry { path: "quit.xml", data_size: 0,
             loaded: false, embedded: true }]
     assert menu_file_find(entries, "main.xml") == 0
     assert menu_file_find(entries, "missing") == -1
@@ -171,9 +171,9 @@ test "menu files text and parsing" {
     assert menu_file_parse_bool("true") == .Some(true)
     assert menu_file_parse_bool("0") == .Some(false)
     assert menu_file_parse_bool("yes").is_none()
-    assert menu_file_attributes_valid(["a".clone(), "b".clone()],
-        ["a".clone(), "b".clone(), "c".clone()])
-    assert !menu_file_attributes_valid(["z".clone()], ["a".clone()])
+    assert menu_file_attributes_valid(["a", "b"],
+        ["a", "b", "c"])
+    assert !menu_file_attributes_valid(["z"], ["a"])
     assert menu_file_has_xml_suffix("menu.xml")
     assert !menu_file_has_xml_suffix("menu.txt")
     assert menu_file_xml_escape_text("a<b>&c") == "a?b??c"

@@ -31,7 +31,6 @@ pub struct PreviewEncounterPoint {
     z: f64,
 }
 
-@derive(Copy)
 pub struct PreviewEncounter {
     active: bool,
     equipped: bool,
@@ -74,7 +73,6 @@ pub struct PreviewEncounterDamage {
     health_damage: f64,
 }
 
-@derive(Copy)
 pub struct PreviewEncounterPose {
     active: bool,
     hidden: [bool; 3],
@@ -698,7 +696,6 @@ test "preview encounter pose hides slots and recoils held weapon" {
 
 // ---------- remaining encounter.c step conversion and projectile policy ----------
 
-@derive(Copy)
 pub struct PreviewEncounterSim {
     active: bool,
     equipped: bool,

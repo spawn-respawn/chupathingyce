@@ -163,7 +163,6 @@ pub struct MenuMainRenderRow {
     y1: f32,
 }
 
-@derive(Copy)
 pub struct MenuMainRenderPlan {
     skip: bool,
     logo: bool,

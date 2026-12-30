@@ -34,7 +34,6 @@ pub struct GyroAimSettings {
     deadzone: f32,
 }
 
-@derive(Copy)
 pub struct GyroFilter {
     bias: [f32; 3],
     still_count: i32,

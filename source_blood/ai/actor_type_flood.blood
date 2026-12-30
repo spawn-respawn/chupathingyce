@@ -34,7 +34,7 @@ pub const AI_FLOOD_CROUCH_SWITCH_STAY_TICKS: i32 = 30
 pub const AI_FLOOD_CROUCH_SWITCH_FRIEND_DISTANCE: f32 = 15.0
 pub const AI_FLOOD_CROUCH_SWITCH_PROJECTION_THRESHOLD: f32 = 1.4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiFloodShambleInput {
     unit_busy: bool,
     actor_has_path: bool,

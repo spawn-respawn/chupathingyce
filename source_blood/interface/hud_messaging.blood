@@ -1820,13 +1820,13 @@ pub fn hud_messaging_state_icon_text(icon_string_index: i16,
         if index.to_u64() < scenario_object_names.len() {
             scenario_object_names[index.to_u64()].clone()
         } else {
-            "".clone()
+            ""
         }
     } else {
         if index.to_u64() < alternate_icon_text.len() {
             alternate_icon_text[index.to_u64()].clone()
         } else {
-            "".clone()
+            ""
         }
     }
 }

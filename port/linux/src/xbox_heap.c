@@ -73,7 +73,7 @@ OpenSauce mod's own (assets_halo/<pack> with its ui.yelo). Without one, nothing 
 typedef char verify_heap_above_opensauce_window[OPENSAUCE_TAG_CACHE_TOP + PLATFORM_CE_CONVERSION_ROOM_SIZE <=
 	OPENSAUCE_HEAP_BASE ? 1 : -1];
 const char *platform_data_root(void);
-int platform_assets_folder(const char *root, const char *name, char *path, unsigned long size);
+int platform_assets_folder(const char *root, const char *name, char *path, uint32_t size);
 const char *config_string(const char *name);
 int halo2_files_pick(const char *id, const char **set);
 int halo3odst_files_picked(void);

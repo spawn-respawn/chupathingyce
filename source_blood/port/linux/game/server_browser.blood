@@ -28,7 +28,6 @@ pub const BLOCK_MISSING: i32 = 3
 pub const BLOCK_UNSUPPORTED: i32 = 4
 pub const BLOCK_NO_RESOURCES: i32 = 5
 
-@derive(Copy)
 pub struct CeMapCache {
     valid: bool,
     map: [u8; 68],

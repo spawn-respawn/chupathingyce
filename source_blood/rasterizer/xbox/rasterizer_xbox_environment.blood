@@ -39,7 +39,7 @@ pub struct RasterizerEnvVector3 { i: f32, j: f32, k: f32 }
 pub struct RasterizerEnvRgb { red: f32, green: f32, blue: f32 }
 @repr(C) @derive(Copy)
 pub struct RasterizerEnvMatrix4x3 { rows: [[f32; 4]; 3] }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerEnvFrustum {
     projection_valid: bool,
     target_primary: bool,
@@ -47,7 +47,7 @@ pub struct RasterizerEnvFrustum {
     world_to_view: [[f32; 4]; 3],
     projection_matrix: [[f32; 4]; 4],
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerEnvPixelShader {
     texture_modes: u32,
     combiner_count: u32,
@@ -71,7 +71,7 @@ pub struct RasterizerEnvTextureStage {
     minify_filter: i16,
     mip_filter: i16,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerEnvPassPlan {
     active: bool,
     cull_counterclockwise: bool,
@@ -121,7 +121,7 @@ pub struct RasterizerEnvLightmapPlan {
     filter_point: bool,
     ambient_color: RasterizerEnvRgb,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerEnvLightPlan {
     active: bool,
     stage_1_direct: bool,
@@ -142,7 +142,7 @@ pub struct RasterizerEnvNativeLightPlan {
     perpendicular: [f32; 4],
     parallel: [f32; 4],
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerEnvGlowPlan {
     active: bool,
     passes: i32,

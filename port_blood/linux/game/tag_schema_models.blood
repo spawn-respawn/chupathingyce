@@ -157,13 +157,13 @@ pub fn compressed_animation_keyframes_problem(frame_count: i32,
                                               frame_indices_offset: i32,
                                               keyframe_size: i32) -> str {
     if !animation_data_contains(size, headers_offset, 0, node_count, 4) {
-        return "compressed node headers".clone()
+        return "compressed node headers"
     }
     let mut_index: i32 = 0
     while mut_index < node_count {
         let header_at = (headers_offset + mut_index * 4).to_u64()
         if header_at + 4 > data.len() {
-            return "compressed node headers".clone()
+            return "compressed node headers"
         }
         let header = data[header_at].to_u32() |
             (data[header_at + 1].to_u32() << 8) |
@@ -176,7 +176,7 @@ pub fn compressed_animation_keyframes_problem(frame_count: i32,
                 first.to_i32(), count.to_i32(), keyframe_size) ||
                 !animation_data_contains(size, frame_indices_offset,
                 first.to_i32(), count.to_i32(), 2) {
-                return "compressed keyframes".clone()
+                return "compressed keyframes"
             }
             let mut_prev: u32 = 0
             let mut_frame: i32 = 0
@@ -184,23 +184,23 @@ pub fn compressed_animation_keyframes_problem(frame_count: i32,
                 let at = (frame_indices_offset +
                     (first.to_i32() + mut_frame) * 2).to_u64()
                 if at + 2 > data.len() {
-                    return "compressed keyframes".clone()
+                    return "compressed keyframes"
                 }
                 let frame_index = data[at].to_u32() |
                     (data[at + 1].to_u32() << 8)
                 if mut_frame > 0 && frame_index <= mut_prev {
-                    return "compressed keyframes' order".clone()
+                    return "compressed keyframes' order"
                 }
                 mut_prev = frame_index
                 mut_frame += 1
             }
             if mut_prev != (frame_count - 1).to_u32() {
-                return "compressed keyframes' last frame".clone()
+                return "compressed keyframes' last frame"
             }
         }
         mut_index += 1
     }
-    "".clone()
+    ""
 }
 
 pub fn animation_data_problem(node_count: i16, frame_size: i32,
@@ -210,7 +210,7 @@ pub fn animation_data_problem(node_count: i16, frame_size: i32,
                               scale_flags: u64,
                               compressed: bool) -> str {
     if node_count < 0 || node_count > ANIMATION_MAXIMUM_NODES {
-        return "node count".clone()
+        return "node count"
     }
     let rotation_count = animation_node_flag_count(rotation_flags,
         node_count)
@@ -220,12 +220,12 @@ pub fn animation_data_problem(node_count: i16, frame_size: i32,
     if !compressed {
         let mut_frame = rotation_count * 8 + translation_count * 12 +
             scale_count * 4
-        if frame_size != mut_frame { return "frame size".clone() }
+        if frame_size != mut_frame { return "frame size" }
         if mut_frame > 0 && frame_count > data_size / mut_frame {
-            return "frame data".clone()
+            return "frame data"
         }
     }
-    "".clone()
+    ""
 }
 
 pub fn animation_check_frames(frame_count: i32, name_ok: bool)

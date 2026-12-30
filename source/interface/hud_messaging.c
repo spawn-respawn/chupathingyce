@@ -1717,7 +1717,7 @@ int32_t hud_get_font_index(
 
 /* port: the HUD's smaller font (its split screen's), for text set beside
 the Shadowrun prototype's slot boxes (port/common/modes/shadowrun/game/shadowrun_buy_menu.c) */
-long hud_get_small_font_index(
+int32_t hud_get_small_font_index(
 	void)
 {
 	if (hud_msg_def->multi_player_font.index != NONE)

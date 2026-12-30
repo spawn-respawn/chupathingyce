@@ -62,7 +62,7 @@ pub fn steam_bridge_platform_child_start(started: bool) -> bool { started }
 pub fn steam_bridge_platform_child_line(line: str, milliseconds: i32)
     -> (bool, str) {
     if milliseconds >= 0 && line.len() > 0 { (true, line.clone()) }
-    else { (false, "".clone()) }
+    else { (false, "") }
 }
 
 pub fn steam_bridge_platform_child_end(ok: bool) -> bool { ok }
@@ -74,7 +74,7 @@ pub fn quoted(text: str) -> str {
 }
 
 pub fn detached(arguments: str) -> str {
-    if arguments == "" { "".clone() } else { "start \"\" ${arguments}" }
+    if arguments == "" { "" } else { "start \"\" ${arguments}" }
 }
 
 pub fn steam_bridge_platform_open_sign_in(steamcmd: str) -> Option<str> {

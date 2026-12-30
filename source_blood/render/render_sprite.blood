@@ -64,7 +64,7 @@ pub struct RenderSpriteGroup {
     sprite_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderSpriteBatchState {
     bitmap_group_index: i32,
     maximum_sprite_count: i32,
@@ -92,7 +92,7 @@ pub struct RenderSpriteVertex {
     color: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderSpriteQuad {
     vertices: [RenderSpriteVertex; 4],
     bounds: RenderRectangle3D,
@@ -111,7 +111,7 @@ pub struct RenderSpriteDraw {
     flags: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderSpriteRotationalPlan {
     origin: CameraPoint3,
     axis: CameraVector3,

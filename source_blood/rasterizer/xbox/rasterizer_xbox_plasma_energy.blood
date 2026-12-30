@@ -19,7 +19,7 @@ pub struct RasterizerPlasmaVector3 {
     i: f32, j: f32, k: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerPlasmaRuntimeParameters {
     colors_present: bool,
     colors: [RasterizerPlasmaColor; 4],
@@ -27,7 +27,7 @@ pub struct RasterizerPlasmaRuntimeParameters {
     exponents: [f32; 4],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ShaderTransparentPlasmaDefinition {
     intensity_exponent_source: i16,
     intensity_exponent: f32,
@@ -49,7 +49,7 @@ pub struct ShaderTransparentPlasmaDefinition {
     secondary_noise_map: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerPlasmaEnergyGroup {
     shader_type: i16,
     bitmap_sequence_index: i16,
@@ -58,7 +58,7 @@ pub struct RasterizerPlasmaEnergyGroup {
     runtime: RasterizerPlasmaRuntimeParameters,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerPlasmaPixelShaderRecipe {
     texture_modes: u32,
     combiner_count: u32,
@@ -70,7 +70,7 @@ pub struct RasterizerPlasmaPixelShaderRecipe {
     final_combiner_inputs_efg: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerPlasmaEnergyPlan {
     draw: bool,
     texture_stage_0_map: i32,

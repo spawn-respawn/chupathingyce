@@ -96,7 +96,7 @@ pub fn split(text: str) -> (str, str) {
         }
         mut_i += 1
     }
-    if mut_index < 0 { (text.clone(), "".clone()) }
+    if mut_index < 0 { (text.clone(), "") }
     else {
         let u = mut_index.to_u64()
         (text[0..u].clone(), text[(u + 2)..text.len()].clone())
@@ -158,7 +158,7 @@ test "delta profile split style and slots" {
     let render = slot_render("A", "B", "C", 1)
     assert render.label == "A" && render.color == 0xFFFFFFFF
     let lines = Vec.with_capacity<str>(1)
-    lines.push("x".clone())
+    lines.push("x")
     assert slots_fill(-1, lines) == -1
     assert slots_fill(0, lines) == 1
     assert delta_render(delta_profile_empty()).contains("section 0")

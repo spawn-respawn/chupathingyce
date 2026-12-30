@@ -24,7 +24,7 @@ pub fn valid_service_name(name: str) -> bool {
 
 pub fn service_name(given: str) -> Option<str> {
     if valid_service_name(given) { .Some(given.clone()) }
-    else if given == "" { .Some("ChupathingyDedicated".clone()) }
+    else if given == "" { .Some("ChupathingyDedicated") }
     else { .None }
 }
 
@@ -56,7 +56,7 @@ pub fn dispatcher_thread(running: i32) -> i32 { running }
 pub fn service_exit() -> bool { true }
 
 pub fn program_folder(folder_present: bool) -> Option<str> {
-    if folder_present { .Some("C:\\Program Files\\Chupathingy".clone()) }
+    if folder_present { .Some("C:\\Program Files\\Chupathingy") }
     else { .None }
 }
 
@@ -70,16 +70,16 @@ pub fn print_error(what: str, error: u32) -> str {
 }
 
 pub fn service_environment(data_folder: str) -> str {
-    if data_folder == "" { "CHUPATHINGY_DATA=".clone() }
+    if data_folder == "" { "CHUPATHINGY_DATA=" }
     else { "CHUPATHINGY_DATA=${data_folder};" }
 }
 
 pub fn grant_folder(folder: str, account: str, grant_ok: bool)
     -> (bool, str) {
-    if folder == "" || account == "" { return (false, "".clone()) }
+    if folder == "" || account == "" { return (false, "") }
     if grant_ok {
         (true, "icacls \"${folder}\" /grant \"${account}:(OI)(CI)F\"".clone())
-    } else { (false, "".clone()) }
+    } else { (false, "") }
 }
 
 pub fn server_windows_install_service(given: str, admin: bool,

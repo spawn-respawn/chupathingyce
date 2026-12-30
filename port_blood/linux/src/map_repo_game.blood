@@ -38,11 +38,11 @@ pub fn map_repo_game_refresh_wait(milliseconds: i32) -> i32 {
 }
 
 pub fn kept_path(name: str) -> str {
-    if name == "" { "".clone() } else { "maps/${name}.map".clone() }
+    if name == "" { "" } else { "maps/${name}.map".clone() }
 }
 
 pub fn map_repo_game_url(patch_url: str) -> str {
-    if patch_url == "" { "https://repo.chupathingy.example/".clone() }
+    if patch_url == "" { "https://repo.chupathingy.example/" }
     else { patch_url.clone() }
 }
 
@@ -99,20 +99,20 @@ fn repo_game_copy(state: RepoGameState) -> RepoGameState {
 }
 
 fn truncate(message: str, size: i32) -> str {
-    if size <= 0 { "".clone() }
+    if size <= 0 { "" }
     else if message.len() > (size - 1).to_u64() {
         message[0..(size - 1).to_u64()].clone()
     } else { message.clone() }
 }
 
 pub fn file_blocked(path: str, reason: str, size: i32) -> (bool, str) {
-    if path == "" || reason == "" { return (false, "".clone()) }
+    if path == "" || reason == "" { return (false, "") }
     (true, truncate("blocked: ${reason}", size))
 }
 
 pub fn map_repo_file_refused(path: str, map_name: str, message: str,
                              size: i32) -> (bool, str) {
-    if path == "" || map_name == "" { return (false, "".clone()) }
+    if path == "" || map_name == "" { return (false, "") }
     (true, truncate("${map_name}: ${message}", size))
 }
 

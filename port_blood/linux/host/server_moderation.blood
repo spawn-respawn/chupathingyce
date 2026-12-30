@@ -58,7 +58,7 @@ pub fn quoted(text: str) -> str {
 }
 
 pub fn hook_machine_key(key: str, valid: bool) -> (bool, str) {
-    if valid && key != "" { (true, key.clone()) } else { (false, "".clone()) }
+    if valid && key != "" { (true, key.clone()) } else { (false, "") }
 }
 
 pub fn hook_key_role(role: i32, permissions: u32) -> ModerationRole {
@@ -73,10 +73,10 @@ pub fn hook_machine_role(machine_index: i32, key_ok: bool, role: i32,
 pub fn hook_action(action: i32, target_machine: i32, minutes: i32,
                    reason: str) -> (i32, str) {
     if action < SERVER_MODERATION_NONE || action > SERVER_MODERATION_BAN {
-        return (SERVER_MODERATION_NONE, "unknown action".clone())
+        return (SERVER_MODERATION_NONE, "unknown action")
     }
     if action != SERVER_MODERATION_NONE && reason == "" {
-        return (SERVER_MODERATION_NONE, "reason required".clone())
+        return (SERVER_MODERATION_NONE, "reason required")
     }
     let mut_minutes = if action == SERVER_MODERATION_BAN {
         if minutes <= 0 { 30 } else if minutes > SERVER_MODERATION_MINUTES_MAXIMUM {
@@ -84,7 +84,7 @@ pub fn hook_action(action: i32, target_machine: i32, minutes: i32,
         } else { minutes }
     } else { 0 }
     let _ = (target_machine, mut_minutes)
-    (action, "".clone())
+    (action, "")
 }
 
 pub fn machine_is_moderator(role: i32, key_ok: bool) -> bool {
@@ -164,10 +164,10 @@ pub fn server_moderation_update(state: ModerationState, now: i64)
 }
 
 pub fn tell_role(role: i32, has_role: bool) -> str {
-    if !has_role { "not a moderator".clone() }
-    else if role == SERVER_MODERATION_BAN { "moderator (can ban)".clone() }
-    else if role >= SERVER_MODERATION_KICK { "moderator".clone() }
-    else { "player".clone() }
+    if !has_role { "not a moderator" }
+    else if role == SERVER_MODERATION_BAN { "moderator (can ban)" }
+    else if role >= SERVER_MODERATION_KICK { "moderator" }
+    else { "player" }
 }
 
 test "moderation roles warnings and updates" {
@@ -185,8 +185,8 @@ test "moderation roles warnings and updates" {
 
 test "moderation machine account and ban expiry" {
     let machine = ModerationMachine { present: true, key_ok: true,
-        key: "k".clone(), role: SERVER_MODERATION_KICK,
-        account_ok: true, account: "acct".clone(), handle: "h".clone(),
+        key: "k", role: SERVER_MODERATION_KICK,
+        account_ok: true, account: "acct", handle: "h",
         reported: false, banned_until: 0 }
     assert server_moderation_machine_key(machine)
     assert server_moderation_notice(machine, true)
@@ -198,8 +198,8 @@ test "moderation machine account and ban expiry" {
     let state = server_moderation_empty()
     let mut_s = server_moderation_copy(state)
     mut_s.machines.push(ModerationMachine { present: true, key_ok: true,
-        key: "k".clone(), role: 1, account_ok: true, account: "a".clone(),
-        handle: "h".clone(), reported: false, banned_until: 100 })
+        key: "k", role: 1, account_ok: true, account: "a",
+        handle: "h", reported: false, banned_until: 100 })
     let updated = server_moderation_update(mut_s, 200)
     assert updated.machines[0].banned_until == 0
     assert updated.actions.len() == 1

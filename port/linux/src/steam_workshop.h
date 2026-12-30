@@ -12,8 +12,8 @@ files and MCC's installed shared sets, while explicit local resources retain pre
 The json files are the item makers' text: too large, deep or odd ones refuse their item or map, never crash.
 */
 
-#ifndef __HALO_LINUX_STEAM_WORKSHOP_H
-#define __HALO_LINUX_STEAM_WORKSHOP_H
+#ifndef HALO_LINUX_STEAM_WORKSHOP_H
+#define HALO_LINUX_STEAM_WORKSHOP_H
 #include <stdint.h>
 
 enum
@@ -105,7 +105,7 @@ int steam_workshop_count(void);
 const struct steam_workshop_map *steam_workshop_map(int index);
 /* the folder holding the .map files of an item (the package folder of mcc_maps\<item id>); 1 and the path, or 0
 if no scanned map belongs to that id */
-int steam_workshop_package_folder(const char *item_id, char *folder, unsigned long size);
+int steam_workshop_package_folder(const char *item_id, char *folder, uint32_t size);
 /* any game's Workshop item folder by its id (a Halo 2 or Halo 3 item's too): 1 and its host path, read in place
 and never written; 0 if no library the catalog scans has it */
 int steam_workshop_item_folder(const char *item_id, char *folder, unsigned long size);

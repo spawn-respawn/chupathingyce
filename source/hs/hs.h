@@ -4,8 +4,8 @@ HS.H
 header included in hcex build.
 */
 
-#ifndef __HS_H
-#define __HS_H
+#ifndef HS_H
+#define HS_H
 #include <stdint.h>
 #pragma once
 
@@ -217,7 +217,7 @@ boolean hs_runtime_waiting_on_call(
 /* port: whether the thread evaluates an expression given at the console,
 not a map's own script or global (hs_runtime.c) */
 boolean hs_runtime_thread_is_console(
-	long thread_index);
+	int32_t thread_index);
 /* port: the expression the running script evaluates now (a function's
 call while its function runs), NONE when no script runs (hs_runtime.c) */
 long hs_runtime_executing_expression(

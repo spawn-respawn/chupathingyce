@@ -870,8 +870,8 @@ pub fn ui_widget_host_new() -> UiWidgetHost {
         scripts: Vec.new<UiWidgetScript>(),
         sound_feedback_tags: [-1, -1, -1, -1, -1],
         title_music_sound_tag: -1,
-        main_menu_widget_name: "ui\\shell\\main_menu\\main_menu".clone(),
-        main_menu_chupathingy_name: "main_menu".clone(),
+        main_menu_widget_name: "ui\\shell\\main_menu\\main_menu",
+        main_menu_chupathingy_name: "main_menu",
         network_coop_active: false, network_game_active: false,
         network_game_splitscreen_local: false, game_engine_allow_pause: true,
         cinematic_in_progress: false,
@@ -892,7 +892,7 @@ pub fn ui_widget_host_new() -> UiWidgetHost {
         virtual_keyboard_active: false, screens_of_code_active: false,
         virtual_keyboard_initialize_ok: true, bink_playback_active: false,
         pause_controller_capture: false, has_foreground_screen_of_code: false,
-        scenario_name: "".clone(), single_player_local_player_controller: -1,
+        scenario_name: "", single_player_local_player_controller: -1,
         debug_touch_targets: false, text_measure: Option.None,
         text_scale: 1.0, icon_widths: [16; 40],
         icon_width_offsets: [0; 40], icon_colors: [0; 40],
@@ -976,7 +976,7 @@ pub fn ui_widget_host_find_definition_name(host: UiWidgetHost, name: str)
 
 pub fn ui_widget_host_screen_name(host: UiWidgetHost, tag_index: i32) -> str {
     let index = ui_widget_host_find_definition(host, tag_index)
-    if index < 0 { return "".clone() }
+    if index < 0 { return "" }
     host.definitions[index.to_u64()].name.clone()
 }
 
@@ -1039,16 +1039,16 @@ pub fn ui_widget_host_string_count(host: UiWidgetHost, tag_index: i32)
 pub fn ui_widget_host_string(host: UiWidgetHost, tag_index: i32, index: i32)
     -> str {
     let list_index = ui_widget_host_find_string_list(host, tag_index)
-    if list_index < 0 || index < 0 { return "".clone() }
+    if list_index < 0 || index < 0 { return "" }
     let list = host.string_lists[list_index.to_u64()]
-    if index.to_u64() >= list.strings.len() { return "".clone() }
+    if index.to_u64() >= list.strings.len() { return "" }
     list.strings[index.to_u64()].clone()
 }
 
 pub fn ui_widget_host_string_list_tag_name(host: UiWidgetHost,
                                             tag_index: i32) -> str {
     let index = ui_widget_host_find_string_list(host, tag_index)
-    if index < 0 { return "".clone() }
+    if index < 0 { return "" }
     host.string_lists[index.to_u64()].tag_name.clone()
 }
 
@@ -1110,7 +1110,7 @@ pub fn ui_widget_host_replacement(host: UiWidgetHost, function_index: i16)
         }
         index += 1
     }
-    "".clone()
+    ""
 }
 
 pub fn ui_widget_host_script_text(host: UiWidgetHost, script_id: i32) -> str {
@@ -1121,7 +1121,7 @@ pub fn ui_widget_host_script_text(host: UiWidgetHost, script_id: i32) -> str {
         }
         index += 1
     }
-    "".clone()
+    ""
 }
 
 pub fn ui_widget_host_spinner_extra_index(host: UiWidgetHost,
@@ -1274,14 +1274,14 @@ pub fn ui_widget_play_audio_feedback(mut ctx: UiWidgetContext,
 
 pub fn ui_widget_audio_feedback_sound_path(audio_feedback: i16) -> str {
     if audio_feedback == UI_AUDIO_FEEDBACK_CURSOR {
-        "sound\\sfx\\ui\\cursor".clone()
+        "sound\\sfx\\ui\\cursor"
     } else if audio_feedback == UI_AUDIO_FEEDBACK_FORWARD {
-        "sound\\sfx\\ui\\forward".clone()
+        "sound\\sfx\\ui\\forward"
     } else if audio_feedback == UI_AUDIO_FEEDBACK_BACK {
-        "sound\\sfx\\ui\\back".clone()
+        "sound\\sfx\\ui\\back"
     } else if audio_feedback == UI_AUDIO_FEEDBACK_FLAG_FAILURE {
-        "sound\\sfx\\ui\\flag_failure".clone()
-    } else { "".clone() }
+        "sound\\sfx\\ui\\flag_failure"
+    } else { "" }
 }
 
 pub fn ui_widget_audio_feedback_sound_tag(host: UiWidgetHost,
@@ -1420,14 +1420,14 @@ pub fn ui_widget_delete(mut ctx: UiWidgetContext, host: UiWidgetHost,
     }
     let widget_type = ctx.pool.instances[widget.to_u64()].type
     if widget_type == UI_WIDGET_TYPE_TEXT_BOX {
-        ctx.pool.instances[widget.to_u64()].text = "".clone()
+        ctx.pool.instances[widget.to_u64()].text = ""
         if ctx.runtime.error_text_box == widget {
             ctx.runtime.error_text_box = -1
-            ctx.runtime.error_text = "".clone()
+            ctx.runtime.error_text = ""
         }
         if ctx.runtime.override_box == widget {
             ctx.runtime.override_box = -1
-            ctx.runtime.override_text = "".clone()
+            ctx.runtime.override_text = ""
         }
     } else if widget_type == UI_WIDGET_TYPE_SPINNER_LIST ||
         widget_type == UI_WIDGET_TYPE_COLUMN_LIST {
@@ -1437,7 +1437,7 @@ pub fn ui_widget_delete(mut ctx: UiWidgetContext, host: UiWidgetHost,
                 "###WARNING: possible memory leak disposing of a list widget (${name})")
             ctx.pool.instances[widget.to_u64()].has_list_items = false
         }
-        ctx.pool.instances[widget.to_u64()].item_text = "".clone()
+        ctx.pool.instances[widget.to_u64()].item_text = ""
         let extended = ctx.pool.instances[widget.to_u64()].extended_description
         if ui_widget_instance_valid(ctx, extended) {
             ctx.pool.instances[widget.to_u64()].extended_description = -1
@@ -1688,7 +1688,7 @@ pub fn widget_instance_initialize(mut ctx: UiWidgetContext,
     ctx.pool.instances[widget.to_u64()].definition_tag_index = tag_index
     ctx.pool.instances[widget.to_u64()].name = if def_index >= 0 {
         host.definitions[def_index.to_u64()].name.clone()
-    } else { "".clone() }
+    } else { "" }
     ctx.pool.instances[widget.to_u64()].local_player_index =
         local_player_index
     ctx.pool.instances[widget.to_u64()].type = mut_type
@@ -2008,7 +2008,7 @@ pub struct UiWidgetInstance {
 
 pub fn ui_widget_instance_new() -> UiWidgetInstance {
     UiWidgetInstance {
-        alive: false, definition_tag_index: -1, name: "".clone(),
+        alive: false, definition_tag_index: -1, name: "",
         local_player_index: -1, horizontal_offset: 0, vertical_offset: 0,
         type: 0, visible: true, render_regardless_of_controller_index: false,
         disabled: false, pause_game_time: false, delete_recursion_lock: false,
@@ -2017,10 +2017,10 @@ pub fn ui_widget_instance_new() -> UiWidgetInstance {
         creation_time: 0, milliseconds_to_auto_close: 0,
         auto_close_fade_time: 0, alpha_modifier: 1.0,
         previous: -1, next: -1, parent: -1, child: -1, focused_child: -1,
-        text: "".clone(), string_list_index: -1,
+        text: "", string_list_index: -1,
         selected_index: 0, last_list_tab_direction: 0,
         has_list_items: false, number_of_items: 0,
-        extended_description: -1, item_text: "".clone(), value: 0,
+        extended_description: -1, item_text: "", value: 0,
         animation: ui_widget_animation_data_new(),
     }
 }
@@ -2164,8 +2164,8 @@ pub fn ui_widget_runtime_new() -> UiWidgetRuntime {
         we_are_at_the_main_menu: false, safe_to_load: true,
         dpad_event_times: [[0; 4]; 4],
         main_screen_shell_first_load: true, dashboard_abort_error: -1,
-        error_pending_text: "".clone(), error_text: "".clone(),
-        error_text_box: -1, override_box: -1, override_text: "".clone(),
+        error_pending_text: "", error_text: "",
+        error_text_box: -1, override_box: -1, override_text: "",
         last_audio_feedback: 0, watched_list_widget: -1,
         watched_list_stepped: false,
         plasma_effect_color: ui_widget_argb_color(0.0, 0.0, 0.0, 0.0),
@@ -2206,7 +2206,7 @@ pub struct UiWidgetCommand {
 pub fn ui_widget_command_new(kind: i32) -> UiWidgetCommand {
     UiWidgetCommand {
         kind: kind, widget: -1, tag_index: -1, index: -1, value: 0,
-        text: "".clone(), rect: ui_widget_rect(0, 0, 0, 0), color: 0,
+        text: "", rect: ui_widget_rect(0, 0, 0, 0), color: 0,
         alpha: 1.0, flags: 0,
     }
 }
@@ -2870,12 +2870,12 @@ pub fn ui_widget_spinner_string_list_get_string(host: UiWidgetHost,
     }
     let extra_index = ui_widget_spinner_string_list_extra_index(host,
         string_list_tag_index)
-    if extra_index < 0 { return "".clone() }
+    if extra_index < 0 { return "" }
     let extra_offset = string_index - own
     if extra_offset < 0 ||
         extra_offset.to_u64() >=
             host.spinner_extras[extra_index.to_u64()].strings.len() {
-        return "".clone()
+        return ""
     }
     host.spinner_extras[extra_index.to_u64()].strings[
         extra_offset.to_u64()].clone()
@@ -3315,7 +3315,7 @@ pub fn ui_widget_text_metrics_new() -> UiWidgetTextMetrics {
     let texts = Vec.new<str>()
     let mut_index: u64 = 0
     while mut_index < 40 {
-        texts.push("".clone())
+        texts.push("")
         mut_index += 1
     }
     UiWidgetTextMetrics {
@@ -3462,7 +3462,7 @@ pub fn ui_widget_text_layout(bounds: UiWidgetRect, clip: UiWidgetRect,
             if icon_type < 0 {
                 let width = ui_widget_text_metrics_measure(metrics, "%")
                 let run = UiWidgetTextRun {
-                    kind: UI_WIDGET_TEXT_RUN_TEXT, text: "%".clone(),
+                    kind: UI_WIDGET_TEXT_RUN_TEXT, text: "%",
                     icon_type: -1, remapped_icon_type: -1,
                     rect: ui_widget_rect(mut_cursor_x, bounds.y0,
                         mut_cursor_x + width, bounds.y1),
@@ -5071,7 +5071,7 @@ pub fn ui_widget_port_text_override_set(mut ctx: UiWidgetContext,
                                         box: i32, text: str) {
     if text.len() == 0 || !ui_widget_instance_valid(ctx, box) {
         ctx.runtime.override_box = -1
-        ctx.runtime.override_text = "".clone()
+        ctx.runtime.override_text = ""
     } else {
         ctx.runtime.override_box = box
         ctx.runtime.override_text = text.clone()
@@ -5082,7 +5082,7 @@ pub fn ui_widget_port_text_override_clear(mut ctx: UiWidgetContext,
                                           box: i32) {
     if box >= 0 && ctx.runtime.override_box == box {
         ctx.runtime.override_box = -1
-        ctx.runtime.override_text = "".clone()
+        ctx.runtime.override_text = ""
     }
 }
 
@@ -5090,7 +5090,7 @@ pub fn ui_widget_port_text_override_get(ctx: UiWidgetContext, box: i32)
     -> str {
     if box >= 0 && ctx.runtime.override_box == box {
         ctx.runtime.override_text.clone()
-    } else { "".clone() }
+    } else { "" }
 }
 
 // ---------------------------------------------------------------------------
@@ -5225,7 +5225,7 @@ pub fn ui_widget_pointer_key_button(host: UiWidgetHost,
                                     widget: i32) -> i16 {
     if !ui_widget_instance_valid(ctx, widget) { return -1 }
     let def_index = ui_widget_definition_for_widget(host, ctx, widget)
-    let mut_name = "".clone()
+    let mut_name = ""
     let mut_bitmap_index: i32 = -1
     if def_index >= 0 {
         mut_name = host.definitions[def_index.to_u64()].name.clone()
@@ -5233,7 +5233,7 @@ pub fn ui_widget_pointer_key_button(host: UiWidgetHost,
             host.definitions[def_index.to_u64()].background_bitmap_index
     }
     let bitmap_index = ui_widget_host_find_bitmap(host, mut_bitmap_index)
-    let mut_bitmap_name = "".clone()
+    let mut_bitmap_name = ""
     if bitmap_index >= 0 {
         mut_bitmap_name = host.bitmaps[bitmap_index.to_u64()].name.clone()
     }
@@ -6010,7 +6010,7 @@ pub struct UiWidgetRenderOutput {
 pub fn ui_widget_render_command_new(kind: i32) -> UiWidgetRenderCommand {
     UiWidgetRenderCommand {
         kind: kind, widget: -1, tag_index: -1, index: -1, value: 0,
-        text: "".clone(), rect: ui_widget_rect(0, 0, 0, 0),
+        text: "", rect: ui_widget_rect(0, 0, 0, 0),
         clip: ui_widget_rect(0, 0, 0, 0), has_clip: false, font_index: -1,
         justification: 0, color: ui_widget_argb_white(), alpha: 1.0,
         flags: 0, frame: 0, focused: false,
@@ -6039,7 +6039,7 @@ pub fn ui_widget_text_metrics_from_host(host: UiWidgetHost)
         if mut_index < host.key_texts.len() {
             texts.push(host.key_texts[mut_index].clone())
         } else {
-            texts.push("".clone())
+            texts.push("")
         }
         mut_index += 1
     }
@@ -6082,25 +6082,25 @@ fn ui_widget_spinner_extra_description_text(host: UiWidgetHost,
                                              string_list_index: i32)
     -> str {
     if string_list_index < SPINNER_EXTRA_DESCRIPTION_BASE {
-        return "".clone()
+        return ""
     }
     let offset = string_list_index - SPINNER_EXTRA_DESCRIPTION_BASE
     let extra = offset / SPINNER_EXTRA_DESCRIPTIONS_EACH
     let item = offset % SPINNER_EXTRA_DESCRIPTIONS_EACH
     if extra < 0 || extra.to_u64() >= host.spinner_extras.len() ||
         item < 0 {
-        return "".clone()
+        return ""
     }
     let descriptions = host.spinner_extras[extra.to_u64()].descriptions
     if item.to_u64() < descriptions.len() {
         descriptions[item.to_u64()].clone()
-    } else { "".clone() }
+    } else { "" }
 }
 
 pub fn ui_widget_text_box_resolve_text(mut ctx: UiWidgetContext,
                                        host: UiWidgetHost, widget: i32,
                                        def_index: i32) -> str {
-    if !ui_widget_instance_valid(ctx, widget) { return "".clone() }
+    if !ui_widget_instance_valid(ctx, widget) { return "" }
     let mut_text = if def_index >= 0 &&
         host.definitions[def_index.to_u64()].text_label_string_list_index >= 0 {
         let string_list_tag =
@@ -6342,7 +6342,7 @@ pub fn widget_instance_render_spinner_list(mut ctx: UiWidgetContext,
         output.commands.push(mut_command)
     }
     if host.definitions[def_index.to_u64()].child_widgets.len() == 0 {
-        let mut_item_text = "".clone()
+        let mut_item_text = ""
         if labels_tag >= 0 {
             let string_index =
                 ctx.pool.instances[widget.to_u64()].selected_index.to_i32()
@@ -6795,27 +6795,27 @@ fn ui_widget_error_widget_name(local_player_count: i32,
                                first_local_player: bool, modal: bool)
     -> str {
     if local_player_count <= 1 {
-        if modal { "ui\\shell\\error\\error_modal_fullscreen".clone() }
-        else { "ui\\shell\\error\\error_nonmodal_fullscreen".clone() }
+        if modal { "ui\\shell\\error\\error_modal_fullscreen" }
+        else { "ui\\shell\\error\\error_nonmodal_fullscreen" }
     } else if local_player_count == 2 {
-        if modal { "ui\\shell\\error\\error_modal_halfscreen".clone() }
-        else { "ui\\shell\\error\\error_nonmodal_halfscreen".clone() }
+        if modal { "ui\\shell\\error\\error_modal_halfscreen" }
+        else { "ui\\shell\\error\\error_nonmodal_halfscreen" }
     } else if local_player_count == 3 {
         if first_local_player {
             if modal {
-                "ui\\shell\\error\\error_modal_halfscreen".clone()
+                "ui\\shell\\error\\error_modal_halfscreen"
             } else {
-                "ui\\shell\\error\\error_nonmodal_halfscreen".clone()
+                "ui\\shell\\error\\error_nonmodal_halfscreen"
             }
         } else if modal {
-            "ui\\shell\\error\\error_modal_qtrscreen".clone()
+            "ui\\shell\\error\\error_modal_qtrscreen"
         } else {
-            "ui\\shell\\error\\error_nonmodal_qtrscreen".clone()
+            "ui\\shell\\error\\error_nonmodal_qtrscreen"
         }
     } else if local_player_count == 4 {
-        if modal { "ui\\shell\\error\\error_modal_qtrscreen".clone() }
-        else { "ui\\shell\\error\\error_nonmodal_qtrscreen".clone() }
-    } else { "".clone() }
+        if modal { "ui\\shell\\error\\error_modal_qtrscreen" }
+        else { "ui\\shell\\error\\error_nonmodal_qtrscreen" }
+    } else { "" }
 }
 
 pub fn display_error(mut ctx: UiWidgetContext, host: UiWidgetHost,
@@ -6840,10 +6840,10 @@ pub fn display_error(mut ctx: UiWidgetContext, host: UiWidgetHost,
         }
         return
     }
-    let mut_port_text = "".clone()
+    let mut_port_text = ""
     if error_code == UI_WIDGET_ERROR_CANNOT_CREATE_SAVED_GAME_FILE_WITH_EMPTY_NAME {
         mut_port_text = ctx.runtime.error_pending_text.clone()
-        ctx.runtime.error_pending_text = "".clone()
+        ctx.runtime.error_pending_text = ""
     }
     let mut_local_player_index = local_player_index
     let mut_error_local_player_index: i16 = -1
@@ -6991,10 +6991,9 @@ pub fn display_error_abort_to_dashboard(mut ctx: UiWidgetContext,
                                         host: UiWidgetHost,
                                         error_code: i16, optional: bool) {
     let mut_widget_name = if optional {
-        "ui\\shell\\error\\error_abort_to_dashboard".clone()
+        "ui\\shell\\error\\error_abort_to_dashboard"
     } else {
         "ui\\shell\\error\\error_abort_to_dashboard_you_have_no_choice"
-            .clone()
     }
     if !optional {
         ui_widgets_close_all(mut ctx, host)
@@ -7101,47 +7100,37 @@ pub fn display_scenario_help(mut ctx: UiWidgetContext, host: UiWidgetHost,
             "can't display scenario help because no scenario is loaded")
         return
     }
-    let mut_widget_name = "".clone()
+    let mut_widget_name = ""
     if ui_widget_ascii_contains_lower(host.scenario_name, "a10") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_a10"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "a30") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_a30"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "a50") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_a50"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "b30") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_b30"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "b40") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_b40"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "c10") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_c10"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "c20") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_c20"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "c40") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_c40"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "d20") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_d20"
-                .clone()
     } else if ui_widget_ascii_contains_lower(host.scenario_name, "d40") {
         mut_widget_name =
             "ui\\shell\\solo_game\\player_help\\player_help_screen_d40"
-                .clone()
     }
     if mut_widget_name.len() == 0 {
         ui_widget_emit_warning(mut ctx,
@@ -7294,37 +7283,32 @@ pub fn ui_check_for_pause_game(mut ctx: UiWidgetContext,
                     ctx.runtime.active_widgets[mut_controller_index.to_u64()]
                 } else { -1 }
                 if !ui_widget_instance_valid(ctx, active) {
-                    let mut_widget_name = "".clone()
+                    let mut_widget_name = ""
                     if host.network_coop_active {
                         if mut_local_player_count >= 2 {
                             mut_widget_name =
-                                "ui\\shell\\solo_game\\pause_game\\pause_game_split_screen".clone()
+                                "ui\\shell\\solo_game\\pause_game\\pause_game_split_screen"
                         } else {
                             mut_widget_name =
-                                "ui\\shell\\solo_game\\pause_game\\pause_game".clone()
+                                "ui\\shell\\solo_game\\pause_game\\pause_game"
                         }
                     } else if mut_local_player_count <= 1 {
                         mut_widget_name =
                             "ui\\shell\\multiplayer_game\\pause_game\\1p_pause_game"
-                                .clone()
                     } else if mut_local_player_count == 2 {
                         mut_widget_name =
                             "ui\\shell\\multiplayer_game\\pause_game\\2p_pause_game"
-                                .clone()
                     } else if mut_local_player_count == 3 {
                         if mut_pressed_by_first {
                             mut_widget_name =
                                 "ui\\shell\\multiplayer_game\\pause_game\\2p_pause_game"
-                                    .clone()
                         } else {
                             mut_widget_name =
                                 "ui\\shell\\multiplayer_game\\pause_game\\4p_pause_game"
-                                    .clone()
                         }
                     } else if mut_local_player_count == 4 {
                         mut_widget_name =
                             "ui\\shell\\multiplayer_game\\pause_game\\4p_pause_game"
-                                .clone()
                     } else {
                         ui_widget_emit_warning(mut ctx,
                             "invalid local player count for multiplayer game")
@@ -7938,11 +7922,11 @@ test "ui widget initialization lists spinner extras search and extended descript
     replacement.text_font_index = 5
     replacement.search_and_replace.push(
         UiWidgetSearchAndReplaceReference {
-            search_string: "Two".clone(), replace_function: 7,
+            search_string: "Two", replace_function: 7,
         })
     ui_widget_host_add_definition(mut host, move replacement)
     ui_widget_host_add_replacement(mut host, UiWidgetReplacement {
-        function_index: 7, text: "Replaced".clone(),
+        function_index: 7, text: "Replaced",
     })
 
     let ctx = ui_widget_context_new()
@@ -8114,7 +8098,7 @@ test "ui widget layout bitmap math and string icon text layout" {
         ui_widget_rect(0, 0, 100, 20), "%a-button", metrics, text_color,
         true, 0)
     assert ignored.runs[0].color == 0x7FFFFFFF
-    metrics.key_texts[0] = "[E]".clone()
+    metrics.key_texts[0] = "[E]"
     let keyed = ui_widget_text_layout(ui_widget_rect(0, 0, 100, 20),
         ui_widget_rect(0, 0, 100, 20), "A%a-button", metrics, text_color,
         false, 0)
@@ -8573,11 +8557,11 @@ test "ui widget rendering commands spinner bitmap column order fade and render d
     ctx.pool.instances[col.to_u64()].selected_index = 1
     ctx.pool.instances[col.to_u64()].alpha_modifier = 0.5
     ctx.pool.instances[col.to_u64()].last_list_tab_direction = 9
-    ctx.pool.instances[child_one.to_u64()].text = "one".clone()
-    ctx.pool.instances[child_two.to_u64()].text = "two".clone()
+    ctx.pool.instances[child_one.to_u64()].text = "one"
+    ctx.pool.instances[child_two.to_u64()].text = "two"
     let ext = ctx.pool.instances[col.to_u64()].extended_description
     assert ext >= 0
-    ctx.pool.instances[ext.to_u64()].text = "extended".clone()
+    ctx.pool.instances[ext.to_u64()].text = "extended"
     let col_output = ui_widget_render_output_new()
     let _ = ui_widget_render_active(mut ctx, host, 0,
         ui_widget_rect(0, 0, 640, 480), mut col_output)
@@ -8657,10 +8641,10 @@ test "ui widget rendering commands spinner bitmap column order fade and render d
 
 test "ui widget errors deferred errors main menu music pause and shell state" {
     let host = ui_widget_host_new()
-    host.main_menu_widget_name = "the_main_menu".clone()
+    host.main_menu_widget_name = "the_main_menu"
     host.title_music_sound_tag = 999
     host.skip_intro = true
-    host.scenario_name = "levels\\a10\\a10".clone()
+    host.scenario_name = "levels\\a10\\a10"
     host.single_player_local_player_controller = 0
     let error_modal = ui_widget_definition_new(800, UI_WIDGET_TYPE_CONTAINER,
         "ui\\shell\\error\\error_modal_fullscreen")
@@ -8808,7 +8792,7 @@ test "ui widget errors deferred errors main menu music pause and shell state" {
     assert ui_main_menu_music_active(ctx_menu)
     main_menu_active(mut ctx_menu, true)
     assert main_menu_screen_is_active(ctx_menu, host)
-    ctx_menu.pool.instances[menu_widget.to_u64()].name = "main_menu".clone()
+    ctx_menu.pool.instances[menu_widget.to_u64()].name = "main_menu"
     host.pc_menus_chupathingy = true
     assert main_menu_screen_is_active(ctx_menu, host)
     host.pc_menus_chupathingy = false

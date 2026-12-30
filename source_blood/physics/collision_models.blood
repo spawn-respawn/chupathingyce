@@ -198,7 +198,7 @@ fn col_bsp_point_leaf(bsp: CollisionBspData, point: CameraPoint3) -> i32 {
     if node_index == -1 { -1 } else { node_index & LONG_MAX }
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CollisionModelTestVectorResult {
     node_index: i16,
     region_index: i16,
@@ -206,7 +206,7 @@ pub struct CollisionModelTestVectorResult {
     bsp_result: CollisionBspTestVectorResult,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CollisionModelTestPillResult {
     node_index: i16,
     region_index: i16,

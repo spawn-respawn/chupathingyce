@@ -6,7 +6,7 @@ namespace chupa.halo
 
 pub const DR_INVALID_OFFSET: u64 = 0xffffffffffffffff
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DeviceTagRuntimeDef {
     slot: i32,
     kind: i16,
@@ -15,7 +15,7 @@ pub struct DeviceTagRuntimeDef {
     control: ControlDefinitionControlData,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DeviceRuntimeEntry {
     active: bool,
     kind: i16,

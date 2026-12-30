@@ -77,7 +77,7 @@ pub fn headhunter_skullamanjaro(delivered: i32) -> bool {
 }
 
 pub fn headhunter_carried_text(carried: i32) -> str {
-    if carried <= 0 { "".clone() } else { "${carried} skull${if carried == 1 { "" } else { "s" }}" }
+    if carried <= 0 { "" } else { "${carried} skull${if carried == 1 { "" } else { "s" }}" }
 }
 
 pub fn headhunter_delivery_text(name: str, delivered: i32) -> str {

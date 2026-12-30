@@ -190,9 +190,9 @@ test "audio probe tokens and paths" {
 test "audio probe sound order and angle" {
     let sounds = Vec.with_capacity<AudioProbeSound>(0)
     let first = AudioProbeSound { time: 2.0, distance: 3.0, angle: 0.0,
-        label: "a".clone(), tag: "b".clone() }
+        label: "a", tag: "b" }
     let second = AudioProbeSound { time: 1.0, distance: 3.0, angle: 0.0,
-        label: "c".clone(), tag: "d".clone() }
+        label: "c", tag: "d" }
     let sounds = audio_probe_sounds_insert(move sounds, move first)
     let sounds = audio_probe_sounds_insert(move sounds, move second)
     assert sounds.len() == 2 && sounds[0].time == 1.0 &&

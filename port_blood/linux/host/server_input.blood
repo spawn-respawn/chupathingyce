@@ -59,7 +59,7 @@ pub fn platform_text_field(typing: i32) { let _ = typing }
 pub fn platform_gamepad_count() -> i32 { 0 }
 pub fn platform_gamepad_describe(index: i32) -> (i32, str) {
     let _ = index
-    (-1, "".clone())
+    (-1, "")
 }
 pub fn platform_gamepad_make_first(port: i32) { let _ = port }
 pub fn platform_gamepad_first_reset() {}
@@ -69,10 +69,10 @@ pub fn halo_input_from_name(name: str) -> i32 {
 }
 pub fn halo_input_name(input: i32) -> str {
     let _ = input
-    "".clone()
+    ""
 }
 pub fn halo_input_shown_name(binding: str, size: u64) -> str {
-    if size == 0 { return "".clone() }
+    if size == 0 { return "" }
     let data = std.bytes.of_str(binding).view_of()
     let limit = if data.len() < size - 1 { data.len() } else { size - 1 }
     binding[0..limit].clone()
@@ -92,13 +92,13 @@ pub fn halo_keyboard_prompts_player(local_player_index: i32) -> i32 {
 pub fn halo_keyboard_action_shown(action: i32, size: u32) -> (i32, str) {
     let _ = action
     let _ = size
-    (0, "".clone())
+    (0, "")
 }
 pub fn halo_forge_keys() -> u32 { 0 }
 pub fn halo_forge_key_shown(key: i32, size: u32) -> (i32, str) {
     let _ = key
     let _ = size
-    (0, "".clone())
+    (0, "")
 }
 pub fn test_input_hold_action(hold: i32) { let _ = hold }
 pub fn test_input_hold_melee(hold: i32) { let _ = hold }

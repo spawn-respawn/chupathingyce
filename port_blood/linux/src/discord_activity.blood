@@ -55,12 +55,12 @@ pub fn map_file(map: str) -> str {
 }
 
 pub fn map_describe(game: DiscordActivityGame) -> (str, str) {
-    if !game.show_server_name { return (map_file(game.map), "".clone()) }
+    if !game.show_server_name { return (map_file(game.map), "") }
     (map_file(game.map), game.map.clone())
 }
 
 pub fn discord_activity_map_name(game: DiscordActivityGame) -> str {
-    if game.campaign { "Campaign".clone() } else { map_file(game.map) }
+    if game.campaign { "Campaign" } else { map_file(game.map) }
 }
 
 pub fn discord_activity_joinable(game: DiscordActivityGame) -> bool {
@@ -132,15 +132,15 @@ pub fn discord_activity_event(json: str) -> DiscordActivityAction {
         if event == "ACTIVITY_JOIN" {
             return DiscordActivityAction { json: json.clone(),
                 event: DISCORD_EVENT_JOIN,
-                value: field(json, "secret") ?? "".clone() }
+                value: field(json, "secret") ?? "" }
         }
         if event == "ACTIVITY_JOIN_REQUEST" {
             return DiscordActivityAction { json: json.clone(),
                 event: DISCORD_EVENT_JOIN_REQUEST,
-                value: field(json, "user_id") ?? "".clone() }
+                value: field(json, "user_id") ?? "" }
         }
     }
-    DiscordActivityAction { json: json.clone(), event: 0, value: "".clone() }
+    DiscordActivityAction { json: json.clone(), event: 0, value: "" }
 }
 
 pub fn discord_activity_joinable_text(text: str) -> bool {
@@ -152,13 +152,13 @@ test "discord activity names and joinable policy" {
     assert discord_activity_presence("minimal") == 1
     assert discord_activity_presence("off") == 0
     assert map_file("Blood Gulch!") == "bloodgulch"
-    let game = DiscordActivityGame { name: "My Game".clone(),
-        map: "bloodgulch".clone(), campaign: false, player_count: 2,
+    let game = DiscordActivityGame { name: "My Game",
+        map: "bloodgulch", campaign: false, player_count: 2,
         maximum_player_count: 8, password: false, show_join: true,
         show_server_name: true, presence: 2 }
     assert discord_activity_joinable(game)
     assert !discord_activity_joinable(DiscordActivityGame {
-        name: "x".clone(), map: "m".clone(), campaign: false,
+        name: "x", map: "m", campaign: false,
         player_count: 1, maximum_player_count: 4, password: true,
         show_join: true, show_server_name: true, presence: 2 })
     assert party_size(game) == (2, 8)
@@ -179,7 +179,7 @@ test "discord activity json and events" {
 }
 
 fn discord_activity_preset() -> DiscordActivityGame {
-    DiscordActivityGame { name: "Game".clone(), map: "bloodgulch".clone(),
+    DiscordActivityGame { name: "Game", map: "bloodgulch",
         campaign: false, player_count: 1, maximum_player_count: 4,
         password: false, show_join: true, show_server_name: true,
         presence: 2 }

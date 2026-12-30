@@ -68,7 +68,7 @@ pub fn opensauce_header_read(cache_header: [u8], has_header: bool)
 pub fn opensauce_header_flag_name(bit: i16) -> str {
     if bit >= 0 && bit < 5 {
         OPENSAUCE_HEADER_FLAG_NAMES[bit.to_u64()].clone()
-    } else { "(unknown)".clone() }
+    } else { "(unknown)" }
 }
 
 // The project_yellow gravity scale is honored only in (0, 2] and not 1.
@@ -205,7 +205,7 @@ test "opensauce map flags and widgets" {
     assert opensauce_scripted_widget_in(["one", "two"], [10, 20, 30],
         [false, true, false]) == 20
     let widget = opensauce_map_scripted_widget(
-        ["a".clone(), "b".clone()], ["c".clone()], [0xFFFFFFFF, 42], [43],
+        ["a", "b"], ["c"], [0xFFFFFFFF, 42], [43],
         [false, true, true], "b")
     assert widget == 42
 }

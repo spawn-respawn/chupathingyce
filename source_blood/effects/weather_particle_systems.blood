@@ -55,7 +55,7 @@ pub const FX_WEATHER_CLIPPING_PLANE_TOP: i32 = 2
 pub const FX_WEATHER_CLIPPING_PLANE_BOTTOM: i32 = 3
 pub const FX_WEATHER_CLIPPING_PLANE_FAR: i32 = 4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxWeatherParticleTypeDefinition {
     flags: u32,
     distance_fadein_start: f32,
@@ -95,7 +95,7 @@ pub struct FxWeatherParticleType {
     first_particle_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxWeatherParticleSystem {
     definition_index: i32,
     time: f32,
@@ -108,14 +108,14 @@ pub struct FxWeatherParticleSystem {
     types: [FxWeatherParticleType; 8],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxWeatherParticleSystemsState {
     active_system_count: i16,
     pad02: u16,
     systems: [FxWeatherParticleSystem; 4],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxWeatherParticle {
     identifier: i16,
     pad02: u16,
@@ -149,7 +149,7 @@ pub struct FxWeatherBoxBounds {
     z1: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxWeatherBoxes {
     box_count: i32,
     bounds: FxWeatherBoxBounds,

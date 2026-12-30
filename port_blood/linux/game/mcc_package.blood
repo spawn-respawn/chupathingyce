@@ -60,7 +60,7 @@ pub fn mcc_package_resource_relative(name: str, resource_type: u32) -> Option<st
         if data[mut_i] == 92 { mut_cut = mut_i; break }
     }
     let parent = canonical[0..mut_cut].clone()
-    let suffix = if parent.len() > 8 { parent[8..].clone() } else { "".clone() }
+    let suffix = if parent.len() > 8 { parent[8..].clone() } else { "" }
     let sub = if resource_type == 1 { "bitmaps" } else { "sounds" }
     .Some("${suffix}/${sub}.map".clone())
 }

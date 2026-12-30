@@ -360,7 +360,7 @@ pub fn service_record_parse(record: ServiceRecord, text: str)
         } else { rest.clone() }
         let name = if space2 >= 0 {
             rest[(space2 + 1).to_u64()..rest.len()].clone()
-        } else { "".clone() }
+        } else { "" }
         let parsed = service_record_parse_int(number)
         if parsed is .None { continue }
         let value = match parsed { .Some(v) => clamp_count(v), .None => 0 }
@@ -437,8 +437,8 @@ test "service record counts and names" {
     assert append_line("games", 3, "") == "games 3\n"
     assert append_line("map", 4, "bloodgulch") == "map 4 bloodgulch\n"
     let table = Vec.with_capacity<ServiceCount>(2)
-    table.push(ServiceCount { name: "a".clone(), count: 2 })
-    table.push(ServiceCount { name: "b".clone(), count: 2 })
+    table.push(ServiceCount { name: "a", count: 2 })
+    table.push(ServiceCount { name: "b", count: 2 })
     assert most(table) == "a"
 }
 

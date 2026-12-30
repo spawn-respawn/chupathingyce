@@ -65,7 +65,6 @@ pub struct CeCorrection {
     ignored: i32,
 }
 
-@derive(Copy)
 pub struct CeCorrectionDelta {
     r#type: i32,
     sequence_count: i32,

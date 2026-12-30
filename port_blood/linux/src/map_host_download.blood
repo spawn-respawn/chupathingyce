@@ -260,12 +260,12 @@ pub fn map_host_install(input: MapHostInstallInput)
     }
     let quick_name = if mut_hashed { mut_base.clone() } else { input.name.clone() }
     let quick = chupa.port.linux_src_map_quick_check.map_quick_check_run(
-        input.quick_header.clone(), input.quarantine_size.to_u32(),
+        input.quick_header, input.quarantine_size.to_u32(),
         quick_name, input.limit, input.quick_header_read_ok,
-        input.quick_tags.clone(), input.quick_tag_read_ok)
+        input.quick_tags, input.quick_tag_read_ok)
     if !quick.ok {
         return host_refused(false, false,
-            if quick.error.len() > 0 { quick.error.clone() } else { "it is larger than any map".clone() })
+            if quick.error.len() > 0 { quick.error.clone() } else { "it is larger than any map" })
     }
     mut_quick_ok = quick.ok
     let _ = mut_quick_ok

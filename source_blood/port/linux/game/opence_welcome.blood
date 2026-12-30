@@ -17,7 +17,6 @@ pub const OPENCE_WELCOME_KIND_OPENCE: i32 = 2
 pub const OPENCE_WELCOME_DEFAULT_TEXT: str =
     "A Chupathingy server. It plays better on Delta: chupathingy.org"
 
-@derive(Copy)
 pub struct OpenceWelcome {
     done: [u8; 128],
     waiting: [u8; 128],

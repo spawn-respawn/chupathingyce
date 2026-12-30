@@ -2,9 +2,12 @@ Package {
     name: "chupa.halo.classes"
     version: "0.2.0"
     deps: [
-        Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
         Dep { name: "chupa.halo.tags", source: .Path { path: "../tag_files" } }
         Dep { name: "chupa.halo.cache", source: .Path { path: "../cache" } }
+        Dep { name: "chupa.halo.focus", source: .Path { path: "../camera/focus" } }
+        Dep { name: "chupa_audio_blood", source: .Path { path: "../../engine/audio" }, allow_ffi: true }
+        Dep { name: "chupa_math_blood", source: .Path { path: "../../engine/math" }, allow_ffi: true }
+        Dep { name: "chupa_simulation_blood", source: .Path { path: "../../engine/simulation" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_blood_halo_sound_file_is_wave",

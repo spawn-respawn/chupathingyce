@@ -115,7 +115,7 @@ pub struct ShadowrunEnemyInput {
     dodge_roll: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ShadowrunEnemyEffect {
     actor_index: i32,
     action: i32,
@@ -149,7 +149,7 @@ pub struct ShadowrunFirewallPiece {
     damage: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ShadowrunEnemyRuntime {
     enemies: [ShadowrunEnemyState; 64],
     fire: [ShadowrunFirewallPiece; 64],

@@ -143,10 +143,10 @@ pub fn prompts_render(prompts: Vec<str>) -> str {
 }
 
 pub fn page_screen_name(page: i16) -> str {
-    if page == 0 { "game_setup".clone() }
-    else if page == 1 { "game_setup_slayer".clone() }
-    else if page == 2 { "game_setup_ctf".clone() }
-    else { "game_setup_other".clone() }
+    if page == 0 { "game_setup" }
+    else if page == 1 { "game_setup_slayer" }
+    else if page == 2 { "game_setup_ctf" }
+    else { "game_setup_other" }
 }
 
 pub fn frame_render(title: str, has_frame: bool) -> bool {
@@ -174,8 +174,8 @@ test "game setup pages targets and pointer" {
     assert page_screen_name(2) == "game_setup_ctf"
     assert frame_render("t", true) && !frame_render("", true)
     let prompts = Vec.with_capacity<str>(2)
-    prompts.push("A=SELECT".clone())
-    prompts.push("B=BACK".clone())
+    prompts.push("A=SELECT")
+    prompts.push("B=BACK")
     assert prompts_render(prompts) == "A=SELECT B=BACK"
     assert game_setup_render(state).starts_with("page 0")
 }

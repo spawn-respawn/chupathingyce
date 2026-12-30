@@ -144,7 +144,6 @@ pub struct AuthoredEmitterLightingConfig {
     plasma_lighting: bool,
 }
 
-@derive(Copy)
 pub struct AuthoredEmitterLightingState {
     identities: [AuthoredEmitterIdentity; 13],
     identities_ready: bool,
@@ -156,7 +155,6 @@ pub struct AuthoredEmitterLightingSelection {
     scale: f32,
 }
 
-@derive(Copy)
 pub struct AuthoredEmitterLightingProfileInput {
     config: AuthoredEmitterLightingConfig,
     object_present: bool,

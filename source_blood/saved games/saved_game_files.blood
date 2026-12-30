@@ -38,7 +38,7 @@ pub const SAVED_GAME_FILE_PLAYER_PROFILE_NAME: [u8; 8] = [98, 108, 97, 109, 46, 
 pub const SAVED_GAME_FILE_GAME_VARIANT_NAME: [u8; 8] = [98, 108, 97, 109, 46, 108, 115, 116] // blam.lst
 pub const SAVED_GAME_FILE_BACKUP_SUFFIX: [u8; 4] = [46, 98, 97, 107] // .bak
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct SavedGameFileEntry {
     path: [u8; 256],
     display_name: [u16; 128],

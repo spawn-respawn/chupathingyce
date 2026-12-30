@@ -48,7 +48,7 @@ pub struct RasterizerCinematicState {
     parameters: RasterizerCinematicScreenEffectParameters,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerCinematicPortState {
     initialized: bool,
     has_control: bool,

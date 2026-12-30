@@ -39,7 +39,7 @@ pub struct RenderDebugPoint2D {
     y: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderDebugStringCache {
     data: [u8; 1024],
     offset: i32,
@@ -47,7 +47,7 @@ pub struct RenderDebugStringCache {
     pad: [u8; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderDebugCacheState {
     strings: RenderDebugStringCache,
     game_time: i32,
@@ -73,7 +73,7 @@ pub struct RenderDebugHeightMatrix {
     matrix: CameraMatrix4x3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderDebugPillPoints {
     top: [CameraPoint3; 17],
     bottom: [CameraPoint3; 17],

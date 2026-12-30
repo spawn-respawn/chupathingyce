@@ -35,7 +35,6 @@ pub const MCC_ADMISSION_PENDING: i32 = 1
 pub const MCC_ADMISSION_HELD_READY: i32 = 2
 pub const MCC_ADMISSION_CLOSED: i32 = 3
 
-@derive(Copy)
 pub struct MccAdmissionHold {
     address: u32,
     state: i32,

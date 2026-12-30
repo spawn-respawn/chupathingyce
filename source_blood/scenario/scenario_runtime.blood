@@ -88,7 +88,7 @@ pub struct ScenarioRuntimePlacement {
     rounds_loaded: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioRuntimeTrigger {
     trigger_type: i16,
     bounds: ScenarioBounds,

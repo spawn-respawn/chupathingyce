@@ -295,7 +295,7 @@ pub fn map_compressed_file_resolve(input: MapCompressedResolveInput)
             let reason = if input.expand_error.len() > 0 {
                 input.expand_error.clone()
             } else {
-                "the cache could not be written".clone()
+                "the cache could not be written"
             }
             logs.push("map: ${base} could not be expanded: ${reason}".clone())
         }
@@ -370,8 +370,8 @@ test "compressed files header copy whole and older copies" {
     assert copy_whole(compressed_files_probe(609, 0x2000, 0, 0), 609, 0)
 
     let entries = Vec.with_capacity<str>(2)
-    entries.push("cache_compressed_map_12345678_00002000.map".clone())
-    entries.push("cache_compressed_map_99999999_00002000.map".clone())
+    entries.push("cache_compressed_map_12345678_00002000.map")
+    entries.push("cache_compressed_map_99999999_00002000.map")
     let kept = "${MAP_COMPRESSED_CACHE_PREFIX}map_12345678_00002000.map"
     let logs = older_copies_delete("map", kept, entries)
     assert logs.len() == 1
@@ -424,7 +424,7 @@ test "compressed files expand and resolve plan" {
         directory_entries: Vec.with_capacity<str>(1),
     }
     plain.directory_entries.push(
-        "cache_compressed_foo_99999999_000000c8.map".clone())
+        "cache_compressed_foo_99999999_000000c8.map")
     let resolved = map_compressed_file_resolve(plain)
     assert resolved.ok
     assert resolved.path ==

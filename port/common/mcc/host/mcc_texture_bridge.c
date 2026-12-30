@@ -5,7 +5,21 @@
 #include "../../../linux/include/halo_port_features.h"
 #endif
 #if !defined(HALO_MCC) || HALO_MCC /* Halo MCC maps (halo_port_features.h, above): a console builds this to nothing */
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include <xgpu.h>
+typedef gpu_texture mcc_texture_handle;
+typedef uint32_t mcc_texture_target;
+#define MCC_TEXTURE_2D GPU_TEXTURE_2D
+#define MCC_TEXTURE_3D GPU_TEXTURE_3D
+#define MCC_TEXTURE_CUBE GPU_TEXTURE_CUBE
+#else
 #include "../../../linux/src/xgpu.h"
+typedef GLuint mcc_texture_handle;
+typedef GLenum mcc_texture_target;
+#define MCC_TEXTURE_2D GL_TEXTURE_2D
+#define MCC_TEXTURE_3D GL_TEXTURE_3D
+#define MCC_TEXTURE_CUBE GL_TEXTURE_CUBE_MAP
+#endif
 #include "../../../linux/src/mcc_texture_bridge.h"
 #include "../../../linux/src/hud_hires.h"
 #include "../../../linux/src/platform.h"

@@ -104,7 +104,7 @@ pub fn floor_parse(serial: u32, hash_text: str) -> RepoFloor {
     if hash is .None { return RepoFloor { serial: 0, sha256: "",
         valid: false } }
     RepoFloor { serial: serial, sha256: match hash { .Some(v) => v,
-        .None => "".clone() }, valid: true }
+        .None => "" }, valid: true }
 }
 
 pub fn map_repo_enabled(online: bool, approved: bool) -> bool {
@@ -213,8 +213,8 @@ test "map repo load has blocked and refresh" {
     let after = map_repo_refresh(loaded.1, 100, true)
     assert mirrors_usable(after, 100)
     let mut_s = map_repo_copy(after)
-    mut_s.entries.push(RepoEntry { name: "blood".clone(), version: 2,
-        serial: 5, sha256: "hash".clone(), size: 100 })
+    mut_s.entries.push(RepoEntry { name: "blood", version: 2,
+        serial: 5, sha256: "hash", size: 100 })
     assert map_repo_has(mut_s, "blood", 2, 100)
     assert !map_repo_has(mut_s, "blood", 3, 100)
     assert map_repo_download(mut_s, "blood", 2, 100, 100, true).0

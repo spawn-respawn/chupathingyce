@@ -32,7 +32,7 @@ pub struct ProjectileDefinitionReference {
     index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ProjectileMaterialResponseDefinition {
     flags: u16,
     default_response: i16,

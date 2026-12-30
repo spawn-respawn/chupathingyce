@@ -468,7 +468,7 @@ pub fn delta_social_own_tag(mut state: DeltaSocialState,
     let display = if state.kept_read {
         state.kept_state.display.clone()
     } else {
-        "".clone()
+        ""
     }
     DeltaSocialOwnTagResult {
         ok: true,
@@ -653,25 +653,25 @@ pub fn delta_social_messages(title: i32) -> i32 {
 fn social_test_state() -> SocialState {
     let friends = Vec.with_capacity<SocialFriend>(2)
     friends.push(SocialFriend {
-        handle: "alice".clone(),
-        display: "Alice".clone(),
-        game_line: "Slayer · Blood Gulch · 11/16".clone(),
+        handle: "alice",
+        display: "Alice",
+        game_line: "Slayer · Blood Gulch · 11/16",
         online: true,
         playing: true,
         joinable: true,
         title: 1,
     })
     friends.push(SocialFriend {
-        handle: "bob".clone(),
-        display: "".clone(),
-        game_line: "".clone(),
+        handle: "bob",
+        display: "",
+        game_line: "",
         online: true,
         playing: true,
         joinable: true,
         title: 3,
     })
     SocialState {
-        display: "Me".clone(),
+        display: "Me",
         friend_count: 2,
         friends: friends,
         request_count: 1,
@@ -682,7 +682,7 @@ fn social_test_state() -> SocialState {
 fn social_test_backend() -> DeltaSocialBackend {
     DeltaSocialBackend {
         profile_linked: true,
-        profile_handle: "me_handle".clone(),
+        profile_handle: "me_handle",
         has_social_state: true,
         social_state_answer: DELTA_SERVICE_OK,
         social_state: social_test_state(),
@@ -692,8 +692,8 @@ fn social_test_backend() -> DeltaSocialBackend {
         social_join_result: 77,
         social_join_answer_present: true,
         join_answer_code: DELTA_SERVICE_WAITING,
-        join_answer_link: "".clone(),
-        join_answer_line: "".clone(),
+        join_answer_link: "",
+        join_answer_line: "",
     }
 }
 
@@ -734,7 +734,7 @@ test "delta social reads keeps friends and summary lines" {
     let offline = delta_social_empty()
     let offline_backend = DeltaSocialBackend {
         profile_linked: false,
-        profile_handle: "".clone(),
+        profile_handle: "",
         has_social_state: true,
         social_state_answer: DELTA_SERVICE_OK,
         social_state: social_test_state(),
@@ -744,15 +744,15 @@ test "delta social reads keeps friends and summary lines" {
         social_join_result: 0,
         social_join_answer_present: true,
         join_answer_code: 0,
-        join_answer_link: "".clone(),
-        join_answer_line: "".clone(),
+        join_answer_link: "",
+        join_answer_line: "",
     }
     assert delta_social_friends(mut offline, offline_backend, 1, 10).state ==
         DELTA_SERVICE_OFFLINE
     let waiting = delta_social_empty()
     let waiting_backend = DeltaSocialBackend {
         profile_linked: true,
-        profile_handle: "me".clone(),
+        profile_handle: "me",
         has_social_state: true,
         social_state_answer: DELTA_SERVICE_WAITING,
         social_state: social_test_state(),
@@ -762,8 +762,8 @@ test "delta social reads keeps friends and summary lines" {
         social_join_result: 0,
         social_join_answer_present: true,
         join_answer_code: 0,
-        join_answer_link: "".clone(),
-        join_answer_line: "".clone(),
+        join_answer_link: "",
+        join_answer_line: "",
     }
     assert delta_social_friends(mut waiting, waiting_backend, 1, 10).state ==
         DELTA_SERVICE_WAITING
@@ -783,7 +783,7 @@ test "delta social screen own tag invite and join flow" {
 
     let none_tag = delta_social_own_tag(mut state, DeltaSocialBackend {
         profile_linked: false,
-        profile_handle: "".clone(),
+        profile_handle: "",
         has_social_state: false,
         social_state_answer: 0,
         social_state: social_test_state(),
@@ -793,8 +793,8 @@ test "delta social screen own tag invite and join flow" {
         social_join_result: 0,
         social_join_answer_present: false,
         join_answer_code: 0,
-        join_answer_link: "".clone(),
-        join_answer_line: "".clone(),
+        join_answer_link: "",
+        join_answer_line: "",
     }, 32, 24)
     assert !none_tag.ok && none_tag.tag == ""
 
@@ -823,7 +823,7 @@ test "delta social screen own tag invite and join flow" {
 
     let answer = delta_social_join_answer(mut state, DeltaSocialBackend {
         profile_linked: true,
-        profile_handle: "me".clone(),
+        profile_handle: "me",
         has_social_state: true,
         social_state_answer: 0,
         social_state: social_test_state(),
@@ -833,8 +833,8 @@ test "delta social screen own tag invite and join flow" {
         social_join_result: 77,
         social_join_answer_present: true,
         join_answer_code: DELTA_SERVICE_REFUSED,
-        join_answer_link: "".clone(),
-        join_answer_line: "".clone(),
+        join_answer_link: "",
+        join_answer_line: "",
     }, 128, 64)
     assert answer.result == DELTA_SERVICE_REFUSED &&
         state.join_serial == 0

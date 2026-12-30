@@ -99,12 +99,12 @@ pub fn ce_session_wide_from(text: str, size: i32) -> Vec<u32> {
 
 pub fn ce_session_our_name(test_name: Option<str>, profile_name: str,
                            size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let raw = match test_name {
         .Some(value) => if value.len() > 0 { value.clone() } else {
             profile_name.clone() },
         .None => if profile_name.len() > 0 { profile_name.clone() } else {
-            "Player".clone() },
+            "Player" },
     }
     let clean = ce_session_printable(raw)
     if clean.len() >= size.to_u64() {
@@ -157,9 +157,9 @@ test "ce session keys names roster" {
     assert !ce_session_identity_key_hash_valid([0u8; 32])
     assert ce_session_wide_from("Hi", 8) == [72u32, 105, 0]
     assert ce_session_wide_from("Hi", 2) == [72u32, 0]
-    assert ce_session_our_name(.Some("Bob\n".clone()), "Prof", 8) == "Bob?"
-    assert ce_session_our_name(.None, "".clone(), 8) == "Player"
-    assert ce_session_our_name(.None, "".clone(), 4) == "Pla"
+    assert ce_session_our_name(.Some("Bob\n"), "Prof", 8) == "Bob?"
+    assert ce_session_our_name(.None, "", 8) == "Player"
+    assert ce_session_our_name(.None, "", 4) == "Pla"
     let slots = [true, true, false, true, false, false, false, false,
         false, false, false, false, false, false, false, false]
     assert ce_session_roster_count(slots) == 4

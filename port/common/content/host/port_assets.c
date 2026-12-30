@@ -48,9 +48,9 @@ empty) */
 /* ---------- private code */
 
 /* a mod's file whole, in a buffer of malloc's (free it), or NULL (logged) */
-static unsigned char *asset_read(long file, const char *asset_path, unsigned long *size)
+static unsigned char *asset_read(long file, const char *asset_path, uint32_t *size)
 {
-	unsigned long stamp[2];
+	uint32_t stamp[2];
 	unsigned char *data;
 
 	*size = 0;
@@ -61,8 +61,8 @@ static unsigned char *asset_read(long file, const char *asset_path, unsigned lon
 	}
 	if (*size < 8 || *size > MAXIMUM_ASSET_FILE_SIZE)
 	{
-		platform_log("assets: %s of %s is %lu bytes (a PNG of at most %lu MB is read): the game's own is drawn",
-			asset_path, port_mods_file_mod(file), *size, (unsigned long)(MAXIMUM_ASSET_FILE_SIZE >> 20));
+		platform_log("assets: %s of %s is %u bytes (a PNG of at most %lu MB is read): the game's own is drawn",
+			asset_path, port_mods_file_mod(file), (unsigned int)*size, (unsigned long)(MAXIMUM_ASSET_FILE_SIZE >> 20));
 		return NULL;
 	}
 	data = malloc(*size);
@@ -195,7 +195,7 @@ cell's top left texel in an atlas of rows `stride` bytes apart); 0 when it
 cannot be used (logged), the cell as it was */
 static int asset_cell(long file, const char *asset_path, unsigned char *cell, int size, int margin, int stride)
 {
-	unsigned long length;
+	uint32_t length;
 	unsigned char *data = asset_read(file, asset_path, &length);
 	unsigned char *pixels;
 	int picture_width = 0, picture_height = 0, inner = size - 2 * margin, width, height, row, fitted;

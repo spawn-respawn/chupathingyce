@@ -907,7 +907,7 @@ pub fn config_write_text(state: ConfigState, name: str, value_text: str) -> str 
 
 pub fn config_write_line(text: str, name: str, formatted_value: str) -> str {
     let dot = config_find(name, ".")
-    let section = if dot is .Some(at) { name[0..at].clone() } else { "".clone() }
+    let section = if dot is .Some(at) { name[0..at].clone() } else { "" }
     let key = if dot is .Some(at) { name[(at + 1)..].clone() } else { name.clone() }
     let header = "[${section}]"
     let replacement = "${key} = ${formatted_value}"
@@ -1123,7 +1123,7 @@ pub fn config_real(name: str) -> f64 {
 
 pub fn config_string(name: str) -> str {
     let (value, kind) = config_default_value(name)
-    if kind == CONFIG_TYPE_STRING { value.string.clone() } else { "".clone() }
+    if kind == CONFIG_TYPE_STRING { value.string.clone() } else { "" }
 }
 
 pub fn config_changes() -> u32 { 0 }

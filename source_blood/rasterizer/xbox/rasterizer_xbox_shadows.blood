@@ -39,7 +39,7 @@ pub struct RasterizerShadowPixelShaderRecipe {
     rgb_inputs: [u32; 1],
     rgb_outputs: [u32; 1],
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerShadowState {
     shadow_color: RasterizerShadowRgb,
     object_bounding_radius: f32,
@@ -49,7 +49,7 @@ pub struct RasterizerShadowState {
     shadow_used: bool,
     shadow_restored: bool,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerShadowBeginPlan {
     active: bool,
     bounding_radius: f32,
@@ -85,7 +85,7 @@ pub struct RasterizerShadowModelDrawPlan {
     triangle_count: i32,
     model_shadow_count: bool,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerShadowConvolvePlan {
     active: bool,
     map_scale: i32,
@@ -108,14 +108,14 @@ pub struct RasterizerShadowConvolvePlan {
     quad_positions: [[f32; 2]; 4],
     extra_passes: i32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerShadowConvolvePassPlan {
     source_target: i16,
     destination_target: i16,
     vertex_constants: [f32; 32],
     quad_positions: [[f32; 2]; 4],
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerShadowReceiverPlan {
     active: bool,
     restored_shadow_target: bool,

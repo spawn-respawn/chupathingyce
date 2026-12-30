@@ -42,7 +42,7 @@ drive the controller.
 #include "../../../linux/src/port_config.h"
 #include "../../../linux/src/touch_input.h"
 #include "../../../linux/src/controller_layout.h"
-#include "halo_keyboard.h"
+#include "../../../linux/src/halo_controls.h"
 #ifdef HALO_GUIDE
 #include "../../../linux/src/guide_input.h"
 #include "../../../linux/src/delta_input_rules.h"

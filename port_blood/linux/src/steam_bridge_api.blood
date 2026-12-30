@@ -43,7 +43,7 @@ fn steam_api_copy(s: SteamApiState) -> SteamApiState {
 }
 
 pub fn symbol(name: str) -> str {
-    if name == "" { "".clone() } else { "SteamAPI_${name}".clone() }
+    if name == "" { "" } else { "SteamAPI_${name}".clone() }
 }
 
 pub fn versioned(name_format: str, newest: i32, oldest: i32) -> Option<str> {

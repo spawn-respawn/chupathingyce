@@ -41,7 +41,7 @@ pub fn _strnicmp(string1: str, string2: str, count: u64) -> i32 {
 pub fn _strdup(string: str) -> str { string.clone() }
 
 pub fn unsigned_to_string(value: u32, radix: i32) -> str {
-    if radix < 2 || radix > 36 { return "".clone() }
+    if radix < 2 || radix > 36 { return "" }
     if value == 0 { return "0" }
     let digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     let mut_out = ""

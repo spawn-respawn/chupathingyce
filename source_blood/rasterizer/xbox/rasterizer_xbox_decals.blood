@@ -63,7 +63,7 @@ pub struct RasterizerDecalDefinition {
     bitmap_index: u8,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerDecalBeginPlan {
     initialized: bool,
     draw_enabled: bool,
@@ -96,7 +96,7 @@ pub struct RasterizerDecalBeginPlan {
     vertex_layout_texcoord_short2n: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerDecalDrawPlan {
     draw: bool,
     blend_changed: bool,

@@ -61,7 +61,7 @@ pub struct DynamicMeterParameters {
     gradient: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DynamicScreenGeometryParameters {
     has_meter: bool,
     meter: DynamicMeterParameters,
@@ -96,7 +96,7 @@ pub struct DynamicScreenViewport {
     interface_offset_x: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DynamicScreenPixelShader {
     alpha_inputs: [u32; 8],
     final_combiner_inputs_abcd: u32,
@@ -117,7 +117,7 @@ pub struct DynamicScreenSampler {
     point_sampled: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DynamicScreenGeometryEffect {
     valid: bool,
     framebuffer_blend_function: i16,
@@ -159,7 +159,7 @@ pub struct RasterizerModelCamera {
     forward: [f32; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DynamicUnlitGroup {
     geometry_flags: u32,
     dynamic_triangle_buffer_index: i32,
@@ -189,7 +189,7 @@ pub struct DynamicUnlitState {
     dynamic_unlit_vertex_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DynamicUnlitResult {
     created: bool,
     warned: bool,

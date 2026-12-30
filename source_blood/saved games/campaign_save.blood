@@ -53,12 +53,23 @@ pub fn campaign_checkpoint_persist_path(save_path: str) -> str {
     "${save_path}.checkpoint"
 }
 
+// Full world/script graph travels beside the legacy 4428-byte image so older
+// readers still accept the header-checked resume payload.
+pub fn campaign_checkpoint_world_path(checkpoint_path: str) -> str {
+    if checkpoint_path.len() == 0 { return "" }
+    "${checkpoint_path}.world"
+}
+
 pub fn campaign_checkpoint_file_write(path: str,
     checkpoint: CampaignCheckpoint) -> bool
     needs { chupa.app.AppHost } {
     if path.len() == 0 || !checkpoint.valid { return false }
     let payload: [u8; 4096] = [0; 4096]
     if !campaign_checkpoint_encode(checkpoint, mut payload) {
+        return false
+    }
+    let extension = Vec.new<u8>()
+    if !campaign_checkpoint_extension_build(checkpoint, mut extension) {
         return false
     }
     let runtime = save_runtime_new(SAVE_RUNTIME_FREE_SPACE_DEFAULT)
@@ -76,7 +87,13 @@ pub fn campaign_checkpoint_file_write(path: str,
     let length = save_runtime_read_file(runtime, runtime_path, mut image)
     if length != CAMPAIGN_CHECKPOINT_IMAGE_BYTES.to_i32() { return false }
     let path_bytes = std.bytes.of_str(path)
-    chupa.app.AppHost.file_write(path_bytes.view_of(), image)
+    if !chupa.app.AppHost.file_write(path_bytes.view_of(), image) {
+        return false
+    }
+    let world_path = campaign_checkpoint_world_path(path)
+    let world_path_bytes = std.bytes.of_str(world_path)
+    chupa.app.AppHost.file_write(world_path_bytes.view_of(),
+        extension.view_of())
 }
 
 pub fn campaign_checkpoint_file_read(path: str, expected_level: u32,
@@ -107,7 +124,27 @@ pub fn campaign_checkpoint_file_read(path: str, expected_level: u32,
         return false
     }
     if payload.len() != CAMPAIGN_CHECKPOINT_PAYLOAD_BYTES { return false }
-    campaign_checkpoint_decode(payload.view_of(), expected_level, mut out)
+    if !campaign_checkpoint_decode(payload.view_of(), expected_level, mut out) {
+        return false
+    }
+    let world_path = campaign_checkpoint_world_path(path)
+    let world_path_bytes = std.bytes.of_str(world_path)
+    let storage = std.Vec.zeroed_u8(
+        CAMPAIGN_CHECKPOINT_EXTENSION_MAX_BYTES)
+    let extension_len = chupa.app.AppHost.file_read(
+        world_path_bytes.view_of(), mut storage.view_of_mut())
+    if extension_len > 0 {
+        let world_payload = Vec.new<u8>()
+        if !campaign_checkpoint_extension_parse(storage.view_of(), 0,
+            extension_len.to_u64(), mut world_payload) {
+            return false
+        }
+        out[0].world_state = world_payload
+        out[0].has_world_state = true
+    } else if extension_len != -1 {
+        return false
+    }
+    true
 }
 
 pub fn world_save_persisted_checkpoint(game: World, save_path: str) -> bool

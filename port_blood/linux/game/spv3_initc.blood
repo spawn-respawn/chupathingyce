@@ -191,7 +191,7 @@ pub fn spv3_initc_resume(table: str, map: str, difficulty: i16)
         }
     }
     if !mut_has_resume {
-        logs.push("initc.txt: the campaign table names no resume global: CONTINUE resumes nothing".clone())
+        logs.push("initc.txt: the campaign table names no resume global: CONTINUE resumes nothing")
         return Spv3ResumePlan { commands: commands, logs: logs }
     }
     let resume_start = resume_at ?? 0
@@ -224,7 +224,7 @@ pub fn spv3_initc_resume(table: str, map: str, difficulty: i16)
                     value: "", end: 0,
                 }).value
             } else {
-                "".clone()
+                ""
             }
             if first_mission.len() == 0 && word.len() > 0 {
                 first_mission = word.clone()
@@ -272,7 +272,7 @@ pub fn spv3_initc_resume(table: str, map: str, difficulty: i16)
         mut_level = first_level.clone()
     }
     if mut_mission.len() == 0 || mut_level.len() == 0 {
-        logs.push("initc.txt: the campaign table has no mission or difficulty to resume".clone())
+        logs.push("initc.txt: the campaign table has no mission or difficulty to resume")
         return Spv3ResumePlan { commands: commands, logs: logs }
     }
     commands.push("set ${global} ${mut_mission}".clone())

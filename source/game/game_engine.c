@@ -542,7 +542,7 @@ symbols in this file:
 #include "aim_assist.h"
 #include "game_engine.h"
 #ifdef CHUPA_BLOOD_GAME_ENGINE
-#include "game_engine_blood_abi.h"
+#include "../../source_blood/game_engine/game_engine_blood_abi.h"
 #endif
 #if defined(HALO_GAME_BROWSER) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE)
 #include "ce_session.h" /* port: a Custom Edition server's game (port/linux/game/ce_session.c) */

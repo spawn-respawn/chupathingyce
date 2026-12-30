@@ -242,20 +242,20 @@ test "map index mirrors and hash text" {
     assert hash_text ==
         "abababababababababababababababababababababababababababababababab"
     let mirror = MapMirror { status: MAP_MIRROR_OK, priority: 2,
-        shard_count: 0, shards: ["".clone(), "".clone(), "".clone(),
-            "".clone()], base_url: "https://mirror.example/base".clone() }
+        shard_count: 0, shards: ["", "", "",
+            ""], base_url: "https://mirror.example/base" }
     assert map_mirror_holds(mirror, hash_text)
     assert map_mirror_holds(MapMirror { status: MAP_MIRROR_OK,
         priority: 1, shard_count: 1,
-        shards: ["ab".clone(), "".clone(), "".clone(), "".clone()],
-        base_url: "x".clone() }, hash_text)
+        shards: ["ab", "", "", ""],
+        base_url: "x" }, hash_text)
     assert !map_mirror_holds(MapMirror { status: MAP_MIRROR_OK,
         priority: 1, shard_count: 1,
-        shards: ["cd".clone(), "".clone(), "".clone(), "".clone()],
-        base_url: "x".clone() }, hash_text)
+        shards: ["cd", "", "", ""],
+        base_url: "x" }, hash_text)
     let mirrors = Vec.with_capacity<MapMirror>(0)
     mirrors.push(MapMirror { status: MAP_MIRROR_OK, priority: 2,
-        shard_count: 0, shards: ["".clone(), "".clone(), "".clone(), "".clone()], base_url: "a".clone() })
+        shard_count: 0, shards: ["", "", "", ""], base_url: "a" })
     assert map_mirrors_choose(mirrors, hash_text, 1).len() == 1
     assert map_mirror_file_url("https://m/base", hash_text) ==
         "https://m/base/maps/ab/${hash_text}.map"

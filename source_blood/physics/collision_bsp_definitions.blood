@@ -42,7 +42,7 @@ pub struct CollisionVertex {
     first_edge_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CollisionNode {
     name: [u8; 32],
     region_index: i16,

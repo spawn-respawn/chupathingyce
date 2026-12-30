@@ -122,7 +122,7 @@ pub struct MapSharePieceSlot {
     received: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct MapShareClientFetch {
     state: i32,
     state_time: u32,

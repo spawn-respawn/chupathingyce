@@ -37,7 +37,7 @@ pub struct GlowColor {
     alpha: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GlowParticleState {
     parent_marker_index: i16,
     initial_angle: f32,
@@ -288,7 +288,7 @@ pub fn glow_particle_left_out(particle: GlowParticleState) -> bool {
         !std.f32.is_finite(particle.present_size)
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GlowNormalSpawnInput {
     flags: u32,
     distribution: i16,
@@ -310,7 +310,7 @@ pub struct GlowNormalSpawnInput {
     moving_backwards_toggle: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GlowTrailingSpawnInput {
     distribution: i16,
     parent_marker_up: CameraVector3,

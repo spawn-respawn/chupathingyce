@@ -42,7 +42,7 @@ pub struct LightsMatrix4x3 {
     position: LightsPoint3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightsProjection {
     projection: [[f32; 4]; 4],
     world_to_view: LightsMatrix4x3,
@@ -71,7 +71,7 @@ pub struct LightsLensFlareSubmit {
     internal_occlusion_pixels: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightsPixelShader {
     texture_modes: u32,
     combiner_count: u32,
@@ -93,7 +93,7 @@ pub struct LightsProjectedBillboard {
     axes: LightsVector2,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightsCopyEffect {
     target: i16,
     target_source: i16,
@@ -116,7 +116,7 @@ pub struct LightsConvolvePass {
     stage_count: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightsConvolveEffect {
     success: bool,
     primary_target: i16,
@@ -129,7 +129,7 @@ pub struct LightsConvolveEffect {
     restore_target: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct SunGlowDrawEffect {
     drawn: bool,
     brightness: f32,

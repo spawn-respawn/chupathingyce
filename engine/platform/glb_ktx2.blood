@@ -9,7 +9,6 @@ const KTX2_LEVEL_LIMIT: u32 = 15
 const KTX2_SIDE_LIMIT: u32 = 16384
 const KTX2_FACE_ORDER: [u32; 6] = [1, 3, 0, 2, 4, 5]
 
-@derive(Copy)
 pub struct Ktx2Image {
     width: u32,
     height: u32,

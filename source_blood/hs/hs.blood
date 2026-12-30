@@ -1959,7 +1959,7 @@ pub fn hs_tokens_enumerate(
         let mut_j = mut_i - 1
         while mut_j >= 0 &&
             hs_alphabetize_compare(
-                results[mut_j.to_u64()].clone(), key.clone()) > 0 {
+                results[mut_j.to_u64()].clone(), key) > 0 {
             results[(mut_j + 1).to_u64()] =
                 results[mut_j.to_u64()].clone()
             mut_j -= 1

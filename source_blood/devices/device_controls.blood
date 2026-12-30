@@ -33,7 +33,7 @@ pub struct ControlDefinitionControlData {
     denied_effect_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ControlDefinition {
     object: ObjectDefinition,
     device: DeviceDefinitionData,

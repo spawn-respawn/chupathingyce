@@ -23,7 +23,7 @@ pub fn forge_store_empty() -> ForgeStoreResult {
 }
 
 pub fn forge_store_root(root: str) -> str {
-    if root == "" { "forge".clone() }
+    if root == "" { "forge" }
     else if root.ends_with("/") { "${root}forge".clone() }
     else { "${root}/forge".clone() }
 }
@@ -108,14 +108,14 @@ pub fn forge_store_load(map_name: str, file_name: str, size: i32,
     let path = forge_store_file_path(map_name, file_name)
     if path is .None || !exists {
         return ForgeStoreResult { ok: false, path: "",
-            why: "missing".clone() }
+            why: "missing" }
     }
     if size < 0 || !clean {
-        return ForgeStoreResult { ok: false, path: "".clone(),
-            why: "invalid layout".clone() }
+        return ForgeStoreResult { ok: false, path: "",
+            why: "invalid layout" }
     }
     ForgeStoreResult { ok: true,
-        path: match path { .Some(v) => v, .None => "".clone() }, why: "" }
+        path: match path { .Some(v) => v, .None => "" }, why: "" }
 }
 
 pub fn forge_store_save(map_name: str, file_name: str, size: i32,
@@ -124,26 +124,26 @@ pub fn forge_store_save(map_name: str, file_name: str, size: i32,
     let path = forge_store_file_path(map_name, file_name)
     if path is .None || size <= 0 {
         return ForgeStoreResult { ok: false, path: "",
-            why: "invalid save".clone() }
+            why: "invalid save" }
     }
     if !parent_ok {
         return ForgeStoreResult { ok: false, path: "",
-            why: "missing folder".clone() }
+            why: "missing folder" }
     }
     if !write_ok {
         return ForgeStoreResult { ok: false, path: "",
-            why: "write failed".clone() }
+            why: "write failed" }
     }
     ForgeStoreResult { ok: true,
-        path: match path { .Some(v) => v, .None => "".clone() }, why: "" }
+        path: match path { .Some(v) => v, .None => "" }, why: "" }
 }
 
 pub fn forge_store_date_now(now: i64) -> str {
-    if now <= 0 { "-".clone() } else { "${now}" }
+    if now <= 0 { "-" } else { "${now}" }
 }
 
 pub fn forge_store_why(ok: bool, text: str) -> str {
-    if ok { "".clone() } else { text.clone() }
+    if ok { "" } else { text.clone() }
 }
 
 pub fn forge_store_folder(map_name: str) -> Option<str> {
@@ -191,8 +191,8 @@ test "forge store paths and read write" {
 
 test "forge store sorting load save and date" {
     let entries = Vec.with_capacity<ForgeEntry>(2)
-    entries.push(ForgeEntry { name: "b".clone(), size: 2, modified: 1 })
-    entries.push(ForgeEntry { name: "a".clone(), size: 1, modified: 2 })
+    entries.push(ForgeEntry { name: "b", size: 2, modified: 1 })
+    entries.push(ForgeEntry { name: "a", size: 1, modified: 2 })
     let sorted = forge_store_list(entries)
     assert sorted[0].name == "a" && sorted[1].name == "b"
     assert forge_store_compare_text("a", "b") == -1

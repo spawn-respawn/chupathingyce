@@ -18,7 +18,7 @@ pub const NET_MONITOR_PHASE_NAMES: [str; 5] = ["joining", "lobby",
     "loading", "game", "postgame"]
 
 pub fn monitor_json_text(text: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let limit = if size > 3 { (size - 3).to_u64() } else { 0 }
     let mut_index: u64 = 0
@@ -36,7 +36,7 @@ pub fn monitor_json_text(text: str, size: i32) -> str {
 }
 
 pub fn monitor_wide_text(codes: [u16], size: i32, maximum: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: i32 = 0
     while mut_index < maximum &&
@@ -72,19 +72,19 @@ pub fn monitor_line_length_clamped(length: i32, maximum: i32) -> i32 {
 pub fn monitor_warning_name(index: i32) -> str {
     if index >= 0 && index < NET_MONITOR_WARNINGS {
         NET_MONITOR_WARNING_NAMES[index.to_u64()].clone()
-    } else { "?".clone() }
+    } else { "?" }
 }
 
 pub fn monitor_correction_name(index: i32) -> str {
     if index >= 0 && index < NET_MONITOR_CORRECTIONS {
         NET_MONITOR_CORRECTION_NAMES[index.to_u64()].clone()
-    } else { "?".clone() }
+    } else { "?" }
 }
 
 pub fn monitor_phase_name(index: i32) -> str {
     if index >= 0 && index < 5 {
         NET_MONITOR_PHASE_NAMES[index.to_u64()].clone()
-    } else { "?".clone() }
+    } else { "?" }
 }
 
 pub struct MonitorCounts {

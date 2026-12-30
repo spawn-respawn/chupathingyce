@@ -7,7 +7,7 @@ namespace chupa.port.linux_src_delta_services_adapters_game_files_io
 pub const DELTA_GAME_FILES_CACHE_FOLDER: str = "delta_game_files"
 
 pub fn live_language(config_language: str) -> str {
-    if config_language.len() == 0 { "en".clone() } else { config_language.clone() }
+    if config_language.len() == 0 { "en" } else { config_language.clone() }
 }
 
 pub fn game_files_cache_path(save_root: str, title: str, language: str,

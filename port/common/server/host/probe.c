@@ -322,7 +322,6 @@ static void report(
 				item.id, escaped_title);
 		}
 	}
-#endif
 	finish(json, 0);
 }
 

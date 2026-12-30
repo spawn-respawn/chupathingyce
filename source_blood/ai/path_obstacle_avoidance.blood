@@ -16,7 +16,7 @@ pub struct AiObstaclePathStep {
     total_distance: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiObstaclePathHeap {
     steps: [AiObstaclePathStep; 128],
     heap: [i32; 128],
@@ -115,7 +115,7 @@ pub fn ai_avoidance_path_empty() -> AiObstaclePathHeap {
 
 pub const AI_AVOIDANCE_GOAL_BEST_INITIAL: f32 = 3.4028235e38
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiObstacleAvoidancePath {
     steps: [AiObstaclePathStep; 128],
     step_count: i32,

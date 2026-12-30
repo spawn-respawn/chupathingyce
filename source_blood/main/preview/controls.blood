@@ -145,7 +145,6 @@ pub struct PreviewEvent {
     key_repeat: bool,
 }
 
-@derive(Copy)
 pub struct PreviewPollState {
     keys: [u8; 512],
     mouse: [u8; 8],
@@ -177,7 +176,6 @@ pub struct PreviewSaveDiff {
     effects: bool,
 }
 
-@derive(Copy)
 pub struct PreviewRootInput {
     halo_save_root: [u8; 512],
     halo_save_root_length: u32,

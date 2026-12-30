@@ -19,7 +19,6 @@ pub struct GuideRect {
     height: f32,
 }
 
-@derive(Copy)
 pub struct GuideSidebar {
     count: i32,
     items: [GuideRect; 12],

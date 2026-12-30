@@ -336,7 +336,7 @@ pub struct PlayerColorSet {
     d: ObjectDefinitionRgbColor,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct PlayerCheckpointPositions {
     valid: bool,
     structure_bsp_index: i32,

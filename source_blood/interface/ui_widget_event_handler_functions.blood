@@ -238,7 +238,6 @@ pub const UI_EVENT_ENGINE_ODDBALL: i32 = 3
 pub const UI_EVENT_ENGINE_KING: i32 = 4
 pub const UI_EVENT_ENGINE_RACE: i32 = 5
 
-@derive(Copy)
 pub struct UiPlaylistProfileState {
     engine_index: i32,
     teams: bool,
@@ -300,7 +299,6 @@ pub struct UiPlayerProfileState {
     edit_exists: bool,
 }
 
-@derive(Copy)
 pub struct UiEventHandlerContext {
     screen: i16,
     widget_type: i16,
@@ -388,7 +386,6 @@ pub struct UiEventHandlerContext {
     player: UiPlayerProfileState,
 }
 
-@derive(Copy)
 pub struct UiEventHandlerResult {
     handled: bool,
     action_count: i32,

@@ -25,7 +25,6 @@ pub struct PlayerUiLocalPlayer {
     joystick_preset: i16,
 }
 
-@derive(Copy)
 pub struct PlayerUiGlobals {
     local_players: [PlayerUiLocalPlayer; 4],
     multiplayer_autojoin: [bool; 4],

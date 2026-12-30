@@ -35,53 +35,53 @@ pub const D3DCMP_GREATEREQUAL: u32 = 7
 pub fn nv2a_register_expression(reg: u32, stage: i32, unique_c0: bool,
                                 unique_c1: bool) -> str {
     if reg == NV2A_REGISTER_C0 {
-        if stage < 0 { "ps_final_c0".clone() }
+        if stage < 0 { "ps_final_c0" }
         else { "ps_c0[${if unique_c0 { stage } else { 0 }}]" }
     } else if reg == NV2A_REGISTER_C1 {
-        if stage < 0 { "ps_final_c1".clone() }
+        if stage < 0 { "ps_final_c1" }
         else { "ps_c1[${if unique_c1 { stage } else { 0 }}]" }
-    } else if reg == NV2A_REGISTER_FOG { "fog".clone() }
-    else if reg == NV2A_REGISTER_V0 { "v0".clone() }
-    else if reg == NV2A_REGISTER_V1 { "v1".clone() }
-    else if reg == NV2A_REGISTER_T0 { "t0".clone() }
-    else if reg == NV2A_REGISTER_T1 { "t1".clone() }
-    else if reg == NV2A_REGISTER_T2 { "t2".clone() }
-    else if reg == NV2A_REGISTER_T3 { "t3".clone() }
-    else if reg == NV2A_REGISTER_R0 { "r0".clone() }
-    else if reg == NV2A_REGISTER_R1 { "r1".clone() }
+    } else if reg == NV2A_REGISTER_FOG { "fog" }
+    else if reg == NV2A_REGISTER_V0 { "v0" }
+    else if reg == NV2A_REGISTER_V1 { "v1" }
+    else if reg == NV2A_REGISTER_T0 { "t0" }
+    else if reg == NV2A_REGISTER_T1 { "t1" }
+    else if reg == NV2A_REGISTER_T2 { "t2" }
+    else if reg == NV2A_REGISTER_T3 { "t3" }
+    else if reg == NV2A_REGISTER_R0 { "r0" }
+    else if reg == NV2A_REGISTER_R1 { "r1" }
     else if reg == NV2A_REGISTER_V1R0_SUM {
-        if stage < 0 { "v1r0_sum".clone() } else { "vec4(0.0)".clone() }
+        if stage < 0 { "v1r0_sum" } else { "vec4(0.0)" }
     } else if reg == NV2A_REGISTER_EF_PRODUCT {
-        if stage < 0 { "ef_product".clone() } else { "vec4(0.0)".clone() }
-    } else { "vec4(0.0)".clone() }
+        if stage < 0 { "ef_product" } else { "vec4(0.0)" }
+    } else { "vec4(0.0)" }
 }
 
 pub fn nv2a_destination_name(reg: u32) -> Option<str> {
-    if reg == NV2A_REGISTER_V0 { .Some("v0".clone()) }
-    else if reg == NV2A_REGISTER_V1 { .Some("v1".clone()) }
-    else if reg == NV2A_REGISTER_T0 { .Some("t0".clone()) }
-    else if reg == NV2A_REGISTER_T1 { .Some("t1".clone()) }
-    else if reg == NV2A_REGISTER_T2 { .Some("t2".clone()) }
-    else if reg == NV2A_REGISTER_T3 { .Some("t3".clone()) }
-    else if reg == NV2A_REGISTER_R0 { .Some("r0".clone()) }
-    else if reg == NV2A_REGISTER_R1 { .Some("r1".clone()) }
+    if reg == NV2A_REGISTER_V0 { .Some("v0") }
+    else if reg == NV2A_REGISTER_V1 { .Some("v1") }
+    else if reg == NV2A_REGISTER_T0 { .Some("t0") }
+    else if reg == NV2A_REGISTER_T1 { .Some("t1") }
+    else if reg == NV2A_REGISTER_T2 { .Some("t2") }
+    else if reg == NV2A_REGISTER_T3 { .Some("t3") }
+    else if reg == NV2A_REGISTER_R0 { .Some("r0") }
+    else if reg == NV2A_REGISTER_R1 { .Some("r1") }
     else { .None }
 }
 
 pub fn nv2a_output_mapping(flags: u32) -> str {
     let bits = flags & 0x38
-    if bits == 0x08 { "(%s - 0.5)".clone() }
-    else if bits == 0x10 { "(%s * 2.0)".clone() }
-    else if bits == 0x18 { "((%s - 0.5) * 2.0)".clone() }
-    else if bits == 0x20 { "(%s * 4.0)".clone() }
-    else if bits == 0x30 { "(%s * 0.5)".clone() }
-    else { "(%s)".clone() }
+    if bits == 0x08 { "(%s - 0.5)" }
+    else if bits == 0x10 { "(%s * 2.0)" }
+    else if bits == 0x18 { "((%s - 0.5) * 2.0)" }
+    else if bits == 0x20 { "(%s * 4.0)" }
+    else if bits == 0x30 { "(%s * 0.5)" }
+    else { "(%s)" }
 }
 
 pub fn nv2a_sampler_declaration(kind: u32) -> str {
-    if kind == NV2A_SAMPLER_3D { "sampler3D".clone() }
-    else if kind == NV2A_SAMPLER_CUBE { "samplerCube".clone() }
-    else { "sampler2D".clone() }
+    if kind == NV2A_SAMPLER_3D { "sampler3D" }
+    else if kind == NV2A_SAMPLER_CUBE { "samplerCube" }
+    else { "sampler2D" }
 }
 
 pub fn nv2a_stage_mode(texture_modes: u32, stage: i32) -> u32 {
@@ -102,20 +102,20 @@ pub fn nv2a_replaces_depth(texture_modes: u32) -> bool {
 
 pub fn nv2a_comparison_operator(function: u32) -> Option<str> {
     if function == D3DCMP_NEVER { .None }
-    else if function == D3DCMP_LESS { .Some("<".clone()) }
-    else if function == D3DCMP_EQUAL { .Some("==".clone()) }
-    else if function == D3DCMP_LESSEQUAL { .Some("<=".clone()) }
-    else if function == D3DCMP_GREATER { .Some(">".clone()) }
-    else if function == D3DCMP_NOTEQUAL { .Some("!=".clone()) }
-    else if function == D3DCMP_GREATEREQUAL { .Some(">=".clone()) }
-    else { .Some("".clone()) }
+    else if function == D3DCMP_LESS { .Some("<") }
+    else if function == D3DCMP_EQUAL { .Some("==") }
+    else if function == D3DCMP_LESSEQUAL { .Some("<=") }
+    else if function == D3DCMP_GREATER { .Some(">") }
+    else if function == D3DCMP_NOTEQUAL { .Some("!=") }
+    else if function == D3DCMP_GREATEREQUAL { .Some(">=") }
+    else { .Some("") }
 }
 
 pub fn nv2a_combiner_input_suffix(input: u32, alpha: bool) -> str {
     let alpha_channel = (input & 0x10) != 0
     if alpha {
-        if alpha_channel { ".a".clone() } else { ".b".clone() }
-    } else if alpha_channel { ".a".clone() } else { ".rgb".clone() }
+        if alpha_channel { ".a" } else { ".b" }
+    } else if alpha_channel { ".a" } else { ".rgb" }
 }
 
 // Mapping class of an input byte.

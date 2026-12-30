@@ -117,7 +117,7 @@ pub fn determinism_check_tick_end(state: DeterminismState,
     mut_s.mismatch = state.expected_hash != 0 &&
         state.expected_hash != observed_hash
     DeterminismStep { state: mut_s,
-        reason: if mut_s.mismatch { "hash mismatch".clone() } else { "".clone() },
+        reason: if mut_s.mismatch { "hash mismatch" } else { "" },
         finished: !mut_s.mismatch }
 }
 

@@ -158,8 +158,8 @@ fn menu_map(name: str, title: str) -> MccMenuMapText {
     MccMenuMapText {
         name: name.clone(),
         title: title.clone(),
-        thumbnail: "thumb.png".clone(),
-        large: "large.png".clone(),
+        thumbnail: "thumb.png",
+        large: "large.png",
     }
 }
 

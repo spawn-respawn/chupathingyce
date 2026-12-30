@@ -50,7 +50,7 @@ pub fn server_combat_player_of_object(object_present: bool,
 }
 
 pub fn server_combat_player_name(name: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let limit = if size > 1 { (size - 1).to_u64() } else { 0 }
     let mut_index: u64 = 0
     while mut_index < name.len() && mut_index < limit {

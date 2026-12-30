@@ -1058,7 +1058,7 @@ struct stubbs_activation_list
 	} entries[MAXIMUM_STUBBS_ACTIVATIONS];
 	/* (the material types whose breakable surfaces have broken: "the
 	breakable surfaces broken", below. In what was the 32nd entry) */
-	unsigned long broken_materials[(NUMBER_OF_STUBBS_MATERIAL_TYPES + 31) / 32];
+	uint32_t broken_materials[(NUMBER_OF_STUBBS_MATERIAL_TYPES + 31) / 32];
 };
 
 typedef char stubbs_activation_list_size_assert[sizeof(struct stubbs_activation_list) == 4 + 32 * 8 ? 1 : -1];
@@ -1297,7 +1297,7 @@ void stubbs_functions_breakable_surface_broken(
 {
 	if (stubbs_activations && material_type >= 0 && material_type < NUMBER_OF_STUBBS_MATERIAL_TYPES)
 	{
-		unsigned long bit = 1ul << (material_type & 31);
+		uint32_t bit = 1u << (material_type & 31);
 
 		/* (the first of each type is logged: the scripts wait on these) */
 		if (!(stubbs_activations->broken_materials[material_type >> 5] & bit))
@@ -1324,7 +1324,7 @@ static boolean stubbs_breakable_surfaces_broken(
 	for (type = 0; type < NUMBER_OF_STUBBS_MATERIAL_TYPES; type++)
 	{
 		if (strstr(stubbs_material_type_names[type], material) &&
-			(stubbs_activations->broken_materials[type >> 5] & (1ul << (type & 31))))
+			(stubbs_activations->broken_materials[type >> 5] & (1u << (type & 31))))
 		{
 			return TRUE;
 		}

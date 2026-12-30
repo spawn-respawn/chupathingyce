@@ -16,7 +16,7 @@ pub const BREAKABLE_SURFACE_PARTICLE_EFFECT_COLOR_INTERPOLATE_ALONG_FARTHEST_HUE
 @repr(C) @derive(Copy)
 pub struct BreakableSurfaceDatum { vitality: f32 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BreakableSurfacesState {
     enabled: u8,
     flags: [u8; 32],

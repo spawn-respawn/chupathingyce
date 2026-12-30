@@ -19,7 +19,7 @@ pub fn spv3_mode_initialize_saves(active: bool) -> bool {
 }
 
 pub fn spv3_mode_log(active: bool, text: str) -> str {
-    if active { "spv3: ${text}" } else { "".clone() }
+    if active { "spv3: ${text}" } else { "" }
 }
 
 pub fn spv3_file_exists(path: str, exists: bool) -> bool {
@@ -42,9 +42,9 @@ pub fn spv3_mode_map_path(active: bool, file: str, exists_yelo: bool,
 
 pub fn spv3_mode_resource_path(active: bool, name: str,
                                exists: bool) -> (bool, str) {
-    if !active { return (false, "".clone()) }
+    if !active { return (false, "") }
     let path = "d:\\${SPV3_MODE_FOLDER}\\${name}.map"
-    (exists, if exists { path } else { "".clone() })
+    (exists, if exists { path } else { "" })
 }
 
 pub fn spv3_mode_is_ui(map_name: str, active: bool) -> bool {
@@ -56,11 +56,11 @@ pub struct Spv3UiState { own_ui_open: bool }
 pub fn spv3_mode_note_map_opened(map_name: str, path: str, active: bool,
     pack_ok: bool) -> (Spv3UiState, str) {
     if !spv3_mode_is_ui(map_name, active) && !(active && pack_ok) {
-        return (Spv3UiState { own_ui_open: false }, "".clone())
+        return (Spv3UiState { own_ui_open: false }, "")
     }
     let own = "d:\\${SPV3_MODE_FOLDER}\\ui.yelo"
     let opened = path == own
-    let log = if opened { "".clone() } else {
+    let log = if opened { "" } else {
         "ui: ${path} is not ${own}: its scripts may not change the level".clone() }
     (Spv3UiState { own_ui_open: opened }, log)
 }
@@ -75,7 +75,7 @@ pub fn spv3_level_missing_text(file: str) -> str {
 }
 
 pub fn spv3_level_missing(file: str) -> (str, str) {
-    (spv3_level_missing_text(file), "main_menu".clone())
+    (spv3_level_missing_text(file), "main_menu")
 }
 
 pub fn spv3_level_name_valid(file: str) -> bool {
@@ -103,7 +103,7 @@ pub fn spv3_mode_level_find(active: bool, file: str, path_exists: bool)
 pub fn spv3_mode_level_name(active: bool, file: str, path_exists: bool)
     -> (Option<str>, str) {
     if spv3_level_name_valid(file) && active && path_exists {
-        return (.Some("${file}@ce"), "".clone())
+        return (.Some("${file}@ce"), "")
     }
     let log = if spv3_level_name_valid(file) && active {
         "ui: map_name ${file} is not a level in ${SPV3_MODE_FOLDER}: dropped"

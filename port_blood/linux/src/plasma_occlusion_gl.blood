@@ -34,7 +34,6 @@ pub struct PlasmaOcclusionInitPlan {
     texture_units: [i32; 2],
 }
 
-@derive(Copy)
 pub struct PlasmaOcclusionModelState {
     view: u32,
     resolved_resources: [u64; 16],
@@ -71,7 +70,6 @@ pub struct PlasmaOcclusionModelMask {
     transform: [f32; 4],
 }
 
-@derive(Copy)
 pub struct PlasmaOcclusionModelProbe {
     gl: PlasmaOcclusionGlAnswers,
     masks: [PlasmaOcclusionModelMask; 2],

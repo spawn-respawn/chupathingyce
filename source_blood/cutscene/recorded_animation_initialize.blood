@@ -52,7 +52,7 @@ pub struct RecordedUnitControl {
     looking_vector: CameraVector3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RecordedUnitControlRead {
     ok: bool,
     control: RecordedUnitControl,

@@ -51,7 +51,6 @@ pub const MAIN_CONSOLE_BUILTIN_HELP: u32 = 2
 pub const MAIN_CONSOLE_INIT_STATUS_EOF: u32 = 0
 pub const MAIN_CONSOLE_INIT_STATUS_LINE: u32 = 1
 
-@derive(Copy)
 pub struct ConsoleHistory {
     commands: [[u8; 255]; 64],
     lengths: [u16; 64],
@@ -60,7 +59,6 @@ pub struct ConsoleHistory {
     selected: i16,
 }
 
-@derive(Copy)
 pub struct ConsoleState {
     active: bool,
     available: bool,

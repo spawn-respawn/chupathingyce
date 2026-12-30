@@ -110,7 +110,7 @@ pub fn map_kind_describe(kinds: u32) -> str {
         }
         mut_i += 1
     }
-    if mut_text == "" { "none".clone() } else { mut_text }
+    if mut_text == "" { "none" } else { mut_text }
 }
 
 pub fn map_kind_log(state: MapKindState, map_name: str) -> str {
@@ -294,7 +294,7 @@ pub fn map_kind_stock_resource_set(state: MapKindState) -> str {
         if set != "" { return set.clone() }
         mut_i += 1
     }
-    "".clone()
+    ""
 }
 
 pub fn map_kind_resource_miss(state: MapKindState) -> i32 {

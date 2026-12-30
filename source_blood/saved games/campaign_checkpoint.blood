@@ -115,10 +115,13 @@ pub const CAMPAIGN_CHECKPOINT_VERSION: u32 = 1
 pub const CAMPAIGN_CHECKPOINT_MAX_RIFLES: u64 = 200
 pub const CAMPAIGN_CHECKPOINT_PAYLOAD_BYTES: u64 = 4096
 
-// Portable checkpoint data persisted beside the profile. Map geometry and the
-// full object/script graph are rebuilt from the map at launch; this payload
-// carries the authoritative player, gear, progress, campaign counters and
-// selected BSP needed to resume the checkpoint.
+// Portable checkpoint resume data persisted beside the profile. The fixed
+// payload carries the authoritative player, gear, progress, campaign counters
+// and selected BSP. A versioned extension appended to the payload (and stored
+// as a sidecar by the persisted file writer) serializes the complete object
+// map, campaign/HS script graph, effects, devices, vehicles and projectile
+// state so a fresh process restores the exact world state instead of
+// rebuilding it from the map.
 pub struct CampaignCheckpointResume {
     valid: bool,
     level: u32,
@@ -136,6 +139,8 @@ pub struct CampaignCheckpointResume {
     campaign_current_bsp: i32,
     campaign_bsp_switch_requested: i32,
     campaign_cinematic_active: bool,
+    has_world_state: bool,
+    world_state: Vec<u8>,
 }
 
 pub fn campaign_checkpoint_resume_empty() -> CampaignCheckpointResume {
@@ -166,6 +171,8 @@ pub fn campaign_checkpoint_resume_empty() -> CampaignCheckpointResume {
         campaign_current_bsp: -1,
         campaign_bsp_switch_requested: -1,
         campaign_cinematic_active: false,
+        has_world_state: false,
+        world_state: Vec.new<u8>(),
     }
 }
 
@@ -363,7 +370,19 @@ pub fn campaign_checkpoint_encode(checkpoint: CampaignCheckpoint,
     cp_write_u32(mut out, at, c.current_bsp.to_u32()); at += 4
     cp_write_u32(mut out, at, c.bsp_switch_requested.to_u32()); at += 4
     cp_write_bool(mut out, at, c.cinematic_active); at += 1
-    at <= out.len()
+    let base_end = at
+    if base_end <= out.len() {
+        let extension = Vec.new<u8>()
+        if campaign_checkpoint_extension_build(checkpoint, mut extension) &&
+            extension.len() <= out.len() - base_end {
+            let ei: u64 = 0
+            while ei < extension.len() {
+                out[base_end + ei] = extension[ei]
+                ei += 1
+            }
+        }
+    }
+    base_end <= out.len()
 }
 
 pub fn campaign_checkpoint_decode(data: [u8], expected_level: u32,
@@ -487,6 +506,16 @@ pub fn campaign_checkpoint_decode(data: [u8], expected_level: u32,
     let campaign_current_bsp = cp_read_u32(data, at).to_i32(); at += 4
     let campaign_bsp_switch_requested = cp_read_u32(data, at).to_i32(); at += 4
     let campaign_cinematic_active = cp_read_bool(data, at); at += 1
+    let base_end = at
+    let has_world_state = false
+    let world_state = Vec.new<u8>()
+    if campaign_checkpoint_extension_present(data, base_end, data.len()) {
+        if !campaign_checkpoint_extension_parse(data, base_end, data.len(),
+            mut world_state) {
+            return false
+        }
+        has_world_state = true
+    }
     out[0] = CampaignCheckpointResume {
         valid: true,
         level: level,
@@ -504,6 +533,8 @@ pub fn campaign_checkpoint_decode(data: [u8], expected_level: u32,
         campaign_current_bsp: campaign_current_bsp,
         campaign_bsp_switch_requested: campaign_bsp_switch_requested,
         campaign_cinematic_active: campaign_cinematic_active,
+        has_world_state: has_world_state,
+        world_state: world_state,
     }
     true
 }
@@ -579,6 +610,12 @@ pub fn campaign_checkpoint_resume_apply(mut game: World,
         game.campaign_state.current_bsp = resume.campaign_current_bsp
         game.campaign_state.bsp_switch_requested =
             resume.campaign_bsp_switch_requested
+    }
+    if resume.has_world_state {
+        if !campaign_checkpoint_world_payload_apply(
+            resume.world_state.view_of(), mut game) {
+            return false
+        }
     }
     game.sound = chupa.halo.sound_scene()
     chupa.halo.sound_begin(mut game.sound, game.bank)
@@ -754,4 +791,138 @@ test "campaign checkpoint persistence payload round trips live fields" {
     assert !campaign_checkpoint_decode(payload[0..128], 3, mut discarded)
     payload[0] = 0
     assert !campaign_checkpoint_decode(payload, 3, mut discarded)
+}
+
+test "campaign checkpoint persistent payload carries objects campaign and scripts" {
+    let game = checkpoint_test_world(true)
+    game.gear.max_health = 100.0
+    game.gear.health = 75.0
+    game.gear.max_shield = 50.0
+    game.gear.shield = 25.0
+    let def = ObjectDefinitionData {
+        definition_index: 240, object_type: 0, object_flags: 0,
+        bounding_radius: 0.5, render_bounding_radius: 0.5,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: -1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 40.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let id = object_create_from_placement(mut game.objects,
+        object_placement_data_scenario(240, 0, 0, 2.0, 3.0, 4.0,
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0), def)
+    assert id != 0xffffffffu32
+    object_claim_scenario_name(mut game.objects, id, 7, 16)
+    object_datum_set_position(mut game.objects, id,
+        chupa.simulation.SimPoint { x: 8.5, y: -2.5, z: 1.25 })
+    object_header_set_active(mut game.objects, id, true)
+    game.campaign_state.actors.push(AiActor {
+        initial: chupa.simulation.SimPoint { x: 2.0, y: 3.0, z: 4.0 },
+        facing: 0.25, squad: 0, encounter: 0, initial_state: 0,
+        definition: def, hostile: true, alerted: true,
+        cooldown: 7, shots: 2, object_id: id,
+    })
+    game.campaign_state.encounters.push(AiEncounter {
+        squads: 1, actors: 1, active: true, radius: 32.0, team: 1,
+    })
+    game.campaign_state.scripts.push(CampaignScript {
+        name_hash: 0x12345678u32, script_type: 2, started: true,
+    })
+    game.campaign_state.actor_configs.push(AiActorConfig {
+        default_state: 0, respawn_min: 1, respawn_max: 2,
+        respawn_total: 3, respawn_lower: 0.5, respawn_upper: 1.5,
+    })
+    game.campaign_state.actor_runtime.push(AiActorRuntime {
+        mode: 3, state: 0, default_state: 0, alerted: true,
+        damaged: true, visible: true, dead: false, target_valid: true,
+        last_known: chupa.simulation.SimPoint { x: 1.0, y: 2.0, z: 3.0 },
+        lost_ticks: 4, facing: 0.5, combat_status: 7, fire_timer: 9,
+        respawn_left: 2, respawn_unlimited: false,
+    })
+    game.campaign_state.encounter_configs.push(AiEncounterConfig {
+        name_hash: 0x1111u32, flags: 2, respawn_lower: 0.25,
+        respawn_upper: 1.25,
+    })
+    game.campaign_state.encounter_runtime.push(AiEncounterRuntime {
+        active: true, force_active: true, visited: true, cleared: false,
+        spawned: true, enemy_alive: true, enemy_visible: false,
+        remain_active: 120, respawn_enabled: true, respawn_delay: 5,
+        command_list: 2, command_list_timer: 11,
+    })
+    let gidx = hs_exec_vm_add_global(mut game.campaign_state.hs.vm,
+        "counter", HS_COMPILE_TYPE_LONG_INTEGER, 4)
+    assert gidx >= 0
+    assert hs_exec_vm_set_global(mut game.campaign_state.hs.vm, gidx,
+        HsExecValue { type_id: HS_COMPILE_TYPE_LONG_INTEGER, value_bits: 99 })
+    game.campaign_state.hs.loaded = true
+    game.campaign_state.hs.rng = 0x55aa1234u32
+    game.campaign_state.hs.list_items.push(77)
+    game.campaign_state.hs.lists.push(HsCampaignList { start: 3, len: 1 })
+    game.campaign_state.fx.effects[0].active = true
+    game.campaign_state.fx.effects[0].tag_id = 0x12345678u32
+    game.campaign_state.fx.effects[0].age = 0.75
+    game.campaign_state.fx.rng = 0xabcdef01u32
+    game.campaign_state.devices.groups.push(DeviceGroupState {
+        actual_value: 0.75, flags: 4,
+    })
+    game.campaign_state.current_bsp = 2
+    game.vehicles.weapons.push(CampaignWeapon {
+        object_id: id, rounds: 17, interval: 4, taken: true,
+    })
+    game.vehicles.vehicles.push(RuntimeVehicle {
+        object_id: id, occupied: true, speed: 0.5, vehicle_type: 1,
+        slide: 0.1, turn: 0.2, hover: 0.3, thrust: 0.4, stop_time: 3,
+    })
+    game.vehicles.in_vehicle = 0
+    game.vehicles.enters = 2
+    game.vehicles.exits = 1
+    game.gear.projectiles.push(ProjectileRuntimeState {
+        position: CameraPoint3 { x: 1.0, y: 2.0, z: 3.0 },
+        velocity: CameraVector3 { i: 4.0, j: 5.0, k: 6.0 },
+        remaining_range: 20.0, lifetime: 0.25, arming_time: 0.5,
+        radius: 0.1, flags: 3, action: 2, odometer: 1.5,
+        deceleration_timer: 0.75,
+    })
+    game.gear.impacts.push(RifleImpact {
+        position: CameraPoint3 { x: 7.0, y: 8.0, z: 9.0 },
+        normal: CameraVector3 { i: 0.0, j: 0.0, k: 1.0 },
+        material: 4, surface: 2,
+    })
+    let checkpoint = campaign_checkpoint_capture(game)
+    let payload = std.Vec.zeroed_u8(65536)
+    assert campaign_checkpoint_encode(checkpoint, mut payload.view_of_mut())
+    let decoded: [CampaignCheckpointResume; 1] =
+        [campaign_checkpoint_resume_empty()]
+    assert campaign_checkpoint_decode(payload.view_of(), 3, mut decoded)
+    assert decoded[0].has_world_state
+    let fresh = checkpoint_test_world(true)
+    assert campaign_checkpoint_resume_apply(mut fresh, decoded[0])
+    assert object_datum_position(fresh.objects, id).x == 8.5
+    assert object_name_list_lookup(fresh.objects, 7) == id
+    assert object_header_active(fresh.objects, id)
+    assert fresh.campaign_state.actors.len() == 1
+    assert fresh.campaign_state.actors[0].object_id == id &&
+        fresh.campaign_state.actors[0].shots == 2
+    assert fresh.campaign_state.encounters[0].active
+    assert fresh.campaign_state.scripts[0].started &&
+        fresh.campaign_state.scripts[0].name_hash == 0x12345678u32
+    assert fresh.campaign_state.actor_runtime[0].fire_timer == 9
+    assert fresh.campaign_state.encounter_runtime[0].command_list_timer == 11
+    assert hs_exec_vm_global_value(fresh.campaign_state.hs.vm, gidx).value_bits == 99
+    assert fresh.campaign_state.hs.rng == 0x55aa1234u32
+    assert fresh.campaign_state.hs.lists.len() == 1 &&
+        fresh.campaign_state.hs.list_items[0] == 77
+    assert fresh.campaign_state.fx.effects[0].active &&
+        fresh.campaign_state.fx.effects[0].tag_id == 0x12345678u32
+    assert fresh.campaign_state.fx.rng == 0xabcdef01u32
+    assert fresh.campaign_state.devices.groups[0].actual_value == 0.75
+    assert fresh.campaign_state.current_bsp == 2
+    assert fresh.vehicles.weapons[0].taken &&
+        fresh.vehicles.weapons[0].rounds == 17
+    assert fresh.vehicles.in_vehicle == 0 && fresh.vehicles.enters == 2
+    assert fresh.gear.projectiles.len() == 1 &&
+        fresh.gear.projectiles[0].remaining_range == 20.0
+    assert fresh.gear.impacts.len() == 1 &&
+        fresh.gear.impacts[0].surface == 2
 }

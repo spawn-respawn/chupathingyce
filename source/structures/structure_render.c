@@ -158,22 +158,22 @@ static void structure_render_sort_surface_indices(
 	int32_t *surface_indices,
 	int32_t count);
 static void structure_render_dynamic_triangles_from_bitvector(
-	rendered_surface_count surface_count,
-	long *surface_indices,
-	unsigned long *surface_flags,
+	short surface_count,
+	int32_t *surface_indices,
+	uint32_t *surface_flags,
 	short *triangles);
 static void structure_render_dynamic_triangles_from_indices(
-	rendered_surface_count surface_count,
-	long *surface_indices,
+	short surface_count,
+	int32_t *surface_indices,
 	short *triangles);
-static long structure_render_build_dynamic_triangles(
-	long *surface_indices,
-	rendered_surface_count surface_count,
-	unsigned long *surface_flags);
+static int32_t structure_render_build_dynamic_triangles(
+	int32_t *surface_indices,
+	short surface_count,
+	uint32_t *surface_flags);
 static void structure_render_pass(
-	long *surface_indices,
-	rendered_surface_count surface_count,
-	long dynamic_triangles_index,
+	int32_t *surface_indices,
+	short surface_count,
+	int32_t dynamic_triangles_index,
 	void (*begin_lightmap)(struct bitmap_data const *lightmap_bitmap),
 	void (*draw_triangles)(
 		struct shader const *shader,
@@ -432,15 +432,15 @@ static void structure_render_sort_surface_indices(
 }
 
 static void structure_render_dynamic_triangles_from_bitvector(
-	rendered_surface_count surface_count,
-	long *surface_indices,
-	unsigned long *surface_flags,
+	short surface_count,
+	int32_t *surface_indices,
+	uint32_t *surface_flags,
 	short *triangles)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	rendered_surface_count surface_index_index = 0;
-	long word_count = (structure_bsp->surfaces.count + LONG_BITS - 1) / LONG_BITS;
-	long word_index;
+	short surface_index_index = 0;
+	int32_t word_count = (structure_bsp->surfaces.count + LONG_BITS - 1) / LONG_BITS;
+	int32_t word_index;
 
 	/* port: the set bits taken lowest first, by counting the zeros below
 	them, rather than testing all 32 bits of every word that has one (the
@@ -483,12 +483,12 @@ static void structure_render_dynamic_triangles_from_bitvector(
 }
 
 static void structure_render_dynamic_triangles_from_indices(
-	rendered_surface_count surface_count,
-	long *surface_indices,
+	short surface_count,
+	int32_t *surface_indices,
 	short *triangles)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	rendered_surface_count surface_index_index;
+	short surface_index_index;
 
 	structure_render_sort_surface_indices(surface_indices, surface_count);
 
@@ -512,10 +512,10 @@ static void structure_render_dynamic_triangles_from_indices(
 	return;
 }
 
-static long structure_render_build_dynamic_triangles(
-	long *surface_indices,
-	rendered_surface_count surface_count,
-	unsigned long *surface_flags)
+static int32_t structure_render_build_dynamic_triangles(
+	int32_t *surface_indices,
+	short surface_count,
+	uint32_t *surface_flags)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	int32_t dynamic_triangles_index = NONE;
@@ -566,9 +566,9 @@ static uint32_t native_fog_prefix;
 #endif
 
 static void structure_render_pass(
-	long *surface_indices,
-	rendered_surface_count surface_count,
-	long dynamic_triangles_index,
+	int32_t *surface_indices,
+	short surface_count,
+	int32_t dynamic_triangles_index,
 	void (*begin_lightmap)(struct bitmap_data const *lightmap_bitmap),
 	void (*draw_triangles)(
 		struct shader const *shader,
@@ -688,8 +688,8 @@ static void structure_render_pass(
 		{
 			struct structure_material *material;
 			struct shader *shader;
-			long *chunk_start;
-			rendered_surface_count chunk_count;
+			int32_t *chunk_start;
+			short chunk_count;
 
 			if (surface_index_cursor >= surface_index_end)
 			{
@@ -716,7 +716,7 @@ static void structure_render_pass(
 			while (surface_index_cursor < surface_index_end
 				&& *surface_index_cursor < material->first_surface_index + material->surface_count);
 
-			chunk_count = (rendered_surface_count)(surface_index_cursor - chunk_start);
+			chunk_count = (short)(surface_index_cursor - chunk_start);
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 			if (native_opaque_list.collecting)

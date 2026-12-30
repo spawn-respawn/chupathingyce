@@ -124,7 +124,7 @@ pub struct PlaylistUniversalVariant {
     vehicle_set: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct PlaylistGameVariant {
     human_readable_game_description: [u16; 12],
     game_engine_index: i32,
@@ -164,7 +164,7 @@ pub struct PlaylistProfileOptionsWrite {
     signature_offset: u64,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct PlaylistProfileVariantResult {
     valid: bool,
     variant: PlaylistGameVariant,

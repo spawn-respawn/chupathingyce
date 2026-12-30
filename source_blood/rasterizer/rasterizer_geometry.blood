@@ -68,7 +68,7 @@ pub struct EnvironmentLightmapVertexCompressed {
     lightmap_v: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ModelVertexUncompressed {
     position: RasterizerPoint3,
     normal: RasterizerVector3,

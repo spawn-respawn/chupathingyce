@@ -257,7 +257,7 @@ pub struct AiPerceptionDesireResult {
     too_far: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiPerceptionTargetWeightInputs {
     prop_ignore: bool,
     prop_enemy: bool,

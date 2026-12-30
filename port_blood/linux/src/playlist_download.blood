@@ -50,7 +50,7 @@ pub fn pack_name(manifest_id: str, file_name: str) -> Option<str> {
 }
 
 pub fn missing_line(file_name: str) -> str {
-    if file_name == "" { "missing file".clone() }
+    if file_name == "" { "missing file" }
     else { "${file_name} is missing" }
 }
 
@@ -66,7 +66,7 @@ pub fn receive_mirror(file_present: bool, sha_ok: bool, size_ok: bool,
     if !sha_ok { return (false, "SHA-256 mismatch") }
     if !size_ok { return (false, "size mismatch") }
     if !move_ok { return (false, "could not be put in place") }
-    (true, "".clone())
+    (true, "")
 }
 
 pub fn receive_repositories(available: bool, sha_ok: bool,
@@ -74,7 +74,7 @@ pub fn receive_repositories(available: bool, sha_ok: bool,
     if !available { return (false, "no repository") }
     if !sha_ok { return (false, "SHA-256 mismatch") }
     if !size_ok { return (false, "size mismatch") }
-    (true, "".clone())
+    (true, "")
 }
 
 pub fn set_progress(status: PlaylistStatus, name: str, received: u32,

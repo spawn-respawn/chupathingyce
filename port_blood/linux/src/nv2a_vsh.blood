@@ -31,12 +31,12 @@ pub fn field(word: u32, low_bit: i32, bit_count: i32) -> u32 {
 }
 
 pub fn output_name(address: u32) -> str {
-    if address == 0 { "o0".clone() } else { "o${address}" }
+    if address == 0 { "o0" } else { "o${address}" }
 }
 
 pub fn write_mask(mask: u32) -> str {
-    if mask == 0 { "".clone() }
-    else if mask == 0xF { "xyzw".clone() }
+    if mask == 0 { "" }
+    else if mask == 0xF { "xyzw" }
     else {
         let mut_out = ""
         if (mask & 1) != 0 { mut_out = "${mut_out}x" }

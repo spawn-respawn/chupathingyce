@@ -100,7 +100,7 @@ pub fn map_share_catalog_read(catalog: MapShareCatalog, offset: u32,
 
 pub fn map_share_catalog_clear(mut catalog: MapShareCatalog) {
     catalog.pieces = Vec.new<[u8; 32]>()
-    catalog.path = "".clone()
+    catalog.path = ""
     catalog.state = CATALOG_EMPTY
     catalog.generation += 1
 }

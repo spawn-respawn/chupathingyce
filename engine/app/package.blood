@@ -3,7 +3,8 @@ Package {
     version: "0.1.0"
     entry: "chupa.app"
     deps: [
-        Dep { name: "chupa.engine", source: .Path { path: "../chupa" }, allow_ffi: true }
+        Dep { name: "chupa_platform_blood", source: .Path { path: "../platform" }, allow_ffi: true }
+        Dep { name: "chupa_render_blood", source: .Path { path: "../render" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_app_open_window",

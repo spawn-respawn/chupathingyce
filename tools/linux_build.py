@@ -10,21 +10,19 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any
 
 from . import features
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
 from .host_sources import director_sources
-from .modules import configure_inputs as modules_configure_inputs, manifest
+from .modules import configure_inputs as modules_configure_inputs
+from .modules import manifest
 from .ninja_syntax import Writer
 from .source_layout import (
     ENGINE_ROOT,
-    HALO_ARK_ROOT,
-    HALO_SCHEMA_ROOT,
-    HALO_VALIDATION_ROOT,
-    halo_port_game_sources,
     halo_semantics_inputs,
     halo_semantics_scan,
     halo_source_roots,
@@ -39,18 +37,18 @@ PORT_CONFIG = PORT_DIR / "port.json"
 XDK_INCLUDE = Path("port/include/xdk")
 
 
-def xdk_headers() -> List[Path]:
+def xdk_headers() -> list[Path]:
     return sorted(XDK_INCLUDE.glob("*.h"))
 
 
-def game_sources(config: Dict[str, Any], sln: Any = None) -> List[Path]:
+def game_sources(config: dict[str, Any], sln: Any = None) -> list[Path]:
     """Halo's legacy, game and engine units, minus disabled features."""
     game = config["game"]
     excluded = set(game.get("exclude", [])) | features.excluded_sources(sln)
     return halo_sources(game["root"], excluded=excluded)
 
 
-def game_defines_and_includes(config: Dict[str, Any]) -> str:
+def game_defines_and_includes(config: dict[str, Any]) -> str:
     """the game sources' defines and include directories (port.json "game")"""
     game = config["game"]
     return " ".join(
@@ -143,7 +141,7 @@ LUA_DEFINES = ["-DHALO_LUA"]
 LUA_INCLUDE = f"-idirafter {LUA_DIR}"
 
 
-def lua_sources() -> List[Path]:
+def lua_sources() -> list[Path]:
     """the Lua library's sources (port/third_party/lua, without an interpreter)"""
     return sorted(LUA_DIR.glob("*.c"))
 
@@ -230,19 +228,19 @@ CELT_DIR = Path("port/third_party/celt")
 CELT_FLAGS = ("-std=gnu11", "-O2", f"-include {CELT_DIR / 'celt_port.h'}", f"-I{CELT_DIR / 'libcelt'}", "-w")
 
 
-def celt_sources() -> List[Path]:
+def celt_sources() -> list[Path]:
     """libcelt's sources (port/third_party/celt/sources.txt) and fsb_celt.c
     (the manifest's halo2-celt set)"""
     return ([CELT_DIR / line.strip() for line in (CELT_DIR / "sources.txt").read_text().splitlines() if line.strip()]
             + manifest().units("halo2-celt"))
 
 
-def halo2_sources() -> List[Path]:
+def halo2_sources() -> list[Path]:
     """Halo 2 mode's units (the manifest's halo2 set: port/linux/game/halo2)"""
     return manifest().units("halo2")
 
 
-def jolt_sources(halo2: bool = False) -> List[Path]:
+def jolt_sources(halo2: bool = False) -> list[Path]:
     """Rukus: Jolt's units as its own build lists them (Jolt/Jolt.cmake's
     JOLT_PHYSICS_SRC_FILES) and Rukus's C interface (src/rukus.cpp); the C
     face; halo2: and Halo 2 mode's own (the manifest's halo2-jolt set)"""
@@ -269,7 +267,7 @@ MINIUPNPC_DEFINES = ["-DMINIUPNP_STATICLIB", "-DMINIUPNPC_SET_SOCKET_TIMEOUT", "
                      "-D_BSD_SOURCE", "-D_DEFAULT_SOURCE"]
 
 
-def miniupnpc_sources() -> List[Path]:
+def miniupnpc_sources() -> list[Path]:
     """miniupnpc's library sources (port/third_party/miniupnpc/src)"""
     return sorted((MINIUPNPC_DIR / "src").glob("*.c"))
 
@@ -348,9 +346,9 @@ FFMPEG_ABI_FLAGS = [
 ]
 
 def ffmpeg_build(n: Writer, name: str, root: Path, cc: str, target_os: str, arch: str,
-                 target: Sequence[str], abi: Sequence[str] = (), sysroot: Optional[Path] = None,
-                 sysroot_stamp: Optional[Path] = None, group: bool = True
-                 ) -> Tuple[List[str], List[str], Path, List[Path]]:
+                 target: Sequence[str], abi: Sequence[str] = (), sysroot: Path | None = None,
+                 sysroot_stamp: Path | None = None, group: bool = True
+                 ) -> tuple[list[str], list[str], Path, list[Path]]:
     """The movies' FFmpeg for one target, built in root (tools/ffmpeg_build.py).
     Returns its compiler flags, its libraries, the stamp the units wait for, and
     the libraries themselves (which the link waits for). The 64-bit builds and
@@ -387,7 +385,7 @@ def ffmpeg_build(n: Writer, name: str, root: Path, cc: str, target_os: str, arch
 
 
 def linux_ffmpeg(n: Writer, build_dir: Path, cc: str, sysroot: Path, sysroot_stamp: Path
-                 ) -> Tuple[List[str], List[str], Path, List[Path]]:
+                 ) -> tuple[list[str], list[str], Path, list[Path]]:
     """The 32-bit build's FFmpeg, with the port's ABI and against its system root"""
     return ffmpeg_build(n, "linux", build_dir / "ffmpeg", cc, "linux", "x86",
                         ["--target=i686-linux-gnu", "-m32"], FFMPEG_ABI_FLAGS, sysroot, sysroot_stamp)
@@ -396,7 +394,7 @@ def linux_ffmpeg(n: Writer, build_dir: Path, cc: str, sysroot: Path, sysroot_sta
 OPUS_DEFINES = ("-DOPUS_BUILD", "-DVAR_ARRAYS", "-DHAVE_LRINTF", "-DHAVE_LRINT")
 
 
-def opus_sources() -> List[Path]:
+def opus_sources() -> list[Path]:
     """Opus's library sources (port/third_party/opus/sources.txt)"""
     return [OPUS_DIR / line.strip() for line in (OPUS_DIR / "sources.txt").read_text().splitlines() if line.strip()]
 
@@ -407,7 +405,7 @@ def opus_cflags(abi: str) -> str:
                                                             ("include", "celt", "silk", "silk/float")), "-w"])
 
 
-def musl_math_sources() -> List[Path]:
+def musl_math_sources() -> list[Path]:
     """musl's maths functions the game uses (port/third_party/musl-math)"""
     return sorted((MUSL_MATH_DIR / "src").glob("*.c"))
 
@@ -442,7 +440,12 @@ MODS_DEFINES = ["-DHALO_MODS"]
 COMPRESSED_MAP_DEFINES = ["-DHALO_COMPRESSED_MAPS"]
 
 
-def game_browser_defines(sln: Any) -> List[str]:
+def feature_defines(sln: Any) -> list[str]:
+    """Compile-time defines for the manifest-selected feature modules."""
+    return features.defines(sln)
+
+
+def game_browser_defines(sln: Any) -> list[str]:
     """configure.py --game-browser: the game list and server browser
     (port/linux/src/browser.c), on unless --no-game-browser"""
     defines = ["-DHALO_GAME_BROWSER"] if getattr(sln, "game_browser", False) else []
@@ -511,8 +514,8 @@ SDL_OPTIONS = [
 class PortableSdl:
     """A portable build's system root and SDL3 (portable_sdl)."""
     # the compiler's flags and the linker's
-    cflags: List[str]
-    ldflags: List[str]
+    cflags: list[str]
+    ldflags: list[str]
     # what every unit waits for (the system root's stamp)
     stamp: Path
     # the libSDL3.so.0 the executable links to, and SDL's license (which
@@ -522,7 +525,7 @@ class PortableSdl:
 
 
 def linux_sysroot(n: Writer, build_dir: Path, name: str = "linux", arch: str = "i386"
-                  ) -> Tuple[Path, Path]:
+                  ) -> tuple[Path, Path]:
     """The build's system root (Debian 11, tools/linux_sysroot.py): its stamp
     and its folder. The portable build draws against it, and the movies' FFmpeg
     is built against it whichever build this is."""
@@ -591,7 +594,7 @@ def lto_mode(sln: Any) -> str:
     return getattr(sln, "port_lto", "full")
 
 
-def lto_flags(sln: Any, cache_dir: Path) -> Tuple[List[str], List[str]]:
+def lto_flags(sln: Any, cache_dir: Path) -> tuple[list[str], list[str]]:
     """compiler and linker flags for link-time optimisation with lld"""
     mode = lto_mode(sln)
     if mode == "off":
@@ -611,10 +614,10 @@ LINUX_PROFILE = PGO_DIR / "halo_linux.profdata"
 WINDOWS_PROFILE = PGO_DIR / "halo_windows.profdata"
 PROFILE_LLVM_MAJOR = 22
 
-_clang_majors: Dict[str, Optional[int]] = {}
+_clang_majors: dict[str, int | None] = {}
 
 
-def clang_major(cc: str) -> Optional[int]:
+def clang_major(cc: str) -> int | None:
     """the major version of the clang named cc, or None if unknown"""
     if cc not in _clang_majors:
         try:
@@ -631,7 +634,7 @@ def pgo_mode(sln: Any) -> str:
     return getattr(sln, "port_pgo", "use")
 
 
-def pgo_profile(sln: Any, own: Optional[Path], others: Sequence[Path], cc: str) -> Optional[Path]:
+def pgo_profile(sln: Any, own: Path | None, others: Sequence[Path], cc: str) -> Path | None:
     """The profile a native build is optimised with: --pgo-profile's; with
     --pgo=train, the build's own profile (trained if it is missing);
     otherwise the first committed profile there is, its own first. None with
@@ -655,16 +658,19 @@ def pgo_profile(sln: Any, own: Optional[Path], others: Sequence[Path], cc: str) 
     return None
 
 
-def profile_use_flags(profile: Any) -> List[str]:
+def profile_use_flags(profile: Any) -> list[str]:
     return [f"-fprofile-use={_quote(profile)}", *PROFILE_USE_FLAGS] if profile else []
 
 
-def _load_port_config() -> Dict[str, Any]:
-    with open(PORT_CONFIG, "r", encoding="utf-8") as f:
-        return json.load(f)
+def _load_port_config() -> dict[str, Any]:
+    try:
+        with open(PORT_CONFIG, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read {PORT_CONFIG}: {error}") from error
 
 
-def linux_configure_inputs() -> List[Path]:
+def linux_configure_inputs() -> list[Path]:
     """Files whose change must re-run configure.py."""
     if not PORT_CONFIG.is_file():
         return [Path(__file__)]
@@ -687,39 +693,39 @@ class Linux32Units:
     """What the 32-bit units are built for: `ninja linux` (the defaults) or
     the 32-bit dedicated server (tools/server_build.py)."""
     sln: Any
-    config: Dict[str, Any]
+    config: dict[str, Any]
     # the game list and the dedicated server (HALO_GAME_BROWSER)
     game_browser: bool
     semantics_header: Path
     platform_semantics_header: Path
-    embedded_assets: List[Path]
+    embedded_assets: list[Path]
     # the compile rule
     rule: str = "linux_cc"
     # the target, in place of LINUX_ABI_FLAGS's and POSIX_FLAGS's first two
-    target_flags: List[str] = field(default_factory=lambda: list(LINUX_TARGET_FLAGS))
+    target_flags: list[str] = field(default_factory=lambda: list(LINUX_TARGET_FLAGS))
     # more flags for every unit (after the ABI's)
-    extra_flags: List[str] = field(default_factory=list)
+    extra_flags: list[str] = field(default_factory=list)
     # platform units left out ("port/linux/src/name.c")
-    excluded: Set[str] = field(default_factory=set)
+    excluded: set[str] = field(default_factory=set)
     # more platform units, with the platform layer's flags (after port/linux/src's)
-    platform_sources: List[Path] = field(default_factory=list)
+    platform_sources: list[Path] = field(default_factory=list)
     # more units that see the game as its own sources do, as port/linux/game's
     # (a console port's own, after those)
-    game_unit_sources: List[Path] = field(default_factory=list)
+    game_unit_sources: list[Path] = field(default_factory=list)
     # more units with the host's ABI, as posix_*.c (after the platform units)
-    native_sources: List[Path] = field(default_factory=list)
+    native_sources: list[Path] = field(default_factory=list)
     # (the movies' FFmpeg: its compiler flags and its libraries, for the build
     # that brings it; the dedicated server leaves both empty and keeps the
     # stubs, since it shows no movies)
-    ffmpeg: Tuple[List[str], List[str]] = ([], [])
+    ffmpeg: tuple[list[str], list[str]] = ([], [])
     # include flags for the platform and host-ABI units (SDL's headers)
-    include_flags: List[str] = field(default_factory=list)
+    include_flags: list[str] = field(default_factory=list)
     # the portable build's system root and SDL's headers, after the
     # instruction set, for every unit (PortableSdl.cflags)
-    sysroot_flags: List[str] = field(default_factory=list)
+    sysroot_flags: list[str] = field(default_factory=list)
     # the instruction set, in place of march_flag's x86 one (a 32-bit ARM
     # console's: the Steam Link's)
-    instruction_set: Optional[List[str]] = None
+    instruction_set: list[str] | None = None
     # mods' Lua scripts (LUA_DEFINES): the desktop build's, not the server's
     lua: bool = False
     # the ragdolls' Jolt Physics (JOLT_DEFINES): the desktop build's, not the
@@ -735,7 +741,7 @@ class Linux32Units:
 X86_ABI_FLAGS = ("-malign-double", "-freg-struct-return")
 
 
-def _retarget(flags: List[str], target_flags: List[str]) -> List[str]:
+def _retarget(flags: list[str], target_flags: list[str]) -> list[str]:
     """flags (LINUX_ABI_FLAGS or POSIX_FLAGS) for another target"""
     assert flags[:len(LINUX_TARGET_FLAGS)] == LINUX_TARGET_FLAGS
     rest = flags[len(LINUX_TARGET_FLAGS):]
@@ -745,8 +751,8 @@ def _retarget(flags: List[str], target_flags: List[str]) -> List[str]:
     return [*target_flags, *rest]
 
 
-def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags: List[str],
-                    implicit_inputs: List[Path]) -> List[Path]:
+def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags: list[str],
+                    implicit_inputs: list[Path]) -> list[Path]:
     """the 32-bit units' objects, in link order, with the given extra flags"""
     sln = units.sln
     config = units.config
@@ -775,7 +781,7 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     # optimise them together with code that has a 16-bit one: they stay
     # native objects
     posix_extra = " ".join(flag for flag in extra_cflags if not flag.startswith("-flto"))
-    objects: List[Path] = []
+    objects: list[Path] = []
 
     def add_object(source: Path, cflags: str, posix: bool = False) -> None:
         obj = obj_dir / source.with_suffix(".o")
@@ -810,7 +816,7 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         add_object(source, game_cflags)
     # Port-specific units that must see the game exactly as its own
     # sources do (port/linux/game and the relocated native units).
-    for source in halo_port_game_sources(config["game_sources"]):
+    for source in manifest().units("port-game"):
         add_object(source, game_cflags)
     for source in units.game_unit_sources:
         add_object(source, game_cflags)
@@ -818,7 +824,7 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     if units.halo2:
         for source in halo2_sources():
             add_object(source, f"{game_cflags} -DHALO2_UNIT {' '.join(HALO2_WMA_FLAGS)} -include {HALO2_PORT_HEADER}")
-        add_object(WMA_DIR / "wma_decoder.c", " ".join([abi, "-std=gnu11", "-O2", "-w"]))
+        add_object(WMA_DIR / "wma_decoder.c", f"{abi} -std=gnu11 -O2 -w")
         for source in celt_sources():
             add_object(source, " ".join([abi, *CELT_FLAGS]))
     # the dedicated server's director, with the game browser (port/linux/host)
@@ -908,22 +914,22 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
                                                             "-fno-builtin-wcslen", "-w"]), posix=True)
     # the settings file's parser (port/third_party/tomlc17), with the
     # platform layer's ABI (its structs hold doubles) and nothing else
-    add_object(TOML_DIR / "tomlc17.c", " ".join([abi, "-std=gnu11", "-w"]))
+    add_object(TOML_DIR / "tomlc17.c", f"{abi} -std=gnu11 -w")
     # the menus' XML parser (port/third_party/expat; menu_files.c)
     for name in EXPAT_SOURCES:
         add_object(EXPAT_DIR / name, " ".join([abi, "-std=gnu11", f"-I{EXPAT_DIR}", "-w"]))
     # internet play's reliable streams (port/third_party/kcp; p2p.c)
-    add_object(KCP_DIR / "ikcp.c", " ".join([abi, "-std=gnu11", "-w"]))
+    add_object(KCP_DIR / "ikcp.c", f"{abi} -std=gnu11 -w")
     # mods' Lua scripts' Lua (port/third_party/lua; lua_scripting.c)
     if units.lua:
         for source in lua_sources():
             add_object(source, " ".join([abi, "-std=gnu11", f"-I{LUA_DIR}", "-w"]))
     # Link Profile's QR code (port/third_party/qrcodegen; browser.c)
-    add_object(QRCODEGEN_DIR / "qrcodegen.c", " ".join([abi, "-std=gnu11", "-w"]))
+    add_object(QRCODEGEN_DIR / "qrcodegen.c", f"{abi} -std=gnu11 -w")
     # internet play's signatures, for public games' listings
     # (port/third_party/monocypher; p2p_crypto.c)
     for name in ("monocypher.c", "monocypher-ed25519.c"):
-        add_object(MONOCYPHER_DIR / name, " ".join([abi, "-std=gnu11", "-w"]))
+        add_object(MONOCYPHER_DIR / name, f"{abi} -std=gnu11 -w")
     # the port's zlib
     for name in ZLIB_SOURCES:
         add_object(ZLIB_DIR / name, " ".join([abi, "-std=gnu11", *ZLIB_DEFINES, "-w"]))
@@ -957,7 +963,6 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     obj_dir = build_dir / "obj"
     output = build_dir / "chupathingy"
     cc = sln.linux_cc or "clang"
-    prefix_header = PORT_DIR / "include" / "halo_linux_prefix.h"
     semantics_header = build_dir / "halo_msvc_semantics.h"
     platform_semantics_header = build_dir / "platform_msvc_semantics.h"
 
@@ -1031,21 +1036,26 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     # --without-ffmpeg. Then the stubs build and the game skips the movies;
     # the system root is then only the portable build's)
     with_ffmpeg = getattr(sln, "with_ffmpeg", True)
-    sysroot_stamp: Optional[Path] = None
-    sysroot: Optional[Path] = None
+    sysroot_stamp: Path | None = None
+    sysroot: Path | None = None
     if getattr(sln, "port_portable", False) or with_ffmpeg:
         sysroot_stamp, sysroot = linux_sysroot(n, build_dir)
-    ffmpeg_cflags: List[str] = []
-    ffmpeg_libs: List[str] = []
-    ffmpeg_inputs: List[Path] = []
+    ffmpeg_cflags: list[str] = []
+    ffmpeg_libs: list[str] = []
+    ffmpeg_inputs: list[Path] = []
     if with_ffmpeg:
+        if sysroot is None or sysroot_stamp is None:
+            raise ValueError("ffmpeg build needs a sysroot")
         ffmpeg_cflags, ffmpeg_libs, ffmpeg_stamp, ffmpeg_archives = linux_ffmpeg(
             n, build_dir, cc, sysroot, sysroot_stamp)
         ffmpeg_inputs = [ffmpeg_stamp, *ffmpeg_archives]
 
     # the portable build's SDL3, or the build machine's
-    sdl = (portable_sdl(n, sln, build_dir, cc, sysroot, sysroot_stamp)
-           if getattr(sln, "port_portable", False) else None)
+    sdl = None
+    if getattr(sln, "port_portable", False):
+        if sysroot is None or sysroot_stamp is None:
+            raise ValueError("portable build needs a sysroot")
+        sdl = portable_sdl(n, sln, build_dir, cc, sysroot, sysroot_stamp)
     sysroot_cflags = sdl.cflags if sdl else []
     sysroot_ldflags = sdl.ldflags if sdl else []
     # (what every unit waits for: the system root's stamp and, when this build
@@ -1072,8 +1082,8 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
                          + (["-DHALO_PACKAGED"] if getattr(sln, "packaged", False) else [])
                          + (["-DHALO_CONSOLE_LIMITS"] if getattr(sln, "console_limits", False) else []))
 
-    def emit(obj_dir: Path, output: Path, extra_cflags: List[str], extra_ldflags: List[str],
-             implicit_inputs: List[Path], validator: Optional[Path] = None) -> None:
+    def emit(obj_dir: Path, output: Path, extra_cflags: list[str], extra_ldflags: list[str],
+             implicit_inputs: list[Path], validator: Path | None = None) -> None:
         """the objects and the executable, with the given extra flags (and
         the tag validator alone, tools/map_validate.c, as validator)"""
         objects = linux32_objects(n, units, obj_dir, extra_cflags, [*sysroot_inputs, *implicit_inputs])
@@ -1111,8 +1121,10 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
                 variables={"cflags": " ".join([posix_cflags, f"-I{ZLIB_DIR}", *ZLIB_DEFINES, posix_extra,
                                                *units.extra_flags, *(HALO2_DEFINES if units.halo2 else [])])},
             )
-            tool_objects = [tool_object, obj_dir / HALO_VALIDATION_ROOT / "tag_validate.o",
-                            *(obj_dir / source.with_suffix(".o") for source in sorted(HALO_SCHEMA_ROOT.glob("tag_schema*.c"))),
+            modules = manifest()
+            tool_objects = [tool_object, *(obj_dir / source.with_suffix(".o")
+                                           for source in modules.units("port-game", tag="validator-main")),
+                            *(obj_dir / source.with_suffix(".o") for source in modules.units("port-game", tag="validator")),
                             *(obj_dir / (ZLIB_DIR / name).with_suffix(".o") for name in ZLIB_SOURCES)]
             n.build(
                 outputs=validator,
@@ -1127,7 +1139,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     # (tools/pgo_train.py). A profile is trained once: code changed since
     # simply goes without, and deleting it trains a new one.
     profile = pgo_profile(sln, LINUX_PROFILE, [], cc)
-    if pgo_mode(sln) == "train" and profile == LINUX_PROFILE:
+    if profile is not None and pgo_mode(sln) == "train" and profile == LINUX_PROFILE:
         instrumented = build_dir / "pgo-generate" / "chupathingy"
         emit(build_dir / "pgo-generate" / "obj", instrumented, ["-fprofile-generate"], ["-fprofile-generate"], [])
         n.build(

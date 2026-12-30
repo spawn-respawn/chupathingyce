@@ -38,11 +38,11 @@ pub fn update_parse_url(url: str) -> Option<UpdateUrl> {
     let host = url[start..host_end].clone()
     let port = match mut_colon {
         .Some(value) => url[value + 1..mut_end].clone(),
-        .None => "443".clone(),
+        .None => "443",
     }
     let path = if mut_end < url.len() && url.byte(mut_end) == 47 {
         url[mut_end..url.len()].clone()
-    } else { "/".clone() }
+    } else { "/" }
     .Some(UpdateUrl { host: host, port: port, path: path })
 }
 
@@ -179,14 +179,14 @@ test "posix update url parse" {
 
 test "posix update launch environment" {
     let result = update_launch_environment(
-        ["LD_LIBRARY_PATH=/app".clone(), "PATH=/bin".clone(),
-         "CHUPATHINGYCE_HOST_LD_LIBRARY_PATH=/host".clone(),
-         "CHUPATHINGYCE_HOST_SteamAppId=1:123".clone()])
+        ["LD_LIBRARY_PATH=/app", "PATH=/bin",
+         "CHUPATHINGYCE_HOST_LD_LIBRARY_PATH=/host",
+         "CHUPATHINGYCE_HOST_SteamAppId=1:123"])
     assert result.len() == 3
     assert result[0] == "PATH=/bin"
     assert result[1] == "LD_LIBRARY_PATH=/host"
     assert result[2] == "SteamAppId=123"
-    let untouched = update_launch_environment(["PATH=/bin".clone()])
+    let untouched = update_launch_environment(["PATH=/bin"])
     assert untouched.len() == 1 && untouched[0] == "PATH=/bin"
     assert update_replace_mode(true, 0o100755) == 0o755
     assert update_replace_mode(false, 0) == 0o644

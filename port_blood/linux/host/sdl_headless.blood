@@ -177,9 +177,9 @@ test "headless SDL errors comparison and files" {
 }
 
 test "headless SDL globs and audio" {
-    let found = SDL_GlobDirectory(["a.txt".clone(), "dir/".clone()], false, true)
+    let found = SDL_GlobDirectory(["a.txt", "dir/"], false, true)
     assert found.count == 2 && found.matches.len() == 2
-    let dirs = SDL_GlobDirectory(["a.txt".clone(), "dir/".clone()], true, true)
+    let dirs = SDL_GlobDirectory(["a.txt", "dir/"], true, true)
     assert dirs.count == 1 && dirs.matches[0] == "dir/"
     assert SDL_GL_ExtensionSupported("GL_ARB_x", true)
     assert SDL_GetAudioDeviceName(SDL_GetAudioPlaybackDevices(1), 0) == "device-0"

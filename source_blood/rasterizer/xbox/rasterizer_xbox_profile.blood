@@ -37,7 +37,7 @@ pub struct XboxProfileCallback {
     context: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct XboxProfileState {
     active_profile_index: i16,
     window_index: i16,

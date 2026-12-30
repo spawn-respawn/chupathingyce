@@ -348,7 +348,7 @@ pub fn mcc_workshop_same_text(a: str, b: str) -> bool {
 pub fn mcc_workshop_map_title(level: str, catalog_name: str,
                               item_title: str, size: u32) -> str {
     if size == 0 { return "" }
-    let mut_title = "".clone()
+    let mut_title = ""
     let level_data = std.bytes.of_str(level).view_of()
     let mut_leaf: u64 = 0
     let mut_i: u64 = 0
@@ -392,7 +392,7 @@ pub fn mcc_workshop_map_title(level: str, catalog_name: str,
             }
         }
         if mcc_workshop_same_text(mut_title, plain) {
-            mut_title = "".clone()
+            mut_title = ""
         }
     }
     if mut_title == "" && item_title != "" {

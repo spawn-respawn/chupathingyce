@@ -190,7 +190,7 @@ pub fn machine_key(ce_player: bool, ce_address: u32, hardware_id: str,
         "k:${std.text.from_utf8_slice(k.view_of()) ?? ""}"
     } else if address != 0 {
         "a:${conduct_hex8(address)}"
-    } else { "".clone() }
+    } else { "" }
     if size > 0 && mut_key.len() > (size - 1).to_u64() {
         mut_key[0..(size - 1).to_u64()].clone()
     } else { mut_key }
@@ -284,17 +284,17 @@ pub fn kick(state: ConductState, slot: i32, player: ConductPlayer)
     if entry.kick_for_afk {
         let plural = if state.afk_minutes == 1 { "" } else { "s" }
         mut_reason = "no input for ${state.afk_minutes} minute${plural}"
-        mut_tell = "AFK: no input for too long".clone()
-        mut_actor = "afk limit".clone()
+        mut_tell = "AFK: no input for too long"
+        mut_actor = "afk limit"
         mut_error = "dedicated: kicked ${player.name}: ${mut_reason}"
     } else if entry.kick_for_team_damage {
         mut_reason = "${entry.team_hits} hits on teammates in a game"
-        mut_tell = "Too much team damage".clone()
-        mut_actor = "team damage limit".clone()
+        mut_tell = "Too much team damage"
+        mut_actor = "team damage limit"
     } else {
         mut_reason = "${entry.betrayals} betrayals in a game"
-        mut_tell = "Too many betrayals".clone()
-        mut_actor = "betrayal limit".clone()
+        mut_tell = "Too many betrayals"
+        mut_actor = "betrayal limit"
     }
     if entry.kick_ban {
         mut_ban = true

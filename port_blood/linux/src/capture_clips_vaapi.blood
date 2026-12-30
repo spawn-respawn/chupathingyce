@@ -325,7 +325,7 @@ pub fn clips_vaapi_pick(device_present: bool, result: i32, name: str,
     if device_present && result == CLIPS_VAAPI_FOUND && h264_available {
         let line = "clips: H.264 (VAAPI, ${name}), up to 1920x1080 at 60 a second"
         return ClipsVaapiPickPlan {
-            encoder: .Some("h264_vaapi".clone()),
+            encoder: .Some("h264_vaapi"),
             line: vaapi_truncate(line, line_size),
         }
     }
@@ -337,7 +337,7 @@ pub fn clips_vaapi_pick(device_present: bool, result: i32, name: str,
         }
         let line = "clips: MPEG-4 (software; ${reason})"
         return ClipsVaapiPickPlan {
-            encoder: .Some("mpeg4".clone()),
+            encoder: .Some("mpeg4"),
             line: vaapi_truncate(line, line_size),
         }
     }

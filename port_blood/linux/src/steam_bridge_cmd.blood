@@ -98,8 +98,8 @@ pub fn steamcmd_read_account(text: str) -> SteamCmdAccount {
     if steamcmd_account_valid(name) {
         SteamCmdAccount { ok: true, name: name, error: "" }
     } else {
-        SteamCmdAccount { ok: false, name: "".clone(),
-            error: "bad account name".clone() }
+        SteamCmdAccount { ok: false, name: "",
+            error: "bad account name" }
     }
 }
 

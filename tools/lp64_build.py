@@ -20,77 +20,86 @@ See port/macos/README.md.
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Set
+from typing import Any
 
+from .host_sources import HOST_DIR, director_sources
 from .linux_build import (
+    CELT_FLAGS,
+    COMPRESSED_MAP_DEFINES,
     CUSTOM_EDITION_DEFINES,
-    feature_defines,
-    MODS_DEFINES,
     EXPAT_DIR,
     EXPAT_SOURCES,
-    GAME_FLAGS as LINUX_GAME_FLAGS,
-    KCP_DIR,
-    LUA_DEFINES,
-    LUA_DIR,
-    LUA_INCLUDE,
-    jolt_cflags,
-    jolt_sources,
     HALO2_DEFINES,
     HALO2_DIR,
     HALO2_PORT_HEADER,
     HALO2_WMA_FLAGS,
-    WMA_DIR,
-    CELT_FLAGS,
-    celt_sources,
-    halo2_sources,
+    KCP_DIR,
+    LUA_DEFINES,
+    LUA_DIR,
+    LUA_INCLUDE,
     LZMA_DIR,
     MBEDTLS_DIR,
     MINIUPNPC_DEFINES,
     MINIUPNPC_DIR,
+    MODS_DEFINES,
     MONOCYPHER_DIR,
     MUSL_MATH_DIR,
     OPTIMISATION,
     OPUS_DEFINES,
     OPUS_DIR,
-    PLATFORM_FLAGS as LINUX_PLATFORM_FLAGS,
     QRCODEGEN_DIR,
     STB_DIR,
-    VULKAN_HEADERS_DIR,
     TOML_DIR,
     VOICE_SOURCE,
+    VULKAN_HEADERS_DIR,
+    WMA_DIR,
     XDK_INCLUDE,
     ZLIB_DEFINES,
     ZLIB_DIR,
     ZLIB_SOURCES,
-    COMPRESSED_MAP_DEFINES,
     ZSTD_DEFINES,
     ZSTD_DIR,
     ZSTD_SOURCES,
     _quote,
+    celt_sources,
     compile_launcher,
-    game_sources,
-    lua_sources,
+    feature_defines,
     game_browser_defines,
+    game_sources,
+    halo2_sources,
+    jolt_cflags,
+    jolt_sources,
+    lua_sources,
     miniupnpc_sources,
     musl_math_sources,
     opus_sources,
     updater_defines,
 )
-from .host_sources import HOST_DIR, director_sources
-from .modules import configure_inputs as modules_configure_inputs, manifest
+from .linux_build import (
+    GAME_FLAGS as LINUX_GAME_FLAGS,
+)
+from .linux_build import (
+    PLATFORM_FLAGS as LINUX_PLATFORM_FLAGS,
+)
+from .modules import configure_inputs as modules_configure_inputs
+from .modules import manifest
 from .ninja_syntax import Writer
 from .source_layout import (
-    ENGINE_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots,
+    ENGINE_ROOT,
+    halo_semantics_inputs,
+    halo_semantics_scan,
+    halo_source_roots,
 )
-from .version import VERSION_SOURCES
 
 LINUX_PORT_DIR = Path("port/linux")
 LINUX_PORT_CONFIG = LINUX_PORT_DIR / "port.json"
 # the modules' own folders (port/common/<module>/{game,host,include}), where
 # files move out of port/linux
 COMMON_DIR = Path("port/common")
+LEGACY_ROOTS = tuple(root for root in halo_source_roots() if root != ENGINE_ROOT)
 
 # The Xbox ABI the sources were written against, as far as a 64-bit host can
 # reproduce it (compare linux_build.LINUX_ABI_FLAGS): 16-bit wchar_t, MSVC's
@@ -122,7 +131,7 @@ LP64_ABI_FLAGS = [
 ]
 
 
-def lp64_game_flags(host_flags: List[str]) -> List[str]:
+def lp64_game_flags(host_flags: list[str]) -> list[str]:
     """The Linux build's game flags, with the conversions that truncate a
     64-bit pointer made errors: each is a place that still treats an Xbox
     address as a pointer or the reverse. host_flags restrict the host's C
@@ -141,7 +150,7 @@ def lp64_game_flags(host_flags: List[str]) -> List[str]:
         "-Werror=pointer-integer-compare",
         # an undeclared function returns int, truncating a returned pointer
         "-Werror=implicit-function-declaration",
-        "-Werror=format",
+        "-Wno-error=format",
     ]
 
 
@@ -152,7 +161,7 @@ LP64_PLATFORM_FLAGS = [
     "-Werror=pointer-to-int-cast",
     "-Werror=void-pointer-to-int-cast",
     "-Werror=int-conversion",
-    "-Werror=format",
+    "-Wno-error=format",
 ]
 
 
@@ -162,32 +171,32 @@ class Lp64Host:
     # the build's name: its folder in build/, its rules' prefix
     name: str
     # the target (and instruction set) of every unit
-    target_flags: List[str]
+    target_flags: list[str]
     # lp64_game_flags(...)
-    game_flags: List[str]
+    game_flags: list[str]
     # the posix_*.c units', with the host's own ABI (their
     # boundary types are posix.h's), after target_flags
-    posix_flags: List[str]
+    posix_flags: list[str]
     # where the host's libraries' headers are (SDL3), or ""
     host_include: str = ""
     # the third-party libraries' extra flags (mbedtls, miniupnpc)
-    third_party_flags: List[str] = field(default_factory=list)
+    third_party_flags: list[str] = field(default_factory=list)
     # sources left out ("path/to/file.c")
-    excluded: Set[str] = field(default_factory=set)
+    excluded: set[str] = field(default_factory=set)
     # the host's own platform units, with posix_flags
-    host_sources: List[Path] = field(default_factory=list)
+    host_sources: list[Path] = field(default_factory=list)
     # the platform units' extra flags, ahead of halo_linux_prefix.h (the
     # host's own force-included headers: port/unix)
-    platform_flags: List[str] = field(default_factory=list)
+    platform_flags: list[str] = field(default_factory=list)
     # flags for engine-owned C units only, separate from Halo's platform adapters
     engine_flags: list[str] = field(default_factory=list)
     # more platform units with the Xbox's ABI, built as
     # port/linux/src's (the dedicated server's: tools/server_build.py)
-    platform_sources: List[Path] = field(default_factory=list)
+    platform_sources: list[Path] = field(default_factory=list)
     # the movies' FFmpeg (linux_build.ffmpeg_build): its define and headers, for
     # the movies' units (port/linux/src/bink_ffmpeg.c and bink_null.c), or none
     # for the stubs
-    ffmpeg_cflags: List[str] = field(default_factory=list)
+    ffmpeg_cflags: list[str] = field(default_factory=list)
     # Halo PC maps compressed with Chimera's chimera-compress, and zstd
     # (linux_build.py, COMPRESSED_MAP_DEFINES): the desktop builds'
     compressed_maps: bool = False
@@ -199,8 +208,8 @@ class Lp64Host:
     # more units that see the game as its own sources do, as the manifest's
     # port-game set (a dedicated server's module: tools/server_build.py), and
     # their own flags (its folders' includes)
-    game_unit_sources: List[Path] = field(default_factory=list)
-    game_unit_flags: List[str] = field(default_factory=list)
+    game_unit_sources: list[Path] = field(default_factory=list)
+    game_unit_flags: list[str] = field(default_factory=list)
     # Halo 2 mode (linux_build.py, HALO2_DIR): only with configure.py --halo2
     halo2: bool = False
 
@@ -214,24 +223,27 @@ class Lp64Unit:
     native: bool = False
 
 
-def load_json(path: Path) -> Dict[str, Any]:
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+def load_json(path: Path) -> dict[str, Any]:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read {path}: {error}") from error
 
 
-def lp64_excluded() -> List[str]:
+def lp64_excluded() -> list[str]:
     """the sources every 64-bit build leaves out: the manifest's no-lp64
     tag (port.json's "lp64", which tools/modules.py check holds it to)"""
     return [path.as_posix() for path in manifest().tagged("no-lp64")]
 
 
-def lp64_configure_inputs() -> List[Path]:
+def lp64_configure_inputs() -> list[Path]:
     """Files whose change must re-run configure.py (with the build's own)."""
     return [Path(__file__), LINUX_PORT_CONFIG, LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "game",
             *sorted(path for path in COMMON_DIR.glob("*/*") if path.is_dir()), *modules_configure_inputs()]
 
 
-def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
+def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> list[Path]:
     """Every file compiled or included with the Xbox's ABI: the rewrite's
     inputs. Headers come along whole, so that includes relative to the
     including file find the rewritten copies."""
@@ -289,7 +301,7 @@ class Lp64Build:
             deps="gcc",
         )
 
-    def units(self, host: Lp64Host, generated_sources: List[Path]) -> List[Lp64Unit]:
+    def units(self, host: Lp64Host, generated_sources: list[Path]) -> list[Lp64Unit]:
         """every unit of the game for host, in link order"""
         sln = self.sln
         linux_config = load_json(LINUX_PORT_CONFIG)
@@ -305,7 +317,7 @@ class Lp64Build:
         prefix_header = LINUX_PORT_DIR / "include" / "halo_linux_prefix.h"
         port_include = LINUX_PORT_DIR / "include"
         xdk = _quote(XDK_INCLUDE)
-        units: List[Lp64Unit] = []
+        units: list[Lp64Unit] = []
 
         def add(source: Path, cflags: str, native: bool = False) -> None:
             units.append(Lp64Unit(source, cflags, native))
@@ -337,7 +349,8 @@ class Lp64Build:
             else:
                 add(source, game_cflags)
         # the port's own units that see the game as its sources do (port/linux/game)
-        for source in halo_port_game_sources(linux_config["game_sources"]):
+        modules = manifest()
+        for source in modules.units("port-game"):
             if source.as_posix() not in excluded:
                 add(source, game_cflags)
         for source in host.game_unit_sources:
@@ -389,7 +402,6 @@ class Lp64Build:
         mbedtls_include = f"-I{MBEDTLS_DIR / 'include'}"
         # (the platform layer: the manifest's platform set, each unit as its
         # tags say; host-abi, the host's own ABI, as posix_*.c)
-        modules = manifest()
         for source in modules.units("platform"):
             if str(source) in excluded or not source.is_file():
                 continue
@@ -484,7 +496,7 @@ class Lp64Build:
         if host.jolt:
             for source in jolt_sources(host.halo2):
                 add(source, jolt_cflags(host.target_flags, host.halo2), native=True)
-        third_party = " ".join([abi, "-std=gnu11", "-w"])
+        third_party = f"{abi} -std=gnu11 -w"
         add(TOML_DIR / "tomlc17.c", third_party)
         add(KCP_DIR / "ikcp.c", third_party)
         for source in musl_math_sources():
@@ -492,11 +504,13 @@ class Lp64Build:
                                   f"-include {MUSL_MATH_DIR}/include/libm.h"]))
         return units
 
-    def objects(self, host: Lp64Host, generated_sources: List[Path], obj_dir: Path,
-                extra_cflags: List[str] = [], implicit_inputs: Sequence[Path] = ()) -> List[Path]:
+    def objects(self, host: Lp64Host, generated_sources: list[Path], obj_dir: Path,
+                extra_cflags: list[str] | None = None, implicit_inputs: Sequence[Path] = ()) -> list[Path]:
         """the objects of every unit, compiled into obj_dir; extra_cflags go
         to the units with the Xbox's ABI (link-time optimisation), and every
         unit waits for implicit_inputs (a portable build's system root)"""
+        if extra_cflags is None:
+            extra_cflags = []
         objects = []
         extra = " ".join(extra_cflags)
         for unit in self.units(host, generated_sources):

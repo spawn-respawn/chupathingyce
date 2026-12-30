@@ -32,7 +32,7 @@ pub struct InputState {
     axes: [i32; 8],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ActionState {
     digital: [bool; 32],
     value: [f32; 32],

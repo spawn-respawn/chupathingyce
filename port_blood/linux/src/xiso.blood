@@ -152,7 +152,7 @@ test "xiso destinations and directories" {
     assert xiso_maps_path_destination("...").is_none()
     assert xiso_directory_entry_size(10) == .Some(24)
     assert xiso_directory_entry_size(11) == .Some(28)
-    assert xiso_has_ui_map(["a.map".clone(), "UI.MAP".clone()])
-    assert !xiso_has_ui_map(["a.map".clone()])
+    assert xiso_has_ui_map(["a.map", "UI.MAP"])
+    assert !xiso_has_ui_map(["a.map"])
     assert !xiso_is_image_bytes([77u8, 73, 67])
 }

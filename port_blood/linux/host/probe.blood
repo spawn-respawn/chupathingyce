@@ -26,7 +26,7 @@ pub fn probe_timed_out(joined: bool, join_time: u32, now: u32) -> bool {
 pub fn probe_json_escape_text(input: str) -> str {
     let bytes = std.bytes.of_str(input)
     let d = bytes.view_of()
-    let mut_out = "".clone()
+    let mut_out = ""
     let i: u64 = 0
     while i < d.len() {
         let c = d[i]

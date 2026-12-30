@@ -124,7 +124,7 @@ pub fn line_take(text: str) -> (str, str) {
     let line = text[0..mut_i].clone()
     if mut_i < bytes.len() {
         (line, text[(mut_i + 1)..text.len()].clone())
-    } else { (line, "".clone()) }
+    } else { (line, "") }
 }
 
 pub fn delta_config_motd(state: DeltaConfigCache, title: i32,
@@ -168,7 +168,7 @@ fn copy_docs(docs: Vec<ConfigDocument>) -> Vec<ConfigDocument> {
 test "config files cache lookup and refresh" {
     let state = delta_config_cache_empty()
     let doc = ConfigDocument { present: true, title: 0, kind: 1,
-        language: "en".clone(), text: "hello world\nsecond".clone(),
+        language: "en", text: "hello world\nsecond",
         size: 100, signature_size: 128, serial: 7 }
     let saved = cache_save(state, doc)
     assert saved.revision == 1 && saved.documents.len() == 1
@@ -181,7 +181,7 @@ test "config files cache lookup and refresh" {
     let line = match motd { .Some(v) => v.0, .None => "" }
     assert line == "hello world"
     let tip_doc = ConfigDocument { present: true, title: 0, kind: 2,
-        language: "en".clone(), text: "first\nsecond".clone(),
+        language: "en", text: "first\nsecond",
         size: 100, signature_size: 128, serial: 7 }
     let saved2 = cache_save(saved, tip_doc)
     assert delta_config_tip(saved2, 0, "en", 1) is .Some("second")
@@ -190,11 +190,11 @@ test "config files cache lookup and refresh" {
 test "config files signatures lines and refresh" {
     let state = delta_config_cache_empty()
     let bad = ConfigDocument { present: true, title: 0, kind: 1,
-        language: "en".clone(), text: "x".clone(), size: 0,
+        language: "en", text: "x", size: 0,
         signature_size: 0, serial: 1 }
     assert cache_save(state, bad).documents.len() == 0
     let good = ConfigDocument { present: true, title: 1, kind: 1,
-        language: "en".clone(), text: "a\nb".clone(), size: 10,
+        language: "en", text: "a\nb", size: 10,
         signature_size: 128, serial: 2 }
     let saved = cache_save(state, good)
     assert delta_config_file_refresh(saved, 1).documents.len() == 0

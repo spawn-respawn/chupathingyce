@@ -71,7 +71,7 @@ pub const BOT_DECISION_SELECT_CHANGED: u32 = 3
 pub const BOT_DECISION_SELECT_IDLE: u32 = 4
 pub const BOT_DECISION_TICK_MAX: u64 = 0xffffffffffffffff
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BotUtilityTuning {
     vehicle: f32,
     roam: f32,

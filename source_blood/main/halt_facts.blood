@@ -22,7 +22,6 @@ pub const MAIN_HALT_MODE_CUSTOM_EDITION: u8 = 2
 pub const MAIN_HALT_MODE_MCC: u8 = 3
 pub const MAIN_HALT_MODE_STUBBS: u8 = 4
 
-@derive(Copy)
 pub struct HaltFacts {
     reason: [u8; 256],
     place: [u8; 256],

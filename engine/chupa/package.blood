@@ -20,7 +20,6 @@ Package {
         Dep { name: "chupa_serialization_blood", source: .Path { path: "../serialization" }, allow_ffi: true }
         Dep { name: "chupa_simulation_blood", source: .Path { path: "../simulation" }, allow_ffi: true }
         Dep { name: "chupa_state_blood", source: .Path { path: "../state" }, allow_ffi: true }
-        Dep { name: "chupa_script_blood", source: .Path { path: "../script" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_engine_abi_version",

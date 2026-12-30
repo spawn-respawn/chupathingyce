@@ -26,17 +26,17 @@ pub fn register_expression(reg: u32, stage: i32, unique_c0: bool,
 }
 
 pub fn combiner_input(input: u32, alpha: bool) -> str {
-    if input == 0 { "".clone() }
-    else if input == 1 { if alpha { "1.0".clone() } else { "0.0".clone() } }
+    if input == 0 { "" }
+    else if input == 1 { if alpha { "1.0" } else { "0.0" } }
     else { "s${input}".clone() }
 }
 
 pub fn destination_name(reg: u32) -> str {
-    if reg == 0 { "r0".clone() } else { "r${reg}" }
+    if reg == 0 { "r0" } else { "r${reg}" }
 }
 
 pub fn output_mapping(flags: u32) -> str {
-    if (flags & 0xF) == 0xF { "xyzw".clone() }
+    if (flags & 0xF) == 0xF { "xyzw" }
     else {
         let mut_out = ""
         if (flags & 1) != 0 { mut_out = "${mut_out}x" }
@@ -48,13 +48,13 @@ pub fn output_mapping(flags: u32) -> str {
 }
 
 pub fn combiner_stage(stage: PshStage) -> str {
-    if !stage.sampled && stage.mode == 0 { return "".clone() }
+    if !stage.sampled && stage.mode == 0 { return "" }
     "  r${stage.output}=mix(s${stage.input});"
 }
 
 pub fn sampler_declaration(r#type: u8) -> str {
-    if r#type == 2 { "uniform samplerCube tex;".clone() }
-    else { "uniform sampler2D tex;".clone() }
+    if r#type == 2 { "uniform samplerCube tex;" }
+    else { "uniform sampler2D tex;" }
 }
 
 pub fn stage_mode(key: u32, stage: i32) -> u32 {
@@ -65,20 +65,20 @@ pub fn stage_mode(key: u32, stage: i32) -> u32 {
 pub fn stage_input(stage: PshStage) -> i32 { stage.input }
 
 pub fn dot_input(stage: PshStage) -> str {
-    if stage.input < 0 { "dot(0.0)".clone() } else { "dot(r${stage.input})" }
+    if stage.input < 0 { "dot(0.0)" } else { "dot(r${stage.input})" }
 }
 
 pub fn sample(key: u32, stage: i32) -> str {
     let mode = stage_mode(key, stage)
-    if mode == NV2A_VK_TEXTURE_CUBE { "textureCube(tex,c0)".clone() }
-    else { "texture(tex,c0)".clone() }
+    if mode == NV2A_VK_TEXTURE_CUBE { "textureCube(tex,c0)" }
+    else { "texture(tex,c0)" }
 }
 
 pub fn comparison_operator(function: u32) -> str {
-    if function == 0 { "<".clone() }
-    else if function == 1 { "==".clone() }
-    else if function == 2 { ">".clone() }
-    else { "!=".clone() }
+    if function == 0 { "<" }
+    else if function == 1 { "==" }
+    else if function == 2 { ">" }
+    else { "!=" }
 }
 
 pub fn nv2a_vk_pixel_shader_to_glsl(key: u32, stages: Vec<PshStage>) -> str {

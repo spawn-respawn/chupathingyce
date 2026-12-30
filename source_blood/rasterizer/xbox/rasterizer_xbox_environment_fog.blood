@@ -26,7 +26,7 @@ pub struct RasterizerFogVector3 { i: f32, j: f32, k: f32 }
 pub struct RasterizerFogVector4 { i: f32, j: f32, k: f32, l: f32 }
 @repr(C) @derive(Copy)
 pub struct RasterizerFogRgb { red: f32, green: f32, blue: f32 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogPixelShaderRecipe {
     texture_modes: u32,
     combiner_count: u32,
@@ -39,7 +39,7 @@ pub struct RasterizerFogPixelShaderRecipe {
     final_combiner_inputs_abcd: u32,
     final_combiner_inputs_efg: u32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogScreen {
     flags: u16,
     layer_count: i16,
@@ -69,7 +69,7 @@ pub struct RasterizerFogScreenWind {
     change_time: f32,
     change_period: f32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogScreenWindow {
     animation_index: u16,
     rotation: f32,
@@ -85,7 +85,7 @@ pub struct RasterizerFogModelParameters {
     geometry_flags: u32,
     node_matrix_count: i32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogState {
     screen_initialized: bool,
     opaque_model_count: i32,
@@ -106,7 +106,7 @@ pub struct RasterizerFogState {
     layer_colors: [RasterizerFogRgb; 4],
     windows: [RasterizerFogScreenWindow; 4],
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogBeginPlan {
     active: bool,
     atmospheric_eye_density: f32,
@@ -141,7 +141,7 @@ pub struct RasterizerFogDrawPlan {
     triangle_count: i32,
     environment_fog_dynamic_draw_count_inc: bool,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFogScreenBeginPlan {
     active: bool,
     pass: i16,

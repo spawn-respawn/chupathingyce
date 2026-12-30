@@ -32,7 +32,7 @@ pub fn p2p_lobby_elapsed(now: u32, since: u32, interval: u32) -> bool {
 
 // sanitize(): printable ASCII, others as '?', cut at size.
 pub fn p2p_lobby_sanitize(source: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: u64 = 0
     while mut_index < source.len() &&
@@ -47,7 +47,7 @@ pub fn p2p_lobby_sanitize(source: str, size: i32) -> str {
 
 // copy_utf8(): control bytes as spaces, cut at size.
 pub fn p2p_lobby_copy_utf8(source: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: u64 = 0
     while mut_index < source.len() &&

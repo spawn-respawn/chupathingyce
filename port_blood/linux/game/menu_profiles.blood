@@ -189,7 +189,7 @@ pub fn menu_profiles_press_settled(mode: i32, age: u32) -> bool {
 
 // list_string(): drop CR, replace non-ASCII with '?', cap size - 1.
 pub fn menu_profiles_list_string(text: str, size: i32) -> str {
-    if size <= 0 { return "".clone() }
+    if size <= 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_index: u64 = 0
     while mut_index < text.len() && out.len() < (size - 1).to_u64() {

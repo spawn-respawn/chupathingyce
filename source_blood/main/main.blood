@@ -234,7 +234,6 @@ pub struct MainWonMapPlan {
     save_profiles: bool,
 }
 
-@derive(Copy)
 pub struct MainAppState {
     connection: i16,
     difficulty: i16,
@@ -2719,7 +2718,6 @@ pub fn main_framerate_throttle_enabled(rasterizer_throttle: bool) -> bool {
     rasterizer_throttle
 }
 
-@derive(Copy)
 pub struct MainTriggerVolumeGeometry {
     attached_to_object: bool,
     axis_aligned: bool,

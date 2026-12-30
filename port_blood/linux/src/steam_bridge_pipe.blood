@@ -42,7 +42,7 @@ pub fn steam_bridge_fake_word(setting: str, name: str) -> str {
         }
         mut_at += 1
     }
-    if !mut_found { return "".clone() }
+    if !mut_found { return "" }
     let start = mut_at + name.len()
     let mut_end = start
     while mut_end < setting.len() && setting.byte(mut_end) != 44 {

@@ -30,7 +30,7 @@ pub const NETWORK_GAME_LAYOUT_INDEX: i32 = 6
 
 pub const NETWORK_GAME_LAYOUT_NONE_BYTE: u8 = 0xff
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NetworkGameLayoutMachineMap {
     machine: [u8; 128],
 }

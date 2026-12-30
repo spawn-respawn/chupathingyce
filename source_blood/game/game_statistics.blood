@@ -65,7 +65,7 @@ pub struct GameStatAttacker {
     damage_inflicted: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GameKillResult {
     valid: bool,
     dead_player_index: i32,

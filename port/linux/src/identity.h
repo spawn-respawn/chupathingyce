@@ -191,7 +191,7 @@ int identity_key_weak(const unsigned char *public_key);
 int identity_parse_device(const unsigned char *data, int size, struct identity_device *device);
 /* signed by that (checked) issuer, issued in its time and in date */
 int identity_check_device(const unsigned char *data, int size, const struct identity_issuer *issuer,
-	unsigned long now, struct identity_device *device);
+	uint32_t now, struct identity_device *device);
 /* a nameplate grant: well-formed (1), then signed by that (checked) issuer,
 issued in its time and in date (IDENTITY_OK) */
 int identity_parse_nameplate(const unsigned char *data, int size, struct identity_nameplate *nameplate);

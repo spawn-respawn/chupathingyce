@@ -773,7 +773,7 @@ fn menu_read_bitmap(mut reader: HaloMenuReader,
     reader.bitmap_frames_attribute = frames is .Some(_)
     let frames_text = frames ?? ""
     let position: u64 = 0
-    let mut_bitmap = bitmap.clone()
+    let mut_bitmap = bitmap
     while position < frames_text.len() && !reader.failed {
         while position < frames_text.len() {
             let c = frames_text.byte(position)
@@ -789,7 +789,7 @@ fn menu_read_bitmap(mut reader: HaloMenuReader,
         let length = position - start
         if length == 0 { break }
         if mut_bitmap.frame_count >= 32767 {
-            menu_reader_error(mut reader, "a bitmap has too many frames".clone())
+            menu_reader_error(mut reader, "a bitmap has too many frames")
             break
         }
         let token = frames_text[start..position].clone()
@@ -801,7 +801,7 @@ fn menu_read_bitmap(mut reader: HaloMenuReader,
         mut_bitmap.frame_count += 1
     }
     if !reader.failed && mut_bitmap.name is .None {
-        menu_reader_error(mut reader, "a <bitmap> needs a name".clone())
+        menu_reader_error(mut reader, "a <bitmap> needs a name")
     }
     reader.menus.bitmaps.push(mut_bitmap)
 }
@@ -812,29 +812,29 @@ fn menu_read_frame(mut reader: HaloMenuReader,
     let has_png = mut_frame.png is .Some(_)
     let has_map = mut_frame.map is .Some(_)
     if !reader.failed && has_png == has_map {
-        menu_reader_error(mut reader, "a <frame> has a png or a map bitmap, not both".clone())
+        menu_reader_error(mut reader, "a <frame> has a png or a map bitmap, not both")
     } else if !reader.failed && has_png &&
               (mut_frame.width <= 0 || mut_frame.height <= 0) {
-        menu_reader_error(mut reader, "a <frame> with a png needs width and height".clone())
+        menu_reader_error(mut reader, "a <frame> with a png needs width and height")
     } else if !reader.failed && has_map && mut_frame.index < 0 {
-        menu_reader_error(mut reader, "a <frame> of a map bitmap needs its index".clone())
+        menu_reader_error(mut reader, "a <frame> of a map bitmap needs its index")
     } else if !reader.failed && has_map &&
               (mut_frame.width < 0 || mut_frame.height < 0 ||
                (mut_frame.width == 0) != (mut_frame.height == 0)) {
-        menu_reader_error(mut reader, "a <frame> of a map bitmap is scaled to a width and a height, or neither".clone())
+        menu_reader_error(mut reader, "a <frame> of a map bitmap is scaled to a width and a height, or neither")
     } else if !reader.failed && (mut_frame.x != 0 || mut_frame.y != 0) &&
               (!has_map || mut_frame.width == 0) {
-        menu_reader_error(mut reader, "only a scaled <frame> of a map bitmap is placed at an x and y".clone())
+        menu_reader_error(mut reader, "only a scaled <frame> of a map bitmap is placed at an x and y")
     }
     if !reader.failed && reader.bitmap_frames_attribute {
-        menu_reader_error(mut reader, "a bitmap's <frame>s and frames= cannot be mixed".clone())
+        menu_reader_error(mut reader, "a bitmap's <frame>s and frames= cannot be mixed")
     }
     if mut_frame.index < 0 { mut_frame.index = 0 }
     if owner < 0 || owner.to_u64() >= reader.menus.bitmaps.len() {
         return
     }
     if reader.menus.bitmaps[owner.to_u64()].frame_count >= 32767 {
-        menu_reader_error(mut reader, "a bitmap has too many frames".clone())
+        menu_reader_error(mut reader, "a bitmap has too many frames")
         return
     }
     reader.menus.frames.push(mut_frame)
@@ -854,7 +854,7 @@ fn menu_read_string(mut reader: HaloMenuReader,
         index += 1
     }
     if !reader.failed && text is .None {
-        menu_reader_error(mut reader, "a <string> needs text".clone())
+        menu_reader_error(mut reader, "a <string> needs text")
     }
     reader.menus.strings.push(text ?? "")
     if owner >= 0 && owner.to_u64() < reader.menus.string_lists.len() {
@@ -947,7 +947,7 @@ fn menu_read_widget(mut reader: HaloMenuReader,
         index += 1
     }
     if !reader.failed && widget.name is .None {
-        menu_reader_error(mut reader, "a <widget> needs a name".clone())
+        menu_reader_error(mut reader, "a <widget> needs a name")
     }
     widget.parent = parent
     widget.file = reader.file.clone()
@@ -998,7 +998,7 @@ fn menu_read_child(mut reader: HaloMenuReader,
         index += 1
     }
     if !reader.failed && widget is .None {
-        menu_reader_error(mut reader, "a <child> needs a widget".clone())
+        menu_reader_error(mut reader, "a <child> needs a widget")
     }
     menu_add_child(mut reader, owner, HALO_MENU_NONE, widget, x, y, controller)
 }
@@ -1037,17 +1037,17 @@ fn menu_read_handler(mut reader: HaloMenuReader,
         if back is .Some(value) &&
            value != "true" && value != "false" {
             menu_reader_error(mut reader,
-                "back and branch are \"true\" or \"false\"".clone())
+                "back and branch are \"true\" or \"false\"")
         } else if branch is .Some(value) &&
                   value != "true" && value != "false" {
             menu_reader_error(mut reader,
-                "back and branch are \"true\" or \"false\"".clone())
+                "back and branch are \"true\" or \"false\"")
         }
     }
     handler.back = (back ?? "") == "true"
     handler.branch = (branch ?? "") == "true"
     if !reader.failed && handler.event is .None {
-        menu_reader_error(mut reader, "an <on> needs an event".clone())
+        menu_reader_error(mut reader, "an <on> needs an event")
     }
     let handler_index = reader.menus.handlers.len().to_i32()
     handler.next = HALO_MENU_NONE
@@ -1073,7 +1073,7 @@ fn menu_read_input(mut reader: HaloMenuReader,
         index += 1
     }
     if !reader.failed && input is .None {
-        menu_reader_error(mut reader, "a <data> needs an input".clone())
+        menu_reader_error(mut reader, "a <data> needs an input")
     }
     let input_index = reader.menus.inputs.len().to_i32()
     reader.menus.inputs.push(HaloMenuInput {
@@ -1102,11 +1102,11 @@ fn menu_read_conditional(mut reader: HaloMenuReader,
     }
     if if_failed is .Some(value) && value != "true" && value != "false" {
         menu_reader_error(mut reader,
-            "if_failed is \"true\" or \"false\"".clone())
+            "if_failed is \"true\" or \"false\"")
     }
     if !reader.failed && widget is .None {
         menu_reader_error(mut reader,
-            "a <conditional> needs a widget".clone())
+            "a <conditional> needs a widget")
     }
     let conditional_index = reader.menus.conditionals.len().to_i32()
     reader.menus.conditionals.push(HaloMenuConditional {
@@ -1135,7 +1135,7 @@ fn menu_read_replace(mut reader: HaloMenuReader,
         index += 1
     }
     if !reader.failed && search is .None {
-        menu_reader_error(mut reader, "a <replace> needs a search".clone())
+        menu_reader_error(mut reader, "a <replace> needs a search")
     }
     let replace_index = reader.menus.replaces.len().to_i32()
     reader.menus.replaces.push(HaloMenuReplace {
@@ -1177,7 +1177,7 @@ fn menu_element_start(mut reader: HaloMenuReader, name: str,
         reader.owners[(reader.depth - 1).to_u64()]
     } else { HALO_MENU_NONE }
     if reader.depth == MAXIMUM_MENU_DEPTH {
-        menu_reader_error(mut reader, "elements nested too deeply".clone())
+        menu_reader_error(mut reader, "elements nested too deeply")
         return
     }
     let element = MENU_ELEMENT_NONE
@@ -1245,7 +1245,7 @@ fn menu_text_content(mut reader: HaloMenuReader, characters: str) {
         let c = characters.byte(index)
         if c != 32 && c != 9 && c != 10 && c != 13 {
             menu_reader_error(mut reader,
-                "text belongs in an attribute (text=\"...\")".clone())
+                "text belongs in an attribute (text=\"...\")")
             return
         }
         index += 1
@@ -1256,13 +1256,13 @@ fn menu_xml_parse_element(mut reader: HaloMenuReader,
                           mut cursor: MenuXmlCursor, depth: i32) -> bool {
     if cursor.position >= cursor.source.len() ||
        cursor.source.byte(cursor.position) != 60 {
-        menu_reader_error(mut reader, "expected an element".clone())
+        menu_reader_error(mut reader, "expected an element")
         return false
     }
     menu_xml_advance(mut cursor, 1)
     let name = menu_xml_read_name(mut cursor)
     if name.len() == 0 {
-        menu_reader_error(mut reader, "expected an element name".clone())
+        menu_reader_error(mut reader, "expected an element name")
         return false
     }
     let tag_line = cursor.line
@@ -1275,7 +1275,7 @@ fn menu_xml_parse_element(mut reader: HaloMenuReader,
               cursor.source.byte(cursor.position) == 62 {
         menu_xml_advance(mut cursor, 1)
     } else {
-        menu_reader_error(mut reader, "malformed start tag".clone())
+        menu_reader_error(mut reader, "malformed start tag")
         return false
     }
     reader.line = tag_line
@@ -1301,13 +1301,13 @@ fn menu_xml_parse_element(mut reader: HaloMenuReader,
             menu_xml_advance(mut cursor, 2)
             let end_name = menu_xml_read_name(mut cursor)
             if end_name.len() == 0 || end_name != name {
-                menu_reader_error(mut reader, "mismatched end tag".clone())
+                menu_reader_error(mut reader, "mismatched end tag")
                 return false
             }
             menu_xml_skip_whitespace(mut cursor)
             if cursor.position >= cursor.source.len() ||
                cursor.source.byte(cursor.position) != 62 {
-                menu_reader_error(mut reader, "malformed end tag".clone())
+                menu_reader_error(mut reader, "malformed end tag")
                 return false
             }
             menu_xml_advance(mut cursor, 1)
@@ -1317,7 +1317,7 @@ fn menu_xml_parse_element(mut reader: HaloMenuReader,
         if menu_xml_starts_with(cursor, "<!--") {
             menu_xml_advance(mut cursor, 4)
             if !menu_xml_skip_until(mut cursor, "-->") {
-                menu_reader_error(mut reader, "unterminated comment".clone())
+                menu_reader_error(mut reader, "unterminated comment")
                 return false
             }
             continue
@@ -1325,7 +1325,7 @@ fn menu_xml_parse_element(mut reader: HaloMenuReader,
         if menu_xml_starts_with(cursor, "<?") {
             menu_xml_advance(mut cursor, 2)
             if !menu_xml_skip_until(mut cursor, "?>") {
-                menu_reader_error(mut reader, "unterminated processing instruction".clone())
+                menu_reader_error(mut reader, "unterminated processing instruction")
                 return false
             }
             continue
@@ -1356,7 +1356,7 @@ fn menu_xml_parse_document(mut reader: HaloMenuReader, source: str) -> bool {
     }
     if reader.failed { return false }
     if cursor.position >= cursor.source.len() {
-        menu_reader_error(mut reader, "no root element".clone())
+        menu_reader_error(mut reader, "no root element")
         return false
     }
     if !menu_xml_parse_element(mut reader, mut cursor, 0) { return false }
@@ -1384,7 +1384,7 @@ pub fn halo_menus_load(files: [MenuFile], target_android: bool)
     }
     let succeeded = !reader.failed && reader.menus.widgets.len() != 0
     if succeeded && reader.menus.root is .None {
-        reader.menus.root = .Some("main_menu".clone())
+        reader.menus.root = .Some("main_menu")
     }
     let result = HaloMenuLoadResult {
         succeeded: succeeded,
@@ -1393,8 +1393,8 @@ pub fn halo_menus_load(files: [MenuFile], target_android: bool)
     }
     if reader.failed {
         result.problems.push(HaloMenuProblem {
-            file: "".clone(), line: 0,
-            message: "menus: the files have a problem; using the game's own menus".clone(),
+            file: "", line: 0,
+            message: "menus: the files have a problem; using the game's own menus",
         })
     }
     result
@@ -1504,7 +1504,7 @@ pub fn menu_art_texture(registry: HaloMenuArtRegistry, data: u32,
        registry.entries[index].png.len() == 0 {
         return HaloMenuArtTextureResult {
             texture: 0, levels: 0, decode_requested: false,
-            png: "".clone(), png_size: 0, failed: false,
+            png: "", png_size: 0, failed: false,
         }
     }
     let entry = registry.entries[index].clone()
@@ -1565,7 +1565,7 @@ test "menu file table replaces embedded entries and adds folder xml" {
     ]
     let folder = [halo_menu_file_new("a.xml", "<menus root='x'/>", true)]
     files_gather(mut table, HaloMenuHostFiles {
-        folder: "menus".clone(), embedded: embedded,
+        folder: "menus", embedded: embedded,
         folder_files: folder,
     })
     assert table.files.len() == 2

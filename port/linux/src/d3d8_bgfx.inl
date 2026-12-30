@@ -3147,7 +3147,7 @@ when it is done); NULL if the folder has none */
 static struct bg_shader *bg_shader_cached(Uint64 hash, BOOL fragment)
 {
 	struct bg_shader *shader = bg_shader_find(hash);
-	unsigned long uniform_size = 0, size = 0;
+	uint32_t uniform_size = 0, size = 0;
 	char *msl;
 
 	if (shader || (msl = bg_cache_read(hash, &uniform_size, &size)) == NULL)

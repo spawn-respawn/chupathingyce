@@ -26,7 +26,6 @@ pub struct GameListClaimsState {
     game_over_seen: bool,
 }
 
-@derive(Copy)
 pub struct GameListClaims {
     count: i32,
     names: [[u16; 16]; 4],

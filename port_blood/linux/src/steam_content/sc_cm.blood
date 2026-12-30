@@ -192,12 +192,12 @@ test "sc cm keyvalues and depot manifest id" {
     let bare = sc_cm_kv_token("appid 1234", 0)
     assert bare.kind == 1 && bare.value == "appid" && bare.next == 5
     let gid = sc_cm_manifest_gid(
-        ["depots".clone(), "123".clone(), "manifests".clone(),
-         "public".clone(), "gid".clone()], 123, "public",
-        ["a".clone(), "b".clone(), "c".clone(), "d".clone(),
-         "987654321".clone()])
+        ["depots", "123", "manifests",
+         "public", "gid"], 123, "public",
+        ["a", "b", "c", "d",
+         "987654321"])
     assert gid == .Some(987654321)
-    let missing = sc_cm_manifest_gid(["depots".clone()], 123, "public",
-        ["x".clone()])
+    let missing = sc_cm_manifest_gid(["depots"], 123, "public",
+        ["x"])
     assert missing.is_none()
 }

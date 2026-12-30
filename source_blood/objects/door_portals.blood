@@ -29,7 +29,7 @@ pub const DOOR_PORTALS_SLACK: f32 = 0.01
 pub const DOOR_PORTALS_COVERED: f32 = 0.75
 pub const DOOR_PORTALS_EDGE_ON: f32 = 0.1
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DoorPortalsPolygon {
     count: i32,
     vertices: [CameraPoint3; 8],
@@ -37,7 +37,7 @@ pub struct DoorPortalsPolygon {
     normal_length: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DoorPortalsPortal {
     cluster_indices: [i16; 2],
     plane_index: i32,
@@ -49,7 +49,7 @@ pub struct DoorPortalsPortal {
     plane_normal: CameraVector3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DoorPortalsCluster {
     portal_count: i32,
     portal_indices: [i16; 32],
@@ -69,7 +69,7 @@ pub struct DoorPortalsDoor {
     portals: [[i16; 4]; 2],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DoorPortalsState {
     doors: [DoorPortalsDoor; 256],
     door_count: i32,

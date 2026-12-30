@@ -19,7 +19,6 @@ pub struct MedalLine {
     icons: [i16; 6],
 }
 
-@derive(Copy)
 pub struct MedalLines {
     pending: [i16; 6],
     pending_count: i16,

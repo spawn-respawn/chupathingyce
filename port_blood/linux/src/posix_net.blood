@@ -168,7 +168,6 @@ pub fn posix_port_address_valid(address: [u8]) -> bool {
 
 // to_host_address in posix_net.c under HALO_SOCKADDR_LEN (macOS): rewrite a
 // Winsock sockaddr into the host's length-first layout.
-@derive(Copy)
 pub struct PosixHostAddress {
     ok: bool,
     length: i32,
@@ -220,7 +219,6 @@ pub fn posix_from_host_address(mut address: PosixHostAddress) -> PosixHostAddres
 }
 
 // port_moved_out: copy the address with an in-range game port relocated.
-@derive(Copy)
 pub struct PosixPortMove {
     changed: bool,
     bytes: [u8; 128],

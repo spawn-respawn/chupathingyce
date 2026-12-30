@@ -26,7 +26,6 @@ pub fn plasma_light_empty() -> PlasmaLight {
         vehicle_occlusion: false }
 }
 
-@derive(Copy)
 pub struct PlasmaLightingState {
     lights: [PlasmaLight; 8],
     model_on: bool,

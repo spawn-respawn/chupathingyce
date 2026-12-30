@@ -3392,7 +3392,7 @@ test "hud static element colors clipping and multitexture overlay command" {
         .Multitexture(_) => assert false,
     }
 
-    let no_frames_host = hud_test_host_with(host.bitmap_groups.clone())
+    let no_frames_host = hud_test_host_with(host.bitmap_groups)
     no_frames_host.policy.console_performance_mode = true
     no_frames_host.policy.console_performance_hud_frames = false
     let skipped = hud_draw_state_new()
@@ -3464,10 +3464,10 @@ test "hud multitexture overlay effectors blend mapping and gearbox policy" {
     let no_sequences = Vec.new<HudBitmapGroupSequence>()
     let bitmaps_30 = Vec.new<HudBitmapData>()
     bitmaps_30.push(hud_test_bitmap(301, 4, 4, 0))
-    groups.push(hud_test_group(30, 0, 0, no_sequences.clone(), bitmaps_30))
+    groups.push(hud_test_group(30, 0, 0, no_sequences, bitmaps_30))
     let bitmaps_31 = Vec.new<HudBitmapData>()
     bitmaps_31.push(hud_test_bitmap(302, 6, 3, BITMAPS_FLAG_LINEAR))
-    groups.push(hud_test_group(31, 0, 0, no_sequences.clone(), bitmaps_31))
+    groups.push(hud_test_group(31, 0, 0, no_sequences, bitmaps_31))
     let bitmaps_32 = Vec.new<HudBitmapData>()
     bitmaps_32.push(hud_test_bitmap(303, 8, 8, 0))
     groups.push(hud_test_group(32, 0, 0, no_sequences, bitmaps_32))
@@ -3597,7 +3597,7 @@ test "hud multitexture overlay effectors blend mapping and gearbox policy" {
     }
 
     // MCC linear bitmaps scale texture coordinates by their dimensions.
-    let linear_host = hud_test_host_with(host.bitmap_groups.clone())
+    let linear_host = hud_test_host_with(host.bitmap_groups)
     linear_host.policy.mcc_cache_tags_loaded = true
     let linear_state = hud_draw_state_new()
     hud_draw_multitexture_overlay(overlay, 0, HudDrawPoint { x: 0, y: 0 },
@@ -3625,7 +3625,7 @@ test "hud multitexture overlay effectors blend mapping and gearbox policy" {
     gear_overlay.map_group_indices = [30, 31, 32]
     gear_overlay.map_blending_function = [0, 0]
     gear_overlay.framebuffer_blend_function = HUD_DRAW_BLEND_ADD
-    let gear_host = hud_test_host_with(host.bitmap_groups.clone())
+    let gear_host = hud_test_host_with(host.bitmap_groups)
     gear_host.policy.gearbox_multitexture_blend_modes = true
     let gear_state = hud_draw_state_new()
     hud_draw_multitexture_overlay(gear_overlay, 0,
@@ -3639,7 +3639,7 @@ test "hud multitexture overlay effectors blend mapping and gearbox policy" {
         },
         .Bitmap(_) => assert false,
     }
-    let block_host = hud_test_host_with(host.bitmap_groups.clone())
+    let block_host = hud_test_host_with(host.bitmap_groups)
     block_host.policy.gearbox_block_multitexture_overlays = true
     let block_state = hud_draw_state_new()
     hud_draw_multitexture_overlay(gear_overlay, 0,

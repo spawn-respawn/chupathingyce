@@ -81,7 +81,7 @@ fn game_files_empty_entry() -> GameFilesEntry {
 
 fn game_files_fail(message: str, why_size: i32) -> GameFilesResult {
     let why = if why_size <= 0 {
-        "".clone()
+        ""
     } else if message.len() > (why_size - 1).to_u64() {
         message[0..(why_size - 1).to_u64()].clone()
     } else {
@@ -585,12 +585,12 @@ pub fn game_files_check(input: GameFilesCheckInput)
     if input.document.len() > GAME_FILES_MANIFEST_SIZE {
         return GameFilesCheckResult { ok: false,
             manifest: game_files_empty_manifest(), signer: -1,
-            why: "the manifest is too large".clone() }
+            why: "the manifest is too large" }
     }
     if input.signature.len() > GAME_FILES_SIGNATURE_TEXT_SIZE {
         return GameFilesCheckResult { ok: false,
             manifest: game_files_empty_manifest(), signer: -1,
-            why: "the signature is too long".clone() }
+            why: "the signature is too long" }
     }
     let mut_signature = input.signature.clone()
     let sig_bytes = std.bytes.of_str(mut_signature).view_of()
@@ -603,14 +603,14 @@ pub fn game_files_check(input: GameFilesCheckInput)
     if mut_length != SIGNATURE_SIZE.to_u64() * 2 {
         return GameFilesCheckResult { ok: false,
             manifest: game_files_empty_manifest(), signer: -1,
-            why: "the signature is not 128 hex digits".clone() }
+            why: "the signature is not 128 hex digits" }
     }
     let mut_i: u64 = 0
     while mut_i < GAME_FILES_SHA256_SIZE * 2 {
         if game_files_hex_digit(sig_bytes[mut_i]) < 0 {
             return GameFilesCheckResult { ok: false,
                 manifest: game_files_empty_manifest(), signer: -1,
-                why: "the signature is not 128 hex digits".clone() }
+                why: "the signature is not 128 hex digits" }
         }
         mut_i += 1
     }
@@ -619,7 +619,7 @@ pub fn game_files_check(input: GameFilesCheckInput)
         signer.to_u64() >= input.keys.last_epochs.len() {
         return GameFilesCheckResult { ok: false,
             manifest: game_files_empty_manifest(), signer: -1,
-            why: "the signature does not match".clone() }
+            why: "the signature does not match" }
     }
     let parsed = game_files_parse(input.document,
         input.document.len(), 0)
@@ -631,17 +631,17 @@ pub fn game_files_check(input: GameFilesCheckInput)
     if epoch > input.keys.last_epochs[signer.to_u64()].to_u32() {
         return GameFilesCheckResult { ok: false,
             manifest: parsed.manifest, signer: signer,
-            why: "the serial's epoch is past its key's last".clone() }
+            why: "the serial's epoch is past its key's last" }
     }
     if input.title != "" && input.title != parsed.manifest.title {
         return GameFilesCheckResult { ok: false,
             manifest: parsed.manifest, signer: signer,
-            why: "the manifest is another title's".clone() }
+            why: "the manifest is another title's" }
     }
     if input.language != "" && input.language != parsed.manifest.language {
         return GameFilesCheckResult { ok: false,
             manifest: parsed.manifest, signer: signer,
-            why: "the manifest is another language's".clone() }
+            why: "the manifest is another language's" }
     }
     GameFilesCheckResult { ok: true, manifest: parsed.manifest,
         signer: signer, why: "" }

@@ -135,7 +135,7 @@ pub fn ui_style_value_is_path(value: str) -> bool {
 
 pub fn ui_style_value_cut(value: str, keep: i32,
                           path: bool) -> str {
-    if keep <= 0 { return "...".clone() }
+    if keep <= 0 { return "..." }
     let mut_keep: i32 = keep
     if path {
         if mut_keep.to_u64() >= value.len() { return value.clone() }
@@ -176,7 +176,7 @@ pub fn ui_style_value_fit(value: str, widths: [f32], room: f32) -> str {
         }
         mut_keep -= 1
     }
-    "...".clone()
+    "..."
 }
 
 test "ui overlay style colors and text metrics" {

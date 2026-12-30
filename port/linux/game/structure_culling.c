@@ -1027,7 +1027,7 @@ static void structure_culling_points_build(struct structure_bsp *structure)
 }
 #endif
 
-void structure_culling_set_tests(long tests)
+void structure_culling_set_tests(int32_t tests)
 {
 	int32_t changed = structure_culling_tests ^ tests;
 

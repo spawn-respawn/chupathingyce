@@ -116,7 +116,7 @@ pub struct RenderTuningKnobs {
     cull_pixels: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderTuningState {
     particle_thinning: i16,
     effects: i16,
@@ -593,7 +593,7 @@ pub const RENDER_TUNING_WEATHER_PASS: i32 = 4
 pub const RENDER_PLANAR_FOG_MODE_NORMAL: i32 = 1
 pub const RENDER_SCREENSHOT_TILE_NONE: i32 = -1
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderWindow {
     local_player_index: i16,
     console_window: u8,
@@ -602,7 +602,7 @@ pub struct RenderWindow {
     rasterizer_camera: RenderCamera,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderRenderedCluster {
     cluster_index: i16,
     pad: i16,

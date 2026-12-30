@@ -18,7 +18,7 @@ pub const NETWORK_GAME_COOPERATIVE_NO_PLAYER_COLLISIONS: u8 = 1
 pub const NETWORK_GAME_COOPERATIVE_NO_ALLY_DAMAGE: u8 = 2
 pub const NETWORK_GAME_COOPERATIVE_ENEMY_VEHICLE_ENTRY: u8 = 16
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NetworkMachine {
     name: [u16; 32],
     machine_index: i32,

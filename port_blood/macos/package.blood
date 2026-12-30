@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     entry: "chupa.macos"
     deps: [
-        Dep { name: "chupa.engine", source: .Path { path: "../../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa_render_blood", source: .Path { path: "../../engine/render" }, allow_ffi: true }
     ]
     ffi: Ffi {
         symbols: [

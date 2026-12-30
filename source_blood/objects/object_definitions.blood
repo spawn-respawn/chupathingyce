@@ -55,7 +55,7 @@ pub struct ObjectDefinitionTagReference {
     index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectAttachmentDefinition {
     type: ObjectDefinitionTagReference,
     marker_name: [u8; 33],
@@ -72,7 +72,7 @@ pub struct ObjectDefinitionWidget {
     unused: [i32; 4],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectFunctionDefinition {
     flags: u32,
     period: f32,
@@ -120,7 +120,7 @@ pub struct ObjectChangeColorDefinition {
     permutation_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectDefinition {
     type: i16,
     flags: u16,

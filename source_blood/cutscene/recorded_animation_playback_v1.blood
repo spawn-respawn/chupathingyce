@@ -32,7 +32,7 @@ pub const REC_V1_FACING_LOOKING_ANGLES_SET: i32 = 20
 pub const REC_V1_AIMING_LOOKING_ANGLES_SET: i32 = 21
 pub const REC_V1_FACING_AIMING_LOOKING_ANGLES_SET: i32 = 22
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RecordedAnimationV1Init {
     ok: bool,
     offset: u64,

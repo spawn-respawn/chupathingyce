@@ -45,7 +45,7 @@ pub struct ModelDefinitionsModelMarker {
     instance_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ModelDefinitionsModelNode {
     name: [u8; 32],
     next_sibling_node_index: i16,
@@ -59,7 +59,7 @@ pub struct ModelDefinitionsModelNode {
     runtime_default_inverse_matrix: CameraMatrix4x3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ModelDefinitionsModelRegionPermutation {
     name: [u8; 32],
     flags: i32,
@@ -71,14 +71,14 @@ pub struct ModelDefinitionsModelRegionPermutation {
     marker_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ModelDefinitionsModelRegion {
     name: [u8; 32],
     unused: [i32; 8],
     permutation_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ModelDefinitionsModel {
     flags: u32,
     node_list_checksum: u32,

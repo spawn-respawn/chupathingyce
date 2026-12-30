@@ -151,7 +151,7 @@ int opence_wire_host_machine_reads_shield_look(long machine_index)
 	return (opence_wire_host_machine_features(machine_index) & HALO_PORT_JOIN_LOBBY) != 0;
 }
 
-unsigned opence_wire_host_machine_features(long machine_index)
+unsigned opence_wire_host_machine_features(int32_t machine_index)
 {
 	return machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES ?
 		opence_wire_host.machines[machine_index] : 0;

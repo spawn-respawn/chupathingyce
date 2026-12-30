@@ -43,7 +43,7 @@ pub struct DebugDrawRequest {
     vertex_offset: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DebugRenderState {
     cull_none: bool,
     blend_enable: bool,

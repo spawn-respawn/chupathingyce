@@ -47,7 +47,7 @@ pub struct MotionSensorVertex {
     position: [f32; 2],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct MotionSensorPixelShader {
     texture_modes: u32,
     combiner_count: u32,
@@ -91,7 +91,7 @@ pub struct MotionSensorMissingMemory {
     error: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct MotionSensorBeginEffect {
     active: bool,
     target: i16,
@@ -112,7 +112,7 @@ pub struct MotionSensorBeginEffect {
     pixel_shader: MotionSensorPixelShader,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct MotionSensorBlipEffect {
     texture_bitmap_index: i32,
     large_blip: bool,
@@ -120,7 +120,7 @@ pub struct MotionSensorBlipEffect {
     draw: MotionSensorDrawRequest,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct MotionSensorEndEffect {
     drew: bool,
     target_restored: bool,

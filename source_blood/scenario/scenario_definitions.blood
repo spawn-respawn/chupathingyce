@@ -70,7 +70,7 @@ pub struct ScenarioObjectPermutation {
     unused2: [u32; 2],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioWeaponDatum {
     object: ScenarioObjectDatum,
     permutation: ScenarioObjectPermutation,
@@ -98,7 +98,7 @@ pub struct PlayerStartingLocation {
     unused1c: [u8; 24],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioCutsceneCameraPoint {
     flags: i32,
     name: [u8; 32],
@@ -130,7 +130,7 @@ pub struct ScenarioStartingProfileWeapon {
     rounds_total: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioStartingProfile {
     name: [u8; 32],
     starting_health_modifier: f32,
@@ -151,7 +151,7 @@ pub struct EncounterPlayerStartingLocation {
     unknown1c: [u8; 24],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioNetgameFlag {
     position: CameraPoint3,
     facing: f32,
@@ -160,7 +160,7 @@ pub struct ScenarioNetgameFlag {
     unused: [i32; 32],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioNetgameEquipment {
     flags: i32,
     game_type: [i16; 4],
@@ -174,7 +174,7 @@ pub struct ScenarioNetgameEquipment {
     unused2: [i32; 12],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ScenarioStartingEquipment {
     flags: i32,
     game_type: [i16; 4],

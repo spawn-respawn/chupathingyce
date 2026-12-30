@@ -14,7 +14,7 @@ pub const LATE_JOIN_NAME_LENGTH: i32 = 12
 pub const LATE_JOIN_MAXIMUM_PLAYERS: i32 = 32
 pub const LATE_JOIN_MAXIMUM_LOCAL_PLAYERS: i32 = 4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LateJoinState {
     held: [i32; 32],
     held_at: [i32; 32],

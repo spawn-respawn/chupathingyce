@@ -167,7 +167,7 @@ pub struct BinkRealtime {
     frames_data_rate: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkDebugOverlay {
     present: bool,
     realtime: BinkRealtime,
@@ -179,7 +179,7 @@ pub struct BinkDebugOverlay {
     bounds: BinkRect,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkPlaybackEffect {
     rad_memory_set: bool,
 
@@ -239,7 +239,7 @@ pub struct BinkPlaybackEffect {
     error_no_memory_pool: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkPlaybackState {
     initialized: bool,
     needs_decode: bool,
@@ -282,7 +282,7 @@ pub struct BinkGamepadState {
     buttons: [u8; 16],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkInputState {
     mouse_button_0_down: bool,
     mouse_button_1_down: bool,
@@ -315,14 +315,14 @@ pub struct BinkPlaybackStartInputs {
     available_physical_bytes: u64,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkPlaybackUpdateInputs {
     wait_ready: bool,
     filesystem_check_thread_active: bool,
     input: BinkInputState,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BinkPlaybackDrawInputs {
     screen_bounds: BinkRect,
     frame_bounds: BinkRect,

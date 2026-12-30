@@ -179,7 +179,7 @@ pub struct FxParticleSystemType {
     particle_states: FxParticleTagBlock,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FxParticleSystemDefinition {
     reserved00: [u8; 0x38],
     system_update_point_physics: FxParticleTagReference,

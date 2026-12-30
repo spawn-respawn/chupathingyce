@@ -152,7 +152,7 @@ pub fn mcc_resources_fingerprint(state: MccResourcesRuntime,
 
 pub fn mcc_resources_inspect(name: str, source: str, checksum: u32)
     -> (bool, str) {
-    if name == "" || source == "" { return (false, "no resource".clone()) }
+    if name == "" || source == "" { return (false, "no resource") }
     (true, "${name} (${source}): ${checksum}")
 }
 
@@ -175,7 +175,7 @@ test "mcc resources selection reads and fingerprints" {
     let state = mcc_resources_empty()
     let mut_res = Vec.with_capacity<MccResource>(1)
     mut_res.push(MccResource { present: true, r#type: 1,
-        name: "shared".clone(), path: "a".clone(), size: 100, checksum: 7 })
+        name: "shared", path: "a", size: 100, checksum: 7 })
     let full = MccResourcesRuntime { resources: mut_res, selected: 0 }
     assert mcc_resources_candidates(full) == 1
     let found = mcc_resource_get(full, 1)

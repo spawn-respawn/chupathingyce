@@ -91,7 +91,6 @@ pub fn muzzle_pulse_empty() -> MuzzlePulse {
         shot_tick: 0, trigger: 0, start: 0.0, radius: 0.0, duration: 0.0 }
 }
 
-@derive(Copy)
 pub struct MuzzleState {
     pulses: [MuzzlePulse; 8],
 }
@@ -198,7 +197,6 @@ pub struct MuzzleVector {
     z: f32,
 }
 
-@derive(Copy)
 pub struct MuzzlePositionInput {
     weapon_present: bool,
     unit_present: bool,

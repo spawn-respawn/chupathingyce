@@ -37,7 +37,7 @@ pub const NAVIGATION_PROBE_PROGRESS_OK: u32 = 0
 pub const NAVIGATION_PROBE_PROGRESS_REPLAN: u32 = 1
 pub const NAVIGATION_PROBE_PROGRESS_FAILED: u32 = 2
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NavigationProbeState {
     status: u32,
     goal: BotNavigationPoint,

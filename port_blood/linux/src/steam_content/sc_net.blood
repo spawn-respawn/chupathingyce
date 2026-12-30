@@ -169,9 +169,9 @@ test "sc net wait and case-insensitive prefix" {
 }
 
 test "sc net http headers chunks and lines" {
-    let headers = sc_net_http_headers(["Content-Length: 42".clone(),
-        "Transfer-Encoding: chunked".clone(), "Connection: close".clone(),
-        "".clone()])
+    let headers = sc_net_http_headers(["Content-Length: 42",
+        "Transfer-Encoding: chunked", "Connection: close",
+        ""])
     assert headers.content_length == 42 && headers.chunked && headers.close
     assert !headers.keep
     assert sc_net_parse_chunk_size("1a\r\n") == 26

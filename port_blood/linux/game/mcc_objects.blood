@@ -24,7 +24,6 @@ pub struct MccObjectColorExtrapolateResult {
     color: MccObjectColor,
 }
 
-@derive(Copy)
 pub struct MccBoatControl {
     ground_friction_velocity: f32,
     water_friction_velocity: f32,

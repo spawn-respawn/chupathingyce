@@ -44,7 +44,7 @@ pub struct GlassArgbColor {
     blue: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GlassDefinition {
     flags: u16,
     tint_color: GlassRgbColor,

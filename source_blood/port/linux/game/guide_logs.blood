@@ -29,7 +29,6 @@ pub const GUIDE_LOGS_ACTION_COPY: i32 = 3
 pub const GUIDE_LOGS_ACTION_RETRY: i32 = 4
 pub const GUIDE_LOGS_ACTION_OPEN_FOLDER: i32 = 5
 
-@derive(Copy)
 pub struct GuideLogsView {
     open: bool,
     option: i16,

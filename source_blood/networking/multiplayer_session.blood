@@ -8,7 +8,6 @@ pub const MULTIPLAYER_ROLE_NONE: i32 = 0
 pub const MULTIPLAYER_ROLE_HOST: i32 = 1
 pub const MULTIPLAYER_ROLE_CLIENT: i32 = 2
 
-@derive(Copy)
 pub struct MultiplayerRemotePlayer {
     present: bool,
     has_action: bool,

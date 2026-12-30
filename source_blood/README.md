@@ -82,7 +82,9 @@ variant/options save/load, and whole-image game-state checkpoints with header
 expectation and CRC verification. `saved games/campaign_checkpoint.blood`
 captures and restores owned world/campaign state for death respawns, and
 `saved games/campaign_save.blood` persists completion flags through the player
-profile file and durable host file service. The main loop restores checkpoints
+profile file and durable host file service. Persisted checkpoints keep the
+legacy resume image and store a sidecar with the complete object map,
+campaign/HS script graph, effects, devices, vehicles and projectile state. The main loop restores checkpoints
 on death and automatically transitions through all ten campaign missions.
 
 Run `blood test source_blood/scenario source_blood/hs source_blood/cutscene

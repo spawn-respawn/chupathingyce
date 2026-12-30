@@ -8,7 +8,7 @@ pub const SERVER_SHARED_BANS_MAXIMUM_LISTED: i32 = 200
 pub const SERVER_SHARED_BANS_REFUSAL_LOG_SECONDS: i64 = 60
 
 pub fn server_name(status_name: str) -> str {
-    if status_name == "" { "server".clone() } else { status_name.clone() }
+    if status_name == "" { "server" } else { status_name.clone() }
 }
 
 pub struct SharedBanRefusalState {
@@ -35,7 +35,7 @@ pub fn check(state: SharedBanRefusalState, matched: bool, entry_id: str,
         last_refused_time: state.last_refused_time }
     if !matched { return SharedBanCheckResult { matched: false,
         state: mut_state, log: "" } }
-    let mut_log = "".clone()
+    let mut_log = ""
     if mut_state.last_refused != entry_id ||
         now - mut_state.last_refused_time >=
             SERVER_SHARED_BANS_REFUSAL_LOG_SECONDS {
@@ -49,7 +49,7 @@ pub fn check(state: SharedBanRefusalState, matched: bool, entry_id: str,
 }
 
 pub fn dotted(address: u32, p2p_real: u32) -> str {
-    if address == 0 { return "".clone() }
+    if address == 0 { return "" }
     let mut_address = address
     if (address & 0xffc00000) == 0x64400000 {
         if p2p_real != 0 { mut_address = p2p_real }
@@ -58,9 +58,9 @@ pub fn dotted(address: u32, p2p_real: u32) -> str {
 }
 
 pub fn left_text(until: i64, now: u32, duration_text: str) -> str {
-    if until == 0 { return "forever".clone() }
+    if until == 0 { return "forever" }
     let u = until.to_u32()
-    if u <= now { return "over".clone() }
+    if u <= now { return "over" }
     "${duration_text} left"
 }
 
@@ -79,7 +79,7 @@ pub fn server_shared_bans_ban_machine(file_on: bool, machine_index: i32,
     address: u32, p2p_real: u32, names: str, reason: str, until: u32,
     hardware_id: str, identity: str, server: str, add_ok: bool, id: str)
     -> (bool, str) {
-    if !file_on { return (false, "".clone()) }
+    if !file_on { return (false, "") }
     let address_text = dotted(address, p2p_real)
     let _ = machine_index
     let _ = until
@@ -88,7 +88,7 @@ pub fn server_shared_bans_ban_machine(file_on: bool, machine_index: i32,
     let _ = server
     let _ = reason
     let _ = names
-    let new_id = if add_ok { id.clone() } else { "".clone() }
+    let new_id = if add_ok { id.clone() } else { "" }
     (add_ok, new_id)
 }
 
@@ -119,11 +119,11 @@ pub fn server_shared_bans_unban(file_on: bool, word: str, lifted: i32,
                                 entry_id: str, players: str)
     -> (bool, str) {
     if !file_on { return (false,
-        "no shared bans file here (HALO_DEDICATED_SHARED_BANS)".clone()) }
+        "no shared bans file here (HALO_DEDICATED_SHARED_BANS)") }
     if lifted == -1 { return (false,
         "more than one shared ban starts ${word}: give more of its digits".clone()) }
     if lifted == -2 { return (false,
-        "the shared bans file could not be written: nothing changed".clone()) }
+        "the shared bans file could not be written: nothing changed") }
     if lifted != 1 { return (false,
         "no shared ban ${word} (sv_banlist shows each as G and 8 hex digits)".clone()) }
     (true, "shared ban G${entry_id} (${players}) lifted on every server sharing the file".clone())

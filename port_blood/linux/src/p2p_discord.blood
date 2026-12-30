@@ -207,7 +207,7 @@ pub fn register_launch(state: DiscordState, application: str)
     -> DiscordState {
     let mut_s = discord_copy(state)
     let mut_app = p2p_discord_sanitize(application, false, 32)
-    if mut_app == "" { mut_app = "0".clone() }
+    if mut_app == "" { mut_app = "0" }
     mut_s.application = mut_app
     mut_s
 }

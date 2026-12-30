@@ -40,7 +40,6 @@ pub struct ModHudPicture {
     file: i32,
 }
 
-@derive(Copy)
 pub struct ModHudPictures {
     pictures: [ModHudPicture; 64],
     count: i32,

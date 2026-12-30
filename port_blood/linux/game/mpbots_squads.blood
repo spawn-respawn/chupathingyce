@@ -31,7 +31,6 @@ pub const MPBOTS_PACE_TICKS: i32 = TICKS_PER_SECOND * 6
 @derive(Copy)
 pub struct Point3 { x: f32, y: f32, z: f32 }
 
-@derive(Copy)
 pub struct MpBotsSquadBot {
     player_index: i32,
     team: i32,
@@ -248,7 +247,7 @@ pub fn mpbots_squads_bot_dead(mut bots: Vec<MpBotsSquadBot>, bot_index: i32) {
 
 pub fn mpbots_squads_report(squads: MpBotsSquadsState, now: i32,
                             enabled: bool) -> str {
-    if !enabled { return "".clone() }
+    if !enabled { return "" }
     "mpbots: squads at tick ${now}: ${squads.squads} squads; callouts ${squads.callouts_made}, gone to help ${squads.helps}, followed the leader ${squads.follows}, held for the partner ${squads.paces}"
 }
 

@@ -140,7 +140,7 @@ pub fn xgpu_mcc_texture_get(state: MccTextureBridge, bitmap: u32)
     -> Option<(u32, str)> {
     if mcc_texture_bridge_find(state, bitmap) is .Some(entry) {
         if entry.texture != 0 { return .Some((entry.texture,
-            "cache".clone())) }
+            "cache")) }
     }
     .None
 }

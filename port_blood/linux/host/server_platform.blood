@@ -95,7 +95,7 @@ pub fn server_platform_start_for_setup(control_setting: str,
 pub fn server_platform_reach_listing_name(listing: i32) -> str {
     if listing >= 0 && listing < 7 {
         SERVER_PLATFORM_REACH_LISTINGS[listing.to_u64()].clone()
-    } else { "no_list".clone() }
+    } else { "no_list" }
 }
 
 pub fn server_platform_reach_listing_reason(listing: i32) -> str {
@@ -106,28 +106,28 @@ pub fn server_platform_reach_listing_reason(listing: i32) -> str {
 
 pub fn server_platform_reach_upnp(internet: bool, upnp: i32,
                                   upnp_allowed: bool) -> str {
-    if !internet { "off".clone() }
-    else if upnp == 1 { "forwarded".clone() }
-    else if !upnp_allowed { "off".clone() }
-    else if upnp == 2 { "no_router".clone() }
-    else if upnp == 3 { "refused".clone() }
-    else { "not_asked".clone() }
+    if !internet { "off" }
+    else if upnp == 1 { "forwarded" }
+    else if !upnp_allowed { "off" }
+    else if upnp == 2 { "no_router" }
+    else if upnp == 3 { "refused" }
+    else { "not_asked" }
 }
 
 pub fn server_platform_reach_nat(internet: bool, strict: bool,
                                  stun_answers: i32,
                                  settled: bool) -> str {
-    if !internet { "off".clone() }
-    else if strict { "strict".clone() }
+    if !internet { "off" }
+    else if strict { "strict" }
     else if stun_answers >= 2 || (settled && stun_answers > 0) {
-        "open".clone()
-    } else if !settled { "checking".clone() }
-    else { "unknown".clone() }
+        "open"
+    } else if !settled { "checking" }
+    else { "unknown" }
 }
 
 pub fn server_platform_reach_listing_failure(listing: i32, status: i32)
     -> str {
-    if listing != 6 { return "".clone() }
+    if listing != 6 { return "" }
     if status != 0 { " (HTTP ${status})" } else { " (no answer)" }
 }
 
@@ -145,11 +145,11 @@ test "server platform settings and playlist names" {
     assert !server_platform_playlist_name_valid("a.tx", 200)
     assert !server_platform_playlist_name_valid("free.txt", 4)
     let played = server_platform_setup_playlist(
-        ["free_for_all.txt".clone(), "b.txt".clone(), "a.txt".clone(),
-         "bad.log".clone()], [false, true, true, true])
+        ["free_for_all.txt", "b.txt", "a.txt",
+         "bad.log"], [false, true, true, true])
     assert played == .Some("playlists/a.txt")
     let free = server_platform_setup_playlist(
-        ["free_for_all.txt".clone()], [true])
+        ["free_for_all.txt"], [true])
     assert free == .Some("playlists/free_for_all.txt")
     assert server_platform_setup_playlist([], []) == .None
 }

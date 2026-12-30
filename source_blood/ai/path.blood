@@ -67,7 +67,7 @@ pub struct AiPathStep {
     point: AiPathPoint,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiPathNode {
     child_node_index: i32,
     parent_node_index: i32,
@@ -167,7 +167,7 @@ pub struct AiPathHeapEntry {
     quantized_cost_estimate: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiPathHeap {
     entries: [AiPathHeapEntry; 128],
     count: i32,

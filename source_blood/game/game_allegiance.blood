@@ -30,7 +30,7 @@ pub struct GameAllegianceRecord {
     current_incident_decay_time: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GameAllegianceGlobals {
     allegiance_count: i16,
     allegiances: [GameAllegianceRecord; 8],

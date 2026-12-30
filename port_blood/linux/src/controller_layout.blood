@@ -321,9 +321,9 @@ pub fn controller_layout_game_preset_title(game: i32, preset: i32) -> str {
         mut_preset = 0
     }
     if g == CONTROLLER_GAME_HALO3 {
-        if mut_preset == 0 { "DEFAULT".clone() } else { "PRESET ${mut_preset}" }
+        if mut_preset == 0 { "DEFAULT" } else { "PRESET ${mut_preset}" }
     } else if g == CONTROLLER_GAME_HALO2 {
-        if mut_preset == 0 { "DEFAULT".clone() } else { "HALO 2 ${mut_preset}" }
+        if mut_preset == 0 { "DEFAULT" } else { "HALO 2 ${mut_preset}" }
     } else { controller_layout_preset_title(mut_preset) }
 }
 

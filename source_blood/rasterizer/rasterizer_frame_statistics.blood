@@ -16,7 +16,7 @@ pub const RASTERIZER_TRIANGLE_BUFFER_PRECOMPILED_STRIP: i16 = 1
 pub const RASTERIZER_NUMBER_OF_VERTICES_PER_TRIANGLE: i32 = 3
 pub const RASTERIZER_NUMBER_OF_VERTICES_PER_QUADRILATERAL: i32 = 4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerFrameStatistics {
     frames_per_second: f32,
     fps_sample_count: i16,

@@ -28,7 +28,7 @@ pub fn u16(bytes: [u8]) -> u32 {
 }
 
 pub fn device_name(part: u16) -> str {
-    if part == 0 { "hda1".clone() } else { "part${part}" }
+    if part == 0 { "hda1" } else { "part${part}" }
 }
 
 pub fn sc_name_safe(name: str) -> bool {
@@ -142,9 +142,9 @@ test "depot fields names and safety" {
     assert !sc_name_safe("maps/../x")
     assert !sc_name_safe("")
     assert name_order("a", "b") == -1 && name_order("a", "a") == 0
-    let parsed = sc_manifest_parse(["a.map".clone(), "b.map".clone()])
+    let parsed = sc_manifest_parse(["a.map", "b.map"])
     assert parsed.0 && names_unique(parsed.1)
-    assert !sc_manifest_parse(["a.map".clone(), "a.map".clone()]).0
+    assert !sc_manifest_parse(["a.map", "a.map"]).0
     assert file_name([0u8; 4], false, [97, 46, 109, 0]) is .Some("a.m")
 }
 

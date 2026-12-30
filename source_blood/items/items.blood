@@ -139,7 +139,7 @@ pub struct ItemInventoryUpdate {
     clear_location: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ItemAccelerateInput {
     flags: u32,
     object_flags: u32,

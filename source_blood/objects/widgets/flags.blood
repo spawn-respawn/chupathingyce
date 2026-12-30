@@ -27,7 +27,7 @@ pub const FLAGS_TESSELATE_BOTTOM_LEFT: i16 = 3
 pub const FLAGS_TESSELATE_TOP_RIGHT: i16 = 4
 pub const FLAGS_TESSELATE_BOTTOM_RIGHT: i16 = 5
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FlagAttachmentLayout {
     attachment_y: [i16; 5],
     y_attachments: [i16; 40],

@@ -98,7 +98,7 @@ pub struct TickResult {
     effects: SimEffects,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct EncounterStepResult {
     ok: bool,
     encounter: SimEncounter,
@@ -106,7 +106,7 @@ pub struct EncounterStepResult {
     hit: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct PoseSnapshot {
     active: bool,
     hidden: [bool; 3],

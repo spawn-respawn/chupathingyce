@@ -3,7 +3,6 @@ Package {
     version: "0.1.0"
     entry: "chupa.halo.main"
     deps: [
-        Dep { name: "chupa.macos", source: .Path { path: "../port_blood/macos" }, allow_ffi: true }
         Dep { name: "chupa.app", source: .Path { path: "../engine/app" }, allow_ffi: true }
         Dep { name: "chupa.halo.focus", source: .Path { path: "camera/focus" } }
         Dep { name: "chupa.halo.cache", source: .Path { path: "cache" } }
@@ -11,7 +10,20 @@ Package {
         Dep { name: "chupa.halo.objects", source: .Path { path: "objects/storage" }, allow_ffi: true }
         Dep { name: "chupa.halo.classes", source: .Path { path: "sound" }, allow_ffi: true }
         Dep { name: "chupa_halo_banks", source: .Path { path: "port/linux/game/v5" }, allow_ffi: true }
-        Dep { name: "chupa.engine", source: .Path { path: "../engine/chupa" }, allow_ffi: true }
+        Dep { name: "chupa_ai_blood", source: .Path { path: "../engine/ai" }, allow_ffi: true }
+        Dep { name: "chupa_animation_blood", source: .Path { path: "../engine/animation" }, allow_ffi: true }
+        Dep { name: "chupa_assets_blood", source: .Path { path: "../engine/assets" }, allow_ffi: true }
+        Dep { name: "chupa_audio_blood", source: .Path { path: "../engine/audio" }, allow_ffi: true }
+        Dep { name: "chupa_entities_blood", source: .Path { path: "../engine/entities" }, allow_ffi: true }
+        Dep { name: "chupa_input_blood", source: .Path { path: "../engine/input" }, allow_ffi: true }
+        Dep { name: "chupa_math_blood", source: .Path { path: "../engine/math" }, allow_ffi: true }
+        Dep { name: "chupa_memory_blood", source: .Path { path: "../engine/memory" }, allow_ffi: true }
+        Dep { name: "chupa_navigation_blood", source: .Path { path: "../engine/navigation" }, allow_ffi: true }
+        Dep { name: "chupa_physics_blood", source: .Path { path: "../engine/physics" }, allow_ffi: true }
+        Dep { name: "chupa_platform_blood", source: .Path { path: "../engine/platform" }, allow_ffi: true }
+        Dep { name: "chupa_render_blood", source: .Path { path: "../engine/render" }, allow_ffi: true }
+        Dep { name: "chupa_serialization_blood", source: .Path { path: "../engine/serialization" }, allow_ffi: true }
+        Dep { name: "chupa_simulation_blood", source: .Path { path: "../engine/simulation" }, allow_ffi: true }
     ]
     ffi: Ffi { symbols: [
         "chupa_blood_halo_state_clock_valid",

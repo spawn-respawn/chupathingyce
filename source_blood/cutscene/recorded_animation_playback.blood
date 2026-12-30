@@ -51,7 +51,7 @@ pub struct RecordedAnimationPlaybackCursor {
     ticks: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RecordedAnimationPlaybackInit {
     ok: bool,
     offset: u64,

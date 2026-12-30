@@ -141,7 +141,7 @@ pub struct BotFriendlyUnit {
     same_vehicle: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BotAttackInput {
     valid_player: bool,
     valid_unit: bool,

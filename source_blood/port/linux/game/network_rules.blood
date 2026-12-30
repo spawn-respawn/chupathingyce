@@ -712,7 +712,7 @@ pub fn network_rules_static_within(distance_squared: f32, radius: f32,
     limit >= 0.0 && distance_squared <= limit * limit
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NetworkRulesLayout {
     version: u32,
     settings_size: i32,

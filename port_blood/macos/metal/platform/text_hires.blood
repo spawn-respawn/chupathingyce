@@ -117,7 +117,6 @@ pub struct TextHiresGlyphRasterRequest {
     height: i32,
 }
 
-@derive(Copy)
 pub struct TextHiresGlyphOutcome {
     present: bool,
     glyph: TextHiresGlyph,
@@ -344,15 +343,15 @@ pub fn text_hires_font_load(mut state: TextHiresState, font_index: i32,
     let mut_index = font_index.to_u64()
     let font_tag = state.fonts[mut_index].tag.clone()
     state.fonts[mut_index].scale = 0.0f32
-    let _found = embedded_font(embedded, font_tag.clone())
+    let _found = embedded_font(embedded, font_tag)
     if !embedded_present {
         return TEXT_HIRES_LOG_NO_FONT
     }
-    let mut_width = if embedded_width(embedded, font_tag.clone()) > 0.0f32 {
-        embedded_width(embedded, font_tag.clone())
+    let mut_width = if embedded_width(embedded, font_tag) > 0.0f32 {
+        embedded_width(embedded, font_tag)
     } else { 1.0f32 }
     state.fonts[mut_index].width = mut_width
-    let use_player = if embedded_role_large(embedded, font_tag.clone()) {
+    let use_player = if embedded_role_large(embedded, font_tag) {
         state.player_large_data
     } else {
         state.player_small_data

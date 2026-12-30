@@ -80,7 +80,7 @@ pub struct ClusterPartitionReference {
     next_reference_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ClusterPartitionRuntime {
     cluster_first_data_references: [i32; 512],
     port_modification_count: u32,
@@ -95,7 +95,7 @@ pub struct ClusterPartitionConnectResult {
     full_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ReferenceListFullTracker {
     array_ids: [i32; 8],
     suppressed_counts: [u32; 8],

@@ -21,7 +21,7 @@ int32_t port_mods_played(void);
 /* the file a tag's path names (its name and extension: "sound\x.sound",
 any case, either slash) of the mods played on the map `map_name` (its
 file's name: "a10"), the one loaded last; -1 if none has it */
-long port_mods_file_find(const char *tag_file, const char *map_name);
+int32_t port_mods_file_find(const char *tag_file, const char *map_name);
 /* the file of the mods played that replaces one of the game's own files
 (port/assets: a mod's assets folder), by its path there ("medals/victory.png",
 any case, either slash), the one loaded last, whatever the map; -1 if none

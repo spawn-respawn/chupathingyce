@@ -167,8 +167,8 @@ test "bsp sets find selection and apply" {
     let state = opensauce_bsp_sets_empty()
     assert bsp_sets_u16([1, 2]) == 513
     let sets = Vec.with_capacity<str>(2)
-    sets.push("set_a".clone())
-    sets.push("set_b".clone())
+    sets.push("set_a")
+    sets.push("set_b")
     let loaded = opensauce_bsp_sets_tags_loaded(state, sets)
     assert loaded.loaded && loaded.sets.len() == 2
     assert bsp_sets_find(loaded.sets, "set_b") == 1

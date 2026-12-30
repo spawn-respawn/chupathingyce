@@ -4,8 +4,8 @@ GAME_ENGINE.H
 header included in hcex build.
 */
 
-#ifndef __GAME_ENGINE_H
-#define __GAME_ENGINE_H
+#ifndef GAME_ENGINE_H
+#define GAME_ENGINE_H
 #include <stdint.h>
 #pragma once
 
@@ -491,7 +491,7 @@ void game_engine_bomb_host_traits(struct game_variant const *variant);
 /* a melee-only Bomb game: and the map's energy sword in the unit's hands,
 if the map has one players can use */
 boolean game_engine_bomb_melee_only(void);
-void game_engine_bomb_give_sword(long unit_index);
+void game_engine_bomb_give_sword(int32_t unit_index);
 /* a custom loadout's weapon's definition on this map (_loadout_weapon_*;
 NONE for one the map lacks) */
 long game_engine_loadout_weapon_definition(byte weapon);

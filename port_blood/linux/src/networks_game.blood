@@ -16,7 +16,7 @@ pub fn networks_game_merge(flags_a: u32, flags_b: u32) -> u32 {
 }
 
 pub fn networks_game_display_name(name: str) -> str {
-    if name.len() == 0 { "Untitled".clone() } else { name[0..std.f64.min(31.0, name.len().to_f64()).to_u64()].clone() }
+    if name.len() == 0 { "Untitled" } else { name[0..std.f64.min(31.0, name.len().to_f64()).to_u64()].clone() }
 }
 
 pub fn networks_game_compatible(version_a: i32, version_b: i32,

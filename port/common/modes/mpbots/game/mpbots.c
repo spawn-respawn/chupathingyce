@@ -3897,8 +3897,7 @@ static void mpbots_shortcut_drop(struct mpbots_bot *bot, char const *why);
 
 /* asks for a path from where the bot's unit is to its goal */
 static void mpbots_vehicle_forget(struct mpbots_bot *bot);
-static void mpbots_vehicle_avoid(struct mpbots_bot *bot, long vehicle_index, long ticks);
-static void mpbots_vehicle_avoid(struct mpbots_bot *bot, long vehicle_index, long ticks);
+static void mpbots_vehicle_avoid(struct mpbots_bot *bot, int32_t vehicle_index, int32_t ticks);
 static void mpbots_turret_give_up(struct mpbots_bot *bot, real_point3d const *position, char const *why, real away, boolean note);
 
 /* port: a goal the bot finds no way to (ai_nav.c: no hop joins its

@@ -76,7 +76,7 @@ pub struct RasterizerTextQuad {
     v1: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerTextQuadPair {
     count: i32,
     quads: [RasterizerTextQuad; 2],

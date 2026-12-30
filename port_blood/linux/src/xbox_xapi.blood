@@ -84,7 +84,7 @@ pub fn save_directory_for(root: str, name: [u16]) -> str {
 
 pub fn save_read_name(meta_text: str, meta_open: bool) -> (bool, str) {
     let _ = meta_text
-    (meta_open, if meta_open { meta_text.clone() } else { "".clone() })
+    (meta_open, if meta_open { meta_text.clone() } else { "" })
 }
 
 pub fn XCreateSaveGame(root: str, save_name: [u16], exists: bool,
@@ -92,16 +92,16 @@ pub fn XCreateSaveGame(root: str, save_name: [u16], exists: bool,
                        buffer_size: u32) -> (u32, str) {
     let directory = save_directory_for(root, save_name)
     if exists && creation_disposition == CREATE_NEW {
-        return (ERROR_ALREADY_EXISTS, "".clone())
+        return (ERROR_ALREADY_EXISTS, "")
     }
     if !exists && creation_disposition == OPEN_EXISTING {
-        return (ERROR_PATH_NOT_FOUND, "".clone())
+        return (ERROR_PATH_NOT_FOUND, "")
     }
     if !exists && !write_ok {
-        return (ERROR_ACCESS_DENIED, "".clone())
+        return (ERROR_ACCESS_DENIED, "")
     }
     if buffer_size > 0 && directory.len() + 1 > buffer_size.to_u64() {
-        return (ERROR_INSUFFICIENT_BUFFER, "".clone())
+        return (ERROR_INSUFFICIENT_BUFFER, "")
     }
     (ERROR_SUCCESS, directory)
 }
@@ -124,7 +124,7 @@ pub fn save_game_find_destroy(open: bool, destroy_ok: bool) -> bool {
 pub fn save_game_find_fill(entry_is_dir: bool, meta_ok: bool,
                            directory: str, name: str)
     -> (bool, str) {
-    if !entry_is_dir || !meta_ok { return (false, "".clone()) }
+    if !entry_is_dir || !meta_ok { return (false, "") }
     (true, "${directory}${name}\\")
 }
 
@@ -135,7 +135,7 @@ pub fn XFindFirstSaveGame(entries: Vec<[bool; 3]>) -> (bool, str) {
         if e[0] && e[1] && e[2] { return (true, "save") }
         mut_i += 1
     }
-    (false, "".clone())
+    (false, "")
 }
 
 pub fn XFindNextSaveGame(has_next: bool, fill_ok: bool) -> bool {
@@ -152,7 +152,7 @@ pub fn XSetNicknameW(nickname: str) -> (u32, str) {
 pub fn XFindFirstNicknameW(state: XboxSaveState, size: u64)
     -> (bool, str, u32) {
     if state.nickname == "" || size == 0 {
-        return (false, "".clone(), ERROR_NO_MORE_FILES)
+        return (false, "", ERROR_NO_MORE_FILES)
     }
     let limit = if state.nickname.len() > size - 1 { size - 1 }
         else { state.nickname.len() }
@@ -236,8 +236,8 @@ test "xapi language launch and save paths" {
 test "xapi nicknames and signature state" {
     let nick = XSetNicknameW("player one")
     assert nick.0 == ERROR_SUCCESS && nick.1 == "player one"
-    let state = XboxSaveState { nickname: "bob".clone(), exists: true,
-        meta_name: "save".clone() }
+    let state = XboxSaveState { nickname: "bob", exists: true,
+        meta_name: "save" }
     let found = XFindFirstNicknameW(state, 16)
     assert found.0 && found.1 == "bob"
     let sig = XCalculateSignatureBegin(1)

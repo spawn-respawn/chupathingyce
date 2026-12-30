@@ -212,8 +212,8 @@ test "survey counts notes and summary" {
     let summary = opensauce_survey_scripts_summary(fixed, 1, 4, 2, 8)
     assert summary.text == "scripts: 1/4 dropped, globals: 2/8 dropped"
     let names = Vec.with_capacity<str>(2)
-    names.push("b".clone())
-    names.push("a".clone())
+    names.push("b")
+    names.push("a")
     assert survey_sort_names(names)[0] == "a"
     assert survey_count(names, "b") == 1
 }

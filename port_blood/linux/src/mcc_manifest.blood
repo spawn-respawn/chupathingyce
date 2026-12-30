@@ -206,7 +206,7 @@ pub fn mcc_manifest_load(input: MccManifestLoadInput)
         if !mut_valid {
             return MccManifestLoadResult { status: -1,
                 manifest: mcc_manifest_empty(),
-                reason: "Unsupported campaign mission kind or scenario path.".clone() }
+                reason: "Unsupported campaign mission kind or scenario path." }
         }
         let mut_other: i32 = 0
         while mut_other < mut_i {
@@ -217,7 +217,7 @@ pub fn mcc_manifest_load(input: MccManifestLoadInput)
         if mut_other != mut_i {
             return MccManifestLoadResult { status: -1,
                 manifest: mcc_manifest_empty(),
-                reason: "Duplicate campaign mission filenames are ambiguous.".clone() }
+                reason: "Duplicate campaign mission filenames are ambiguous." }
         }
         mut_manifest.missions.push(MccManifestMission {
             name: mission.name.clone(), title: mission.title.clone() })
@@ -325,9 +325,9 @@ pub fn mcc_manifest_metadata_digest(input: MccManifestDigestInput)
                 digest: mut_digest, paths: paths }
         }
     }
-    paths.push("modinfo.json".clone())
+    paths.push("modinfo.json")
     if input.item_has_campaign {
-        paths.push("campaigninfo.json".clone())
+        paths.push("campaigninfo.json")
     }
     let mut_matches: i32 = 0
     let mut_chosen: i32 = -1

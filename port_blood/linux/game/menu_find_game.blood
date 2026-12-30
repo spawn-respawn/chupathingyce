@@ -58,7 +58,7 @@ pub fn menu_find_game_rows(offline: bool, access: i32, can_cancel: bool,
 pub fn menu_find_game_help_line(offline: bool, message: str,
                                 link_note: Option<str>, access: i32)
     -> (str, bool) {
-    if offline { return ("Internet play is off.".clone(), false) }
+    if offline { return ("Internet play is off.", false) }
     if message.len() > 0 { return (message.clone(), true) }
     if access == MENU_FIND_GAME_OPEN {
         match link_note {
@@ -68,7 +68,7 @@ pub fn menu_find_game_help_line(offline: bool, message: str,
     }
     match menu_find_game_access_reason(access) {
         .Some(note) => (note.clone(), false),
-        .None => ("".clone(), false),
+        .None => ("", false),
     }
 }
 

@@ -66,7 +66,7 @@ pub fn ends_with(name: str, ending: str) -> bool {
 
 pub fn redacted_file(data: str, maximum: u64, read_ok: bool)
     -> (bool, str) {
-    if !read_ok { return (false, "".clone()) }
+    if !read_ok { return (false, "") }
     let bytes = std.bytes.of_str(data).view_of()
     let start = if bytes.len() > maximum { bytes.len() - maximum } else { 0 }
     let mut_from = start
@@ -197,7 +197,7 @@ pub fn log_send_start(state: LogSendState, logs_folder: str,
                       log_found: bool, log_path: str) -> LogSendStart {
     if !folder_exists || !log_found {
         return LogSendStart { ok: false, state: log_send_state_copy(state),
-            error: "no logs to send".clone() }
+            error: "no logs to send" }
     }
     let mut_state = LogSendState { running: true, code: 0, error: "",
         started: true, with_settings: with_settings }
@@ -214,7 +214,7 @@ pub fn log_send_poll(state: LogSendState, response_code: i32,
     }
     let code = if response_ok { response_code } else { 0 }
     let finished = !response_ok || response_code != 0
-    let error = if response_ok { "".clone() } else { error_text.clone() }
+    let error = if response_ok { "" } else { error_text.clone() }
     let mut_state = LogSendState { running: !finished, code: code,
         error: error.clone(), started: state.started,
         with_settings: state.with_settings }
@@ -232,13 +232,13 @@ pub fn log_send_forget(state: LogSendState) -> LogSendState {
 }
 
 pub fn log_send_folder_url(path: str) -> str {
-    if path == "" { "".clone() }
+    if path == "" { "" }
     else { "${LOG_SEND_SITE}/folder/${path}" }
 }
 
 pub fn upload_thread(state: LogSendState, upload_ok: bool) -> LogSendState {
     LogSendState { running: false, code: if upload_ok { 200 } else { 0 },
-        error: if upload_ok { "".clone() } else { "upload failed".clone() },
+        error: if upload_ok { "" } else { "upload failed" },
         started: state.started, with_settings: state.with_settings }
 }
 
@@ -254,7 +254,7 @@ test "log send text redaction forms and json" {
     assert !ends_with("debug.log", ".txt")
     let red = redacted_file("abc\x00def", 100, true)
     assert red.0 && red.1 == "abc?def"
-    assert newest_crash_report(["a.txt".clone(), "b.jpg".clone()],
+    assert newest_crash_report(["a.txt", "b.jpg"],
         [10, 20]).1 == "a.txt"
     assert log_has_this_run("line abc here", "abc")
     assert log_to_send("logs", "abc", "abc", []).1 == "logs/debug.txt"

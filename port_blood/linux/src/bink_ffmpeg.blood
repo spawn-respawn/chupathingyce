@@ -46,7 +46,7 @@ pub fn bink_movie_path(name: str) -> Option<str> {
 }
 
 pub fn bink_skip(name: str, reason: str) -> str {
-    if name == "" { return "".clone() }
+    if name == "" { return "" }
     if reason != "" { "bink: ${name}: ${reason}" }
     else { "bink: skipping ${name}" }
 }
@@ -70,8 +70,8 @@ pub fn bink_audio_decode(movie: BinkMovie, decoded: bool) -> bool {
 pub fn bink_next_video_frame(movie: BinkMovie, decoded_ok: bool)
     -> BinkResult {
     if !movie.open || !decoded_ok {
-        return BinkResult { ok: false, movie: movie.clone(),
-            message: "decode failed".clone() }
+        return BinkResult { ok: false, movie: movie,
+            message: "decode failed" }
     }
     let mut_m = bink_movie_copy(movie)
     if mut_m.frame < mut_m.frames { mut_m.frame += 1 }

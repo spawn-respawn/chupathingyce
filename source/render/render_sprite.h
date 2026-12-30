@@ -4,8 +4,8 @@ RENDER_SPRITE.H
 header included in hcex build.
 */
 
-#ifndef __RENDER_SPRITE_H
-#define __RENDER_SPRITE_H
+#ifndef RENDER_SPRITE_H
+#define RENDER_SPRITE_H
 #include <stdint.h>
 #pragma once
 
@@ -103,7 +103,7 @@ void build_sprite(
 	real scale,
 	real_argb_color const *color,
 	real fade,
-	unsigned long flags);
+	uint32_t flags);
 /* port: a bitmap group the game made, with no tag (render_sprite.c) */
 struct bitmap_group;
 void build_sprite_from_bitmap_group(

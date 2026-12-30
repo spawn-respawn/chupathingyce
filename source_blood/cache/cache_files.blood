@@ -154,7 +154,7 @@ pub const CACHE_FILES_KNOWN_BUILD_COUNT: u32 = 8
 
 // Decoded cache_file_header. The reserved bytes and the checksum's padding
 // are not kept; the field offsets above are this header's wire layout.
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CacheFilesHeader {
     header_signature: u32,
     version: u32,
@@ -168,7 +168,7 @@ pub struct CacheFilesHeader {
     footer_signature: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CacheFilesHeaderResult {
     code: u32,
     header: CacheFilesHeader,

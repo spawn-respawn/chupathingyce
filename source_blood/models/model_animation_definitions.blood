@@ -34,7 +34,7 @@ pub const ANIMATION_DEFINITIONS_LIST_WEAPON: i16 = 4
 pub const ANIMATION_DEFINITIONS_LIST_VEHICLE: i16 = 5
 pub const ANIMATION_DEFINITIONS_LIST_DEVICE: i16 = 6
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AnimationDefinitionAnimation {
     name: [u8; 32],
     animation_type: i16,
@@ -113,7 +113,7 @@ pub struct AnimationDefinitionsGraphWeaponType {
     animation_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AnimationDefinitionsGraphWeaponClass {
     label: [u8; 32],
     grip_marker_name: [u8; 32],
@@ -125,7 +125,7 @@ pub struct AnimationDefinitionsGraphWeaponClass {
     weapon_type_count: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AnimationDefinitionsGraphUnitSeat {
     label: [u8; 32],
     looking_screen_bounds: AnimationDefinitionAimingScreenBounds,

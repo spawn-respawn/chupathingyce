@@ -47,7 +47,6 @@ pub struct LobbyLayoutInputs {
     facts: i32,
 }
 
-@derive(Copy)
 pub struct LobbyLayout {
     margin: f32,
     band: LobbyRect,
@@ -74,7 +73,6 @@ pub struct LobbyLayout {
     bar: LobbyRect,
 }
 
-@derive(Copy)
 pub struct LobbyLayoutResult {
     fits: bool,
     layout: LobbyLayout,

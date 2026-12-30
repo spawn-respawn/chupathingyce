@@ -50,7 +50,7 @@ pub struct WaterRipple {
     map_index: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WaterShader {
     shader_type: i16,
     flags: u16,
@@ -132,7 +132,7 @@ pub struct WaterVisibility {
     visible_for_window_flag: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WaterPixelShader {
     texture_modes: u32,
     combiner_count: u32,
@@ -162,7 +162,7 @@ pub struct WaterStageState {
     mip_lod_bias: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WaterBumpmapEffect {
     success: bool,
     ripple_count: i16,
@@ -211,7 +211,7 @@ pub struct WaterNativeResult {
     reflection_map_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WaterFogPastEffect {
     applied: bool,
     alpha: f32,
@@ -224,7 +224,7 @@ pub struct WaterFogPastEffect {
     draw_requested: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WaterDrawEffect {
     drawn: bool,
     native_handled: bool,
@@ -251,7 +251,7 @@ pub struct WaterDrawEffect {
     restore_target: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H2WaterPassEffect {
     used: bool,
     cube: bool,
@@ -271,7 +271,7 @@ pub struct H2WaterPassEffect {
     texture_stage0_bump_sheet: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H3WaterPassEffect {
     used: bool,
     provided: bool,
@@ -304,7 +304,7 @@ pub struct WaterPassMode {
     halo3_water_pass: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H3WaterSprite {
     bitmap: i32,
     x: f32,
@@ -324,7 +324,7 @@ pub struct H3WaterSprite {
     velocity: [f32; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H3WaterSpriteEffect {
     drawn: bool,
     bitmap: i32,
@@ -337,7 +337,7 @@ pub struct H3WaterSpriteEffect {
     vertices: [[f32; 12]; 16],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H3WaterUnderEffect {
     drawn: bool,
     parameters: [f32; 12],
@@ -348,7 +348,7 @@ pub struct H3WaterUnderEffect {
     fog_applied: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct H3WaterUniformInput {
     base_present: bool,
     shadow_sun: WaterVector3,

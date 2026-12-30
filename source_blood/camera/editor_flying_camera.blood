@@ -46,7 +46,7 @@ pub struct EditorCameraPersisted {
     pad: [u8; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct EditorCameraState {
     speed: f32,
     unit_focus: i32,
@@ -81,7 +81,7 @@ pub struct EditorRenderCamera {
     up: CameraVector3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct EditorCameraUpdateInput {
     render: EditorRenderCamera,
     camera_info_unit_index: i32,

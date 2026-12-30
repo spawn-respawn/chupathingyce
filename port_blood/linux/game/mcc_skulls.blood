@@ -107,7 +107,7 @@ pub fn mcc_skulls_from_config(mut state: MccSkullState, text: str)
     let data = std.bytes.of_str(text).view_of()
     if data.len() == 0 { return logs }
     let mut_at: u64 = 0
-    let mut_used = "".clone()
+    let mut_used = ""
     while mut_at < data.len() {
         while mut_at < data.len() && (data[mut_at] == 32 ||
             data[mut_at] == 44 || data[mut_at] == 59 ||

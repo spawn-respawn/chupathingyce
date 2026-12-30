@@ -128,7 +128,7 @@ pub fn build_date(compiled: str) -> str {
     let year = if compiled.len() >= 11 {
         compiled[7..11].clone()
     } else {
-        "0000".clone()
+        "0000"
     }
     "${year}-${identity_pad2(mut_month)}-${identity_pad2(mut_day)}"
 }
@@ -225,7 +225,7 @@ pub fn build_identity_log(input: BuildIdentityInput, compiled: str,
     console_lines.push(following.clone())
     let file_lines = Vec.with_capacity<str>(4)
     if host.log_file_ok {
-        file_lines.push("".clone())
+        file_lines.push("")
         if !host.is_64bit {
             file_lines.push("${BUILD_IDENTITY_LOG_PREFIX}${identity}")
             file_lines.push("${BUILD_IDENTITY_LOG_PREFIX}${network}")

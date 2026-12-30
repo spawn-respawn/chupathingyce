@@ -1460,11 +1460,11 @@ takes 127.0.0.1: without an address its link reads as down, and every
 lobby it opens closes at once (the game's "network connection went down")
 before its game starts. A player's copy keeps the link down there, as the
 menus show it. */
-static unsigned long title_address(void)
+static uint32_t title_address(void)
 {
 	static int said_loopback;
-	unsigned long override;
-	unsigned long address;
+	uint32_t override;
+	uint32_t address;
 	char const *dedicated;
 
 	if (local_address_setting(&override))

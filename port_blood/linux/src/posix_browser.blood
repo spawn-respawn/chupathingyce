@@ -76,12 +76,12 @@ pub fn browser_parse_url(url: str) -> BrowserUrl {
     let host = url[start..host_end].clone()
     let port = match colon {
         .Some(value) => url[value + 1..authority_end].clone(),
-        .None => if secure { "443".clone() } else { "80".clone() },
+        .None => if secure { "443" } else { "80" },
     }
     let path = if end < url.len() {
         url[end..url.len()].clone()
     } else {
-        "/".clone()
+        "/"
     }
     BrowserUrl { ok: true, secure: secure, host: host, port: port, path: path }
 }

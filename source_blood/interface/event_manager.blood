@@ -33,7 +33,6 @@ pub struct EventRecord {
     value: i32,
 }
 
-@derive(Copy)
 pub struct EventManagerState {
     initialized: bool,
     suppressed: bool,

@@ -41,13 +41,13 @@ pub struct PostState {
 pub fn xgpu_post_empty() -> PostState {
     PostState { programs: Vec.new<PostProgram>(),
         textures: Vec.new<PostTexture>(),
-        framebuffers: Vec.new<PostFramebuffer>(), tone_mapping: "linear".clone(),
+        framebuffers: Vec.new<PostFramebuffer>(), tone_mapping: "linear",
         prepared_smaa: false, prepared_hdr: false }
 }
 
 pub fn xgpu_post_anti_alias_source(pass: i32) -> str {
-    if pass == XGPU_POST_PASS_SMAA { "smaa.frag".clone() }
-    else { "".clone() }
+    if pass == XGPU_POST_PASS_SMAA { "smaa.frag" }
+    else { "" }
 }
 
 pub fn xgpu_post_smaa_lookup(width: u64, height: u64, texel_size: f32)
@@ -172,7 +172,7 @@ pub fn xgpu_post_anti_alias(state: PostState, framebuffer: PostFramebuffer,
 
 pub fn xgpu_tone_map_encoding(tone_mapping: str, paper_white: f32)
     -> (bool, str) {
-    if paper_white <= 0.0 || tone_mapping == "" { return (false, "".clone()) }
+    if paper_white <= 0.0 || tone_mapping == "" { return (false, "") }
     (true, "tone_${tone_mapping}".clone())
 }
 
@@ -192,7 +192,7 @@ test "xgpu post sources programs and textures" {
     assert !program_build(1, false, true).built
     assert !program_build(1, true, false).built
     assert !program_build(99, true, true).built
-    let texture = texture_new(true, "rgba8".clone(), 640, 480)
+    let texture = texture_new(true, "rgba8", 640, 480)
     assert texture.created && textures_fit(texture, 640, 480)
     assert !textures_fit(texture, 320, 240)
     let fb = framebuffer_new(texture, true)
@@ -210,12 +210,12 @@ test "xgpu post prepare prepare_hdr and tone map" {
     assert prepared.prepared_smaa
     let hdr = xgpu_post_prepare_hdr(prepared)
     assert hdr.prepared_hdr
-    let texture = texture_new(true, "rgba16f".clone(), 640, 480)
+    let texture = texture_new(true, "rgba16f", 640, 480)
     let fb = framebuffer_new(texture, true)
-    assert xgpu_post_anti_alias(hdr, fb, "rgba16f".clone(), 640, 480).0
+    assert xgpu_post_anti_alias(hdr, fb, "rgba16f", 640, 480).0
     assert xgpu_tone_map_encoding("aces", 100.0) == (true, "tone_aces")
     assert !xgpu_tone_map_encoding("aces", 0.0).0
-    assert xgpu_post_tone_map(hdr, "aces".clone(), 640, 480)
+    assert xgpu_post_tone_map(hdr, "aces", 640, 480)
     assert xgpu_post_present(texture, 640, 480)
     assert programs_prepare(true, 0, 2, 3)
     assert common_prepare(true, true)

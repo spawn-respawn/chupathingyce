@@ -257,8 +257,8 @@ pub fn prompt(glyph: i32, word: str, x: f32) -> (f32, [f32; 4]) {
 pub fn settings_render(state: MenuSettingsState,
                        profile_name: str) -> (str, str, str) {
     let label = ROW_LABELS[state.row.to_u64()].clone()
-    let cancel = "CANCEL".clone()
-    let select = "SELECT".clone()
+    let cancel = "CANCEL"
+    let select = "SELECT"
     (label, cancel, select)
 }
 

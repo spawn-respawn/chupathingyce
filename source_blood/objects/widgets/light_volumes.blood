@@ -37,7 +37,7 @@ pub struct LightVolumeHsvColor {
     value: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightVolumeFrame {
     unknown0: [i32; 4],
     offset_from_marker: f32,
@@ -55,7 +55,7 @@ pub struct LightVolumeFrame {
     unknown90: [i32; 8],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct LightVolumeDefinition {
     attachment_marker: [u8; 32],
     volume_type: i16,

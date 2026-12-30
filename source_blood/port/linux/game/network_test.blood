@@ -23,7 +23,7 @@ pub const NETWORK_TEST_FLIGHT_MAXIMUM_TICKS: i32 = 300
 pub const NETWORK_TEST_MAP_NAME_SIZE: i32 = 64
 pub const NETWORK_TEST_VARIANT_NAME_SIZE: i32 = 64
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NetworkTestSettings {
     checked: bool,
     local: bool,

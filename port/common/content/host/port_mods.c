@@ -1321,7 +1321,7 @@ long port_mods_asset_next(long after, const char **asset_path)
 	return -1;
 }
 
-int port_mods_file_stamp(long file, unsigned long *size, unsigned long stamp[2])
+int port_mods_file_stamp(int32_t file, uint32_t *size, uint32_t stamp[2])
 {
 	struct posix_file_information information;
 

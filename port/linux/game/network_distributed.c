@@ -544,7 +544,7 @@ typedef char distributed_unit_bits_assert[_distributed_unit_alive_bit == 0 && _d
 	_distributed_unit_part_up_bit == 1 && _distributed_unit_part_damage_bit == 2 &&
 	_distributed_unit_part_powerups_bit == 3 && _distributed_unit_part_camouflage_bit == 4 &&
 	_distributed_unit_part_killer_bit == 5 && NUMBER_OF_PLAYER_POWERUPS == 2 ? 1 : -1];
-static void distributed_send_boundary(long machine_index);
+static void distributed_send_boundary(int32_t machine_index);
 static boolean distributed_held_back(byte type); HALO2(boolean h2_net_kind_held_back(int type); boolean h2_net_kind_known(int type); void h2_net_kind_sent(int type, int size); unsigned short h2_net_stamp_entry_size(void); void h2_net_stamp_send(long machine_index); void h2_net_stamp_handle(void const *entries, short count, long machine_index); void *h2_tag_map_out(void *message, word size); void const *h2_tag_map_in(void const *message, word size);) /* port (Halo 2 and Halo 3 modes' kinds: halo2/h2_net_kinds.c; their tags by name, halo2/h2_tag_map.c) */
 static void distributed_checkpoint_reset(boolean keep_receive_times);
 /* the checkpoint epoch: a host's own (counted up at each map and co-op

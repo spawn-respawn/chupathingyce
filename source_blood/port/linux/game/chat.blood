@@ -9,7 +9,6 @@ pub const CHAT_NOTICE_REPEAT_TIME: u32 = 2000
 pub const CHAT_NOTICE_RECENT: i32 = 8
 pub const CHAT_NONE: i16 = -1
 
-@derive(Copy)
 pub struct ChatNoticeState {
     fingerprints: [u32; 8],
     times: [u32; 8],

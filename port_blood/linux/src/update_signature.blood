@@ -27,7 +27,6 @@ pub const UPDATE_PUBLIC_KEYS: [[u8; 32]; 2] = [
 
 pub const UPDATE_PRERELEASE_PUBLIC_KEYS: [[u8; 32]; 1] = [[0; 32]]
 
-@derive(Copy)
 pub struct UpdateSignatureKeys {
     release: [[u8; 32]; 2],
     prerelease: [[u8; 32]; 1],

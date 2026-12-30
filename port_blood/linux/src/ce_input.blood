@@ -61,7 +61,6 @@ pub fn ce_input_update_empty() -> CeInputUpdate {
         throttle: 0, primary_trigger: 0, weapon: 0, grenade: 0, zoom: 0 }
 }
 
-@derive(Copy)
 pub struct CeInput {
     next_id: i32,
     taken: i32,

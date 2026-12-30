@@ -31,7 +31,7 @@ pub struct StatsWeapon {
     kills: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct StatsPlayer {
     used: bool,
     departed: bool,

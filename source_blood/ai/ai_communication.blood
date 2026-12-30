@@ -235,7 +235,7 @@ pub const AI_COMM_TIMER_TOLERANCES: [[[f32; 5]; 2]; 8] = [
     [[0.0, 0.0, 0.5, 0.0, 0.0], [0.0, 0.0, 0.5, 0.0, 0.0]],
 ]
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiCommDialogueUsage {
     communication_type: i32,
     communication_priority: i32,

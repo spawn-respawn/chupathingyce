@@ -55,7 +55,6 @@ pub struct CeGameSettings {
     local_data: i32,
 }
 
-@derive(Copy)
 pub struct CeKeepAlive {
     count: i32,
     slots: [i32; 16],

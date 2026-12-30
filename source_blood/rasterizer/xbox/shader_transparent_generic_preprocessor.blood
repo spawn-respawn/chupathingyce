@@ -41,7 +41,7 @@ pub struct ShaderTransparentGenericMap {
     map_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ShaderTransparentGenericStage {
     flags: u16,
     color1: ShaderTransparentGenericArgb,
@@ -82,7 +82,7 @@ pub struct ShaderTransparentGenericDefinition {
     has_lens_flare: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ShaderTransparentGenericPixelShader {
     alpha_inputs: [u32; 8],
     final_combiner_inputs_abcd: u32,

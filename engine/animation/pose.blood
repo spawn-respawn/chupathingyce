@@ -13,7 +13,7 @@ pub struct LocalPose {
     scale: Vec3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct Joint {
     parent: i32,
     rest: LocalPose,

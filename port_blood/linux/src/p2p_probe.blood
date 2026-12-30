@@ -209,16 +209,16 @@ pub fn pings(target: ProbeTarget, now: u32) -> i32 {
 pub fn p2p_probe_prober_next(prober: ProbeTarget, now: u32,
                              action: str) -> (ProbeTarget, str) {
     if action == "send" {
-        (p2p_probe_target(prober, now, 10), "send".clone())
+        (p2p_probe_target(prober, now, 10), "send")
     } else if action == "answer" {
         let done = ProbeTarget { done: true, target_host: prober.target_host,
             attempts: prober.attempts, success: true,
             started: prober.started }
-        (finish(done), "finished".clone())
+        (finish(done), "finished")
     } else if now - prober.started > 10000 {
-        (finish(prober), "timeout".clone())
+        (finish(prober), "timeout")
     } else {
-        (probe_target_copy(prober), "wait".clone())
+        (probe_target_copy(prober), "wait")
     }
 }
 

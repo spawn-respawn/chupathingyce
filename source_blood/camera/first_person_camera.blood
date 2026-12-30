@@ -46,7 +46,7 @@ pub struct FirstPersonCameraUpdateInput {
     field_of_view: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FirstPersonCameraResult {
     command: CameraCommand,
     reserved_4c: [u8; 3],

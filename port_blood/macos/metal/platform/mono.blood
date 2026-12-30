@@ -16,7 +16,6 @@ pub struct HaloStereoEye {
     down: f32,
 }
 
-@derive(Copy)
 pub struct HaloStereoFrame {
     eye_count: i32,
     mode: i32,

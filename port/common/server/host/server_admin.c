@@ -251,7 +251,7 @@ static void make_folder(
 	}
 }
 
-static boolean write_text(char const *folder, char const *path, char const *text, char *problem, long problem_size);
+static boolean write_text(char const *folder, char const *path, char const *text, char *problem, int32_t problem_size);
 
 /* a server's first start in its data folder (no admin/gametypes there
 yet): the folder made, with the example custom game type in it. Once: the

@@ -42,7 +42,7 @@ pub struct DamageEffectArgbColor {
     blue: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DamageEffectDamageDefinition {
     side_effect: i16,
     category: i16,
@@ -92,7 +92,7 @@ pub struct DamageEffectCameraImpulseDefinition {
     permanent_unused: [u32; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DamageEffectCameraShakeDefinition {
     duration: f32,
     falloff_transition_function: i16,
@@ -128,7 +128,7 @@ pub struct DamageEffectContinuousVibrateDefinition {
     unused: [u32; 6],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DamageEffectContinuousDefinition {
     falloff_radius: f32,
     cutoff_radius: f32,
@@ -168,7 +168,7 @@ pub struct DamageEffectBreakingEffectDefinition {
     outward_unused: [i32; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct DamageEffectDefinition {
     falloff_radius: f32,
     cutoff_radius: f32,

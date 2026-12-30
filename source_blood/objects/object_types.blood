@@ -72,13 +72,13 @@ pub struct ObjectTypeCallbackEffect {
     damage_flags: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectTypeCallbackPlan {
     count: i16,
     effects: [ObjectTypeCallbackEffect; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectTypeLifecyclePlan {
     callback: i16,
     count: i16,

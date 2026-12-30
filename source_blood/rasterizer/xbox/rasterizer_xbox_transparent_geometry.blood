@@ -120,7 +120,7 @@ pub struct RasterizerTgGeneric {
     radiosity_power: f32,
     radiosity_flags: u32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerTgRecipe {
     maps_count: i32,
     stages_count: i32,
@@ -136,7 +136,7 @@ pub struct RasterizerTgBuffer {
     offset: i32,
     hardware_format: u32,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerTgGroup {
     geometry_flags: u32,
     object_index: i32,
@@ -204,7 +204,7 @@ pub struct RasterizerTgPrelightPlan {
     vertex_count: i32,
     technique: i16,
 }
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RasterizerTgNativeAdditivePlan {
     draw: bool,
     blend_mode: i16,

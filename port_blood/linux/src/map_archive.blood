@@ -150,9 +150,9 @@ pub fn map_archive_setting(text: str) -> i32 {
 }
 
 pub fn map_archive_setting_word(setting: i32) -> str {
-    if setting == MAP_DOWNLOADS_ALWAYS { "always".clone() }
-    else if setting == MAP_DOWNLOADS_NEVER { "never".clone() }
-    else { "ask".clone() }
+    if setting == MAP_DOWNLOADS_ALWAYS { "always" }
+    else if setting == MAP_DOWNLOADS_NEVER { "never" }
+    else { "ask" }
 }
 
 pub fn map_archive_zip_entry_ok(method: i32, compressed_size: u32,

@@ -125,7 +125,7 @@ pub fn log_paths_home_at(homes: [LogHome], text: str, length: u64,
 
 pub fn log_paths_redact(homes: [LogHome], text: str, length: u64,
                         size: u64, fold_case: bool) -> str {
-    if size == 0 { return "".clone() }
+    if size == 0 { return "" }
     let out = std.bytes.Bytes.new()
     let mut_used: u64 = 0
     while mut_used < length &&
@@ -154,15 +154,15 @@ pub fn log_paths_redact(homes: [LogHome], text: str, length: u64,
 
 pub fn log_paths_whole(debug_log_full_paths: bool, config_loaded: bool)
     -> (i32, str) {
-    if !config_loaded { return (0, "".clone()) }
-    if !debug_log_full_paths { return (0, "".clone()) }
-    (1, "Log: debug.log_full_paths is on (or HALO_LOG_FULL_PATHS is set): folder paths are written whole, with this computer's account name; do not post this log".clone())
+    if !config_loaded { return (0, "") }
+    if !debug_log_full_paths { return (0, "") }
+    (1, "Log: debug.log_full_paths is on (or HALO_LOG_FULL_PATHS is set): folder paths are written whole, with this computer's account name; do not post this log")
 }
 
 pub fn log_paths_redact_line(homes: [LogHome], line: str,
                              size: u64, debug_log_full_paths: bool,
                              config_loaded: bool, fold_case: bool) -> str {
-    if size == 0 { return "".clone() }
+    if size == 0 { return "" }
     if log_paths_whole(debug_log_full_paths, config_loaded).0 != 0 {
         return line.clone()
     }

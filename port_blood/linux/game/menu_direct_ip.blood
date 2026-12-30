@@ -125,7 +125,7 @@ pub fn typing_end(state: MenuDirectIpState, keep: bool)
     if !state.typing {
         return MenuDirectIpTyping { state: direct_ip_copy(state), typed: "" }
     }
-    let typed = if keep { state.text.clone() } else { "".clone() }
+    let typed = if keep { state.text.clone() } else { "" }
     let next = MenuDirectIpState { choice: state.choice,
         pointer_x: state.pointer_x, pointer_y: state.pointer_y,
         under_tag: state.under_tag, typing: false, text: "" }
@@ -380,8 +380,8 @@ pub fn direct_ip_render(state: MenuDirectIpState, millis: u32,
         labels: [labels[0].clone(), labels[1].clone()],
         values: [address.clone(), recent.clone()],
         help: help.clone(),
-        join_caption: "JOIN GAME".clone(),
-        cancel_caption: "CANCEL".clone(),
+        join_caption: "JOIN GAME",
+        cancel_caption: "CANCEL",
     }
 }
 
@@ -429,7 +429,7 @@ test "menu direct ip keys pointer and wrapping" {
     let lines = wrapped_text("one two three four", 0.0, 0.0, 100.0, 300.0)
     assert lines.len() == 2 && lines[0] == "one two"
     let draw = direct_ip_render(mut_typing, 500, "addr", "last",
-        ["SERVER ADDRESS".clone(), "RECENT".clone()], "help")
+        ["SERVER ADDRESS", "RECENT"], "help")
     assert draw.address == "ab_" && draw.recent == "last"
     assert shadowed_text(1.0, 2.0, 3, "x").0 == 2.0
     assert button_render(true, "JOIN", true) == "F:JOIN"

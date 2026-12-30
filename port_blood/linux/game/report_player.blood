@@ -145,13 +145,13 @@ pub fn report_player_choices(report: ReportPlayerState, most: i16)
         }
     } else if report.step == REPORT_STEP_CLIP {
         if mut_count < most {
-            out.push("NO CLIP".clone())
+            out.push("NO CLIP")
             mut_count += 1
         }
         let mut_index: i16 = 0
         while mut_index < report.clip_count && mut_count < most {
             if mut_index == 0 {
-                out.push("LAST CLIP".clone())
+                out.push("LAST CLIP")
             } else {
                 out.push(report_clip_label(
                     report.clip_names[mut_index.to_u64()]).clone())
@@ -189,10 +189,10 @@ pub fn report_player_choose(mut report: ReportPlayerState, index: i16,
             let idx = mut_i.to_u64()
             report.clip_paths[idx] = if mut_i < count {
                 host.clips_paths[idx].clone()
-            } else { "".clone() }
+            } else { "" }
             report.clip_names[idx] = if mut_i < count {
                 host.clips_names[idx].clone()
-            } else { "".clone() }
+            } else { "" }
             mut_i += 1
         }
         report.clip_count = count

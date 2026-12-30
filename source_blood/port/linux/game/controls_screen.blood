@@ -30,7 +30,6 @@ pub struct ControlsKeyBindings {
     second: [u8; 32],
 }
 
-@derive(Copy)
 pub struct ControlsKeyText {
     text: [u8; 68],
     length: u64,

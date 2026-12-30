@@ -47,6 +47,7 @@ class Entry:
     upstream: str
     why: str
     mac: str | None = None       # replacement/shadow, relative to METAL
+    source: str | None = None    # repo-relative upstream path when moved from upstream/
     base: str | None = None      # checked-out platform blob last reconciled
     upstream_base: str | None = None  # reviewed canonical upstream variant, if different
     seen: str | None = None      # upstream blob acknowledged, not reconciled
@@ -80,10 +81,23 @@ class Manifest:
 
 
 def _entries(section: dict) -> dict[str, Entry]:
-    return {name: Entry(upstream=name, why=value.get("why", ""), mac=value.get("with"), base=value.get("base"),
+    return {name: Entry(upstream=name, why=value.get("why", ""), mac=value.get("with"),
+                        source=value.get("source"), base=value.get("base"),
                         upstream_base=value.get("upstream_base"), seen=value.get("seen"),
                         identical=bool(value.get("identical")))
             for name, value in section.items() if name != "comment"}
+
+
+def upstream_path(manifest: "Manifest", name: str) -> Path:
+    """Resolve a declared source name to its repo-relative path (moved files keep full paths)."""
+    path = Path(name)
+    if path.parts and path.parts[0] in ("port", "source", "engine", "server", "tools"):
+        return path
+    return manifest.upstream / path
+
+
+def entry_path(manifest: "Manifest", entry: "Entry") -> Path:
+    return Path(entry.source) if entry.source else manifest.upstream / entry.upstream
 
 
 def load(root: Path = ROOT) -> Manifest:
@@ -111,26 +125,36 @@ def structure_problems(manifest: Manifest, root: Path = ROOT) -> list[str]:
     """what makes the manifest not describe the tree: each a sentence that
     says what to do"""
     problems = []
-    upstream_dir = root / manifest.upstream
     classified: dict[str, list[str]] = {}
-    classes: tuple[tuple[str, Iterable[str]], ...] = (("replaced", manifest.replaced.keys()),
-                                                     ("dropped", manifest.dropped.keys()), ("shared", manifest.shared))
+    classes: list[tuple[str, Iterable[str]]] = [
+        ("replaced", manifest.replaced),
+        ("dropped", manifest.dropped),
+        ("shared", manifest.shared),
+    ]
     for kind, names in classes:
         for name in names:
-            classified.setdefault(name, []).append(kind)
-    for name, kinds in sorted(classified.items()):
+            path = (entry_path(manifest, manifest.replaced[name]) if kind == "replaced" and name in manifest.replaced
+                    else entry_path(manifest, manifest.dropped[name]) if kind == "dropped" and name in manifest.dropped
+                    else upstream_path(manifest, name))
+            classified.setdefault(path.as_posix(), []).append(kind)
+    for path, kinds in sorted(classified.items()):
         if len(kinds) > 1:
-            problems.append(f"{manifest.upstream / name} is listed as {' and '.join(kinds)}: pick one")
-        if not (upstream_dir / name).is_file():
-            problems.append(f"{manifest.upstream / name} is in the manifest but not upstream (renamed or "
+            problems.append(f"{path} is listed as {' and '.join(kinds)}: pick one")
+        if not (root / path).is_file():
+            problems.append(f"{path} is in the manifest but not upstream (renamed or "
                             "removed?): update port/macos/metal/manifest.json")
-    for source in sorted(upstream_dir.glob("*.c")):
-        if source.name not in classified:
-            problems.append(f"new upstream source {manifest.upstream / source.name}: add it to manifest.json "
-                            "as shared (compiled unchanged into the Metal build), replaced or dropped")
-    for name in manifest.headers:
-        if not (upstream_dir / name).is_file():
-            problems.append(f"{manifest.upstream / name} is shadowed in the manifest but not upstream: update it")
+    upstream_dirs = sorted({Path(path).parent for path in classified if Path(path).suffix == ".c"}
+                           | {manifest.upstream})
+    for directory in upstream_dirs:
+        for source in sorted((root / directory).glob("*.c")):
+            rel = source.relative_to(root).as_posix()
+            if rel not in classified:
+                problems.append(f"new upstream source {rel}: add it to manifest.json "
+                                "as shared (compiled unchanged into the Metal build), replaced or dropped")
+    for entry in manifest.headers.values():
+        path = entry_path(manifest, entry)
+        if not (root / path).is_file():
+            problems.append(f"{path} is shadowed in the manifest but not upstream: update it")
 
     listed: dict[str, int] = {}
     for path in manifest.mac_files():
@@ -177,8 +201,8 @@ def git(*args: str, root: Path = ROOT) -> str:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
 
 
-def upstream_blob(manifest: Manifest, name: str, against: str | None, root: Path = ROOT) -> str | None:
-    path = manifest.upstream / name
+def upstream_blob(manifest: Manifest, entry: Entry, against: str | None, root: Path = ROOT) -> str | None:
+    path = entry_path(manifest, entry)
     if against is None:
         file = root / path
         return blob_id(file.read_bytes()) if file.is_file() else None
@@ -212,7 +236,7 @@ class Drift:
 
     def describe(self, manifest: Manifest, against: str | None, root: Path = ROOT) -> str:
         e = self.entry
-        path = manifest.upstream / e.upstream
+        path = entry_path(manifest, e)
         mac = f"port/macos/metal/{e.mac}" if e.mac else "(dropped)"
         if self.current is None:
             return f"{path} no longer exists upstream; {mac} must be reviewed and the manifest updated"
@@ -240,19 +264,33 @@ class Drift:
 
 def reference_problems(manifest: Manifest, against: str, root: Path = ROOT) -> list[str]:
     """A preview must also catch new upstream sources not yet checked out."""
-    files = git("ls-tree", "--name-only", f"{against}:{manifest.upstream.as_posix()}", root=root).splitlines()
-    classified = set(manifest.shared) | set(manifest.replaced) | set(manifest.dropped)
-    problems = [f"new upstream source {manifest.upstream / name} at {against}: classify it in manifest.json"
-                for name in files if name.endswith(".c") and name not in classified]
-    problems += [f"upstream source {manifest.upstream / name} is absent at {against}: review its classification"
-                 for name in sorted(classified - set(files))]
+    classified = {upstream_path(manifest, name).as_posix() for name in manifest.shared}
+    classified |= {entry_path(manifest, entry).as_posix() for entry in
+                   (*manifest.replaced.values(), *manifest.dropped.values())}
+    directories = {Path(path).parent.as_posix() for path in classified if Path(path).suffix == ".c"}
+    by_name: dict[str, str] = {}
+    for path in sorted(classified):
+        name = Path(path).name
+        by_name[name] = "" if name in by_name else path
+    listed: set[str] = set()
+    for raw in git("ls-tree", "-r", "--name-only", f"{against}:port", root=root).splitlines():
+        path = upstream_path(manifest, raw)
+        text = path.as_posix()
+        if text not in classified and raw in by_name and by_name[raw]:
+            text = by_name[raw]
+        if Path(text).parent.as_posix() in directories and Path(text).suffix == ".c":
+            listed.add(text)
+    problems = [f"new upstream source {path} at {against}: classify it in manifest.json"
+                for path in sorted(listed - classified)]
+    problems += [f"upstream source {path} is absent at {against}: review its classification"
+                 for path in sorted(classified - listed)]
     return problems
 
 
 def drift(manifest: Manifest, against: str | None = None, root: Path = ROOT) -> list[Drift]:
     result = []
     for entry in manifest.entries():
-        current = upstream_blob(manifest, entry.upstream, against, root)
+        current = upstream_blob(manifest, entry, against, root)
         if entry.identical:
             if current is None or entry.mac is None:
                 result.append(Drift(entry, current, False))
@@ -269,7 +307,8 @@ def accept(name: str, seen: bool, root: Path = ROOT, against: str | None = None)
     entry = next((e for e in manifest.entries() if e.upstream == name), None)
     if entry is None:
         raise SystemExit(f"{name} is not a replaced, dropped or shadowed upstream file in the manifest")
-    upstream = root / manifest.upstream / name
+    upstream_path_for_entry = entry_path(manifest, entry)
+    upstream = root / upstream_path_for_entry
     if against and (seen or entry.identical):
         raise SystemExit("--against records a reviewed canonical fork baseline; not valid with --seen or identical copies")
     if entry.identical:
@@ -278,8 +317,8 @@ def accept(name: str, seen: bool, root: Path = ROOT, against: str | None = None)
         if seen:
             raise SystemExit(f"{name} is an identical copy: there is no deferred state; accept copies it")
         shutil.copyfile(upstream, root / METAL / entry.mac)
-        return f"copied {manifest.upstream / name} to {METAL / entry.mac}"
-    current = upstream_blob(manifest, name, against, root)
+        return f"copied {upstream_path_for_entry} to {METAL / entry.mac}"
+    current = upstream_blob(manifest, entry, against, root)
     if current is None:
         raise SystemExit(f"cannot read {name} at {against or 'the checkout'}")
     text = (root / MANIFEST).read_text()

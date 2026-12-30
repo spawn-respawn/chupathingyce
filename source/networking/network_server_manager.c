@@ -8128,7 +8128,7 @@ void network_game_server_port_remove_virtual_machine(
 /* port: how many machines in the game this machine hosts lack a Delta
 capability (a machine without Delta lacks them all): 0 when it hosts no
 game. OpenSauce's biped seats ask it (port/common/modes/opensauce/game/opensauce_units.c) */
-long network_game_server_machines_lacking(
+int32_t network_game_server_machines_lacking(
 	short capability)
 {
 	struct network_game_server *server = global_network_game_server_get();

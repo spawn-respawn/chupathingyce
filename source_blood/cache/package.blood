@@ -1,4 +1,7 @@
 Package {
     name: "chupa.halo.cache"
     version: "0.1.0"
+    deps: [
+        Dep { name: "chupa.halo.tags", source: .Path { path: "../tag_files" } }
+    ]
 }

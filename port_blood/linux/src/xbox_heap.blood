@@ -63,13 +63,13 @@ pub fn heap_opensauce_mod(folders: [str], in_game: bool) -> str {
         }
         mut_i += 1
     }
-    "".clone()
+    ""
 }
 
 pub fn heap_opensauce_folder(maps_spv3: bool, maps_os_maps: [str],
                              mod_names: [str]) -> str {
-    if maps_spv3 { return "maps_spv3".clone() }
-    if maps_os_maps.len() > 0 { return "maps_os".clone() }
+    if maps_spv3 { return "maps_spv3" }
+    if maps_os_maps.len() > 0 { return "maps_os" }
     heap_opensauce_mod(mod_names, false)
 }
 

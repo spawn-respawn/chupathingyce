@@ -19,7 +19,7 @@ pub struct HarnessPlan {
 pub fn harness_parse(args: Vec<str>) -> HarnessPlan {
     let mut_plan = HarnessPlan { ok: true, host: false,
         port: HARNESS_PORT_DEFAULT, timeout: HARNESS_TIMEOUT_DEFAULT,
-        scenario: "default".clone(), error: "" }
+        scenario: "default", error: "" }
     let mut_i: u64 = 0
     while mut_i < args.len() {
         let arg = args[mut_i]
@@ -30,12 +30,12 @@ pub fn harness_parse(args: Vec<str>) -> HarnessPlan {
             let port = parse_uint(args[mut_i])
             if port is .None {
                 mut_plan.ok = false
-                mut_plan.error = "bad port".clone()
+                mut_plan.error = "bad port"
             } else {
                 let p = match port { .Some(v) => v, .None => 0 }
                 if p > 0xFFFF {
                     mut_plan.ok = false
-                    mut_plan.error = "bad port".clone()
+                    mut_plan.error = "bad port"
                 } else { mut_plan.port = p.to_u16() }
             }
         } else if arg == "--timeout" && mut_i + 1 < args.len() {
@@ -43,7 +43,7 @@ pub fn harness_parse(args: Vec<str>) -> HarnessPlan {
             let timeout = parse_uint(args[mut_i])
             if timeout is .None {
                 mut_plan.ok = false
-                mut_plan.error = "bad timeout".clone()
+                mut_plan.error = "bad timeout"
             } else {
                 mut_plan.timeout = match timeout { .Some(v) => v, .None => 0 }.to_i32()
             }
@@ -51,7 +51,7 @@ pub fn harness_parse(args: Vec<str>) -> HarnessPlan {
             mut_i += 1
             mut_plan.scenario = args[mut_i].clone()
         } else if arg == "--help" {
-            mut_plan.scenario = "help".clone()
+            mut_plan.scenario = "help"
         } else {
             mut_plan.ok = false
             mut_plan.error = "unknown argument: ${arg}"
@@ -94,19 +94,19 @@ test "gamespy harness arguments and exits" {
     let plan = harness_parse(empty)
     assert plan.ok && !plan.host && plan.port == 5150
     let args = Vec.with_capacity<str>(2)
-    args.push("--host".clone())
-    args.push("--port".clone())
+    args.push("--host")
+    args.push("--port")
     let partial = harness_parse(args)
     assert !partial.ok
     let args2 = Vec.with_capacity<str>(3)
-    args2.push("--host".clone())
-    args2.push("--port".clone())
-    args2.push("6000".clone())
+    args2.push("--host")
+    args2.push("--port")
+    args2.push("6000")
     let good = harness_parse(args2)
     assert good.ok && good.host && good.port == 6000
     assert main(1, Vec.new<str>()) == 0
     let bad = Vec.with_capacity<str>(1)
-    bad.push("--bad".clone())
+    bad.push("--bad")
     assert !harness_parse(bad).ok
     assert harness_usage(true).starts_with("usage:")
 }

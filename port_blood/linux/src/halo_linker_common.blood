@@ -204,7 +204,7 @@ pub fn main_crash(reason: str) -> HaloMainCrashPlan {
         log: if reason.len() > 0 {
             "main_crash: ${reason}".clone()
         } else {
-            "main_crash: ".clone()
+            "main_crash: "
         },
         aborts: true,
     }

@@ -54,7 +54,7 @@ pub struct BotNavigationCommand {
     speed: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct BotNavigationAgent {
     bot_number: i16,
     team_index: i32,

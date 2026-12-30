@@ -130,9 +130,9 @@ test "cabinet folders and counts" {
     assert cabinet_name_valid("bloodgulch.map")
     assert !cabinet_name_valid("../evil")
     assert !cabinet_name_valid("a/b")
-    assert cabinet_folder_has(["Cab1.CAB".clone(), "maps".clone()],
+    assert cabinet_folder_has(["Cab1.CAB", "maps"],
         "MAPS")
-    assert !cabinet_folder_has(["Cab1.CAB".clone()], "maps")
+    assert !cabinet_folder_has(["Cab1.CAB"], "maps")
     assert cabinet_counts_valid(1, 1, 36 + 8 + 16)
     assert !cabinet_counts_valid(0, 1, 100)
     assert !cabinet_counts_valid(1, 0, 100)

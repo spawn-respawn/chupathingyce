@@ -17,7 +17,7 @@ pub const TELNET_ACTION_CLOSE: i32 = 2
 pub const TELNET_ACTION_OVERFLOW_RESET: i32 = 3
 pub const TELNET_ACTION_HTTP_DROP: i32 = 4
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct TelnetClientBuffer {
     buffer: [u8; 128],
     length: i32,

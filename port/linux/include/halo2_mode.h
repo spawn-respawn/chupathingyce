@@ -133,7 +133,7 @@ int halo2_mode_title_playable(int title);
 /* a game of title picked in a game list, by its invite link or its address
 (host order; 0 for none): this copy started again in that title's mode to
 join it (launcher.c); FALSE when it can't be */
-boolean halo2_mode_switch_to_title(int title, char const *link, unsigned long address);
+boolean halo2_mode_switch_to_title(int title, char const *link, uint32_t address);
 
 /* (cache_files_windows.c) the header of the Halo 2 level map_name, prepared
 by its resolve (halo2_mode_map_path) and made in memory as it loads: no
@@ -222,7 +222,7 @@ games not yet (the player is told) */
 struct network_game_client;
 /* (map_name: the game record's map name field, 128 bytes, a custom map's
 whole identity in its last 64: halo2_mode_map_name_identity) */
-boolean halo2_mode_join_refused(char const *map_name, unsigned long version, struct network_game_client *client);
+boolean halo2_mode_join_refused(char const *map_name, uint32_t version, struct network_game_client *client);
 /* (cache_files_map_choose) a host's game record's map name (size bytes):
 on a custom map, its whole identity after the name (bytes 64 to 127: its
 Workshop item, ModVersion and the SHA-256 of the whole map file and its
@@ -252,7 +252,7 @@ any other map, or outside those modes; a host of 0 is checked for nothing,
 except on a custom map. A custom map's has its top bit set (8 above its
 files' kind) and its 16 map bits from its whole digest; 0 if it can't be
 read whole */
-unsigned long halo2_mode_map_identity(char const *map_name);
+uint32_t halo2_mode_map_identity(char const *map_name);
 
 /* whether a machine from elsewhere is kept out of this one's game: in Halo
 2 mode, one whose address (host order) is not on this network */

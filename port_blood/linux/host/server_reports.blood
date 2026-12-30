@@ -285,7 +285,7 @@ pub fn hook_report(input: HookReportInput) -> HookReportResult {
         mut_report.target.delta
     mut_report.clip = if input.report_add_ok {
         input.report_clip.clone()
-    } else { "".clone() }
+    } else { "" }
     if !input.report_add_ok {
         return hook_report_failure(DELTA_REPORT_NOT_TAKEN)
     }

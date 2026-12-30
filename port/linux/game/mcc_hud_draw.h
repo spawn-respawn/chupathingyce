@@ -34,8 +34,8 @@ boolean mcc_hud_anchor_number(short anchor, real width, real origin, short *curs
 void mcc_hud_title_bounds(rectangle2d *bounds, short justification, uint32_t flags);
 wchar_t const *mcc_hud_title_text(wchar_t const *text);
 void mcc_hud_title_fit(rectangle2d *bounds, wchar_t const *text);
-short mcc_terminal_line_height(long font, short height);
-boolean mcc_terminal_draw(long font, rectangle2d const *bounds, char const *text);
+short mcc_terminal_line_height(int32_t font, short height);
+boolean mcc_terminal_draw(int32_t font, rectangle2d const *bounds, char const *text);
 
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks

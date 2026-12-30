@@ -106,7 +106,7 @@ pub struct HsTagData {
     definition: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct HsScript {
     name: [u8; 32],
     script_type: i16,
@@ -115,7 +115,7 @@ pub struct HsScript {
     unused: [u8; 52],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct HsGlobal {
     name: [u8; 32],
     type_id: i16,

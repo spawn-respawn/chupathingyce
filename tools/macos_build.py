@@ -199,23 +199,37 @@ class MetalLp64Build(Lp64Build):
         # compiles them: the symbol contract's (tools/metal_manifest.py symbols)
         self.contract_units: list[Lp64Unit] = []
         platform_flags = None
+        moved_entries = {}
+        for entry in (*metal_spec.replaced.values(), *metal_spec.dropped.values()):
+            path = Path(entry.source) if entry.source else metal_spec.upstream / entry.upstream
+            moved_entries[path.as_posix()] = entry
         result = []
         for unit in units:
             original = unit.source
+            name = None
+            entry = None
             if original.parent == metal_spec.upstream:
                 name = original.name
-                if name == "d3d8_gl.c":
-                    platform_flags = unit.cflags
-                if name in metal_spec.replaced or name in metal_spec.dropped or name == "sdl_platform.c":
-                    self.contract_units.append(Lp64Unit(unit.source, unit.cflags, unit.native))
-                if name in metal_spec.dropped:
-                    continue
                 if name in metal_spec.replaced:
-                    replacement = metal_spec.replaced[name].mac
-                    assert replacement is not None
-                    unit.source = METAL_DIR / replacement
+                    entry = metal_spec.replaced[name]
+                elif name in metal_spec.dropped:
+                    entry = metal_spec.dropped[name]
                 elif name not in metal_spec.shared:
                     raise SystemExit(f"{original} is not in port/macos/metal/manifest.json")
+            else:
+                entry = moved_entries.get(original.as_posix())
+                if entry is not None:
+                    name = entry.upstream
+            if name == "d3d8_gl.c":
+                platform_flags = unit.cflags
+            if name is not None and name in (*metal_spec.replaced, *metal_spec.dropped) or name == "sdl_platform.c":
+                self.contract_units.append(Lp64Unit(unit.source, unit.cflags, unit.native))
+            if name is not None and name in metal_spec.dropped:
+                continue
+            if name is not None and name in metal_spec.replaced:
+                replacement = metal_spec.replaced[name].mac
+                assert replacement is not None
+                unit.source = METAL_DIR / replacement
             if not unit.native:
                 unit.cflags = f"{includes} {unit.cflags} {metal_define}"
             result.append(unit)
@@ -330,6 +344,16 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             ffmpeg_cflags=ffmpeg_cflags,
         )
         objects = lp64.objects(host, generated_sources, arch_obj_dir, implicit_inputs=ffmpeg_inputs)
+        if blood_enabled:
+            for source, extra in (
+                (Path("engine/platform/world_catalog.c"), "-DCHUPA_BLOOD_WORLD_CATALOG=1 -D_DARWIN_C_SOURCE"),
+                (Path("engine/platform/glb.c"), "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb -Dchupa_bc_decode=chupa_host_glb_bc_decode -Dchupa_texel_decode=chupa_host_glb_texel_decode"),
+                (Path("engine/platform/glb_motion.c"), "-DCHUPA_BLOOD_GLB_LOADER=1 -Iport/third_party/stb"),
+            ):
+                obj = arch_obj_dir / "engine/platform" / source.with_suffix(".o").name
+                n.build(outputs=obj, rule=f"{name}_cc", inputs=source, variables={
+                    "cflags": f"{target} -std=c11 -O2 -g -Wall -Wextra -Werror -Iengine {extra} {host.host_include}"})
+                objects.append(obj)
         if metal:
             assert metal_spec is not None
             metal_includes = " ".join(f"-I{METAL_DIR / folder}" for folder in MAC_DIRS)
@@ -416,7 +440,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         host_units = [
-            *(Path("source_blood/halo_chupa") / f"{name}.c" for name in
+            *(Path("port/linux/game/chupa") / f"{name}.c" for name in
               ("shell", "model_catalog", "object_catalog", "bsp_catalog")),
             Path("port/linux/game/v5/bitmap_catalog.c"),
             Path("port/linux/game/v5/blood_texture.c"),

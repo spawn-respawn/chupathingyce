@@ -103,7 +103,6 @@ pub struct NavWorldEdgeQuery {
     shift: u32,
 }
 
-@derive(Copy)
 pub struct NavWorldEdgeCache {
     entries: [[u8; 8]; 64],
     hits: u32,
@@ -118,7 +117,7 @@ pub struct NavWorldBlock {
     strikes: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct NavWorldBlocks {
     blocks: [NavWorldBlock; 64],
     obstacles: u64,

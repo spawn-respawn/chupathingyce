@@ -600,7 +600,7 @@ pub struct Bsp2dReference {
     root_index: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CollisionBspTestVectorResult {
     t: f32,
     plane_n: CameraVector3,
@@ -614,7 +614,7 @@ pub struct CollisionBspTestVectorResult {
     leaf_indices: [i32; 256],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct CollisionBspTestPillResult {
     t: f32,
     plane_n: CameraVector3,
@@ -1156,7 +1156,6 @@ pub fn collision_bsp_test_vector(flags: u32, bsp: CollisionBspData,
         0, 0, mut ctx, mut result)
 }
 
-@derive(Copy)
 struct ColSphereCtx {
     stack: [i32; 128],
     stack_depth: i32,
@@ -1399,7 +1398,6 @@ pub fn collision_bsp_test_pill_new(bsp: CollisionBspData,
         mut ctx, mut t_out, mut normal_out)
 }
 
-@derive(Copy)
 struct ColPillCtx {
     stack: [i32; 128],
     stack_depth: i32,

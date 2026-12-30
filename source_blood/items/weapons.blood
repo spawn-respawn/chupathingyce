@@ -426,7 +426,7 @@ pub const WEAPON_FUNCTION_SECONDARY_FIRING_ON: i16 = 18
 pub const WEAPON_TRIGGER_DISTRIBUTION_POINT: i16 = 0
 pub const WEAPON_TRIGGER_DISTRIBUTION_HORIZONTAL_FAN: i16 = 1
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WeaponFunctionContext {
     ready: bool,
     heat: f32,
@@ -1715,7 +1715,7 @@ test "weapon runtime validates definitions and sanitizes state" {
 // Weapon object runtime: object-owned lifecycle around WeaponRuntimeState,
 // total/loaded ammunition, firing/projectile distribution and network sync.
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WeaponObjectDefinition {
     definition_index: i32,
     runtime: WeaponRuntimeDefinition,
@@ -1745,7 +1745,7 @@ pub struct WeaponObjectRuntime {
     integrated_light_power: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WeaponObjectUpdate {
     runtime: WeaponObjectRuntime,
     events: WeaponRuntimeEvents,
@@ -1768,7 +1768,7 @@ pub struct WeaponNetworkState {
     put_away: bool,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct WeaponProjectilePlan {
     count: u32,
     directions: [CameraVector3; 8],

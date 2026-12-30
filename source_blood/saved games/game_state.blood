@@ -22,7 +22,7 @@ pub const GAME_STATE_DATA_ARRAY_HEADER_BYTES: u64 = 56
 pub const GAME_STATE_DATA_ARRAY_NAME_BYTES: u64 = 32
 pub const GAME_STATE_DEFAULT_DIFFICULTY: i16 = 1 // normal
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GameStateHeader {
     allocation_size_checksum: u32,
     map_name: [u8; 256],
@@ -34,7 +34,7 @@ pub struct GameStateHeader {
     checksum: u32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct GameStateHeaderExpectation {
     map_name: [u8; 256],
     build_number: [u8; 32],

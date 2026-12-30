@@ -1111,7 +1111,7 @@ pub fn objective_damage_inputs_new(total_damage: f32)
     }
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ObjectDamageRequest {
     definition_index: i32,
     flags: u32,

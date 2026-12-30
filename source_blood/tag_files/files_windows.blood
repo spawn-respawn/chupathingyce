@@ -27,7 +27,7 @@ pub const TAG_FILES_WINDOWS_ATTRIBUTE_DIRECTORY: u32 = 16
 pub const TAG_FILES_WINDOWS_INVALID_ATTRIBUTE: u32 = 0xffffffff
 pub const TAG_FILES_WINDOWS_SIZE_MASK: u64 = 0xffffffff
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FileWindowsFindState {
     flags: u32,
     depth: i16,
@@ -35,7 +35,7 @@ pub struct FileWindowsFindState {
     path: [u8; 256],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct FileWindowsFindStateResult {
     code: u32,
     state: FileWindowsFindState,

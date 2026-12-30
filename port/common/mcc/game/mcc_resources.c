@@ -21,6 +21,7 @@
 #include <errno.h>
 #include "../../../linux/game/mcc_host_memory.h"
 #include "../../../linux/game/content_resource_map.h"
+#include "assets/asset_source.h"
 unsigned long system_milliseconds(void);
 
 /* Logging includes the game's allocation macros. This reader owns libc

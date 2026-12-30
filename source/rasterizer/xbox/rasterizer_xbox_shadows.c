@@ -709,6 +709,7 @@ void _rasterizer_environment_shadow_draw(
 {
 	real vertex_constants[5][4];
 	boolean drawn = FALSE;
+	real inverse_radius, inverse_radius_quarter, inverse_radius_double, position_dot_up;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_shadows.c",

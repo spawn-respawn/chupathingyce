@@ -167,8 +167,8 @@ pub fn steam_workshop_item_maps_plain(paths: [str]) -> bool {
 pub fn steam_workshop_unlisted_reason(has_file: bool, has_folder: bool,
                                       map_name: bool) -> Option<str> {
     if !map_name { return .None }
-    if has_file && !has_folder { .Some("Map missing".clone()) }
-    else if !has_file { .Some("Map info missing".clone()) }
+    if has_file && !has_folder { .Some("Map missing") }
+    else if !has_file { .Some("Map info missing") }
     else { .None }
 }
 
@@ -222,8 +222,8 @@ test "steam workshop map names ids and joins" {
         .Some("bloodgulch")
     assert steam_workshop_map_name("a/b/c") == .Some("c")
     assert steam_workshop_map_name("maps/..map").is_none()
-    assert steam_workshop_item_maps_plain(["a.map".clone(), "b/c.map".clone()])
-    assert !steam_workshop_item_maps_plain(["../a.map".clone()])
+    assert steam_workshop_item_maps_plain(["a.map", "b/c.map"])
+    assert !steam_workshop_item_maps_plain(["../a.map"])
     assert steam_workshop_join("lib", "maps") == .Some("lib/maps")
     assert steam_workshop_json_map_name("dir/a/b.json") == "b"
     assert steam_workshop_unlisted_reason(true, false, true) ==

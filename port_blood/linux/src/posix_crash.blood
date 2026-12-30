@@ -134,8 +134,8 @@ test "posix crash report names and retention" {
     assert posix_crash_report_name_valid("1700000000.txt")
     assert !posix_crash_report_name_valid("crash.txt")
     assert !posix_crash_report_name_valid("x.txt")
-    let names = ["1700000002.txt".clone(), "1700000000.txt".clone(),
-        "ignore.log".clone(), "1700000001.txt".clone()]
+    let names = ["1700000002.txt", "1700000000.txt",
+        "ignore.log", "1700000001.txt"]
     let reports = posix_crash_report_names(names, 2)
     assert reports.len() == 2 && reports[0].name == "1700000002.txt"
     let doomed = posix_crash_reports_to_delete(names)

@@ -287,8 +287,8 @@ pub fn color_render(state: MenuColorState, color_names: [str], profile_name: str
     let first = list_string(color_names, state.first)
     let second = list_string(color_names, state.first + 1)
     MenuColorDraw { colors: [first, second], color: state.color,
-        first: state.first, ok_caption: "OK".clone(),
-        back_caption: "BACK".clone(), profile_name: profile_name.clone() }
+        first: state.first, ok_caption: "OK",
+        back_caption: "BACK", profile_name: profile_name.clone() }
 }
 
 test "profile edit color scroll move and accept" {
@@ -322,7 +322,7 @@ test "profile edit color pointers and buttons" {
     let clicked = color_pointer(state, pointer)
     assert clicked.0.choice == CHOICE_OK
     assert button_render(true, "OK") == "L:OK"
-    let draw = color_render(state, ["white".clone(), "black".clone()], "P")
+    let draw = color_render(state, ["white", "black"], "P")
     assert draw.ok_caption == "OK" && draw.profile_name == "P"
     assert widget_picture(100, 50, 200.0, 25.0) == (1.0, 0.5, true)
     assert shadowed_text(0.0, 0.0, 1, "x").2 == 0x000000B0

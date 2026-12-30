@@ -35,7 +35,7 @@ pub struct ConductInput {
     zoom_level: i16,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct ConductKickHistory {
     times: [i64; 256],
     key_hashes: [u64; 256],

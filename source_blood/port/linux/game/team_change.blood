@@ -32,7 +32,7 @@ pub struct TeamChangePlayer {
     last_time: i32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct TeamChangeHostState {
     set: bool,
     policy: i32,

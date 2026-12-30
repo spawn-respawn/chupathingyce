@@ -43,10 +43,10 @@ pub fn configure_from_settings(setting_on: bool, setting_port: i32)
 }
 
 pub fn game_type_name(engine: i32) -> str {
-    if engine == 1 { "CTF".clone() } else if engine == 2 {
-        "Slayer".clone() } else if engine == 3 { "Oddball".clone()
-    } else if engine == 4 { "King".clone() } else if engine == 5 {
-        "Race".clone() } else { "".clone() }
+    if engine == 1 { "CTF" } else if engine == 2 {
+        "Slayer" } else if engine == 3 { "Oddball"
+    } else if engine == 4 { "King" } else if engine == 5 {
+        "Race" } else { "" }
 }
 
 pub struct GamespyStatus {

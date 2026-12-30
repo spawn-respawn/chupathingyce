@@ -91,7 +91,7 @@ pub struct RenderObjectDistantLight {
     direction: CameraVector3,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderObjectLighting {
     ambient_color: RenderRgbColor,
     distant_light_count: i16,
@@ -105,7 +105,7 @@ pub struct RenderObjectLighting {
     shadow_color: RenderRgbColor,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderObjectRenderState {
     object_index: i32,
     refresh_frame_index: i32,
@@ -116,7 +116,7 @@ pub struct RenderObjectRenderState {
     level_of_detail_pixels: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderObjectShadowState {
     matrix: CameraMatrix4x3,
     color: RenderRgbColor,
@@ -125,7 +125,7 @@ pub struct RenderObjectShadowState {
     radius: f32,
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderObjectShadowVolume {
     planes: [RenderPlane3D; 6],
     bounds: RenderRectangle3D,
@@ -144,7 +144,7 @@ pub struct RenderObjectModelEffect {
     pad: [u8; 3],
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct RenderObjectModifierLogState {
     said: [i32; 32],
     said_count: i32,

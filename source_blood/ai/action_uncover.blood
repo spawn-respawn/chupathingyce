@@ -173,7 +173,7 @@ pub fn ai_action_uncover_update_sneaking(
     }
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiActionUncoverUpdateInput {
     state: AiActionUncoverState,
     moving: bool,

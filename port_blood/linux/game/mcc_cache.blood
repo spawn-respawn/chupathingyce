@@ -71,11 +71,11 @@ pub fn mcc_cache_available(cache: MccCache) -> bool { cache.present }
 pub fn mcc_cache_checksum(cache: MccCache) -> u32 { cache.checksum }
 
 pub fn mcc_content_match(cache: MccCache, expected: u32) -> (bool, str) {
-    if !cache.present { return (false, "cache not present".clone()) }
+    if !cache.present { return (false, "cache not present") }
     if cache.checksum != expected {
-        return (false, "checksum mismatch".clone())
+        return (false, "checksum mismatch")
     }
-    (true, "".clone())
+    (true, "")
 }
 
 pub fn mcc_cache_present(cache: MccCache, checksum: u32) -> bool {

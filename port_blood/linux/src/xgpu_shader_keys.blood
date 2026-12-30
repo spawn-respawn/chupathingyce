@@ -16,7 +16,6 @@ pub const XGPU_SHADER_KEYS_SLOT_LAST: u32 = 125
 pub const XGPU_SHADER_KEYS_FNV_OFFSET: u64 = 14695981039346656037u64
 pub const XGPU_SHADER_KEYS_FNV_PRIME: u64 = 1099511628211u64
 
-@derive(Copy)
 pub struct XgpuPixelShaderKey {
     combiner_state: [u32; 57],
     texture_modes: u32,

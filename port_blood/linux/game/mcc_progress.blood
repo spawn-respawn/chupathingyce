@@ -231,7 +231,7 @@ pub fn mcc_progress_copy(input: MccProgressCopyInput)
         carries.push(carry)
         if !carry_ok {
             if mut_index == 0 {
-                logs.push("mcc progress: could not preserve completion records while renaming a profile".clone())
+                logs.push("mcc progress: could not preserve completion records while renaming a profile")
                 return MccProgressCopyPlan { ok: false, logs: logs, carries: carries }
             }
             logs.push("profile rename: ${name} was not carried to the renamed profile".clone())

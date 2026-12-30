@@ -47,7 +47,7 @@ pub const AI_RENDER_SPRAY_NAMES: [str; 3] = [
     "none", "actions", "activation status",
 ]
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct AiProfileMeter {
     accumulator: i32,
     current_value: i32,

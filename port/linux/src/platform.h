@@ -8,8 +8,8 @@ ABI and see the XDK declarations, so every definition is type-checked
 against the SDK prototype it replaces.
 */
 
-#ifndef __HALO_LINUX_PLATFORM_H
-#define __HALO_LINUX_PLATFORM_H
+#ifndef HALO_LINUX_PLATFORM_H
+#define HALO_LINUX_PLATFORM_H
 #include <stdint.h>
 
 /* The host's own declarations come first. The XDK's Winsock names and
@@ -232,7 +232,7 @@ const char *platform_game_assets_game(int index, const char **pack);
 
 /* whether the data root has assets_<game>/maps for a pack id (the game's
 name in game, its size game_size), else FALSE */
-int platform_game_assets_present(const char *pack, char *game, unsigned long game_size);
+int platform_game_assets_present(const char *pack, char *game, uint32_t game_size);
 /* whether Stubbs the Zombie's maps folder holds its PC release's maps,
 which the game can't play, rather than the Xbox's (xbox_files.c) */
 int platform_stubbs_pc_maps(void);

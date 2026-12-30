@@ -6,7 +6,7 @@ const SCOPES_MAX: u32 = 2
 @repr(C) @derive(Copy)
 pub struct Claim { object: u32, owner: u32, expires_tick: u64 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct Claims { claims: [[Claim; 32]; 2] }
 
 fn empty_claim() -> Claim { Claim { object: 0, owner: 0, expires_tick: 0 } }

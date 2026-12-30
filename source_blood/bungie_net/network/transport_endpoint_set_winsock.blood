@@ -93,7 +93,7 @@ pub fn transport_link_half_duplex(link_status: u32) -> bool {
     (link_status & XNET_ETHERNET_LINK_HALF_DUPLEX) != 0
 }
 
-@repr(C) @derive(Copy)
+@repr(C)
 pub struct TransportEndpointSet {
     slots: [i32; 64],
     max_endpoints: i32,
