@@ -646,3 +646,748 @@ test "vehicle functions, stuck direction and proximity" {
     assert vehicle_plane_physics_drive(5.0, 10.0, true, false, false, 1.0,
         0.5) == (0.0, 0.5, 0.0)
 }
+
+
+// ---------------------------------------------------------------------------
+// Vehicle lifecycle, seats, suspension and per-type physics. This replaces
+// the vehicle runtime boundary from source/units/vehicles.c with concrete
+// runtime state while keeping collision/tag/effect callbacks injectable.
+
+pub const VEHICLE_DRIVER_SEAT_MISSING: i16 = -1
+pub const VEHICLE_MAXIMUM_SEATS: u32 = 8
+pub const VEHICLE_MAXIMUM_SUSPENSIONS: u32 = 32
+pub const VEHICLE_SEAT_DRIVER: u32 = 1 << 0
+pub const VEHICLE_SEAT_GUNNER: u32 = 1 << 1
+pub const VEHICLE_SEAT_OPEN: u32 = 1 << 2
+
+@repr(C) @derive(Copy)
+pub struct VehicleSeat {
+    label: [u8; 32],
+    flags: u32,
+    occupant_object_index: u32,
+    occupied: bool,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehicleRuntime {
+    object_id: u32,
+    definition_index: i32,
+    vehicle_type: i16,
+    definition_flags: u32,
+    flags: u32,
+    speed: f32,
+    slide: f32,
+    turn: f32,
+    hover: f32,
+    thrust: f32,
+    steering_angle: f32,
+    wheel: f32,
+    left_tread: f32,
+    right_tread: f32,
+    stop_time: i16,
+    airborne: VehicleAirborneState,
+    on_ground: bool,
+    facing: f32,
+    position: CameraPoint3,
+    velocity: CameraVector3,
+    angular_velocity: CameraVector3,
+    forward: CameraVector3,
+    up: CameraVector3,
+    seats: [VehicleSeat; 8],
+    seat_count: i16,
+    driver_seat_index: i16,
+    gunner_seat_index: i16,
+    suspension: [u8; 32],
+}
+
+@repr(C) @derive(Copy)
+pub struct VehiclePhysicsInput {
+    throttle: f32,
+    strafe: f32,
+    steering: f32,
+    brake: bool,
+    seat_power: f32,
+    forward_speed_max: f32,
+    reverse_speed_max: f32,
+    left_slide_max: f32,
+    right_slide_max: f32,
+    left_turn_max: f32,
+    right_turn_max: f32,
+    acceleration: f32,
+    braking: f32,
+    wheel_circumference: f32,
+    mass: f32,
+    xx_moment: f32,
+    zz_moment: f32,
+    global_gravity: f32,
+    grounded: bool,
+    water_depth: f32,
+    desired_facing: CameraVector3,
+    desired_up: CameraVector3,
+}
+
+@repr(C) @derive(Copy)
+pub struct VehiclePhysicsOutput {
+    runtime: VehicleRuntime,
+    force: CameraVector3,
+    torque: CameraVector3,
+    throttle: f32,
+    suspension_shift: f32,
+    collision_damage: bool,
+    stopped: bool,
+}
+
+pub fn vehicle_seat_empty() -> VehicleSeat {
+    VehicleSeat {
+        label: [0; 32], flags: 0,
+        occupant_object_index: 0xffffffff, occupied: false,
+    }
+}
+
+pub fn vehicle_seat_new(label: str, flags: u32) -> VehicleSeat {
+    let seat = vehicle_seat_empty()
+    let bytes = std.bytes.of_str(label)
+    let i: u64 = 0
+    while i < bytes.len() && i < 31 {
+        seat.label[i] = bytes[i]
+        i += 1
+    }
+    seat.flags = flags
+    seat
+}
+
+pub fn vehicle_physics_input_new() -> VehiclePhysicsInput {
+    VehiclePhysicsInput {
+        throttle: 0.0, strafe: 0.0, steering: 0.0, brake: false,
+        seat_power: 1.0, forward_speed_max: 0.8,
+        reverse_speed_max: 0.35, left_slide_max: 0.3,
+        right_slide_max: 0.3, left_turn_max: 0.025,
+        right_turn_max: 0.025, acceleration: 0.08, braking: 0.9,
+        wheel_circumference: 0.0, mass: 1.0, xx_moment: 1.0,
+        zz_moment: 1.0, global_gravity: 3.22, grounded: true,
+        water_depth: 0.0, desired_facing: cam_vector3(1.0, 0.0, 0.0),
+        desired_up: cam_vector3(0.0, 0.0, 1.0),
+    }
+}
+
+pub fn vehicle_runtime_new(object_id: u32, definition_index: i32,
+                           vehicle_type: i16, definition_flags: u32,
+                           position: CameraPoint3,
+                           forward: CameraVector3,
+                           up: CameraVector3) -> VehicleRuntime {
+    let runtime = VehicleRuntime {
+        object_id: object_id, definition_index: definition_index,
+        vehicle_type: vehicle_type, definition_flags: definition_flags,
+        flags: 0, speed: 0.0, slide: 0.0, turn: 0.0, hover: 0.0,
+        thrust: 0.0, steering_angle: 0.0, wheel: 0.0,
+        left_tread: 0.0, right_tread: 0.0, stop_time: -1,
+        airborne: VehicleAirborneState { airborne_ticks: 0, on_ground_ticks: 0 },
+        on_ground: false, facing: 0.0, position: position,
+        velocity: cam_zero_vector(), angular_velocity: cam_zero_vector(),
+        forward: forward, up: up,
+        seats: [vehicle_seat_empty(); 8],
+        seat_count: 0, driver_seat_index: -1, gunner_seat_index: -1,
+        suspension: [0xff; 32],
+    }
+    runtime
+}
+
+pub fn vehicle_new(mut map: ObjectMap, placement: ObjectPlacement,
+                   definition: ObjectDefinitionData,
+                   vehicle_type: i16) -> (u32, VehicleRuntime) {
+    let empty = vehicle_runtime_new(0xffffffff, definition.definition_index,
+        vehicle_type, definition.object_flags, cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let id = object_create_from_placement(mut map, placement, definition)
+    if id == 0xffffffff { return (0xffffffff, empty) }
+    let position = object_datum_position(map, id)
+    let runtime = vehicle_runtime_new(id, definition.definition_index,
+        vehicle_type, definition.object_flags,
+        cam_point3(position.x.to_f32(), position.y.to_f32(),
+            position.z.to_f32()),
+        cam_vector3(placement.forward.i, placement.forward.j,
+            placement.forward.k),
+        cam_vector3(placement.up.i, placement.up.j, placement.up.k))
+    (id, runtime)
+}
+
+pub fn vehicle_place(mut map: ObjectMap, runtime: VehicleRuntime,
+                     placement: ObjectPlacement) -> VehicleRuntime {
+    let mut_rt = runtime
+    if mut_rt.object_id == 0xffffffff ||
+        object_datum_offset(map, mut_rt.object_id) == 0 { return mut_rt }
+    let height = placement.height
+    let px = placement.position.i + placement.up.i * height
+    let py = placement.position.j + placement.up.j * height
+    let pz = placement.position.k + placement.up.k * height
+    object_datum_set_position(mut map, mut_rt.object_id,
+        chupa.simulation.SimPoint { x: px.to_f64(), y: py.to_f64(),
+            z: pz.to_f64() })
+    object_datum_set_orientation(mut map, mut_rt.object_id,
+        placement.forward.i, placement.forward.j, placement.forward.k,
+        placement.up.i, placement.up.j, placement.up.k)
+    object_datum_set_translational_velocity(mut map, mut_rt.object_id,
+        chupa.simulation.SimPoint {
+            x: placement.translational_velocity.i.to_f64(),
+            y: placement.translational_velocity.j.to_f64(),
+            z: placement.translational_velocity.k.to_f64(),
+        })
+    mut_rt.position = cam_point3(px, py, pz)
+    mut_rt.forward = cam_vector3(placement.forward.i, placement.forward.j,
+        placement.forward.k)
+    mut_rt.up = cam_vector3(placement.up.i, placement.up.j,
+        placement.up.k)
+    mut_rt.velocity = cam_vector3(placement.translational_velocity.i,
+        placement.translational_velocity.j,
+        placement.translational_velocity.k)
+    mut_rt.angular_velocity = cam_vector3(placement.angular_velocity.i,
+        placement.angular_velocity.j, placement.angular_velocity.k)
+    mut_rt.speed = 0.0
+    mut_rt.slide = 0.0
+    mut_rt.turn = 0.0
+    mut_rt.stop_time = -1
+    mut_rt.airborne = VehicleAirborneState {
+        airborne_ticks: 0, on_ground_ticks: 0,
+    }
+    let seat_i: u64 = 0
+    while seat_i < 8 {
+        mut_rt.seats[seat_i].occupied = false
+        mut_rt.seats[seat_i].occupant_object_index = 0xffffffff
+        seat_i += 1
+    }
+    mut_rt
+}
+
+pub fn vehicle_delete(mut map: ObjectMap, runtime: VehicleRuntime) -> u32 {
+    let mut_rt = runtime
+    let seat_i: u64 = 0
+    while seat_i < 8 {
+        mut_rt.seats[seat_i].occupied = false
+        mut_rt.seats[seat_i].occupant_object_index = 0xffffffff
+        seat_i += 1
+    }
+    if mut_rt.object_id == 0xffffffff { return 0 }
+    object_delete(mut map, mut_rt.object_id)
+}
+
+pub fn vehicle_set_seats(mut runtime: VehicleRuntime, seat_count: i16,
+                         driver_seat: i16, gunner_seat: i16) -> bool {
+    if seat_count < 0 || seat_count.to_u32() > VEHICLE_MAXIMUM_SEATS ||
+        driver_seat >= seat_count || gunner_seat >= seat_count {
+        return false
+    }
+    runtime.seat_count = seat_count
+    runtime.driver_seat_index = driver_seat
+    runtime.gunner_seat_index = gunner_seat
+    let i: u64 = 0
+    while i < 8 {
+        runtime.seats[i] = vehicle_seat_empty()
+        if i.to_i32() < seat_count.to_i32() {
+            runtime.seats[i].flags = VEHICLE_SEAT_OPEN
+        }
+        i += 1
+    }
+    if driver_seat >= 0 {
+        runtime.seats[driver_seat.to_u64()].flags =
+            runtime.seats[driver_seat.to_u64()].flags | VEHICLE_SEAT_DRIVER
+    }
+    if gunner_seat >= 0 {
+        runtime.seats[gunner_seat.to_u64()].flags =
+            runtime.seats[gunner_seat.to_u64()].flags | VEHICLE_SEAT_GUNNER
+    }
+    true
+}
+
+pub fn vehicle_seat_enter(mut runtime: VehicleRuntime, seat_index: i16,
+                          occupant_object_index: u32) -> bool {
+    if seat_index < 0 || seat_index >= runtime.seat_count ||
+        occupant_object_index == 0xffffffff || runtime.seats[
+            seat_index.to_u64()].occupied { return false }
+    // A unit can occupy only one seat of a vehicle.
+    let existing = vehicle_seat_for_object(runtime, occupant_object_index)
+    if existing >= 0 { return false }
+    runtime.seats[seat_index.to_u64()].occupied = true
+    runtime.seats[seat_index.to_u64()].occupant_object_index =
+        occupant_object_index
+    true
+}
+
+pub fn vehicle_seat_exit(mut runtime: VehicleRuntime, seat_index: i16) -> u32 {
+    if seat_index < 0 || seat_index >= runtime.seat_count ||
+        !runtime.seats[seat_index.to_u64()].occupied {
+        return 0xffffffff
+    }
+    let occupant = runtime.seats[seat_index.to_u64()].occupant_object_index
+    runtime.seats[seat_index.to_u64()].occupied = false
+    runtime.seats[seat_index.to_u64()].occupant_object_index = 0xffffffff
+    occupant
+}
+
+pub fn vehicle_seat_occupant(runtime: VehicleRuntime, seat_index: i16) -> u32 {
+    if seat_index < 0 || seat_index >= runtime.seat_count ||
+        !runtime.seats[seat_index.to_u64()].occupied {
+        return 0xffffffff
+    }
+    runtime.seats[seat_index.to_u64()].occupant_object_index
+}
+
+pub fn vehicle_seat_for_object(runtime: VehicleRuntime,
+                               occupant_object_index: u32) -> i16 {
+    if occupant_object_index == 0xffffffff { return -1 }
+    let i: u64 = 0
+    while i < 8 {
+        if i.to_i32() < runtime.seat_count.to_i32() &&
+            runtime.seats[i].occupied &&
+            runtime.seats[i].occupant_object_index == occupant_object_index {
+            return i.to_i16()
+        }
+        i += 1
+    }
+    -1
+}
+
+pub fn vehicle_driver_object_id(runtime: VehicleRuntime) -> u32 {
+    vehicle_seat_occupant(runtime, runtime.driver_seat_index)
+}
+
+pub fn vehicle_gunner_object_id(runtime: VehicleRuntime) -> u32 {
+    vehicle_seat_occupant(runtime, runtime.gunner_seat_index)
+}
+
+pub fn vehicle_has_driver(runtime: VehicleRuntime) -> bool {
+    vehicle_driver_object_id(runtime) != 0xffffffff
+}
+
+// vehicle_update_suspension: each contact maps to the lowered/raised
+// suspension byte, matching update_suspension's (1-t)*2 interpolation.
+pub fn vehicle_update_suspension(mut runtime: VehicleRuntime,
+                                 contact_times: [f32]) -> (f32, bool) {
+    let mut_max_shift = 0.0f32
+    let count = if contact_times.len() < VEHICLE_MAXIMUM_SUSPENSIONS.to_u64() {
+        contact_times.len()
+    } else { VEHICLE_MAXIMUM_SUSPENSIONS.to_u64() }
+    let i: u64 = 0
+    while i < count && i < runtime.suspension.len() {
+        let current = if runtime.suspension[i] == 0xff { 1.0f32 }
+            else { runtime.suspension[i].to_f32() * (1.0 / 255.0) }
+        let t = cam_pin(contact_times[i], 0.0, 1.0)
+        let shift = cam_pin((1.0 - t) + (1.0 - t), 0.0, 1.0)
+        if shift - current > mut_max_shift { mut_max_shift = shift - current }
+        let value = (shift + current) * 0.5
+        let quantized = (value * 255.0).to_i32()
+        runtime.suspension[i] = if quantized <= 0 { 0 }
+            else if quantized >= 255 { 255 } else { quantized.to_u8() }
+        i += 1
+    }
+    (mut_max_shift, mut_max_shift > 0.3)
+}
+
+fn vehicle_float_mod(value: f32, modulus: f32) -> f32 {
+    if !(modulus > 0.0) { return value }
+    value - std.f32.floor(value / modulus) * modulus
+}
+
+fn vehicle_physics_output(runtime: VehicleRuntime) -> VehiclePhysicsOutput {
+    VehiclePhysicsOutput {
+        runtime: runtime, force: cam_zero_vector(),
+        torque: cam_zero_vector(), throttle: 0.0,
+        suspension_shift: 0.0, collision_damage: false,
+        stopped: runtime.speed == 0.0,
+    }
+}
+
+fn vehicle_apply_heading(mut runtime: VehicleRuntime, turn: f32) {
+    runtime.turn = turn
+    let mut_facing = runtime.facing + turn
+    if mut_facing > 3.14159265 { mut_facing -= 6.2831853 }
+    if mut_facing < -3.14159265 { mut_facing += 6.2831853 }
+    runtime.facing = mut_facing
+    let cosine = std.f32.cos(mut_facing)
+    let sine = std.f32.sin(mut_facing)
+    runtime.forward = cam_vector3(cosine, sine, 0.0)
+    runtime.up = cam_vector3(0.0, 0.0, 1.0)
+}
+
+fn vehicle_apply_ground_step(mut runtime: VehicleRuntime,
+                             input: VehiclePhysicsInput,
+                             acceleration_scale: f32,
+                             friction: f32,
+                             turn_scale: f32) -> VehiclePhysicsOutput {
+    let forward_max = std.f32.abs(input.forward_speed_max)
+    let reverse_max = std.f32.abs(input.reverse_speed_max)
+    let mut_speed = runtime.speed
+    if input.throttle > 0.0 {
+        mut_speed += input.acceleration * acceleration_scale *
+            cam_pin(input.throttle, 0.0, 1.0) * input.seat_power
+    } else if input.throttle < 0.0 {
+        mut_speed += input.acceleration * acceleration_scale *
+            cam_pin(input.throttle, -1.0, 0.0) * input.seat_power
+    } else if input.brake {
+        mut_speed *= input.braking
+    } else {
+        mut_speed *= friction
+    }
+    if input.brake { mut_speed *= input.braking }
+    if mut_speed > 0.0 {
+        if mut_speed > forward_max { mut_speed = forward_max }
+        if mut_speed < 0.01 { mut_speed = 0.0 }
+    } else if mut_speed < 0.0 {
+        if mut_speed < -reverse_max { mut_speed = -reverse_max }
+        if mut_speed > -0.01 { mut_speed = 0.0 }
+    }
+    let mut_turn = cam_pin(input.steering,
+        -1.0, 1.0) * if input.steering >= 0.0 {
+            input.left_turn_max
+        } else { input.right_turn_max } * turn_scale * input.seat_power
+    runtime.speed = mut_speed
+    vehicle_apply_heading(mut runtime, mut_turn)
+    let mut_velocity = cam_vec_scale(mut_rt_forward(runtime), mut_speed)
+    runtime.velocity = mut_velocity
+    runtime.position = cam_point3(runtime.position.x +
+        mut_velocity.i, runtime.position.y + mut_velocity.j,
+        runtime.position.z)
+    runtime.airborne = vehicle_airborne_ticks_update(runtime.airborne,
+        if input.grounded { [1u8] } else { [0u8] })
+    runtime.on_ground = input.grounded
+    let mut_out = vehicle_physics_output(runtime)
+    mut_out.throttle = input.throttle
+    mut_out
+}
+
+fn mut_rt_forward(runtime: VehicleRuntime) -> CameraVector3 {
+    runtime.forward
+}
+
+pub fn update_human_jeep_physics(runtime: VehicleRuntime,
+                                 input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    if input.wheel_circumference > 0.0 {
+        mut_rt.wheel = vehicle_float_mod(mut_rt.wheel + mut_rt.speed,
+            input.wheel_circumference)
+        if mut_rt.wheel < 0.0 { mut_rt.wheel += input.wheel_circumference }
+    }
+    vehicle_apply_ground_step(mut mut_rt, input, 1.0, input.braking, 1.0)
+}
+
+pub fn update_human_tank_physics(runtime: VehicleRuntime,
+                                 input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    let left = mut_rt.speed - mut_rt.turn
+    let right = mut_rt.turn + mut_rt.speed
+    if input.wheel_circumference > 0.0 {
+        mut_rt.left_tread = vehicle_float_mod(mut_rt.left_tread + left,
+            input.wheel_circumference)
+        if mut_rt.left_tread < 0.0 {
+            mut_rt.left_tread += input.wheel_circumference
+        }
+        mut_rt.right_tread = vehicle_float_mod(mut_rt.right_tread + right,
+            input.wheel_circumference)
+        if mut_rt.right_tread < 0.0 {
+            mut_rt.right_tread += input.wheel_circumference
+        }
+    }
+    vehicle_apply_ground_step(mut mut_rt, input, 0.55, input.braking, 1.5)
+}
+
+pub fn update_human_boat_physics(runtime: VehicleRuntime,
+                                 input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    let friction = if input.water_depth > 0.0 { 0.97 }
+        else { input.braking }
+    let mut_out = vehicle_apply_ground_step(mut mut_rt, input, 0.75, friction, 1.0)
+    mut_out.throttle = input.throttle
+    // Boat pitch turns with speed and steering, matching the water
+    // rotation hook's angle scale rather than the ground jeep.
+    let angle = cam_pin(input.steering, -1.0, 1.0) * 0.25 *
+        std.f32.abs(mut_out.runtime.speed) /
+        cam_max(std.f32.abs(input.forward_speed_max), 0.001)
+    mut_out.runtime.steering_angle = angle
+    mut_out
+}
+
+pub fn update_human_plane_physics(runtime: VehicleRuntime,
+                                  input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    if (mut_rt.flags & VEHICLE_FLAG_BLURRED) != 0 {
+        mut_rt.velocity = cam_zero_vector()
+        return vehicle_physics_output(mut_rt)
+    }
+    let (throttle, new_hover, thrust) = vehicle_plane_physics_drive(
+        mut_rt.speed, input.forward_speed_max,
+        (mut_rt.flags & VEHICLE_FLAG_CONTROL_CROUCH) != 0,
+        (mut_rt.flags & VEHICLE_FLAG_CONTROL_JUMP) != 0,
+        (mut_rt.flags & VEHICLE_FLAG_UPENDING) != 0,
+        input.seat_power, mut_rt.hover)
+    mut_rt.hover = new_hover
+    mut_rt.thrust = thrust
+    let forward_max = cam_max(std.f32.abs(input.forward_speed_max), 0.001)
+    let target_speed = cam_pin(input.throttle, -0.5, 1.0) * forward_max
+    let mut_speed = mut_rt.speed +
+        cam_pin(target_speed - mut_rt.speed, -forward_max * 0.05,
+            forward_max * 0.05)
+    mut_rt.speed = mut_speed
+    let mut_turn = cam_pin(input.steering, -1.0, 1.0) *
+        cam_max(input.left_turn_max, input.right_turn_max) * 2.0
+    vehicle_apply_heading(mut mut_rt, mut_turn)
+    let forward = mut_rt.forward
+    let mut_velocity = cam_vec_scale(forward, mut_speed)
+    mut_velocity.k += (mut_rt.hover * 0.1 + mut_rt.thrust * 0.05) *
+        input.seat_power
+    mut_rt.velocity = mut_velocity
+    mut_rt.position = cam_point3(mut_rt.position.x + mut_velocity.i,
+        mut_rt.position.y + mut_velocity.j,
+        mut_rt.position.z + mut_velocity.k)
+    mut_rt.angular_velocity = cam_vector3(
+        mut_rt.angular_velocity.i * 0.9,
+        mut_rt.angular_velocity.j + mut_turn * 0.5,
+        mut_rt.angular_velocity.k * 0.9)
+    mut_rt.on_ground = input.grounded && mut_rt.hover < 0.5
+    let mut_out = vehicle_physics_output(mut_rt)
+    mut_out.throttle = throttle
+    let mut_force = cam_vec_scale(mut_rt.up,
+        mut_rt.hover * input.mass * input.global_gravity)
+    mut_out.force = mut_force
+    mut_out
+}
+
+pub fn update_alien_scout_physics(runtime: VehicleRuntime,
+                                  input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    let max_speed = cam_max(std.f32.abs(input.forward_speed_max), 0.001)
+    let speed_mod = if (mut_rt.flags & VEHICLE_FLAG_BLURRED) != 0 {
+        0.8
+    } else { 1.0 }
+    let target_speed = cam_pin(input.throttle, -0.6, 1.0) *
+        max_speed * speed_mod
+    let mut_speed = mut_rt.speed + cam_pin(target_speed - mut_rt.speed,
+        -0.03, 0.03) * input.seat_power
+    mut_rt.speed = mut_speed
+    let mut_turn = cam_pin(input.steering, -1.0, 1.0) *
+        cam_max(input.left_turn_max, input.right_turn_max) *
+        if mut_rt.airborne.on_ground_ticks > 0 && std.f32.abs(input.steering) > 0.785398 {
+            0.4
+        } else { 1.0 } * input.seat_power
+    vehicle_apply_heading(mut mut_rt, mut_turn)
+    let forward = mut_rt.forward
+    mut_rt.velocity = cam_vec_scale(forward, mut_speed)
+    mut_rt.position = cam_point3(mut_rt.position.x + mut_rt.velocity.i,
+        mut_rt.position.y + mut_rt.velocity.j,
+        mut_rt.position.z + mut_rt.velocity.k)
+    let hover_target = if input.grounded { 1.0 } else { 0.3 }
+    mut_rt.hover = mut_rt.hover + (hover_target - mut_rt.hover) * 0.05
+    mut_rt.airborne = vehicle_airborne_ticks_update(mut_rt.airborne,
+        if input.grounded { [1u8] } else { [0u8] })
+    mut_rt.on_ground = input.grounded
+    let mut_out = vehicle_physics_output(mut_rt)
+    mut_out.throttle = input.throttle
+    mut_out.force = cam_vec_scale(cam_vector3(0.0, 0.0, 1.0),
+        mut_rt.hover * input.mass * input.global_gravity)
+    mut_out
+}
+
+pub fn update_alien_fighter_physics(runtime: VehicleRuntime,
+                                    input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    let forward_max = cam_max(std.f32.abs(input.forward_speed_max), 0.001)
+    let throttle = cam_pin(input.throttle, 0.0, 1.0)
+    let thrust_squared = throttle * throttle
+    mut_rt.thrust = thrust_squared * input.seat_power
+    let target_speed = input.throttle * forward_max
+    mut_rt.speed = mut_rt.speed + cam_pin(target_speed - mut_rt.speed,
+        -forward_max * 0.06, forward_max * 0.06) * input.seat_power
+    let mut_turn = cam_pin(input.steering, -1.0, 1.0) *
+        cam_max(input.left_turn_max, input.right_turn_max) * 2.5 *
+        input.seat_power
+    vehicle_apply_heading(mut mut_rt, mut_turn)
+    let forward = mut_rt.forward
+    mut_rt.velocity = cam_vec_scale(forward, mut_rt.speed)
+    mut_rt.velocity.k += (mut_rt.hover + 0.4) * 0.08 * input.seat_power
+    mut_rt.position = cam_point3(mut_rt.position.x + mut_rt.velocity.i,
+        mut_rt.position.y + mut_rt.velocity.j,
+        mut_rt.position.z + mut_rt.velocity.k)
+    let hover_target = 0.25 + (1.0 - thrust_squared) *
+        input.seat_power * 0.75
+    mut_rt.hover = mut_rt.hover + (hover_target - mut_rt.hover) * 0.08
+    mut_rt.angular_velocity = cam_vector3(
+        mut_rt.angular_velocity.i * 0.95,
+        mut_rt.angular_velocity.j + mut_turn * 0.75,
+        mut_rt.angular_velocity.k * 0.95)
+    let mut_out = vehicle_physics_output(mut_rt)
+    mut_out.throttle = throttle * throttle
+    mut_out.force = cam_vec_scale(cam_vector3(0.0, 0.0, 1.0),
+        mut_rt.hover * input.mass * input.global_gravity)
+    mut_out
+}
+
+pub fn update_turret_physics(runtime: VehicleRuntime,
+                             input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    let mut_rt = runtime
+    let mut_turn = cam_pin(input.steering, -1.0, 1.0) *
+        cam_max(input.left_turn_max, input.right_turn_max)
+    vehicle_apply_heading(mut mut_rt, mut_turn)
+    mut_rt.speed = 0.0
+    mut_rt.slide = 0.0
+    mut_rt.velocity = cam_zero_vector()
+    mut_rt.angular_velocity = cam_vector3(0.0, mut_turn, 0.0)
+    let mut_out = vehicle_physics_output(mut_rt)
+    mut_out.stopped = true
+    mut_out
+}
+
+pub fn vehicle_update_physics(runtime: VehicleRuntime,
+                              input: VehiclePhysicsInput)
+    -> VehiclePhysicsOutput {
+    if runtime.vehicle_type == VEHICLE_TYPE_HUMAN_TANK {
+        update_human_tank_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_HUMAN_JEEP {
+        update_human_jeep_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_HUMAN_BOAT {
+        update_human_boat_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_HUMAN_PLANE {
+        update_human_plane_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_ALIEN_SCOUT {
+        update_alien_scout_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_ALIEN_FIGHTER {
+        update_alien_fighter_physics(runtime, input)
+    } else if runtime.vehicle_type == VEHICLE_TYPE_TURRET {
+        update_turret_physics(runtime, input)
+    } else { vehicle_physics_output(runtime) }
+}
+
+pub fn vehicle_update(mut map: ObjectMap, runtime: VehicleRuntime,
+                      input: VehiclePhysicsInput) -> VehiclePhysicsOutput {
+    let result = vehicle_update_physics(runtime, input)
+    let mut_rt = result.runtime
+    if mut_rt.object_id != 0xffffffff &&
+        object_datum_offset(map, mut_rt.object_id) != 0 {
+        object_datum_set_position(mut map, mut_rt.object_id,
+            chupa.simulation.SimPoint { x: mut_rt.position.x.to_f64(),
+                y: mut_rt.position.y.to_f64(),
+                z: mut_rt.position.z.to_f64() })
+        object_datum_set_orientation(mut map, mut_rt.object_id,
+            mut_rt.forward.i, mut_rt.forward.j, mut_rt.forward.k,
+            mut_rt.up.i, mut_rt.up.j, mut_rt.up.k)
+        object_datum_set_translational_velocity(mut map, mut_rt.object_id,
+            chupa.simulation.SimPoint { x: mut_rt.velocity.i.to_f64(),
+                y: mut_rt.velocity.j.to_f64(),
+                z: mut_rt.velocity.k.to_f64() })
+    }
+    result
+}
+
+test "vehicle runtime create place seats delete and suspension" {
+    let map = objects_initialize_sized(8, 8192)
+    let definition = ObjectDefinitionData {
+        definition_index: 200, object_type: 1, object_flags: 0,
+        bounding_radius: 1.0, render_bounding_radius: 1.0,
+        forced_shader_permutation_index: -1, model_index: -1,
+        animation_graph_index: -1, collision_model_index: 1,
+        physics_index: -1, creation_effect_index: -1,
+        model_node_count: 1, max_body_vitality: 100.0,
+        max_shield_vitality: 0.0, weapon_rounds_loaded_maximum: 0,
+        weapon_interval: 0,
+    }
+    let placement = object_placement_data_scenario(200, 0, 0,
+        1.0, 2.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+    let (id, runtime) = vehicle_new(mut map, placement, definition,
+        VEHICLE_TYPE_HUMAN_JEEP)
+    assert id != 0xffffffff && runtime.object_id == id
+    assert runtime.vehicle_type == VEHICLE_TYPE_HUMAN_JEEP
+    assert vehicle_set_seats(mut runtime, 3, 0, 1)
+    assert vehicle_seat_enter(mut runtime, 0, 55)
+    assert vehicle_seat_enter(mut runtime, 1, 56)
+    assert !vehicle_seat_enter(mut runtime, 0, 57)
+    assert !vehicle_seat_enter(mut runtime, 1, 55)
+    assert vehicle_driver_object_id(runtime) == 55
+    assert vehicle_gunner_object_id(runtime) == 56
+    assert vehicle_has_driver(runtime)
+    assert vehicle_seat_exit(mut runtime, 0) == 55
+    assert !vehicle_has_driver(runtime)
+    assert vehicle_seat_for_object(runtime, 56) == 1
+    let moved = vehicle_place(mut map, runtime, object_placement_data_scenario(
+        200, 0, 0, 5.0, 6.0, 7.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0))
+    let p = object_datum_position(map, id)
+    assert p.x == 5.0 && p.y == 6.0 && p.z == 7.0
+    assert moved.forward.j == 1.0
+    moved.suspension[0] = 0
+    let (max_shift, sound) = vehicle_update_suspension(mut moved,
+        [0.0, 1.0])
+    assert max_shift > 0.0 && sound
+    assert moved.suspension[0] > 0 && moved.suspension[2] == 0xff
+    let deleted = vehicle_delete(mut map, moved)
+    assert deleted == 1 && object_datum_offset(map, id) == 0
+}
+
+test "vehicle runtime per-type physics drives differently" {
+    let base = vehicle_runtime_new(1, 10, VEHICLE_TYPE_HUMAN_JEEP,
+        0, cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+    let input = vehicle_physics_input_new()
+    input.throttle = 1.0
+    input.wheel_circumference = 1.0
+    let jeep = update_human_jeep_physics(base, input)
+    assert jeep.runtime.speed > 0.0 && jeep.runtime.position.x > 0.0
+    assert jeep.runtime.velocity.i > 0.0
+    let turn_input = vehicle_physics_input_new()
+    turn_input.steering = 1.0
+    let turned = update_human_jeep_physics(base, turn_input)
+    assert turned.runtime.facing > 0.0 && turned.runtime.forward.j > 0.0
+    let tank_base = vehicle_runtime_new(2, 11,
+        VEHICLE_TYPE_HUMAN_TANK, 0, cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let tank_first = update_human_tank_physics(tank_base, input)
+    let tank = update_human_tank_physics(tank_first.runtime, input)
+    assert tank_first.runtime.speed > 0.0 &&
+        tank_first.runtime.speed < jeep.runtime.speed
+    assert tank.runtime.speed > 0.0
+    assert tank.runtime.left_tread > 0.0
+    let boat_base = vehicle_runtime_new(3, 12,
+        VEHICLE_TYPE_HUMAN_BOAT, 0, cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let water_input = vehicle_physics_input_new()
+    water_input.water_depth = 1.0
+    water_input.throttle = 1.0
+    water_input.steering = 1.0
+    let boat = update_human_boat_physics(boat_base, water_input)
+    assert boat.runtime.speed > 0.0 && boat.runtime.steering_angle != 0.0
+    let plane_base = vehicle_runtime_new(4, 13,
+        VEHICLE_TYPE_HUMAN_PLANE, 0, cam_point3(0.0, 0.0, 5.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let plane_first = update_human_plane_physics(plane_base, input)
+    let plane = update_human_plane_physics(plane_first.runtime, input)
+    assert plane_first.runtime.hover > 0.0
+    assert plane.throttle > 0.0 && plane.runtime.hover > 0.0
+    assert plane.runtime.thrust > 0.0
+    let scout_base = vehicle_runtime_new(5, 14,
+        VEHICLE_TYPE_ALIEN_SCOUT, 0, cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let scout = update_alien_scout_physics(scout_base, input)
+    assert scout.runtime.speed > 0.0 && scout.runtime.hover > 0.0
+    let fighter_base = vehicle_runtime_new(6, 15,
+        VEHICLE_TYPE_ALIEN_FIGHTER, 0, cam_point3(0.0, 0.0, 4.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let fighter = update_alien_fighter_physics(fighter_base, input)
+    assert fighter.runtime.speed > 0.0 && fighter.runtime.thrust > 0.0
+    let turret_base = vehicle_runtime_new(7, 16,
+        VEHICLE_TYPE_TURRET, 0, cam_point3(0.0, 0.0, 0.0),
+        cam_vector3(1.0, 0.0, 0.0), cam_vector3(0.0, 0.0, 1.0))
+    let turret = update_turret_physics(turret_base, turn_input)
+    assert turret.stopped && turret.runtime.speed == 0.0
+    assert turret.runtime.facing > 0.0
+    let dispatcher = vehicle_update_physics(jeep_base_fixture(),
+        input)
+    assert dispatcher.runtime.speed > 0.0
+}
+
+fn jeep_base_fixture() -> VehicleRuntime {
+    vehicle_runtime_new(8, 17, VEHICLE_TYPE_HUMAN_JEEP, 0,
+        cam_point3(0.0, 0.0, 0.0), cam_vector3(1.0, 0.0, 0.0),
+        cam_vector3(0.0, 0.0, 1.0))
+}
